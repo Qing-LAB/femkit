@@ -1,11 +1,10 @@
-# Netgen's mesher (workflow.md § 2.3; geometry.md §§ 5, 6, 8): it fills the mesh stage's slots — run
-# in the ngsolve environment that provides it, its program reads the geometry stage's shapes as BREP,
+# Netgen's mesher (workflow.md § 2.3; geometry.md §§ 5, 6, 8): the mesh stage's tool, declared once —
+# where it runs is the run layer's table's (jobs.md § 1.3) — its program reads the geometry stage's shapes as BREP,
 # carries each promised group onto them by its pieces' centre and measure before Netgen's geometry is
 # built, meshes them at the recipe's size as Netgen's largest element size, maxh, and writes
 # Netgen's own mesh with every name, the region map and the report of the engine's mesh, since it
 # makes NGSolve's mesh at once. An engine's plan names it — NGSolve's, from the geometry.
 description = "Netgen with its OpenCASCADE kernel"
-provided_by = "ngsolve"
 dimensions = [2, 3]
 # Order 1 alone: Netgen's mesh as it is made. Order 2 is the solve's curving of that mesh from the
 # true shapes, designed and measured with slice 2 (geometry.md § 6).
@@ -22,7 +21,7 @@ program = "stages/netgen_mesh.py"
 # at a thousand times the size; the closest other shape of a piece's dimension lay 6e-2 of the
 # extent away. 1e-9 lies a hundred times above the one and far below the other.
 arguments = ["{recipe}", "{geometry}", "{groups}", "{mesh}", "{regions}", "{report}", "1e-9"]
-check = ["{python}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}", "{report}"]
+check = ["{python}", "{zip}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}", "{report}"]
 reads = { geometry = "geometry/brep", groups = "geometry/groups" }
 writes = { mesh = "mesh/netgen-vol", regions = "mesh/regions", report = "mesh/report" }
 basis = """measured 2026-12-03 on NGSolve and Netgen 6.2.2606 with OpenCASCADE 7.9.3, on the Laplace geometry \

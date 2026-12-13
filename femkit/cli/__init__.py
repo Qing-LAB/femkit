@@ -75,10 +75,9 @@ def _param(name: str, field: FieldInfo, handed: Context | None) -> click.Paramet
         shown = name.upper() if field.is_required() else f"[{name.upper()}]"
         return click.Argument([name], nargs=-1 if s.many else 1, required=False,
                               metavar=shown + ("..." if s.many else ""))
-    unseen = commandline.hidden(field)     # one femkit fills itself: taken, never shown (api.md § 4.1)
     if s.kind == "flag":
-        return _Option([s.flag, name], field, handed, is_flag=True, default=False, hidden=unseen)
-    return _Option([s.flag, name], field, handed, multiple=s.many, default=None, hidden=unseen,
+        return _Option([s.flag, name], field, handed, is_flag=True, default=False)
+    return _Option([s.flag, name], field, handed, multiple=s.many, default=None,
                    metavar=commandline.metavar(name, field))
 
 

@@ -40,7 +40,7 @@ class Verb:
     ``on_machine``: whether the operation acts on the machine it runs on — its environments, its
     settings, its records, the jobs and servers started there: `job launch`, `env install`, `doctor`
     — so a step of it for another machine carries that machine (`Action.on`; api.md § 2.2, web.md
-    § 7.2); any other — `job prepare`, `study prep` — runs here for any target, and stays an
+    § 7.2); any other — `study prep`, `study flow` — runs here for any machine, and stays an
     operation. ``effect``: whether it reads, changes or removes (`EFFECTS`) — the one home of whether
     it changes anything: one that does more than read is planned, shown and applied once the person
     agrees (`Operation.changes`), and every action of it carries it, so the page tones its button by
@@ -224,8 +224,8 @@ class Action(Model):
     @classmethod
     def _computed_unread(cls, data: Any) -> Any:
         """What is computed from its call — its line, its effect — is never read back, the one place
-        it is dropped: an action written as JSON, as a lock's file, a launch folder's maker and a plan
-        held in another's hold it, reads as itself."""
+        it is dropped: an action written as JSON, as a lock's file and a plan held in another's hold
+        it, reads as itself."""
         return {k: v for k, v in data.items() if k not in cls.model_computed_fields} if isinstance(data, dict) else data
 
     def verb(self) -> Verb | None:
@@ -320,7 +320,7 @@ def at(action: Action, machine: OtherMachine | None) -> Action:
     runs on, as its verb declares it (`Verb.on_machine`), or a shell line, carrying that machine,
     `on` — a line for that machine, never run here — each field its request's model declares names
     a folder or a file (`path`), and no other, given by its path from ``machine.folder`` where it
-    lies there; any other operation runs here for any target, and stays the operation it is. The one
+    lies there; any other operation runs here for any machine, and stays the operation it is. The one
     way a step is made for another machine."""
     if machine is None:
         return action
@@ -343,12 +343,12 @@ def _from(folder: Path | None, path: str) -> str:
 
 
 def command(verb: Verb, *, label: str | None = None, note: str | None = None,
-            fills: Iterable[Fill] = (), machine: OtherMachine | None = None, **values: Any) -> Action:
-    """The action that runs ``verb``'s operation with ``values`` — for the machine ``machine``, where
-    it is another's, as `at` takes it there: its command written once, by the command line's own
+            fills: Iterable[Fill] = (), on: OtherMachine | None = None, **values: Any) -> Action:
+    """The action that runs ``verb``'s operation with ``values`` — for the machine ``on``, where it
+    is another's, as `at` takes it there: its command written once, by the command line's own
     mapping, a value still to fill shown as what it asks for (`filled`), the help of each field
-    linking its own place in the manual (`explained`). Never `target`: a request may hold a field
-    of that name."""
+    linking its own place in the manual (`explained`). Never `machine`: a request may hold a field
+    of that name, the machine whose run folder a command reads (jobs.md § 1)."""
     operation, request = verb.name, verb.request
     fields = request.model_fields
     unknown = (set(values) | {f.field for f in fills}) - set(fields)
@@ -358,7 +358,7 @@ def command(verb: Verb, *, label: str | None = None, note: str | None = None,
     words = commandline.words(operation, request, values, filled(fills))
     return at(Action(label=label or " ".join(words), note=note,
                      call=Call(operation=operation, request=json.loads(json.dumps(values, default=str))),
-                     fills=fills), machine)
+                     fills=fills), on)
 
 
 def shell(line: str, *, note: str | None = None, fills: Iterable[Fill] = (),
@@ -554,9 +554,10 @@ PART, OBJECT, STAGE = get_args(Family)
 #: Which way a port faces (web.md § 7.6): what its node reads or takes, or what it gives.
 Side = Literal["in", "out"]
 IN, OUT = get_args(Side)
-#: What a box groups (web.md § 7.6): a grouping folder, a case, the stages several cases share, a job.
-BoxKind = Literal["folder", "case", "shared", "job"]
-FOLDER, CASE, SHARED, JOB = get_args(BoxKind)
+#: What a box groups (web.md § 7.6): a grouping folder, a case, the study's geometries. A case's box
+#: and the study's geometries' are the study's jobs (jobs.md § 1.2).
+BoxKind = Literal["folder", "case", "shared"]
+FOLDER, CASE, SHARED = get_args(BoxKind)
 
 
 class NodeFile(Model):
@@ -663,17 +664,21 @@ class Wire(Model):
 
 
 class Box(Model):
-    """A box drawn around nodes: a grouping folder, a case, the stages several cases share, or a
-    job — a box, since "group" names a geometry's named group. Boxes of one kind never overlap."""
+    """A box drawn around nodes: a grouping folder, a case, the study's geometries, or a job — a box,
+    since "group" names a geometry's named group. Boxes of one kind never overlap."""
 
-    address: str = Describe(description="what it is: a folder by its path, a case by its file's, shared stages by "
-                                        "their cases' boxes joined by `+`")
+    address: str = Describe(description="what it is: a folder by its path, a case by its file's, the study's "
+                                        "geometries by their cases' boxes joined by `+`")
     label: str = Describe(description="what it is called", title="box")
     kind: BoxKind = Describe(description="what it groups")
     members: list[str] = Describe(default_factory=list, description="the nodes and boxes inside it, by their "
                                                                     "addresses")
-    serves: list[str] = Describe(default_factory=list, description="for a box of shared stages, the boxes of the cases "
-                                                                   "they serve")
+    serves: list[str] = Describe(default_factory=list, description="for the box of the study's geometries, the boxes "
+                                                                   "of the cases they serve: every case's")
+    state: str | None = Describe(default=None, description="for a job's box: the job's state; none before prep",
+                                 json_schema_extra={"doc": "jobs.md § 5.5"})
+    shows: Shows | None = Describe(default=None, description="for a job's box: the word its card shows")
+    actions: list[Action] = Describe(default_factory=list, description="for a job's box: the job's next steps")
 
 
 class Graph(Model):

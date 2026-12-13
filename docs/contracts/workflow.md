@@ -251,9 +251,8 @@ decision 1):
 - the words a card says of a node, `shown`, are the page's, in
   `femkit/data/web/page.toml` ([`web.md`](web.md) § 7.6).
 
-Not built yet (plan § 4, checklist item 14b): today `stages.toml` holds
-each of these: each kind's `one_process`, the job each kind names in
-`[jobs]` with its study table, `[next]`, `[closing]` and `[shown]`.
+Not built yet (plan § 4, checklist item 21): today `stages.toml` holds
+`[shown]`, since the design layer's readers of it lie below `page.py`.
 
 **A stage runs one tool.** A **tool** is what does a stage's work: the
 person's script, a mesher, a converter, an engine, femkit's observe
@@ -388,7 +387,7 @@ A kind also states:
 **Cases and loops** (the person, 2026-12-02: "those paramters that
 differentiate the jobs, better be constrained to the input/output
 declaration of the cards"; [ADR 0032](../decisions/0032-one-job-per-case.md)
-decisions 1–2). This is not built yet (plan § 4, checklist item 14b).
+decisions 1–2).
 [`models.md`](models.md) § 5.1's one rule says which axes make cases, and
 which make each case's **loop**. The rule reads what the geometry and the
 mesh are handed, which is the documents their kinds' builders write (§ 4).
@@ -457,9 +456,10 @@ both engines drop a section whose name their mesh lacks, without a word
 
 The observe kind's `brings = "observables"` is the one home of what runs
 every observables part's `observe.py`: femkit's observe program. Where it
-runs is the run layer's table, and `project check` reads from that table
-what the script may import ([`models.md`](models.md) § 5.2;
-[`jobs.md`](jobs.md) § 1.3).
+runs is the run layer's table, and `project check` is handed, from that
+table, what the script may import, by the registry
+([`models.md`](models.md) § 5.2; [`jobs.md`](jobs.md) § 1.3;
+[`framework.md`](framework.md) § 7.1).
 
 In summary, each kind:
 
@@ -491,10 +491,12 @@ source of placeholders. A placeholder is the core's one grammar
 - a record of the stage's run, by its name in the run layer's catalogue of
   a run's files ([`jobs.md`](jobs.md) § 1.1): `{checked}` and
   `{outputs}`, which its check writes; `{returned}`, which its program
-  writes; `{log}`, the run's log; and `{messages}`, the run's messages,
-  which the main loop of an engine whose input is a program writes. The
-  solve's check is handed `{messages}` for every engine, and reads none
-  where the run wrote none ([`models.md`](models.md) § 9.1);
+  writes; `{shared}`, the record of what the run took, which the opener
+  writes and the observe program reads; `{log}`, the run's log; and
+  `{messages}`, the run's messages, which the main loop of an engine whose
+  input is a program writes. The solve's check is handed `{messages}` for
+  every engine, and reads none where the run wrote none
+  ([`models.md`](models.md) § 9.1);
 - a program its tool gives (above);
 - `{zip}`, femkit's one zip of programs, which each run takes. A program of
   femkit's is started from it by the one command form,
@@ -505,16 +507,7 @@ source of placeholders. A placeholder is the core's one grammar
 
 A name that two of these give is refused when `stages.toml` loads: a role,
 a document, a record and a program never share a name, so one placeholder
-never names two files. Not built yet (plan § 4, checklist item 14b):
-`{zip}` and `{ranks}`.
-
-Not built yet (plan § 4, checklist item 14e): one tool declaration, in
-place of today's filler types. Today a kind names its `filled_by`, its
-slots name their source, and each filler type, `[fillers.<type>]`, states
-how one is chosen (`rule`), which field of its declaration fills each slot
-(`slots`), the kinds that run in its own environment (`own`), the kinds it
-fills (`kinds`), the parts of its declaration a stage is made from
-(`stage_parts`), and whether an engine fills it (`engine`).
+never names two files.
 
 ### 2.2 Artifacts — `femkit/data/artifacts.toml`
 
@@ -544,7 +537,7 @@ NGSolve's route's `mesh/netgen-vol` and `solve/ngsolve-npz` among them:
 | `mesh/report` | `report.json` | each kept group's regions as the engine names them (Elmer's numbers, NGSolve's region names), and its elements there. The stage of the engine's route that makes the engine's mesh writes it. It is the one home of a group's regions there ([`geometry.md`](geometry.md) § 8) | — |
 | `form/nodes` | `nodes.nc` | the first standard form (§ 2.4), which every engine's parser's read gives: a solve's values at its mesh's nodes. It is a file of the one store. It holds the dimension `node`; the coordinates `x`, `y` and, in 3-D, `z`, each a length in metres; and a variable for each field the solve wrote, named by the formulation's declared name, such as `potential`, electrostatics' `unknown`, with its `units`. It also holds `group`, the coordinate of the names of the groups the solve's input names, and `in_group` over `node` and `group`, which says whether each node lies in each group | any netCDF reader |
 | `solve/status` | `status.json` | the run-status record that its engine's parser's status writes ([`models.md`](models.md) § 9.1) | — |
-| `solve/elmer-vtu` | `results/case_t0001.vtu` | Elmer's VTU of a solve on one rank, with its `potential` at each node and each cell's `GeometryIds` (measured, [`models.md`](models.md) § 9.1). Elmer's map declares that a solve of `electrostatics` may write it | ParaView |
+| `solve/elmer-vtu` | `results`, a folder | what Elmer writes there, whatever the process count: `case_t0001.vtu` on one rank; on N ranks `case_t0001.pvtu` and one piece for each rank, `case_<N>np<k>_t0001.vtu` (measured 2026-12-11, Elmer 26.2). Each holds with its `potential` at each node and each cell's `GeometryIds` (measured, [`models.md`](models.md) § 9.1). Elmer's map declares that a solve of `electrostatics` may write it | ParaView |
 | `observe/values` | `observables.nc` | the case's observables, a file of the one store ([`models.md`](models.md) §§ 3, 10.1) | any netCDF reader |
 
 Each type also says what a person calls it, `says`: the words the page's
@@ -555,8 +548,8 @@ There is also `mesh/view`, each mesh's copy that ParaView opens
 ([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)
 decision 15). Its format is chosen by measurement when it is built.
 
-An artifact's `file` is its path in the run: `results/case_t0001.vtu` lies
-under the folder that Elmer's input names for its results. **An artifact
+An artifact's `file` is its path in the run: `results` is the folder that
+Elmer's input names for its results. **An artifact
 whose file is a folder says so by a declared flag**, `folder = true`, as
 `mesh/elmer` does. It is recorded file by file:
 
@@ -664,7 +657,7 @@ recipe and the study never name them.
 |---|---|---|---|
 | `gmsh` | `geometry/xao` | `mesh/msh-2.2`, `mesh/regions`, and `mesh/view` once built | Elmer's route |
 | `netgen` | `geometry/brep`, `geometry/groups` | `mesh/netgen-vol`, `mesh/regions`, `mesh/report` | NGSolve's route ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md); [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)). Its program is `stages/netgen_mesh.py`, which reads the recipe and the groups through the documents module, as Gmsh's does ([`geometry.md`](geometry.md) § 8) |
-| `given`, the pass-through | `mesh/msh-2.2` and `geometry/groups`, from the geometry stage | the same mesh unchanged, and `mesh/regions` | Elmer's route |
+| `given`, the pass-through | `mesh/msh-2.2`, from the geometry stage, and its `recipe` document, each promised group's dimension | the same mesh unchanged, and `mesh/regions` | Elmer's route |
 
 The converters are [`geometry.md`](geometry.md) § 8's, with what each was
 measured to keep. They are `elmergrid`, ElmerGrid's, and `readgmsh`,
@@ -894,8 +887,7 @@ So an axis reaches the first stage whose documents its values change, and
 every stage after it. The graph reads this from the documents alone, never
 from a kind's name. In each case's job, the first stage that each of its
 axis values changes carries that value, by the address the axis varies. Its
-solve carries the loop's axes, and how many sets it runs (§ 9). This is not
-built yet (plan § 4, checklist item 14b).
+solve carries the loop's axes, and how many sets it runs (§ 9).
 
 ## 4. A stage's record — `femkit/workflow/identity.py`
 
@@ -937,7 +929,13 @@ stage is made from these:
     origin in words or a default's reason, so femkit rewording a sentence
     makes no solve anew; the path of femkit's main loop and the version of
     the form's schema, which are femkit's code; and the study's resources;
-  - the read's and the observe stage's documents.
+  - the read's and the observe stage's documents. Each holds the stage's
+    provenance — the study, the case's point and the engine — once, in one
+    document, since a program is handed its documents and never the record.
+    None holds what only tunes the run: the environment a run entered is in
+    its own records, and the observe program's time limit, its
+    `programs.toml` entry's `timeout`, is handed with the run. So an edit to
+    femkit's time limit makes no observe stage anew.
 
   So what a stage is handed is what it is made from, read through the
   case's model ([`models.md`](models.md) § 5.3). The read's and the observe
@@ -997,8 +995,10 @@ folder's `prepared.json`, with the serial and the date its entry carries,
 never in its record ([`jobs.md`](jobs.md) §§ 1.1, 3). The earlier tool
 records its build beside a deck and out of whether two decks are the same.
 `case show` prints them, and marks each whose serial has gone up since
-(§ 7). A femkit update changes nothing in a stage's folder: to run a stage
-with the newer code, the person preps again.
+(§ 7). A femkit update changes nothing in a stage's folder until a prep,
+which refreshes a finished stage's programs, never the stage: to run it with
+the newer code, the person launches its job with `--cold`
+([`jobs.md`](jobs.md) § 3).
 
 `stage.json`'s **shape number is part of a stage's ID**, beside the
 record's list. So raising the record's shape makes every stage anew once, and
@@ -1018,7 +1018,8 @@ elements (`regions.json`, and the engine's `report.json`). So a comparison
 of two engines' solves says which mesh each read.
 
 - **Why a stage is made anew is said.** Where femkit pairs an old stage
-  with its new one, as a save's impact does (§ 10), it names each entry of
+  with its new one, as a save's impact (§ 10) and prep's plan (§ 7) do, it
+  names each entry of
   its record that differs, in the words its field declares: `your file
   geometry.py changed`, `the recipe.json femkit writes for it changed`, `the
   mesh stage it reads changed`. A save changes the person's files alone, so
@@ -1054,14 +1055,9 @@ of two engines' solves says which mesh each read.
   case's ID. So each stage is joined to the next through what it takes
   from: its geometry, the meshing stages that take from it, the solve that
   takes from them, and the stages that take from that solve
-  ([ADR 0032](../decisions/0032-one-job-per-case.md), consequences). This
-  is not built yet (plan § 4, checklist item 14b).
+  ([ADR 0032](../decisions/0032-one-job-per-case.md), consequences).
 
-Not built yet (plan § 4, checklist item 14b): a record holding no process
-count, the conversion handed no rank count, since Elmer's mesh is cut in
-the solve's own run with that item ([`geometry.md`](geometry.md) § 8); a
-solve made from every set of its loop and never from its case's ID; and the
-read's and the observe stage's provenance naming the case's point. Not built yet (plan § 4, checklist item 14e): each
+Not built yet (plan § 4, checklist item 14e): each
 row's outcome in the writer input, and the values document.
 
 ## 5. Folders, jobs and states — the run layer's
@@ -1106,16 +1102,20 @@ Not built yet (plan § 4, checklist item 14e): the held-back record, and a
 row `unsupported` holding back its solve alone. Today prep refuses the
 whole study (§ 7).
 
-## 7. Commands — `femkit/workflow/operations.py`
+## 7. Commands — `femkit/jobs/study.py` and `femkit/workflow/operations.py`
 
-These commands are declared here, in `workflow` ([`api.md`](api.md) § 6):
+These commands are declared here. `case list` shows cases alone, the design
+layer, and lies in `workflow/operations.py`. `study prep`, `study flow`,
+`case show` and `project save` read both layers, so they lie in the run
+layer's `jobs/study.py` ([`framework.md`](framework.md) § 7.1;
+[`api.md`](api.md) § 6):
 
 | command | does | changes |
 |---|---|---|
 | `study prep STUDY --engine NAME [--machine NAME]` | Prep: the study, from its written parts to what its jobs run, on that machine ([ADR 0022](../decisions/0022-one-prep-step.md)). It computes the study's definitions and validates every value. It makes its cases, every stage and their jobs. `--engine` names the engine that solves the study. Every stage its route composes is written at once: the geometry, its meshing and conversion, its solves, and its read, translate and observe stages. `--engine` is required, since prep is the structure's consolidation for an engine (§ 1). `--dry-run` is its preview | `cases/<study>/`, `computed/`, the study's run folder for the machine |
 | `study flow STUDY --engine NAME [--machine NAME]` | The study's workflow graph for the engine `--engine` names, drawn without a machine (§ 3), with the run facts of the study's run folder for the machine `--machine` names laid over it, chosen as prep chooses it ([`jobs.md`](jobs.md) § 3, step 2). It shows each stage with its state, folder and actions, and the run its newest run took of each stage it takes from. It shows the study's jobs as its boxes, each with its label, its state's word and its launch. Before prep, a job shows no launch, and the graph shows what prep will make. It lists the stage folders no current case uses, and the job folders that hold no stage the study still makes (§ 4). `--engine` is required, as it is for prep | no file, but a job's word ([`jobs.md`](jobs.md) § 5.1) |
 | `case list` | Each study's cases, as [`models.md`](models.md) § 5.3 says: the design layer alone, with no stage and no state. A case's stages and their states are `study flow`'s and the Runs workspace's (§ 9) | no file |
-| `case show CASE [--study STUDY] [--machine NAME]` | One case of a study in full, with every engine's stages of it apart, from the study's run folder for the machine `--machine` names, chosen as prep chooses it ([`jobs.md`](jobs.md) § 3, step 2). It shows each stage's kind, its engine where it has one, its state and its folder. For each of its runs, it shows the run each file was taken from, and whether `--from` named it, from its `shared.json` ([`jobs.md`](jobs.md) § 5.1). For a solve's run, it shows the run-status record: its result, whether it converged, its steps and its result norm ([`models.md`](models.md) § 9.1). It shows what the stage was prepared with: its environment and its machine, from its request and `prepared.json`, and each file of femkit's the stage runs, by its name in the stage's folder, with its serial and date, from `prepared.json`. For a stage whose newest run finished, these are what that run ran, from the run's own copy of `prepared.json`, so a folder prepared again since does not change what its outputs were made with; for any other stage, its folder's, what its next run takes ([`jobs.md`](jobs.md) § 3). After its stages comes the case's line, one for each engine: each stage in the order each takes from those before it, by its kind, with each of femkit's programs in it by its role there, its program by its serial alone, then what runs before it and its check, `geometry: check 1 → mesh: 1, check 1 → convert: 1, check 1 → solve: before 1, check 1 → …`. A program whose serial has gone up since is marked, `mesh: 1 (now 2)`; a file it runs with is shown only where it is marked, by its name, `form.py 1 (now 2)`; a file the registry holds no more is marked `(gone now)`. The monitor, which watches every run and makes nothing, is never in the line. For a solve, it also shows the files of its input with their SHA-256, the rows and customizations it was prepared with, and each row's outcome, `not matched` until the match is built ([`models.md`](models.md) §§ 9.4, 10.1). All of it is in words, so the person never reads a record. It ends with what its stages' states allow, each step once. `CASE` is a case's ID or a unique prefix of it, found among every study's written cases. So `--study` is asked only where the prefix names cases of several studies. It is refused `UsageError` · `no-such-case` where it names none, and `UsageError` · `case-ambiguous` where it names several. The next steps are then `case show` with each case, by its longer prefix or with each study | no file, but a job's word |
+| `case show CASE [--study STUDY] [--machine NAME]` | One case of a study in full, with every engine's stages of it apart, from the study's run folder for the machine `--machine` names, chosen as prep chooses it ([`jobs.md`](jobs.md) § 3, step 2). It shows each stage's kind, its engine where it has one, its state and its folder. For each of its runs, it shows the run each file was taken from, and whether `--from` named it, from its `shared.json` ([`jobs.md`](jobs.md) § 5.1). For a solve's run, it shows the run-status record: its result, whether it converged, its steps and its result norm ([`models.md`](models.md) § 9.1). It shows what the stage was prepared with: its environment and its machine, from its request and `prepared.json`, and each file of femkit's the stage runs, by its name in the stage's folder, with its serial and date, from `prepared.json`. For a stage whose newest run finished, these are what that run ran, from the run's own copy of `prepared.json`, so a folder prepared again since does not change what its outputs were made with; for any other stage, its folder's, what its next run takes ([`jobs.md`](jobs.md) § 3). After its stages comes the case's line, one for each engine: each stage in the order each takes from those before it, by its kind, with each of femkit's programs in it by its role there, its program by its serial alone, then what runs before it and its check, `geometry: check 1 → mesh: 1, check 1 → convert: 1, check 1 → solve: before 1, check 1 → …`. A program whose serial has gone up since is marked, `mesh: 1 (now 2)`; a file it runs with is shown only where it is marked, by its name, `form.py 1 (now 2)`; a file the registry holds no more is marked `(gone now)`. A finished stage whose folder prep refreshed to that newer code reads `refreshed`, and offers its job's launch with `--cold`, which runs it again with it, from the stage's table ([`jobs.md`](jobs.md) §§ 3, 5.5). The monitor, which watches every run and makes nothing, is never in the line. For a solve, it also shows the files of its input with their SHA-256, the rows and customizations it was prepared with, and each row's outcome, `not matched` until the match is built ([`models.md`](models.md) §§ 9.4, 10.1). All of it is in words, so the person never reads a record. It ends with what its stages' states allow, each step once. `CASE` is a case's ID or a unique prefix of it, found among every study's written cases. So `--study` is asked only where the prefix names cases of several studies. It is refused `UsageError` · `no-such-case` where it names none, and `UsageError` · `case-ambiguous` where it names several. The next steps are then `case show` with each case, by its longer prefix or with each study | no file, but a job's word |
 | `project check` (the models domain's, [`models.md`](models.md) § 11.1) | Every rule [`models.md`](models.md) declares. It computes and validates the definitions, and writes nothing. `model_prep` in a state that does not allow its use is a finding, with that state's own steps ([`models.md`](models.md) § 3) | no file |
 | `project save ADDRESS` | Of the page alone ([`api.md`](api.md) § 2): a file written exactly as the person typed it. Its plan is the change's impact (§ 10; [`projects.md`](projects.md) § 7) | that one file |
 
@@ -1319,7 +1319,7 @@ written: stages are made for a chosen engine (§ 1).
 | an observables part that reads the study has an error. It is not refused: its observe stages are held back, every other stage is written, and prep exits 0 | `part-errors` (a warning of prep's plan and outcome, one per part) | the part, naming the observe stages it holds back; next: `project check` |
 | a standard form that a part reading the study takes, which no chain of output translators reaches from what a solve's form says it writes (§ 2.4). It is not refused: that part's observe stages in the engine are held back, and prep exits 0 | `form-unreached` (a warning of prep's plan and outcome, at the part's `takes.forms`) | the part's `takes.forms`, naming the engine and the observe stages it holds back; next: `project check` |
 | on a machine with a scheduler, a job whose stages' tables name different queues, which one header cannot hold ([`jobs.md`](jobs.md) § 1.2). This is not built yet (plan § 4, M4) | `Refused` · `queue-differs` | the study's tables, each with its queue |
-| a stage `unreadable` (§ 4) | `Refused` · `unreadable` | the file; next: `job status` of its folder |
+| a stage `unreadable` (§ 4). It is not refused: its folder is left as it is, named in prep's plan, and every other stage is written | `unreadable` (a warning of prep's plan) | the file; next: `job status` of its folder |
 | a stage in a state where prep does nothing ([`jobs.md`](jobs.md) § 5.5) | `Refused` · `not-allowed` | its folder; next: what its state allows |
 | the refusals of a folder's preparation ([`jobs.md`](jobs.md) § 3), planned in memory | theirs | theirs; next: this command with what they name |
 
@@ -1372,18 +1372,23 @@ parts it names. Selecting a part marks the stages that name it, and chooses
 the first job holding one. Opening a stage opens, as text, the parts it is
 made from, in the page's text editor
 ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)).
-The job chooser is not built yet (plan § 4, checklist item 14b). Nor is a
-stage's program, check, log or the monitor's readings in what it shows:
+Not built yet: a stage's program, check, log or the monitor's readings in
+what it shows:
 its node carries none of them yet (plan § 4, G).
 
-## 10. A change's impact — `femkit/workflow/impact.py`
+## 10. A change's impact — `femkit/workflow/impact.py` and `femkit/jobs/study.py`
 
 When the person saves a file in the page's text editor, femkit opens the
 project as it would be with the new text, in memory. It uses the projects
 domain's `open_project`, with that one file's text in place of the file's
 ([`projects.md`](projects.md) § 6). It compares that project with the
 project as it is, by these comparisons. Each comparison is its owner's, and
-reads only what its owner declares:
+reads only what its owner declares. The comparisons that read no run lie in
+`workflow/impact.py`. `project save` reads both layers, so it lies in the
+run layer's `jobs/study.py`: it calls them, and says each line with the run
+facts it reads — a built geometry's promise, which engines a study's run
+folders hold stages of, whether a replaced stage's finished run is no
+longer used, and the jobs going ([`framework.md`](framework.md) § 7.1):
 
 | comparison | owner | says |
 |---|---|---|
@@ -1448,9 +1453,9 @@ What of each is not built yet is said once, in the section that owns it.
 | the graph | `femkit/workflow/graph.py`: the stages and their boxes, the study's jobs. It also holds where each axis enters, and which axes make cases and which a loop (§ 3) |
 | the record | `femkit/workflow/identity.py`: what a stage is made from, and its documents' builders (§ 4) |
 | what holds a stage back | `computed/<study>/held_back.json`, written by prep (§ 6) |
-| commands | `femkit/workflow/operations.py`, `requests.py`: `study prep`, `study flow`, `case list` and `case show`, calling the models domain's cases, and the run layer's preparation and its one function of a job's next steps ([`jobs.md`](jobs.md) § 1.2). `project check` and `project graph` are the models domain's, and `project check`'s verb lies beside its request in projects |
-| what a command on one study's stages chooses: the engine that solves it, refused one way where none is named, the stages in that engine, and the machine whose run folder holds them | `femkit/workflow/chosen.py`, which `study prep`, `study flow` and `result show` share; the operations module serves the surfaces alone ([`api.md`](api.md) § 2) |
-| a change's impact | `femkit/workflow/impact.py` (§ 10) |
+| commands | `femkit/workflow/operations.py`, `requests.py`: `case list`, the design layer alone. `study prep`, `study flow`, `case show` and `project save`, which read both layers, lie in the run layer's `femkit/jobs/study.py`, calling the models domain's cases, the design layer's stages, and the run layer's preparation and its one function of a job's next steps ([`jobs.md`](jobs.md) § 1.2; [`framework.md`](framework.md) § 7.1). `project check` and `project graph` are the models domain's, and `project check`'s verb lies beside its request in projects |
+| what a command on one study's stages chooses: the engine that solves it, refused one way where none is named, and the stages in that engine; the machine whose run folder holds them is the run layer's | `femkit/workflow/chosen.py`, which `study prep`, `study flow` and `result show` share; the machine, `femkit/jobs/prepare.py` (`machine`, `choose`); the operations module serves the surfaces alone ([`api.md`](api.md) § 2) |
+| a change's impact | the comparisons that read no run, `femkit/workflow/impact.py`; `project save`, which says each line with the run facts it reads, `femkit/jobs/study.py` (§ 10) |
 | the stage programs | femkit's own, beside the person's script, each an entry of `programs.toml` by its path ([`jobs.md`](jobs.md) § 1.1). The stage programs and the modules they share lie in `femkit/engines/stages/` ([`framework.md`](framework.md) § 1). The observe program and the translators' runner lie in `femkit/engines/person/`, with the modules they share with the definitions' program. Each engine's conversions and its parser lie in its package ([`translation.md`](translation.md) § 11). The main loop and the tables' layout of an engine whose input is a program lie in femkit's one program package, and the reporting module in `femkit/engines/` ([`models.md`](models.md) § 9.1) |
 | geometry's | `femkit/geometry/steps.py`: `built` and `unheld`, what a built geometry holds; and `handed`, the groups a converter keeps, by their dimension |
 | folder writing, jobs, where each tool runs, a stage's and a job's state | the run layer: [`jobs.md`](jobs.md) |

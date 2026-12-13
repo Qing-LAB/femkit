@@ -32,12 +32,9 @@ SHIPPED = dirs.definitions()   # femkit's shipped definitions: no test here edit
 # ------------------------------------------------------------------ every parser, by the one API
 
 def _parsers() -> list[tuple[str, object]]:
-    """Each engine's parser, as its definition names it (models.md § 9.1)."""
-    out = []
-    for d in catalogue.load_environments(SHIPPED).values():
-        if d.parser is not None and d.engine is not None:
-            out.append((d.engine, solving.parser(d)))
-    return sorted(dict(out).items())
+    """Each engine's parser, as its definition names it, by the engine the run layer's table gives the
+    environment of (models.md § 9.1; jobs.md § 1.3)."""
+    return sorted((engine, solving.parser(_definition(engine))) for engine in catalogue.load_engines(SHIPPED))
 
 
 def _status_fixtures():
@@ -49,7 +46,8 @@ def _write_fixtures(given: str = "handed"):
 
 
 def _definition(engine: str):
-    return next(e for e in catalogue.load_environments(SHIPPED).values() if e.engine == engine and e.parser is not None)
+    """The definition of ``engine``'s environment, as the run layer's table names it (jobs.md § 1.3)."""
+    return catalogue.load_environments(SHIPPED)[catalogue.load_engines(SHIPPED)[engine]]
 
 
 def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[str, float]], engine,
@@ -243,7 +241,7 @@ def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
     `Surface Charge Density = s` holding n . D = -s (models.md § 9.1: "for `write`, a handed case
     and the entries its form must hold"; § 6.1)."""
     p = dict(_parsers())[engine]
-    d = next(e for e in catalogue.load_environments(SHIPPED).values() if e.engine == engine and e.parser is not None)
+    d = _definition(engine)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["handed"]).read_text(encoding="utf-8"))
     h = kit.handed(held, **solving.tables(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
     f = p.write(h)
@@ -503,9 +501,9 @@ def test_ngsolves_rendered_tables_parse_and_hold_each_value_where_its_parameters
 # ------------------------------------------------------------------ the stage programs, as a job runs them
 
 def _run(program: str, *args: str, cwd: Path, env: dict | None = None) -> subprocess.CompletedProcess:
-    """The stage program ``program`` run in ``cwd`` as a stage's job holds it — copied in with every
-    module its chain reaches and those every such program has (`kit.staged`)."""
-    return subprocess.run([sys.executable, kit.staged(f"stages/{program}", cwd), *args], cwd=cwd, capture_output=True,
+    """The stage program ``program`` run in ``cwd`` as a stage's job holds it — started from femkit's
+    zip, with every module its chain reaches and those every such program has (`kit.staged`)."""
+    return subprocess.run([sys.executable, *kit.staged(f"stages/{program}", cwd), *args], cwd=cwd, capture_output=True,
                           text=True, env={**os.environ, **(env or {})})
 
 
@@ -566,11 +564,36 @@ def test_the_observe_program_hands_each_group_its_regions_and_its_dimension(tmp_
     _write(tmp_path / "groups.json", "groups", dimension=2, unpromised=[], groups={
         "domain": {"dimension": 2, "pieces": [piece | {"dimension": 2}]}, "left": {"dimension": 1, "pieces": [piece]}})
     told = subprocess.run([sys.executable, "-c", "import json, observing\n"
-                           "case = observing.case_of({'shared': 'shared.json', 'solve': 'solve', 'defs': {}, "
-                           "'study': 's', 'engine': 'elmer'}, {'report': 'report.json', 'groups': 'groups.json'})\n"
+                           "case = observing.case_of({'solve': 'solve', 'study': 's', 'engine': 'elmer'}, "
+                           "'shared.json', {'report': 'report.json', 'groups': 'groups.json'}, "
+                           "{'name': None, 'defs': {}})\n"
                            "print(json.dumps({n: [g.regions, g.dimension] for n, g in vars(case.groups).items()}))"],
-                          cwd=tmp_path, capture_output=True, text=True)
+                          cwd=tmp_path, capture_output=True, text=True,
+                          env={**os.environ, **kit.importable("person/observing.py", tmp_path)})
     assert told.returncode == 0 and json.loads(told.stdout) == {"domain": [[1], 2], "left": [[2], 1]}, told.stderr
+
+
+def test_the_observe_program_hands_a_standard_form_by_its_name_whose_name_holds_a_slash(tmp_path):
+    """Fails if femkit's observe program, started as a run starts it and handed a standard form by its
+    role, `forms.form/nodes` — a form's name holds a `/` — does not hand the person's function
+    `case.forms["form/nodes"]` at a case with no loop, but takes the form's name for a set's
+    (models.md § 5.2: `case.forms["<form>"]`; jobs.md § 5.6: a file below a set's folder is that
+    set's alone). The function says the forms it was handed by refusing, so no value is written."""
+    work = tmp_path / "observe"
+    work.mkdir()
+    started = kit.staged("person/observing.py", work)
+    (work / "nodes.nc").write_bytes(b"")
+    (work / "observe.py").write_text('def seen(case):\n    raise ValueError(" ".join(sorted(case.forms)) or "none")\n')
+    _write(work / "shared.json", documents.SHARED, shares=[])
+    _write(work / "observe.json", "observe", observables={"seen": {
+        "function": "seen", "type": "float", "units": "V", "declared_unit": "V", "long_name": "seen", "dims": {},
+        "line": None}}, sets=[{"name": None, "defs": {}}], loop=[], study="s", engine="elmer", solve="solve/x",
+        script="observe.py", attributes={"study": "s"})
+    ran = subprocess.run([sys.executable, *started, "observe.json", "values.nc", "returned.json", "shared.json",
+                          "forms.form/nodes=nodes.nc"], cwd=work, capture_output=True, text=True, timeout=60)
+    assert ran.returncode == 0, ran.stderr
+    (refused,) = documents.read(str(work / "returned.json"), "returned")["refused"]     # it says the forms it was handed
+    assert refused["why"]["values"]["said"][0]["text"] == "ValueError: form/nodes"
 
 
 def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):

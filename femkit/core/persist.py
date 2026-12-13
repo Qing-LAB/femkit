@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import errno
+import io
 import json
 import hashlib
 import os
@@ -15,6 +16,7 @@ import tempfile
 import threading
 import time
 import tomllib
+import zipfile
 import zlib
 from dataclasses import dataclass
 from decimal import Decimal
@@ -361,6 +363,20 @@ def zip_stream(entries: Iterable[ZipEntry], cut: Callable[[Path, int], None] | N
     yield struct.pack("<IHHHHIIH", 0x06054B50, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
 
 
+def zip_bytes(files: Mapping[str, bytes]) -> bytes:
+    """The zip of ``files``, each by its POSIX path in it with its bytes, in their order (core.md
+    § 4): each stored, readable by all, and dated alike, the first moment a zip can hold — so the same
+    files make the same bytes, wherever and whenever it is made. femkit's zip of programs is made so
+    (jobs.md § 1.1)."""
+    held = io.BytesIO()
+    with zipfile.ZipFile(held, "w", zipfile.ZIP_STORED) as z:
+        for name, data in files.items():
+            entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            entry.external_attr = _ZIP_FILE
+            z.writestr(entry, data)
+    return held.getvalue()
+
+
 def _changed(entry: ZipEntry) -> PlanStale:
     """A file of a zip that is shorter when it is read than when it was measured."""
     from femkit.core.text import count   # here, not at the top: the text a person reads lies above this module
@@ -440,9 +456,8 @@ def write_toml(path: Path, data: dict) -> Path:
 
 def link(path: Path, target: str) -> Path:
     """A symbolic link at ``path`` to ``target`` — a path relative to the link's folder, or an
-    absolute one — made beside it and renamed into place whole: how `job launch` places a share by
-    the fixed name its program reads it by (jobs.md § 2), and `env bootstrap` the `femkit` link
-    (envs.md § 8.3)."""
+    absolute one — made beside it and renamed into place whole: how `env bootstrap` makes the
+    `femkit` link (envs.md § 8.3)."""
     path = Path(path)
     part = path.with_name(f".{path.name}.link")
     if part.is_symlink() or part.exists():

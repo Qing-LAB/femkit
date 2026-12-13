@@ -295,23 +295,20 @@ REGIONS = {"groups": {
 
 def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, report: dict | None = None):
     """The mesh stage's check run in ``work`` on ``regions`` — and on ``report``, the report of the
-    engine's mesh, where its mesher makes that mesh — as a run holds it, the program and the modules
-    beside it copied in, on the python running the tests, since it imports the standard library
-    alone (framework.md § 1): its result, its verdict and its outputs' record."""
+    engine's mesh, where its mesher makes that mesh — as a run holds it, started from femkit's zip,
+    on the python running the tests, since it imports the standard library alone (framework.md § 1):
+    its result, its verdict and its outputs' record."""
     import json
-    import shutil
     import subprocess
     import sys
     from femkit.engines.stages import documents
-    from femkit.jobs import prepare
-    for name, source in prepare.sources(kit.ctx(), ["stages/check_mesh.py"]).items():   # as `job prepare` copies it
-        shutil.copyfile(source, work / name)
+    program = kit.staged("stages/check_mesh.py", work)                # as prep writes femkit's zip
     (work / "recipe.json").write_text(json.dumps(documents.make("recipe", **recipe)))
     (work / "regions.json").write_text(json.dumps({"schema": 2, **regions}))
     (work / "mesh.msh").write_bytes(b"the mesher's mesh, which the check records and never reads\n")
     if report is not None:
         (work / "report.json").write_text(json.dumps(documents.make("report", **report)))
-    result = subprocess.run([sys.executable, "check_mesh.py", "recipe.json", "regions.json", "checked.json",
+    result = subprocess.run([sys.executable, *program, "recipe.json", "regions.json", "checked.json",
                              "outputs.json", "mesh.msh", *(["report.json"] if report is not None else [])],
                             cwd=work, capture_output=True, text=True)
     outputs = work / "outputs.json"

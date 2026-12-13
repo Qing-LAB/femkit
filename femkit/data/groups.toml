@@ -44,7 +44,7 @@ accent = "group-case"
 
 [groups.job]
 title = "Jobs"
-sentence = "jobs and machine records: prepare, launch, status, probe"
+sentence = "jobs and machine records: launch, status, cancel, probe"
 manual = "7-run-a-study.md"
 icon = "cpu"
 accent = "group-job"

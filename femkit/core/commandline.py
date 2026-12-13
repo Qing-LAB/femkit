@@ -28,10 +28,6 @@ ARGUMENT = {"cli": "argument"}
 #: A request field's annotation that makes it a positional argument whose words are taken as typed,
 #: one that begins with `-` among them — `config set`'s value (api.md § 4.1).
 WORDS = {"cli": "words"}
-#: A request field's annotation that leaves it out of every help and form: one femkit itself fills
-#: (api.md § 4.1; core.md § 2).
-HIDDEN = "hidden"
-
 #: The command line's declaration, in `femkit/data/`.
 FILE = "commandline.toml"
 
@@ -114,6 +110,9 @@ class CommandWords(Model):
     plan_again: Said = Field(description="the note of the step that plans it again")
     at_line: templated("line") = Field(description="where in its file a finding is, after the file: `{line}`, its "
                                                    "line")
+    status: templated("folder", "shows", "state", "describe") = Field(
+        description="a folder's state, `job status`'s first line: the `{folder}`, its card's word `{shows}`, its "
+                    "state `{state}` beside it (api.md § 4.4), and `{describe}`, the state in words")
 
 
 class Marks(Model):
@@ -296,7 +295,3 @@ def metavar(name: str, field: FieldInfo) -> str:
     closed list's choices, or its field's name in capitals, `--from SOURCE` (api.md § 4.1)."""
     return spelt(name, field).split(" ", 1)[1]
 
-
-def hidden(field: FieldInfo) -> bool:
-    """Whether ``field`` is one femkit itself fills, left out of every help and form (api.md § 4.1)."""
-    return bool(field_extras(field).get(HIDDEN))

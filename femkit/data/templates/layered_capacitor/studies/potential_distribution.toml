@@ -2,8 +2,9 @@
 # physics and one mesh, with no axis: one case, whose observables must match the benchmark's
 # reference values to a relative 1e-9 (docs/science/electrostatics.md § 9.1). It names no engine:
 # you choose one when you prep it, `femkit study prep potential_distribution --engine elmer`, and
-# femkit checks that the engine can make the recipe's mesh. Its three jobs (meshing, solving,
-# observing) each ask for one core, a short wall time and little memory, enough for this mesh.
+# femkit checks that the engine can make the recipe's mesh. It runs as two jobs, the geometry job
+# and the case's; each stage asks for one core, a short wall time and little memory, enough for
+# this mesh.
 
 # the version of this file's format: one of `3`
 schema = 3
@@ -48,7 +49,7 @@ kind = "direct"
 # the relative tolerance an iterative solver stops at: a plain number; required with `iterative`
 # tolerance = 1e-10
 
-# what varies: each axis keyed by what it varies, such as `mesh:uniform:size`; axes cross unless in `together`
+# what varies, each axis by what it varies; one the geometry or mesh takes makes cases, others loop in each case
 # [axes]
 
 # groups of axes that step together, by name: the n-th case takes each one's n-th value
@@ -58,10 +59,10 @@ kind = "direct"
 # the axes that step together: two or more, with as many values each
 # axes = ["project:definitions.interface", "project:definitions.height"]
 
-# what the solve needs, whatever the engine: its job's resources
+# what the solve needs, whatever the engine: what each solve asks
 [solve]
 
-# the resources of the job that solves the study's cases, one after another
+# what each solve and its read ask, for one set of the case's loop
 [solve.resources]
 # MPI ranks
 ranks = 1
@@ -69,7 +70,7 @@ ranks = 1
 threads = 1
 # GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
+# the time one stage needs for one set, `[D-]HH:MM:SS`; its job asks the sum
 wall = "00:10:00"
 # memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "2G"
@@ -78,10 +79,10 @@ memory = "2G"
 # the quality of service, where the machine has one
 # qos = "normal"
 
-# the job that makes its geometries and meshes: its resources
+# the geometry, mesh and conversion stages: what each asks
 [meshing]
 
-# the resources of the job that makes the study's geometries and meshes, one after another
+# what each geometry, mesh and conversion asks
 [meshing.resources]
 # MPI ranks
 ranks = 1
@@ -89,7 +90,7 @@ ranks = 1
 threads = 1
 # GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
+# the time one stage needs for one set, `[D-]HH:MM:SS`; its job asks the sum
 wall = "00:05:00"
 # memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "1G"
@@ -98,10 +99,10 @@ memory = "1G"
 # the quality of service, where the machine has one
 # qos = "normal"
 
-# the job that computes its observables: its resources
+# the observe stages: what each asks; needed where an observables part reads the study
 [observe]
 
-# the resources of the job that computes the study's observables, one stage after another
+# what each observe stage asks, for one set of the case's loop
 [observe.resources]
 # MPI ranks
 ranks = 1
@@ -109,7 +110,7 @@ ranks = 1
 threads = 1
 # GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
+# the time one stage needs for one set, `[D-]HH:MM:SS`; its job asks the sum
 wall = "00:05:00"
 # memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "1G"

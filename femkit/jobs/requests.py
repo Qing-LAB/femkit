@@ -9,9 +9,12 @@ from femkit.config.requests import InitRequest
 from femkit.config.settings import AbsolutePath
 from femkit.core.commandline import ARGUMENT, spelling
 from femkit.core.locks import SUBJECT
-from femkit.core.schema import Model, as_path
+from femkit.core.schema import Model, as_path, whole
+from femkit.models.study import WALL
 from femkit.envs.control import LINK_FOLDER
 from femkit.envs.requests import DEV_TOOLS_SECTION, ENVIRONMENTS_SECTION
+from femkit.models.requests import StudyRequest, engine
+from femkit.projects.requests import ProjectRequest
 from typing import Annotated, Any
 
 from pydantic import Field, field_validator
@@ -27,7 +30,7 @@ LOCAL = "local"
 
 # Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
 PROBING_SECTION = "1-install.md#this-machines-record--job"
-TARGET_SECTION = "7-run-a-study.md#a-record-of-this-machine"
+MACHINE_SECTION = "7-run-a-study.md#a-record-of-this-machine"
 FROM_SECTION = "7-run-a-study.md#a-stage-from-another-run----from"
 FOLLOWING_SECTION = "7-run-a-study.md#following-a-job"
 EVERY_DAY_SECTION = "1-install.md#every-day"
@@ -72,42 +75,75 @@ def folder() -> Any:
                    extra={**ARGUMENT, "doc": "jobs.md § 1"})
 
 
-#: Which record a command takes where it names none (jobs.md § 3, step 2): the rule every request
-#: field naming a target states in its help, written once here.
-TARGET_RULE = "default: `local` while you keep no other record"
+#: Which record a command takes where it names none (jobs.md §§ 1, 3, step 2): the rule every
+#: request field naming a machine states in its help, written once here.
+MACHINE_RULE = ("default: the run folder this machine's record names, else `local` while you keep no other "
+                "record")
 
 
-def target(what: str, more: str = "", **extra: Any) -> Any:
-    """A request field naming the machine record ``what`` is for, by its name: its help that and the
-    one rule a record is chosen by where it names none (`TARGET_RULE`), then ``more``; its place in
-    the manual the section on a machine's record."""
-    return Field(default=None, pattern=MACHINE_NAME, description=f"{what}; {TARGET_RULE}{more}",
-                 json_schema_extra={"manual": TARGET_SECTION, **extra})
+def machine(what: str, more: str = "", **extra: Any) -> Any:
+    """The one request field naming the machine ``what`` is for, `jobs.requests.machine`, by its
+    record's name (jobs.md § 1; framework.md § 7.2): its help that and the one rule a machine is chosen
+    by where it names none (`MACHINE_RULE`), then ``more``; its place in the manual the section on a
+    machine's record."""
+    return Field(default=None, pattern=MACHINE_NAME, description=f"{what}; {MACHINE_RULE}{more}",
+                 json_schema_extra={"manual": MACHINE_SECTION, **extra})
 
 
-class PrepareRequest(Model):
-    """A stage's or a job's folder, and the machine to prepare it for."""
-
-    dir: str = folder()
-    target: str | None = target("the machine record to prepare it for", "; only the first prepare takes it",
-                                doc="jobs.md § 3")
+def job() -> Any:
+    """A job's folder, as a job command names it (jobs.md §§ 5, 5.4)."""
+    return as_path("the job's folder, by its path from where you are: `runs/<study>/<machine>/jobs/<job>`",
+                   "folder", extra={**ARGUMENT, "doc": "jobs.md § 1.2"})
 
 
 class LaunchRequest(Model):
-    """A prepared stage's or job's folder, and how to wait for it."""
+    """A job's folder, and how to run it."""
 
-    dir: str = folder()
-    run: str | None = as_path("for a stage launched alone: a run of a stage it reads from, used instead of that "
-                              "stage's newest run, by its path",
-                              "folder", extra={"doc": "jobs.md § 2", "cli": "--from", "manual": FROM_SECTION},
-                              default=None)
+    job: str = job()
+    run: str | None = as_path("a run of a stage the job takes from, taken in place of that stage's newest finished "
+                              "run, by its path", "folder",
+                              extra={"doc": "jobs.md § 2", "cli": "--from", "manual": FROM_SECTION}, default=None)
+    wall: str | None = Field(default=None, pattern=whole(WALL.pattern),
+                             description="the job's wall for this launch alone, `[D-]HH:MM:SS`, in place of the one "
+                                         "prep wrote", json_schema_extra={"doc": "jobs.md § 5"})
     foreground: bool = Field(default=False, description="wait here until the job ends, Ctrl-C to stop it; exits 0 "
-                                                        "if every run finished, else 1",
+                                                        "if every stage finished, else 1",
                              json_schema_extra={"doc": "jobs.md § 5", "manual": FOLLOWING_SECTION})
-    in_sequence: str | None = as_path("the job's folder this launch runs inside; femkit sets it, never you", "folder",
-                                      extra={"doc": "jobs.md § 4.2", "hidden": True}, default=None)
-    in_job: str | None = Field(default=None, description="the job this launch runs inside; femkit sets it, never you",
-                               json_schema_extra={"doc": "jobs.md § 4.2", "hidden": True})
+    cold: bool = Field(default=False, description="run every stage and every set of the job anew, finished ones "
+                                                  "included, with the programs prep wrote",
+                       json_schema_extra={"doc": "jobs.md § 5"})
+
+
+# ------------------------------------------------------------------ a study's stages and jobs
+
+class StagesRequest(StudyRequest):
+    """One study's stages, for one engine and one machine: the engine whose plan composes them, and
+    the machine whose run folder holds their folders, which no stage is made from (workflow.md
+    §§ 4, 7; jobs.md § 1) — femkit's own options, never a value of the calculation (api.md § 4). The
+    engine is required: every stage instance is an engine's translation's, so a command naming none
+    is refused, `engine-unchosen`."""
+
+    machine: str | None = machine("the machine the stages are prepared for", doc="workflow.md § 7",
+                                  context="machine")
+    engine: str | None = engine(context="engine")
+
+
+class PrepRequest(StagesRequest):
+    """One study's prep, for one machine and the engine that solves it (workflow.md § 7): which
+    party solves — the person's decision, never a value of the calculation (api.md § 4; ADR 0025
+    decision 1)."""
+
+
+class CaseShowRequest(ProjectRequest):
+    """One case in full (workflow.md § 7): by its ID or a unique prefix of it; its study where that
+    prefix names cases of several; and the machine whose run folder its stages are read from
+    (framework.md § 7.2)."""
+
+    case: str = Field(description="the case, by its ID or a unique start of it", json_schema_extra=ARGUMENT)
+    study: str | None = Field(default=None, description="the case's study, where that start matches cases of several "
+                                                        "studies", json_schema_extra={"context": "study"})
+    machine: str | None = machine("the machine whose run folder its stages are read from", doc="workflow.md § 7",
+                                  context="machine")
 
 
 class JobStatusRequest(Model):
@@ -121,9 +157,9 @@ class JobListRequest(Model):
 
 
 class CancelRequest(Model):
-    """A job `job list` shows."""
+    """A job's folder: the job its newest start record names."""
 
-    id: str = Field(description="the job, as `job list` names it", json_schema_extra={**ARGUMENT, "doc": "jobs.md § 5.4"})
+    job: str = job()
 
 
 class DoctorRequest(Model):
@@ -150,9 +186,11 @@ class BootstrapRequest(InitRequest):
 
 DOCTOR = Verb("doctor", DoctorRequest, on_machine=True, effect="reads", manual="1-install.md")
 ENV_BOOTSTRAP = Verb("env.bootstrap", BootstrapRequest, on_machine=True, effect="changes", manual="1-install.md")
+STUDY_FLOW = Verb("study.flow", StagesRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")
+STUDY_PREP = Verb("study.prep", PrepRequest, on_machine=False, effect="changes", manual="5-studies-and-cases.md")
+CASE_SHOW = Verb("case.show", CaseShowRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")
 JOB_MACHINES = Verb("job.machines", MachinesRequest, on_machine=True, effect="reads", manual="1-install.md")
 JOB_PROBE = Verb("job.probe", ProbeRequest, on_machine=True, effect="changes", manual="1-install.md")
-JOB_PREPARE = Verb("job.prepare", PrepareRequest, on_machine=False, effect="changes", manual="7-run-a-study.md")
 JOB_LAUNCH = Verb("job.launch", LaunchRequest, on_machine=True, effect="changes", manual="7-run-a-study.md")
 JOB_STATUS = Verb("job.status", JobStatusRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")
 JOB_LIST = Verb("job.list", JobListRequest, on_machine=True, effect="reads", manual="7-run-a-study.md")

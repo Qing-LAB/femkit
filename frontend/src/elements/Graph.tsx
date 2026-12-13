@@ -10,7 +10,7 @@ import {
 import ELK, { type ElkNode } from "elkjs/lib/elk-api.js";
 import worker from "elkjs/lib/elk-worker.min.js?url";
 import "@xyflow/react/dist/style.css";
-import type { Graph as GraphPart, GraphNode, GraphPort, Page, Wire } from "../generated/schemas";
+import type { Box, Graph as GraphPart, GraphNode, GraphPort, Page, Wire } from "../generated/schemas";
 import {
   carried, carrying, iconOf, kindOf, lookOf, said, sectionLook, sentence, useControl, useDeclared, type Look,
 } from "../kernel/declared";
@@ -21,6 +21,7 @@ import { attach, type Ends, type Placed } from "./attach";
 import { Button } from "./Button";
 import { Fact } from "./Fact";
 import { Icon } from "./Icon";
+import { Sentence } from "./Sentence";
 import "./Graph.css";
 
 // The canvas (web.md §§ 2.2, 2.4, 9.2): every diagram drawn from its `Graph` as free-standing cards —
@@ -376,7 +377,7 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
         {node.note && <NoteLine note={node.note} />}
         {small ? (
           <div className="graph__kind-line">
-            {node.facts.map((f) => <span key={f.label} className="graph__value" title={f.label}>{f.value}</span>)}
+            {node.facts.map((f) => <span key={f.label} className="graph__value" title={f.label}><Sentence text={f.value} /></span>)}
             {copies && <span className="graph__copies">{copies}</span>}
           </div>
         ) : (
@@ -882,6 +883,16 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
 
 export function Graph({ graph, ...selecting }: { graph: GraphPart } & Selecting) {
   return <ReactFlowProvider><Canvas graph={graph} {...selecting} /></ReactFlowProvider>;
+}
+
+/** ``graph`` cut to one of its boxes (web.md §§ 2.4, 7.6: "its members alone are drawn"): its
+ *  members, and once each node that feeds one of them — a stage of another job it reads, drawn at the
+ *  input it feeds — that box alone its box. */
+export function oneBox(graph: GraphPart, box: Box): GraphPart {
+  const own = new Set(box.members);
+  const fed = new Set(graph.wires.filter((w) => own.has(w.target)).map((w) => w.source));
+  return { ...graph, nodes: graph.nodes.filter((n) => own.has(n.address) || fed.has(n.address)),
+           wires: graph.wires.filter((w) => own.has(w.target)), boxes: [box] };
 }
 
 /** The nodes related to ``selected`` by the one relation between the diagrams (web.md § 2.4): a

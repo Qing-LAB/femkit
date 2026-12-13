@@ -24,8 +24,8 @@ def main(argv: list[str]) -> int:
     if len(argv) != 2:
         return documents.stop(say("usage: {usage}", usage="python check_names.py NAMES REPORT"), 2)
     try:
-        names = documents.read(argv[0], "names")["names"]
-        report = documents.read(argv[1], "report")
+        names = documents.read(argv[0], documents.NAMES)["names"]
+        report = documents.read(argv[1], documents.REPORT)
     except documents.Malformed as exc:
         return documents.stop(exc.sentence, 2)
     missing = sorted(set(names) - set(report["groups"]))

@@ -450,10 +450,9 @@ USE_CUDA = true
 - **An engine environment's file holds how the environment is installed**,
   and nothing of its engine's: no engine, route, parser or row. Those are
   the engine's folder's ([`translation.md`](translation.md) § 11, the one
-  list of an engine's files). Not built yet: today the file states
-  `engine`, the link the run layer's table is to hold (plan § 4, checklist
-  item 14b), and holds its engine's `[plan]`, `[parser]` and input tables
-  (plan § 4, checklist item 14e).
+  list of an engine's files). Not built yet: today the file holds its
+  engine's `[plan]`, `[parser]` and input tables (plan § 4, checklist item
+  14e).
 - **A pin is written once.** A tool's packages and their versions are one
   list, in that tool's environment's file. A recipe that holds another
   tool too, as an engine's environment may hold Gmsh so that one activation
@@ -461,8 +460,7 @@ USE_CUDA = true
   never writes its pins again, as the earlier tool's recipes name one list.
   The named list is solved with the recipe's own, so it enters its lock and
   its install fingerprint, and moving a pin rebuilds every environment that
-  names the list. Not built yet (plan § 4, checklist item 14b): today
-  `elmer.toml` writes `gmsh=4.15.2` again, beside `gmsh.toml`'s.
+  names the list.
 
 **Where each part comes from.** An environment holds what its file lists,
 and nothing from the host:
@@ -632,8 +630,7 @@ for CUDA, and a cluster can run CPU jobs and GPU jobs side by side.
 run layer's table gives it beside the engine's environment
 ([`jobs.md`](jobs.md)), as the earlier tool's table names both; nothing
 forms it from the file's name. Today's are `elmer-cuda` and
-`ngsolve-cuda`. Not built yet (plan § 4, checklist item 14b): today the
-catalogue names it `<name>-cuda`.
+`ngsolve-cuda`.
 
 - `[cuda]` holds a `description`, added to the environment's own; `packages`
   solved only for the GPU environment; `executables` the audit finds only
@@ -696,16 +693,13 @@ last line its `version_command` prints.
 [`models.md`](models.md) § 2's, by the run layer's one table. Each takes,
 beside its own packages, every package the projects under the projects
 root list in their `[packages]`. No field of the definition says it, and
-the list names no environment. Not built yet (plan
-§ 4, checklist item 14b): today each project file holds a table for each
-environment, and `gmsh` and `postprocess` take theirs.
+the list names no environment.
 
 - A pip entry is installed by the environment's own pip (`programs.toml`'s
   `pip`), in pip's isolated mode (§ 5.3), after the manager's solve, as an
   opt-in pip package is (§ 3.7). It is there when its `*.dist-info` is in
   the prefix's `site-packages`, read by the same one reader. It never enters
-  the lock or the install fingerprint. Not built yet (plan § 4, checklist
-  item 14b).
+  the lock or the install fingerprint.
 - Every other entry is a conda constraint, from the declared channels, taken
   once on each machine. They are solved with the environment's own when it
   is built. A
@@ -920,6 +914,7 @@ exact commands. Every command comes from data, never from an engine's name.
 | `remove` | remove the prefix by its name, when it is replaced: `outdated`, `--clean`, or an `incomplete` one that cannot resume. It is also `env clean`'s one step | the kind's `remove` | environment |
 | `create` | create the environment by its name, from the saved lock for the current install fingerprint if there is one, else from the declared constraints (what the toolchain adds first, § 3.3, then the packages; `python=<minor>` added where it provides Python and does not take the control environment's packages). A plan made before the environment exists shows its prefix as `<prefix of femkit-NAME>` | the kind's `create` or `create_from_lock`, with `channel` for each line of `channels.txt` | environment |
 | `deliver` | where a package the projects list has no record in its `conda-meta/`, install into the prefix as it stands every package they list (§ 3.6) | the kind's `install` | environment that takes them |
+| `deliver-pip` | where a pip entry the projects list has no `*.dist-info` in the prefix's `site-packages`, install it by the environment's own pip, in pip's isolated mode, after the manager's solve (§ 3.6) | `programs.toml`'s `pip` | environment that takes them |
 | `lock` | save the exact package list as `<locks>/<name>/<install fingerprint>.txt`: `@EXPLICIT` and one package URL a line, the form every manager's `create --file` reads | the kind's `export_lock` | environment |
 | `forbid` | refuse if the lock holds a forbidden family | `packages.forbid` | environment |
 | `toolchain` | prove the toolchain inside the prefix (§ 3.3) | its `[toolchain]`, and its MPI's launch line for the two-rank run | environment with builds |
@@ -1508,11 +1503,11 @@ makes one plan, asks for one consent, then does five parts in order:
   (the person, 2026-12-09).
 - Its next step is `project demos`, or first, while `paths.projects` is
   unset, the step `settings.steps` gives for it, `config init`, which asks
-  for it ([`config.md`](config.md) § 3.2). The demos are no part of bootstrap: `env
-  bootstrap`, in `jobs`, lies below the `projects` domain that places them
-  ([`framework.md`](framework.md) § 1). The step reaches bootstrap by the
-  registry's one hand-down to the jobs domain, the `setup` of the `projects`
-  domain's `HANDS` ([`api.md`](api.md) § 6; [`projects.md`](projects.md) § 7).
+  for it ([`config.md`](config.md) § 3.2). The demos are no part of bootstrap:
+  the `projects` domain places them ([`projects.md`](projects.md) § 7).
+  `env bootstrap`, in `jobs`, names that step from the projects domain's
+  requests, which it may import, since `jobs` comes after `projects`
+  ([`framework.md`](framework.md) § 1).
 
 **On a cluster**, `bootstrap` and `install` run inside an interactive
 allocation, not on a login node, whose limits kill large builds. Where the

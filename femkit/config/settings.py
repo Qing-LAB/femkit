@@ -292,7 +292,7 @@ def asking(unset: list[str], machine: view.OtherMachine | None = None) -> tuple[
     each in words — for the machine ``machine``, where it is another's; none where none is unset —
     never an example written as if it were the person's (config.md § 3.2; workflow.md § 7)."""
     from femkit.config.requests import CONFIG_INIT  # the requests are built from this module's keys
-    return (view.command(CONFIG_INIT, note=f"asks for {' and '.join(unset)}", machine=machine),) if unset else ()
+    return (view.command(CONFIG_INIT, note=f"asks for {' and '.join(unset)}", on=machine),) if unset else ()
 
 
 def setting(dotted: list[str], note: str | None = None, machine: view.OtherMachine | None = None
@@ -306,11 +306,11 @@ def setting(dotted: list[str], note: str | None = None, machine: view.OtherMachi
     out: list[view.Action] = []
     for k in map(key, dotted):
         example = None if k.example is None else as_words(k.example)
-        out.append(view.command(CONFIG_SET, key=k.dotted, note=note, machine=machine, fills=[
+        out.append(view.command(CONFIG_SET, key=k.dotted, note=note, on=machine, fills=[
             view.Fill(field="value", label=k.dotted, example=example,
                       help=view.Help.of(k.description, view.explained(k.field)), json_schema=k.fragment)]))
         if k.empty is not None:
-            out.append(view.command(CONFIG_SET, note=empty_said(k), machine=machine, **_stating(k, [])))
+            out.append(view.command(CONFIG_SET, note=empty_said(k), on=machine, **_stating(k, [])))
     return tuple(out)
 
 
@@ -332,7 +332,7 @@ def setting_to(dotted: str, values: list[Any], machine: view.OtherMachine | None
     is another's (`_stating`): values that would do here, where the one set does not, or one given
     that is not the one set (config.md § 3.2), never an example written as if it were the person's."""
     from femkit.config.requests import CONFIG_SET  # the requests are built from this module's keys
-    return tuple(view.command(CONFIG_SET, machine=machine, **_stating(key(dotted), v)) for v in values)
+    return tuple(view.command(CONFIG_SET, on=machine, **_stating(key(dotted), v)) for v in values)
 
 
 def _stating(k: Key, value: Any) -> dict[str, Any]:

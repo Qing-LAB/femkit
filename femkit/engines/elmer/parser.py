@@ -4,8 +4,9 @@ formats, by the one API of `femkit/engines/parsing.py`.
 - `write(handed)` — a case's structure to the form of Elmer's input file, `case.sif`, spelling each
   value it is handed in Elmer's syntax: each group by its name, `Use Mesh Names`, its mesh
   `Mesh DB "." "mesh"`, `Max Output Level = 6`, `Echo Keywords at End`, and a VTU of the potential
-  with each cell's `GeometryIds`, its `Results Directory` and `Output File Name` read from the file
-  it is handed for that VTU, every one of these measured 2026-11-28 with Elmer 26.2; each condition,
+  with each cell's `GeometryIds`, its `Results Directory` the folder it is handed for that VTU and
+  its `Output File Name` its definition's declared default, every one of these measured 2026-11-28
+  with Elmer 26.2; each condition,
   material property and constant, the dimension's meaning, the step's kind and the element by its row
   of Elmer's definition's translation table, applied generically — one with no row refused by name.
   A group of the frame's dimension is a Body section, any other a Boundary Condition, so a material
@@ -18,7 +19,9 @@ formats, by the one API of `femkit/engines/parsing.py`.
   converge (`IterSolve: Linear iteration did not converge to tolerance`, printed from `Max Output
   Level = 6` up); its `ALL DONE` and `ERROR::` lines and its exit — never the exit alone, since
   Elmer exits 0 when a solver module it names fails to load (measured 2026-11-25).
-- `read(source)` — the VTU its solve wrote to `form/nodes`: each node's coordinates and the
+- `read(source)` — the VTU its solve wrote, in its results folder — one file on one rank, a piece
+  for each rank on several, its nodes the pieces share taken once — to `form/nodes`: each node's
+  coordinates and the
   formulation's field, by its declared name; each node's groups from each cell's `GeometryIds` —
   a body's cell its Body section's number, a boundary's its Boundary Condition section's number
   plus the offset (100, raised tenfold while not above the number of bodies) — the section's mesh
@@ -31,6 +34,7 @@ Standard library only at import.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 
@@ -49,11 +53,13 @@ INPUT, COMMENT, INDENT, CLOSE = "case.sif", "!", "  ", "End"
 #: The two sections a parameters row names by their headings, as the input writes them: each row
 #: spells its section and keyword as the input does, and `parsing.used` joins them.
 SIMULATION, SOLVER = "Simulation", "Solver 1"
-#: The artifact type of the VTU a solve on one rank writes.
+#: The artifact type of the VTU a solve writes: the folder its input names for its results.
 VTU = "solve/elmer-vtu"
-#: How Elmer names the VTU of a stationary solve on one rank: its output's name with its one step's
-#: number, `<name>_t0001.vtu`, in its results folder (measured 2026-11-28 with Elmer 26.2).
-ONE_RANK = re.compile(r"(?P<folder>[^/]+)/(?P<name>[^/]+)_t0001\.vtu")
+#: The folder a solve's VTU lies in, one name in its run (`artifacts.toml`), and the file Elmer
+#: writes there for a stationary solve, its output's name with its one step's number: on one rank
+#: `<name>_t0001.vtu`; on N ranks `<name>_t0001.pvtu`, naming one piece for each rank,
+#: `<name>_<N>np<k>_t0001.vtu` (measured 2026-11-28 and 2026-12-11 with Elmer 26.2).
+FOLDER = re.compile(r"[^/.]+")
 
 
 def _spell(value) -> str:
@@ -159,18 +165,18 @@ def _electrostatics(handed: form.Handed) -> form.Form:
     refused: list[tuple[str, Sentence]] = []
     d = handed.defaults
     vtu = handed.writes.get(VTU)
-    named = ONE_RANK.fullmatch(vtu.value) if vtu is not None else None
+    named = vtu is not None and FOLDER.fullmatch(vtu.value) is not None
     if vtu is None:
         refused.append((VTU, say("Elmer's solve writes {type}, which Elmer's definition does not say it may write",
                                  type=VTU)))
-    elif named is None:
-        refused.append((vtu.handle, say("Elmer writes the VTU of a stationary solve on one rank as {pattern}, not "
-                                        "{file}", pattern="<folder>/<name>_t0001.vtu", file=vtu.value)))
+    elif not named:
+        refused.append((vtu.handle, say("Elmer writes its VTU into the one folder its input names for its results, "
+                                        "not {file}", file=vtu.value)))
     header = form.Section("Header", (
         form.Entry("CHECK KEYWORDS Warn"),
         form.Entry(line=f'Mesh DB "." {_spell(handed.mesh.value)}', handles=(handed.mesh.handle,)),
-        *((form.Entry(line=f"Results Directory {_spell(named['folder'])}", handles=(vtu.handle,)),)
-          if named is not None else ())))
+        *((form.Entry(line=f"Results Directory {_spell(vtu.value)}", handles=(vtu.handle,)),)
+          if named else ())))
     simulation = form.Section(SIMULATION, (
         _entry("Max Output Level", d["output_level"]),
         *_meaning(handed, refused),
@@ -247,8 +253,7 @@ def _electrostatics(handed: form.Handed) -> form.Form:
     members.append(form.Section("Solver 2", (
         form.Entry("Exec Solver = After Simulation"), form.Entry('Equation = "VtuOut"'),
         form.Entry('Procedure = "ResultOutputSolve" "ResultOutputSolver"'),
-        *((form.Entry(line=f"Output File Name = {_spell(named['name'])}", handles=(vtu.handle,)),)
-          if named is not None else ()),
+        _entry("Output File Name", d["output_name"]),
         form.Entry("Output Format = vtu"), form.Entry("Save Geometry Ids = Logical True"))))
     conditions = {c.group: c for c in handed.conditions}
     for n, g in enumerate(boundaries, 1):
@@ -369,38 +374,64 @@ def _sections(used: dict) -> tuple[dict[int, set[int]], dict[int, set[int]]]:
     return bodies, boundaries
 
 
+def pieces(folder: str) -> list[str]:
+    """The VTU files of the solve whose results folder is ``folder``, as Elmer wrote them whatever the
+    process count: the pieces its one `.pvtu` names, one for each rank, in their order; else its one
+    `.vtu` (measured 2026-12-11 with Elmer 26.2). meshio reads each piece alone, never the `.pvtu`."""
+    import xml.etree.ElementTree as tree
+
+    held = sorted(os.listdir(folder))
+    parallel = [f for f in held if f.endswith("_t0001.pvtu")]
+    if parallel:
+        root = tree.parse(os.path.join(folder, parallel[0])).getroot()
+        return [os.path.join(folder, p.get("Source")) for p in root.iter("Piece")]
+    return [os.path.join(folder, f) for f in held if f.endswith("_t0001.vtu")]
+
+
 def read(source: "parsing.Source"):
-    """`form/nodes` from the VTU a solve on one rank wrote (models.md § 9.1; workflow.md § 2.4)."""
+    """`form/nodes` from the VTU a solve wrote into its results folder (models.md § 9.1; workflow.md
+    § 2.4): on one rank its one file; on several, each rank's piece, every node the pieces share
+    taken once, by its coordinates, a member of each group any piece puts it in — so the same
+    stages read a solve on one rank or many."""
     import meshio
     import numpy
     import xarray
 
     doc = source.read
-    vtu = meshio.read(str(source.files[parsing.shared(VTU)]))
     bodies, boundaries = _sections(source.status["used"])
     offset = 100
     while offset <= len(bodies):
         offset *= 10
     names = sorted(source.groups)
-    member = numpy.zeros((len(vtu.points), len(names)), dtype="i1")
     regions = {name: {int(r) for r in source.groups[name]} for name in names}
-    for block, ids in zip(vtu.cells, vtu.cell_data["GeometryIds"]):
-        for gid in numpy.unique(ids):
-            gid = int(gid)
-            targets = boundaries.get(gid - offset, set()) if gid > offset else bodies.get(gid, set())
-            nodes = numpy.unique(block.data[ids == gid])
-            for j, name in enumerate(names):
-                if targets & regions[name]:
-                    member[nodes, j] = 1
     field = doc["field"]
-    data = {field: xarray.DataArray(numpy.asarray(vtu.point_data[field.lower()]).reshape(-1),   # Elmer's own name
-                                    dims=("node",), attrs={"units": doc["unit"]}),
+    points, values, members = [], [], []
+    for path in pieces(str(source.files[parsing.shared(VTU)])):
+        vtu = meshio.read(path)
+        member = numpy.zeros((len(vtu.points), len(names)), dtype="i1")
+        for block, ids in zip(vtu.cells, vtu.cell_data["GeometryIds"]):
+            for gid in numpy.unique(ids):
+                gid = int(gid)
+                targets = boundaries.get(gid - offset, set()) if gid > offset else bodies.get(gid, set())
+                nodes = numpy.unique(block.data[ids == gid])
+                for j, name in enumerate(names):
+                    if targets & regions[name]:
+                        member[nodes, j] = 1
+        points.append(numpy.asarray(vtu.points))
+        values.append(numpy.asarray(vtu.point_data[field.lower()]).reshape(-1))      # Elmer's own name
+        members.append(member)
+    xyz, first, which = numpy.unique(numpy.concatenate(points), axis=0, return_index=True, return_inverse=True)
+    order = numpy.argsort(first)                             # each node where a piece first gives it
+    member = numpy.zeros((len(xyz), len(names)), dtype="i1")
+    numpy.maximum.at(member, numpy.asarray(which).reshape(-1), numpy.concatenate(members))
+    xyz, member, value = xyz[order], member[order], numpy.concatenate(values)[first][order]
+    data = {field: xarray.DataArray(value, dims=("node",), attrs={"units": doc["unit"]}),
             "in_group": xarray.DataArray(member, dims=("node", "group"), attrs={"units": "1"})}
     unit = {**doc["form"]["coordinates"], **doc["form"]["optional"]}   # each coordinate's, as the form declares it
-    coords = {"x": ("node", vtu.points[:, 0], {"units": unit["x"]}), "y": ("node", vtu.points[:, 1], {"units": unit["y"]}),
+    coords = {"x": ("node", xyz[:, 0], {"units": unit["x"]}), "y": ("node", xyz[:, 1], {"units": unit["y"]}),
               "group": ("group", numpy.array(names, dtype=object))}
     if doc["dimension"] == 3:
-        coords["z"] = ("node", vtu.points[:, 2], {"units": unit["z"]})
+        coords["z"] = ("node", xyz[:, 2], {"units": unit["z"]})
     return xarray.Dataset(data, coords=coords)
 
 
@@ -424,7 +455,7 @@ FIXTURES = (
     parsing.Fixture("status", {"log": "iteration_limit.log", "exit": 1},
                     {"outcome": "failed", "reason": Sentence.plain(
                         "ERROR:: IterSolve: Numerical Error: Too many iterations were needed.").data()}),
-    parsing.Fixture("read", {"files": {"outputs.elmer_vtu": "case_t0001.vtu"}, "log": "finished.log", "exit": 0,
+    parsing.Fixture("read", {"files": {"outputs.elmer_vtu": "results"}, "log": "finished.log", "exit": 0,
                              "formulation": "electrostatics", "dimension": 2,
                              "groups": {"square": [7], "left": [11], "right": [12], "sides": [13]}},
                     {"nodes": 144, "groups": ["left", "right", "sides", "square"], "left.x.max": 0.0,

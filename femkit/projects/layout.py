@@ -104,13 +104,13 @@ class PartKind(Model):
 
 
 #: What the door forms inside a folder that holds no part (projects.md §§ 2, 6), each by what it is,
-#: with the steps its path is formed from: a stage's calculation folder, by its study, the machine
-#: whose run folder holds it, its kind and its ID (workflow.md § 4; jobs.md § 1); a launch folder,
-#: by its study, its machine and its name (jobs.md § 1.2); a case's
+#: with the steps its path is formed from: a stage's folder, by its study, the machine whose run
+#: folder holds it, its kind and its ID (workflow.md § 4; jobs.md § 1); a job's folder, by its study,
+#: its machine and its name (jobs.md § 1.2); a case's
 #: file, by its study and its ID (models.md § 5.3); a study's computed definitions' values, kept,
 #: by its study (models.md § 3); in a demo, what one replacement moved aside, by its moment
 #: (projects.md § 7). The layout declares each once.
-FORMED = {"stage": ("study", "machine", "kind", "id"), "launch": ("study", "machine", "name"), "case": ("study", "id"),
+FORMED = {"stage": ("study", "machine", "kind", "id"), "job": ("study", "machine", "name"), "case": ("study", "id"),
           "definitions": ("study",), "moment": ("moment",)}
 
 
@@ -122,7 +122,7 @@ class Folder(Model):
     writer: Writer = Field(description="who writes it: femkit, a run, or you")
     moves: Moves = Field(description="whether it moves with the project, is regenerated, or stays local")
     holds: dict[str, str] = Field(default_factory=dict, description="what the door forms inside it, each by what it "
-                                  "is — a stage's calculation folder, `stage`; a launch folder, `launch`; a case's "
+                                  "is — a stage's folder, `stage`; a job's folder, `job`; a case's "
                                   "file, `case`; a study's kept definitions, `definitions`; in a demo, what one "
                                   "replacement moved aside, `moment` — with its path from this folder, each step "
                                   "it is formed from a placeholder of its own: `{study}/{machine}/{kind}/{id}`",
@@ -318,7 +318,7 @@ class Layout(Model):
         return any(fnmatch.fnmatchcase(name, pattern) for pattern in self.editor_files)
 
     def formed(self, what: str) -> str:
-        """Where the door forms ``what`` — a stage's folder, a launch folder, a case's file, a
+        """Where the door forms ``what`` — a stage's folder, a job's folder, a case's file, a
         study's kept definitions — as the layout declares it: its folder at the project's top, then
         its path there, each step it is formed from a placeholder (`runs/{study}/{machine}/{kind}/{id}`)."""
         return next(f"{f}/{v.holds[what]}" for f, v in self.folders.items() if what in v.holds)
@@ -332,6 +332,17 @@ class Layout(Model):
         counted as their change, taken by an archive only with its runs (projects.md §§ 4, 7)."""
         return frozenset(f for f, v in self.folders.items() if v.writer != "person")
 
+    def entered(self, path: str) -> bool:
+        """Whether the walk of a project enters its folder ``path``, by its POSIX path from the
+        project's folder: every folder but those femkit or a run writes, and in those only as deep as
+        what the door forms there (`holds`) — a stage's folder is listed with its own files, never
+        walked further: what a run left inside it is the jobs domain's (projects.md § 6)."""
+        steps = path.split("/")
+        folder = self.folders.get(steps[0])
+        if folder is None or folder.writer == "person":
+            return True
+        return len(steps) <= max((1 + len(p.split("/")) for p in folder.holds.values()), default=0)
+
     def local(self) -> frozenset[str]:
         """The folders holding no part that stay local, never moving with the project: `.femkit`."""
         return frozenset(f for f, v in self.folders.items() if v.moves == "local")
@@ -342,8 +353,8 @@ class Layout(Model):
 
     def address(self, text: str, made: bool = False) -> Address | addresses.Made:
         """``text`` read as an address against these kinds (projects.md § 5): a part, a value in
-        it, or a folder part's file; with ``made``, or what femkit makes — a stage, a launch
-        folder, a job. Refused, `bad-address`, otherwise."""
+        it, or a folder part's file; with ``made``, or what femkit makes — a stage, a
+        job's folder. Refused, `bad-address`, otherwise."""
         found = addresses.parse(text, self.named(), self.libraries(),
                                 {k: v.file for k, v in self.kinds.items() if v.shape == "folder"})
         if not made and not isinstance(found, Address):

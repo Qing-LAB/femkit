@@ -48,6 +48,9 @@ Say = Callable[[str], None]  # hears what a step reports while it runs
 #: § 5): the toolchain's proof and the audit, each run inside the prefix, and the download of a
 #: source's archive, femkit's own, in no environment, declared there for its time limit alone.
 DISCARD_LOCK, REMOVE, CREATE, DELIVER, LOCK, FORBID = "discard-lock", "remove", "create", "deliver", "lock", "forbid"
+#: The step that delivers the pip packages the projects list, by the environment's own pip, after the
+#: manager's solve, as the opt-in pip packages are (envs.md § 3.6).
+DELIVER_PIP = "deliver-pip"
 TOOLCHAIN, FETCH, UNPACK, CONFIGURE, COMPILE, INSTALL = "toolchain", "fetch", "unpack", "configure", "compile", "install"
 AUDIT, MANIFEST = "audit", "manifest"
 #: The validate a task ends with: its own operation, shown under its step (envs.md § 4.1).
@@ -68,6 +71,7 @@ class Installing:
     name: str
     managed: str                              # its name with the manager, by which every command names it (envs.md § 3.1)
     env: EnvironmentDefinition
+    engine: str | None                        # the engine the run layer's table runs in it; none for a tool's (§ 3.2)
     prefix: Path | None                       # as the manager lists it (envs.md § 3.1); none before its create
     manager: Manager
     channels: list[str]
@@ -78,6 +82,7 @@ class Installing:
     programs: Mapping[str, Program]           # femkit's programs an install runs, as programs.toml has them (§ 5)
     now: Callable[[], datetime] = clock.now   # the invocation's clock (core.md § 6): what the manifest is stamped with
     projects: list[str] = field(default_factory=list)   # the packages the projects declare, beside its own (envs.md § 4.3)
+    projects_pip: list[str] = field(default_factory=list)   # the pip packages they declare, by its own pip (§ 3.6)
     settings: dict[str, list[str]] | None = None        # the person's settings its commands set aside, each with where
                                                         # the manager read it; none where they cannot be read (§ 5)
     step_variables: Mapping[str, str] = field(default_factory=dict)   # what every step inside the prefix runs with,
@@ -125,11 +130,12 @@ def target(ctx: Context, name: str) -> Installing:
     where = m.prefix(managed)
     found = m.settings()
     return Installing(
-        name=name, managed=managed, env=states_of.definition(ctx, name), prefix=where, manager=m,
+        name=name, managed=managed, env=states_of.definition(ctx, name), engine=catalogue.tools(ctx).engine_of(name),
+        prefix=where, manager=m,
         channels=control.channels, python_minor=control.python_minor,
         cuda_architectures=config.build.cuda_architectures, jobs=settings.build_jobs(config),
         install_fingerprint=states_of.install_fingerprint(ctx, name, m.kind_name), programs=catalogue.programs(ctx),
-        now=ctx.now, projects=states_of.added(ctx, name),
+        now=ctx.now, projects=states_of.added(ctx, name), projects_pip=states_of.added_pip(ctx, name),
         settings=found.neutralised if found.read else None, step_variables=catalogue.process(ctx).step_variables,
     )
 
@@ -265,6 +271,8 @@ def plan_steps(t: Installing, *, remove_first: str | None = None, discard_lock: 
         if t.env.provides.modules or proven else None)      # nothing for Python to find: no command
     steps.append(Step(id=AUDIT, describe="check every program and module it provides is inside it",
                       argv=tuple(found) if found else None))
+    if t.projects_pip:           # after the manager's solve, never in its lock or fingerprint (envs.md § 3.6)
+        steps.append(_deliver_pip(t, t.projects_pip))
     steps.append(_manifest())
     return steps
 
@@ -281,6 +289,14 @@ def _deliver(t: Installing, packages: list[str]) -> Step:
                 argv=tuple(t.manager.install(t.managed, t.channels, packages)))
 
 
+def _deliver_pip(t: Installing, packages: list[str]) -> Step:
+    """The step that installs ``packages``, the projects' pip packages, by the environment's own pip in
+    pip's isolated mode, inside its prefix (`programs.toml`'s `pip`; envs.md § 3.6)."""
+    return Step(id=DELIVER_PIP, describe=f"install the pip packages your projects add into {t.managed} with its own "
+                                         f"pip: {' '.join(packages)}",
+                argv=tuple(t.inside.program(t.programs[PIP], *packages)))
+
+
 def _lock(t: Installing) -> Step:
     return Step(id=LOCK, describe=f"save the exact package list to {text.path(t.lock)}",
                 argv=tuple(t.manager.export_lock(t.managed)))
@@ -293,8 +309,10 @@ def deliver_steps(t: Installing) -> list[Step]:
     them; its manifest written again — never a removal or a create. Its saved lock stays its
     create's, keyed by its install fingerprint: saved again, it would also hold any opt-in package
     `--with-dev-tools` put into the prefix; a later create from it delivers the projects' packages
-    again (`plan_steps`)."""
-    return [_deliver(t, t.projects), _manifest()]
+    again (`plan_steps`). Their pip packages, each by the environment's own pip, come after the
+    manager's install (envs.md § 3.6)."""
+    return [*([_deliver(t, t.projects)] if t.projects else []),
+            *([_deliver_pip(t, t.projects_pip)] if t.projects_pip else []), _manifest()]
 
 
 # ------------------------------------------------------------------ the opt-in test tooling
@@ -718,7 +736,7 @@ def step_manifest(t: Installing, step: Step, log: Path, note: Say) -> str:
     _note(log, result.stdout + result.stderr)
     if _ended(t, result, log) == KILLED:
         return KILLED
-    version = engines.version_reader(t.env.engine)(result.stdout, result.stderr)
+    version = engines.version_reader(t.engine)(result.stdout, result.stderr)
     if version != t.env.version:
         _note(log, str(say("the version probe reported {version}; the definition requires {wanted}", version=version,
                            wanted=t.env.version)))
@@ -745,6 +763,12 @@ def step_dev_tools_conda(t: Installing, step: Step, log: Path, note: Say) -> str
     return _run(t, step, log)
 
 
+def step_deliver_pip(t: Installing, step: Step, log: Path, note: Say) -> str:
+    """The projects' pip packages, by the environment's own pip inside the prefix, with what every step
+    there runs with (envs.md § 3.6)."""
+    return _ended(t, t.inside.run(step.argv, declared=t.programs[PIP], more=t.in_prefix(), log=log), log)
+
+
 def step_dev_tools_pip(t: Installing, step: Step, log: Path, note: Say) -> str:
     """The opt-in pip packages, by the environment's own pip inside the prefix, with what every step
     there runs with (envs.md § 3.7)."""
@@ -767,6 +791,7 @@ def step_dev_tools_step(t: Installing, step: Step, log: Path, note: Say) -> str:
 
 STEP_KINDS: dict[str, Callable[[Installing, Step, Path, Say], str]] = {
     REMOVE: step_remove, DISCARD_LOCK: step_discard_lock, CREATE: step_create, DELIVER: step_deliver,
+    DELIVER_PIP: step_deliver_pip,
     LOCK: step_lock, FORBID: step_forbid, TOOLCHAIN: step_toolchain, FETCH: step_fetch, UNPACK: step_unpack,
     CONFIGURE: step_configure, COMPILE: step_compile, INSTALL: step_install, AUDIT: step_audit,
     MANIFEST: step_manifest, DEV_TOOLS_CONDA: step_dev_tools_conda, DEV_TOOLS_PIP: step_dev_tools_pip,

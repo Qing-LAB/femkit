@@ -2,7 +2,7 @@
 definitions in it, while it holds a copy — an operation called through the registry as a surface
 calls it, a changing one planned again later, a refusal told apart by its code, a sentence read by
 its values, the files this process opens counted, a lock held by another process, an environment
-left as an install leaves it, a machine record, part schemas, checks and makers of a test's own
+left as an install leaves it, a machine record, part schemas and checks of a test's own
 registered as a package's are, a project opened as femkit's start leaves the door, a projects root
 stated, a copy of a project template — the Laplace square and the layered capacitor as fixtures —
 every command of the command line with its options, a contract or the plan cited as a text would
@@ -26,9 +26,10 @@ import stat
 import subprocess
 import sys
 import time
+import tomllib
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -39,7 +40,7 @@ from femkit.config.probe import GPU_QUERY, place
 from femkit.core import clock, dirs
 from femkit.core.errors import Refusal
 from femkit.core.operations import Context
-from femkit.core.persist import write_json
+from femkit.core.persist import write_json, write_toml
 from femkit.core.process import Identity, end, identify
 from femkit.core.schema import Model
 from femkit.definitions.catalogue import load_environments, load_managers, load_programs, load_schedulers
@@ -51,7 +52,7 @@ from femkit.projects import checking, door
 from femkit.projects.project import Project
 
 
-#: The name a test registers what it adds of its own under — part schemas, checks, a maker — beside
+#: The name a test registers what it adds of its own under — part schemas, checks — beside
 #: femkit's own modules' names (api.md § 6; testing.md § 2.1).
 OWN = "tests"
 
@@ -90,12 +91,10 @@ def files():
 
 
 def monitor() -> str:
-    """The monitor's name in a calculation folder: the registry's program marked `every_run`, by its
-    file's last name (workflow.md § 2.1; jobs.md § 4.3)."""
-    from femkit.definitions.stages import file_of
+    """The monitor's path in femkit's zip: the registry's program marked `every_run` (workflow.md
+    § 2.1; jobs.md §§ 1.1, 4.3)."""
     from femkit.jobs import prepare
-    (path,) = prepare.watched(ctx())
-    return file_of(path)
+    return prepare.watched(ctx())
 
 
 def run(name: str, /, **request):
@@ -408,20 +407,6 @@ def own_verbs(*verbs):
         registry.register_verbs(OWN, ())
 
 
-@contextmanager
-def own_maker(maker):
-    """A maker of launch folders of a test's own — a `jobs.makers.MakerSteps` — handed to the jobs
-    domain by the registry's public registration, the call femkit's start makes for each module that
-    hands it something, under the test's own name (api.md § 6; testing.md § 2.1), and that name
-    handed nothing after, by the same call."""
-    from femkit.jobs import makers
-    registry.register_hands(OWN, makers.HandDown(makers=(maker,)))
-    try:
-        yield maker
-    finally:
-        registry.register_hands(OWN, makers.HandDown())
-
-
 def opened(folder: Path) -> door.Opened:
     """The project at ``folder`` — a template in place, or a test's own — opened through the one
     door as an operation opens it after femkit's start: every part schema and check registered
@@ -477,9 +462,8 @@ def this_machine() -> Path:
 # A run script runs for real behind the tripwires: the environment it enters is a stand-in one where
 # the stand-in manager keeps its environments, in the test's own folder, entered by its name by a
 # stand-in activation hook the record's manager prints as its own — a `conda` shell function — never
-# the person's manager; the web server's child enters the `web` environment by the same hook;
-# femkit's control environment, `femkit`, which a sequence's walk enters, is a stand-in one too,
-# whose `femkit` command runs this checkout on the test's own python.
+# the person's manager; the web server's child enters the `web` environment by the same hook. A job
+# runs with no femkit: no control environment stands in, and a `femkit` on PATH is a tripwire.
 
 CHECKOUT = Path(__file__).resolve().parents[1]
 
@@ -492,7 +476,7 @@ CITED = re.compile(r"\b(?:" + "|".join(re.escape(p.stem) for p in (CHECKOUT / "d
 # The stand-in activation hook: `conda activate NAME` enters the environment of that name where the
 # stand-in manager keeps its environments — none there, it fails, as conda's does — and puts its bin
 # first, then the tripwires, so a command that reaches an outside program still fails the test. While
-# the calculation folder holds `hold`, it waits, its run script's process ID beside it in `held.pid`:
+# the stage folder holds `hold`, it waits, its run script's process ID beside it in `held.pid`:
 # a run held there has started and does not end. With SITE_FIRST set — by the preamble, the one thing
 # that runs between the clean start and the activation — the folder it names stays first on PATH, as a
 # site's `python` can stay first after an activation (jobs.md § 2).
@@ -506,11 +490,6 @@ STAND_IN_HOOK = """conda() {
   export PATH
 }
 """
-# The stand-in `femkit` command of the control environment: this checkout on the test's python, as
-# the launcher `env bootstrap` writes runs it (envs.md § 8.3).
-STAND_IN_FEMKIT = f'#!/bin/sh\nexec {sys.executable} -I {CHECKOUT}/femkit/__main__.py "$@"\n'
-
-
 def stand_in_hook(tripwire_dir: Path) -> Path:
     """The stand-in manager printing the stand-in hook as its own (`HOOK`): `conda activate NAME`
     enters an environment where it keeps its environments. Written into the manager's root while the
@@ -533,11 +512,15 @@ def stand_in_machine(tmp_path: Path, tripwire_dir: Path, environments: dict[str,
     """This machine as config.toml states it — activation by `conda activate` (`activation_stated`) —
     the stand-in manager printing the stand-in hook as its own (`stand_in_hook`), each environment of
     ``environments`` a stand-in one where the stand-in manager keeps its environments (`made`), its
-    `bin` holding the test's python and the programs given, name: text, and a stand-in control
-    environment, `femkit`, beside them. Returns the manager's root."""
+    `bin` holding the test's python and the programs given, name: text; no control environment, and
+    a `femkit` command on PATH a tripwire, so a job that called femkit fails the test (jobs.md § 4.4).
+    Returns the manager's root."""
     root = stand_in_hook(tripwire_dir)
-    from femkit.core.dirs import CONTROL
-    for env, programs in {**environments, CONTROL: {"femkit": STAND_IN_FEMKIT}}.items():
+    femkit_ = tripwire_dir / "femkit"
+    if not femkit_.exists():
+        femkit_.write_text(tripwire_text(tripwire_dir / REACHED))
+        femkit_.chmod(0o755)
+    for env, programs in environments.items():
         bin_ = made(env) / "bin"
         bin_.mkdir(parents=True)
         (bin_ / "python").symlink_to(sys.executable)
@@ -579,6 +562,23 @@ def rewrite(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     assert text.count(old) == 1, f"{old!r} is in {path} {text.count(old)} times"
     path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def toml_changed(path: Path, change) -> None:
+    """A TOML file of a test's own — its copy of the definitions — as TOML reads it, changed in place by
+    ``change`` and written back, as a person editing it leaves it."""
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    change(data)
+    write_toml(path, data)
+
+
+def packages_listed(project: Path, entries: str) -> None:
+    """The project at ``project`` listing the packages its scripts need, ``entries`` its one list as the
+    person writes it, at its project file's top level, before its first table (models.md § 2)."""
+    file = project / "project.toml"
+    text = file.read_text(encoding="utf-8")
+    at = text.index("\n[")
+    file.write_text(f"{text[:at]}\npackages = {entries}\n{text[at:]}", encoding="utf-8")
 
 
 def handed(held: dict, **tables):
@@ -906,25 +906,26 @@ def _program_name(argv: list) -> str:
     return Path(words[0] if "-c" in words[1:] or script is None else script).stem
 
 
-def program(source: Path, work: Path) -> str:
-    """``source`` copied into ``work`` with the modules every femkit program has beside it, as a
-    stage's run holds the program it runs (jobs.md § 1.1; framework.md § 1): its name there."""
-    import shutil
+def staged(path: str, work: Path, *more: str) -> list[str]:
+    """The program a stage's job runs, by its path in `programs.toml` (workflow.md § 2.1), in femkit's
+    zip as prep writes it into ``work`` — with the programs ``more`` a request names beside it, every
+    module their chains reach, those every such program has, the monitor and the one reader of
+    "finished" (jobs.md § 1.1): the words that start it there after the python, `<zip> <path>`."""
+    from femkit.core import persist
     from femkit.jobs import prepare
-    for file in (source, *prepare.sources(ctx(), ()).values()):
-        shutil.copyfile(file, work / file.name)
-    return source.name
+    name = files().name("zip")
+    persist.write_stream(work / name, [prepare.zipped(ctx(), [path, *more])])
+    return [name, path]
 
 
-def staged(path: str, work: Path) -> str:
-    """The program a stage's job runs, by its path in `programs.toml` (workflow.md § 2.1), copied
-    into ``work`` with every module its chain reaches and those every such program has, as `job
-    prepare` copies them (jobs.md § 1.1): its name there."""
-    from femkit.definitions import catalogue
-    from femkit.definitions.programs import reached
-    for module in reached(catalogue.programs(ctx()), [path])[1:]:
-        program(catalogue.program_source(module), work)
-    return program(catalogue.program_source(path), work)
+def importable(path: str, work: Path) -> dict[str, str]:
+    """The variables under which the modules of the program ``path``'s chain import by the names its
+    file imports, from femkit's zip in ``work`` that `staged` wrote — as the zip's own start puts
+    them on Python's path (`prepare.chain`; jobs.md § 1.1): for a test that calls into one."""
+    import os
+    from femkit.jobs import prepare
+    zip_ = work / files().name("zip")
+    return {"PYTHONPATH": os.pathsep.join(str(zip_ / f) if f else str(zip_) for f in prepare.chain(ctx(), path))}
 
 
 def said(result, *fragments: str) -> bool:
@@ -998,10 +999,97 @@ def mesh(work: Path, contract: dict, **recipe):
     write_json(work / "recipe.json", documents.make(
         "recipe", dimension=contract["dimension"], groups=contract["groups"],
         **{"growth": None, "sizes": {}, **recipe}))
-    meshed = inside("gmsh", ["python", staged("stages/gmsh_mesh.py", work), "recipe.json", "geometry.xao", "mesh.msh",
+    meshed = inside("gmsh", ["python", *staged("stages/gmsh_mesh.py", work), "recipe.json", "geometry.xao", "mesh.msh",
                              "regions.json"], work)
     if not meshed.ok:
         return meshed
-    return inside("gmsh", ["python", staged("stages/check_mesh.py", work), "recipe.json", "regions.json",
+    return inside("gmsh", ["python", *staged("stages/check_mesh.py", work), "recipe.json", "regions.json",
                            "checked.json", "outputs.json", "mesh.msh"], work)
 
+
+
+# ------------------------------------------------------------------ runs and jobs (jobs.md §§ 4.2, 5.1, 5.2)
+
+@contextmanager
+def inside_folder(folder: Path):
+    """The test process's working folder ``folder`` within the block: where a program of a run's
+    reads its run from."""
+    held = Path.cwd()
+    os.chdir(folder)
+    try:
+        yield folder
+    finally:
+        os.chdir(held)
+
+
+def finished_run(folder: Path) -> Path:
+    """A stage's run that finished, its next run in its stage folder ``folder``: the request and
+    `prepared.json` copied in as the opener copies them, each output its request lists left there, its
+    start record, its end, its check's verdict and outputs written through femkit's own models as the
+    run script and its check write them — started on another host, so its run's word is not asked —
+    and its `finished.json` written by the one reader of "finished" itself, as a run's last act
+    (jobs.md §§ 4, 5.1, 5.2)."""
+    from femkit.core import persist
+    from femkit.engines.stages import documents, finished
+    from femkit.jobs import runs
+    run = runs.next_run(ctx(), folder)
+    run.mkdir()
+    req = runs.request_of(ctx(), folder)
+    names = files()
+    for copied in (names.name("request"), names.name("prepared")):
+        (run / copied).write_bytes((folder / copied).read_bytes())
+    made = finished.of_sets(req.outputs, req.sets)
+    for output in made:
+        (run / output).parent.mkdir(parents=True, exist_ok=True)
+        (run / output).write_text(output)
+    now = "2026-01-01T00:00:00+00:00"
+    for role, model in (("started", runs.RunStarted(time=now, host="elsewhere")),
+                        ("ended", runs.RunEnded.model_validate({"schema": documents.schema(documents.ENDED),
+                                                                "status": 0, "time": now, "reason": None}))):
+        persist.write_json(run / names.name(role), model.model_dump(mode="json", by_alias=True,
+                                                                    exclude_none=role == "started"))
+    if req.check:
+        documents.write(str(run / names.record("checked")), documents.CHECKED, documents.make(
+            documents.CHECKED, passed=True, reason=None, warnings=[]))
+        documents.write(str(run / names.record("outputs")), documents.OUTPUTS, documents.make(
+            documents.OUTPUTS, files={o: persist.sha256(run / o) for o in made}))
+    with inside_folder(run):
+        finished.main(["--request", names.name("request"), "--ended", names.name("ended"), "--checked",
+                       names.record("checked"), "--outputs", names.record("outputs"), "--writes",
+                       names.record("finished")])
+    assert (run / names.record("finished")).is_file(), f"{run} did not finish"
+    return run
+
+
+def prepared_of(folder: Path) -> dict:
+    """What a folder's prepare, or a run's copy of it, records: `prepared.json` (jobs.md § 3)."""
+    import json
+    return json.loads((folder / files().name("prepared")).read_text())
+
+
+def serial_raised(programs: Path, path: str) -> int:
+    """The serial ``path``'s entry in the definitions' `programs.toml` carries, raised by one there,
+    as a newer femkit carries it; the serial it carried."""
+    from femkit.definitions import catalogue
+    serial = catalogue.programs(ctx())[path].version.serial
+    held = programs.read_text()
+    at = held.index(f'["{path}"]')
+    programs.write_text(held[:at] + held[at:].replace(f"serial = {serial},", f"serial = {serial + 1},", 1))
+    return serial
+
+
+def job_going(job: Path, process: int | None = None, cold: bool = False) -> Path:
+    """A start record of the job in ``job``'s folder naming a live process on this host — the test's
+    own, or ``process`` — as `job.sh` writes its start record (jobs.md § 4.2), launched with `--cold`
+    where ``cold`` says so: the job goes."""
+    from femkit.core import persist, process as processes
+    from femkit.jobs import record, runs, stages
+    held = processes.identify(process or os.getpid())
+    newest = stages.newest_start(ctx(), job)
+    number = (files().number("start", newest.name) + 1) if newest is not None else 1
+    file = job / files().numbered("start", number)
+    persist.write_json(file, runs.RunStarted(time=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00"),
+                                             host=record.host_identity(), pid=held.pid, start=held.start,
+                                             boot=held.boot, cold=cold).model_dump(mode="json", exclude_none=True,
+                                                                                    exclude_defaults=True))
+    return file

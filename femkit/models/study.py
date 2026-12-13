@@ -45,22 +45,22 @@ Its findings:
 
 from __future__ import annotations
 
+import re
 from fractions import Fraction
 from typing import Annotated, Any, Iterator, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from femkit.core import view
 from femkit.core.issues import Issue
 from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_reference, closed, closest, field_extras,
                                 meant, whole, written_keys)
-from femkit.core.units import UnitError
-from femkit.core.sentence import Sentence, lines, say, spoken
+from femkit.core.units import MEMORY_LETTERS, UnitError
+from femkit.core.sentence import Sentence, lines, one_of, say, spoken
 from femkit.definitions.formulations import FormulationDefinition
 from femkit.definitions.meshers import EngineRoute, route
 from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
 from femkit.geometry.recipe import ORDER
-from femkit.jobs.request import Resources
 from femkit.materials.material import ValueDataset, varies_with
 from femkit.models import axes
 from femkit.models.parts import (ASSIGNMENT, DATASETS, PROPERTY, SIZE, Contract, cited, contract, datasets,
@@ -128,11 +128,26 @@ class Numerics(Model):
 
 
 class Axis(Model):
-    """One axis: its values and the one unit they are in (models.md § 5.1)."""
+    """One axis: its values and the one unit they are in, or the function of `definitions.py` that
+    returns them, in SI (models.md § 5.1)."""
 
-    values: list[Number | str] = Field(min_length=1, description="its values, in order: numbers in its `unit`, or, "
-                                                                 "for a material's dataset, dataset names")
+    values: list[Number | str] | None = Field(default=None, min_length=1,
+                                              description="its values, in order: numbers in its `unit`, or, for a "
+                                                          "material's dataset, dataset names; else set `function`")
+    function: str | None = Field(default=None, description="else the function in `definitions.py` that returns its "
+                                                           "values, a list of plain numbers in SI; it takes no `unit`",
+                                 json_schema_extra={"doc": "models.md § 3"})
     unit: str | None = as_quantity("the unit of its values, where what it varies has one", "unit", default=None)
+
+    @model_validator(mode="after")
+    def _values_or_function(self) -> "Axis":
+        if (self.values is None) == (self.function is None):
+            raise ValueError(say("an axis states one of {values} and {function}", values="values",
+                                 function="function"))
+        if self.function is not None and self.unit is not None:
+            raise ValueError(say("an axis whose {function} computes its values states no {unit}: they are in SI",
+                                 function="function", unit="unit"))
+        return self
 
 
 class Together(Model):
@@ -143,39 +158,110 @@ class Together(Model):
                                                       "values each")
 
 
+# ------------------------------------------------------------------ a job's resources
+
+WALL = re.compile(r"(\d+-)?\d{1,2}:\d{2}:\d{2}")   # [D-]HH:MM:SS: never two parts, which a scheduler reads as MM:SS
+#: A request's memory: a whole number with its letter, the unit table's binary multiple of the byte
+#: it means, as a scheduler counts memory (`MEMORY_LETTERS`; jobs.md § 2) — a bare one is megabytes to
+#: SLURM.
+MEMORY = re.compile(rf"[1-9]\d*[{''.join(MEMORY_LETTERS)}]")
+#: Those letters as a help says them, the choices set apart item by item (core.md § 12).
+LETTERS = str(say("{letters}", letters=one_of(MEMORY_LETTERS)))
+
+
+#: The roles a `[resources]` field declares on itself (jobs.md § 2), each read where it says, never
+#: a list of names written again: `job`, the job's alone — its wall, memory and queue, which its
+#: request states and a stage's inside it does not (jobs.md § 1.2); `scheduler`, read only on a
+#: machine with a scheduler — said not read on one without; `queue`, one of the two that name the
+#: machine's queue, refused on their own where it is not stated. A study's resource table is the
+#: person's, the study schema's type, which the run layer reads (framework.md § 7.1).
+JOB, SCHEDULER, QUEUE = "job", "scheduler", "queue"
+ROLES = "roles"   # the field's annotation that holds them
+
+
+def _roles(*roles: str) -> dict:
+    return {ROLES: list(roles)}
+
+
+class Resources(Model):
+    """What each stage of a table's kinds asks for one set of its case's loop; nothing about a
+    machine. A job asks what its stages ask together (jobs.md §§ 1.2, 2)."""
+
+    ranks: int = Field(ge=1, description="MPI ranks")
+    threads: int = Field(ge=1, description="threads per rank")
+    gpus: int = Field(ge=0, description="GPUs per node; 0 for none")
+    wall: str | None = Field(default=None, description="the time one stage needs for one set, `[D-]HH:MM:SS`; its "
+                                                       "job asks the sum",
+                             json_schema_extra=_roles(JOB))
+    memory: str | None = Field(default=None, description=f"memory per node, a whole number with {LETTERS}; "
+                                                         "used on a machine with a scheduler",
+                               json_schema_extra=_roles(JOB, SCHEDULER))
+    partition: str | None = Field(default=None, description="the queue, on a machine with a scheduler",
+                                  json_schema_extra=_roles(JOB, SCHEDULER, QUEUE))
+    qos: str | None = Field(default=None, description="the quality of service, where the machine has one",
+                            json_schema_extra=_roles(JOB, SCHEDULER, QUEUE))
+
+    @classmethod
+    def holding(cls, role: str) -> tuple[str, ...]:
+        """Each field that declares ``role``, in the model's order (jobs.md § 2)."""
+        return tuple(name for name, f in cls.model_fields.items() if role in field_extras(f).get(ROLES, ()))
+
+    def of_job(self) -> dict[str, str | None]:
+        """Each field the job's request alone states, with its value here: its wall, memory and queue
+        (jobs.md § 1.2)."""
+        return {name: getattr(self, name) for name in self.holding(JOB)}
+
+    @field_validator("wall")
+    @classmethod
+    def _wall(cls, value: str | None) -> str | None:
+        if value is not None and not WALL.fullmatch(value):
+            raise ValueError(say("{value} is not {form} (at least three parts: {short} would be four minutes and thirty "
+                                 "seconds)", value=value, form="[D-]HH:MM:SS", short="04:30"))
+        return value
+
+    @field_validator("memory")
+    @classmethod
+    def _memory(cls, value: str | None) -> str | None:
+        if value is not None and not MEMORY.fullmatch(value):
+            raise ValueError(say("{value} is not a whole number with {letters} ({example})", value=value,
+                                 letters=one_of(MEMORY_LETTERS), example="16G"))
+        return value
+
+    @property
+    def cores(self) -> int:
+        """The cores it uses: its ranks times the threads of each."""
+        return self.ranks * self.threads
+
+
 class Solve(Model):
-    """What belongs to the solve, whatever engine solves it (models.md § 5.1): its job's resources.
+    """What belongs to the solve, whatever engine solves it (models.md § 5.1): what each solve asks.
     What only one engine has — its options, decisions, customizations and truncations — goes under
     that engine's name, `[solve.<engine>]`, as each is built."""
 
-    resources: Resources = Field(description="the resources of the job that solves the study's cases, one after "
-                                             "another",
-                                 json_schema_extra={"doc": "jobs.md § 2"})
+    resources: Resources = Field(description="what each solve and its read ask, for one set of the case's loop",
+                                 json_schema_extra={"doc": "jobs.md § 1.2"})
 
 
 class Meshing(Model):
-    """The job that makes the study's geometries and meshes (models.md § 5.1; workflow.md § 5):
-    its resources alone, nothing of an engine's."""
+    """What each geometry, mesh and conversion stage of the study asks (models.md § 5.1; jobs.md
+    § 1.2): its resources alone, nothing of an engine's."""
 
-    resources: Resources = Field(description="the resources of the job that makes the study's geometries and "
-                                             "meshes, one after another",
-                                 json_schema_extra={"doc": "workflow.md § 5"})
+    resources: Resources = Field(description="what each geometry, mesh and conversion asks",
+                                 json_schema_extra={"doc": "jobs.md § 1.2"})
 
 
 class Observe(Model):
-    """The job that computes the study's observables, in each engine — its read and observe stages
-    (models.md § 5.1; workflow.md § 5): its resources alone."""
+    """What each observe and translate stage of the study asks, in each engine (models.md § 5.1;
+    jobs.md § 1.2): its resources alone."""
 
-    resources: Resources = Field(description="the resources of the job that computes the study's observables, "
-                                             "one stage after another",
-                                 json_schema_extra={"doc": "workflow.md § 5"})
+    resources: Resources = Field(description="what each observe stage asks, for one set of the case's loop",
+                                 json_schema_extra={"doc": "jobs.md § 1.2"})
 
 
 class Study(PartFile):
     """`studies/<s>.toml`: a component paired with the physics of its steps and a mesh recipe;
-    what varies; what belongs to its solve, whatever engine solves it; and the job that makes its
-    geometries and meshes (models.md § 5.1). It names no engine: the engine is chosen when it is
-    solved."""
+    what varies; what belongs to its solve, whatever engine solves it; and what each kind of its
+    stages asks (models.md § 5.1). It names no engine: the engine is chosen when it is solved."""
 
     schema_: Literal[3] = Field(alias="schema", description=VERSION,
                                 json_schema_extra={"doc": "models.md § 2"})
@@ -188,18 +274,18 @@ class Study(PartFile):
                                         json_schema_extra={"doc": "models.md § 4.5", "manual": STUDY_SECTION})
     numerics: Numerics = Field(description="how the equations are discretized and solved, whatever the engine",
                                json_schema_extra={"doc": "models.md § 6.4"})
-    axes: dict[str, Axis] = Field(default_factory=dict, description="what varies: each axis keyed by what it varies, such as "
-                                  "`mesh:uniform:size`; axes cross unless in `together`",
+    axes: dict[str, Axis] = Field(default_factory=dict, description="what varies, each axis by what it varies; one the "
+                                  "geometry or mesh takes makes cases, others loop in each case",
                                   json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
     together: dict[StepName, Together] = Field(default_factory=dict, description="groups of axes that step together, by "
                                                "name: the n-th case takes each one's n-th value",
                                                json_schema_extra={"doc": "models.md § 5.1", "manual": TOGETHER_SECTION})
-    solve: Solve = Field(description="what the solve needs, whatever the engine: its job's resources",
+    solve: Solve = Field(description="what the solve needs, whatever the engine: what each solve asks",
                          json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
-    meshing: Meshing = Field(description="the job that makes its geometries and meshes: its resources",
+    meshing: Meshing = Field(description="the geometry, mesh and conversion stages: what each asks",
                              json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
-    observe: Observe | None = Field(default=None, description="the job that computes its observables: its "
-                                    "resources",
+    observe: Observe | None = Field(default=None, description="the observe stages: what each asks; needed where an "
+                                    "observables part reads the study",
                                     json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
 
 
@@ -435,7 +521,8 @@ def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterato
     for key, axis in data.axes.items():
         found = axes.target(c, part, key)
         if isinstance(found, axes.Varied) and found.how == "dataset" and found.address.part == k.part.address:
-            by_axes.setdefault((found.address.path[-3], found.address.path[-1]), []).extend(map(str, axis.values))
+            by_axes.setdefault((found.address.path[-3], found.address.path[-1]), []).extend(
+                map(str, axis.values or ()))
     anywhere = {v for kind in c.step_kinds.values() for v in _supplied(c, kind.supplies)}
     said: set[tuple[str, str, str]] = set()
     for name, step in data.steps.items():
@@ -524,7 +611,7 @@ def orders(c: Checking, study: ProjectPart, recipe: ProjectPart) -> list[int]:
         target = axes.target(c, study, key)
         if isinstance(target, axes.Varied) and target.address == Address(recipe.address.kind, recipe.address.name,
                                                                          (ORDER,)):
-            for value in axis.values:
+            for value in axes.values_of(c, study, key):
                 try:
                     found.append(int(Fraction(str(value))))
                 except (ValueError, ZeroDivisionError):
@@ -546,16 +633,16 @@ def meshed_order(order: int, contract: Component) -> int:
 
 def takes(c: Checking, p: EngineRoute, contract: Component, order: int) -> bool:
     """Whether the plan ``p`` makes a mesh at geometry ``order`` for ``contract``'s component: it
-    has a route for the case's mesh, and each of its blocks makes that order, its filler found among
-    the declarations of its kind's filler type — never by its name alone; a plan with no route for
+    has a route for the case's mesh, and each of its blocks makes that order, its tool found among
+    the declarations of the type its kind names — never by its name alone; a plan with no route for
     the script's own mesh makes none of it (definitions.md § 4) — the one rule `solvers` and the
     workflow's prep read."""
     r = route(p, given(contract))
 
-    def filler(kind: str, name: str) -> Any:
-        return c.fillers.get(c.stages[kind].filled_by, {}).get(name) if kind in c.stages else None
+    def tool(kind: str, name: str) -> Any:
+        return c.tools.get(c.stages[kind].tool, {}).get(name) if kind in c.stages else None
 
-    return r is not None and all((f := filler(b.kind, b.filler)) is not None
+    return r is not None and all((f := tool(b.kind, b.filler)) is not None
                                  and meshed_order(order, contract) in f.orders for b in r.blocks)
 
 

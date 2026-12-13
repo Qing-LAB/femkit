@@ -40,8 +40,7 @@ femkit/
 │                  the run starts: it links what the stage takes from earlier stages
 │                  and records what it read. Beside it lies the one reader of whether a
 │                  run finished, by `run.toml`'s rule, which femkit's own run door reads
-│                  by too. Both are standard library alone (jobs.md; not built yet:
-│                  plan § 4, checklist item 14b).
+│                  by too. Both are standard library alone (jobs.md).
 │                  `person/` holds the programs that run the person's Python:
 │                  `definitions.py`, the definitions' program, and `observing.py`,
 │                  the observe stage's, each run where the run layer's table says
@@ -75,9 +74,12 @@ femkit/
 │                  declares (envs.md)
 ├── jobs/          the run layer: the one table of where each tool runs, machine records
 │                  and the probe, and this machine's setup (`doctor`, `env bootstrap`).
-│                  It holds stage folders and their writing, a study's jobs and their
-│                  `job.sh`, run scripts, runs, and a stage's and a job's states
-│                  (jobs.md)
+│                  It holds each stage placed on a machine, stage folders and their
+│                  writing, a study's jobs and their `job.sh`, run scripts, runs, and a
+│                  stage's and a job's states (jobs.md). It holds the commands that read
+│                  both layers, `study prep`, `study flow`, `case show` and `project
+│                  save` (`jobs/study.py`), and the choice of a study's machine
+│                  (`jobs/prepare.py`) (§ 7.1)
 ├── projects/      the projects root, and a project's tree and the one door to it,
 │                  which every path and every read goes through. It holds the check
 │                  frame every part kind's check is handed, and what femkit writes
@@ -93,20 +95,21 @@ femkit/
 │                  (models.md)
 ├── workflow/      the design layer: the stage kinds, declared as data, and a study's
 │                  stages composed from the chosen engine's route. It also holds a
-│                  study's graph, a stage's record, a change's impact, and the commands
-│                  that read or make stages: `study prep`, `study flow`, `case list`,
-│                  `case show` and `project save` (workflow.md). Folder writing and a
-│                  stage's state lie here until checklist item 14b moves them into
-│                  `jobs/` (plan § 4)
+│                  study's graph, a stage's record, the comparisons of a change's impact
+│                  that read no run, what a command on one study's stages chooses of the
+│                  design layer — its engine and its stages (`workflow/chosen.py`) — and
+│                  `case list`, which shows cases alone (workflow.md). The commands that
+│                  read a study's stages on a machine or write them lie in `jobs/`,
+│                  which reads both layers (§ 7.1)
 ├── results/       proofs, a case's observables read back, comparisons and analyses
 │                  (models.md § 6.3, § 10)
 ├── server/        `serve`: the web server's verbs, state machine, supervisor,
 │                  pidfile and log (web.md § 4). Also `web build`, which builds the
 │                  page's bundle, and `web test`, which runs its tests (web.md § 3)
-├── registry.py    the one list of the operation modules, the part-schema modules, the
-│                  modules that hand the jobs domain something, and those that bind a
-│                  state machine. It also holds what the server loads before it
-│                  starts, handed to it (api.md § 6)
+├── registry.py    the one list of the operation modules, the part-schema modules and
+│                  those that bind a state machine, and the one place that hands the
+│                  design layer the run layer's answers. It also holds what the server
+│                  loads before it starts, handed to it (api.md § 6)
 ├── reference.py   `schema check|docs`, which span every domain (definitions.md § 2.3)
 ├── page.py        the page declaration, checked against the operations, and the
 │                  declaration's words bound to the theme's tokens (web.md
@@ -127,12 +130,16 @@ tools/             developer tools that import nothing from femkit (testing.md �
 |---|---|---|
 | core | `core` | the standard library and declared third-party libraries |
 | programs and readers | `engines`, `schedulers` | The standard library, `femkit.core.process`, `femkit.core.clock`, the message renderer `femkit.core.sentence` ([`core.md`](core.md) § 12) and their own package, and nothing else, because their programs run inside an environment that holds no femkit dependency. Some of their modules also serve femkit's own process: a parser's `write` at prep, the form (`form.py`), the parser's API (`parsing.py`), the engines' list (`engines.registered`), and the readers of what a program reports back (`documents.py`, `summary.py`, `junit.py`, `toolchain.py`, `audit.py`, `reporting.py`). They keep the same imports, so one file serves both. A scheduler's readers, which run in the control process, also import `femkit.core.units`, and `femkit.core.schema`'s `Measure`, the value it measures. A check program also imports what its environment provides (ngsolve, mpi4py, …). An engine never imports another engine. These packages lie lowest of the domains, so the loader of the definitions reads their registries directly. A program a run carries is stricter (below) |
-| domains | `definitions`, `config`, `envs`, `jobs`, `projects`, `materials`, `geometry`, `models`, `workflow`, `results`, `server` | core, the programs and readers, and any domain earlier in this list |
+| domains | `definitions`, `config`, `envs`, `projects`, `materials`, `geometry`, `models`, `workflow`, `jobs`, `results`, `server` | core, the programs and readers, and any domain earlier in this list |
 | registry | `registry.py`, `reference.py`, `page.py` | every domain |
 | surfaces | `cli`, `web` | everything below, and never each other |
 
+**The domains' order follows the two layers** (§ 7.1): the design layer's packages, then `jobs`,
+the run layer's, which imports them and is imported by none of them.
+
 `registry.py` and `reference.py`, one layer, import each other today:
-`reference.py` imports the registry inside its functions (plan § 7).
+`reference.py` imports the registry inside its functions (plan § 4, 14i's
+cleanup).
 
 **One way to do each thing.** The person decided this. Under rule 7, every
 machine observed from facts is a table in `femkit/data/states/`
@@ -204,9 +211,7 @@ against it. No test reads code ([`testing.md`](testing.md) § 3).
     opener, the reader of "finished" and the monitor,
     `engines/stages/monitor.py`, are entries of `programs.toml` too, and
     travel in it. A run asks once, as it starts, whether the zip loads
-    ([`jobs.md`](jobs.md)). Not built yet: plan § 4, checklist item 14b;
-    today `job prepare` copies each file loose into the stage folder, and
-    `job launch` copies them from there into each run.
+    ([`jobs.md`](jobs.md)).
 - Importing a module probes nothing, reads no user file, starts no process
   and writes nothing. Work starts when a function is called.
 - **One name per domain.** The contract of package `p` is
@@ -276,7 +281,8 @@ what it offers next are its table's: no state is decided, compared as text
 or given a next step by hand. A case's results are stages: those its
 engine's route composes after its geometry, which are its solve and each
 read and observe after it. Each one's state is the stage table's, `waiting`
-and `held_back` among them ([`jobs.md`](jobs.md) § 5.5;
+among them; `held_back` joins it with the held-back record, which is not
+built yet (plan § 4, checklist item 14e) ([`jobs.md`](jobs.md) § 5.5;
 [`models.md`](models.md) § 10.1). A study's prep is the state of each of
 its stages (`to_prep`). A stage, past its own states, is in its newest
 run's; a job's state comes from its stages' ([`jobs.md`](jobs.md) § 5.5).
@@ -380,7 +386,7 @@ it is not.
 | a file femkit wrote, read back, a netCDF file of the one store among them | `persist.read_record(file, model)` | [`core.md`](core.md) § 4 |
 | a declared file loaded | `schema.load_toml` and `schema.load_text`, or `schema.parse_text` then `schema.validate` | [`core.md`](core.md) § 2 |
 | the names a field may take from declared data | `schema.provide` at femkit's start, `schema.choices` to read them | [`core.md`](core.md) § 2; [`api.md`](api.md) § 6 |
-| what a lower layer is handed at femkit's start: a part kind, and the step a machine's setup ends with | the registry: `registry.register_parts` hands each `PARTS` module's `REGISTERS`, and `registry.register_hands` each `HANDING` module's `HANDS` | [`api.md`](api.md) § 6; [`envs.md`](envs.md) § 7.3; [`testing.md`](testing.md) § 2.1 |
+| what a lower layer is handed at femkit's start: a part kind, and the run layer's answers the design layer says | the registry: `registry.register_parts` hands each `PARTS` module's `REGISTERS`, and `_bind_run_layer` the run layer's answers (§ 7.1): to the projects domain, whether a job runs in a folder and the jobs' addresses a move carries (`projects.state.provide`); to the check frame, where a script of the person's runs and what it may import there, the environments that take a project's packages, and where `definitions.py` runs (`projects.checking.provide_scripts`) | [`api.md`](api.md) § 6; [`testing.md`](testing.md) § 2.1 |
 | the packages a project's scripts need beyond their environment | the project file's one `[packages]` list, read by `models/project.py` alone, delivered by `env install` into the environments [`models.md`](models.md) § 2 names | [`models.md`](models.md) § 2; [`envs.md`](envs.md) §§ 3.6, 4.1 |
 | a key a part's file may hold, and its help | `checking.keys` → `view.Field.keys`; a JSON schema fragment by `schema.fragment` | [`web.md`](web.md) § 8.3 |
 | a field declared | its schema model, once, with `as_quantity`, `as_reference` and `as_path` | [`core.md`](core.md) § 2 |
@@ -426,7 +432,7 @@ it is not.
 | a program started on several ranks | its environment's `[toolchain.mpi] launch`, read by `envs/toolchain.launch` | [`envs.md`](envs.md) § 3.3 |
 | a step ended by `SIGKILL` | the event log's `killed` outcome, read by `envs/install.py` from the toolchain's declared lines | [`envs.md`](envs.md) § 2.3; [`core.md`](core.md) § 6 |
 | where this process runs: a workstation, a login node, a scheduler's job | `config/probe.place`, over `femkit/data/where.toml` | [`envs.md`](envs.md) § 7.3; [`jobs.md`](jobs.md) § 9 |
-| a document crossing into an environment | its program's documents module, one writer for each kind: `engines/stages/documents.py` for a stage | [`models.md`](models.md) § 9.1 |
+| a document crossing into an environment | its program's documents module, one writer for each kind: `engines/stages/documents.py` for a stage, each document's name and shape there alone | [`models.md`](models.md) § 9.1 |
 | the person's Python run: `definitions.py`, `observe.py`, a translator's script | femkit's program for it in `engines/person/`, an entry of `programs.toml` with its time limit | [`models.md`](models.md) §§ 3, 5.2, 8.4 |
 | a file of the person's functions read without running it | `engines/person/functions.py`, the one static reader | [`models.md`](models.md) §§ 3, 5.2; [`translation.md`](translation.md) § 9 |
 | a value a function of the person's returned, held to its declaration | `engines/person/values.py`, the one check of a typed value | [`models.md`](models.md) § 3 |
@@ -435,7 +441,7 @@ it is not.
 | where a tool runs | the run layer's one table: each tool's environment by its name, or `engine`; each engine's environment and GPU environment; every program femkit runs, the definitions' program among them, where the table says, `programs.toml` naming no environment; read into a stage's request, never its record | [`jobs.md`](jobs.md) § 1.3; [`envs.md`](envs.md) §§ 3.2, 3.5 |
 | what the flowchart shows | the description's graph, `project graph`, from the parts alone; a study's stages only in Runs, by `study flow --engine` | [`../design.md`](../design.md); [`workflow.md`](workflow.md); [`web.md`](web.md) § 2.2 |
 | a project's check, wherever another domain needs it | `models/check.py`, the one check of a project: its parts, its studies and their findings | [`api.md`](api.md) § 2; [`models.md`](models.md) § 12 |
-| what a command on one study's stages chooses: its engine and its machine | `workflow/chosen.py`: the engine refused one way, `engine-unchosen`; the machine chosen and its run folder held to it, `machine-differs` | [`api.md`](api.md) § 2; [`workflow.md`](workflow.md) § 11; [`jobs.md`](jobs.md) § 1 |
+| what a command on one study's stages chooses: its engine and its machine | the engine, `workflow/chosen.py`, refused one way, `engine-unchosen`; the machine, the run layer's, `jobs/prepare.py`'s `machine` and `choose`, its run folder held to it, `machine-differs` | [`api.md`](api.md) § 2; [`workflow.md`](workflow.md) § 11; [`jobs.md`](jobs.md) §§ 1, 3 |
 | how the phases become an engine's stages | the engine's route, in its `engine.toml`, read by the one loader of an engine; the derivation answers the stages or why they cannot form | [`definitions.md`](definitions.md) § 4; [`workflow.md`](workflow.md) |
 | what an engine or its mesher does not take of what a study asks | a note at prep on the stage it concerns, from the declared rows; never a refusal | [`translation.md`](translation.md) §§ 5, 6.5; [`models.md`](models.md) § 9.1 |
 | a stage folder, or a job folder, the study's files no longer make | listed by prep's result and by `study flow`; femkit removes none | [`workflow.md`](workflow.md); [`jobs.md`](jobs.md) § 1.2 |
@@ -450,13 +456,13 @@ it is not.
 | the levels a conversion keeps, and whether its report holds them | the converter's declared levels, applied by `geometry.steps.handed`; `stages/report.py`'s `held` | [`geometry.md`](geometry.md) §§ 5, 8; [`models.md`](models.md) § 9.1 |
 | where an engine's input puts a group | by its dimension: `documents.placed`, and `documents.codimension` | [`models.md`](models.md) § 9.1; [`geometry.md`](geometry.md) § 7 |
 | a line an engine cannot take | its map row's outcome, `unsupported`, with its reason; prep holds back the solves it concerns | [`models.md`](models.md) §§ 7, 9.1 |
-| a file saved as typed, and the change's impact | `project save`, and `workflow/impact.py`; `door.unchanged` | [`workflow.md`](workflow.md) |
+| a file saved as typed, and the change's impact | `project save` (`jobs/study.py`), which says each line with the run facts it reads; the comparisons that read no run, `workflow/impact.py`; `door.unchanged` | [`workflow.md`](workflow.md) § 10 |
 | a template placed as a demo, and replaced | `project demos`, the projects domain's one placer, over `demo.toml` | [`projects.md`](projects.md) §§ 1, 4, 7; [`envs.md`](envs.md) § 7.3 |
 | a project moved whole | `project rename`, `project remove` and `project restore`, each one `persist.move(…, replace=False)` | [`projects.md`](projects.md) § 7 |
 | a file into a project from the page, and a project out as one file | `project upload` and `project archive`, operations, never routes; `persist.write_stream` and `persist.zip_stream` | [`api.md`](api.md) § 2.3; [`projects.md`](projects.md) § 7; [`web.md`](web.md) §§ 1, 5 |
 | the way back to the projects list, and a project's actions on the page | the shell's breadcrumb; each project's actions from `project_folder.toml` | [`web.md`](web.md) §§ 2.2, 8.1, 8.6; [`projects.md`](projects.md) § 7 |
 | a copy femkit placed from its shipped data | one record shape, `projects/placed.py` | [`projects.md`](projects.md) § 7; [`materials.md`](materials.md) § 4 |
-| a path inside a project, and its tree walked | the door, `projects/door.py`, with `door.walk`; inside the run folder, the jobs domain | [`projects.md`](projects.md) § 6 |
+| a path inside a project, and its tree walked | the door, `projects/door.py`, with `door.walk`; a stage's or a job's folder read back, its machine and its kind and ID or its name, by the same pattern, `door.stage_at` and `door.job_at`; inside the run folder, the jobs domain | [`projects.md`](projects.md) § 6 |
 | the order parts are read or checked | the layout, `layout.read_once` | [`projects.md`](projects.md) § 4 |
 | the project layout read | `projects/layout.py`, `read` and `load` | [`projects.md`](projects.md) § 4; [`definitions.md`](definitions.md) § 2.3 |
 | a stage kind, a tool, an engine | their declarations in `femkit/data/`, read by `definitions/` | [`definitions.md`](definitions.md); [`workflow.md`](workflow.md); [`translation.md`](translation.md) |
@@ -465,6 +471,7 @@ it is not.
 | a study's jobs, and what each asks | prep writes the geometry job and one job for each case, each a job folder with its `job.sh`, its request and its scheduler header, by [`jobs.md`](jobs.md)'s one rule | [`jobs.md`](jobs.md) |
 | what one job runs, and how it is started | its `job.sh`, which runs its stages' `run.sh` in order: by `bash job.sh`, or by `job launch`, which starts it or submits it through `submit.sh` | [`jobs.md`](jobs.md) |
 | a run whose work is several engine runs: a loop's sets | a run of sets, the earlier tool's run of points, one rule in the jobs domain | [`jobs.md`](jobs.md); [`models.md`](models.md) § 9.1 |
+| a set's state: done, failed, not done, running or not run | `set.toml`, the rule's one home, read by the run door; the run of sets' own program, `stages/sets.py`, codes its rows again for a run on its own, held to them by a basic test over the same records | [`jobs.md`](jobs.md) § 5.6 |
 | a program femkit runs in an environment, and the modules it runs with | its entry in `programs.toml`, its chain followed by `definitions/programs.reached`; what a run carries packed in the one travelling zip | [`workflow.md`](workflow.md) § 2.1; [`jobs.md`](jobs.md); [`envs.md`](envs.md) § 5 |
 | a group's regions in an engine's mesh | `mesh/report`, written by the stage that makes the engine's mesh | [`geometry.md`](geometry.md) § 8; [`models.md`](models.md) § 9.1 |
 | everything engine-specific | the engine's files, [`translation.md`](translation.md) § 11's one list; its parser, by `engines/parsing.py`'s one API: `write`, `status`, `read` | [`translation.md`](translation.md) § 7; [`models.md`](models.md) § 9.1 |
@@ -553,6 +560,10 @@ second home is a defect, fixed where it is found.
     ([`jobs.md`](jobs.md) § 5.2). The same basic test holds it to rule 1,
     as a test holds the install script's judge to its table, `control.toml`
     ([`core.md`](core.md) § 7).
+  - The run of sets' program, `stages/sets.py`, codes `set.toml`'s rows
+    itself, so a run of sets takes over and closes its sets with no
+    femkit ([`jobs.md`](jobs.md) § 5.6). A basic test holds its word for a
+    set to the table's over the same records.
 
 ### 5.1 Every fingerprint: where it is made, kept and checked
 
@@ -791,49 +802,135 @@ live in the contract its row names.
 
 ### 7.1 Two layers
 
-```text
- DESIGN LAYER — what a case is (no environment, machine, job, script, process count or GPU)
-   the person's files ─► the flowchart ─► cases ─► stages, for one engine's route
-   each stage: its kind, what it takes from, the documents it is handed, its record (its stage ID)
+Everything femkit holds lies in one of two layers
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md);
+the person, 2026-12-04: "abstract layer should be absolutely separated
+from how it runs"). This section is their one overview: what each layer
+holds, the one rule between them, and one study told through both. Each
+object's rules live in the contract its row names.
 
- RUN LAYER — how it runs (reads the design layer, changes nothing in it)
-   the one table of where each tool runs ─► the machine, set once ─► the geometry job
-   and one job for each case, each a job folder and its job.sh ─► each stage's run.sh,
-   which opens its run and runs the opener, then the tool ─► runs and their records
+#### The design layer — what a case is
+
+It is decided by the person's files and the engine they choose, and by
+nothing else.
+
+| object | what it is | made from | owner |
+|---|---|---|---|
+| project | the person's parts: components, materials, physics, mesh recipes, studies, observables, definitions | the person's files | [`projects.md`](projects.md), [`models.md`](models.md) |
+| study | what is computed: its steps, and its axes, each a key and its values | its file | [`models.md`](models.md) § 5 |
+| case | one point of the axes that change what the geometry or the mesh is handed, with its **loop**: the sets of every other axis's values. Named by its content, engine-neutral | the study and the parts it names | [`models.md`](models.md) § 5.3 |
+| route | the stage kinds an engine chains, in order: geometry, mesh, a conversion where the engine needs one, solve, read, observe | the engine's declaration | [`translation.md`](translation.md); [`definitions.md`](definitions.md) § 4 |
+| stage | one step of one case for one engine: its kind, the stages it takes from, the documents it is handed, and its **record**, what it is made from, whose hash is its stage ID. The geometry is shared by every engine | the case, the route, the stages it takes from | [`workflow.md`](workflow.md) § 4 |
+
+#### The run layer — how it runs
+
+It is decided by the person's settings, the machine and the environments.
+Each of its objects is made from a design-layer object and run facts.
+
+| object | what it is | made from | owner |
+|---|---|---|---|
+| the tool table | where each tool runs: an environment's name, or `engine`, the environment of the engine prepared for | femkit's one table | [`jobs.md`](jobs.md) § 1.3 |
+| machine | the facts of one machine: its scheduler, its node groups, its environments. Set once for a run folder | its record | [`jobs.md`](jobs.md) § 9 |
+| run folder | one study's runs on one machine | the study and the machine | [`jobs.md`](jobs.md) § 1 |
+| the stage placed | a stage on one machine: the stage, the environment its tool runs in and its folder in the machine's run folder (`jobs.writing.Placed`). The stage holds neither | a stage, the machine and the tool table | [`jobs.md`](jobs.md) §§ 1, 1.3 |
+| stage folder | a stage prepared to run: its request names its environment and its resources | a stage, the machine and the tool table | [`jobs.md`](jobs.md) §§ 2–3 |
+| job | what is launched: the geometry job, holding every geometry stage, and one job for each case and engine, holding that case's other stages in order. Its request holds the resources; `job.sh` runs it, with or without femkit | a case (or the study's geometries), the machine, the study's resources | [`jobs.md`](jobs.md) §§ 1.2, 4.2 |
+| run | one start of a stage folder, `run-N`, and its records | a stage folder and its start | [`jobs.md`](jobs.md) §§ 4–5.2 |
+| states | a stage's state and a job's, each from its table, read off the runs' records | the runs | [`jobs.md`](jobs.md) § 5.5 |
+
+#### The one rule: the run layer reads the design layer, never the reverse
+
+```text
+DESIGN    project ──► study ──► case ──► stage ─────────────┐
+                                  │ its record gives its ID │
+            the engine's route ───┴──────────►              │
+                                                            ▼ read, never written
+RUN       tool table ─┐                                stage folder ──► run ──► state
+          machine ────┼──────────────────────────────►     │
+          resources ──┘                       job ◄── case ┘
 ```
 
-Everything femkit holds lies in one of the two layers
-([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)).
+- **A run fact** is any of: an environment, a machine, a job, a script, a
+  process count, threads, GPUs, a wall, memory, a queue, a path of femkit's
+  code, and femkit's own time limits. No design-layer object holds one,
+  and no stage's record is made from one.
+- So a run fact never makes a stage anew, and never changes a case or its
+  ID. A design fact makes anew exactly the stages made from it, and those
+  that take from them.
+- A second machine is a second run folder with the same stages, each with
+  the same record. Another environment holding a tool changes no stage.
+- The packages a project's scripts need are one list of the person's that
+  names no environment; the run layer delivers them
+  ([`models.md`](models.md) § 2).
 
-- The design layer is decided by the person's files and the engine they
-  choose. Up to the cases it names no engine. A case's stages are made for
-  the engine chosen, by that engine's route
-  ([ADR 0027](../decisions/0027-the-translation.md)), and the machine is
-  not among what they are made from.
-- The run layer is decided by the person's settings, the machine and the
-  environments. It reads the design layer and changes nothing in it.
-  Another environment holding the tools never makes a stage anew.
-- Where each tool runs is one table of the run layer: an environment's
-  name, or `engine` for the environment of the engine prepared for.
-  Nothing else names an environment. Each stage keeps its own environment,
-  and no stage is merged into another. An engine's environment may also
-  hold the other tools of its cases, so the table may name `engine` for any
-  of them, and a case then runs in one environment ([`jobs.md`](jobs.md)
-  § 1.3).
-- A machine, once set, never changes. A second machine is a second run
-  folder, named by the machine's record ([`jobs.md`](jobs.md) § 1).
-- How fast a stage runs never enters its record: process counts, threads
-  and GPUs are its job's request. Elmer's mesh is cut for the solve's
-  process count in the solve's own run, so its conversion is the same
-  whatever the count ([`jobs.md`](jobs.md) § 4).
-- Each job's folder runs on its own: `bash job.sh` in it runs the job with
-  no femkit installed, and femkit reads its runs' records afterwards
-  ([`jobs.md`](jobs.md)).
+#### The rule in the packages
 
-The layers never cross. **A project's packages**, what the person's
-scripts import, lie in the person's files as one list that names no
-environment. The environments that take the list are
-[`models.md`](models.md) § 2's, and no stage is made from it.
+The design layer's packages are `projects`, `materials`, `geometry`,
+`models` and `workflow`; the run layer's is `jobs`. In § 1's order `jobs`
+comes after them: it imports them, and none of them imports it.
+
+```text
+  design   projects · materials · geometry · models · workflow
+                                   ▲
+                                   │ imported by, never importing
+  run                             jobs
+                                   ▲
+           results · server · the surfaces, which read both
+```
+
+Where the two layers meet, each situation has one answer:
+
+| where they meet | the answer | example |
+|---|---|---|
+| a command that reads both layers | it lives in `jobs`, or a package after it, and calls the design layer | `study prep` derives the stages in `workflow` and writes their folders in `jobs`; `study flow`, `case show`, a stage's state and a save's impact read runs, so they lie in `jobs`; `result show` reads them too, and lies in `results`, after `jobs` |
+| a type the person's files declare, which the run layer reads | the design layer's schema owns it | `[solve.resources] ranks = 4` is the study schema's type, in `models`; `jobs` reads it to write a job's request |
+| a name made from a case | the design layer owns it | `size-0.05m`, a case's label, is the models domain's; `jobs` names the job folder `size-0.05m-elmer` from it |
+| a design package that must say a run fact | the registry hands it the run layer's answer (`registry.py`, the one place that binds modules across domains); it never imports `jobs`, and never reads the run layer's table itself | `project remove` refuses while a job runs in the project's folder: `projects` asks, `jobs` answers. `project check` says what `observe.py` may import where the run layer's table runs it: the check frame asks, `jobs` answers |
+
+So the design layer works with no run layer: the person's files, the
+flowchart, the check and the cases need no machine and no job. And the run
+layer can change, a scheduler or a cluster added, without touching it.
+
+
+#### One study through both layers
+
+The Laplace square's study, with two axes: the mesh size, `0.1`, `0.05`
+and `0.025` m, which the mesh is handed; and the bias on the right side,
+`1` and `2` V, which only the solve is handed. Prepared for Elmer and for
+NGSolve, on the workstation and on a cluster.
+
+```text
+DESIGN LAYER
+
+  cases (3)        size-0.1m        size-0.05m       size-0.025m
+  each one loop:   bias 1 V, 2 V    bias 1 V, 2 V    bias 1 V, 2 V
+
+  stages, Elmer    geometry ─┬─► mesh ─► convert ─► solve[2 sets] ─► read ─► observe   × 3 cases
+  stages, NGSolve  (shared)  └─► mesh ─────────────► solve[2 sets] ─► read ─► observe   × 3 cases
+                   1 geometry; 3 meshes for each engine; one solve per case, holding both biases
+
+RUN LAYER, the workstation's run folder
+
+  jobs             geometry                         the one geometry stage, in gmsh
+                   size-0.1m-elmer  … ×3            mesh (gmsh) → convert (elmer) → solve (elmer)
+                                                    → read (postprocess) → observe (postprocess)
+                   size-0.1m-ngsolve … ×3           mesh (ngsolve) → solve (ngsolve) → read → observe
+  each job         run by bash job.sh, here or copied anywhere, or by femkit job launch: the same records
+
+RUN LAYER, the cluster's run folder
+                   the same stages, the same IDs; its own jobs, each with a submit.sh
+```
+
+What each change touches:
+
+| change | layer | what it makes anew |
+|---|---|---|
+| `geometry.py` edited | design | the geometry, and every stage after it, in every case and engine |
+| a third bias, `3` V | design | each case's loop, so each case is a new case; its geometry and meshes are found made, its solve is made anew |
+| a fourth mesh size | design | one new case, with its own mesh and solve; the others untouched |
+| the read moved to `engine` in the tool table | run | nothing: each read's stage folder names its new environment |
+| 8 processes for the solves | run | nothing: each case job's request changes; Elmer cuts its mesh in the solve's own run |
+| the cluster | run | nothing: a second run folder, its stages the same |
 
 ### 7.2 The parameter flow
 
@@ -844,6 +941,7 @@ row marked — is set on the command line alone.
 
 | the person's setting or key | read by | lands in | read there by | set on the page by | owner |
 |---|---|---|---|---|---|
+| `FEMKIT_HOME`, femkit's home, else `~/.local/share/femkit` | every command, through `core/dirs.py`, read again on every call | every folder of femkit's home: `<config>`, `<cache>`, `<state>`, `<locks>` and `<runtime>`; and the environment of every program femkit starts, since it crosses the clean start | each of those programs, the web server's and a run script's among them, which writes into the same home | — | [`config.md`](config.md) § 2; [`core.md`](core.md) § 3 |
 | `config.toml` `paths.projects` | every operation on a project | — | — | — | [`config.md`](config.md) § 3 |
 | `config.toml` `activation.preamble` and `activation.command` | `env bootstrap`, which writes them first and ends with their lines where `femkit` is not on the shell's path; `serve start`, which starts the web server's child by them; `job probe --write` | the machine's record's `settings`, then prep's copy of the record; for `serve start`, its child's entry lines | each run script's entry lines (`Manager.entry`, `start.lines`) | — | [`config.md`](config.md) § 3; [`jobs.md`](jobs.md) § 9; [`envs.md`](envs.md) §§ 5.4, 7.3; [`web.md`](web.md) § 4 |
 | the package manager, `FEMKIT_ENV_MANAGER`, which the `femkit` command sets | `job probe --write`, `env install` | the machine's record's `manager` | the same entry lines | — | [`envs.md`](envs.md) § 8.1 |
@@ -866,6 +964,7 @@ row marked — is set on the command line alone.
 | `--machine`, a request's field | every command that reads or writes a study's run facts: prep's machine step, `study flow`, `case show`, `result show` and `result compare`. The job commands name a job folder, which lies in one machine's run folder. `case list` takes none: it shows cases alone, the design layer | which machine's run folder ([`jobs.md`](jobs.md) § 1) the jobs are written in or read from, and which record it copies. A run folder whose copy of its machine's record is another machine's is refused, `machine-differs`, naming both | every next step femkit composes for that run folder, which carries the same `--machine` | Runs' machine chooser | [`jobs.md`](jobs.md) §§ 1, 3 |
 | `--wall`, given to `job launch`: the one value a launch restates, for that launch alone | `job launch` | with a scheduler, its submission; here, the wall of the job's runs | the run scripts and the monitor, by `FEMKIT_WALL_S` | the form of `job launch` under Operations | [`jobs.md`](jobs.md) § 5; [`api.md`](api.md) § 4 |
 | `--from RUN`, given to `job launch` or to `bash job.sh` | the opener | the run's `shared.json`, as the run named | the run's programs; `study flow` and `case show` | the form of `job launch` under Operations | [`jobs.md`](jobs.md) |
+| `--cold`, given to `job launch` or to `bash job.sh` | `job launch`, which passes it to `job.sh`; `job.sh`, which passes it to each stage's run script | the job's start record, which says the start was cold | `job.sh`, which runs every stage again, finished ones included, with the programs prep wrote; each run script, which runs every set of its loop again; a stage's state, read off that start record | the form of `job launch` under Operations | [`jobs.md`](jobs.md) §§ 4.2, 5, 5.6 |
 
 ### 7.3 The chain, step by step
 
@@ -899,7 +998,5 @@ which names its plan item:
 - `formulation verify`, `formulation record` and the proofs
   ([`models.md`](models.md) § 6.3);
 - `result compare`, at step 14 ([`models.md`](models.md) § 11.1);
-- a job folder's `job.sh`, the opener, and a job run with no femkit, at
-  steps 8 to 10 ([`jobs.md`](jobs.md));
 - analyses ([`models.md`](models.md) § 10.2), and studies feeding studies
   (plan § 4, after M9).

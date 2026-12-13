@@ -75,7 +75,7 @@ class Allowed:
     operation: str | None = None
     values: Callable[[Any], dict[str, Any]] = _nothing
     shell: str | None = None
-    subject: bool = False      # naming neither: its operation is its subject's own — a launch folder's maker's
+    subject: bool = False      # naming neither: its steps are its subject's own — the line a job ends with
     fills: tuple[str, ...] = ()   # the fields of its request it asks of the person before it runs
     # for a field it fills, the names it may take for the subject, read from its facts (`Binding.choices`)
     choices: Mapping[str, Callable[[Any], Sequence[str] | None]] = field(default_factory=dict)
@@ -222,14 +222,14 @@ class Machine(Generic[F, S]):
     def next(self, state: Enum, facts: F, *only: str) -> tuple[view.Action, ...]:
         """What the state allows the subject of ``facts``, each step once, in table order — for a
         state whose next steps are another subject's (`[next_from.<state>]`), that subject's, as
-        this machine observes the facts the binding hands by its name; given ``only``, the steps of
+        this machine observes the facts the binding hands by its name — its own, where the binding
+        hands no such subject for these facts; given ``only``, the steps of
         the actions it names alone, by their names in the table, where the state allows them: the
         one way an operation's outcome gives a step of its subject's (api.md § 2.3)."""
         if not self.own(state):
             return self.past.next(state, self.hands(facts), *only)
-        if state in self.next_from:
-            other = self.subjects[self.next_from[state]](facts)
-            return self.next(self.observe(other), other, *only) if other is not None else ()
+        if state in self.next_from and (other := self.subjects[self.next_from[state]](facts)) is not None:
+            return self.next(self.observe(other), other, *only)
         steps = (a.next(facts) for name, a in self.actions[state].items() if not only or name in only)
         return tuple({s.command: s for s in steps if s is not None}.values())
 
@@ -321,8 +321,8 @@ class ActionRow(Model):
     shell: str | None = Field(default=None, description="a line a person types, for what is no operation; each "
                               "placeholder in it, `{name}`, is the value the subject gives")
     subject: bool = Field(default=False, description="with neither an operation nor a shell line: its operation is "
-                                                     "its subject's own, which that subject's code offers — a launch "
-                                                     "folder's maker's, read from `maker.json`; otherwise the request "
+                                                     "its subject's own, which that subject's code offers — the line a "
+                                                     "job ends with, read from its request; otherwise the request "
                                                      "is allowed, asks nothing of a person and is never a next step")
     fills: list[str] = Field(default_factory=list, description="with an operation: the fields of its request it asks "
                              "of the person before it runs, each its field's whole fill — one the request does not "
@@ -515,9 +515,6 @@ class StateTable(Model):
         for state, held in (self.next_from or {}).items():
             if state not in self.states:
                 problems.append((("next_from", state), say("{state} is none of the states", state=state)))
-            elif self.actions.get(state):
-                problems.append((("actions", state), say("{state} takes its next steps from {subject}, in place of "
-                                                         "actions of its own", state=state, subject=held.subject)))
             if subjects is not None and held.subject not in subjects:
                 problems.append((("next_from", state, "subject"), say("{subject} is no subject this machine's code "
                                                                       "hands (it hands {subjects})",

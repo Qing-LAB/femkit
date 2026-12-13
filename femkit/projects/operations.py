@@ -6,11 +6,9 @@ a root without its global library, it makes the library and copies femkit's ship
 under the library's lock (materials.md § 4); `project demos`, the one placer of femkit's demos; and
 managing a project (ADR 0031): `project rename`, `remove` to the trash and `restore`, each one move
 of its folder, `project archive`, a zip to take away, and `project upload`, a file sent from the
-page — each allowed by the project folder's table (`state.py`).
-
-Beside them, what the jobs domain below is handed at femkit's start, in its one shape (`HANDS`): what
-a launch folder's own place gives its maker's action — the project it lies in — and the step a
-machine's setup ends with, `project demos`."""
+page — each allowed by the project folder's table (`state.py`). Whether a job runs in a project's
+folder, and its jobs' addresses moved with it, are the run layer's answers, which the registry hands
+this domain (`state.jobs`; framework.md § 7.1)."""
 
 from __future__ import annotations
 
@@ -27,14 +25,13 @@ from pydantic import Field
 
 from femkit.config import settings
 from femkit.core import clock, dirs, persist, text, view
-from femkit.core.errors import Refusal, Refused, UsageError
+from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import (PAGE_ALONE, Context, FileOutcome, Outcome, Plan, Result, Step, operation,
                                     run_steps)
 from femkit.core.schema import Model, none_of
 from femkit.core.sentence import lines, say, spoken
 from femkit.definitions import catalogue
-from femkit.jobs import addresses, makers
 from femkit.projects import demos, door, location, names, state
 from femkit.projects import layout as layouts
 from femkit.projects.addresses import Address
@@ -56,7 +53,7 @@ class ProjectRow(Model):
                         json_schema_extra={"doc": "web.md § 8.6"})
     demo: str | None = Field(default=None, description="for a demo, its state: missing, current, out of date, changed, "
                              "or not a demo", json_schema_extra={"doc": "projects.md § 7"})
-    state: str = Field(description="`held` while a job runs in it, `free` otherwise, or a demo's state",
+    state: str = Field(description="`in_job` while a job runs in it, `free` otherwise, or a demo's state",
                        json_schema_extra={"doc": "projects.md § 7"})
     actions: list[view.Action] = Field(default_factory=list, description="what you can do to it now: copy, rename, download, upload, "
                                        "remove",
@@ -342,26 +339,6 @@ def _allowing(ctx: Context, top: Path, layout: Layout, project: Project, action:
     return f, s
 
 
-def _place(ctx: Context, folder: Path) -> dict[str, Any]:
-    """What a launch folder's own place gives the action its `maker.json` holds (jobs.md § 1.1): the
-    project it lies in, by its name, found through the door from the folder's place under the
-    projects root; none where it lies in none, or the root is not stated."""
-    try:
-        top = location.root(ctx)
-    except Refusal:
-        return {}
-    here, real = Path(folder).resolve(), top.resolve()
-    found = location.along(ctx, top, here.relative_to(real).parts) if here.is_relative_to(real) else None
-    return {"project": found.name} if found is not None else {}
-
-
-#: What this module hands the jobs domain at femkit's start, in the one shape (api.md § 6): what a
-#: launch folder's own place gives its maker's action (jobs.md § 1.1), and the step a machine's setup
-#: ends with, which `env bootstrap`, below this domain, ends with (envs.md § 7.3).
-HANDS = makers.HandDown(places=(makers.FolderPlace(_place),),
-                        setup=(view.command(PROJECT_DEMOS, note="place the demos in your projects root"),))
-
-
 # ------------------------------------------------------------------ project demos (projects.md § 7)
 
 class DemoRow(Model):
@@ -444,7 +421,7 @@ def _demoing(req: DemosRequest, ctx: Context) -> tuple[Path, Layout, list[_Demo]
         f = state.folder_facts(ctx, top, layout, project, named=name in req.names)
         s = m.observe(f)
         if m.idle(s):               # it does nothing to it: its state's refusal said, a job's a warning
-            issues.append(Issue.of(m.refusal(s, f, project.name), "warning" if s is m.states.held else "info"))
+            issues.append(Issue.of(m.refusal(s, f, project.name), "warning" if s is m.states.in_job else "info"))
         (task,) = m.does(s, f) or (state.LEAVE,)
         fresh = demos.template(ctx, name)
         held = f.demo.copy if f.demo is not None else None
@@ -547,7 +524,8 @@ class ProjectDemos:
                     moved = held["demos"][name]["aside"]
                     aside[name] = str(demos.replace(project, layout, fresh,
                                                     demos.Aside(tuple(moved["folders"]), tuple(moved["files"])),
-                                                    clock.moment_name(ctx.now())))     # its moment, as it runs
+                                                    clock.moment_name(ctx.now()),      # its moment, as it runs
+                                                    state.jobs().moved))
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
@@ -610,11 +588,11 @@ class _Move:
         """What the move rests on: where from and to, the files it moves, and the jobs launched from it."""
         m = self._moving(req, ctx)
         return {"from": m["from"], "to": m["to"], "files": len(door.files_in(Path(m["from"]))),
-                "jobs": [a.id for a in addresses.under(Path(m["from"]))]}
+                "jobs": state.jobs().under(Path(m["from"]))}
 
     def plan(self, req: Any, ctx: Context) -> Plan:
         m = self._moving(req, ctx)
-        moved = [a.id for a in addresses.under(Path(m["from"]))]
+        moved = state.jobs().under(Path(m["from"]))
         steps = [Step(id="move", describe=m["describe"]), *_jobs_step(moved, m["forget"])]
         return Plan(subjects=tuple(m["subjects"]), steps=tuple(steps), holds={**m, "jobs": moved})
 
@@ -637,7 +615,7 @@ class _Move:
                 there.update(self._arriving(held, ctx))
                 persist.move(Path(held["from"]), Path(there["to"]), replace=False)
             else:
-                addresses.moved(Path(held["from"]), None if held["forget"] else Path(there["to"]))
+                state.jobs().moved(Path(held["from"]), None if held["forget"] else Path(there["to"]))
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
@@ -762,7 +740,7 @@ def _packing(project: Project, layout: Layout, f: state.ProjectFolderFacts, with
     the project's last step."""
     local = layout.local()
     out = local | (frozenset() if with_runs else layout.made())
-    going = [Path(r) for a in f.held for r in a.runs]
+    going = [Path(r) for j in f.held for r in j.runs]
     top = names.last(project.name)
     entries: list[persist.ZipEntry] = []
     left: dict[str, list[int]] = {}

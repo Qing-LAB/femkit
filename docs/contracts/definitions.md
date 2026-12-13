@@ -90,15 +90,7 @@ Moving a tool is one name in that table. No other shipped file names an
 environment: no stage kind, tool, engine's folder or file type, and no
 entry of `programs.toml`. An operation's program runs where that table says
 its tool runs, and an environment's own checks and builds run in that
-environment, by what they are. Not built yet (plan § 4, checklist item
-14b). Today `stages.toml` declares filler types, with `rule`, `slots`, `own`,
-`kinds`, `stage_parts` and an `engine` flag, which map a declaration's
-fields onto a kind's slots; a stage kind names its environment, or takes it
-from its filler's declaration (a mesher's or converter's `provided_by`, an
-engine's own, its `[parser] read`); a file type names the environment that
-opens it, `opened.environment` in `artifacts.toml`; and `programs.toml`'s
-entries for the definitions, `web build`'s npm, `web test`'s runner and the
-web server name their environments, `model_prep` and `web`.
+environment, by what they are.
 
 A formulation states femkit's convention, the one its translation starts
 from. That is each condition and source kind's `defines`: the quantity it
@@ -192,9 +184,6 @@ A file fails on its own when:
   - a module a program names is no entry of its own;
   - a path lies outside `femkit/engines/`, other than `core/process.py`
     and `core/clock.py`;
-  - a program's folder would hold two files under one name: the program,
-    every module its chain reaches, those beside and the monitor. Two of
-    one name in two programs' folders are no clash;
   - more than one entry is marked `every_run`
     ([`workflow.md`](workflow.md) § 2.1);
 - in an environment's definition:
@@ -203,6 +192,11 @@ A file fails on its own when:
   - an agreement group has one member;
   - it names an engine, a route, a parser or a row (§ 1;
     [`translation.md`](translation.md) § 11);
+  - it writes again a package of a list it `includes`: a pin is written
+    once ([`envs.md`](envs.md) § 3.2);
+- in the run layer's table, `jobs/tools.toml`: it gives the geometry
+  `engine`, which means nothing for a tool every engine shares
+  ([`jobs.md`](jobs.md) § 1.3);
 - in an engine's folder, what its one loader checks
   ([`translation.md`](translation.md) § 8), and that its route names no
   kind twice in one route, and holds no route without a stage (§ 4);
@@ -242,11 +236,8 @@ fails when a reference names nothing or two disagree:
   and `project check` holds them to the same rule with femkit's
   ([`workflow.md`](workflow.md) § 2.4). Translators come with plan § 4, T.
 
-The checks of a tool's declaration and of the run layer's table are not
-built yet, plan § 4, checklist item 14b, nor those of an engine's folder,
-14e (§§ 1, 4): until then the code checks the filler types and the
-environment a stage kind names, as `stages.toml` and the environments'
-files hold them today.
+The checks of an engine's folder are not built yet, plan § 4, checklist
+item 14e (§ 4).
 
 Loading reads only definition files, and the science documents that a
 formulation names (`models.md` § 4.3). It probes nothing, starts no process
@@ -337,9 +328,7 @@ files (§ 2.2), it checks what only the registry can:
   holds;
 - that the resource table the run layer's table names for each stage kind
   (`jobs/tools.toml`, [`jobs.md`](jobs.md) § 1.3) is a table that the
-  study's schema declares. This is not built yet (plan § 4, checklist item
-  14b). Until then, it checks each job's `resources` in `stages.toml`'s
-  `[jobs]`;
+  study's schema declares;
 - that the run layer's `[closing]` (`jobs/files.toml`,
   [`jobs.md`](jobs.md) § 1.2) is a registered operation whose request
   takes its values;
@@ -484,10 +473,10 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
     [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
     decision 5).
 
-  `engine` is declared only where measured. Elmer's is `femkit`, and so is
+  `engine` is declared only where measured, and until a solve that loops by
+  itself is built (plan § 4, after 14b), a route declaring it does not load. Elmer's is `femkit`, and so is
   NGSolve's. Whether Elmer loops in one run of its own, and whether
-  NGSolve's main loop runs a case's sets, are not measured. This is not
-  built yet (plan § 4, checklist item 14b).
+  NGSolve's main loop runs a case's sets, are not measured.
 - **The cut**, `[route.solve] cut`, is for an engine that reads a mesh cut
   into one part per process. It is the command that cuts the solve's mesh
   for the process count prep fixed, rendered by the one closed list of what
@@ -497,7 +486,7 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   than one process ([`jobs.md`](jobs.md) § 4, block 12). So the conversion
   is the same whatever the count, and no stage's record holds a count.
   Elmer's is ElmerGrid's cut ([`geometry.md`](geometry.md) § 8). NGSolve's
-  route states none. Not built yet (plan § 4, checklist item 14b).
+  route states none.
 - **One function reads a route.** The graph, folder writing and prep's
   notes on the recipe read a route through it ([`workflow.md`](workflow.md)
   §§ 2–5). A stage's record holds no route: the stages a route composes are

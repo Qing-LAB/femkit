@@ -65,8 +65,8 @@ def main(argv: list[str]) -> int:
         return documents.stop(say("usage: {usage}", usage=USAGE), 2)
     recipe_file, geometry, groups_file, mesh_file, regions_file, report_file, tolerance = argv
     try:
-        recipe = documents.read(recipe_file, "recipe")
-        built = documents.read(groups_file, "groups")
+        recipe = documents.read(recipe_file, documents.RECIPE)
+        built = documents.read(groups_file, documents.GROUPS)
     except documents.Malformed as exc:
         return documents.stop(exc.sentence, 2)
     try:
@@ -103,7 +103,7 @@ def main(argv: list[str]) -> int:
     except Exception as exc:
         return documents.stop(say("NGSolve does not read the mesh Netgen wrote, {file}: {why}",
                                   file=os.path.basename(mesh_file), why=Sentence.plain(str(exc))))
-    documents.write(regions_file, "regions", documents.make("regions", groups={
+    documents.write(regions_file, documents.REGIONS, documents.make(documents.REGIONS, groups={
         name: {"dimension": recipe["groups"][name], "elements": elements} for name, (_, elements) in found.items()}))
     reports.write(report_file, {name: {"regions": regions, "elements": elements}
                                 for name, (regions, elements) in found.items()})

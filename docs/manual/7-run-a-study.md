@@ -13,8 +13,9 @@ solve wrote, into the one standard form every engine gives; and its
 **observables**, computed by your `observe.py` from that form. Each of these
 is a **stage**: one piece of a case's sequence, which runs one tool in a
 folder of its own, its **stage folder**, under the project's
-`runs/<study>/<machine>/`, kept with everything it made. Each runs in its
-own environment: in Elmer, the geometry and Gmsh's mesh in `gmsh`,
+`runs/<study>/<machine>/`, kept with everything it made. Each runs in the
+environment one table femkit ships says its tool runs in
+(`femkit/data/jobs/tools.toml`): in Elmer, the geometry and Gmsh's mesh in `gmsh`,
 ElmerGrid's conversion and the solve in `elmer`, the read and the
 observables in `postprocess`; NGSolve's are below. The geometry is built
 once for every engine; everything after it is the engine's own, so solving
@@ -31,17 +32,19 @@ flowchart LR
     RE --> OB["observables<br/>(observe.py, in postprocess)"]
 ```
 
-Two commands set this up, and three jobs run it:
+Two commands set this up, and the study's jobs run it:
 
 - `study prep --engine elmer` gets a study ready to run, in one step: it
   works out every value, writes the cases, writes each stage the engine's
   route composes for a machine, prepares each to run, and writes the
-  study's three **jobs**, each in a **job folder** under
-  `runs/<study>/<machine>/launch/` with the resources the study states for it
-  (chapter 3): its **meshing** — the geometries, the meshes and the
-  conversions, one after another; its **solves**; and its
-  **observables** — the reads, then the observe stages. It plans all of
-  it first and writes nothing if any of it is refused; `--dry-run` shows
+  study's **jobs**, each in a **job folder** under
+  `runs/<study>/<machine>/jobs/`, each asking what its stages ask
+  together of the study's resource tables (chapter 3): the **geometry
+  job**, `geometry`, which makes the study's geometries, shared by every
+  case and every engine; and one job for each case, named by the case's
+  values and the engine — `size-0.1m-elmer` — which runs that case's mesh,
+  conversion, solve, read and observe stages, one after another. It plans
+  all of it first and writes nothing if any of it is refused; `--dry-run` shows
   the whole plan and writes nothing. An engine whose route cannot make the
   study's mesh is refused at once, the error at the study's `mesh`
   (chapter 3). Anything femkit cannot write for that engine refuses it
@@ -59,6 +62,56 @@ engine and the machine chosen in its header, and its Prepare, after those
 choosers, is `study prep`. Each job's launch is its next step there once
 the job's stages offer it, and selecting a stage shows its folder and its
 own next steps.
+
+## What a case is, and how it runs
+
+Everything femkit makes for a study lies in one of two layers, and the
+second never changes the first.
+
+- **What a case is** comes from your files and the engine you choose, and
+  from nothing else: the study, its cases, each case's loop (chapter 5),
+  and the stages each case needs in that engine. A stage is named by what
+  it is made from, so the same files make the same stages, on any machine.
+- **How it runs** comes from your settings, the machine and its
+  environments: the machine's run folder, the jobs in it, where each tool
+  runs, the cores, GPUs, time and memory each job asks, and each run of a
+  stage.
+
+So a second machine is a second run folder, holding the same stages under
+the same names, and more processes for a solve change what its job asks
+and make no stage anew. A change to your files makes anew exactly the
+stages made from what changed, and the stages after them.
+
+The Laplace square's study, swept over the mesh size, with the bias on its
+right side looped inside each case as chapter 5 shows, in Elmer, on this
+machine:
+
+```text
+what a case is
+  cases             size 0.1 m        size 0.05 m       size 0.025 m
+  each one loop     bias 1 V, 2 V     bias 1 V, 2 V     bias 1 V, 2 V
+  stages            geometry ─► mesh ─► convert ─► solve, both biases ─► read ─► observe
+                    one geometry, shared by every case and engine; the rest, for each case
+
+how it runs, in runs/potential_distribution/local/jobs/
+  geometry            the geometry stage
+  size-0.1m-elmer     its case's mesh, conversion, solve, read and observe, in turn
+  size-0.05m-elmer    the same, for its case
+  size-0.025m-elmer   the same, for its case
+```
+
+What each change makes anew:
+
+| you change | made anew |
+|---|---|
+| `geometry.py` | the geometry, and every stage after it, in every case and engine |
+| a third bias, `3` V | each case, since its loop is part of it: its solve and what follows; its geometry and mesh are found made |
+| a fourth mesh size | one new case, with its own mesh and solve; the other cases are untouched |
+| `ranks = 8` in `[solve.resources]` | nothing: each case's job asks for more, and Elmer cuts the mesh in the solve's own run |
+| the cluster, `--machine cluster` | nothing: a second run folder, its stages the same |
+
+The rules behind this are femkit's
+[two layers](../contracts/framework.md) (§ 7.1).
 
 To follow along, start the Laplace project and prep its study. On a
 machine femkit has no record of yet, prep writes nothing, and says what
@@ -125,61 +178,61 @@ folder `local` was prepared on the first machine, and names it.
 ```console
 $ femkit study flow --project square potential_distribution --engine elmer
 [study flow] potential_distribution: 16 stages, 3 cases
-  node                                                                                                    kind                engine  box
-  stage:potential_distribution/geometry/5b678f0f2df588edcaf155982d8d2d3bbafd8f688a3ffd7a667324bb193a71f7  geometry                    shared by 3 cases
-  stage:potential_distribution/mesh/3703a253652adedaf8f3f21484df93e50e19701798e459797d0a6b9ccf386e2b      mesh: gmsh          elmer   57da87ceddc0
-  stage:potential_distribution/convert/b27654d9b7beb484d8034c8cadf62a482cbbb6bb8364626abeba4fbd1be95e42   convert: elmergrid  elmer   57da87ceddc0
-  stage:potential_distribution/solve/5abcbaed3c53d488a5b02d6dadde1650a19b5a1e633e5738147749bbee628d4a     solve: elmer        elmer   57da87ceddc0
-  stage:potential_distribution/read/be4ff771ce43e7d830acb21a96df575b50a0aca2bf109aa6caa98e23661d9028      read: elmer         elmer   57da87ceddc0
-  stage:potential_distribution/observe/c39c516608d67ea3f6108efd3a596576799f18d3a6e68f993939498f24a55a5d   observe             elmer   57da87ceddc0
-  stage:potential_distribution/mesh/ee354b55d13427912466c55b4253f10388705f43a03918e5f971495bc16a13f2      mesh: gmsh          elmer   698ef93242b0
-  stage:potential_distribution/convert/bfdf3d7fcc99361470d26dac5653a99b2c9e551e826e52f1ff6509d161927b47   convert: elmergrid  elmer   698ef93242b0
-  stage:potential_distribution/solve/e03ef77338d8517f08746281176210deaef02fd0863e54414ff0ad4e31fd5718     solve: elmer        elmer   698ef93242b0
-  stage:potential_distribution/read/306c76f0368401c72edbb0748dddc8ac9da9ad951e5bd85e27cee48dcf797137      read: elmer         elmer   698ef93242b0
-  stage:potential_distribution/observe/12aafeccc67058157184b37a6516bc41359902ebdb7972f28caffdc367c13331   observe             elmer   698ef93242b0
-  stage:potential_distribution/mesh/ae5e78cdea5d88d78a06c901c394f8ad3dc8bdf8fcb4f36d5543f21bdc4af4e4      mesh: gmsh          elmer   0b8dd2b34919
-  stage:potential_distribution/convert/0a8496b7724e9ff93119817542abe54501035681733355310aa270d5041ca976   convert: elmergrid  elmer   0b8dd2b34919
-  stage:potential_distribution/solve/2842d4d6d9c658cc6c1163c0cb0ac8e8677828be756cbfbffe4733dc322e4385     solve: elmer        elmer   0b8dd2b34919
-  stage:potential_distribution/read/2d1f59774c7c76b8975055013825ed17517172580901699e8b7a63b6618b538c      read: elmer         elmer   0b8dd2b34919
-  stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1   observe             elmer   0b8dd2b34919
+  node                                                                                                    kind                engine  box                size
+  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  geometry                    shared by 3 cases
+  stage:potential_distribution/mesh/bb489c737a6411e44806d9c22a437b35baf3766a197aaf02e58c0a79213543a4      mesh: gmsh          elmer   14bada8ada00       0.1 m
+  stage:potential_distribution/convert/41490803e045023078df9f2ffbdda9bea52b515cdcfcaef6648b3e11fb18682d   convert: elmergrid  elmer   14bada8ada00
+  stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec     solve: elmer        elmer   14bada8ada00
+  stage:potential_distribution/read/e5b91b305d14d233db86a64ade5cd1b6bc10a4f6c844ca93f796ab9688e9cafd      read: elmer         elmer   14bada8ada00
+  stage:potential_distribution/observe/213cf568327bf3cc6d88d4ed2e43bc6e3d0a2b1a21650298163c3062b4cbaef0   observe             elmer   14bada8ada00
+  stage:potential_distribution/mesh/c543af358704db4a8f3f41de41cf065a5b411f8121bb714d51ad0ba535253055      mesh: gmsh          elmer   4bf084a86bf2       0.05 m
+  stage:potential_distribution/convert/aa96a911a64bd2ae9d93641a452e07d42ff22002281a9fe171d477b707ba845a   convert: elmergrid  elmer   4bf084a86bf2
+  stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa     solve: elmer        elmer   4bf084a86bf2
+  stage:potential_distribution/read/b0d9b556da25ee5e7317c93c5e7c8312bebf738b2483211c473b1b38b1f41604      read: elmer         elmer   4bf084a86bf2
+  stage:potential_distribution/observe/1e6a2126a70c0d08c1f8e7f1c6066e402bfa1e6a8f1ba0f04f0eb74bc6526cbd   observe             elmer   4bf084a86bf2
+  stage:potential_distribution/mesh/2fead87f080fffb81df687c3c7d0e2335373eafc409e3f1f2763c6268e4eb62e      mesh: gmsh          elmer   c000dac99d76       0.025 m
+  stage:potential_distribution/convert/5c44577ad3b83a3685db37f2e488b9704252122fca5f25a8fa4403a6795e323e   convert: elmergrid  elmer   c000dac99d76
+  stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5     solve: elmer        elmer   c000dac99d76
+  stage:potential_distribution/read/b059911b1b39ab552aefdef1bc84d263cf565f97ec99b89592dea8aedcd58215      read: elmer         elmer   c000dac99d76
+  stage:potential_distribution/observe/15dec7d318429a576fed57806c1b9e137f2a7ed14ccd9cf9f0e4a66475e8b8e6   observe             elmer   c000dac99d76
 
   from                                                                                                    from port  to                                                                                                     to port
-  stage:potential_distribution/geometry/5b678f0f2df588edcaf155982d8d2d3bbafd8f688a3ffd7a667324bb193a71f7  output     stage:potential_distribution/mesh/3703a253652adedaf8f3f21484df93e50e19701798e459797d0a6b9ccf386e2b     geometry
-  stage:potential_distribution/mesh/3703a253652adedaf8f3f21484df93e50e19701798e459797d0a6b9ccf386e2b      mesh       stage:potential_distribution/convert/b27654d9b7beb484d8034c8cadf62a482cbbb6bb8364626abeba4fbd1be95e42  given
-  stage:potential_distribution/convert/b27654d9b7beb484d8034c8cadf62a482cbbb6bb8364626abeba4fbd1be95e42   mesh       stage:potential_distribution/solve/5abcbaed3c53d488a5b02d6dadde1650a19b5a1e633e5738147749bbee628d4a    mesh
-  stage:potential_distribution/convert/b27654d9b7beb484d8034c8cadf62a482cbbb6bb8364626abeba4fbd1be95e42   report     stage:potential_distribution/solve/5abcbaed3c53d488a5b02d6dadde1650a19b5a1e633e5738147749bbee628d4a    report
-  stage:potential_distribution/solve/5abcbaed3c53d488a5b02d6dadde1650a19b5a1e633e5738147749bbee628d4a     elmer_vtu  stage:potential_distribution/read/be4ff771ce43e7d830acb21a96df575b50a0aca2bf109aa6caa98e23661d9028     outputs.elmer_vtu
-  stage:potential_distribution/solve/5abcbaed3c53d488a5b02d6dadde1650a19b5a1e633e5738147749bbee628d4a     status     stage:potential_distribution/read/be4ff771ce43e7d830acb21a96df575b50a0aca2bf109aa6caa98e23661d9028     outputs.status
-  stage:potential_distribution/convert/b27654d9b7beb484d8034c8cadf62a482cbbb6bb8364626abeba4fbd1be95e42   report     stage:potential_distribution/read/be4ff771ce43e7d830acb21a96df575b50a0aca2bf109aa6caa98e23661d9028     report
-  stage:potential_distribution/read/be4ff771ce43e7d830acb21a96df575b50a0aca2bf109aa6caa98e23661d9028      nodes      stage:potential_distribution/observe/c39c516608d67ea3f6108efd3a596576799f18d3a6e68f993939498f24a55a5d  forms.form/nodes
-  stage:potential_distribution/solve/5abcbaed3c53d488a5b02d6dadde1650a19b5a1e633e5738147749bbee628d4a     elmer_vtu  stage:potential_distribution/observe/c39c516608d67ea3f6108efd3a596576799f18d3a6e68f993939498f24a55a5d  outputs.elmer_vtu
-  stage:potential_distribution/solve/5abcbaed3c53d488a5b02d6dadde1650a19b5a1e633e5738147749bbee628d4a     status     stage:potential_distribution/observe/c39c516608d67ea3f6108efd3a596576799f18d3a6e68f993939498f24a55a5d  outputs.status
-  stage:potential_distribution/convert/b27654d9b7beb484d8034c8cadf62a482cbbb6bb8364626abeba4fbd1be95e42   report     stage:potential_distribution/observe/c39c516608d67ea3f6108efd3a596576799f18d3a6e68f993939498f24a55a5d  report
-  stage:potential_distribution/geometry/5b678f0f2df588edcaf155982d8d2d3bbafd8f688a3ffd7a667324bb193a71f7  groups     stage:potential_distribution/observe/c39c516608d67ea3f6108efd3a596576799f18d3a6e68f993939498f24a55a5d  groups
-  stage:potential_distribution/geometry/5b678f0f2df588edcaf155982d8d2d3bbafd8f688a3ffd7a667324bb193a71f7  output     stage:potential_distribution/mesh/ee354b55d13427912466c55b4253f10388705f43a03918e5f971495bc16a13f2     geometry
-  stage:potential_distribution/mesh/ee354b55d13427912466c55b4253f10388705f43a03918e5f971495bc16a13f2      mesh       stage:potential_distribution/convert/bfdf3d7fcc99361470d26dac5653a99b2c9e551e826e52f1ff6509d161927b47  given
-  stage:potential_distribution/convert/bfdf3d7fcc99361470d26dac5653a99b2c9e551e826e52f1ff6509d161927b47   mesh       stage:potential_distribution/solve/e03ef77338d8517f08746281176210deaef02fd0863e54414ff0ad4e31fd5718    mesh
-  stage:potential_distribution/convert/bfdf3d7fcc99361470d26dac5653a99b2c9e551e826e52f1ff6509d161927b47   report     stage:potential_distribution/solve/e03ef77338d8517f08746281176210deaef02fd0863e54414ff0ad4e31fd5718    report
-  stage:potential_distribution/solve/e03ef77338d8517f08746281176210deaef02fd0863e54414ff0ad4e31fd5718     elmer_vtu  stage:potential_distribution/read/306c76f0368401c72edbb0748dddc8ac9da9ad951e5bd85e27cee48dcf797137     outputs.elmer_vtu
-  stage:potential_distribution/solve/e03ef77338d8517f08746281176210deaef02fd0863e54414ff0ad4e31fd5718     status     stage:potential_distribution/read/306c76f0368401c72edbb0748dddc8ac9da9ad951e5bd85e27cee48dcf797137     outputs.status
-  stage:potential_distribution/convert/bfdf3d7fcc99361470d26dac5653a99b2c9e551e826e52f1ff6509d161927b47   report     stage:potential_distribution/read/306c76f0368401c72edbb0748dddc8ac9da9ad951e5bd85e27cee48dcf797137     report
-  stage:potential_distribution/read/306c76f0368401c72edbb0748dddc8ac9da9ad951e5bd85e27cee48dcf797137      nodes      stage:potential_distribution/observe/12aafeccc67058157184b37a6516bc41359902ebdb7972f28caffdc367c13331  forms.form/nodes
-  stage:potential_distribution/solve/e03ef77338d8517f08746281176210deaef02fd0863e54414ff0ad4e31fd5718     elmer_vtu  stage:potential_distribution/observe/12aafeccc67058157184b37a6516bc41359902ebdb7972f28caffdc367c13331  outputs.elmer_vtu
-  stage:potential_distribution/solve/e03ef77338d8517f08746281176210deaef02fd0863e54414ff0ad4e31fd5718     status     stage:potential_distribution/observe/12aafeccc67058157184b37a6516bc41359902ebdb7972f28caffdc367c13331  outputs.status
-  stage:potential_distribution/convert/bfdf3d7fcc99361470d26dac5653a99b2c9e551e826e52f1ff6509d161927b47   report     stage:potential_distribution/observe/12aafeccc67058157184b37a6516bc41359902ebdb7972f28caffdc367c13331  report
-  stage:potential_distribution/geometry/5b678f0f2df588edcaf155982d8d2d3bbafd8f688a3ffd7a667324bb193a71f7  groups     stage:potential_distribution/observe/12aafeccc67058157184b37a6516bc41359902ebdb7972f28caffdc367c13331  groups
-  stage:potential_distribution/geometry/5b678f0f2df588edcaf155982d8d2d3bbafd8f688a3ffd7a667324bb193a71f7  output     stage:potential_distribution/mesh/ae5e78cdea5d88d78a06c901c394f8ad3dc8bdf8fcb4f36d5543f21bdc4af4e4     geometry
-  stage:potential_distribution/mesh/ae5e78cdea5d88d78a06c901c394f8ad3dc8bdf8fcb4f36d5543f21bdc4af4e4      mesh       stage:potential_distribution/convert/0a8496b7724e9ff93119817542abe54501035681733355310aa270d5041ca976  given
-  stage:potential_distribution/convert/0a8496b7724e9ff93119817542abe54501035681733355310aa270d5041ca976   mesh       stage:potential_distribution/solve/2842d4d6d9c658cc6c1163c0cb0ac8e8677828be756cbfbffe4733dc322e4385    mesh
-  stage:potential_distribution/convert/0a8496b7724e9ff93119817542abe54501035681733355310aa270d5041ca976   report     stage:potential_distribution/solve/2842d4d6d9c658cc6c1163c0cb0ac8e8677828be756cbfbffe4733dc322e4385    report
-  stage:potential_distribution/solve/2842d4d6d9c658cc6c1163c0cb0ac8e8677828be756cbfbffe4733dc322e4385     elmer_vtu  stage:potential_distribution/read/2d1f59774c7c76b8975055013825ed17517172580901699e8b7a63b6618b538c     outputs.elmer_vtu
-  stage:potential_distribution/solve/2842d4d6d9c658cc6c1163c0cb0ac8e8677828be756cbfbffe4733dc322e4385     status     stage:potential_distribution/read/2d1f59774c7c76b8975055013825ed17517172580901699e8b7a63b6618b538c     outputs.status
-  stage:potential_distribution/convert/0a8496b7724e9ff93119817542abe54501035681733355310aa270d5041ca976   report     stage:potential_distribution/read/2d1f59774c7c76b8975055013825ed17517172580901699e8b7a63b6618b538c     report
-  stage:potential_distribution/read/2d1f59774c7c76b8975055013825ed17517172580901699e8b7a63b6618b538c      nodes      stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1  forms.form/nodes
-  stage:potential_distribution/solve/2842d4d6d9c658cc6c1163c0cb0ac8e8677828be756cbfbffe4733dc322e4385     elmer_vtu  stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1  outputs.elmer_vtu
-  stage:potential_distribution/solve/2842d4d6d9c658cc6c1163c0cb0ac8e8677828be756cbfbffe4733dc322e4385     status     stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1  outputs.status
-  stage:potential_distribution/convert/0a8496b7724e9ff93119817542abe54501035681733355310aa270d5041ca976   report     stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1  report
-  stage:potential_distribution/geometry/5b678f0f2df588edcaf155982d8d2d3bbafd8f688a3ffd7a667324bb193a71f7  groups     stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1  groups
+  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  output     stage:potential_distribution/mesh/bb489c737a6411e44806d9c22a437b35baf3766a197aaf02e58c0a79213543a4     geometry
+  stage:potential_distribution/mesh/bb489c737a6411e44806d9c22a437b35baf3766a197aaf02e58c0a79213543a4      mesh       stage:potential_distribution/convert/41490803e045023078df9f2ffbdda9bea52b515cdcfcaef6648b3e11fb18682d  given
+  stage:potential_distribution/convert/41490803e045023078df9f2ffbdda9bea52b515cdcfcaef6648b3e11fb18682d   mesh       stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec    mesh
+  stage:potential_distribution/convert/41490803e045023078df9f2ffbdda9bea52b515cdcfcaef6648b3e11fb18682d   report     stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec    report
+  stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec     elmer_vtu  stage:potential_distribution/read/e5b91b305d14d233db86a64ade5cd1b6bc10a4f6c844ca93f796ab9688e9cafd     outputs.elmer_vtu
+  stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec     status     stage:potential_distribution/read/e5b91b305d14d233db86a64ade5cd1b6bc10a4f6c844ca93f796ab9688e9cafd     outputs.status
+  stage:potential_distribution/convert/41490803e045023078df9f2ffbdda9bea52b515cdcfcaef6648b3e11fb18682d   report     stage:potential_distribution/read/e5b91b305d14d233db86a64ade5cd1b6bc10a4f6c844ca93f796ab9688e9cafd     report
+  stage:potential_distribution/read/e5b91b305d14d233db86a64ade5cd1b6bc10a4f6c844ca93f796ab9688e9cafd      nodes      stage:potential_distribution/observe/213cf568327bf3cc6d88d4ed2e43bc6e3d0a2b1a21650298163c3062b4cbaef0  forms.form/nodes
+  stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec     elmer_vtu  stage:potential_distribution/observe/213cf568327bf3cc6d88d4ed2e43bc6e3d0a2b1a21650298163c3062b4cbaef0  outputs.elmer_vtu
+  stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec     status     stage:potential_distribution/observe/213cf568327bf3cc6d88d4ed2e43bc6e3d0a2b1a21650298163c3062b4cbaef0  outputs.status
+  stage:potential_distribution/convert/41490803e045023078df9f2ffbdda9bea52b515cdcfcaef6648b3e11fb18682d   report     stage:potential_distribution/observe/213cf568327bf3cc6d88d4ed2e43bc6e3d0a2b1a21650298163c3062b4cbaef0  report
+  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  groups     stage:potential_distribution/observe/213cf568327bf3cc6d88d4ed2e43bc6e3d0a2b1a21650298163c3062b4cbaef0  groups
+  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  output     stage:potential_distribution/mesh/c543af358704db4a8f3f41de41cf065a5b411f8121bb714d51ad0ba535253055     geometry
+  stage:potential_distribution/mesh/c543af358704db4a8f3f41de41cf065a5b411f8121bb714d51ad0ba535253055      mesh       stage:potential_distribution/convert/aa96a911a64bd2ae9d93641a452e07d42ff22002281a9fe171d477b707ba845a  given
+  stage:potential_distribution/convert/aa96a911a64bd2ae9d93641a452e07d42ff22002281a9fe171d477b707ba845a   mesh       stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa    mesh
+  stage:potential_distribution/convert/aa96a911a64bd2ae9d93641a452e07d42ff22002281a9fe171d477b707ba845a   report     stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa    report
+  stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa     elmer_vtu  stage:potential_distribution/read/b0d9b556da25ee5e7317c93c5e7c8312bebf738b2483211c473b1b38b1f41604     outputs.elmer_vtu
+  stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa     status     stage:potential_distribution/read/b0d9b556da25ee5e7317c93c5e7c8312bebf738b2483211c473b1b38b1f41604     outputs.status
+  stage:potential_distribution/convert/aa96a911a64bd2ae9d93641a452e07d42ff22002281a9fe171d477b707ba845a   report     stage:potential_distribution/read/b0d9b556da25ee5e7317c93c5e7c8312bebf738b2483211c473b1b38b1f41604     report
+  stage:potential_distribution/read/b0d9b556da25ee5e7317c93c5e7c8312bebf738b2483211c473b1b38b1f41604      nodes      stage:potential_distribution/observe/1e6a2126a70c0d08c1f8e7f1c6066e402bfa1e6a8f1ba0f04f0eb74bc6526cbd  forms.form/nodes
+  stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa     elmer_vtu  stage:potential_distribution/observe/1e6a2126a70c0d08c1f8e7f1c6066e402bfa1e6a8f1ba0f04f0eb74bc6526cbd  outputs.elmer_vtu
+  stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa     status     stage:potential_distribution/observe/1e6a2126a70c0d08c1f8e7f1c6066e402bfa1e6a8f1ba0f04f0eb74bc6526cbd  outputs.status
+  stage:potential_distribution/convert/aa96a911a64bd2ae9d93641a452e07d42ff22002281a9fe171d477b707ba845a   report     stage:potential_distribution/observe/1e6a2126a70c0d08c1f8e7f1c6066e402bfa1e6a8f1ba0f04f0eb74bc6526cbd  report
+  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  groups     stage:potential_distribution/observe/1e6a2126a70c0d08c1f8e7f1c6066e402bfa1e6a8f1ba0f04f0eb74bc6526cbd  groups
+  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  output     stage:potential_distribution/mesh/2fead87f080fffb81df687c3c7d0e2335373eafc409e3f1f2763c6268e4eb62e     geometry
+  stage:potential_distribution/mesh/2fead87f080fffb81df687c3c7d0e2335373eafc409e3f1f2763c6268e4eb62e      mesh       stage:potential_distribution/convert/5c44577ad3b83a3685db37f2e488b9704252122fca5f25a8fa4403a6795e323e  given
+  stage:potential_distribution/convert/5c44577ad3b83a3685db37f2e488b9704252122fca5f25a8fa4403a6795e323e   mesh       stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5    mesh
+  stage:potential_distribution/convert/5c44577ad3b83a3685db37f2e488b9704252122fca5f25a8fa4403a6795e323e   report     stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5    report
+  stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5     elmer_vtu  stage:potential_distribution/read/b059911b1b39ab552aefdef1bc84d263cf565f97ec99b89592dea8aedcd58215     outputs.elmer_vtu
+  stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5     status     stage:potential_distribution/read/b059911b1b39ab552aefdef1bc84d263cf565f97ec99b89592dea8aedcd58215     outputs.status
+  stage:potential_distribution/convert/5c44577ad3b83a3685db37f2e488b9704252122fca5f25a8fa4403a6795e323e   report     stage:potential_distribution/read/b059911b1b39ab552aefdef1bc84d263cf565f97ec99b89592dea8aedcd58215     report
+  stage:potential_distribution/read/b059911b1b39ab552aefdef1bc84d263cf565f97ec99b89592dea8aedcd58215      nodes      stage:potential_distribution/observe/15dec7d318429a576fed57806c1b9e137f2a7ed14ccd9cf9f0e4a66475e8b8e6  forms.form/nodes
+  stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5     elmer_vtu  stage:potential_distribution/observe/15dec7d318429a576fed57806c1b9e137f2a7ed14ccd9cf9f0e4a66475e8b8e6  outputs.elmer_vtu
+  stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5     status     stage:potential_distribution/observe/15dec7d318429a576fed57806c1b9e137f2a7ed14ccd9cf9f0e4a66475e8b8e6  outputs.status
+  stage:potential_distribution/convert/5c44577ad3b83a3685db37f2e488b9704252122fca5f25a8fa4403a6795e323e   report     stage:potential_distribution/observe/15dec7d318429a576fed57806c1b9e137f2a7ed14ccd9cf9f0e4a66475e8b8e6  report
+  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  groups     stage:potential_distribution/observe/15dec7d318429a576fed57806c1b9e137f2a7ed14ccd9cf9f0e4a66475e8b8e6  groups
   ! no machine's runs are shown: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
@@ -200,33 +253,38 @@ femkit study prep --project square potential_distribution --engine elmer --dry-r
 femkit study prep --project square potential_distribution --engine elmer
 ```
 
-This prep writes the cases, the study's stages and its three jobs; its
-preview shows every folder it would write and how each job fits the
-machine, and it asks before it writes. What it prints
-names the machine first — `for local`, the name of the record `job probe
---write` wrote — then, in Elmer, what each kind of its stages stands at:
+This prep writes the cases, the study's stages and its four jobs: the
+geometry job and one for each case. Its preview shows every folder it
+would write and how each job fits the machine, and it asks before it
+writes. What it prints names the machine first — `for local`, the name
+of the record `job probe --write` wrote — then, in Elmer, what each kind
+of its stages stands at:
 
 ```text
-in elmer: 1 geometry stage: 1 needs update, in job mesh-elmer-potential_distribution-001; 3 mesh stages: 3 needs update, in job mesh-elmer-potential_distribution-001; 3 convert stages: 3 needs update, in job mesh-elmer-potential_distribution-001; 3 solve stages: 3 waiting, in job solves-elmer-potential_distribution-001; 3 read stages: 3 waiting, in job observe-elmer-potential_distribution-001; 3 observe stages: 3 waiting, in job observe-elmer-potential_distribution-001
+in elmer: 1 geometry stage: 1 needs update, in job geometry; 3 mesh stages: 3 waiting, each in its case's job; 3 convert stages: 3 needs update, each in its case's job; 3 solve stages: 3 needs update, each in its case's job; 3 read stages: 3 needs update, each in its case's job; 3 observe stages: 3 waiting, each in its case's job
 ```
 
 Then a table of the stages, one row each: the stage, the state it is in,
 and what prep does to it, in plain words — writes its folder, prepares it,
-puts it in its job, uses it as it is, or leaves it to the job that has it.
-Where you changed a study's resources while a job is not launched yet, a
-line says that prep states that job's resources again, and how they
-differ. Only what prep writes is a step of its plan; a prep with nothing to
-write asks nothing.
+uses it as it is, or leaves it to the job that has it — and a table of the
+jobs, each with its stages and what it asks of the machine. Each prep
+writes every job again from the study as it stands, so a changed resource
+reaches every job not running. Only what prep writes is a step of its
+plan; a prep with nothing to write asks nothing.
 
 The machine `study prep` and `study flow` use is this one. To make the
 stages for another machine — the cluster whose record you carried over
-(chapter 1) — name it, `--machine NAME` (today still spelt `--target
-NAME`); with records of other machines here and none named, femkit
-refuses, and names the machines to choose from. Prep's next step is then
-each job's path from the project's folder. The study's run folder for that
-machine is what you copy there, and its jobs run from it. That does not
-work yet: today, copy the whole project to that machine, and type the line
-there, in the project's folder. A machine that runs jobs through a
+(chapter 1) — name it, `--machine NAME`; with records of other machines
+here and none named, femkit refuses, and names the machines to choose
+from. On the machine a study's run folder was prepared for, femkit finds
+that folder by the machine itself, whatever its record is named there, so
+no `--machine` is needed; where two of the study's run folders are this
+machine's, femkit refuses, and names both. For another machine, prep's
+next steps, and each line a job's `job.sh` prints, name each job by its
+path from the project's folder, `runs/potential_distribution/cluster/jobs/geometry`,
+typed in the project's folder there. The study's run folder for that
+machine is what you copy there, and `bash job.sh` runs each job from it,
+with or without femkit installed. A machine that runs jobs through a
 scheduler — a cluster's SLURM — cannot be sent one yet: submitting is not
 built, so prep offers no launch for it and says so.
 
@@ -252,35 +310,31 @@ Beside each word, `study flow` prints the stage's own state, more exactly:
 
 | state | word | it means |
 |---|---|---|
-| `waiting` | *waiting* | a stage it takes from has not finished, and is not placed before it in the job that holds it — a solve waiting on its conversion, say |
-| `to_prep` | *needs update* | no stage folder for this machine yet: `study prep` writes it |
-| `unprepared`, `stale` | *needs update* | written, to be prepared — again, after a change |
-| `in_launch` | *needs update* | in a job not launched yet: launch that job |
-| `prepared`, `pending` | *needs update* | prepared, never launched |
-| `held`, `queued` | *waiting* | its job has it and has not started it |
-| `running` | *running* | its job runs it now |
+| `in_job` | *waiting* | a job going holds it and has not reached it yet |
+| `waiting` | *waiting* | a stage it takes from, in another job, has not finished — a mesh waiting on the geometry job, say |
+| `to_prep` | *needs update* | not prepared for this machine yet: `study prep` writes it |
+| `not_run` | *needs update* | prepared, not run: its job's next step — its launch, or, while a stage before it in the job waits, that stage's |
+| `running` | *running* | its run goes now |
 | `finished` | *up to date* | made and checked |
 | `failed` | *failed* | as above |
-| `unreadable` | *needs attention* | a record of its run does not read |
 
 Under the table come the next steps, each a command you can type as it
 stands.
 
-A **job** — one of the study's three, each a job folder under `launch/`
-(below) — has states of its own, which `job status` and `job list` show,
-and which say whether its launch is offered:
+A **job** — the geometry job, or a case's, each a job folder under
+`jobs/` (below) — has two states of its own, which `job status` and
+`job list` show; otherwise it is in the state of its first stage that has
+not finished, and that says whether its launch is offered:
 
 | state | word | it means |
 |---|---|---|
-| `prepared` | *needs update* | written and prepared, never launched: launch it |
-| `unready` | *waiting* | none of its stages has what it takes from finished yet — the solve job while no conversion has finished: launch the job before it first |
-| `launched` | *running* | launched; its stages' states say how it goes. Launched again, it goes on: the stages that finished are kept, the rest run anew. Where one of its stages waits on a stage outside it that has not finished — a solve whose conversion failed — its next steps are that stage's, which runs first |
-| `done` | *up to date* | every stage in it finished: its next step is the next job's launch, or `result show` |
-| `regrouped` | *needs update* | one of its stages was prepared apart from it since: `study prep` writes the job again |
+| `running` | *running* | it goes now, however it was started: `job cancel` of its folder stops it |
+| `finished` | *up to date* | every stage in it finished: its next step is the line it ends with — the launch of each case's job, or `result show` |
 
-A job goes whole the first time: one of its stages launched alone, before
-its job ever ran, is refused, its job's launch the next step; once it has
-run, a stage may be launched alone again.
+A job is what you launch: a stage runs again when its job is launched
+again. What finished is kept, and the rest runs, each stage in a new run.
+A case's job whose mesh waits on the geometry job offers no launch yet: its
+next step is the geometry job's.
 
 ## What `study prep` writes
 
@@ -291,34 +345,29 @@ of this machine's record, `local`:
 runs/potential_distribution/local/
 ├── geometry/<id>/      one geometry stage — your script, its inputs, its check
 ├── mesh/<id>/          one mesh stage — Gmsh's meshing of it, the recipe, the mesh's check
-├── convert/<id>/       one conversion — ElmerGrid's, partitioned in place, its report of each group's regions
+├── convert/<id>/       one conversion — ElmerGrid's, its report of each group's regions
 ├── solve/<id>/         one solve — Elmer's input as femkit rendered it, the names check, Elmer's parser's status
 ├── read/<id>/          one read — Elmer's parser reading the solve's files into nodes.nc
 ├── observe/<id>/       one observe stage — your observe.py, run on the read's form
-└── launch/
-    ├── geometries-potential_distribution-001/          a batch: its geometries
-    ├── meshes-elmer-potential_distribution-001/        a batch: its meshes in Elmer
-    ├── conversions-elmer-potential_distribution-001/   a batch: its conversions
-    ├── mesh-elmer-potential_distribution-001/          its meshing job: the three batches above, one after another
-    ├── solves-elmer-potential_distribution-001/        its solve job, one batch: its solves
-    ├── readings-elmer-potential_distribution-001/      a batch: its reads
-    ├── observations-elmer-potential_distribution-001/  a batch: its observe stages
-    └── observe-elmer-potential_distribution-001/       its observe job: the two batches above, one after another
+└── jobs/
+    ├── geometry/            the geometry job: its job.sh, its request, its start records and its log
+    ├── size-0.1m-elmer/     a case's job: its mesh, conversion, solve, read and observe stages, in turn
+    ├── size-0.05m-elmer/
+    └── size-0.025m-elmer/
 ```
 
-A **batch** is the stages of one kind, which take nothing from each other,
-run one after another in one job; a job runs its batches in turn. Each
-folder of `launch/` is named by what it runs, the engine where its stages
-are the engine's, the study — the last step of its name — and a number.
-Another study, prepped, writes the same under its own `runs/<study>/`;
-another machine, under its own `runs/<study>/<machine>/`.
-Within one study, each stage's folder is named by what it is made from, so
-a stage another case needs too — the one geometry a mesh-size sweep shares
-— is made once and used by all of them. A stage already in a job not
-launched yet is left to that job: running `study prep` again writes it no
-second job. In Elmer, each conversion cuts the mesh for the solve's
-`ranks` (chapter 3), so a changed `ranks` makes Elmer's conversions and
-its solves anew.
+Each job folder holds `job.sh`, which runs its stages' run scripts in
+order, and the job's request: its stages, and what it asks of the machine —
+the largest counts its stages ask, and the sum of their walls. Another
+study, prepped, writes the same under its own `runs/<study>/`; another
+machine, under its own `runs/<study>/<machine>/`; another engine, its own
+case jobs beside these, sharing the geometry job. Within one study, each
+stage's folder is named by what it is made from, so a stage another case
+needs too — the one geometry a mesh-size sweep shares — is made once and
+used by all of them. Running `study prep` again writes each job again from
+the study as it stands, and leaves a job that is running as it is. In
+Elmer, the solve's own run cuts the mesh for its `ranks` (chapter 3), so a
+changed `ranks` makes no stage anew.
 
 ### Each solve's input, and where each value comes from
 
@@ -358,26 +407,30 @@ its value comes from, and the parameters block — and runs nothing.
 
 ## Running the jobs
 
-Prep's next step is `job launch` of the meshing job, by its full path; the
-other two wait on it. Each job ends with the step after it — `job launch`
-waited on, and `job status` of a job that has ended, name it: the meshing
-job the launch of the solve job, the solve job the observe job's, the
-observe job `result show`:
+Prep's next step is the geometry job's launch, both ways: `femkit job
+launch` of its folder, by its full path, or `bash job.sh` typed in it. The
+case jobs wait on it. Each job ends with the step after it — `job.sh`'s
+last lines, `job launch` waited on, and `job status` of a job that has
+ended name it: the geometry job the launch of each case's job, a case's
+job `result show`:
 
 ```bash
-femkit job launch ~/femkit-projects/square/runs/potential_distribution/local/launch/mesh-elmer-potential_distribution-001
-femkit job launch ~/femkit-projects/square/runs/potential_distribution/local/launch/solves-elmer-potential_distribution-001
-femkit job launch ~/femkit-projects/square/runs/potential_distribution/local/launch/observe-elmer-potential_distribution-001
+femkit job launch ~/femkit-projects/square/runs/potential_distribution/local/jobs/geometry
+femkit job launch ~/femkit-projects/square/runs/potential_distribution/local/jobs/size-0.1m-elmer
+femkit job launch ~/femkit-projects/square/runs/potential_distribution/local/jobs/size-0.05m-elmer
+femkit job launch ~/femkit-projects/square/runs/potential_distribution/local/jobs/size-0.025m-elmer
 femkit result show --project square potential_distribution --engine elmer
 ```
 
-A job is meant to run by hand too, with nothing of femkit's installed:
-`bash job.sh`, typed in its job folder, runs its stages one after another,
-each by its own run script, and its last line names the job to run next.
-That does not work yet: today a job starts only through `femkit job
-launch`. Once it does, the study's run folder is what you copy to run it
-elsewhere: a job's or a stage's folder alone does not run, since what it
-takes from the stages before it lies elsewhere in that run folder.
+A job runs by hand too, with nothing of femkit's installed: `bash job.sh`,
+typed in its job folder, runs its stages one after another, each by its
+own run script, and its last lines name the step after it. Each stage
+whose newest run finished is kept; one that takes from a stage that did not
+finish is left out; every other runs. It exits 0 when every stage
+finished. The study's run folder is what you copy to run it elsewhere: a
+job's or a stage's folder alone does not run, since what it takes from the
+stages before it lies elsewhere in that run folder. femkit reads the runs
+afterwards, however they were started.
 
 Each stage's word moves on as its job runs. A stage *up to date* lists what
 it made, with the line that opens each file femkit knows how to open —
@@ -389,15 +442,22 @@ exit, and `status.json`, which Elmer's parser writes from them: each
 step and its time, each iteration's residual, whether each solver
 converged, the values Elmer used, the result's norm and how the run ended.
 
+A solve whose case has a loop holds one input for each set, in
+`sets/<set>/` of its folder, and its one run solves each set in turn, in a
+folder of its own, `run-001/bias-2V/`, on the one mesh. Launched again, its
+job's new run takes over each set already done and solves the rest;
+`--cold` runs every stage of the job again and solves every set again.
+Each observe stage computes your
+observables at each set, and keeps each over the loop's axes.
+
 ### A stage from another run — `--from`
 
 A stage reads what each stage before it made from that stage's newest run,
-which must have finished. To launch one stage alone from another run of a
-stage it reads — an earlier run you trust, or one not finished yet — name
-that run's folder: `femkit job launch DIR --from RUN`. A run not finished
-is a warning; each file it holds is checked as any is; and the new run
-records the run it read. A job launches several stages, so it refuses
-`--from`.
+which must have finished. To have a job's stages read another run of a
+stage they take from — an earlier run you trust, or one not finished yet —
+name that run's folder: `femkit job launch JOB --from RUN`, or `bash job.sh
+--from RUN` in the job's folder. A run not finished is a warning; each file
+it holds is checked as any is; and each new run records the run it read.
 
 ### When a solve fails, or does not converge
 
@@ -450,16 +510,16 @@ units, whether its solve converged, and how faithfully the solve holds your
 case: the **outcome** of each of its values in the engine's **map** —
 exact, approximated, left out, or unsupported. The outcomes are not
 recorded yet, so that column, headed `fidelity`, reads `not matched`. The
-first digits of a case's ID after the command — `57da87ce` —
+first digits of a case's ID after the command — `14bada8a` —
 show that case alone, a row for each of its observables and each array
 whole:
 
 ```text
 [result show] potential_distribution in elmer: 3 cases with results
   case          point                        potential_centre      fidelity     converged
-  57da87ceddc0  mesh:uniform:size = 0.1 m    0.5000000000000004 V  not matched  yes
-  698ef93242b0  mesh:uniform:size = 0.05 m   0.500000000000002 V   not matched  yes
-  0b8dd2b34919  mesh:uniform:size = 0.025 m  0.5000000000000002 V  not matched  yes
+  14bada8ada00  mesh:uniform:size = 0.1 m    0.5000000000000004 V  not matched  yes
+  4bf084a86bf2  mesh:uniform:size = 0.05 m   0.500000000000002 V   not matched  yes
+  c000dac99d76  mesh:uniform:size = 0.025 m  0.5000000000000002 V  not matched  yes
 ```
 
 On the page, `result show` is a form under Operations today.
@@ -474,7 +534,7 @@ number and date, a solve's input files with their SHA-256 — and each run
 with what it read from the stages before it and how it ended:
 
 ```bash
-femkit case show 57da87ce --project square
+femkit case show 14bada8a --project square
 ```
 
 On the page, `case show` is a form under Operations; in Runs, choose the
@@ -486,13 +546,14 @@ serial number of each of femkit's programs in it — its program, then what
 runs before it and its check:
 
 ```text
-geometry: check 2 → mesh: 2, check 2 → convert: 2, check 2 → solve: before 1, check 2 → read: 2, check 1 → observe: 2, check 1
+in elmer: geometry: check 3 → mesh: 3, check 3 → convert: 4, check 3 → solve: before 2, check 4 → read: 4, check 2 → observe: 5, check 2
 ```
 
 Each file of femkit's code has a serial number of its own, raised whenever
-the file changes. Each stage's folder holds a copy of every file of
-femkit's it runs, and its `prepared.json` records the serial of each copy;
-each run keeps its own copy of that record. For a stage that finished, the
+the file changes. Each stage's folder holds femkit's programs as one zip,
+`femkit.zip`, with every file of femkit's it runs, and its `prepared.json`
+records the serial of each file in it; each run keeps its own copy of the
+zip and of that record. For a stage that finished, the
 line shows what its run ran; for any other, what its folder holds now.
 
 A change to femkit's code makes no stage anew, and changes nothing in a
@@ -500,26 +561,22 @@ stage's folder: each stage runs what it was prepared with. After you update
 femkit, the line marks each file that has a newer serial now,
 `mesh: 1 (now 2)`. A file a program runs with is shown only where it is
 newer, by its name, `form.py 1 (now 2)`, and a file femkit no longer has is
-marked `(gone now)`. To run with the newer code, prep the study again and
-launch the job: `study prep` prepares again every job that is not running,
-and the stages the job runs next run with the newer code. That does not
-work yet: today prep leaves a prepared stage as it is, so a job's folder —
-which keeps the job whole — or a stage's is prepared again on its own, then
-launched; a stage that finished gets a new run beside the old one:
-
-```bash
-femkit job prepare ~/femkit-projects/square/runs/potential_distribution/local/launch/mesh-elmer-potential_distribution-001
-femkit job launch ~/femkit-projects/square/runs/potential_distribution/local/launch/mesh-elmer-potential_distribution-001
-```
+marked `(gone now)`. To run with the newer code, prep the study again:
+`study prep` prepares again every stage and job that is not running, and
+the stages a job runs next run with the newer code. A stage that finished
+is kept as it is, with its runs: prep only puts femkit's newer programs in
+its folder, and its state reads `refreshed`. It runs them once you launch
+its job with `--cold`, which runs every stage of the job again, finished
+ones included; `case show` offers that line. A plain launch keeps it.
 
 A change to what a stage reads, such as the file formats a mesher reads and
 writes, does make it anew.
 
-The files in a stage's folder are femkit's. If you edit one of femkit's
-programs there, or its run script, the folder reads *needs update*
-(`stale`), and its launch is refused, naming the file; preparing it again
-puts femkit's file back in place of your edit. Leave a stage's files alone
-while a job has it.
+The files in a stage's folder are femkit's. If you edit femkit's zip
+there, its run script or an input, the next run of it stops as it opens,
+`prepared-changed`, naming the file; preparing it again puts femkit's file
+back in place of your edit. Leave a stage's files alone while a job has
+it.
 
 Once, after an update of femkit that changes how a stage's record is
 written, every stage is made anew. The folders the earlier femkit made stay
@@ -530,10 +587,10 @@ them when you no longer need them.
 `--study` is needed only where those digits name cases of two studies;
 femkit then says so, with the command for each.
 
-A stage can be run again alone, once its job has run — after its run
-failed for a cause outside your files — by launching its folder, `job
-launch DIR`: it reads the newest run of each stage it takes from, which
-must have finished, or the run `--from` names (above).
+A stage whose run failed for a cause outside your files — a package
+missing, say — runs again when you launch its job again: what finished is
+kept, and the rest runs, each stage reading the newest finished run of
+each stage it takes from, or the run `--from` names (above).
 
 ## Solving in NGSolve
 
@@ -544,11 +601,9 @@ files changes, and Elmer's stages are not touched:
 femkit study prep --project square potential_distribution --engine ngsolve
 ```
 
-Then launch the job its next step names, by the path it prints, and each
-job after it as the one before ends and names it, as in Elmer. Prep names
-each job by what it holds, so NGSolve's are not Elmer's names with the
-engine changed: the geometry Elmer's jobs made is done already, and
-NGSolve's meshing job holds its meshes alone. Once its observe job has
+The geometry job has run already, for Elmer, so prep's next steps are
+NGSolve's case jobs, `size-0.1m-ngsolve` and the others, each holding its
+case's mesh, solve, read and observe stages: launch each. Once they have
 ended:
 
 ```bash
@@ -576,12 +631,12 @@ value = 1.0
 ```
 
 No code is written for your case. The program that reads the tables is
-femkit's own **main loop**, `main.py`, the same for every case, copied into
-the folder with the modules it runs with; `case show`'s line gives each
+femkit's own **main loop**, `main.py`, the same for every case, in femkit's
+zip in the folder with the modules it runs with; `case show`'s line gives each
 one's serial number, the solve's own the main loop's:
 
 ```text
-in ngsolve: geometry: check 2 → mesh: 1, check 2 → solve: 1, before 1, check 1 → read: 1, check 1 → observe: 2, check 1
+in ngsolve: geometry: check 3 → mesh: 2, check 3 → solve: 2, before 2, check 3 → read: 3, check 2 → observe: 5, check 2
 ```
 
 The main loop solves a case on one process. Asked for more, by `ranks` in
@@ -610,9 +665,9 @@ naming the step it was in. A direct solve says nothing of converging, so
 ```text
 [result show] potential_distribution in ngsolve: 3 cases with results
   case          point                        potential_centre       fidelity     converged
-  57da87ceddc0  mesh:uniform:size = 0.1 m    0.49999999999999944 V  not matched  not reported
-  698ef93242b0  mesh:uniform:size = 0.05 m   0.5000000000000004 V   not matched  not reported
-  0b8dd2b34919  mesh:uniform:size = 0.025 m  0.4999999999999984 V   not matched  not reported
+  14bada8ada00  mesh:uniform:size = 0.1 m    0.49999999999999944 V  not matched  not reported
+  4bf084a86bf2  mesh:uniform:size = 0.05 m   0.5000000000000004 V   not matched  not reported
+  c000dac99d76  mesh:uniform:size = 0.025 m  0.4999999999999984 V   not matched  not reported
 ```
 
 Netgen's meshes are not Gmsh's, so the last digits differ from Elmer's;
@@ -627,7 +682,7 @@ solve's folder, prints how its run enters `ngsolve`, your activation
 (chapter 1), and the command:
 
 ```text
-the command: /home/you/miniforge3/envs/femkit-ngsolve/bin/python main.py tables.toml messages.jsonl
+the command: /home/you/miniforge3/envs/femkit-ngsolve/bin/python femkit.zip ngsolve/solve/main.py tables.toml messages.jsonl
 entered by: eval "$(/home/you/miniforge3/bin/conda shell.bash hook)"
 entered by: conda activate femkit-ngsolve
 ```
@@ -640,12 +695,13 @@ cp -rL ~/femkit-projects/square/runs/potential_distribution/local/solve/<id>/run
 cd ~/by-hand
 eval "$(/home/you/miniforge3/bin/conda shell.bash hook)"
 conda activate femkit-ngsolve
-python main.py tables.toml messages.jsonl
+python femkit.zip ngsolve/solve/main.py tables.toml messages.jsonl
 ```
 
 It writes `nodes.npz` and `messages.jsonl` again. The run script itself,
-`bash run.sh` without `--dry-run`, starts only through `femkit job launch`
-today, as a job does (Running the jobs, above).
+`bash run.sh` without `--dry-run`, typed in its stage folder, makes the
+stage's next run and runs it, as its job's `job.sh` does (Running the
+jobs, above).
 
 ## Following a job
 
@@ -655,17 +711,18 @@ Three commands follow and steer what runs:
 
 ```bash
 femkit job list
-femkit job status ~/femkit-projects/square/runs/potential_distribution/local/launch/mesh-elmer-potential_distribution-001
-femkit job cancel <id>
+femkit job status ~/femkit-projects/square/runs/potential_distribution/local/jobs/geometry
+femkit job cancel ~/femkit-projects/square/runs/potential_distribution/local/jobs/geometry
 ```
 
-- `job list` shows every job launched from this machine, each with its runs'
-  states; a job that has ended is shown once more, then no longer.
-- `job status` shows one folder's state — a stage's or a job's — each run
-  beside it with the files it left, and what to do next; for a job, each of
-  the folders it runs.
-- `job cancel` stops one job `job list` shows, by the name it gives it; the
-  job's run script ends each run it had started, as *failed*.
+- `job list` shows every job launched from this machine, each with its
+  stages' states; a job that has ended is shown once more, then no longer.
+- `job status` shows one folder's state — a job's or a stage's — for a job,
+  each of its stages; for a stage, each run with the files it left; and
+  what to do next.
+- `job cancel` stops the job of a job folder, whether `job launch` or `bash
+  job.sh` started it; the run it was running ends as *failed*, *cancelled*,
+  and the stages it never reached stay *not run*.
 
 On the page, these three are forms under Operations, and Runs shows each
 stage of the job chosen with its state as it goes.
@@ -679,14 +736,15 @@ made before stay where they are, with everything they made; a stage is
 never made over. `study prep` and `study flow` list, by their folders, the
 stage folders no case of the study uses any more, and the job folders that
 hold none of its stages now, in that engine; femkit removes none of them,
-and what to do with them is yours. A stage whose input is in a job not launched yet goes in
-a job of its own kind, offered no launch until that job has run.
+and what to do with them is yours. A case's job whose mesh waits on a
+geometry not made yet is offered no launch until the geometry job has run.
 
 Change `observe.py` — or add an observable — and each case's observe stage
 is a new one, since an observe stage is made from your script; its solve
-is not touched. `study prep` writes the new observe stages, and `study
-flow` then offers the launch of the observe job that holds them, which
-runs them on the solves already made:
+is not touched. `study prep` writes the new observe stages into each
+case's job, and `study flow` then offers the launch of each case's job,
+which keeps the stages that finished and runs only the new ones, on the
+solves already made:
 
 ```bash
 femkit study prep --project square potential_distribution --engine elmer
@@ -705,5 +763,5 @@ written.
 
 Checking one engine against the other, `result compare`; translators your
 project brings; the outcome of each of a solve's values in the engine's
-map; a job run by hand, `bash job.sh`; seeing a solve's fields from
-femkit.
+map; submitting a job through a cluster's scheduler; Runs drawing one job
+at a time; seeing a solve's fields from femkit.

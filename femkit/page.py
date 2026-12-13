@@ -3,7 +3,8 @@ page's own structure, as data under a schema.
 
 The declaration is the app, its workspaces with the panels beside each one's document and the
 families each draws, the context — each its choices listed by an operation, or held by the row
-chosen of another, as the engines that can solve the study chosen — served beside it, the groups of
+chosen of another, as the engines that can solve the study chosen, and the words each choice says
+beside its name from its row, as a job its state's — served beside it, the groups of
 operations from their table, groups.toml — each kind's icon by a node's family — the one home
 of a node's icon — how a node of each family is drawn, each block word's and step outcome's color,
 each section's colour and shape a block wears — a stage's the section its node gives — what each
@@ -46,7 +47,7 @@ from femkit.projects import layout as layouts
 from femkit.server import protocol
 from femkit.server.protocol import Listen
 
-Context = Literal["project", "study", "engine", "target"]
+Context = Literal["project", "study", "engine", "machine", "job"]
 #: The page's own commands, which a key may be bound to (web.md § 8.1): close what is open; choose the
 #: next or the previous of a tab strip's tabs; select the card the keyboard is on. The page changes no
 #: file the person wrote (projects.md § 7), so none edits, removes or undoes. Each is bound to a key.
@@ -167,10 +168,12 @@ class Workspace(Model):
 
 
 class CardTag(Model):
-    """A word a landing's card shows beside its name, from its row (web.md § 8.6): a demo, and its state."""
+    """The words a choice says beside its name, from its row (web.md §§ 8.1, 8.6): a landing's card, a
+    demo and its state; a context's choice, a job's state's word with its state's name beside it."""
 
     key: str = Field(description="each choice's row key holding the word; a row holding none shows no tag")
-    says: str = Field(description="how the card says it, the row's word its one placeholder, `{value}`")
+    says: str = Field(description="how it says it: the row's word once, `{value}`; any other placeholder another key "
+                                  "of the row holding a word, such as a state's name beside its word")
 
 
 class Landing(Model):
@@ -213,6 +216,7 @@ class ContextPart(Model):
                                   "context, of the row chosen there")
     value_key: str | None = Field(default=None, description="each row's key holding the choice; none: the row is it")
     label_key: str | None = Field(default=None, description="each row's key a person reads; none: the value")
+    first: bool = Field(default=False, description="choose the first option when nothing is chosen")
     depends: list[Context] = Field(default_factory=list, description="what must be chosen first")
     opens: str | None = Field(default=None, description="each row's key holding whether choosing it opens anything — a "
                               "project whose folder is there; a row that does not is offered by no chooser, and its "
@@ -222,6 +226,9 @@ class ContextPart(Model):
                                                         "why — stated for a context `within` another, whose row chosen "
                                                         "there may hold none: the engine's, where no engine can solve "
                                                         "the study chosen", json_schema_extra={"doc": "web.md § 8.1"})
+    tag: CardTag | None = Field(default=None, description="the words each choice says beside its name, from its row, "
+                                "as a landing's card says them — a job's state's word, with its state's name beside "
+                                "it; none: its name alone", json_schema_extra={"doc": "web.md § 8.1"})
 
     @model_validator(mode="after")
     def _listed(self) -> "ContextPart":
@@ -583,7 +590,7 @@ class PageFile(Model):
                                   "slots are drawn in: a colour of the theme; each type's words are its own, in "
                                   "`artifacts.toml`", json_schema_extra={"doc": "web.md § 8.1"})
     tags: list[str] = Field(min_length=1, description="the colours a box's tag takes on the blocks it holds — a "
-                            "case, the stages several cases share, a grouping folder — one for each box in the "
+                            "case, the study's geometries, a grouping folder — one for each box in the "
                             "graph's order, in turn: colours of the theme",
                             json_schema_extra={"doc": "web.md § 7.6"})
     schemes: list[SchemeChoice] = Field(description="the scheme switch's choices, in the order offered: the system's "
@@ -665,7 +672,8 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
     exists among ``ops``, the operations the
     page is served with: each workspace's document, each panel's and each context's choices a
     read-only operation, each workspace's first step an operation it is served with, each context's
-    rows and keys in that operation's result — or, for a context `within` another, a context it
+    rows and keys in that operation's result, its tag's keys each holding a word — or, for a context
+    `within` another, a context it
     depends on whose own operation lists choices, its rows a list that operation's rows hold, its
     keys in that list's items, and what its chooser says where that list is empty, and why — each
     dependence a declared context, each group of operations of the table of command groups — beside
@@ -715,8 +723,11 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
         if w.landing is not None:
             problems += _landing(w.landing, w.first, ("workspaces", i, "landing"), p.context, ops)
         problems += [(key_path(("workspaces", i, "context")), _no_context(c)) for c in set(w.context) - contexts]
+        # a chooser whose options come from the workspace's own document needs no request field
+        held = {c.key for c in p.context if w.document is not None and c.choices == w.document}
         problems += [(key_path(("workspaces", i, "context")), _takes_none(w.document, c))
-                     for c in sorted(set(w.context) - _taken(ops, w.document)) if w.document is None or w.document in ops]
+                     for c in sorted(set(w.context) - _taken(ops, w.document) - held)
+                     if w.document is None or w.document in ops]
         for j, panel in enumerate(w.panels):
             at = ("workspaces", i, "panels", j)
             if panel.document is not None and not reads(panel.document):
@@ -754,7 +765,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
             if c.within is None:                                         # else said at the context it is within
                 problems.append((key_path(("context", i, "choices")), _not_read_only(c.choices)))
             continue
-        rows = ops[source.choices].result.model_fields.get(source.rows)
+        rows = _field_at(ops[source.choices].result, source.rows)
         if rows is None:
             if c.within is None:
                 problems.append((key_path(("context", i, "rows")), say("{operation}'s result has no field {field}",
@@ -774,6 +785,8 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
         if c.opens is not None and (opens is None or opens.annotation is not bool):
             problems.append((key_path(("context", i, "opens")), _no_row_key(source.choices, c.opens,
                                                                             "whether a row opens")))
+        if c.tag is not None:
+            problems += _tag(c.tag, records, source.choices, ("context", i))
     problems += [("context", say("{operation}'s field {field} takes the context {context}, which is not declared",
                                  operation=op.name, field=name, context=taken))
                  for op in ops.values() for name, field in op.request.model_fields.items()
@@ -937,6 +950,19 @@ def _no_context(context: str) -> Sentence:
     return say("{context} is not a declared context", context=context)
 
 
+def _field_at(model: type, path: str):
+    """The field a dotted path such as `graph.boxes` names in ``model``; none if there is none."""
+    field = None
+    for name in path.split("."):
+        held = getattr(model, "model_fields", {}) if model is not None else {}
+        field = held.get(name)
+        if field is None:
+            return None
+        found = classes(field.annotation)
+        model = found[0] if found else None
+    return field
+
+
 def _takes_none(operation: str | None, context: str) -> Sentence:
     """A context a view takes, which its document's request takes no field of."""
     return say("{operation} takes no context {context}", operation=operation, context=context)
@@ -978,11 +1004,30 @@ def placeholders_of(text: str) -> list[str]:
     return [name for name, _ in placeholders(text)]
 
 
+def _tag(tag: CardTag, records: list, operation: str, at: tuple) -> list[tuple[str, Sentence]]:
+    """A tag's problems (web.md § 8.1), its rows ``records``' first model's: its key, or another key
+    its template names, no key of the rows holding a word — a text, or a word of a closed list — or
+    its template not saying the key's word once, `{value}`."""
+    fields = records[0].model_fields if records else {}
+
+    def word(key: str) -> bool:
+        field = fields.get(key)
+        return field is not None and all(a is str or closed(a) for a in alternatives(field.annotation))
+
+    named = placeholders_of(tag.says)
+    out = [] if word(tag.key) else [(key_path((*at, "tag", "key")), _no_row_key(operation, tag.key, "a word"))]
+    if named.count("value") != 1:
+        out.append((key_path((*at, "tag", "says")), say("the tag says the row's word once, {value}", value="{value}")))
+    out += [(key_path((*at, "tag", "says")), _no_row_key(operation, n, "a word")) for n in named
+            if n != "value" and not word(n)]
+    return out
+
+
 def _landing(landing: Landing, first: str | None, at: tuple, context: list[ContextPart],
              ops: Mapping[str, Operation]) -> list[tuple[str, Sentence]]:
     """A landing's problems: its cards no declared context's choices, its detail no key of their rows,
-    its actions no key of their rows holding actions, its starts no field of its first step's request
-    that names declared choices (api.md § 4.1)."""
+    its tag's (`_tag`), its actions no key of their rows holding actions, its starts no field of its
+    first step's request that names declared choices (api.md § 4.1)."""
     part = next((c for c in context if c.key == landing.cards), None)
     if part is None:
         return [(key_path((*at, "cards")), _no_context(landing.cards))]
@@ -992,12 +1037,7 @@ def _landing(landing: Landing, first: str | None, at: tuple, context: list[Conte
     if landing.detail is not None and (not records or landing.detail not in records[0].model_fields):
         out.append((key_path((*at, "detail")), _no_row_key(part.choices, landing.detail)))
     if landing.tag is not None:
-        field = records[0].model_fields.get(landing.tag.key) if records else None
-        if field is None or not set(alternatives(field.annotation)) <= {str, type(None)}:
-            out.append((key_path((*at, "tag", "key")), _no_row_key(part.choices, landing.tag.key, "a word")))
-        if placeholders_of(landing.tag.says) != ["value"]:
-            out.append((key_path((*at, "tag", "says")), say("the tag says the row's word once, {value}, and nothing else",
-                                                            value="{value}")))
+        out += _tag(landing.tag, records, part.choices, at)
     held = records[0].model_fields.get(landing.actions) if records and landing.actions is not None else None
     if landing.actions is not None and (held is None or items_of(held.annotation) is not view.Action):
         out.append((key_path((*at, "actions")), _no_row_key(part.choices, landing.actions, "their actions")))

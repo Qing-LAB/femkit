@@ -531,6 +531,32 @@ next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
+To solve the study with each of the two datasets, make the dataset an axis
+of the study, keyed by the assignment's key (chapter 5):
+
+<!-- edit ~/femkit-projects/layers/studies/potential_distribution.toml -->
+```diff
+-# [axes]
++[axes]
++
++[axes."component:slab:assign.high.datasets.relative_permittivity"]
++values = ["demo_value", "measured"]
+```
+
+```console
+$ femkit study list --project layers
+[study list] layers: 1 study
+  study                   prep can make its cases  cases  engines that can solve it  why not
+  potential_distribution  yes                      1      elmer, ngsolve
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+```
+
+A material's dataset is handed to the solve alone, never to the geometry
+script or the mesh, so this axis makes no case: the study still makes one
+case, and its loop holds two sets, one for each dataset, solved in turn on
+the one mesh, and each observable is kept over the dataset.
+
 ## Your library's materials — `GLOBAL/`
 
 A name is looked for in the project first, then in your library; a name

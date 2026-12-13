@@ -1,21 +1,29 @@
-# The states of a stage of a case's pipeline (workflow.md § 6), observed from the facts
-# femkit/workflow/state.py gathers and names: `waits`, a stage it takes from has no finished newest
-# run and is not placed before it in the job that holds it, whether or not its folder is in a job
-# (workflow.md § 6); `in_launch`, its folder reads `in_launch`, as the folder's machine observes it — prepared with
-# a launch folder not launched yet, there and whole, whatever runs it made before (jobs.md § 5.5);
-# `folder`, its calculation folder is there in the run folder of the machine chosen (jobs.md § 1). The
-# first rule that holds gives the state; where none holds, the stage is in its calculation folder's
-# state (jobs.md § 5.5), with that table's actions and words — a stage whose folder is there, in its
-# folder's state, whatever case first needed it; one in a job not launched yet, whatever it takes
-# from, `in_launch`, its next step the launch of that job.
-past = "calculation"
+# The states of a stage of a case, in one machine's run folder (jobs.md § 5.5), observed from the
+# facts femkit/jobs/stages.py gathers and names: `in_job`, a job still going holds it and has not
+# started its run — its job's newest start record names a job still going, asked through the job's
+# word (§ 5.1), its newest run did not finish or the job was launched `--cold`, and that run, if it
+# has one, started before that start: a finished stage is kept, never held; `waits`, a stage it
+# takes from, in another job, has no finished newest run; `prepared`, its folder holds a
+# `prepared.json` that reads; `ran`, its folder holds a run; `refreshed`, its newest run finished,
+# and its folder holds femkit's programs at other serials than that run's copy of `prepared.json`
+# records — prep refreshed them since (§ 3). The first rule that holds gives the state; where none
+# holds, the stage is in its newest run's state (`run.toml`, jobs.md § 5.2), with that table's
+# actions and words.
+past = "run"
 
 # The heading the next steps a study's or a case's stages allow stand under (workflow.md § 7).
 heading = "for its stages"
 
 [states]
-waiting = "waits for a stage before it to finish"
-to_prep = "not made yet for this machine"
+in_job = "in a job going: it runs when the job reaches it"
+waiting = "a stage it takes from, in another job, has no finished newest run"
+to_prep = "not prepared yet for this machine"
+not_run = "prepared, not run"
+refreshed = "finished; femkit's newer programs run once its job is launched with --cold"
+
+[[rules]]
+state = "in_job"
+when = "in_job"
 
 [[rules]]
 state = "waiting"
@@ -23,83 +31,108 @@ when = "waits"
 
 [[rules]]
 state = "to_prep"
-when = "not folder"
+when = "not prepared"
+
+[[rules]]
+state = "not_run"
+when = "not ran"
+
+[[rules]]
+state = "refreshed"
+when = "refreshed"
 
 # Each state's word, the one its block shows (web.md § 7.6).
 [shows]
+in_job = "waiting"
 waiting = "waiting"
 to_prep = "needs update"
+not_run = "needs update"
+refreshed = "up to date"
 
-# What `study prep` does to a stage (§ 6), each task with the sentence its plan and its outcome say,
-# and its guard, where it has one: the stage's facts where it is done — `folder`, its folder is there
-# in the run folder of the machine chosen; `unready`, its folder is to be prepared: none there, or
-# one whose state allows `prepare` and not `launch`; `restated`, its request states other resources
-# than a stage inside the study's job states (§ 5). A stage is written where it
-# has no folder; prepared where its folder is to be prepared and in no job not launched yet; its
-# request's resources stated again where they differ — a stage this prep puts in a job, or one in a
-# job not launched yet, whose job is stated again whole; placed unless in a job not launched yet,
-# and left to that job — or to the job that runs it — where it is.
+# What `study prep` does to a stage (jobs.md § 5.5), each task with the sentence its plan and its
+# outcome say, and its guard over the stage's facts, where it has one: `folder`, its folder is there
+# in the machine's run folder; `changed`, as prep observes it, its prepared files differ from those
+# this prep writes, or are not there — so a stage with no folder is written and prepared; for a
+# finished stage, what prep writes is its programs alone, its zip and its `prepared.json` (§ 3).
 [tasks.write]
 describe = "writes its folder"
 when = "not folder"
 
 [tasks.prepare]
 describe = "prepares it"
-when = "unready and not in_launch"
-
-[tasks.restate]
-describe = "writes its job's resources into its job.toml again"
-when = "restated"
-
-[tasks.place]
-describe = "puts it in its study's job"
-when = "not in_launch"
+when = "changed"
 
 [tasks.use]
 describe = "uses it as it is, never made again"
 
-[tasks.leave]
-describe = "leaves it to the job that has it"
-when = "in_launch or not waits"
+[tasks.refresh]
+describe = "refreshes its programs to femkit's code now; its runs keep theirs, and it runs them once its job is launched with --cold"
+when = "changed"
 
-# What each state allows, each its next step: `study prep` of its study, for its project, target and
+[tasks.leave]
+describe = "leaves it to the job going that holds it"
+
+# What `study prep` does in each state (jobs.md § 5.5), its own and each of its newest run's past
+# them: one a job going holds, or whose run goes, is left to that job; one waiting, or not prepared,
+# written where it has no folder and prepared where its prepared files differ; one prepared and not
+# run, or whose newest run failed, prepared where they differ; one whose newest run finished, or that
+# prep refreshed since, used as it is, never made again, its programs refreshed where they differ
+# from femkit's code now (§ 3).
+[does]
+in_job = ["leave"]
+waiting = ["write", "prepare"]
+to_prep = ["write", "prepare"]
+not_run = ["prepare"]
+refreshed = ["use", "refresh"]
+finished = ["use", "refresh"]
+failed = ["prepare"]
+running = ["leave"]
+
+# What each state allows, each its next step (jobs.md § 5.5): a stage a job going holds, the cancel
+# of that job, `{job}`; one not prepared, `study prep` of its study, for its project, machine and
 # engine, which a stage keyed by its engine carries and never asks again (workflow.md § 7), worded
-# "Prepare", the Runs header's press as its mockup words it (web.md § 2.2); past these states, its folder's.
+# "Prepare", the Runs header's press as its mockup words it (web.md § 2.2); one prepared and not run,
+# its job's launch, where it is the first stage of its job that has not finished. A waiting stage's
+# next steps are those of the stage it waits on.
+[actions.in_job]
+cancel = { describe = "cancel the job that holds it", operation = "job.cancel", request = { job = "{job}" } }
+
 [actions.waiting]
 
 [actions.to_prep]
-prep = { describe = "Prepare", operation = "study.prep", request = { project = "{project}", study = "{study}", target = "{target}", engine = "{engine}" } }
+prep = { describe = "Prepare", operation = "study.prep", request = { project = "{project}", study = "{study}", machine = "{machine}", engine = "{engine}" } }
 
-# A waiting stage's next steps are those of the stage it waits on (§ 6), the subject its binding
-# hands as `source`.
+[actions.not_run]
+launch = { describe = "launch its job", operation = "job.launch", request = { job = "{job}" } }
+
+# A stage prep refreshed since its newest run finished (jobs.md §§ 3, 5.5, row 6): its job's launch
+# with --cold, which runs it again with femkit's newer programs — the one way they reach it.
+[actions.refreshed]
+cold = { describe = "launch its job with --cold: every stage runs anew, this one with femkit's newer programs", operation = "job.launch", request = { job = "{job}", cold = true } }
+
+# A waiting stage's next steps are those of the stage it waits on (jobs.md § 5.5), the subject its
+# binding hands as `source`.
 [next_from.waiting]
 subject = "source"
 
-# What `study prep` does in each state (§ 6), each task where its guard holds: its own states — a
-# waiting stage written, its request stated again, prepared as its folder's state allows and placed
-# in its kind's job, or left to the job not launched yet that holds it; one to prep written, prepared and placed — and each state of its
-# calculation folder's table (jobs.md § 5.5) past them, its own then its newest run's. A stage whose
-# folder is to be prepared is prepared and placed; one prepared, or whose run pended or failed, is
-# placed in a job, the failed one for a new run in its own folder; a finished one is used, never made
-# again; one a job holds or will make — held, its run queued or running — is left to that job, and one
-# in a job not launched yet too, its request stated again with that job. Where the list is empty — a
-# launch folder's states, which no stage's folder reads, and a run whose launch record does not read —
-# prep does nothing, and refuses, naming the state.
-[does]
-waiting = ["write", "restate", "prepare", "place", "leave"]
-to_prep = ["write", "prepare", "place"]
-unprepared = ["restate", "prepare", "place"]
-stale = ["restate", "prepare", "place"]
-held = ["leave"]
-done = []
-launched = []
-regrouped = []
-unready = []
-in_launch = ["leave", "restate"]
-prepared = ["restate", "place"]
-unreadable = []
-queued = ["leave"]
-running = ["leave"]
-finished = ["use"]
-failed = ["restate", "place"]
-pending = ["restate", "place"]
+# A stage prepared and not run offers its job's next steps (jobs.md § 5.5, row 5), so it never offers
+# a launch its job refuses: those of the first stage of its job, before it, that has not finished,
+# the subject its binding hands as `ahead`. Where it is that first stage, its own action stands, its
+# job's launch.
+[next_from.not_run]
+subject = "ahead"
+
+# What a state says to what it does not allow (core.md § 7) — a launch of the job whose first stage
+# not finished it is (jobs.md § 5): one a job going holds; one waiting on another job's stage; one
+# not prepared.
+[refuses.in_job]
+code = "in-job"
+describe = "{stage} is in a job going: it runs in job {job}, when the job reaches it"
+
+[refuses.waiting]
+code = "waiting"
+describe = "{stage} waits for {source}, of another job, to finish"
+
+[refuses.to_prep]
+code = "not-prepared"
+describe = "{stage} is not prepared for {machine}"

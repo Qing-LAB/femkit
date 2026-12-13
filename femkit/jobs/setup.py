@@ -32,7 +32,8 @@ from femkit.envs.manager import resolve
 from femkit.envs.operations import EnvInstall, failed_steps
 from femkit.envs.state import default_environments, sentences, tools_steps
 from femkit.envs import state as env_state
-from femkit.jobs import makers, prepare, record
+from femkit.jobs import prepare, record
+from femkit.projects.requests import PROJECT_DEMOS
 from femkit.jobs.operations import JobProbe
 from femkit.jobs.record import LOCAL
 from femkit.jobs.requests import BootstrapRequest, DoctorRequest
@@ -434,6 +435,7 @@ class EnvBootstrap:
         c = again()
         config = settings.load(c).config
         entry = [] if control.reachable(c) else entry_lines(c, config)   # its manager named, as its plan required
-        then = [*(settings.steps([settings.PROJECTS]) if config.paths.projects is None else ()), *makers.setup()]
+        then = [*(settings.steps([settings.PROJECTS]) if config.paths.projects is None else ()),
+                view.command(PROJECT_DEMOS, note="place the demos in your projects root")]
         return BootstrapOutcome(plan=plan, status=status, log=str(where), rows=rows, issues=issues,
                                 doctor=doctor.run(doctor.request(), c), entry=entry, next=then)

@@ -19,6 +19,7 @@ from femkit.core.schema import (SHA256, Model, check_placeholders, closed, match
                                  templated)
 from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.definitions.meshers import EngineRoute
+from femkit.definitions.stages import GIVES
 from femkit.definitions.programs import PATH as PROGRAM_PATH, is_path, paths, reached
 from femkit.engines import GENERIC
 from femkit.engines.toolchain import LANGUAGES
@@ -116,6 +117,11 @@ class Packages(Model):
     forbid: list[str] = Field(
         default_factory=list, description="package families that must be absent from the solved lock"
     )
+    includes: list[str] = Field(
+        default_factory=list, description="the tool environments whose package list it holds too, each by its name: "
+                                          "solved with its own, each pin written once, in that tool's own file; it "
+                                          "never writes one of their packages again",
+        json_schema_extra={"doc": "envs.md § 3.2"})
 
     @field_validator("pip")
     @classmethod
@@ -134,7 +140,7 @@ class Packages(Model):
     @property
     def plain(self) -> "Packages":
         """The packages of a plain install, opt-in records left out: what its install fingerprint
-        covers (envs.md § 6.1)."""
+        covers (envs.md § 6.1) — the lists it includes among them, as the catalogue builds it."""
         return Packages(conda=self.solved, pip=[], forbid=self.forbid)
 
     @property
@@ -516,12 +522,11 @@ SectionLevel = Literal["case", "step", "physics", "group"]
 
 
 class Parser(Model):
-    """An engine's parser (models.md § 9.1): its path in `programs.toml`, the environment its read
-    runs in, and, for an engine whose input is a program, femkit's main loop for it, `solve`."""
+    """An engine's parser (models.md § 9.1): its path in `programs.toml`, and, for an engine whose
+    input is a program, femkit's main loop for it, `solve`. Where its read runs is the run layer's
+    one table's (jobs.md § 1.3)."""
 
     path: str = Field(description="its path from femkit/engines/, an entry of `programs.toml`")
-    read: str = Field(description="the environment its read runs in, by name: where what it reads the engine's "
-                                  "results with is provided")
     solve: str | None = Field(default=None, description="for an engine whose input is a program, femkit's main loop "
                                                         "for it, by its path, an entry of `programs.toml`; the form's "
                                                         "command names it `{solve}`",
@@ -532,6 +537,13 @@ class Parser(Model):
         `formulations/` folder, the module it finds by the formulation the tables name (models.md
         § 9.1); None for an engine whose input is no program."""
         return None if self.solve is None else str(PurePosixPath(self.solve).parent / FORMULATIONS / f"{name}.py")
+
+    def gives(self) -> dict[str, str]:
+        """Each program the engine gives its stages' commands, by the placeholder that names it
+        (`stages.GIVES`, workflow.md § 2.1): `{parser}`, its parser; `{solve}`, its main loop, where its
+        input is a program — none it leaves out."""
+        found = dict(zip(GIVES, (self.path, self.solve)))
+        return {name: path for name, path in found.items() if path is not None}
 
 
 def _section() -> Any:
@@ -657,11 +669,11 @@ class EngineInputs(Model):
 
 
 class EnvironmentDefinition(Model):
-    """`femkit/data/environments/<name>.toml` — one environment: an engine's (envs.md § 3.2),
-    or a tool's, which states no `engine` (envs.md § 3.6)."""
+    """`femkit/data/environments/<name>.toml` — one environment: an engine's, which holds its engine's
+    declaration until that has a folder of its own (envs.md § 3.2), or a tool's, which holds none
+    (envs.md § 3.6). Which engine an environment is, and which tool runs in it, is the run layer's one
+    table's (jobs.md § 1.3)."""
 
-    engine: str | None = Field(default=None, description="the registered engine adapter ID; absent for a tool "
-                                                         "environment")
     version_command: list[str] = Field(min_length=1, description="the command, run in the environment, whose last "
                                                                  "line is its version, or what its engine's "
                                                                  "version reader reads")
@@ -699,7 +711,8 @@ class EnvironmentDefinition(Model):
     plan: EngineRoute | None = Field(default=None, description="an engine's plan: how its routes realise the mesh and the "
                                                         "kind that realises its solve", json_schema_extra={
                                                             "doc": "definitions.md § 4"})
-    parser: Parser | None = Field(default=None, description="an engine's parser: its path and where its read runs",
+    parser: Parser | None = Field(default=None, description="an engine's parser: its path, and its main loop where its "
+                                                            "input is a program",
                                   json_schema_extra={"doc": "models.md § 9.1"})
     inputs: EngineInputs | None = Field(default=None, description="how an engine's input is written: its units, "
                                                             "defaults, what each input states, and what a solve "
@@ -719,8 +732,9 @@ class EnvironmentDefinition(Model):
 
     @property
     def tool(self) -> bool:
-        """A tool environment: it runs no engine (envs.md § 3.6)."""
-        return self.engine is None
+        """A tool environment: it holds no engine's declaration, so no engine runs in it (envs.md
+        § 3.6)."""
+        return self.parser is None and self.plan is None and self.inputs is None
 
     @property
     def holds_python(self) -> bool:
@@ -746,14 +760,9 @@ class EnvironmentDefinition(Model):
 
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "EnvironmentDefinition":
-        """Every cross-reference, at its key path; the engine and its readers against `engines`,
-        the registered engines with the reader IDs each registers, when the context gives them
-        (core.md § 2: an outside fact arrives in the context, never from a global)."""
-        engines = (info.context or {}).get("engines")
+        """Every cross-reference within its file, at its key path. Which engine's readers its checks
+        may name is a check between files, by the run layer's table (`readers_problems`)."""
         problems: list[tuple[tuple, Sentence]] = []
-        if engines is not None and self.engine is not None and self.engine not in engines:
-            problems.append((("engine",), say("no engine adapter registers {engine} (registered: {registered})",
-                                              engine=self.engine, registered=sorted(engines))))
         problems += self._mpi_problems()
         if self.tool:
             for key in ("toolchain", "sources", "builds", "agreements", "cuda", "thread_variables", "fixed_variables"):
@@ -845,15 +854,17 @@ class EnvironmentDefinition(Model):
         if cycle:
             problems.append((("builds",), say("builds depend on each other in a cycle: {cycle}",
                                               cycle=" -> ".join(cycle))))
-        readers = engines.get(self.engine) if engines is not None and self.engine is not None else None
-        if readers is not None:
-            for n, c in enumerate(self.checks):
-                if c.read not in readers | GENERIC.keys():
-                    problems.append((("checks", n, "read"), say("no reader {read}: the generic readers and {engine}'s "
-                                                                "are {readers}", read=c.read, engine=self.engine,
-                                                                readers=sorted(readers | GENERIC.keys()))))
         refuse(type(self).__name__, problems + self.references(info.context or {}))
         return self
+
+    def readers_problems(self, engine: str, readers: Iterable[str]) -> list[tuple[tuple, Sentence]]:
+        """Each check reading by a reader neither generic nor one of ``readers``, those the adapter of
+        ``engine`` — the engine the run layer's table runs in it — registers, at its key (envs.md
+        § 6.4)."""
+        held = set(readers) | GENERIC.keys()
+        return [(("checks", n, "read"), say("no reader {read}: the generic readers and {engine}'s are {readers}",
+                                            read=c.read, engine=engine, readers=sorted(held)))
+                for n, c in enumerate(self.checks) if c.read not in held]
 
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where it
@@ -861,11 +872,8 @@ class EnvironmentDefinition(Model):
         each formulation's module among those its main loop runs with (workflow.md § 2.1; models.md
         § 9.1), and each command check's program (envs.md § 5.2); against the `environments`' names,
         the one its parser's read runs in."""
-        programs, environments = context.get("programs"), context.get("environments")
+        programs = context.get("programs")
         problems: list[tuple[tuple, Sentence]] = []
-        if environments is not None and self.parser is not None and self.parser.read not in environments:
-            problems.append((("parser", "read"), say("{environment} is no environment (they are: {environments})",
-                                                     environment=self.parser.read, environments=sorted(environments))))
         if programs is None:
             return problems
         problems += [(("checks", n, "run"), say("{program} is none of femkit's programs in `programs.toml`",
@@ -918,13 +926,15 @@ class EnvironmentDefinition(Model):
                                                              "{mpi}", mpi="[toolchain.mpi]")))
         return problems
 
-    def built(self, cuda: bool) -> "EnvironmentDefinition":
-        """One of the definition's two environments (envs.md §§ 3.3, 3.5); both solve what its
+    def built(self, cuda: bool, included: Iterable[str] = ()) -> "EnvironmentDefinition":
+        """One of the definition's two environments (envs.md §§ 3.2, 3.3, 3.5); both solve what its
         toolchain adds — with its MPI, the MPI and its build of each `[packages] mpi` library —
-        with its own packages. The CUDA one adds its [cuda] part — packages, executables, its
-        compiler driver's lines to its toolchain's, sources, builds and options — and is never a
-        default; the other is the definition without it."""
-        conda = [*(self.toolchain.solved(self.packages.mpi) if self.toolchain else []), *self.packages.conda]
+        with its own packages and ``included``, the package lists it includes as their own files
+        write them. The CUDA one adds its [cuda] part — packages, executables, its compiler driver's
+        lines to its toolchain's, sources, builds and options — and is never a default; the other is
+        the definition without it."""
+        conda = [*(self.toolchain.solved(self.packages.mpi) if self.toolchain else []), *self.packages.conda,
+                 *included]
         part = self.cuda_part
         if cuda:
             update = {

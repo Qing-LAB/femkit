@@ -5,20 +5,21 @@
 # engine's parser is handed the file of each type its solve may write, and names its outputs by it
 # (models.md § 9.1) — Elmer's results folder and output's name. A wire joins a stage's output to a
 # later stage's input of the same type, so a mismatch is a finding before anything runs. `opened`
-# names the environment and the command that open it, `{file}` the file; a type without it is a
-# document femkit reads itself, or one whose opening is not measured yet.
+# names the tool that opens it — a mesher, which runs where the run layer's table says (jobs.md
+# § 1.3) — and the command, `{file}` the file; a type without it is a document femkit reads itself,
+# or one whose opening is not measured yet.
 
 ["geometry/xao"]
 file = "geometry.xao"
 format = "the OpenCASCADE shapes with their groups"
 says = "a built geometry"
-opened = { environment = "gmsh", command = ["gmsh", "{file}"] }
+opened = { tool = "gmsh", command = ["gmsh", "{file}"] }
 
 ["geometry/brep"]
 file = "geometry.brep"
 format = "the shapes alone, for Netgen"
 says = "a built geometry"
-opened = { environment = "gmsh", command = ["gmsh", "{file}"] }
+opened = { tool = "gmsh", command = ["gmsh", "{file}"] }
 
 ["geometry/groups"]
 file = "groups.json"
@@ -29,7 +30,7 @@ says = "a geometry's groups"
 file = "mesh.msh"
 format = "Gmsh's MSH 2.2, as text"
 says = "a mesh"
-opened = { environment = "gmsh", command = ["gmsh", "{file}"] }
+opened = { tool = "gmsh", command = ["gmsh", "{file}"] }
 
 ["mesh/netgen-vol"]
 file = "mesh.vol"
@@ -58,8 +59,9 @@ format = "the run-status record the engine's parser's status writes: the outcome
 says = "a solve's status"
 
 ["solve/elmer-vtu"]
-file = "results/case_t0001.vtu"
-format = "Elmer's VTU of a solve on one rank: each node's field values and each cell's GeometryIds"
+file = "results"
+format = "Elmer's VTU of a solve, the folder its input names for its results: on one rank <name>_t0001.vtu, on N ranks <name>_t0001.pvtu with one piece per rank, <name>_<N>np<k>_t0001.vtu, each with its nodes' field values and its cells' GeometryIds (measured 2026-11-28 and 2026-12-11, Elmer 26.2)"
+folder = true
 says = "Elmer's solution"
 
 ["solve/ngsolve-npz"]

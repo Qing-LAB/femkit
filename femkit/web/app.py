@@ -230,9 +230,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
                                            group=groups.group_name(op.name),
                                            words=commandline.words(op.name, op.request, {}),
                                            routes=addresses.served(op.name, op.changes),
-                                           fills=[view.Fill.of(op.request, n)
-                                                  for n, field in op.request.model_fields.items()
-                                                  if not commandline.hidden(field)],
+                                           fills=[view.Fill.of(op.request, n) for n in op.request.model_fields],
                                            request=op.request.model_json_schema(),
                                            result=op.result.model_json_schema(mode="serialization"),
                                            choices={name: held[1] for name, field in op.request.model_fields.items()

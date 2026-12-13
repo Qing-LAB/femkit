@@ -20,20 +20,20 @@ from femkit.core.operations import Context
 from femkit.definitions import catalogue
 from femkit.definitions.meshers import ConverterDefinition
 from femkit.engines.stages import documents
-from femkit.jobs import runs
+from femkit.definitions.stages import document
 
-#: The artifact type whose document says what a built geometry holds — each promised group's
-#: pieces, and each group it made unpromised — and that document's kind (workflow.md § 2.2;
-#: geometry.md § 7).
-GROUPS, GROUPS_DOCUMENT = "geometry/groups", "groups"
+#: The artifact type whose document, `documents.GROUPS`, says what a built geometry holds — each
+#: promised group's pieces, and each group it made unpromised (workflow.md § 2.2; geometry.md § 7).
+GROUPS = "geometry/groups"
 
 
 def built(ctx: Context, run: Path) -> dict | None:
     """What the geometry built in ``run`` holds, as its check wrote it (geometry.md § 7): its
-    `groups.json`, read by the one reader through the run door, by the model of the stage programs'
-    document (`runs.model`), as the document's plain values; None where it is not there, or does
-    not read."""
-    held = persist.read_record(runs.output(run, catalogue.artifacts(ctx)[GROUPS].file), runs.model(GROUPS_DOCUMENT))
+    `groups.json`, by the model of the stage programs' document (`stages.document`), as the
+    document's plain values; None where it is not there, or does not read. The run is the run
+    layer's to find and hand here: the geometry reads it, and imports nothing of the run layer
+    (framework.md § 7.1)."""
+    held = persist.read_record(run / catalogue.artifacts(ctx)[GROUPS].file, document(documents.GROUPS))
     return held.value.model_dump(mode="json", by_alias=True) if held.reads else None
 
 

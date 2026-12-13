@@ -28,8 +28,8 @@ def main(argv: list[str]) -> int:
     returned, checked, outputs, *files = argv
     status = documents.command_status()
     try:
-        refused = [(r["what"], Sentence.of(r["why"])) for r in documents.read(returned, "returned")["refused"]] \
-            if os.path.exists(returned) else None
+        refused = [(r["what"], Sentence.of(r["why"]))
+                   for r in documents.read(returned, documents.RETURNED)["refused"]] if os.path.exists(returned) else None
     except documents.Malformed as exc:
         refused = [(os.path.basename(returned), exc.sentence)]
     problems = [say("the program exited {status}", status=status)] if status else []

@@ -4,8 +4,8 @@ checked by this module, written and read through it by every program that runs i
 environment.
 
 Standard library only, and the message renderer beside it (`sentence`, core.md § 12): it lies beside
-each femkit program that runs in a job, which imports it as `documents` (framework.md § 1) — `job prepare` copies it into the calculation folder with the
-programs a request names (jobs.md § 1.1); femkit's control process imports it as
+each femkit program that runs in a job, in femkit's zip, which imports it as `documents` (framework.md
+§ 1; jobs.md § 1.1); femkit's control process imports it as
 `femkit.engines.stages.documents`, builds a document with `make` and writes it with its own writer
 (`core.persist`), and checks one it reads with `check`. This folder has no `__init__.py`, so the
 discovery of engine adapters (`femkit/engines/__init__.py`), which takes every package here for
@@ -34,7 +34,6 @@ the fields below:
   `dimension` and its number of `elements`;
 - `handed` — `handed.json`, what a conversion is handed (geometry.md § 8): the frame's
   `dimension` and the `groups` it hands the engine, each with its dimension;
-- `ranks` — `ranks.json`, the solve's rank count a conversion cuts the engine's mesh for;
 - `report` — `report.json`, the engine's mesh report (geometry.md § 8), schema 3: each handed
   group's `regions` as the engine names them — Elmer's whole numbers, NGSolve's region names —
   and its number of `elements` there;
@@ -46,14 +45,19 @@ the fields below:
   (models.md § 9.1), schema 2: `outcome`, `exit`, `reason` — a sentence's data, null where it did
   not fail — `steps`, `iterations`, `converged`, `used`, `norm`;
 - `read` — `read.json`, what a parser's read is handed: the formulation's `field` and its
-  `unit`, the frame's `dimension`, the standard `form` it gives and the file's `attributes`;
-- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 2:
-  among it `defs`, each definition its observables take at the case's point by its declared type —
-  a whole number, a real number, a complex one as `[real, imaginary]`;
+  `unit`, the frame's `dimension`, the standard `form` it gives and the file's `attributes`, the
+  case's point, never its ID;
+- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 5:
+  among it `sets`, each set of the case's loop — one, unnamed, for a case with none — with `defs`,
+  each definition its observables take there by its declared type — a whole number, a real number,
+  a complex one as `[real, imaginary]` — and `loop`, each dimension of the loop in order, each
+  coordinate on it with its values in SI and its unit (models.md § 10.1); never its program's time
+  limit, which its zip hands it, nor the name of its run's record of what it took, a run fact its
+  program is handed as `{shared}` (workflow.md § 4; framework.md § 7.1);
 - `returned` — a run's `returned.json`, what a read's, a translator's or an observe program's
   functions returned, schema 2: each `refused`, what, and why as a sentence — its template and its
   values (`SENTENCE`) — so femkit reads it back whole;
-- `shared` — a run's `shared.json`, written by `job launch` as it fills the run (jobs.md § 2):
+- `shared` — a run's `shared.json`, written by the opener as the run opens (jobs.md § 4.1):
   each share's `folder`, the `run` it was read in by its path from this run, its `file` and its
   `sha256`, whether `--from` named it (`named`), the run whose record it was read `through`, and
   its link's name where it is `placed`;
@@ -62,7 +66,14 @@ the fields below:
   carries, each its `code` and its `sentence`;
 - `outputs` — a run's `outputs.json`, written by a stage's check when it passed (jobs.md § 2):
   `files`, each output the stage wrote, by its path from the run — a folder's file by file — with
-  its SHA-256.
+  its SHA-256;
+- `ended` — a run's `ended.json`, written by its run script (jobs.md §§ 4, 5.1), schema 2: the
+  command's exit `status`, or the script's own; the `time`; and its `reason`, null where there is
+  none, else a code and its sentence, as a verdict's warning is (`CODED`);
+- `finished` — a run's `finished.json`, written at its end by the one reader of "finished" where
+  the run finished (jobs.md § 5.2): the `time`;
+- `sets` — a run of sets' `sets.json`, its index (jobs.md § 5.6): each set's `name`, in order, and,
+  for one taken over, the run it was computed in, `taken_from`.
 
 A program checks only a document's shape — its keys and the kind of each value; what a value
 may be is checked where the person wrote it (`project check`), before anything runs. A document of
@@ -90,10 +101,6 @@ try:                                     # femkit's own process
 except ImportError:                      # in a run: beside it
     from sentence import Sentence, lines, say
 
-#: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
-SCHEMAS: dict[str, int] = {"inputs": 2, "contract": 3, "groups": 4, "recipe": 2, "regions": 2, "report": 3,
-                           "checked": 3, "observe": 2, "returned": 2, "status": 2}
-
 
 def schema(kind: str) -> int:
     """The schema ``kind``'s documents are written and read under."""
@@ -117,49 +124,72 @@ class Each:
 
 
 NUMBER = float
+#: Each document's name, its one home, beside its shape (`SHAPES`): every program and femkit's own
+#: process name a document by these. What a stage is handed: the geometry's inputs and its contract,
+#: a meshing's recipe, the groups a conversion hands its engine, a solve's group names and its
+#: parameters, a read's and an observe stage's own (workflow.md § 4). What a stage's programs leave:
+#: the groups a built geometry holds, a mesher's region map, an engine's mesh report, a solve's
+#: run-status record.
+INPUTS, CONTRACT, RECIPE, HANDED, NAMES, PARAMETERS, READ, OBSERVE = (
+    "inputs", "contract", "recipe", "handed", "names", "parameters", "read", "observe")
+GROUPS, REGIONS, REPORT, STATUS = "groups", "regions", "report", "status"
 #: The records a stage's run holds (jobs.md §§ 2, 5.1), each a document of this module's: its
 #: check's verdict and, when passed, each output's SHA-256, each written by `judged`; what its
-#: program's functions returned; and what it shared, written by `job launch` — named here once,
-#: for the programs beside it and for femkit, which reads its run's catalogue and its run's records
-#: by them.
-CHECKED, OUTPUTS, RETURNED, SHARED = "checked", "outputs", "returned", "shared"
-RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED)
+#: program's functions returned; what it shared, written by the opener; how it ended, written by its
+#: run script; and, where it finished, the one reader of "finished"'s answer — named here once, for
+#: the programs beside it and for femkit, which reads its run's catalogue and its run's records by
+#: them.
+CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED = "checked", "outputs", "returned", "shared", "ended", "finished"
+#: A run of sets' index, written by its run as it starts and at its end (jobs.md § 5.6).
+SETS = "sets"
+RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS)
+#: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
+SCHEMAS: dict[str, int] = {INPUTS: 2, CONTRACT: 3, GROUPS: 4, RECIPE: 2, REGIONS: 2, REPORT: 3,
+                           CHECKED: 3, OBSERVE: 5, RETURNED: 2, STATUS: 2, ENDED: 2}
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
 #: A sentence as a document holds it (`Sentence.data`, core.md § 12): its template, and each value by
 #: its name as its pieces, each a text set apart or not.
 SENTENCE = {"template": str, "values": Each([{"text": str, "apart": bool}])}
-GROUPS = Each(int)   # each group by name, with its dimension
+#: A code and its sentence, as a verdict's warning holds it, and a run's reason for how it ended
+#: (jobs.md § 5.1).
+CODED = {"code": str, "sentence": SENTENCE}
+DIMENSIONS = Each(int)   # each group by name, with its dimension
 
+#: Each document's shape, by its name.
 SHAPES = {
-    "inputs": {"definitions": Each(NUMBER)},
-    "contract": {"dimension": int, "groups": GROUPS, "mesh": (int, None)},
-    "groups": {"dimension": int, "groups": Each({"dimension": int, "pieces": [PIECE]}),
-               "unpromised": [{"name": str, "dimension": int, "pieces": [PIECE]}]},
-    "recipe": {"dimension": int, "groups": GROUPS, "size": NUMBER, "order": int, "growth": (NUMBER, None),
-               "sizes": Each(NUMBER)},
-    "regions": {"groups": Each({"dimension": int, "elements": int})},
-    "handed": {"dimension": int, "groups": GROUPS},
-    "ranks": {"ranks": int},
-    "report": {"groups": Each({"regions": [(int, str)], "elements": int})},
-    "names": {"names": [str]},
-    "parameters": {"rows": [{"handle": str, "section": str, "keyword": str, "default": (str, None), "asked": str}]},
-    "status": {"outcome": str, "exit": (int, None), "reason": (SENTENCE, None),
-               "steps": [{"name": str, "time": (NUMBER, None)}],
-               "iterations": [{"solve": str, "n": int, "residual": NUMBER}],
-               "converged": Each((bool, None)), "used": Each(str), "norm": Each(NUMBER)},
-    "read": {"field": str, "unit": str, "dimension": int, "form": Each((str, Each(str))), "status": str,
-             "attributes": Each(str)},
-    "observe": {"observables": Each({"function": str, "type": str, "units": str, "declared_unit": str,
-                                     "long_name": str, "dims": Each(str), "line": (int, None)}),
-                "defs": Each((NUMBER, [NUMBER])), "study": str, "engine": str, "solve": str, "shared": str,
-                "script": str, "timeout": int, "attributes": Each((int, str))},
+    INPUTS: {"definitions": Each(NUMBER)},
+    CONTRACT: {"dimension": int, "groups": DIMENSIONS, "mesh": (int, None)},
+    GROUPS: {"dimension": int, "groups": Each({"dimension": int, "pieces": [PIECE]}),
+             "unpromised": [{"name": str, "dimension": int, "pieces": [PIECE]}]},
+    RECIPE: {"dimension": int, "groups": DIMENSIONS, "size": NUMBER, "order": int, "growth": (NUMBER, None),
+             "sizes": Each(NUMBER)},
+    REGIONS: {"groups": Each({"dimension": int, "elements": int})},
+    HANDED: {"dimension": int, "groups": DIMENSIONS},
+    REPORT: {"groups": Each({"regions": [(int, str)], "elements": int})},
+    NAMES: {"names": [str]},
+    PARAMETERS: {"rows": [{"handle": str, "section": str, "keyword": str, "default": (str, None), "asked": str}]},
+    STATUS: {"outcome": str, "exit": (int, None), "reason": (SENTENCE, None),
+             "steps": [{"name": str, "time": (NUMBER, None)}],
+             "iterations": [{"solve": str, "n": int, "residual": NUMBER}],
+             "converged": Each((bool, None)), "used": Each(str), "norm": Each(NUMBER)},
+    READ: {"field": str, "unit": str, "dimension": int, "form": Each((str, Each(str))), "status": str,
+           "attributes": Each(str)},
+    OBSERVE: {"observables": Each({"function": str, "type": str, "units": str, "declared_unit": str,
+                                   "long_name": str, "dims": Each(str), "line": (int, None)}),
+              "sets": [{"name": (str, None), "defs": Each((NUMBER, [NUMBER]))}],
+              "loop": [{"dimension": str, "coordinates": Each({"values": [(NUMBER, str)], "units": str})}],
+              "study": str, "engine": str, "solve": str,
+              "script": str, "attributes": Each((int, str))},
     RETURNED: {"refused": [{"what": str, "why": SENTENCE}]},
     SHARED: {"shares": [{"folder": str, "file": str, "run": str, "sha256": str, "named": bool,
                          "through": (str, None), "placed": (str, None)}]},
-    CHECKED: {"passed": bool, "reason": (SENTENCE, None), "warnings": [{"code": str, "sentence": SENTENCE}]},
+    CHECKED: {"passed": bool, "reason": (SENTENCE, None), "warnings": [CODED]},
     OUTPUTS: {"files": Each(str)},
+    ENDED: {"status": int, "time": str, "reason": (CODED, None)},
+    FINISHED: {"time": str},
+    SETS: {"sets": [{"name": str, "taken_from": (str, None)}]},
 }
 
 
@@ -370,3 +400,22 @@ def pairs(words: list[str]) -> dict[str, str]:
             raise ValueError(say("{word} is no {form}", word=word, form="ROLE=PATH"))
         out[role] = path
     return out
+
+
+def by_set(shared: dict, names: list) -> dict:
+    """Each file a run shares by its role, for each set of its case's loop, ``names`` — one, None,
+    where it has none: a file handed below a set's folder, `<set>/<role>`, that set's alone; every
+    other at every set (jobs.md § 5.6). A role's own name may hold a `/`, as a standard form's does,
+    `forms.form/nodes`: only a set's name before it makes it one set's. The one rule, which the
+    observe program and a parser's read share."""
+    below = [n for n in names if n is not None]
+    common = {role: path for role, path in shared.items() if not any(role.startswith(f"{n}/") for n in below)}
+    return {name: {**common, **{role[len(name) + 1:]: path for role, path in shared.items()
+                                if name is not None and role.startswith(f"{name}/")}} for name in names}
+
+
+def first_taken(source, takes_from):
+    """What a share is first taken from (jobs.md § 2): the first of ``takes_from`` — the stage whose
+    run leads to the run it takes — where it names one, else its own ``source``. The one rule, which
+    the opener, the request and the graph share, each over its own names of a stage."""
+    return takes_from[0] if takes_from else source

@@ -9,6 +9,7 @@ import pytest
 
 import shlex
 
+from tests import kit
 from tests.kit import apply, ctx, installed, laplace, made, planned, refused, rewrite, run  # noqa: F401 -- a fixture
 from femkit.core.errors import PlanStale, Unstated
 from femkit.core.operations import Plan
@@ -186,8 +187,7 @@ def test_an_install_that_fails_on_an_installed_environment_offers_its_log(name, 
     manager_doing('  "run --no-capture-output"|"install "*) exit 1 ;;')
     installed("web", outcomes=[])                                  # web declares no check: ready
     installed("gmsh")                                              # its check not run: unchecked
-    with open(laplace / "project.toml", "a", encoding="utf-8") as f:
-        f.write('\n[gmsh]\npackages = ["shapely"]\n')             # what gmsh lacks: delivered first
+    kit.packages_listed(laplace, '["shapely"]')                    # what gmsh lacks: delivered first
     outcome = apply("env.install", names=[name], **request_)
     assert [(e.status, e.state) for e in outcome.environments] == [("failed", left)]
     assert [(a.call.operation, a.call.request) for a in outcome.next] == [("env.log", {"name": name})]

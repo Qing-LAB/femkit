@@ -1,7 +1,7 @@
 # The states of a project folder under the projects root (projects.md § 7), observed from the facts
-# femkit/projects/state.py gathers and names: `held`, a job still runs in it, or one launched on
-# another host that shares this home, which cannot be asked from here — the jobs domain's one
-# containment test (jobs.md § 5.4); `demo`, it is a demo's place,
+# femkit/projects/state.py gathers and names: `in_job`, a job still runs in it, or one started on
+# another host that shares this home, which cannot be asked from here — the run layer's one
+# containment test, handed to it through the registry (jobs.md § 5.4); `demo`, it is a demo's place,
 # `demos/<template>`. The first rule that holds gives the state; past them, a demo is in its own
 # state (`demo.toml`), with that table's actions and refusals — a folder of yours in a demo's place
 # renamed or moved to the trash as any project of yours. What may be done to a project folder
@@ -10,12 +10,12 @@
 past = "demo"
 
 [states]
-held = "a job runs in it, or may, if launched from another machine"
+in_job = "a job runs in it, or may, if started on another host"
 free = "no job runs in it, and it is not a demo"
 
 [[rules]]
-state = "held"
-when = "held"
+state = "in_job"
+when = "in_job"
 
 [[rules]]
 state = "free"
@@ -25,9 +25,9 @@ when = "not demo"
 # moved to the trash; one a job runs in is archived — the running run left out — and its job may be
 # cancelled, every move and upload refused until it ends; every project is checked, last, what
 # writing its files ends with (projects.md § 8).
-[actions.held]
+[actions.in_job]
 archive = { describe = "write it as one zip, without the running run", operation = "project.archive", request = { project = "{project}" } }
-cancel = { describe = "stop the job that runs in it", operation = "job.cancel", request = { id = "{job}" } }
+cancel = { describe = "stop the job that runs in it", operation = "job.cancel", request = { job = "{job}" } }
 check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
 [actions.free]
@@ -39,9 +39,9 @@ remove = { describe = "move it to the trash", operation = "project.remove", requ
 check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
 # What a state says to what it does not allow (core.md § 7): a folder a job runs in, each job named —
-# one launched on another host with where to ask — its next steps the state's: its archive, and the
+# one started on another host with where to ask — its next steps the state's: its archive, and the
 # cancel of its job here. A demo's states say theirs in its own table.
-[refuses.held]
+[refuses.in_job]
 code = "job-running"
 describe = "{project} cannot be moved or uploaded into while a job runs in it: {jobs}"
 
@@ -64,7 +64,7 @@ when = "not named or not edited"
 # current left. Where the list is empty — a folder a job runs in, one in a demo's place that is no
 # demo of femkit's, one that is no demo's place — it does nothing to it, and says the state's refusal.
 [does]
-held = []
+in_job = []
 free = []
 missing = ["place"]
 not_a_demo = []

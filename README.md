@@ -57,13 +57,15 @@ Its first scientific use is frequency-domain electromagnetics of nanogaps.
   function in `observe.py`, read and checked before anything runs;
 - studies prepped in one step for Elmer or NGSolve: the cases, every stage
   that meshes, solves and observes them, each solve's input with where each
-  value comes from, and the three jobs that run them, planned whole before
-  anything is written (`study list`, `prep`, `flow`; `case list`, `show`);
+  value comes from, and the jobs that run them — the geometry job and one
+  for each case, its loop inside its solve — planned whole before anything
+  is written (`study list`, `prep`, `flow`; `case list`, `show`);
 - each case's observables shown (`result show`);
 - materials as values, tables and dispersion formulas, your global library,
   and imports from refractiveindex.info (`material import`);
 - the jobs prep wrote, run on this workstation (`job launch`, `status`,
-  `list`, `cancel`);
+  `list`, `cancel`), or by `bash job.sh` in a job's folder, with or without
+  femkit installed;
 - the web page's look made your own (`theme.toml`, `config theme`).
 
 **Not built yet** ([`docs/plans/plan.md`](docs/plans/plan.md)): comparing

@@ -109,7 +109,9 @@ project. This contract adds the following.
   decision 3). **Where it goes** is said here, once: to each environment
   the run layer's table runs a script of the person's in, `model_prep`
   aside, which takes none and stays as femkit ships it (§ 3). Each such
-  environment takes the whole list. Where each script runs is that table's
+  environment takes the whole list. Where the table names `engine` for a
+  script, each engine's environment takes it; a GPU environment takes none,
+  since only a solve runs there. Where each script runs is that table's
   ([`jobs.md`](jobs.md) § 1.3). So moving a stage to another environment
   changes no file of the person's. The project
   file's schema declares the table (`models/project.py`). A plain entry is
@@ -123,8 +125,9 @@ project. This contract adds the following.
   - **A package femkit's recipe declares or pins is held.** An entry naming
     one is a finding at it, `package-held`. It is a warning for the bare
     name, which femkit already provides, and an error with a version. Such
-    an entry is never delivered, so no project changes what femkit's
-    environment holds.
+    an entry is never delivered where a recipe holds it, so no project
+    changes what femkit's environment holds. It is still delivered to each
+    other environment that takes the list.
   - **Each machine installs them** into each environment that takes them.
     `env install postprocess` installs femkit's set and every package that
     any project under the projects root lists, and so does `env install`
@@ -139,11 +142,7 @@ project. This contract adds the following.
     [ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
   - A proof never rests on them (§ 6.3).
 
-  How the packages are installed is [`envs.md`](envs.md) § 3.6. Not built
-  yet (plan § 4, checklist item 14b): the one `[packages]` table, a pip
-  entry, and an engine's environment taking the list. Today the project
-  file holds a table for each environment, `[postprocess] packages` and
-  `[gmsh] packages`, and each entry is a conda package.
+  How the packages are installed is [`envs.md`](envs.md) § 3.6.
 - **A case is named by its content**, its ID (§ 5.3), within its study.
   `{value = 500, unit = "nm"}` and `{value = 0.5, unit = "µm"}` give the
   same ID. Renaming a group or a material changes the case and its ID. The
@@ -266,7 +265,7 @@ def half_gap():
   with `dims` (§ 5.2).
   - A spectrum is an observable over its case's loop. femkit adds the
     loop's dimensions to what the function returns at each set (§§ 5.1,
-    10.1). This is not built yet (plan § 4, checklist item 14b).
+    10.1).
   - A function computing a typed value returns a plain number of its type,
     or a DataArray of it, in SI, its coordinates too. Its declared unit
     states its dimension, which is the person's promise, and shows it
@@ -319,9 +318,8 @@ def half_gap():
     applies to: the study, and, for a case's results, the case's point, the
     engine, the environment and the run. The case's point is its values of
     the axes that make cases, never its ID, which its loop changes
-    (§ 5.3); until checklist item 14b they name the case's ID, and name
-    neither the environment nor the run, which a stage's documents never
-    carry and only the run knows (plan § 4, T). They also hold the SHA-256 of the script that computed it
+    (§ 5.3). They name neither the environment nor the run yet, which a
+    stage's documents never carry and only the run knows (plan § 4, T). They also hold the SHA-256 of the script that computed it
     ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
     decision 6).
 - **The functions run** where the run layer's table runs the person's
@@ -342,8 +340,7 @@ def half_gap():
   geometry script's included. An axis's values may be computed too, by a
   function of `definitions.py` that the axis's `function` names (§ 5.1).
   That function runs the same way, from the constants as written, before
-  any point is formed. This is not built yet (plan § 4, checklist item
-  14b).
+  any point is formed.
 - **Where they run.** This is the second exception to § 8.4, beside the
   geometry script ([ADR 0022](../decisions/0022-one-prep-step.md)).
   - They run in `project check`, which computes and validates them and
@@ -365,7 +362,13 @@ def half_gap():
 
   `project check` computes the constants as written, as one set. Prep
   computes every point of the study's cases and every set of their loops
-  (§ 5.1). A project with no computed definition keeps no file and needs no
+  (§ 5.1). An axis's values from its `function` are kept with them, each
+  axis by its address, a variable along a dimension of its own, in SI, each
+  value read as its shortest decimal, as a written value is (`0.1`, never
+  the binary double's full expansion); every
+  reader that runs no function reads them there: before a prep, that
+  axis's cases wait for it, as cases resting on a computed value do. A
+  project with no computed definition keeps no file and needs no
   `model_prep`. Each case records the values it got as its resolved content
   (§ 5.3), with no field of its own. A finding about `definitions.py` is
   the project's, with the file and the line.
@@ -374,12 +377,12 @@ def half_gap():
   it whole. It holds:
   - the values, along one dimension, `set`. There is one set per distinct
     combination of the constants that the study's cases and their loops
-    give. The dimension is named `point` until checklist item 14b. Each
-    constant is a variable. Each computed definition is a variable of its
+    give. Each constant is a variable. Each computed definition is a variable of its
     declared type, a complex one by netCDF4's complex convention. Every
     value is in SI, with its metadata;
-  - what the values rest on: the study they are kept for; the SHA-256 of
-    `definitions.py`, the script that computed them, said once; and the
+  - what the values rest on: the study they are kept for, its axes'
+    functions among it; the SHA-256 of `definitions.py`, the script that
+    computed them, said once; and the
     SHA-256 of the `[definitions]` table. Every reader compares these
     before using the file. A mismatch is stale, and a stale file is never
     used silently. So the values are computed again only when the
@@ -964,7 +967,7 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
 | `steps` | Each step, by its name: one physics, or several joined by couplings, and the kind of calculation (§ 4). A step taking what another produced runs after it, and the file's order means nothing. Steps are repeated until they settle, where the study says so (§ 4.5). The one engine that solves the run solves every step. A study holds one step until several are built (plan § 4, M9): each step after the first is an error, `not-built`, at its key, and the error refuses prep |
 | `mesh` | The mesh recipe it uses: the mesh's engine-neutral description, for every engine, naming no mesher ([`geometry.md`](geometry.md) § 6). Which engines can realise it is a fact of the translation: those whose route makes a mesh at each geometry order of the study's cases. `study list` shows it. It is never a finding of the file, which names no engine, nor anything the flowchart draws. Prep with an engine whose route cannot realise it is refused, with the error at `mesh` ([`workflow.md`](workflow.md) § 2.2) |
 | `numerics` | The element family and its degree: common fields, each mapped to the engine by its row (§ 6.4). The linear solver and its tolerance. The adaptivity block, when the mesh adapts: error limit, smallest element, depth |
-| `axes` | What varies. An axis varies a definition written as its value, a mesh recipe's value, a numerics field or a material assignment's dataset. Each of these is an input a card declares. An axis makes cases, or it is its case's loop (below). Each axis is keyed by the address of what it varies ([`projects.md`](projects.md) § 5). Its values are plain numbers, with its `unit` stated once on the axis (`values = [0.1, 0.05, 0.025]`, `unit = "m"`; [ADR 0021](../decisions/0021-definitions.md)). In place of `values`, an axis may state `function`: the name of the function in the project's `definitions.py` that returns them, as a list of plain numbers in SI, computed at prep (§ 3). femkit converts the values to what the varied field reads |
+| `axes` | What varies. An axis varies a definition written as its value, a mesh recipe's value, a numerics field or a material assignment's dataset. Each of these is an input a card declares. An axis makes cases, or it is its case's loop (below). Each axis is keyed by the address of what it varies ([`projects.md`](projects.md) § 5). Its values are plain numbers, with its `unit` stated once on the axis (`values = [0.1, 0.05, 0.025]`, `unit = "m"`; [ADR 0021](../decisions/0021-definitions.md)). In place of `values`, an axis may state `function`: the name of the function in the project's `definitions.py` that returns them, as a list of plain numbers in SI, computed at prep (§ 3). Such an axis states no `unit`: its values are in SI. femkit converts the values to what the varied field reads |
 | `together` | Groups of axes that step together, each by its name. A group's `axes` are two or more addresses of the study's axes, with as many values each ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)) |
 | `solve` | What belongs to the solve, whatever engine solves. `resources` is what each of its solves and their reads asks for one set of the case's loop ([`jobs.md`](jobs.md) §§ 1.2, 2; [`workflow.md`](workflow.md) § 5). It is stated, never derived. It is required, as `[meshing]` is, because every prep names an engine and writes the study's solves. So a study stating no `[solve]` does not load, and `project check` says so at the study's file: "`solve` is missing". Where its solves run is the run layer's: the engine's environment, or its GPU environment where these resources ask GPUs ([`jobs.md`](jobs.md)). What only one engine has goes under that engine's name, `[solve.<engine>]`, and applies only when that engine solves. That is its engine-only options (§ 6.4), its customizations (§ 8) and its truncation of each radiation boundary. A truncation is an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`geometry.md`](geometry.md) § 8). Each may be limited by axis values where it says so, to the cases, or the sets of a case's loop, whose values it names. These are not built yet, and this is said here once. Engine-only options and customizations join with M8, and truncations with M9. Until then `[solve]` holds `resources` alone |
 | `meshing` | `resources` alone: what its geometries, and the engine's meshing and conversion stages, ask in each engine ([ADR 0022](../decisions/0022-one-prep-step.md) decision 10, as [ADR 0032](../decisions/0032-one-job-per-case.md) decision 9 amends it; [`workflow.md`](workflow.md) § 5). It is stated, never derived. It holds nothing of an engine's |
@@ -1020,8 +1023,7 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
   "those paramters that differentiate the jobs, better be constrained to
   the input/output declaration of the cards"; "this is all done with one
   mesh as appropriate so the only sweep/loop is within the solver/study";
-  [ADR 0032](../decisions/0032-one-job-per-case.md) decisions 1–2). This
-  is not built yet (plan § 4, checklist item 14b).
+  [ADR 0032](../decisions/0032-one-job-per-case.md) decisions 1–2).
 
   This rule is the one statement of which axes make cases. It is read from
   the documents femkit hands the geometry and the mesh, the component's
@@ -1036,6 +1038,9 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
     ([`definitions.md`](definitions.md) § 4, `[route.solve] loop`). The
     sets are every combination of the loop's axes, or their values stepped
     together, by the rules above that form the cases.
+  - What a case's geometry and mesh are handed is the same at every set of
+    its loop, so it is resolved once. A set's table holds each value the
+    loop varies by the address of what it varies (§ 5.1).
   - An axis that steps together with one that makes cases makes cases too:
     each case holds its values of the group.
   - Which axes make cases is the same in every engine. So every engine
@@ -1243,7 +1248,9 @@ groups = ["low"]
   fails, naming the observable and the case.
 - **What `observe.py` may import** is:
   - what the environment it runs in declares it provides: for
-    `postprocess`, numpy, scipy, matplotlib, netCDF4, xarray and meshio;
+    `postprocess`, numpy, scipy, matplotlib, netCDF4, xarray and meshio.
+    Where the table names `engine` for it, what every engine's environment
+    provides, since a study names no engine;
   - the modules of the packages its project's one `[packages]` list holds,
     conda's or pip's, each by the name the project states it is imported by
     (§ 2).
@@ -1253,8 +1260,9 @@ groups = ["low"]
   read without running it, as `definitions.py`'s imports are (§ 3). A
   statement at its top level that is neither an import nor a function is a
   finding too. Where `observe.py` runs has one home, the run layer's table
-  ([`jobs.md`](jobs.md)). The check reads what it may import from
-  there. A finding in `observe.py` is its part's: its subject is the
+  ([`jobs.md`](jobs.md)). The check is handed what it may import from
+  there, by the registry ([`framework.md`](framework.md) § 7.1;
+  [`api.md`](api.md) § 6). A finding in `observe.py` is its part's: its subject is the
   file's address, `observables:<o>@observe.py`
   ([`projects.md`](projects.md) § 5). It counts in the part's state.
 - **The studies it reads** are any whose components promise the groups it
@@ -1317,7 +1325,7 @@ one judged unreached at prep, come with T.
   never shares a case between studies, so two studies of the same content
   each write their own.
 - Prep writes one `case.json` per point the study lacks. Each holds its
-  loop. The loop is not built yet (plan § 4, checklist item 14b). A case is
+  loop. A case is
   complete: every default the schema has is written into it, and every
   material's data is worked out for it ([`materials.md`](materials.md)
   § 6). So nothing about a case depends on femkit's version or a person's
@@ -2145,7 +2153,7 @@ framework:
 | the numerics | The study's numerics, as the case holds them: the element's family and its degree, and the linear solver's kind and tolerance. The family and the degree are each a value of its own, and each has its row. So none is assumed (the person, 2026-11-29, as in [ADR 0027](../decisions/0027-the-translation.md) decision 24: "explicit is better than implicit") |
 | the engine's statements | The engine-only options and truncations the study states under the engine's name, `[solve.<engine>]` (M8, M9) |
 | the mesh | The name the solve's run reads its mesh by: the name it is linked under in the run. That is `mesh` for Elmer's folder, `mesh.msh` for Gmsh's file, and `mesh.vol` for Netgen's ([`jobs.md`](jobs.md)) |
-| what it writes | Each artifact type the engine's map says a solve of the formulation writes (§ 6.1), with its file as `artifacts.toml` declares it. `artifacts.toml` is the one home of that path ([`workflow.md`](workflow.md) § 2.2). The writer names its solve's outputs by it. For Elmer, the results folder and output name, `Results Directory "results"` and `Output File Name = "case"`, come from `results/case_t0001.vtu` |
+| what it writes | Each artifact type the engine's map says a solve of the formulation writes (§ 6.1), with its file as `artifacts.toml` declares it. `artifacts.toml` is the one home of that path ([`workflow.md`](workflow.md) § 2.2). The writer names its solve's outputs by it. For Elmer, the results folder, `Results Directory "results"`, comes from the artifact's folder `results`, and the output name, `Output File Name = "case"`, is Elmer's declared default `output_name` |
 | the engine's defaults | Each parameter its input reads that no field states, with the default its definition declares and why it holds (§ 6.1) |
 | the engine's syntax | Its syntax table for a field's formula, from its definition (§ 6.1). The one speller of a formula, in `femkit/engines/form.py`, writes a tree by it. The writer calls that speller, and never spells an operator in code |
 
@@ -2156,8 +2164,7 @@ no row for (§ 7).
 
 **A case's loop is run as the engine's route says**
 ([`definitions.md`](definitions.md) § 4, `[route.solve] loop`;
-[ADR 0032](../decisions/0032-one-job-per-case.md) decision 3). This is not
-built yet (plan § 4, checklist item 14b).
+[ADR 0032](../decisions/0032-one-job-per-case.md) decision 3).
 
 - **Where the route says `femkit`**, the writer input holds the case at
   one set, once for each set, in the loop's order. Each form is rendered and
@@ -2324,16 +2331,18 @@ branch of the framework.
     Elmer's own default, the solve aborting there, is the `failed` run
     above.
   - **Its results.** With `Results Directory "results"`, its VTU is
-    `results/case_t0001.vtu` on one rank. The VTU is written by the
+    `results/case_t0001.vtu` on one rank; on N ranks it is
+    `results/case_t0001.pvtu` with one piece for each rank,
+    `case_<N>np<k>_t0001.vtu` (measured 2026-12-11, Elmer 26.2). So the
+    artifact is the folder, the same for any process count, and Elmer's read
+    takes the one VTU or each piece. The VTU is written by the
     `ResultOutputSolver` its input names, with `Output Format = vtu` and
-    `Output File Name = "case"`; there is no VTU otherwise. That file is
+    `Output File Name = "case"`; there is no VTU otherwise. That folder is
     the one `artifacts.toml` declares for `solve/elmer-vtu`. Elmer's
-    parser takes the folder and the name it writes from it; a file not of
-    that form is femkit's defect, which the load check of the row's hook
-    finds ([`translation.md`](translation.md) § 8). On two ranks it is
-    `results/case_t0001.pvtu`, with one piece per rank,
-    `case_2np1_t0001.vtu` and `case_2np2_t0001.vtu` (as measured earlier
-    that day, confirmed).
+    parser takes the folder from it, and the name it writes from its
+    declared `output_name`; a file not of that form is femkit's defect,
+    which the load check of the row's hook finds
+    ([`translation.md`](translation.md) § 8).
   - **Its cells' IDs.** With `Save Geometry Ids = Logical True` in that
     solver's section, each cell of the VTU carries the integer
     `GeometryIds`:
@@ -2656,8 +2665,7 @@ proofs it records (`env-<name>`), since it writes into the prefix.
     names it ([`workflow.md`](workflow.md) § 7, step 6), with its values in
     SI as the coordinate. A group stepping together is one dimension, named
     by the group, and each of its axes is a coordinate on it
-    ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 4). The
-    loop's dimensions are not built yet (plan § 4, checklist item 14b).
+    ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 4).
     The outputs are kept in its run as the case's results, `observables.nc`,
     by the one store of typed values (§ 3). Beside them is what the solve's
     run records: its truncation, the mesh's key, whether it finished and

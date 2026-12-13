@@ -44,7 +44,7 @@ def main(argv: list[str]) -> int:
         return documents.stop(say("usage: {usage}", usage="python gmsh_mesh.py RECIPE GEOMETRY MESH REGIONS"), 2)
     recipe_file, geometry, mesh_file, regions_file = argv
     try:
-        recipe = documents.read(recipe_file, "recipe")
+        recipe = documents.read(recipe_file, documents.RECIPE)
     except documents.Malformed as exc:
         return documents.stop(exc.sentence, 2)
     if not os.path.isfile(geometry):
@@ -63,7 +63,7 @@ def main(argv: list[str]) -> int:
                                       why=Sentence.plain(str(exc))))
     finally:
         gmsh.finalize()
-    documents.write(regions_file, "regions", documents.make("regions", groups=groups))
+    documents.write(regions_file, documents.REGIONS, documents.make(documents.REGIONS, groups=groups))
     return 0
 
 

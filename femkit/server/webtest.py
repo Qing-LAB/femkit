@@ -19,6 +19,7 @@ from femkit.core import dirs, text, view
 from femkit.core.commandline import declared
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
 from femkit.core.sentence import say
+from femkit.definitions import catalogue
 from femkit.envs import inside, layout
 from femkit.envs.state import observe, usable
 from femkit.server.requests import WEB_TEST, PageTestsRequest
@@ -50,21 +51,21 @@ class WebTest:
     femkit env install web --with-dev-tools."""
 
     def plan(self, req: PageTestsRequest, ctx: Context) -> Plan:
-        runner = inside.program(ctx, RUNNER)
-        usable(ctx, runner.environment, "web test")
+        environment = catalogue.program_environment(ctx, RUNNER)
+        usable(ctx, environment, "web test")
         words = " ".join(runner_words(req))
-        return Plan(shared=(layout.subject(runner.environment),),   # the environment the tests run in, in use
-                    steps=(Step(id="run", describe=f"run the page's tests in the {runner.environment} environment: "
+        return Plan(shared=(layout.subject(environment),),   # the environment the tests run in, in use
+                    steps=(Step(id="run", describe=f"run the page's tests in the {environment} environment: "
                                                    f"python tools/testrun.py {words}"),))
 
     def observe(self, req: PageTestsRequest, ctx: Context) -> dict:
         """The state of the environment the tests run in."""
-        environment = inside.program(ctx, RUNNER).environment
+        environment = catalogue.program_environment(ctx, RUNNER)
         return {environment: observe(ctx, environment)[1].value}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> PageTestsOutcome:
         req, runner = PageTestsRequest.model_validate(plan.request), inside.program(ctx, RUNNER)
-        tests = inside.entered(ctx, runner.environment)
+        tests = inside.entered(ctx, catalogue.program_environment(ctx, RUNNER))
         said: list[str] = []
 
         def do(step: Step, where):

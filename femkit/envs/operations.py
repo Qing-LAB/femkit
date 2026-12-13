@@ -19,10 +19,10 @@ from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.envs import checks, install, layout, manager
 from femkit.envs.records import CheckOutcome
-from femkit.envs.state import (INSTALL, QUALIFIED, REMOVE, VALIDATE_GPU, EnvFacts, Gpu, added, alone,
+from femkit.envs.state import (INSTALL, QUALIFIED, REMOVE, VALIDATE_GPU, EnvFacts, Gpu, added, added_pip, alone,
                                default_environments, definition, delivering, facts, gpu, install_fingerprint, lacking,
                                machine, observe, operations_of, opt_in_present, opt_in_said, orphaned, projects,
-                               require, sentences, step, to_deliver, tools_steps)
+                               require, sentences, step, taking, to_deliver, tools_steps)
 from femkit.envs.requests import EnvListRequest, CleanRequest, LogRequest, InstallRequest, ValidateRequest
 from femkit.envs.requests import ENV_CLEAN, ENV_INSTALL, ENV_LIST, ENV_LOG, ENV_VALIDATE
 
@@ -265,7 +265,7 @@ def _install_basis(ctx: Context, name: str) -> dict:
             "prefix": str(f.prefix) if f.prefix else None,
             "saved_lock": fingerprint is not None and layout.lock_file(name, fingerprint).exists(),
             "resume": {"install_fingerprint": resumed, "finished": sorted(finished)},
-            "projects": added(ctx, name), "lacking": lacking(ctx, f),
+            "projects": added(ctx, name), "projects_pip": added_pip(ctx, name), "lacking": lacking(ctx, f),
             "opt_in": {o.name: o.present for o in f.opt_in_present}}
 
 
@@ -309,7 +309,7 @@ def left_out_of(ctx: Context, name: str) -> Issue:
     """That a build of ``name`` without `--with-dev-tools` leaves out its opt-in test tooling, each item
     named with its reason, and the step their table's row gives the tools such a build leaves, which
     lack every one (`tools_steps`; envs.md § 3.7)."""
-    items = opt_in_present(None, definition(ctx, name), frozenset())   # each item, as a prefix's are said
+    items = opt_in_present(None, definition(ctx, name), frozenset(), frozenset())   # each item, as a prefix's are said
     return Issue(severity="info", code="opt-in-left-out", subject=name,
                  sentence=say("{name} is built without its developer tools: {items}", name=name,
                               items=opt_in_said(items)),
@@ -359,8 +359,7 @@ class EnvInstall:
         held = {name: [s.model_dump(mode="json") for s in checks.steps(
             checks.runner(ctx, name, definition(ctx, name)), checks.selected(definition(ctx, name), gpu=False))]
             for name in sorted(validated)}
-        taking = [n for n in names if n in projects(ctx).packages]
-        found = [i for n in taking for i in projects(ctx).notes.get(n, [])] if taking else []
+        found = list(projects(ctx).notes) if any(taking(ctx, n) for n in names) else []
         unread = [i for k, i in enumerate(found) if i not in found[:k]]   # a file that does not load: said once
         left_out = [i for name in names for i in planned[name].issues]
         said = [Issue.of(none, "info")] if none is not None else []   # `--all`: what the flag takes nothing for
@@ -469,7 +468,7 @@ class EnvValidate:
         env = definition(ctx, req.name)
         chosen = checks.selected(env, req.gpu)
         if req.gpu and not any(c.device for c in chosen):  # envs.md § 6.5: nothing to run, whatever its state
-            cuda = catalogue.with_gpus(ctx, req.name, gpus=1)   # its CUDA environment (envs.md § 3.5)
+            cuda = catalogue.tools(ctx).gpu_of(req.name)   # its GPU environment, by the table's name (envs.md § 3.5)
             # each step as its environment's state allows it, else that state's install (envs.md § 2.2)
             if cuda is not None:
                 held = observe(ctx, cuda)[1]

@@ -972,10 +972,6 @@ library call it:
   loop's path in the registry, and its arguments `tables.toml
   messages.jsonl` ([`jobs.md`](jobs.md) § 1.1). So the solve runs with
   nothing of femkit's own process ([`framework.md`](framework.md) § 1).
-  Not built yet (plan § 4, checklist item 14b): today prep copies each
-  program into the solve's stage folder under its file's last name, with
-  the modules beside every program, and the command is rendered
-  `{python} main.py tables.toml messages.jsonl`.
 
 Not built yet (plan § 4, checklist item 14e): the package. Today NGSolve's
 main loop, its tables' layout and its formulations' modules lie with its

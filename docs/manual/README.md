@@ -80,20 +80,22 @@ page. Each names the chapter that explains it in full.
    ```
 
    The study becomes three cases, the same square on three mesh sizes, and
-   three jobs that mesh, solve and observe them.
+   four jobs: the geometry job, and one for each case that meshes, solves
+   and observes it.
 
-5. **Run the three jobs** — [chapter 7](7-run-a-study.md).
+5. **Run the jobs** — [chapter 7](7-run-a-study.md).
 
    ```bash
-   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/launch/mesh-elmer-potential_distribution-001
-   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/launch/solves-elmer-potential_distribution-001
-   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/launch/observe-elmer-potential_distribution-001
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/jobs/geometry
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/jobs/size-0.1m-elmer
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/jobs/size-0.05m-elmer
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/jobs/size-0.025m-elmer
    ```
 
-   `~/femkit-projects` stands for your projects root. Prep's last line
-   names the first job to launch; launch each next one once the one before
-   it has ended, which `femkit job status` on its folder says, naming the
-   next.
+   `~/femkit-projects` stands for your projects root. Prep's last lines
+   name the geometry job's launch; once it has ended, its last lines, and
+   `femkit job status` on its folder, name each case's job. `bash job.sh`,
+   typed in a job's folder, runs it too.
 
 6. **See the results** — [chapter 7](7-run-a-study.md).
 
@@ -103,8 +105,8 @@ page. Each names the chapter that explains it in full.
 
    The potential at the square's centre is 0.5 V on every mesh: the exact
    answer. To solve the same study in NGSolve, take steps 4 to 6 again with
-   `--engine ngsolve`, launching the jobs its prep's own next step names:
-   each job is named for what it holds, so type the path prep prints.
+   `--engine ngsolve`: the geometry is made already, so prep's next step is
+   each case's job, `size-0.1m-ngsolve` and the others.
 
 7. **Open the page** — [chapter 1](1-install.md).
 
@@ -141,17 +143,18 @@ page. Each names the chapter that explains it in full.
 4. [Check it](4-check-it.md) — reading `project check`: errors, warnings
    and notes, the file and key of each, what would be right; the project as
    a graph; editing a file on the page.
-5. [Studies and cases](5-studies-and-cases.md) — what a case is, how `study
-   prep` writes a study's cases, why a changed file makes new ones, and the
-   engine you choose to solve them, `--engine`.
+5. [Studies and cases](5-studies-and-cases.md) — what a case is and its
+   loop, how `study prep` writes a study's cases, why a changed file makes
+   new ones, and the engine you choose to solve them, `--engine`.
 6. [Materials](6-materials.md) — a material's datasets — a value, a table, a
    formula — refractive index or permittivity, your library, and importing
    from refractiveindex.info.
-7. [Run a study](7-run-a-study.md) — the stages each case needs
-   in the engine you choose — its geometry, mesh, solve and observables —
-   `study prep` and `study flow`, each solve's input and where its values
-   come from, the three jobs that run them, a solve that failed or did not
-   converge, `result show` and `case show`.
+7. [Run a study](7-run-a-study.md) — what a case is, kept apart from how
+   it runs; the stages each case needs in the engine you choose — its
+   geometry, mesh, solve and observables — `study prep` and `study flow`,
+   each solve's input and where its values come from, the geometry job and
+   each case's job, by `job launch` or `bash job.sh`, a second machine, a
+   solve that failed or did not converge, `result show` and `case show`.
 
 ## How to read the examples
 
@@ -227,7 +230,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | saved package list | the exact packages an environment was built from, kept so `env install` builds it again the same; `--clean` discards it | 1 |
 | developer tools | the test tools an environment takes only on request, `--with-dev-tools` | 1 |
 | engine | a solver, Elmer or NGSolve, chosen when you prep a study — `--engine elmer` — and never written in a file | 1, 5 |
-| machine | where a study's stages run, known by its record: what `job probe` measured of it — its scheduler, queues and GPUs; `--machine` names one, today still spelt `--target`. Once a study is prepared for a machine, that never changes: a second machine is a second run folder, `runs/<study>/<machine>/`, with the same stages (chapter 7) | 1, 7 |
+| machine | where a study's stages run, known by its record: what `job probe` measured of it — its scheduler, queues and GPUs; `--machine` names one. Once a study is prepared for a machine, that never changes: a second machine is a second run folder, `runs/<study>/<machine>/`, with the same stages (chapter 7) | 1, 7 |
 | plan | the numbered steps a command will take, shown before it changes anything; `--dry-run` shows the plan alone | 1 |
 | next step | a command femkit prints under `next --`, ready to paste | 1 |
 | the page | femkit's web page, served by `serve start` | 1 |
@@ -248,15 +251,18 @@ of the files it gives you — uses these words, each for one thing alone.
 | mesh recipe | the mesh a study wants — its element size, its order — naming no mesher | 3 |
 | study | what to solve, on which component, with which mesh, and what varies; any engine solves it | 3, 5 |
 | axis | one thing a study varies, with its values | 5 |
-| case | one calculation: your study's settings at one point of its sweep | 5 |
+| case | one calculation on its own geometry and mesh: your study's settings at one point of the axes your geometry script or mesh recipe is handed, with its loop | 5 |
+| loop | a case's axes that only its solve is handed — a voltage, a material's dataset: each set of their values is solved in turn, inside the case's one solve, on its one mesh | 5, 7 |
+| set | one combination of the loop's values, named by them, `bias-2V`; your observables are kept over the loop | 5, 7 |
 | observables part | your `observe.py`, and the file naming what it computes from each solved case | 3 |
 | observable | a number or an array your function computes from each solved case | 3, 7 |
 | result | a case's observables, as `result show` shows them | 7 |
 | finding | something `project check` says about your files: an error (`x`), a warning (`!`) or a note (`-`) | 4 |
 | stage | one piece of a case's sequence — its geometry, mesh, solve, the engine's read of it, or your observables — that runs one tool in a folder of its own, its stage folder | 7 |
 | route | an engine's stages, from the geometry to the solve: Elmer meshes with Gmsh, converts the mesh with ElmerGrid, then solves; NGSolve meshes with Netgen, then solves | 3, 7 |
-| job | what one script runs: some of a study's stages, in order, from the job's own folder — today its meshing, its solves and its observables, three jobs, each started with `job launch`; by hand, `bash job.sh` in the job's folder, which does not work yet | 7 |
-| batch | the stages of one kind that a job runs one after another, each batch a folder under the study's `runs/<study>/<machine>/launch/` | 7 |
+| job | what one script runs, from the job's own folder: the geometry job, or one case's stages after its geometry, in order — its mesh, its solve running its loop, its observables — named by the case's values and the engine, `size-0.05m-elmer` | 7 |
+| geometry job | the job that makes a study's geometries, shared by every case and engine: `runs/<study>/<machine>/jobs/geometry/`, launched first | 7 |
+| `job.sh` | a job's script, which `study prep` writes in the job's folder: `bash job.sh` there runs the job, with or without femkit installed, as `job launch` does | 7 |
 | run | one go of a stage or a job, kept in a folder of its own with its logs | 7 |
 | run script | `run.sh`, one stage's script, which `study prep` writes in the stage folder and each run of the stage executes; a job's script is `job.sh` | 7 |
 | standard form | what every engine's read of a solve gives, the same whatever engine solved it: `form/nodes`, the solution at the mesh's nodes, which your `observe.py` reads | 3, 7 |
@@ -273,8 +279,8 @@ of the files it gives you — uses these words, each for one thing alone.
 | word | means | chapter |
 |---|---|---|
 | check | read every file of a project and say what is wrong; changes nothing — `project check` | 4 |
-| prep | turn a study into its cases, its stage folders and its jobs, for one engine on one machine, and prepare each to run: its run script written, femkit's programs copied in — `study prep`, the page's Prepare | 5, 7 |
-| launch | start a job, or one stage, from its folder — `job launch` | 7 |
+| prep | turn a study into its cases, its stage folders and its jobs — the geometry job and one for each case — for one engine on one machine, and prepare each to run: its scripts written, femkit's programs copied in — `study prep`, the page's Prepare | 5, 7 |
+| launch | start a job from its folder — `job launch`; `bash job.sh` in it does the same without femkit | 7 |
 | probe | measure a machine and write its record — `job probe` | 1 |
 | install, validate, clean | build an environment, prove it with its checks, remove it — `env install`, `env validate`, `env clean` | 1 |
 | place | put femkit's demos in your projects root — `project demos` | 2 |

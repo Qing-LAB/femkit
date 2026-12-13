@@ -53,7 +53,7 @@ INPUT, COMMENT, INDENT = "tables.toml", "#", ""
 NODES = "solve/ngsolve-npz"
 #: The command that runs the solve: femkit's main loop on the tables, its messages its last argument
 #: (models.md § 9.1), each placeholder filled when its folder is written.
-COMMAND = ("{python}", "{solve}", INPUT, "{messages}")
+COMMAND = ("{python}", "{zip}", "{solve}", INPUT, "{messages}")
 #: Where femkit's library applies what each kind of statement on a group states — `fixed` and
 #: `fluxes` on a face, `coefficient` and `sources` over a body (models.md § 9.1) — by the handle's
 #: first word.
@@ -374,7 +374,7 @@ FIXTURES = (
                                                         held=["left", "right", "sides"]).data()}),
     parsing.Fixture("status", {"messages": "stopped.jsonl", "exit": 143},
                     {"outcome": "failed", "reason": say("the run stopped before its end, during {step}{exited}",
-                                                        step="potential: solve",
+                                                        step="export",
                                                         exited=say(", and it exited {status}", status=143)).data()}),
     parsing.Fixture("read", {"files": {"outputs.ngsolve_npz": "nodes.npz"}, "messages": "finished.jsonl", "exit": 0,
                              "formulation": "electrostatics", "dimension": 2,

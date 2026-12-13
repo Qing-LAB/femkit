@@ -18,7 +18,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
 
@@ -37,7 +37,6 @@ from femkit.envs import control
 from femkit.jobs import addresses, folders, layout, runs
 from femkit.jobs.record import MachineRecord
 from femkit.jobs.request import JobRequest
-from femkit.models import project as project_file
 from femkit.models.cases import Case
 from femkit.projects import layout as layouts
 from femkit.projects import location
@@ -73,11 +72,11 @@ def pages() -> dict[str, ReferencePage]:
                      render_home),
         "machines": ReferencePage("Machine records", "`<config>/machine.toml`, this machine's, and "
                          "`<config>/machines/<name>.toml`, another machine's", [MachineRecord]),
-        "jobs": ReferencePage("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a calculation folder, a "
-                     "launch folder and a run; `job.toml`, `prepared.json`, a launch folder's records, each run's "
-                     "records, and a job's address",
-                     [layout.RunCatalogue, JobRequest, folders.Prepared, folders.MakerAction, folders.LaunchRecord,
-                      *runs.RECORDS.values(), *runs.CHECKS.values(), addresses.JobAddress], render_files),
+        "jobs": ReferencePage("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a stage folder, a "
+                     "job folder and a run; `job.toml`, `prepared.json`, each run's records and a job's start "
+                     "record, and a job's address",
+                     [layout.RunCatalogue, JobRequest, folders.Prepared, *runs.RECORDS.values(), *runs.CHECKS.values(),
+                      addresses.JobAddress], render_files),
         "cases": ReferencePage("Cases", "`<project>/cases/<study>/<id>/case.json`", [Case]),
         "parts": ReferencePage("A project's parts", "each part of a project, as the layout, "
                       "`femkit/data/project/layout.toml`, places it", parts, render_layout),
@@ -121,13 +120,14 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
         return SchemaCheckResult(issues=[i for err in exc.errors for i in _issues(err)])
     from femkit import registry               # here: the registry imports this module
     ops = registry.operations()
-    issues = _benchmark_issues(cat, ctx) + _template_issues(cat) + _package_issues(cat, root)
+    issues = _benchmark_issues(cat, ctx) + _template_issues(cat) + _resource_issues(cat, root)
     beside = [(lambda: catalogue.load_states(root, {"operations": {n: op.request for n, op in ops.items()}})),
               lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
               lambda: layouts.read(root),
               lambda: catalogue.load_stages(root, layouts.read(root).fixed(), {n: op.request for n, op in ops.items()}),
               lambda: themes.load(root), lambda: themes.load_preset(root),
-              lambda: page.load(registry.offered(ops, "page"), root), lambda: layout.read(root)]
+              lambda: page.load(registry.offered(ops, "page"), root),
+              lambda: layout.read(root, {n: op.request for n, op in ops.items()})]
     for load in beside:   # what the catalogue's own rules cannot see: the operations, the layout, each stage kind's
         try:              # part kind against it, the page, its theme and the colour-blind preset
             load()
@@ -187,25 +187,23 @@ def _machine_issues(root: Path) -> list[Issue]:
     return out
 
 
-def _package_issues(cat, root: Path) -> list[Issue]:
-    """The project file's tables of packages against the environments and the stage kinds
-    (models.md § 2; envs.md § 3.6): each table is named after a tool environment, and the
-    environments with a table are exactly those a stage kind that brings a part runs in — where the
-    person's scripts run. Here, above both layers, as the definitions may not import `models`."""
-    tables, schema, stages = set(project_file.tables()), Path(project_file.__file__), catalogue.located(root, "stages")
-    running = {k.environment: name for name, k in cat.stages.kinds.items()
-               if k.brings is not None and isinstance(k.environment, str)}
-    said = [(schema, say("the project file's table {table} is named after no tool environment, so what it lists "
-                         "would reach none", table=f"[{t}]")) for t in sorted(tables)
-            if t not in cat.environments or not cat.environments[t].tool]
-    said += [(stages, say("the stage kind {kind} runs your scripts in {environment}, which has no table of packages in "
-                          "the project file, so what those scripts need could not be listed", kind=kind,
-                          environment=env))
-             for env, kind in sorted(running.items()) if env not in tables]
-    said += [(schema, say("the project file's table {table}: no stage kind that runs your scripts runs in "
-                          "{environment}, so no script would import what it lists", table=f"[{t}]", environment=t))
-             for t in sorted(tables - set(running))]
-    return [_definition_invalid(file, m) for file, m in said]
+def _resource_issues(cat, root: Path) -> list[Issue]:
+    """Each stage kind's resource table in the run layer's table, `jobs/tools.toml`, a table of the
+    study's schema that holds a job's resources (definitions.md § 2.3; jobs.md § 1.3). Here, above
+    both layers, as the definitions may not import `models`."""
+    from femkit.models.study import Study
+    from femkit.models.study import Resources
+    out: list[Issue] = []
+    for kind, row in cat.tools.kinds.items():
+        held: Any = Study
+        for step in row.resources.split("."):
+            field = held.model_fields.get(step) if isinstance(held, type) and issubclass(held, BaseModel) else None
+            held = next((c for c in classes(field.annotation) if isinstance(c, type)), None) if field else None
+        if held is not Resources:
+            out += _issues(DefinitionError(catalogue.located(root, "tools"), [(
+                f"kinds.{kind}.resources", say("{table} is no table of a study's that holds a job's resources",
+                                               table=row.resources))]))
+    return out
 
 
 def _template_issues(cat) -> list[Issue]:
@@ -462,11 +460,11 @@ def render_files(root: Path) -> list[str]:
     a run takes a copy of it; and what the run script says when it stops."""
     declared = layout.read(root)
     return ["## Every file", "",
-            "Each file of a calculation folder, a launch folder and a run, by its role: its name, where it lies, "
+            "Each file of a stage folder, a job folder and a run, by its role: its name, where it lies, "
             "who writes and reads it, whether a run writes it while it runs, whether a run takes a copy of it "
             "from its folder as it opens, and what it holds.", "",
             *_entries(declared.files, "role"),
-            "## What the run script says when it stops", "",
+            "## What the run script and job.sh say when they stop", "",
             *_table(["reason", "it says"], [[_code(r), said] for r, said in declared.stops.items()])]
 
 

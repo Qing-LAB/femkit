@@ -43,9 +43,9 @@ def main(argv: list[str]) -> int:
     missing = [say("the mesher wrote no {file}", file=os.path.basename(f)) for f in (mesh, *report_file)
                if not os.path.isfile(f)]
     try:
-        recipe = documents.read(recipe_file, "recipe")
-        regions = documents.read(regions_file, "regions")
-        report = [documents.read(f, "report") for f in report_file if os.path.isfile(f)]
+        recipe = documents.read(recipe_file, documents.RECIPE)
+        regions = documents.read(regions_file, documents.REGIONS)
+        report = [documents.read(f, documents.REPORT) for f in report_file if os.path.isfile(f)]
     except documents.Malformed as exc:
         documents.judged(checked, outputs, exc.sentence, [])
         return documents.stop(exc.sentence, 2)

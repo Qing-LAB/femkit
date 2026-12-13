@@ -18,7 +18,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Iterable
 
-from pydantic import Field, model_validator
+from pydantic import Field, PrivateAttr, model_validator
 
 from femkit.core.schema import Measure, Model, meant, nearest, refuse
 from femkit.core.sentence import Sentence, in_file, number_text, say, spoken
@@ -109,9 +109,12 @@ class UnitTable(Model):
     units: dict[str, UnitEntry] = Field(description="each unit symbol, in order: an `equals` may use only "
                                         "the units above it")
 
+    _symbols: dict[str, Quantity] = PrivateAttr(default_factory=dict)   # every symbol it reads, built once
+
     @model_validator(mode="after")
     def _reads_one_way(self) -> UnitTable:
-        refuse("UnitTable", _build(self)[1])
+        self._symbols, problems = _build(self)
+        refuse("UnitTable", problems)
         return self
 
 
@@ -337,7 +340,7 @@ class Units:
     """The unit table, read: every symbol it holds, each prefixed form included."""
 
     def __init__(self, table: UnitTable):
-        self._symbols = _build(table)[0]    # the table validated itself when it loaded
+        self._symbols = table._symbols    # built when the table loaded and validated itself
         self._canonical = {((name, 1),): symbol for name, symbol in table.dimensions.items()}
         self._of: dict[Dimension, list[str]] = {}
 

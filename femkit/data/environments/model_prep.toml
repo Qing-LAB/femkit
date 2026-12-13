@@ -1,4 +1,5 @@
-# Where a project's definitions.py runs (models.md § 3; ADR 0021): numpy, scipy, the netCDF4
+# Where the run layer's table runs a project's definitions.py (models.md § 3; ADR 0021; jobs.md
+# § 1.3), taking no project's packages: numpy, scipy, the netCDF4
 # library and xarray, through which the one store writes (ADR 0025 decision 6), and femkit's program
 # that builds `project.definitions`, calls the person's functions and writes their values
 # (femkit/engines/person/definitions.py), declared with its time limit in femkit/data/programs.toml

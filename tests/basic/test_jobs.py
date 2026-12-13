@@ -1,15 +1,16 @@
-"""Jobs on a machine without a scheduler (jobs.md §§ 1–6, 8): the catalogue of a folder's files,
-a calculation folder written by the one writer, prepared for its own copy of a record, its run
-script run end to end beside its monitor, its runs observed through the run door, launched in the
-background or waited on, listed and cancelled; batches and sequences.
+"""The run layer on a machine without a scheduler (jobs.md §§ 1–6, 8): the catalogue of a folder's
+files; a study's jobs as `study prep` writes them — the geometry job and one for each case, named and
+resourced by § 1.2's one rule; `job.sh` and each stage's `run.sh` run end to end beside the monitor,
+each run opened by its own script and its inputs opened by the opener; runs and jobs observed through
+the run door and their tables; launched in the background or waited on, listed and cancelled.
 
-The run script runs for real, behind the tripwires: the environment it enters is a stand-in one
-where the stand-in manager keeps its environments, in the test's own folder, entered by its name by
-a stand-in activation hook under the record's manager root — a `conda` shell function — never the
-person's manager; its command is a stand-in solver that does what its input file says, in /bin/sh.
-femkit's control environment, `femkit`, which a sequence's walk enters, is a stand-in one too, whose
-`femkit` command runs this checkout on the test's own python. A run's records that a test writes
-itself, to see one observation rule, are written through femkit's own models: femkit's own format.
+Every fixture comes from `study prep` of a copy of the Laplace template on a machine of stand-ins:
+the environments a run enters are stand-in ones where the stand-in manager keeps its environments,
+in the test's own folder, entered by their names by a stand-in activation hook — a `conda` shell
+function — never the person's manager; no control environment stands in, and a `femkit` on PATH is a
+tripwire, so a job that called femkit fails the test. The geometry stage is the vehicle: the
+person's `geometry.py` is the test's command. A run's records a test writes itself are written
+through femkit's own models: femkit's own format.
 """
 
 from __future__ import annotations
@@ -26,26 +27,26 @@ from pathlib import Path
 import pytest
 
 from tests import kit
-from tests.kit import NO_GPU, a_record, ahead, apply, ctx, files, hold, refused, run, wait_until
+from tests.kit import a_record, apply, ctx, files, laplace, refused, run, wait_until  # noqa: F401 -- fixtures
 from femkit.config import settings
-from femkit.config.probe import GPU_QUERY
-from femkit.core import dirs, persist, process, text
-from femkit.core.errors import Busy, Refused, Unstated, UsageError
-from femkit.core.sentence import Piece, Sentence, say
+from femkit.core import persist, process
+from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
-from femkit.envs import state as env_state
-from femkit.jobs import addresses, folders, layout, record, runs
-from femkit.jobs.request import JobRequest, Resources
+from femkit.engines.stages import documents
+from femkit.jobs import addresses, layout, record, runs, stages
 
 SOLVER = '#!/bin/sh\n. "./$1"\n'   # the stand-in solver: runs its input file, in the run directory
+STUDY, ENGINE = "potential_distribution", "elmer"
+ENVIRONMENTS = ("gmsh", "elmer", "postprocess")
 
 
 @pytest.fixture
 def here(tmp_path, tripwire_dir) -> Path:
-    """This machine as config.toml and its record state it (`kit.stand_in_machine`): a stand-in
-    `elmer` environment, and its CUDA twin, whose `ElmerSolver` runs its input file, and a
-    stand-in control environment. Returns the manager's root."""
-    root = kit.stand_in_machine(tmp_path, tripwire_dir, {env: {"ElmerSolver": SOLVER} for env in ("elmer", "elmer-cuda")})
+    """This machine as config.toml and its record state it (`kit.stand_in_machine`): stand-in
+    `gmsh`, `elmer` and `postprocess` environments, `elmer`'s `ElmerSolver` running its input file.
+    Returns the manager's root."""
+    root = kit.stand_in_machine(tmp_path, tripwire_dir, {env: {"ElmerSolver": SOLVER} if env == "elmer" else {}
+                                                         for env in ENVIRONMENTS})
     machine("local", root)
     return root
 
@@ -56,68 +57,65 @@ def machine(name: str, root: Path, identity: str | None = None, **changes) -> Pa
     changes.setdefault("settings", record.settings_now(config).model_dump(exclude_none=True))
     changes.setdefault("manager", {"kind": "conda", "path": os.environ["FEMKIT_ENV_MANAGER"], "version": "26.7",
                                    "root": str(root), "platform": "linux-64", "run_enters": True})
-    r = a_record(identity=identity or record.host_identity(), scheduler={"kind": "local"}, partitions={}, queues=[],
-                 environments={"elmer": kit.listed_as("ready", install_fingerprint="abc")}, **changes)
+    changes.setdefault("scheduler", {"kind": "local"})
+    changes.setdefault("partitions", {})
+    changes.setdefault("queues", [])
+    r = a_record(identity=identity or record.host_identity(),
+                 environments={e: kit.listed_as("ready", install_fingerprint="abc") for e in ENVIRONMENTS}, **changes)
     return record.write(record.path(name), r)
 
 
-RESOURCES = {"ranks": 1, "threads": 3, "gpus": 0}
-
-
-def calculation(folder: Path, does: str, **request) -> Path:
-    """A calculation folder of the test's own, written by femkit's one writer: its request, and
-    `case.sif`, what the stand-in solver does."""
-    files = {"case.sif": does.encode(), **{k: v.encode() for k, v in request.pop("files", {}).items()}}
-    req = {"name": "stand-in", "environment": "elmer", "command": ["ElmerSolver", "case.sif"],
-           "inputs": sorted(files), "resources": RESOURCES, **request}
-    return folders.write(ctx(), folder, JobRequest.model_validate(req), files)
-
-
-def launch_folder(folder: Path, walk: str, listed: list[str], resources=None, maker=None) -> Path:
-    """A launch folder of the test's own, written by femkit's one writer: its request and, given
-    one, the action its maker names as what writes it again (jobs.md § 1.1)."""
-    return folders.write(ctx(), folder, JobRequest.model_validate(
-        {"name": "walk", walk: listed, "resources": resources or RESOURCES}), {}, maker=maker)
-
-
-def prepared(folder: Path, **more):
-    """`job prepare`, every script it wrote read by `bash -n`: each rendered run script is shell."""
-    out = apply("job.prepare", dir=str(folder), **more)
-    for w in out.plan.holds["folders"]:
-        if w["script"] is not None:
-            checked = subprocess.run(["bash", "-n", str(Path(w["path"]) / files().name("script"))], capture_output=True,
-                                     text=True)
+def prepped(engine: str = ENGINE, study: str = STUDY, **more):
+    """`study prep` of the Laplace copy, every script it wrote read by `bash -n`: each rendered script
+    is shell."""
+    out = apply("study.prep", project="laplace_square", study=study, engine=engine, **more)
+    assert out.status == "done", out.report
+    for j in out.jobs:
+        for name in (files().name("job_script"),):
+            checked = subprocess.run(["bash", "-n", str(Path(j.job) / name)], capture_output=True, text=True)
+            assert checked.returncode == 0, checked.stderr
+    for s in out.stages:
+        script = Path(s.folder) / files().name("script")
+        if script.is_file():
+            checked = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
             assert checked.returncode == 0, checked.stderr
     return out
 
 
-def launched(folder: Path, **more):
-    return apply("job.launch", dir=str(folder), **more)
+def jobs_of(out) -> dict[str, Path]:
+    """Each job `study prep` wrote, by its name, its folder."""
+    return {Path(j.job).name: Path(j.job) for j in out.jobs}
 
 
-def settled(folder: Path, timeout: float = 60) -> dict[str, str]:
-    """`job status`, once no run of the folder is queued or running: each run's state."""
-    deadline = time.monotonic() + timeout
-    while True:
-        rows = run("job.status", dir=str(folder)).runs
-        if not any(r.state in ("queued", "running") for r in rows) or time.monotonic() > deadline:
-            return {r.run: r.state for r in rows}
-        time.sleep(0.05)
+def stage_folders(job: Path) -> list[Path]:
+    """A job's stages' folders, in its order."""
+    return [(job / s).resolve() for s in runs.request_of(ctx(), job).stages]
 
 
-def started(run_: Path, timeout: float = 30) -> runs.Launched:
-    """The run, once its script wrote started.json and its launch, launched.json."""
-    assert wait_until(lambda: (run_ / files().name("started")).exists() and (run_ / files().name("launched")).exists(),
-                      timeout), (run_ / files().name("log")).read_text() if (run_ / files().name("log")).exists() else ""
-    return persist.read_record(run_ / files().name("launched"), runs.Launched).value
+def geometry_does(project: Path, script: str) -> None:
+    """The person's `geometry.py`, the test's command: what the geometry stage runs."""
+    (project / "components" / "square" / "geometry.py").write_text(script)
 
 
-def record_of(run_: Path, role: str):
-    return persist.read_record(run_ / files().name(role), {**runs.RECORDS, **runs.CHECKS}[role]).value
+def bash_job(job: Path, *args: str, env: dict | None = None, timeout: float = 120) -> subprocess.CompletedProcess:
+    """`bash job.sh` typed in a job's folder, in a session of its own as a terminal starts one, with
+    no femkit: what a person types where femkit is not installed (jobs.md § 4.4)."""
+    return subprocess.run(["bash", files().name("job_script"), *args], cwd=job, capture_output=True, text=True,
+                          timeout=timeout, env=env, start_new_session=True)
+
+
+def newest(folder: Path) -> Path:
+    found = runs.runs(ctx(), folder)
+    assert found, f"{folder} has no run"
+    return found[-1]
 
 
 def seen(run_: Path) -> runs.RunSeen:
     return runs.observe(ctx(), run_)
+
+
+def state_of(stage: Path):
+    return stages.from_folder(ctx(), stage).state.value
 
 
 @pytest.fixture(autouse=True)
@@ -126,10 +124,11 @@ def nothing_left_running(tmp_path):
     yield
     for hold_ in tmp_path.rglob("hold"):
         hold_.unlink()
-    for marker in tmp_path.rglob(files().name("launched")):
-        found = persist.read_record(marker, runs.Launched).value
-        if found is not None and found.job.identity().alive():
-            process.end(found.job.identity(), grace=1, group=True)
+    for start in tmp_path.rglob("start-*.json"):
+        found = persist.read_record(start, runs.RunStarted).value
+        job = found.address() if found is not None else None
+        if job is not None and job.pid != os.getpid() and job.identity().alive():
+            process.end(job.identity(), grace=1, group=True)
 
 
 # ------------------------------------------------------------------ the catalogue (jobs.md § 1.1)
@@ -148,17 +147,22 @@ def test_the_catalogue_is_read_once_per_invocation_and_anew_by_the_next(definiti
 
 # ------------------------------------------------------------------ the request (jobs.md § 2)
 
+RESOURCES = {"ranks": 1, "threads": 3, "gpus": 0}
+
+
 @pytest.mark.parametrize("change, key", [
     ({"command": ["ElmerSolver", "{share:geometry.xao}"]}, "command[1]"),   # a share the request does not list
     ({"command": ["ElmerSolver", "{mesh?}"]}, "command[1]"),                # an optional placeholder: none is given
     ({"check": ["{python:3}", "check.py"]}, "check[0]"),                    # {python} takes no argument
     ({"inputs": ["case.sif", "ended.json"]}, "inputs[1]"),                  # a record's name
-    ({"members": ["../a"]}, "command"),                                     # a command and members both
+    ({"stages": ["../a"]}, "command"),                                      # a command and stages both
+    ({"shares": [{"folder": "../g", "file": "case.sif"}]}, "shares[0]"),     # a file taken under an input's name
 ])
 def test_a_request_is_refused_at_its_key_where_it_breaks_its_rule(tmp_path, change, key):
-    """Fails if a request loads that names a shared file it does not share, holds a placeholder no
-    launch gives, takes a name of femkit's own, or is both a calculation folder's and a launch
-    folder's (jobs.md § 2; core.md § 2.1)."""
+    """Fails if a request loads that names a file it does not take, holds a placeholder no run
+    gives, takes a name of femkit's own, is both a stage's and a job's, or takes a file under a name
+    the run would hold twice (jobs.md § 2: "A name the run would hold twice is refused at prep";
+    core.md § 2.1)."""
     folder = tmp_path / "calc"
     folder.mkdir()
     persist.write_toml(folder / files().name("request"), {
@@ -169,661 +173,781 @@ def test_a_request_is_refused_at_its_key_where_it_breaks_its_rule(tmp_path, chan
     assert any(p.path.startswith(key.split("[")[0]) for p in caught.value.problems), caught.value.problems
 
 
-# ------------------------------------------------------------------ prepare (jobs.md § 3)
+# ------------------------------------------------------------------ a study's jobs (jobs.md § 1.2)
 
-def test_the_first_prepare_takes_the_record_copy_and_a_later_one_keeps_it(here, tmp_path):
-    """Fails if a later prepare reads this machine's record, `<config>/machine.toml`, rather than the copy the
-    first one took, or writes the copy again: what a calculation was prepared for never changes
-    under it (jobs.md § 3, step 2)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    prepared(calc)
-    copy = (calc / files().name("machine")).read_bytes()
-    record.write(record.path("local"), a_record(identity=record.host_identity(), scheduler={"kind": "local"},
-                                                partitions={}, queues=[], notes=["measured again"],
-                                                settings=record.read(record.path("local")).settings.model_dump()))
-    out = prepared(calc)
-    assert out.plan.holds["folders"][0]["copy"] is None
-    assert (calc / files().name("machine")).read_bytes() == copy
+def no_axis(project: Path) -> None:
+    """The study with no axis that makes cases: its `[axes]` table emptied."""
+    path = project / "studies" / f"{STUDY}.toml"
+    text = path.read_text()
+    start = text.index('[axes."mesh:uniform:size"]')
+    end = text.index("# groups of axes that step together")
+    path.write_text(text[:start] + text[end:])
 
 
-def test_prepare_refuses_choosing_a_target_for_the_person(here, tmp_path):
-    """Fails if a first prepare guesses among several records, takes a `--target` naming no record,
-    is made for `local` while this machine has no record, or a later prepare is pointed at another
-    machine — or writes anything when it refuses (jobs.md § 3, step 2: "A machine with no record,
-    `local` included, is refused, naming `job probe --write`"; its table; "A refusal writes
-    nothing")."""
-    calc = calculation(tmp_path / "calc", "")
-    local = record.path("local")
-    held = local.read_bytes()
-    local.unlink()                                            # this machine with no record
-    with refused(Unstated, "no-record", "local"):
-        apply("job.prepare", dir=str(calc))
-    local.write_bytes(held)
-    with refused(UsageError, "no-record", "--target"):
-        apply("job.prepare", dir=str(calc), target="cluster-b")
-    machine("workstation-b", here, identity="workstation-b")
-    with refused(Unstated, "target-unchosen", "--target") as caught:
-        apply("job.prepare", dir=str(calc))
-    assert [n.command for n in caught.value.next] == [f"femkit job prepare {calc} --target {t}"
-                                                       for t in ("local", "workstation-b")]
-    assert sorted(p.name for p in calc.iterdir()) == ["case.sif", files().name("request")]
-    prepared(calc, target="local")
-    with refused(Refused, "target-other", "--target"):
-        apply("job.prepare", dir=str(calc), target="workstation-b")
-
-
-def test_the_probe_a_refusal_names_is_the_record_tables_action_never_one_written_by_hand(definitions, here,
-                                                                                        tmp_path):
-    """Fails if the probe a refusal names as what writes a record — `--target` naming no record there
-    is — is written by hand rather than read from the record table's declared action: its words
-    the table's, its request the one the table fills, `--name` for any record but `local`, this
-    machine's own (jobs.md § 9.3: "Every state allows `job probe --write`, with `--name` for a
-    record named other than `local`"; core.md § 7: "No message writes a remedy by hand")."""
-    kit.rewrite(definitions / "states" / "record.toml", '"measure this machine, and write its record"',
-                '"probe it, and write its record"')
-    calc = calculation(tmp_path / "calc", "")
-    with refused(UsageError, "no-record", "--target") as caught:
-        apply("job.prepare", dir=str(calc), target="nowhere")
-    (probe,) = [a for a in caught.value.next if a.call.operation == "job.probe"]
-    assert (probe.label, probe.call.request) == ("probe it, and write its record", {"write": True, "name": "nowhere"})
-
-
-@pytest.mark.parametrize("resources, refusal", [
-    ({"ranks": 1, "threads": 1, "gpus": 0, "memory": "1G", "partition": "p1", "qos": "q1"},
-     (Unstated, "resource-unstated", "resources.wall")),
-    ({"ranks": 1, "threads": 1, "gpus": 0, "wall": "01:00:00", "memory": "1G"},
-     (Unstated, "queue-unstated", "resources.partition")),
-    ({"ranks": 1, "threads": 1, "gpus": 0, "wall": "01:00:00", "memory": "1G", "partition": "p1", "qos": "q9"},
-     (Refused, "queue-unknown", "resources.qos")),
+@pytest.mark.parametrize("study, expected", [
+    ("template", ["geometry", "size-0.1m-elmer", "size-0.05m-elmer", "size-0.025m-elmer"]),
+    ("no axis", ["geometry", "elmer"]),
 ])
-def test_prepare_for_a_scheduler_refuses_what_the_request_does_not_state(here, tmp_path, resources, refusal):
-    """Fails if a request prepared for a machine with a scheduler gets a wall time or a queue it did
-    not state, or one the record does not list (jobs.md § 2, § 3 step 3)."""
-    config = settings.load(ctx(), fresh=True).config
-    record.write(record.path("cluster-a"), a_record(settings=record.settings_now(config).model_dump(exclude_none=True)))
-    calc = calculation(tmp_path / "calc", "", resources=resources)
-    with refused(*refusal):
-        apply("job.prepare", dir=str(calc), target="cluster-a")
+def test_each_job_prep_writes_and_each_stage_in_it_state_the_resources_the_study_states_for_that_job(
+        laplace, here, study, expected):
+    """Fails if prep writes other jobs than the geometry job and one for each case, named by the case's
+    label and the engine — the engine alone where no axis makes cases — each listing its stages in the
+    order they run; or a job asks other resources than its stages ask together: the largest counts
+    any of them asks, and the sum of their walls, each its table's once for each set it runs, a read
+    adding none; or a stage of a kind that runs one process states other than one rank, its table's
+    cores as its threads and no GPU (jobs.md § 1.2: "What a job asks is what its stages ask together";
+    "a read adds no wall of its own"; "A stage of a kind that runs one process states one rank")."""
+    if study == "no axis":
+        no_axis(laplace)
+    out = prepped()
+    jobs = jobs_of(out)
+    assert list(jobs) == expected
+    geometry = runs.request_of(ctx(), jobs["geometry"])
+    assert [Path(s).parent.name for s in geometry.stages] == ["geometry"]
+    assert (geometry.resources.wall, geometry.resources.memory) == ("00:05:00", "1G")
+    for name in expected[1:]:
+        req = runs.request_of(ctx(), jobs[name])
+        assert [Path(s).parent.name for s in req.stages] == ["mesh", "convert", "solve", "read", "observe"]
+        # mesh 5 min + convert 5 min + solve 10 min (one set) + read none + observe 5 min
+        assert (req.resources.wall, req.resources.memory) == ("00:25:00", "2G")
+        assert (req.resources.ranks, req.resources.threads, req.resources.gpus) == (1, 1, 0)
+        mesh = runs.request_of(ctx(), stage_folders(jobs[name])[0])
+        assert (mesh.one_process, mesh.resources.ranks, mesh.resources.gpus, mesh.resources.wall) == (True, 1, 0, None)
+        assert [r.job for r in [folders_prepared(s) for s in stage_folders(jobs[name])]] == \
+            [os.path.relpath(jobs[name], s) for s in stage_folders(jobs[name])]
 
 
-@pytest.mark.parametrize("memory, cap, over", [("2G", 2047, True), ("2G", 2048, False),
-                                               ("1P", 1024 ** 3 - 1, True), ("1P", 1024 ** 3, False)],
-                         ids=["a cap a MiB short of it", "a cap of it", "a pebibyte over a cap a MiB short of it",
-                              "a pebibyte within a cap of it"])
-def test_a_requests_memory_is_counted_in_whole_mib_as_a_record_keeps_it(here, tmp_path, memory, cap, over):
-    """Fails if a request's memory — `2G`, `1P` — is set against a queue's memory cap, which a record
-    keeps in whole MiB, as anything but the binary multiple the unit table reads its letter as —
-    2048 MiB over a cap of 2047 and within one of 2048, a pebibyte 1024³ MiB (jobs.md § 3, step 5;
-    § 9.1: "Memory is kept in whole MiB"; core.md § 11: memory's binary multiples, `information`)."""
-    config = settings.load(ctx(), fresh=True).config
-    queue = {"partition": "p1", "qos": "q1", "max_time": "1-00:00:00", "max_cpus": 128, "max_memory_mib": cap,
-             "max_gpus": "unlimited", "max_submit_jobs_per_user": "unlimited"}
-    record.write(record.path("cluster-a"), a_record(settings=record.settings_now(config).model_dump(exclude_none=True),
-                                                    queues=[queue]))
-    calc = calculation(tmp_path / "calc", "", resources={"ranks": 1, "threads": 1, "gpus": 0, "wall": "01:00:00",
-                                                         "memory": memory, "partition": "p1", "qos": "q1"})
-    _, plan, _ = kit.planned("job.prepare", dir=str(calc), target="cluster-a")
-    assert ("over-queue" in {i.code for i in plan.issues}) == over
+def folders_prepared(folder: Path):
+    from femkit.jobs import folders
+    return folders.prepared(ctx(), folder).value
 
 
-@pytest.mark.parametrize("listed, gpus, code", [
-    ({}, 0, "not-installed"),
-    ({"elmer": ("failing", {})}, 0, "not-ready"),
-    ({"elmer": ("ready", {"install_fingerprint": "abc"})}, 0, None),
-    ({"elmer-cuda": ("ready", {"gpu": "not-run", "install_fingerprint": "abc"})}, 1, "not-gpu-qualified"),
-    ({"elmer-cuda": ("ready", {"gpu": "passed", "install_fingerprint": "abc"})}, 1, None),
-], ids=["not listed", "listed in another state", "listed ready", "listed, not GPU-qualified", "listed, qualified"])
-def test_what_the_record_lists_of_the_environment_is_shown_with_the_step_on_that_machine(here, tmp_path, listed, gpus,
-                                                                                         code):
-    """Fails if what another machine's record lists of the request's environment — not listed,
-    listed in a state other than `ready`, or, with GPUs asked, listed not GPU-qualified — is not a
-    warning whose steps settle it on that machine, `on` it, each a step the environment's own table
-    gives the state the record lists, in its words — none written by hand, the GPU checks' validate
-    among them; or one is said where the record lists it ready, and qualified (jobs.md § 3, step 4:
-    "Each warning names what settles it on that machine: the observed state's own next steps from the
-    environment table … or `env validate NAME --gpu` on a GPU node"; core.md § 7: "No message writes
-    a remedy by hand"; web.md § 7.2)."""
-    config = settings.load(ctx(), fresh=True).config
-    record.write(record.path("other"), a_record(
-        identity="elsewhere", scheduler={"kind": "local"}, partitions={}, queues=[],
-        environments={n: kit.listed_as(state, **more) for n, (state, more) in listed.items()},
-        manager={"kind": "conda", "path": "/x/bin/conda", "version": "26.7", "root": str(here),
-                 "platform": "linux-64", "run_enters": True},
-        settings=record.settings_now(config).model_dump(exclude_none=True)))
-    calc = calculation(tmp_path / "calc", "", resources={"ranks": 1, "threads": 1, "gpus": gpus})
-    _, plan, _ = kit.planned("job.prepare", dir=str(calc), target="other")
-    found = [i for i in plan.issues if i.code in ("not-installed", "not-ready", "not-gpu-qualified")]
-    assert [i.code for i in found] == ([code] if code else [])
-    assert all(a.on == "other" for i in found for a in i.next) and all(i.next for i in found)
-    c = ctx()
-    m, env = env_state.machine(c), next(iter(listed), "elmer")   # each step the environment's own table allows
-    state = m.states(listed[env][0]) if listed else m.states.absent   # not listed: not installed there
-    allowed = {(s.command, s.label) for s in env_state.steps(c, env, state)}
-    assert all((a.command, a.label) in allowed for i in found for a in i.next)
+def test_a_study_whose_only_axis_is_a_loop_has_the_jobs_geometry_and_its_engines(laplace, here):
+    """Fails if a study whose one axis goes into each case's loop has other jobs than `geometry` and
+    one named by the engine alone, its solve's wall counted once for each set it runs (jobs.md § 1.2:
+    "A stage counts its wall once for each set it runs"; workflow.md § 7, step 6)."""
+    path = laplace / "studies" / f"{STUDY}.toml"
+    kit.rewrite(path, '[axes."mesh:uniform:size"]', '[axes."project:definitions.bias"]')
+    kit.rewrite(path, 'values = [0.1, 0.05, 0.025]\n# the unit of its values, where what it varies has one\nunit = "m"',
+                'values = [1, 2]\n# the unit of its values, where what it varies has one\nunit = "V"')
+    jobs = jobs_of(prepped())
+    assert list(jobs) == ["geometry", "elmer"]
+    # mesh 5 + convert 5 + solve 10 × 2 sets + read none + observe 5 × 2 sets
+    assert runs.request_of(ctx(), jobs["elmer"]).resources.wall == "00:40:00"
 
 
-def test_prepare_refuses_an_unstated_setting_and_one_process_with_ranks(here, tmp_path):
-    """Fails if a job is prepared for a record whose activation is unset, or one process asked with
-    more than one rank; or a setting's refusal names another next step than its one builder's —
-    `config init`, which asks, for the activation — then the probe, each on the machine the record
-    describes — or under another code than every unset setting's, about its first key (jobs.md
-    § 3's table: "Next: `config init`, which asks for the activation"; config.md § 3.2: "It is
-    `Unstated` · `setting-unset`, about the first key that is unset")."""
-    machine("bare", here, identity="bare", settings={})
-    calc = calculation(tmp_path / "calc", "")
-    with refused(Unstated, "setting-unset", "activation.preamble") as caught:
-        apply("job.prepare", dir=str(calc), target="bare")
-    assert [(a.call.operation, a.on) for a in caught.value.next] == [("config.init", "bare"), ("job.probe", "bare")]
-    one = calculation(tmp_path / "one", "", one_process=True, resources={"ranks": 2, "threads": 1, "gpus": 0})
-    with refused(Refused, "one-process", "resources.ranks"):
-        apply("job.prepare", dir=str(one), target="local")
+def test_the_geometry_jobs_end_offers_every_prepped_engines_case_jobs(laplace, here):
+    """Fails if the geometry job, once its stage finished, offers other than the launch of every case
+    job in its run folder, whatever engine it was prepared for — Elmer's and NGSolve's alike, both
+    ways (jobs.md § 1.2: "The geometry job ends with the launch of each case's job in the run folder,
+    whatever engine it was prepared for")."""
+    elmer = jobs_of(prepped())
+    ngsolve = jobs_of(prepped(engine="ngsolve"))
+    assert elmer["geometry"] == ngsolve["geometry"]
+    kit.finished_run(stage_folders(elmer["geometry"])[0])
+    status = run("job.status", dir=str(elmer["geometry"]))
+    assert status.state == "finished"
+    launches = {a.call.request["job"] for a in status.next if a.call is not None and a.call.operation == "job.launch"}
+    cases = {str(f) for jobs in (elmer, ngsolve) for n, f in jobs.items() if n != "geometry"}
+    assert launches == cases and len(cases) == 6
+    by_hand = {a.shell for a in status.next if a.shell is not None}
+    assert by_hand == {f"cd {f} && bash {files().name('job_script')}" for f in cases}
 
 
-def test_several_ranks_start_by_the_environments_launch_line_and_none_without_an_mpi(here, tmp_path):
-    """Fails if a stage asking more than one rank in an environment on no MPI is prepared — nothing
-    would start its ranks — rather than refused at its ranks; or if one in an environment on MPI is
-    not started through the launch line of that MPI, its ranks filled in, the command after it
-    (envs.md § 3.3: "Every start of one of its programs on several ranks uses the MPI's launch line,
-    `{ranks}` filled in"; jobs.md § 4, block 12)."""
-    ranks = {"ranks": 2, "threads": 1, "gpus": 0}
-    alone = calculation(tmp_path / "alone", "", environment="gmsh", command=["gmsh", "-version"], resources=ranks)
-    with refused(Refused, "no-mpi", "resources.ranks"):
-        apply("job.prepare", dir=str(alone))
-    launch = env_state.definition(ctx(), "elmer").toolchain.mpi.launch
-    launcher = kit.made("elmer") / "bin" / launch[0]          # the environment's own: it says how it was started
-    launcher.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > launched-with.txt\n')
-    launcher.chmod(0o755)
-    many = calculation(tmp_path / "many", "", resources=ranks)
-    prepared(many)
-    run_ = Path(launched(many, foreground=True).runs[0].run)
-    started_with = [launch[0], *(run_ / "launched-with.txt").read_text().splitlines()]
-    assert started_with == [*(w.replace("{ranks}", "2") for w in launch), "ElmerSolver", "case.sif"]
+def test_the_geometry_jobs_end_offers_no_job_of_a_case_the_study_no_longer_makes(laplace, here):
+    """Fails if the geometry job, once a case is removed from the study, ends with the launch of that
+    case's jobs — every engine's, which the same prep lists as unused — rather than of each job of the
+    study's current cases that takes from it, every prepped engine's (jobs.md § 1.2: the geometry job
+    ends with "the launch of each job of the study's current cases in the run folder that holds a
+    stage taking from one of its stages … It never offers a job of a case the study no longer
+    makes")."""
+    elmer = jobs_of(prepped())
+    ngsolve = jobs_of(prepped(engine="ngsolve"))
+    kit.rewrite(laplace / "studies" / f"{STUDY}.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0.05]")
+    out = prepped()
+    assert {Path(f).name for f in out.unused_jobs} == {"size-0.025m-elmer"}
+    kit.finished_run(stage_folders(elmer["geometry"])[0])
+    status = run("job.status", dir=str(elmer["geometry"]))
+    launches = {a.call.request["job"] for a in status.next if a.call is not None and a.call.operation == "job.launch"}
+    assert launches == {str(f) for jobs in (elmer, ngsolve) for n, f in jobs.items()
+                        if n not in ("geometry", "size-0.025m-elmer", "size-0.025m-ngsolve")}
 
 
-def test_prepare_copies_the_programs_and_the_monitor_and_a_launch_refuses_one_changed(here, tmp_path):
-    """Fails if a prepared folder lacks a program its request names, the monitor or the modules a
-    program runs with, or prepared.json does not record each one's SHA-256 so a launch refuses one
-    changed since: a run never reads femkit's checkout (jobs.md § 1.1, § 3 step 7, § 5)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n", programs=["stages/check_geometry.py"])
-    prepared(calc)
-    p = folders.prepared(ctx(), calc).value
-    for name in ("check_geometry.py", kit.monitor(), "documents.py", "process.py", "clock.py", "sentence.py",
-                 files().name("script"), files().name("machine")):
-        assert p.files[name] == persist.sha256(calc / name), name
-    with refused(UsageError, "no-such-program", "absent.py"):
-        apply("job.prepare", dir=str(calculation(tmp_path / "other", "", programs=["absent.py"])))
-    (calc / "check_geometry.py").write_text("# changed\n")
-    with refused(Refused, "prepared-stale", str(calc / "check_geometry.py")):
-        launched(calc)
+# ------------------------------------------------------------------ job.sh (jobs.md §§ 4.2, 4.4)
+
+def test_job_sh_keeps_what_finished_runs_the_rest_and_leaves_out_what_takes_from_a_stage_not_finished(
+        laplace, here, tripwire_dir):
+    """Fails if `job.sh` runs a stage whose newest run finished rather than keeping it, starts one that
+    takes from a stage whose newest run did not finish rather than leaving it out — its unreached
+    stages reading `not_run` — or exits otherwise than 1 where a stage did not finish and 0 where every
+    stage did; or a launch of the job again does not open each stage's next run (jobs.md § 4.2:
+    "kept", "left out", "runs"; "It exits 0 only when every stage finished")."""
+    jobs = jobs_of(prepped())
+    case = jobs["size-0.1m-elmer"]
+    mesh, convert, solve, read, observe = stage_folders(case)
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    kit.finished_run(mesh)
+    done = bash_job(case)
+    assert done.returncode == 1, done.stdout + done.stderr
+    log = (case / files().name("job_log")).read_text()
+    assert "kept: its newest run finished" in log and "left out: it takes from" in log, log
+    assert len(runs.runs(ctx(), mesh)) == 1 and len(runs.runs(ctx(), convert)) == 1
+    assert seen(newest(convert)).state.value == "failed"
+    assert [state_of(s) for s in (solve, read, observe)] == ["not_run"] * 3
+    assert not (tripwire_dir / kit.REACHED).exists() or "femkit" not in (tripwire_dir / kit.REACHED).read_text()
+    assert bash_job(case).returncode == 1                       # launched again: what did not finish runs again
+    assert len(runs.runs(ctx(), mesh)) == 1
+    assert [r.name for r in runs.runs(ctx(), convert)] == [files().run_name(1), files().run_name(2)]
+    for stage in (convert, solve, read, observe):
+        kit.finished_run(stage)
+    assert bash_job(case).returncode == 0
 
 
-def test_prepare_copies_every_module_a_programs_chain_reaches_each_named_by_its_own_entry(here, tmp_path):
-    """Fails if a prepared folder lacks a module a program's chain reaches through another module's
-    entry — `person/values.py`, which `parsing.py` imports and Elmer's parser does not — or copies a
-    module twice: each entry names only what its own file imports, and `job prepare` follows the
-    chain (jobs.md § 1.1: "One function follows the chain from each program,
-    `definitions/programs.reached`, which loading and prep read")."""
-    calc = calculation(tmp_path / "calc", "", programs=["elmer/parser.py"])
-    prepared(calc)
-    held = folders.prepared(ctx(), calc).value.copied
-    assert {"parser.py", "form.py", "parsing.py", "values.py"} <= set(held)
-    assert held["values.py"].path == "person/values.py"
+def test_an_observable_added_after_a_cases_job_ran_is_written_into_its_job_and_runs_alone(laplace, here):
+    """Fails if, an observables part added once a case's job finished, prep does not write that job
+    again holding the part's new observe stage, or the job run again opens a run of any stage but that
+    one — every stage that finished kept (plan § 4, 14b: "An observable added after a case's job ran
+    makes prep write the job again. Launching it again runs only the new stage"; jobs.md § 1.2;
+    § 4.2: "kept")."""
+    jobs = jobs_of(prepped())
+    case = jobs["size-0.1m-elmer"]
+    before = stage_folders(case)
+    for stage in [*stage_folders(jobs["geometry"]), *before]:
+        kit.finished_run(stage)
+    added = laplace / "observables" / "centre_again"
+    shutil.copytree(laplace / "observables" / "midpoint_potential", added)
+    for table in ("[observables.potential_centre]", "[observables.potential_centre.takes]"):
+        kit.rewrite(added / "observables.toml", table, table.replace("potential_centre", "centre_again"))
+    out = prepped()
+    assert [j.written for j in out.jobs if Path(j.job) == case] == ["writes it"]
+    after = stage_folders(case)
+    (new,) = set(after) - set(before)
+    assert set(before) < set(after)
+    bash_job(case)
+    assert [len(runs.runs(ctx(), s)) for s in before] == [1] * len(before)
+    assert len(runs.runs(ctx(), new)) == 1
 
 
-def test_a_run_takes_a_copy_of_each_file_prepared_json_records_and_of_that_record(here, tmp_path):
-    """Fails if a run lacks a copy of a file of femkit's code that the folder's `prepared.json`
-    records — the program, a module it imports, the monitor — or of `prepared.json` itself, which
-    says which version of each file the run ran; or `job status` lists a copy among the files the
-    run left (jobs.md § 1.1; § 3)."""
-    calc = calculation(tmp_path / "calc", "echo made > out.txt\n", outputs=["out.txt"],
-                       programs=["stages/check_geometry.py"])
-    prepared(calc)
-    held = folders.prepared(ctx(), calc).value
-    assert set(held.copied) == {"check_geometry.py", "report.py", "documents.py", "process.py", "clock.py",
-                                "sentence.py", kit.monitor()}
-    out = launched(calc, foreground=True)
-    made = Path(out.runs[0].run)
-    assert out.ok()
-    for name in [*held.copied, files().name("prepared")]:
-        assert (made / name).read_bytes() == (calc / name).read_bytes(), name
-    (row,) = run("job.status", dir=str(calc)).runs
-    assert "out.txt" in row.files and not {*held.copied, files().name("prepared")} & set(row.files)
+def test_a_sweeps_geometry_job_runs_every_stage_and_one_that_fails_leaves_the_rest_to_run(laplace, here):
+    """Fails if a geometry job holding a sweep's geometries stops at the first that fails rather than
+    running each, every geometry's run then failed by its script (jobs.md § 4.2: "A stage that fails
+    does not stop the job")."""
+    sweep(laplace)
+    jobs = jobs_of(prepped())
+    geometries = stage_folders(jobs["geometry"])
+    assert len(geometries) == 3
+    geometry_does(laplace, "import sys\nsys.exit(3)\n")
+    assert bash_job(jobs["geometry"]).returncode == 1
+    assert [seen(newest(g)).state.value for g in geometries] == ["failed"] * 3
 
 
-def test_a_batch_is_prepared_whole_within_its_jobs_resources(here, tmp_path):
-    """Fails if a batch's member is prepared apart from its launch folder, or one whose queue, wall
-    or memory is not the job's — or whose counts do not fit inside it — is prepared at all; or the
-    launch folder takes a copy of femkit's code, which it does not run (jobs.md §§ 1.2, 3)."""
-    a = calculation(tmp_path / "runs" / "a", "echo a\n")
-    calculation(tmp_path / "runs" / "b", "echo b\n", resources={"ranks": 1, "threads": 4, "gpus": 0})
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"])
-    with refused(Refused, "member-differs", str(tmp_path / "runs" / "b")):
-        apply("job.prepare", dir=str(batch))
-    assert not (a / files().name("prepared")).exists()
-    fits = launch_folder(tmp_path / "runs" / "launch" / "batch-002", "members", ["../../a", "../../b"],
-                         resources={"ranks": 2, "threads": 4, "gpus": 0})
-    out = prepared(fits)
-    assert [Path(w["path"]) for w in out.plan.holds["folders"]] == [a, tmp_path / "runs" / "b", fits]
-    assert folders.prepared(ctx(), a).value.launch == "../launch/batch-002"
-    assert not (fits / files().name("script")).exists()
-    from femkit.jobs import prepare
-    held = folders.prepared(ctx(), fits).value
-    assert not held.copied and set(held.files) == {files().name("machine")}
-    assert not {f.name for f in fits.iterdir()} & set(prepare.sources(ctx(), ()))
-    for name in ("c", "d"):      # the tree's folders alike, the batch's own too: one fit, for the folder prepared, of 3
-        calculation(tmp_path / "runs" / name, f"echo {name}\n")
-    alike = launch_folder(tmp_path / "runs" / "launch" / "batch-003", "members", ["../../c", "../../d"])
-    (fit,) = [i for i in prepared(alike).issues if i.code == "fit"]
-    assert fit.subject == str(alike) and fit.sentence.values["named"] == (Piece(str(alike), True),)
-    assert fit.sentence.values["count"] == say(text.count(3, "folder")).pieces()
+def sweep(project: Path) -> None:
+    """The study swept over the square's side, which its script reads: a geometry for each value."""
+    path = project / "studies" / f"{STUDY}.toml"
+    kit.rewrite(path, '[axes."mesh:uniform:size"]', '[axes."project:definitions.side"]')
+    kit.rewrite(path, 'values = [0.1, 0.05, 0.025]', 'values = [1, 2, 3]')
 
 
-#: The job's resources a member runs within: every field a job and its members share stated (jobs.md § 2).
-JOB = {"ranks": 2, "threads": 2, "gpus": 0, "wall": "01:00:00", "memory": "2G", "partition": "p1", "qos": "q1"}
+def test_a_case_job_copied_with_its_run_folder_runs_by_bash_job_sh_without_femkit_and_femkit_reads_its_runs(
+        laplace, here, tmp_path, tripwire_dir):
+    """Fails if a case's job, copied with its study's run folder to another place, does not run there
+    by `bash job.sh` with no femkit called — each run opened by its stage's own script, its inputs
+    opened by the opener, what it takes linked relative into the run — or femkit does not read its
+    runs afterwards, as their records say (jobs.md § 4.4: "`bash job.sh`, typed in a job's folder,
+    runs the job"; "Both ways run the same code and leave the same records, and femkit reads them
+    afterwards"; § 1: "The study's run folder is what you copy")."""
+    jobs = jobs_of(prepped())
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    run_folder = jobs["geometry"].parent.parent
+    copied = tmp_path / "elsewhere" / run_folder.name
+    shutil.copytree(run_folder, copied, symlinks=True)
+    case = copied / "jobs" / "size-0.1m-elmer"
+    done = bash_job(case)
+    assert done.returncode == 1                                   # the stand-in gmsh holds no Gmsh
+    mesh = stage_folders(case)[0]
+    made = newest(mesh)
+    shared = persist.read_record(made / files().record("shared"), runs.model("shared")).value
+    (taken,) = shared.shares
+    link = made / taken.file
+    assert link.is_symlink() and not os.path.isabs(os.readlink(link))
+    assert link.resolve().is_relative_to(copied)
+    for name in (files().name("request"), files().name("prepared"), files().name("script"), files().name("zip")):
+        assert (made / name).is_file()
+    assert seen(made).state.value == "failed" and (made / files().name("started")).is_file()
+    assert "femkit" not in ((tripwire_dir / kit.REACHED).read_text() if (tripwire_dir / kit.REACHED).exists() else "")
 
 
-@pytest.mark.parametrize("field, value", [("partition", "p2"), ("qos", "q2"), ("wall", "02:00:00"), ("memory", "4G")])
-def test_a_member_states_each_field_its_job_and_its_members_share_as_the_job_does(here, tmp_path, field, value):
-    """Fails if a member of a batch whose queue, wall or memory is not its job's — each field a job
-    and every member inside it share, as the field declares its role — is prepared, or refused
-    without naming that field (jobs.md § 1.2; § 2: "each `[resources]` field declares its role on
-    itself — shared by a job and every member inside it (`partition`, `qos`, `wall`, `memory`)")."""
-    calculation(tmp_path / "runs" / "a", "echo a\n", resources={**JOB, "ranks": 1, field: value})
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a"], resources=JOB)
-    with refused(Refused, "member-differs", str(tmp_path / "runs" / "a")) as caught:
-        apply("job.prepare", dir=str(batch))
-    said = [p.text for p in caught.value.sentence.values["differ"] if p.apart]
-    assert said == [field, value, JOB[field]], str(caught.value)
+def test_job_sh_is_the_same_with_a_scheduler_and_without(laplace, here):
+    """Fails if, for one run folder and one record, `job.sh` differs byte for byte whether the record
+    names a scheduler or none, or a scheduler's adds anything but `submit.sh`, which exports what the
+    scheduler granted under femkit's names and runs `job.sh` unchanged (jobs.md § 4.4: "For one folder
+    and one record, `job.sh` is the same with a scheduler and without, and `submit.sh` is the one
+    addition: a test holds it byte for byte")."""
+    without = jobs_of(prepped())
+    plain = {name: (j / files().name("job_script")).read_bytes() for name, j in without.items()}
+    assert not any((j / files().name("submit")).exists() for j in without.values())
+    machine("cluster-a", here, identity=record.host_identity(), scheduler={
+        "kind": "slurm", "commands": {"submit": "/usr/bin/sbatch"}}, partitions={"p1": {
+            "max_time": "1-00:00:00", "max_cpus_per_node": "unlimited", "def_mem_per_cpu_mib": 2048,
+            "allow_qos": "all", "deny_qos": [], "node_groups": [{"count": 1, "cores": 8, "memory_mib": 16000,
+                                                                "gpus": {}, "architecture": "x86_64"}]}},
+        queues=[{"partition": "p1", "qos": None, "max_time": "1-00:00:00", "max_cpus": 8, "max_memory_mib": 16000,
+                 "max_gpus": "unlimited", "max_submit_jobs_per_user": "unlimited"}])
+    for table in ("meshing", "solve", "observe"):
+        kit.rewrite(laplace / "studies" / f"{STUDY}.toml", f'[{table}.resources]\n',
+                    f'[{table}.resources]\npartition = "p1"\n')
+    assert record.of_this_machine("cluster-a")           # one machine: the same record, with a scheduler
+    with_ = jobs_of(prepped(machine="cluster-a"))
+    for name, j in with_.items():
+        assert (j / files().name("job_script")).read_bytes().replace(b"cluster-a", b"local") == plain[name]
+        submit = (j / files().name("submit")).read_text()
+        assert "SLURM_JOB_ID" in submit and submit.rstrip().endswith(f'exec bash {files().name("job_script")} "$@"')
 
 
-def test_a_field_read_only_with_a_scheduler_is_said_not_read_on_a_machine_without_one(here, tmp_path):
-    """Fails if, on a machine without a scheduler, a request stating the queue and its memory is not
-    told, at each of those keys, that it is not read — or is told so of its wall, which a run here is
-    told (jobs.md § 2: "On a machine without one, the queue and memory are not read, and preparation
-    says so"; "There, a stated wall is the job's own")."""
-    calc = calculation(tmp_path / "calc", "", resources={**JOB, "ranks": 1})
-    said = [i.key for i in prepared(calc).issues if i.code == "not-read"]
-    assert sorted(said) == ["resources.memory", "resources.partition", "resources.qos"], said
+def test_a_second_start_of_the_same_scheduler_job_writes_its_line_and_ends(laplace, here):
+    """Fails if `job.sh` started again under the scheduler job ID its newest start record names — a
+    requeue — writes anything, or does not say why on its standard error and exit 2; or a start with
+    another job ID, or none, is not a new start (jobs.md § 4.2: "A second start of the same scheduler
+    job, a requeue ... prints one line saying why to standard error ... writes nothing, and exits 2")."""
+    jobs = jobs_of(prepped())
+    geometry = jobs["geometry"]
+    env = {**os.environ, "FEMKIT_JOB_ID": "4242"}
+    geometry_does(laplace, "import sys\nsys.exit(3)\n")
+    first = bash_job(geometry, env=env)
+    assert first.returncode == 1
+    held = sorted(p.name for p in geometry.iterdir())
+    again = bash_job(geometry, env=env)
+    assert again.returncode == 2 and again.stderr.strip().count("\n") == 0 and "4242" in again.stderr
+    assert sorted(p.name for p in geometry.iterdir()) == held
+    assert bash_job(geometry, env={**os.environ, "FEMKIT_JOB_ID": "4243"}).returncode == 1
+    assert bash_job(geometry).returncode == 1
+    starts = [p for p in geometry.iterdir() if files().number("start", p.name) is not None]
+    assert len(starts) == 3
 
 
-def test_a_prepare_planned_in_memory_is_job_prepares_of_the_folders_once_written_and_writes_nothing(here, tmp_path):
-    """Fails if a prepare planned from requests a maker holds, for folders not written yet — a
-    batch and its member — writes anything, or differs from `job prepare` of the same folders once
-    the one writer has written them: each folder's record copy, programs, run script and
-    `prepared.json`, the request's SHA-256 among it, and every finding; or refuses otherwise than
-    `job prepare` refuses the same request (jobs.md § 3: the steps run "in its plan, before anything
-    is written: the request, its files and the machine's record are given, not read from disk")."""
-    from femkit.jobs import prepare
-    member, batch = tmp_path / "runs" / "a", tmp_path / "runs" / "launch" / "batch-001"
-    req = JobRequest.model_validate({"name": "stand-in", "environment": "elmer", "command": ["ElmerSolver", "case.sif"],
-                                     "inputs": ["case.sif"], "resources": RESOURCES, "programs": ["stages/check_mesh.py"]})
-    walk = JobRequest.model_validate({"name": "walk", "members": ["../../a"], "resources": RESOURCES})
-    planned = prepare.planned(ctx(), str(batch), None, {member: req, batch: walk})
-    assert not (tmp_path / "runs").exists()
-    folders.write(ctx(), member, req, {"case.sif": b"echo a\n"})
-    launch_folder(batch, "members", ["../../a"])
-    on_disk = prepare.prepare(ctx(), str(batch), None)
-
-    def written(p) -> list[tuple]:
-        return [(w.folder, w.named, w.copy, w.sources, w.script, w.prepared) for w in p.folders]
-
-    assert written(planned) == written(on_disk) and planned.issues == on_disk.issues
-    assert planned.folders[0].prepared.request == persist.sha256(member / files().name("request"))
-    one = tmp_path / "one"
-    many = JobRequest.model_validate({**req.model_dump(exclude_defaults=True), "one_process": True,
-                                      "resources": {"ranks": 2, "threads": 1, "gpus": 0}})
-    with refused(Refused, "one-process", "resources.ranks"):
-        prepare.planned(ctx(), str(one), None, {one: many})
-    assert not one.exists()
+def test_help_and_a_dry_run_write_nothing_and_any_other_argument_is_refused(laplace, here):
+    """Fails if `job.sh` or `run.sh` prints no usage for `-h`, writes anything for `--dry-run` — no
+    start record, no log, no run — or takes any other argument (jobs.md § 4, block 1: "The one dry-run
+    grammar"; § 4.4: "`bash job.sh --dry-run` ... writes nothing")."""
+    jobs = jobs_of(prepped())
+    geometry = jobs["geometry"]
+    stage = stage_folders(geometry)[0]
+    before = {p: kit.tree(p) for p in (geometry, stage)}
+    assert "usage" in bash_job(geometry, "-h").stdout
+    dry = bash_job(geometry, "--dry-run")
+    assert dry.returncode == 0, dry.stdout + dry.stderr
+    assert "would run" in dry.stdout and "the command:" in dry.stdout
+    assert {p: kit.tree(p) for p in (geometry, stage)} == before
+    assert bash_job(geometry, "--now").returncode == 1
+    elsewhere = subprocess.run(["bash", str(stage / files().name("script"))], cwd=geometry, capture_output=True,
+                               text=True)
+    assert elsewhere.returncode == 1 and "runs in its own folder" in elsewhere.stderr
 
 
-def test_a_launch_folder_whose_maker_names_an_operation_femkit_does_not_have_is_never_offered_it(here, tmp_path):
-    """Fails if a launch folder whose `maker.json` names an operation femkit does not have — `study
-    mesh`, withdrawn — is offered it, or another in its place, by `job status` or by its refused
-    second launch, rather than `job status` saying so, a warning `maker-unknown` naming the
-    operation, and the refusal offering only what the folder's state allows (jobs.md § 1.2: "An
-    action naming an operation femkit does not have is never offered: `job status` says so, a
-    warning, `maker-unknown`, naming the operation — no old name is kept to map it"; conventions
-    § 2: no compatibility shims)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    batch = launch_folder(tmp_path / "launch" / "batch-001", "members", ["../../calc"])
-    gone = {"label": "study mesh check", "call": {"operation": "study.mesh", "request": {     # as an earlier
-        "project": "square", "study": "potential_distribution", "target": "local"}}}          # femkit wrote it
-    persist.write_json(batch / files().name("maker_action"), {"action": gone})
-    prepared(batch)
-    launched(batch, foreground=True)
-    status = run("job.status", dir=str(batch))
-    assert [a.call.operation for a in status.next] == ["job.status"]
-    assert [(i.severity, i.code) for i in status.issues] == [("warning", "maker-unknown")]
-    assert status.issues[0].sentence.values["unknown"] == (Piece("study.mesh", True),) and status.issues[0].next == ()
-    with refused(Refused, "not-allowed", str(batch)) as caught:     # done: every member finished
-        launched(batch)
-    assert [(a.call.operation, a.call.request) for a in caught.value.next] == [("job.status", {"dir": str(batch)})]
+def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_it_again(laplace, here, definitions):
+    """Fails if prep, once a program's version was raised, makes a finished stage anew — another stage
+    ID — or leaves its folder's `prepared.json` at the old serial, or touches the copy its earlier run
+    holds; or `case show` does not offer the cold launch of its job; or a plain launch, or `bash
+    job.sh`, runs it again rather than keeping it; or `job launch --cold` does not run it again (jobs.md
+    § 3: prep "refreshes a finished stage's programs … without making the stage anew"; § 5: "`job
+    launch --cold` … runs every stage and every set of the job anew … finished ones included"; § 5.5,
+    `refreshed`)."""
+    geometry_does(laplace, "import sys\nsys.exit(3)\n")
+    jobs = jobs_of(prepped())
+    geometry = jobs["geometry"]
+    (stage,) = stage_folders(geometry)
+    ran = kit.finished_run(stage)
+    path = "stages/check_geometry.py"
+    old = kit.serial_raised(definitions / "programs.toml", path)
+    assert stage_folders(jobs_of(prepped())["geometry"]) == [stage]      # the same stage ID, its one folder
+    assert kit.prepared_of(stage)["copied"][path]["serial"] == old + 1
+    assert kit.prepared_of(stage)["files"][files().name("zip")] == persist.sha256(stage / files().name("zip"))
+    assert kit.prepared_of(ran)["copied"][path]["serial"] == old             # its earlier run keeps its own copy
+    assert state_of(stage) == "refreshed"
+    case = run("case.list", project="laplace_square").studies[0].written[0].id
+    shown = run("case.show", project="laplace_square", case=case)
+    assert ("job.launch", {"job": str(geometry), "cold": True}) in [
+        (a.call.operation, a.call.request) for a in shown.next if a.call is not None]
+    with kit.refused(Refused, "not-allowed", str(geometry)):
+        apply("job.launch", job=str(geometry), foreground=True)
+    kept = bash_job(geometry)
+    assert kept.returncode == 0 and "kept: its newest run finished" in kept.stdout, kept.stdout + kept.stderr
+    assert runs.runs(ctx(), stage) == [ran]
+    apply("job.launch", job=str(geometry), foreground=True, cold=True)
+    assert [r.name for r in runs.runs(ctx(), stage)] == [files().run_name(1), files().run_name(2)]
+    assert kit.prepared_of(newest(stage))["copied"][path]["serial"] == old + 1
 
 
-def test_an_outcomes_next_steps_are_what_its_operation_filled_from_its_subject(here, tmp_path):
-    """Fails if `job prepare`'s outcome does not hold the launch its folder's state allows, by the
-    folder's full path — for another machine's target, as a line for that machine, never run here;
-    or a launch's does not hold `job status` of its folder and, for a job left in the background,
-    the line that stops it; or a cancel's does not hold `job list` — each a field its operation
-    fills, never a step its report makes (jobs.md § 1: "Every next step femkit prints names a folder
-    by its full path"; "A step meant for another machine carries the machine it runs on (`Action.on`
-    …), such as the launch of a job prepared for that machine"; §§ 5, 5.4)."""
-    calc = calculation(tmp_path / "calc", "sleep 30\n")
-    out = prepared(calc)
-    assert [(a.call.operation, a.call.request) for a in out.next] == [("job.launch", {"dir": str(calc.resolve())})]
-    went = launched(calc)
-    assert [(a.call.operation, a.call.request) for a in went.next] == [
-        ("job.status", {"dir": str(calc.resolve())}), ("job.cancel", {"id": went.job})]
-    stopped = apply("job.cancel", id=went.job)
-    assert [a.call.operation for a in stopped.next] == ["job.list"]
-    machine("cluster-b", here, identity="another-host")
-    other = calculation(tmp_path / "other", "")
-    assert [(a.call.operation, a.call.request, a.on) for a in prepared(other, target="cluster-b").next] == [
-        ("job.launch", {"dir": str(other.resolve())}, "cluster-b")]
+@pytest.mark.parametrize("cold", [False, True], ids=["launched", "launched --cold"])
+def test_a_finished_stage_of_a_job_going_is_held_only_where_the_job_runs_it_again(laplace, here, cold):
+    """Fails if, while a stage's job goes again, its finished stage reads `in_job` — offering the job's
+    cancel — rather than its newest run's `finished`, where the job keeps it; or reads otherwise than
+    `in_job` where the job was launched `--cold`, which runs it again; a stage that has not finished
+    reading `in_job` either way (jobs.md § 5.5, row 1: "a job still going holds it, its newest run did
+    not finish, or the job was launched `--cold`, and it has not started its run"; § 4.2: "kept")."""
+    jobs = jobs_of(prepped())
+    case = jobs["size-0.1m-elmer"]
+    mesh, convert, *_ = stage_folders(case)
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    kit.finished_run(mesh)
+    kit.job_going(case, cold=cold)
+    assert [state_of(mesh), state_of(convert)] == ["in_job" if cold else "finished", "in_job"]
 
 
-def test_prepare_and_launch_hold_the_folders_own_lock(here, tmp_path):
-    """Fails if `job prepare` or `job launch` writes in a calculation folder while another process
-    holds its own lock, `job-<hash>` of its resolved path, wherever it lies (jobs.md § 5; core.md § 5)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    subject = runs.subject(calc)
-    holder = hold(subject, "alone")
+def test_a_dry_run_of_a_job_says_each_stage_it_would_run_and_leaves_none_out_that_takes_from_one(laplace, here):
+    """Fails if `bash job.sh --dry-run` of a case's job whose geometry finished says a stage after its
+    first is left out, because the stage it takes from in the job has not run yet, or exits otherwise
+    than 0, or writes anything (jobs.md § 4.4: the dry run "shows, stage by stage, what the job would
+    keep, leave out, link and run": a stage it would run counts as finished for the stages after
+    it)."""
+    jobs = jobs_of(prepped())
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    case = jobs["size-0.1m-elmer"]
+    before = {s: kit.tree(s) for s in [case, *stage_folders(case)]}
+    dry = bash_job(case, "--dry-run")
+    assert dry.returncode == 0, dry.stdout + dry.stderr
+    assert "left out" not in dry.stdout
+    assert len(re.findall(r"^femkit: \w+ \w+: would run", dry.stdout, re.M)) == 5, dry.stdout
+    assert {s: kit.tree(s) for s in before} == before
+
+
+def test_job_sh_names_its_folders_where_it_runs_so_a_copied_run_folder_prints_lines_that_work_there(
+        laplace, here, tmp_path):
+    """Fails if `job.sh`, run in a copy of its run folder, prints the line that stops it or the lines
+    it ends with naming the folders where prep wrote them, rather than where it runs (jobs.md § 1: a
+    step for this machine names a folder by its full path there; § 4.2: `job.sh` names each from its
+    own folder as it runs; framework.md § 7.1: "here or copied anywhere")."""
+    jobs = jobs_of(prepped())
+    run_folder = jobs["geometry"].parent.parent
+    copied = tmp_path / "elsewhere" / run_folder.name
+    shutil.copytree(run_folder, copied, symlinks=True)
+    geometry = (copied / "jobs" / "geometry").resolve()
+    kit.finished_run(stage_folders(geometry)[0])
+    done = bash_job(geometry)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert str(run_folder) not in done.stdout
+    assert f"femkit job cancel {geometry}" in done.stdout
+    for name in (n for n in jobs if n != "geometry"):
+        assert f"femkit job launch {geometry.parent / name}" in done.stdout, done.stdout
+
+
+def test_on_the_machine_a_run_folder_was_prepared_for_its_steps_name_its_folders_by_their_full_paths(laplace, here):
+    """Fails if, on the cluster a run folder was prepared for on a workstation — found there by its
+    machine's identity, with no record of that name — `job status` of its geometry job names the case
+    jobs it ends with by their paths from the project's folder, or for another machine, rather than
+    by their full paths there (jobs.md § 1: "a step for the machine the command runs on names a folder
+    by its full path there")."""
+    machine("cluster-a", here, identity="elsewhere")
+    jobs = jobs_of(prepped(machine="cluster-a"))
+    arrived(laplace, "cluster-a")
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    steps = run("job.status", dir=str(jobs["geometry"])).next
+    launches = {a.call.request["job"] for a in steps if a.call is not None and a.call.operation == "job.launch"}
+    assert launches == {str(j) for n, j in jobs.items() if n != "geometry"}
+    assert all(a.on is None for a in steps)
+
+
+def arrived(project: Path, name: str) -> None:
+    """The study's run folder for the machine ``name``, prepared on a workstation, as it is on that
+    machine once copied there: each folder's copy of its machine's record names this machine, and no
+    record of that name is kept here (jobs.md § 1)."""
+    for copy in (project / "runs").rglob(files().name("machine")):
+        kit.rewrite(copy, 'identity = "elsewhere"', f'identity = "{record.host_identity()}"')
+    record.path(name).unlink()
+
+
+def test_on_the_machine_a_run_folder_was_prepared_for_prep_reads_its_copy_whatever_its_record_is_named(
+        laplace, here):
+    """Fails if, on the machine a run folder was prepared for, found by its machine's identity, prep
+    with no `--machine` is refused `no-record` because no record of the run folder's name is kept
+    there, rather than reading the run folder's own copy of its record (jobs.md § 1: "whatever its
+    own record is named")."""
+    machine("cluster-a", here, identity="elsewhere")
+    prepped(machine="cluster-a")
+    arrived(laplace, "cluster-a")
+    assert prepped().machine == "cluster-a"
+
+
+# ------------------------------------------------------------------ the opener (jobs.md § 4.1)
+
+def test_shares_are_read_where_they_were_made_checked_and_their_path_written_in(laplace, here):
+    """Fails if a run copies a file another stage made instead of linking it, from that stage's newest
+    finished run, which the run's `shared.json` names; or it takes from a run that did not finish, or
+    one changed since its run recorded it — each said at the run's start, its code in `ended.json`
+    (jobs.md § 4.1: `shares-changed`; "Where a file it takes has no finished run ... exits naming the
+    stage and the file")."""
+    jobs = jobs_of(prepped())
+    geometry, mesh = stage_folders(jobs["geometry"])[0], stage_folders(jobs["size-0.1m-elmer"])[0]
+    with kit.inside_folder(mesh):
+        subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
+    first = newest(mesh)
+    assert persist.read_record(first / files().name("ended"), runs.RunEnded).value.reason.code == "shares-unfinished"
+    made = kit.finished_run(geometry)
+    with kit.inside_folder(mesh):
+        subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
+    second = newest(mesh)
+    shared = persist.read_record(second / files().record("shared"), runs.model("shared")).value
+    assert [s.run for s in shared.shares] == [os.path.relpath(made, second)]
+    out = made / shared.shares[0].file
+    out.chmod(0o644)
+    out.write_text("changed\n")
+    with kit.inside_folder(mesh):
+        subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
+    third = newest(mesh)
+    assert persist.read_record(third / files().name("ended"), runs.RunEnded).value.reason.code == "shares-changed"
+
+
+def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):
+    """Fails if a run starts whose stage folder's input changed since prep, rather than stopping
+    before its command, `prepared-changed`, naming the file (jobs.md § 4.1: "A file changed since prep
+    refuses the run, `prepared-changed`, naming the file: prep again")."""
+    jobs = jobs_of(prepped())
+    geometry = stage_folders(jobs["geometry"])[0]
+    (geometry / "geometry.py").chmod(0o644)
+    (geometry / "geometry.py").write_text("# changed\n")
+    with kit.inside_folder(geometry):
+        subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
+    reason = persist.read_record(newest(geometry) / files().name("ended"), runs.RunEnded).value.reason
+    assert reason.code == "prepared-changed" and "geometry.py" in str(runs.held_sentence(reason.sentence))
+
+
+def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
+    """Fails if `--from` naming a run of a stage the job takes from, not finished — an older one than
+    its newest, which finished — is not taken as named with a warning, its `shared.json` saying
+    `--from` named it (jobs.md § 2: "Any run of it may be named, finished or not. One not finished is a
+    warning, naming its state")."""
+    jobs = jobs_of(prepped())
+    geometry = stage_folders(jobs["geometry"])[0]
+    made = kit.finished_run(geometry)                       # run-001, its end rewritten: it failed
+    (made / files().record("finished")).unlink()
+    (made / files().name("ended")).unlink()
+    persist.write_json(made / files().name("ended"), {"schema": documents.schema(documents.ENDED), "status": 1,
+                                                       "time": "2026-01-01T00:00:00+00:00", "reason": None})
+    kit.finished_run(geometry)                              # run-002, the newest, finished
+    case = jobs["size-0.1m-elmer"]
+    launched_ = apply("job.launch", job=str(case), run=str(made), foreground=True)
+    assert [i.code for i in launched_.plan.issues] == ["from-unfinished"]
+    mesh = stage_folders(case)[0]
+    shared = persist.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
+    assert [s.named for s in shared.shares] == [True]
+
+
+# ------------------------------------------------------------------ launch (jobs.md § 5)
+
+@pytest.mark.parametrize("case, refusal", [
+    ("no-request", (UsageError, "no-request")),
+    ("in-job", (Refused, "in-job")),
+    ("not-allowed", (Refused, "not-allowed")),
+    ("waiting", (Refused, "waiting")),
+    ("not-this-machine", (Refused, "not-this-machine")),
+    ("wall", (UsageError, None)),
+    ("from-not-taken", (UsageError, "from-not-taken")),
+])
+def test_launch_refuses_what_its_table_names_and_opens_no_run(laplace, here, case, refusal):
+    """Fails if a launch opens a run where § 5's table refuses it, each in its own words: no job
+    folder there — a stage's folder among them; a job going; one every stage of which finished; one
+    whose first stage not finished waits on another job's; another machine's; a wall in a scheduler's
+    two-part spelling; `--from` naming no run of a stage the job takes from (jobs.md § 5's table)."""
+    jobs = jobs_of(prepped())
+    geometry, case_job = jobs["geometry"], jobs["size-0.1m-elmer"]
+    target, more = geometry, {}
+    if case == "no-request":
+        target = stage_folders(geometry)[0]
+    elif case == "in-job":
+        kit.job_going(geometry)
+    elif case == "not-allowed":
+        kit.finished_run(stage_folders(geometry)[0])
+    elif case == "waiting":
+        target = case_job
+    elif case == "not-this-machine":
+        kit.rewrite(geometry / files().name("machine"), f'identity = "{record.host_identity()}"',
+                    'identity = "workstation-b"')
+    elif case == "wall":
+        more = {"wall": "04:30"}
+    elif case == "from-not-taken":                       # the geometry job takes from no stage
+        more = {"run": str(kit.finished_run(stage_folders(jobs["size-0.05m-elmer"])[0]))}
+    held = {f: len(runs.runs(ctx(), f)) for f in stage_folders(geometry) + stage_folders(case_job)}
+    if refusal[1] is None:
+        with pytest.raises(refusal[0]):
+            apply("job.launch", job=str(target), **more)
+    else:
+        with refused(*refusal):
+            apply("job.launch", job=str(target), **more)
+    assert {f: len(runs.runs(ctx(), f)) for f in held} == held
+
+
+def test_a_stage_not_run_offers_what_its_job_offers_never_a_launch_its_job_refuses(laplace, here):
+    """Fails if a stage prepared and not run, in a case's job whose mesh waits on the geometry,
+    offers its own job's launch — which that job refuses, `waiting` — rather than what the job's own
+    state allows, the geometry job's launch; or, once the geometry finished, anything but its job's
+    launch (jobs.md § 5.5, row 5: "its job's: what the job's own state allows (`job.toml`), so a
+    stage never offers a launch its job refuses")."""
+    jobs = jobs_of(prepped())
+    case = jobs["size-0.1m-elmer"]
+
+    def offered(folder: Path) -> list[tuple[str, dict]]:
+        return [(a.call.operation, a.call.request) for a in run("job.status", dir=str(folder)).next if a.call]
+
+    not_run = [s for s in stage_folders(case) if state_of(s) == "not_run"]
+    assert {s.parent.name for s in not_run} >= {"convert", "solve", "read"}
+    with refused(Refused, "waiting"):
+        apply("job.launch", job=str(case))
+    assert [(op, Path(r["job"]).name) for op, r in offered(case)] == [("job.launch", "geometry")]
+    assert all(offered(s) == offered(case) for s in not_run)
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    assert [(op, Path(r["job"]).name) for op, r in offered(case)] == [("job.launch", case.name)]
+    assert all(offered(s) == offered(case) for s in not_run)
+
+
+def test_a_wall_restated_at_launch_is_its_runs_wall_alone(laplace, here):
+    """Fails if `--wall` reaches the runs otherwise than as `FEMKIT_WALL_S` in `job.sh`'s environment,
+    each run telling it in its start record, or changes the job's request (jobs.md § 5: "It reaches the
+    runs as `FEMKIT_WALL_S`, set by the launch in `job.sh`'s environment")."""
+    jobs = jobs_of(prepped())
+    geometry = jobs["geometry"]
+    written = (geometry / files().name("request")).read_bytes()
+    out = apply("job.launch", job=str(geometry), wall="01:00:00", foreground=True)
+    assert out.status == "done"
+    started = persist.read_record(newest(stage_folders(geometry)[0]) / files().name("started"), runs.RunStarted).value
+    assert started.wall == "3600"
+    assert (geometry / files().name("request")).read_bytes() == written
+    assert bash_job(geometry).returncode == 1
+    told = persist.read_record(newest(stage_folders(geometry)[0]) / files().name("started"), runs.RunStarted).value
+    assert told.wall == "300"
+
+
+def test_a_launch_waited_on_exits_by_how_its_stages_ended_and_removes_its_address(laplace, here):
+    """Fails if a launch waited on reports other than each stage as its job ended, is ok where a stage
+    did not finish, or leaves its address behind (jobs.md § 5: "It exits 1 when any did not")."""
+    jobs = jobs_of(prepped())
+    out = apply("job.launch", job=str(jobs["geometry"]), foreground=True)
+    assert out.status == "done" and out.closed and not out.finished and not out.ok()
+    assert [s.state for s in out.stages] == ["failed"]
+    assert addresses.listing() == []
+
+
+def test_a_background_launch_leaves_an_address_job_list_shows_once_it_ended(laplace, here):
+    """Fails if a launch in the background leaves no address, `job list` does not show the job with
+    its stages' states, offering its cancel while it goes, or keeps an ended job's address once shown
+    (jobs.md § 5.4)."""
+    jobs = jobs_of(prepped())
+    geometry = jobs["geometry"]
+    (stage_folders(geometry)[0] / "hold").touch()
+    out = apply("job.launch", job=str(geometry))
+    assert out.how == "background" and any(a.call.operation == "job.cancel" for a in out.next if a.call)
+    listed = run("job.list").jobs
+    assert [Path(j.folder) for j in listed] == [geometry] and listed[0].going == "running"
+    assert any(a.call is not None and a.call.operation == "job.cancel" for a in listed[0].next)
+    assert wait_until(lambda: stages.going(ctx(), geometry).going, 60)      # its start record written
+    (stage_folders(geometry)[0] / "hold").unlink()
+    assert wait_until(lambda: not stages.going(ctx(), geometry).going, 60)
+    ended = run("job.list").jobs
+    assert ended[0].going.startswith("ended") and run("job.list").jobs == []
+
+
+def test_job_cancel_stops_a_job_once_and_its_run_reads_failed_cancelled(laplace, here):
+    """Fails if, while a sweep's geometry job started by `bash job.sh` goes, held at its first stage,
+    the job reads otherwise than `running` and its other stages `in_job`; or `job cancel` of its folder
+    does not stop it — `job.sh` exiting 143 — writing `cancel.json` into the run going, which then reads
+    `failed`, *cancelled*, and the stages it never reached `not_run` (jobs.md §§ 4.2, 5.4, 5.5)."""
+    sweep(laplace)
+    jobs = jobs_of(prepped())
+    geometry = jobs["geometry"]
+    first, *rest = stage_folders(geometry)
+    (first / "hold").touch()
+    job = subprocess.Popen(["bash", files().name("job_script")], cwd=geometry, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, start_new_session=True)
     try:
-        with refused(Busy, "held", subject):
-            apply("job.prepare", dir=str(calc))
+        assert wait_until(lambda: (first / "held.pid").exists(), 60)
+        status = run("job.status", dir=str(geometry))
+        assert status.state == "running"
+        assert [s.state for s in status.stages] == ["running", "in_job", "in_job"]
+        cancelled = apply("job.cancel", job=str(geometry))
+        assert cancelled.stopped
+        assert job.wait(timeout=60) == 143
     finally:
-        holder.stdin.close()
-        holder.wait()
-    prepared(calc)
-    holder = hold(subject, "alone")
-    try:
-        with refused(Busy, "held", subject):
-            launched(calc)
-    finally:
-        holder.stdin.close()
-        holder.wait()
-    assert runs.runs(ctx(), calc) == []
+        if job.poll() is None:
+            job.kill()
+    made = newest(first)
+    assert (made / files().name("cancel")).is_file()
+    assert wait_until(lambda: seen(made).state.value == "failed")
+    assert "cancelled" in seen(made).words
+    assert [state_of(s) for s in rest] == ["not_run", "not_run"]
 
 
-# ------------------------------------------------------------------ the run script (jobs.md § 4)
-
-def test_a_run_starts_clean_enters_its_environment_by_name_and_runs_on_its_python(here, tmp_path, monkeypatch):
-    """Fails if anything of the shell a job is launched from reaches the run's command or its check —
-    a stage's program — but what the clean start passes: another active environment, outside Python,
-    injected libraries, an outside toolchain, a setting of the shell's own (jobs.md § 4, block 8;
-    envs.md § 5); if the run enters its environment other than by its name with the manager; if
-    `{python}` is any python but the entered environment's own, though the preamble put a site's
-    first; if the environment's thread variable is not the request's threads; or if the run is not
-    told its wall and its job's start (jobs.md § 4, blocks 4, 9, 10)."""
-    ahead(tmp_path / "site", monkeypatch, {"python": "#!/bin/sh\necho 'a site python' > python.txt\n"})
-    apply("config.set", key="activation.preamble", value=[f"export SITE_FIRST={tmp_path / 'site'}"])
-    machine("local", here)                                        # the preamble, as the record copies it
-    kit.polluted(monkeypatch)
-    calc = calculation(tmp_path / "calc", "env > seen.env\n", resources={**RESOURCES, "wall": "00:02:00"},
-                       check=["{python}", "check.py"],
-                       files={"check.py": "import os, sys\nopen('python.txt', 'w').write(sys.executable)\n"
-                                          "open('check.env', 'w').write(''.join(f'{k}={v}\\n' for k, v in os.environ.items()))\n"
-                              + a_check(None)})
-    prepared(calc)
-    run_ = Path(launched(calc).runs[0].run)
-    assert settled(calc) == {"run-001": "finished"}, (run_ / files().name("log")).read_text()
-    for seen in ("seen.env", "check.env"):                         # the command; the check, a stage's program
-        env = dict(line.split("=", 1) for line in (run_ / seen).read_text().splitlines() if "=" in line)
-        assert kit.kept(env, shell=False) and not kit.leaked(env), (seen, kit.leaked(env))
-        assert "SITE_SETTING" not in env and "/outside" not in env["PATH"]
-        assert env["CONDA_PREFIX"] == str(kit.made("elmer"))      # entered by its name, femkit-elmer
-        assert env["OMP_NUM_THREADS"] == "3" and env["FEMKIT_WALL_S"] == "120" and env["FEMKIT_JOB_STARTED"].isdigit()
-    assert (run_ / "python.txt").read_text() == str(kit.made("elmer") / "bin" / "python")
+def test_a_killed_run_reads_failed_its_word_written_once_and_read_the_same_from_a_copy(laplace, here, tmp_path):
+    """Fails if a run killed with no handler to answer reads anything but `failed`, the job's word is
+    not written into it once — asked of the address its start record holds, by whichever reader asks
+    first — or a copy of its folder read elsewhere reads otherwise or writes it again (jobs.md §§ 4,
+    5.1, 5.2)."""
+    jobs = jobs_of(prepped())
+    geometry = jobs["geometry"]
+    stage = stage_folders(geometry)[0]
+    (stage / "hold").touch()
+    job = subprocess.Popen(["bash", files().name("job_script")], cwd=geometry, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, start_new_session=True)
+    assert wait_until(lambda: (stage / "held.pid").exists(), 60)
+    made = newest(stage)
+    started = persist.read_record(made / files().name("started"), runs.RunStarted).value
+    os.killpg(job.pid, signal.SIGKILL)
+    job.wait()
+    assert wait_until(lambda: not started.address().identity().alive())
+    first = seen(made)
+    assert first.state.value == "failed" and "stopped before its end" in first.words
+    gone = made / files().name("gone")
+    when = gone.stat().st_mtime_ns
+    assert seen(made).state.value == "failed" and gone.stat().st_mtime_ns == when
+    copy = tmp_path / "copied" / stage.name
+    shutil.copytree(stage, copy, symlinks=True)
+    assert seen(copy / made.name).state.value == "failed"
+    assert (copy / made.name / files().name("gone")).read_bytes() == gone.read_bytes()
 
 
-def test_a_run_enters_by_the_shell_hook_its_manager_prints_never_a_file_guessed_from_where_it_lies(here, tmp_path):
-    """Fails if a run whose activation is the manager's shell function loads that function otherwise
-    than from the manager its target's record names, by the manager's own command — a hook file formed
-    from the manager's root, which on a cluster may be a module's wrapper's — so it enters no
-    environment; or goes on where that manager is not there (jobs.md § 4, block 8; envs.md
-    § 5.4)."""
-    calc = calculation(tmp_path / "calc", "true\n")
-    prepared(calc)
-    launched(calc)
-    assert settled(calc) == {"run-001": "finished"}
-    machine("local", tmp_path / "no-root-holds-a-hook", manager={"kind": "conda", "path": str(tmp_path / "gone"),
-            "version": "26.7", "root": str(here), "platform": "linux-64", "run_enters": True})
-    other = calculation(tmp_path / "other", "true\n")
-    prepared(other)
-    run_ = Path(launched(other).runs[0].run)
-    assert settled(other) == {"run-001": "failed"}
-    assert "which is not here" in record_of(run_, "ended").reason
+def test_an_outcomes_next_steps_are_what_its_operation_filled_from_its_subject(laplace, here):
+    """Fails if a launch's or a cancel's next steps are not those `job status` of the job gives — its
+    state table's — besides the launch's own following steps (api.md § 2.3: "Next steps come from the
+    subject's table"; jobs.md §§ 5, 5.4)."""
+    jobs = jobs_of(prepped())
+    geometry = jobs["geometry"]
+    out = apply("job.launch", job=str(geometry), foreground=True)
+    status = run("job.status", dir=str(geometry))
+    assert [a.command for a in status.next] == [a.command for a in out.next if a.command in
+                                                {s.command for s in status.next}]
+    assert {a.command for a in status.next} <= {a.command for a in out.next}
 
 
-def test_source_activate_after_the_clean_start_stops_saying_nothing_put_activate_on_path(here, tmp_path):
-    """Fails if a run whose activation is the manager's activate script, `source activate`, fails
-    after its clean start — `PATH` the system's — without saying that nothing put `activate` on PATH,
-    which a site's preamble does by loading the manager, so the person reads a bare shell error
-    (jobs.md § 4, block 8; envs.md § 5)."""
-    apply("config.set", key="activation.command", value=["source activate"])
-    machine("local", here)
-    calc = calculation(tmp_path / "calc", "true\n")
-    prepared(calc)
-    run_ = Path(launched(calc).runs[0].run)
-    assert settled(calc) == {"run-001": "failed"}
-    assert "nothing put it there" in record_of(run_, "ended").reason
+# ------------------------------------------------------------------ states (jobs.md §§ 5.2, 5.5, 5.6)
+
+@pytest.fixture
+def sleeper():
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], start_new_session=True)
+    yield process.identify(p.pid)
+    p.kill()
+    p.wait()
 
 
-def test_prepare_refuses_a_records_activation_its_managers_kind_has_no_form_of(here, tmp_path):
-    """Fails if `job prepare` goes on with a record whose `activation.command` its manager's kind
-    cannot enter an environment by — `mamba activate` with conda — instead of refusing about the key,
-    offering each of the kind's forms as the `config set` that writes it, then the probe that records
-    it again: the one refusal bootstrap gives too (envs.md § 3.8)."""
-    apply("config.set", key="activation.command", value=["mamba activate"])
-    machine("local", here)                                     # the record holds it as config.toml does
-    with refused(UsageError, "activation-unusable", settings.COMMAND) as caught:
-        apply("job.prepare", dir=str(calculation(tmp_path / "calc", "true\n")))
-    assert [(a.call.operation, a.call.request.get("value")) for a in caught.value.next] == [
-        ("config.set", ["source activate"]), ("config.set", ["conda activate"]), ("job.probe", None)]
+@pytest.mark.parametrize("case, expected", [
+    ("ended 0", "finished"),                             # rule 1
+    ("ended 0, check, passed", "failed"),                # rule 2: a check passed, and no outputs.json
+    ("ended 0, check, passed, outputs", "finished"),     # rule 1: outputs.json records exactly the request's
+    ("ended 0, check, passed, outputs, another file", "failed"),   # rule 2: another file recorded
+    ("ended 0, check, passed, outputs, one of two", "failed"),     # rule 2: one of two outputs recorded
+    ("ended 0, check, passed, a folder of one", "finished"),       # rule 1: a folder, by a file under it
+    ("ended 0, check, passed, a folder of none", "failed"),        # rule 2: a folder, by no file under it
+    ("ended 2", "failed"),                               # rule 2
+    ("ended 0, check", "failed"),                        # rule 2: the check stopped before its verdict
+    ("ended 0, check, not passed", "failed"),            # rule 2
+    ("gone, started", "failed"),                         # rule 3
+    ("closed, started, alive", "failed"),                # rule 4
+    ("wall passed, started, alive", "failed"),           # rule 5
+    ("started, alive", "running"),                       # rule 6
+    ("started, dead", "failed"),                         # rule 3: its word asked, written once
+    ("started, elsewhere", "running"),                   # rule 6: another host's is not asked
+    ("", "running"),                                     # rule 6: otherwise
+    ("ended 0, gone, closed", "finished"),               # rule 1 before rules 3 and 4
+])
+def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path, sleeper):
+    """Fails if a run's state is not the first of the rules that holds — each rule seen, from its
+    records alone and the job's word, asked only of a run started on this host, of the address its
+    start record holds; a check that held, `outputs.json` recording exactly the outputs its request
+    lists — a folder by the files under it, one at least — finishing the run, and nothing else; or if
+    the one reader of "finished", run from femkit's zip as the run script's last block runs it,
+    answers otherwise than that rule: `finished.json` in the run exactly where its state is
+    `finished` (jobs.md § 5.2; "A basic test holds the reader's answers to `run.toml`'s rule 1 over the
+    same fixtures"; § 4, block 14)."""
+    from femkit.jobs import script
+    made = tmp_path / "calc" / files().run_name(1)
+    made.mkdir(parents=True)
+    words = case.split(", ") if case else []
+    now = "2026-01-01T00:00:00+00:00"
+    listed = (["out.txt", "other.txt"] if "one of two" in words else ["out.txt"] if "outputs" in words else
+              ["mesh"] if any(w.startswith("a folder") for w in words) else [])
+    persist.write_toml(made / files().name("request"), {
+        "name": "x", "environment": "elmer", "command": ["ElmerSolver"], "resources": RESOURCES,
+        **({"check": ["{python}", "check.py"]} if "check" in words else {}),
+        **({"outputs": listed} if listed else {})})
+    if "started" in words:
+        held = sleeper if "alive" in words or "elsewhere" in words else process.Identity(1, 1, "gone")
+        runs.write(made / files().name("started"), runs.RunStarted(
+            time=now, host="another-host" if "elsewhere" in words else record.host_identity(), pid=held.pid,
+            start=held.start, boot=held.boot, wall="1" if "wall passed" in words else None))
+        os.utime(made / files().name("started"), (0, 0))
+    for word in words:
+        if word.startswith("ended"):
+            runs.write(made / files().name("ended"), runs.RunEnded.model_validate(
+                {"schema": documents.schema(documents.ENDED), "status": int(word.split()[1]), "time": now,
+                 "reason": None}))
+    if "passed" in words or "not passed" in words:
+        runs.write(made / files().name("checked"), runs.model("checked").model_validate(
+            {"schema": documents.schema("checked"), "passed": "not passed" not in words, "reason": None, "warnings": []}))
+    recorded = {}
+    if "outputs" in words:
+        for name in ("out.txt", *(["extra.txt"] if "another file" in words else [])):
+            (made / name).write_text("made\n")
+            recorded[name] = persist.sha256(made / name)
+    if "a folder of one" in words:
+        (made / "mesh").mkdir()
+        (made / "mesh" / "mesh.header").write_text("made\n")
+        recorded["mesh/mesh.header"] = persist.sha256(made / "mesh" / "mesh.header")
+    if recorded or "a folder of none" in words:
+        runs.write(made / files().name("outputs"), runs.model("outputs").model_validate(
+            {"schema": documents.schema("outputs"), "files": recorded}))
+    if "gone" in words:
+        runs.write(made / files().name("gone"), runs.Gone(time=now, where="h", found="its process ended"))
+    if "closed" in words:
+        (made / files().name("monitor_log")).write_text("[t] [MONITOR] job ended (stopped by SIGTERM)\n")
+        os.utime(made / files().name("monitor_log"), (0, 0))
+    assert seen(made).state.value == expected
+    if "dead" in words:
+        assert (made / files().name("gone")).is_file()
+    kit.staged(script.FINISHED, made)                       # the run's copy of femkit's zip
+    answered = subprocess.run([sys.executable, *script.finishing(files())], cwd=made, capture_output=True, text=True)
+    assert answered.returncode == 0, answered.stderr
+    assert (made / files().record(documents.FINISHED)).is_file() == (expected == "finished")
 
 
-def test_only_its_launch_starts_a_run_and_only_once(here, tmp_path):
-    """Fails if a run script started without `job launch`'s claim starts, or writes anything, or a
-    run that holds started.json starts again: a run is one start, and its launch's (jobs.md § 4,
-    blocks 2 and 3)."""
-    calc = calculation(tmp_path / "calc", "echo ran >> ran.txt\n")
-    prepared(calc)
-    went = launched(calc)
-    made = Path(went.runs[0].run)
-    assert settled(calc) == {"run-001": "finished"}
-    job = addresses.find(went.job).value.job                # its exit trap closes the monitor after ended.json
-    assert wait_until(lambda: not job.identity().alive())
-    before = {p.name: p.stat().st_mtime_ns for p in made.iterdir()}
-    again = subprocess.run(["bash", files().name("script"), str(made)], cwd=made, capture_output=True, text=True,
-                           env={**os.environ, "FEMKIT_LAUNCHED_BY": "femkit job launch"})
-    assert again.returncode == 2 and {p.name: p.stat().st_mtime_ns for p in made.iterdir()} == before
-    fresh = tmp_path / "by-hand"
-    fresh.mkdir()
-    for name in (files().name("script"), "case.sif", files().name("request")):
-        shutil.copy(made / name, fresh / name)
-    gate = subprocess.run(["bash", files().name("script"), str(fresh)], cwd=fresh, capture_output=True, text=True,
-                          env={k: v for k, v in os.environ.items() if k != "FEMKIT_LAUNCHED_BY"})
-    assert gate.returncode == 2 and "launch-door gate" in gate.stderr
-    assert sorted(p.name for p in fresh.iterdir()) == sorted([files().name("script"), "case.sif",
-                                                              files().name("request")])
+@pytest.mark.parametrize("case, expected", [
+    ("ended 0, passed, outputs", "done"),
+    ("ended 0, passed", "not_done"),
+    ("ended 0", "not_done"),
+    ("ended 1", "failed"),
+    ("ended unreadable", "failed"),
+    ("started", "running"),
+    ("", "not_run"),
+])
+def test_a_sets_word_is_set_toml_s_and_the_run_of_sets_program_says_the_same(tmp_path, case, expected):
+    """Fails if a set's state, by `set.toml`'s rows over its records, differs from the word the run of
+    sets' own program gives it, which codes those rows again for a run on its own — an `ended.json`
+    that does not read among them, which stopped before its end (jobs.md § 5.6: "A set's state is one
+    table, `set.toml`"; framework.md § 5)."""
+    from femkit.engines.stages import sets
+    folder = tmp_path / "bias-1V"
+    folder.mkdir()
+    words = case.split(", ") if case else []
+    now = "2026-01-01T00:00:00+00:00"
+    if words:
+        runs.write(folder / files().name("started"), runs.RunStarted(time=now, host="h"))
+    for word in words:
+        if word == "ended unreadable":
+            (folder / files().name("ended")).write_text("{")
+        elif word.startswith("ended"):
+            runs.write(folder / files().name("ended"), runs.RunEnded.model_validate(
+                {"schema": documents.schema(documents.ENDED), "status": int(word.split()[1]), "time": now,
+                 "reason": None}))
+    if "passed" in words:
+        runs.write(folder / files().name("checked"), runs.model("checked").model_validate(
+            {"schema": documents.schema("checked"), "passed": True, "reason": None, "warnings": []}))
+    if "outputs" in words:
+        runs.write(folder / files().name("outputs"), runs.model("outputs").model_validate(
+            {"schema": documents.schema("outputs"), "files": {}}))
+    state = runs.set_word(ctx(), folder)
+    assert state.value == expected
+    word, _ = sets.word(str(folder), started=files().name("started"), ended=files().name("ended"),
+                        checked=files().record("checked"), outputs=files().record("outputs"))
+    assert word == state.value.replace("_", " ")
 
 
-def test_help_and_a_dry_run_write_nothing_and_any_other_argument_is_refused(here, tmp_path):
-    """Fails if `-h` or `--dry-run` writes anything or exits other than 0, a dry run does not say
-    the command, each count and its source and the environment, or an argument the script does not
-    take is not refused with exit 1 (jobs.md § 4, block 1)."""
-    calc = calculation(tmp_path / "calc", "", resources={"ranks": 1, "threads": 2, "gpus": 0})
-    prepared(calc)
-    listing = sorted(p.name for p in calc.iterdir())
-    script = str(calc / files().name("script"))
-    dry = subprocess.run(["bash", script, "--dry-run"], cwd=calc, capture_output=True, text=True)
-    assert dry.returncode == 0, dry.stderr
-    assert "the command: ElmerSolver case.sif" in dry.stdout and "threads per rank: 2, from job.toml" in dry.stdout
-    (said,) = [line for line in dry.stdout.splitlines() if line.startswith("the environment:")]
-    assert {"elmer", "femkit-elmer"} <= set(said.replace("(", " ").replace(")", " ").replace(",", " ").split())
-    assert subprocess.run(["bash", script, "-h"], cwd=calc, capture_output=True).returncode == 0
-    for wrong in (["--np", "4"], ["--bogus"], [str(tmp_path)]):
-        assert subprocess.run(["bash", script, *wrong], cwd=calc, capture_output=True).returncode == 1, wrong
-    assert sorted(p.name for p in calc.iterdir()) == listing
-
-
-def test_a_dry_run_says_what_it_would_run_once_the_environment_is_entered_with_each_values_origin(here, tmp_path):
-    """Fails if `bash run.sh --dry-run` says what it would run before the environment is entered
-    and verified — `{python}` left unfilled, a preamble that cannot run passed by — or does not
-    say, for an input femkit rendered, each entry under the origin femkit wrote above it and the
-    parameters block, or, for what runs before the command — a solve's names check — the names
-    it holds to the mesh's, its input whole beside its command; or runs typed outside the folder
-    holding the script; or writes anything (jobs.md § 4, block 1: "A dry run makes no run: blocks 2
-    to 6 pass, writing nothing, and it asks for what the script would run, printed at the end of
-    block 9"; block 9: "it prints each entry with the origin femkit wrote directly above it, and the
-    parameters block, read by their markers"; "A solve's names check is such a program. Its
-    `names.json`, the names it holds to the mesh's, is printed whole"; ADR 0027 decision 11)."""
-    from femkit.engines import form
-    from femkit.engines.stages import documents
-    first, last = form.PARAMETERS
-    rendered = (f"Header\n  ! {form.ORIGIN} study check: numerics.tolerance\n  Tolerance = 1e-8\n  Other = 2\nEnd\n"
-                f"! {first}\n!   Solver 1: Tolerance — default none, asked 1e-8\n! {last}\n")
-    names = persist.json_text(documents.make("names", names=["left", "right"]))
-    calc = calculation(tmp_path / "calc", "", check=["{python}", "check.py"],
-                       before=["{python}", "check_names.py", "names.json"], programs=["stages/check_names.py"],
-                       files={"check.py": a_check(None), "case.in": rendered, "names.json": names})
-    prepared(calc)
-    listing = sorted(p.name for p in calc.iterdir())
-    script = str(calc / files().name("script"))
-    dry = subprocess.run(["bash", script, "--dry-run"], cwd=calc, capture_output=True, text=True)
-    assert dry.returncode == 0, dry.stderr
-    python = str(kit.made("elmer") / "bin" / "python")
-    assert f"the check: {python} check.py" in dry.stdout and "{python}" not in dry.stdout
-    assert f"its python {python}" in dry.stdout
-    before = dry.stdout.split(f"before the command: {python} check_names.py names.json\n", 1)[1]
-    assert before.startswith(f"it reads names.json:\n{names}")             # the names it holds to the mesh's
-    said = dry.stdout.split("the input case.in, each value under its origin, and its parameters:\n", 1)[1]
-    assert said.splitlines()[:5] == [f"  ! {form.ORIGIN} study check: numerics.tolerance", "  Tolerance = 1e-8",
-                                     f"! {first}", "!   Solver 1: Tolerance — default none, asked 1e-8", f"! {last}"]
-    assert subprocess.run(["bash", script, "--dry-run"], cwd=tmp_path, capture_output=True).returncode == 1
-    assert sorted(p.name for p in calc.iterdir()) == listing
-    apply("config.set", key="activation.preamble", value=[f"source {tmp_path}/site/env.sh"])
-    machine("local", here)
-    other = calculation(tmp_path / "other", "")
-    prepared(other)
-    listing = sorted(p.name for p in other.iterdir())
-    stopped = subprocess.run(["bash", str(other / files().name("script")), "--dry-run"], cwd=other,
-                             capture_output=True, text=True)
-    assert stopped.returncode == 1 and f"{tmp_path}/site/env.sh" in stopped.stdout + stopped.stderr
-    assert "the command:" not in stopped.stdout and sorted(p.name for p in other.iterdir()) == listing
-
-
-def a_check(reason: str | None, outputs: list[str] = ()) -> str:
-    """A check program that writes its two records as the stage programs' documents shape them
-    (jobs.md § 2: the check writes them) — its reason a sentence's data (core.md § 12) — and exits 0
-    when it held."""
-    from femkit.core.sentence import Sentence
-    from femkit.engines.stages import documents
-    said = None if reason is None else Sentence.plain(reason).data()
-    return (f"import json, hashlib, os\nreason = {said!r}\n"
-            f"if reason is None:\n"
-            f"    files = {{f: hashlib.sha256(open(f, 'rb').read()).hexdigest() for f in {list(outputs)!r}}}\n"
-            f"    json.dump({{'schema': {documents.schema(documents.OUTPUTS)}, 'files': files}}, "
-            f"open('outputs.json', 'w'))\n"
-            f"    [os.chmod(f, 0o444) for f in files]\n"
-            f"json.dump({{'schema': {documents.schema(documents.CHECKED)}, 'passed': reason is None, "
-            f"'reason': reason, 'warnings': []}}, open('checked.json', 'w'))\nraise SystemExit(0 if reason is None else 4)\n")
-
-
-def test_a_check_that_does_not_hold_makes_a_clean_exit_failed(here, tmp_path):
-    """Fails if a run whose command exited 0 reads `finished` although its check did not hold, the
-    verdict the check wrote is not read beside ended.json, outputs are recorded, or the script
-    exits 0 (jobs.md § 2; § 4, blocks 13 and 14)."""
-    calc = calculation(tmp_path / "calc", "echo made > out.txt\n", outputs=["out.txt"],
-                       check=["{python}", "check.py"], files={"check.py": a_check("the group is empty")})
-    prepared(calc)
-    out = launched(calc, foreground=True)
-    made = Path(out.runs[0].run)
-    assert not out.ok() and out.runs[0].state == "failed"
-    assert record_of(made, "ended").status == 0
-    verdict = record_of(made, "checked")
-    assert (verdict.passed, str(Sentence.of(verdict.reason.model_dump()))) == (False, "the group is empty")
-    assert not (made / files().name("outputs")).exists()
-    again = tmp_path / "again"                       # the script's own exit, as whoever started it reads it
-    shutil.copytree(made, again, ignore=lambda d, names: [n for n in names if n not in folders.prepared(ctx(), calc).value.files
-                                                         and n not in ("case.sif", "check.py", files().name("request"))])
-    started_ = subprocess.run(["bash", files().name("script"), str(again)], cwd=again, capture_output=True,
-                              env={**os.environ, "FEMKIT_LAUNCHED_BY": "femkit job launch"})
-    assert started_.returncode == 1 and record_of(again, "ended").status == 0
-
-
-def test_a_run_writes_no_python_cache_of_the_modules_its_programs_import(here, tmp_path):
-    """Fails if a run whose program imports a module beside it — as every program of femkit's in a
-    run imports `documents`, `process` and `clock` — leaves Python's `__pycache__/` of it in the run:
-    a run holds what it made, and its programs start from the clean start, which keeps Python from
-    writing one (framework.md § 5, "a call into an environment"; envs.md § 5.1)."""
-    calc = calculation(tmp_path / "calc", "echo made > out.txt\n", outputs=["out.txt"], check=["{python}", "check.py"],
-                       files={"check.py": "import beside\n" + a_check(None, ["out.txt"]), "beside.py": "HELD = 1\n"})
-    prepared(calc)
-    out = launched(calc, foreground=True)
-    made = Path(out.runs[0].run)
-    assert out.ok() and (made / "beside.py").exists()
-    assert sorted(str(p.relative_to(made)) for p in made.rglob("__pycache__")) == []
-
-
-def test_a_preamble_that_sources_a_missing_file_stops_the_run_before_its_end(here, tmp_path):
-    """Fails if a preamble written for another machine runs halfway: every absolute file a bare
-    `source` line of it names is checked readable first, and a missing one stops the run, failed,
-    before its command, ended.json naming that file (jobs.md § 4, block 8: "A missing one stops the
-    run, naming it"; block 6)."""
-    apply("config.set", key="activation.preamble", value=[f"source {tmp_path}/site/env.sh"])
-    machine("local", here)
-    calc = calculation(tmp_path / "calc", "echo ran > ran.txt\n")
-    prepared(calc)
-    made = Path(launched(calc, foreground=True).runs[0].run)
-    assert seen(made).state.value == "failed"
-    assert f"{tmp_path}/site/env.sh" in record_of(made, "ended").reason
-    assert not (made / "ran.txt").exists()
-
-
-def test_a_run_set_up_and_never_launched_says_its_states_own_sentence(definitions, here, tmp_path):
-    """Fails if what a person reads beside a pending run is written in code rather than its state's
-    sentence in `run.toml` — so a table that words it otherwise changes nothing (jobs.md § 5.2;
-    core.md § 7)."""
-    kit.rewrite(definitions / "states" / "run.toml", 'pending = "set up, never launched"',
-                'pending = "made, and no job started it"')
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    prepared(calc)
-    made = calc / files().run_name(1)
-    made.mkdir()                                       # a launch cut short: its run opened, nothing written in it
-    found = runs.observe(ctx(), made)
-    assert found.state.value == "pending" and found.words == "made, and no job started it"
-
-
-def test_a_gpu_asked_for_and_none_visible_stops_the_run_after_its_traps(here, tmp_path, monkeypatch):
-    """Fails if a run asking for a GPU goes on when none is visible — no scheduler grant, no
-    CUDA_VISIBLE_DEVICES, a driver that lists none — or stops before its log and its traps, so that
-    nothing records why (jobs.md § 4, block 7; framework.md § 4)."""
-    ahead(tmp_path / "workstation", monkeypatch, {GPU_QUERY[0]: NO_GPU})
-    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
-    calc = calculation(tmp_path / "calc", "echo ran > ran.txt\n", resources={"ranks": 1, "threads": 1, "gpus": 1})
-    prepared(calc)
-    made = Path(launched(calc, foreground=True).runs[0].run)
-    assert "none is visible" in record_of(made, "ended").reason
-    assert (made / files().name("log")).is_file() and not (made / "ran.txt").exists()
-
-
-def test_the_monitor_leaves_its_tags_and_its_closing_record_states_the_runs_records(here, tmp_path):
-    """Fails if the monitor beside a run does not leave its machine line, its start, its closing
-    record and after it the run's records as they stand — never a state of its own — and what
-    its percentages are fractions of (jobs.md § 4.3)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    prepared(calc)
-    made = Path(launched(calc, foreground=True).runs[0].run)
-    held = (made / files().name("monitor_log")).read_text()
-    tags = re.findall(r"\] \[([A-Z-]+)\] (\S+)?", held)
-    assert [t for t, _ in tags] == ["MACHINE", "MONITOR", "MONITOR", "STATUS", "UTIL-SUMMARY", "UTIL-BASIS"], held
-    closing = held.splitlines()[3]
-    assert "ended.json: exit 0" in closing and "finished" not in closing
-    assert "stopped by SIGTERM" in held.splitlines()[2]
-    assert (made / files().name("util")).read_text().startswith("epoch,iso,cpu_pct,mem_gb")
-
+# ------------------------------------------------------------------ the monitor (jobs.md § 4.3)
 
 def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_process_is_gone(tmp_path):
     """Fails if the monitor, run as a run script runs it, writes no `[STATUS]` when the run's log
@@ -831,10 +955,8 @@ def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_proces
     (jobs.md § 4.3)."""
     watched = subprocess.Popen(["sleep", "1.5"])
     (tmp_path / "run.log").write_text("")
-    from femkit.jobs import prepare
-    for name, source in prepare.sources(ctx(), ()).items():      # the monitor, and the modules beside it in a run
-        shutil.copy(source, tmp_path / name)
-    child = subprocess.Popen([sys.executable, "monitor.py", "--watch-pid", str(watched.pid), "--cores", "1",
+    monitor = kit.staged(kit.monitor(), tmp_path)                # from femkit's zip, as a run starts it
+    child = subprocess.Popen([sys.executable, *monitor, "--watch-pid", str(watched.pid), "--cores", "1",
                               "--interval", "0.2", "--log", "run.log", "--writes", "monitor.log", "--util", "util.csv",
                               "--ended", "ended.json", "--checked", "checked.json"], cwd=tmp_path,
                              stderr=subprocess.PIPE, text=True)
@@ -852,17 +974,15 @@ def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_proces
 def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(tmp_path):
     """Fails if a stop that reaches the monitor while it writes its start — as its log is opened,
     which is when the run script's exit trap sends it — leaves a log without `[MACHINE]` and
-    `[MONITOR] start` before its closing lines (jobs.md § 4.3: a stop before them "is held back until
-    it does"). The log is a named pipe here, so the monitor waits as it opens it until the test reads
-    it; the stop is sent from outside, as the trap sends it, once the kernel shows the monitor holding
-    its stops back: nothing depends on timing, and nothing of the monitor is replaced."""
-    from femkit.jobs import prepare
-    for name, source in prepare.sources(ctx(), ()).items():      # the monitor, and the modules beside it in a run
-        shutil.copy(source, tmp_path / name)
+    `[MONITOR] start` before its closing lines (jobs.md § 4.3: a stop before them "is held back until it
+    does"). The log is a named pipe here, so the monitor waits as it opens it until the test reads it;
+    the stop is sent from outside, as the trap sends it, once the kernel shows the monitor holding its
+    stops back: nothing depends on timing, and nothing of the monitor is replaced."""
+    program = kit.staged(kit.monitor(), tmp_path)                # from femkit's zip, as a run starts it
     (tmp_path / "run.log").write_text("")
     os.mkfifo(tmp_path / "monitor.log")
     watched = subprocess.Popen(["sleep", "30"])
-    monitor = subprocess.Popen([sys.executable, "monitor.py", "--watch-pid", str(watched.pid), "--cores", "1",
+    monitor = subprocess.Popen([sys.executable, *program, "--watch-pid", str(watched.pid), "--cores", "1",
                                 "--interval", "5", "--log", "run.log", "--writes", "monitor.log", "--util", "util.csv",
                                 "--ended", "ended.json", "--checked", "checked.json"], cwd=tmp_path,
                                stderr=subprocess.PIPE, text=True)
@@ -890,721 +1010,3 @@ def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(t
     tags = re.findall(r"\] \[([A-Z-]+)\] (\S+)", held)
     assert tags[:3] == [("MACHINE", tags[0][1]), ("MONITOR", "start"), ("MONITOR", "job")], held
     assert "job ended (stopped by SIGTERM)" in held
-
-
-# ------------------------------------------------------------------ launch (jobs.md § 5)
-
-def test_shares_are_read_where_they_were_made_checked_and_their_path_written_in(here, tmp_path):
-    """Fails if a run copies a file another calculation folder made instead of reading it where it
-    was made, from that folder's newest finished run, which the run's `shared.json` names; or a
-    launch takes it from a run that did not finish, or one changed since its run recorded it
-    (jobs.md § 2: "`shared.json` (§ 5.1): the stage's folder, the run …"; § 5: `shares-changed`)."""
-    maker = calculation(tmp_path / "geometry", "exit 1\n", outputs=["out.txt"], check=["{python}", "check.py"],
-                        files={"check.py": a_check(None, ["out.txt"])})
-    user = calculation(tmp_path / "mesh", 'cat "$2" > copy.txt\n',
-                       command=["ElmerSolver", "case.sif", "{share:out.txt}"],
-                       shares=[{"folder": "../geometry", "file": "out.txt"}])
-    prepared(maker)
-    prepared(user)
-    with refused(Refused, "shares-unfinished", str(maker)):
-        launched(user)                                    # no run at all
-    launched(maker, foreground=True)
-    with refused(Refused, "shares-unfinished", str(maker)):
-        launched(user)                                    # its newest run failed
-    (maker / "case.sif").write_text("echo made > out.txt\n")
-    made = Path(launched(maker, foreground=True).runs[0].run)
-    run_ = Path(launched(user, foreground=True).runs[0].run)
-    assert (run_ / "copy.txt").read_text() == "made\n" and not (run_ / "out.txt").exists()
-    shared = persist.read_record(run_ / files().record("shared"), runs.model("shared")).value
-    assert [s.run for s in shared.shares] == [os.path.relpath(made, run_)]        # geometry's run-002
-    (made / "out.txt").chmod(0o644)
-    (made / "out.txt").write_text("changed\n")
-    with refused(Refused, "shares-changed", str(made / "out.txt")):
-        launched(user)
-
-
-@pytest.mark.parametrize("case, refusal", [
-    ("unprepared", (Refused, "not-prepared")),
-    ("another machine", (Refused, "not-this-machine", "workstation-b")),
-    ("input gone", (UsageError, "no-such-input")),
-    ("in-sequence alone", (UsageError, "in-sequence-alone", "--in-sequence")),
-])
-def test_launch_refuses_what_its_table_names_and_opens_no_run(here, tmp_path, case, refusal):
-    """Fails if a launch opens a run for a folder not prepared, prepared for another machine, whose
-    input is gone, or started with a sequence's flags by anything but a waited-on launch
-    (jobs.md § 5's table)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    more = {}
-    if case != "unprepared":
-        if case == "another machine":
-            machine("workstation-b", here, identity="workstation-b")
-        prepared(calc, **({"target": "workstation-b"} if case == "another machine" else {}))
-    if case == "input gone":
-        (calc / "case.sif").unlink()
-    if case == "in-sequence alone":
-        more = {"in_sequence": str(tmp_path), "in_job": "h-1"}
-    with refused(*refusal):
-        launched(calc, **more)
-    assert runs.runs(ctx(), calc) == []
-
-
-def test_a_launch_fills_again_a_run_never_launched_and_never_empties_one_that_started(here, tmp_path):
-    """Fails if a launch opens a new run beside one a cut-short launch opened and never launched
-    rather than emptying it whole and filling it again — or empties a run whose start began but
-    whose launch record was never written, which reads `running` (jobs.md §§ 5, 5.2)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    prepared(calc)
-    pending = calc / files().run_name(1)
-    pending.mkdir()
-    (pending / "stray.XV").write_text("left from an earlier fill\n")
-    assert seen(pending).state.value == "pending"
-    launched(calc, foreground=True)
-    assert [r.name for r in runs.runs(ctx(), calc)] == ["run-001"] and not (pending / "stray.XV").exists()
-    cut = calc / files().run_name(2)
-    cut.mkdir()
-    runs.write(cut / files().name("started"), runs.RunStarted(time="2026-01-01T00:00:00+00:00", host="h"))
-    with refused(Refused, "not-allowed", str(cut)):
-        launched(calc)
-    assert (cut / files().name("started")).exists()
-
-
-def test_a_launch_waited_on_exits_by_how_its_runs_ended_and_removes_its_address(here, tmp_path):
-    """Fails if a launch waited on reports success for a run that failed, or leaves its address once
-    it has said how its runs ended (jobs.md §§ 5, 5.4)."""
-    calc = calculation(tmp_path / "calc", "exit 3\n")
-    prepared(calc)
-    out = launched(calc, foreground=True)
-    assert not out.ok() and out.runs[0].state == "failed" and "exit 3" in out.runs[0].words
-    assert addresses.listing() == []
-
-
-def test_a_background_launch_leaves_an_address_job_list_shows_once_it_ended(here, tmp_path):
-    """Fails if a launch in the background leaves no address naming its job and run, `job list`
-    does not show it with its run's state, or shows an ended job twice (jobs.md § 5.4)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    prepared(calc)
-    out = launched(calc)
-    assert out.ok() and out.how == "background"
-    assert [a.value.id for _, a in addresses.listing()] == [out.job]
-    job = addresses.find(out.job).value.job
-    assert settled(calc) == {"run-001": "finished"}
-    assert wait_until(lambda: not job.identity().alive())
-    first = run("job.list").jobs
-    assert [(j.id, [r.state for r in j.runs]) for j in first] == [(out.job, ["finished"])]
-    assert run("job.list").jobs == []
-
-
-def test_job_cancel_stops_a_job_once_and_its_run_reads_failed_cancelled(here, tmp_path):
-    """Fails if `job cancel` stops anything but the job named, writes ended.json for it, leaves no
-    cancel.json, or the run reads otherwise than `failed`, *cancelled*; or if it cancels a job
-    waited on at its terminal, which is stopped there, or one there is no address of (jobs.md § 5.4,
-    its table: `waited-on`; § 5.2; § 4, block 6)."""
-    calc = calculation(tmp_path / "calc", "echo never\n")
-    prepared(calc)
-    (calc / "hold").touch()
-    out = launched(calc)
-    made = Path(out.runs[0].run)
-    started(made)
-    assert seen(made).state.value == "running"
-    cancelled = apply("job.cancel", id=out.job)
-    assert cancelled.stopped
-    assert wait_until(lambda: seen(made).state.value == "failed")
-    assert record_of(made, "ended") is None and (made / files().name("cancel")).is_file()
-    assert "cancelled" in seen(made).words
-    assert "stopped by SIGTERM" in (made / files().name("log")).read_text()
-    with refused(UsageError, "no-such-job", "nowhere-1"):
-        apply("job.cancel", id="nowhere-1")
-    own = process.identify(os.getpid())                     # a launch waiting on its job at a terminal
-    a = addresses.JobAddress(id=f"{dirs.host()}-{own.pid}", how="waited on", host=dirs.host(),
-                          job=runs.RunJob.of(dirs.host(), own), folder=str(calc), time="2026-01-01T00:00:00+00:00")
-    addresses.write(a)
-    with refused(Refused, "waited-on", a.id):
-        apply("job.cancel", id=a.id)
-
-
-def test_a_killed_run_reads_failed_its_word_written_once_and_read_the_same_from_a_copy(here, tmp_path):
-    """Fails if a run killed with no handler to answer reads anything but `failed`, the job's word
-    is not written into it once — by whichever reader asks first — or a copy of its folder read
-    elsewhere reads otherwise or writes it again (jobs.md §§ 5.1, 5.2)."""
-    calc = calculation(tmp_path / "calc", "echo never\n")
-    prepared(calc)
-    (calc / "hold").touch()
-    out = launched(calc)
-    made = Path(out.runs[0].run)
-    job = started(made).job
-    os.killpg(job.pid, signal.SIGKILL)
-    assert wait_until(lambda: not job.identity().alive())
-    first = seen(made)
-    assert first.state.value == "failed" and "stopped before its end" in first.words
-    gone = made / files().name("gone")
-    when = gone.stat().st_mtime_ns
-    assert run("job.status", dir=str(calc)).runs[0].state == "failed" and gone.stat().st_mtime_ns == when
-    copy = tmp_path / "copied" / "calc"
-    shutil.copytree(calc, copy)
-    assert seen(copy / made.name).state.value == "failed"
-    assert (copy / made.name / files().name("gone")).read_bytes() == gone.read_bytes()
-
-
-def test_a_folder_a_job_still_going_holds_is_prepared_or_launched_by_nothing_else(here, tmp_path):
-    """Fails if a member a batch's job still going has not reached yet is prepared or launched by
-    anything but that job: it reads `held`, and both refuse it naming the job (jobs.md §§ 1.2, 3,
-    5, 5.5)."""
-    a = calculation(tmp_path / "runs" / "a", "echo a\n")
-    b = calculation(tmp_path / "runs" / "b", "echo b\n")
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"])
-    prepared(batch)
-    (a / "hold").touch()
-    out = launched(batch)
-    started(a / files().run_name(1))
-    assert run("job.status", dir=str(b)).state == "held"
-    with refused(Refused, "held", str(b)) as caught:
-        apply("job.prepare", dir=str(b))
-    assert f"femkit job cancel {out.job}" in [s.command for s in caught.value.next]
-    with refused(Refused, "held", str(b)):
-        launched(b)
-
-
-def test_a_maker_states_a_requests_resources_again_alone_and_never_while_a_job_holds_it(definitions, here, tmp_path):
-    """Fails if `folders.restate` changes anything of a request but its resources, or leaves the
-    folder reading otherwise than `stale`, to be prepared again; or states them again in a folder a
-    job still going holds, or one whose run goes, rather than refusing in that state's own words, as
-    a prepare there is — `held`, about the folder; `not-allowed`, about the run that goes — with what
-    its state allows (jobs.md § 1.1: "its resources alone, while no job holds the folder and no run
-    of it goes"; §§ 3, 5.5; core.md § 7: "No code writes a state's refusal by hand"). What the held
-    folder says of its job is the catalogue's `[holds]` (jobs.md § 1.1)."""
-    kit.rewrite(definitions / "jobs" / "files.toml", 'run = "runs in job {job}"', 'run = "waits for job {job}"')
-    c = calculation(tmp_path / "runs" / "c", "echo c\n")
-    prepared(c)
-    before = runs.request_of(ctx(), c)
-    wider = Resources(ranks=1, threads=2, gpus=0, wall="00:20:00")
-    folders.restate(ctx(), c, wider)
-    after = runs.request_of(ctx(), c)
-    assert after.resources == wider and after.model_copy(update={"resources": before.resources}) == before
-    assert run("job.status", dir=str(c)).state == "stale"
-    prepared(c)
-    assert run("job.status", dir=str(c)).state == "prepared"
-    a = calculation(tmp_path / "runs" / "a", "echo a\n")
-    b = calculation(tmp_path / "runs" / "b", "echo b\n")
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"])
-    prepared(batch)
-    (a / "hold").touch()
-    out = launched(batch)
-    started(a / files().run_name(1))
-    for folder, state, code, about, offered in (
-            (b, "held", "held", b, f"femkit job cancel {out.job}"),
-            (a, "running", "not-allowed", a / files().run_name(1), "femkit job status")):
-        written = (folder / files().name("request")).read_bytes()
-        assert run("job.status", dir=str(folder)).state == state
-        with refused(Refused, code, str(about)) as caught:
-            folders.restate(ctx(), folder, wider)
-        assert any(s.command.startswith(offered) for s in caught.value.next), caught.value.next
-        said = caught.value.sentence.values
-        assert folder is not b or (said["dir"] == (Piece(str(b), True),) and Piece(out.job, True) in said["holding"])
-        assert (folder / files().name("request")).read_bytes() == written
-
-
-def test_launch_refuses_a_folder_prepared_for_a_machine_with_a_scheduler(here, tmp_path):
-    """Fails if a folder prepared for a machine with a scheduler is started here, or waited on: a
-    launch there submits, which is not built (jobs.md § 5's table: `not-built`,
-    `foreground-scheduler`)."""
-    config = settings.load(ctx(), fresh=True).config
-    record.write(record.path("cluster-a"), a_record(settings=record.settings_now(config).model_dump(exclude_none=True)))
-    queued = calculation(tmp_path / "queued", "", resources={"ranks": 1, "threads": 1, "gpus": 0, "wall": "01:00:00",
-                                                              "memory": "1G", "partition": "p1", "qos": "q1"})
-    prepared(queued, target="cluster-a")
-    with refused(Refused, "not-built", "cluster-a"):
-        launched(queued)
-    with refused(UsageError, "foreground-scheduler", "--foreground"):
-        launched(queued, foreground=True)
-
-
-def test_launch_refuses_a_member_prepared_apart_and_a_run_whose_launch_record_does_not_read(here, tmp_path):
-    """Fails if a batch launches a member prepared apart from it, or a launch goes on past a run whose
-    launch record does not read (jobs.md § 5's table, today's launch folders)."""
-    a = calculation(tmp_path / "runs" / "a", "echo a\n")
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a"])
-    prepared(batch)
-    prepared(a)
-    with refused(Refused, "prepared-apart", str(a)):
-        launched(batch)
-    (a / files().run_name(1)).mkdir()
-    (a / files().run_name(1) / files().name("launched")).write_text("{")
-    with refused(Refused, "unreadable", str(a / files().run_name(1) / files().name("launched"))):
-        launched(a)
-
-
-QUEUED = {"ranks": 1, "threads": 1, "gpus": 0, "wall": "01:00:00", "memory": "1G", "partition": "p1", "qos": "q1"}
-
-
-def test_on_a_cluster_its_own_record_by_another_name_is_this_machines_for_its_probe_and_its_launch(here, tmp_path,
-                                                                                                  sleeper):
-    """Fails if, on a cluster whose own records — `local`, and `cluster-a`, written there to carry
-    elsewhere — name it by its scheduler's cluster name, never this host's: the probe a prepare for
-    `cluster-a` names carries the machine `cluster-a` as another's (`Action.on`), told by the
-    record's name; or a part of a sequence prepared for `cluster-a`, launched inside that sequence's
-    job there, is refused `not-this-machine`, its copy's identity set against this host's name
-    (jobs.md § 9.3: "On the cluster, its own record `cluster-a` is this machine's, as `local` is: the
-    machine a record describes is told by its identity, never its name, in one function"; § 5's
-    table)."""
-    config = settings.load(ctx(), fresh=True).config
-    cluster = a_record(manager={"kind": "conda", "path": os.environ["FEMKIT_ENV_MANAGER"], "version": "26.7",
-                                "root": str(here), "platform": "linux-64", "run_enters": True},
-                       environments={"elmer": kit.listed_as("ready", install_fingerprint="abc")},
-                       settings=record.settings_now(config).model_dump(exclude_none=True))
-    assert cluster.identity != record.host_identity()
-    for name in ("local", "cluster-a"):
-        record.write(record.path(name), cluster)
-    part = calculation(tmp_path / "part", "echo ran\n", resources=QUEUED)
-    sequence = launch_folder(tmp_path / "launch" / "seq-001", "sequence", ["../../part"], resources=QUEUED)
-    out = prepared(sequence, target="cluster-a")
-    probes = [a for i in out.issues for a in i.next if a.call is not None and a.call.operation == "job.probe"]
-    assert probes and all(a.on is None for a in probes)
-    runs.write(sequence / files().name("launch_record"), folders.LaunchRecord(   # as its launch writes it, before
-        time="2026-01-01T00:00:00+00:00", identity=record.host_identity(), job=sleeper,     # the job goes
-        listed=[folders.Listed(folder="../../part")]))
-    inside = launched(part, foreground=True, in_sequence=str(sequence), in_job=sleeper.id)
-    assert inside.ok() and [r.state for r in inside.runs] == ["finished"]
-
-
-def _write(path: Path, model) -> None:
-    runs.write(path, model)
-
-
-@pytest.fixture
-def sleeper():
-    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], start_new_session=True)
-    yield runs.RunJob.of(record.host_identity(), process.identify(p.pid))
-    p.kill()
-    p.wait()
-
-
-@pytest.mark.parametrize("case, expected", [
-    ("unreadable launched", "unreadable"),               # rule 1
-    ("ended 0", "finished"),                             # rule 2
-    ("ended 0, check, passed", "finished"),              # rule 2
-    ("ended 0, check, passed, outputs", "finished"),     # rule 2: outputs.json records exactly the request's
-    ("ended 2", "failed"),                               # rule 3
-    ("ended 0, check", "failed"),                        # rule 3: the check stopped before its verdict
-    ("ended 0, check, not passed", "failed"),            # rule 3
-    ("gone, started", "failed"),                         # rule 4
-    ("closed, started, alive", "failed"),                # rule 5
-    ("wall passed, started, alive", "failed"),           # rule 6
-    ("started, alive", "running"),                       # rule 7
-    ("started, elsewhere", "running"),                   # rule 7: another machine's is not asked
-    ("alive", "queued"),                                 # rule 8
-    ("", "pending"),                                     # rule 9
-    ("ended 0, gone, closed", "finished"),               # rule 2 before rules 4 and 5
-])
-def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path, sleeper):
-    """Fails if a run's state is not the first of the rules that holds — each rule seen, from its
-    records alone and the job's word, asked only of a job launched from this machine; a check that
-    held, `outputs.json` recording the outputs its request lists, finishing the run (jobs.md § 5.2:
-    "the first rule that matches"; rule 1: "`checked.json` passed with `outputs.json` recording
-    exactly the outputs the run's own request lists")."""
-    made = tmp_path / "calc" / files().run_name(1)
-    made.mkdir(parents=True)
-    words = case.split(", ") if case else []
-    now = "2026-01-01T00:00:00+00:00"
-    persist.write_toml(made / files().name("request"), {
-        "name": "x", "environment": "elmer", "command": ["ElmerSolver"], "resources": RESOURCES,
-        **({"check": ["{python}", "check.py"]} if "check" in words else {}),
-        **({"outputs": ["out.txt"]} if "outputs" in words else {})})
-    job = sleeper if "alive" in words or "elsewhere" in words else runs.RunJob.of(record.host_identity(),
-                                                                              process.Identity(1, 1, "gone"))
-    if "unreadable launched" in words:
-        (made / files().name("launched")).write_text("{")
-    elif words:
-        _write(made / files().name("launched"), runs.Launched(
-            time=now, identity="another-machine" if "elsewhere" in words else record.host_identity(), job=job,
-            wall="00:00:01" if "wall passed" in words else None))
-    if "started" in words:
-        _write(made / files().name("started"), runs.RunStarted(time=now, host="h"))
-        os.utime(made / files().name("started"), (0, 0))
-    for word in words:
-        if word.startswith("ended"):
-            _write(made / files().name("ended"), runs.RunEnded(status=int(word.split()[1]), time=now))
-    if "passed" in words or "not passed" in words:
-        from femkit.engines.stages import documents
-        _write(made / files().name("checked"), runs.model("checked").model_validate(
-            {"schema": documents.schema("checked"), "passed": "not passed" not in words, "reason": None, "warnings": []}))
-    if "outputs" in words:
-        from femkit.engines.stages import documents
-        (made / "out.txt").write_text("made\n")
-        _write(made / files().name("outputs"), runs.model("outputs").model_validate(
-            {"schema": documents.schema("outputs"), "files": {"out.txt": persist.sha256(made / "out.txt")}}))
-    if "gone" in words:
-        _write(made / files().name("gone"), runs.Gone(time=now, where="h", found="its process ended"))
-    if "closed" in words:
-        (made / files().name("monitor_log")).write_text("[t] [MONITOR] job ended (stopped by SIGTERM)\n")
-        os.utime(made / files().name("monitor_log"), (0, 0))
-    assert seen(made).state.value == expected
-
-
-# ------------------------------------------------------------------ a folder's state (jobs.md § 5.5)
-
-def test_a_folders_state_follows_its_preparation_and_its_newest_run(here, tmp_path):
-    """Fails if a calculation folder reads otherwise than its table says: unprepared, prepared,
-    stale once its request changed, its newest run's state once it ran — and a launch folder every
-    member of which finished, `done`, *up to date*, refusing another launch with what its state
-    allows (jobs.md § 5.5: past its own states, "a stage's state is its newest run's"; § 5:
-    "next: what its state allows"; the launch folder's `done`, today's, with plan item 14b's)."""
-    calc = calculation(tmp_path / "calc", "echo ran\n")
-    state = lambda folder: run("job.status", dir=str(folder)).state
-    assert state(calc) == "unprepared"
-    prepared(calc)
-    assert state(calc) == "prepared"
-    (calc / files().name("request")).write_text((calc / files().name("request")).read_text().replace("3", "2"))
-    assert state(calc) == "stale"
-    with refused(Refused, "prepared-stale", str(calc / files().name("request"))):
-        launched(calc)
-    prepared(calc)
-    launched(calc, foreground=True)
-    assert state(calc) == "finished"
-    again = folders.MakerAction(action=run("job.status", dir=str(calc)).next[0]).action
-    batch = launch_folder(tmp_path / "launch" / "batch-001", "members", ["../../calc"], maker=again)
-    prepared(batch)
-    launched(batch, foreground=True)
-    c = ctx()
-    assert folders.machine(c).word(folders.observe(c, batch)[1]) == "up to date" and state(batch) == "done"
-    with refused(Refused, "not-allowed", str(batch)) as caught:
-        launched(batch)
-    assert [(a.call.operation, a.call.request) for a in caught.value.next] == [("job.status", {"dir": str(batch)})]
-    assert [(a.call.operation, a.call.request["dir"]) for a in run("job.status", dir=str(batch)).next] == [
-        ("job.status", str(batch))]
-
-
-def test_a_member_goes_whole_with_its_launch_folder_the_first_time_and_alone_only_again(here, tmp_path):
-    """Fails if a member prepared with a launch folder not launched yet — a batch's member, a
-    sequence's part, a member of a batch inside a sequence — does not read `in_launch`, *needs
-    update*, its next steps `job launch` of the launch folder that holds it by its full path — the
-    sequence, for a batch inside one — then `job prepare` of it, which takes it out of that job; or
-    `job launch` of it alone is not refused `not-allowed` with those next steps; or the launch
-    folder is not prepared again and launched whole; or the member, once its run ended, is not
-    launched alone again (jobs.md §§ 1.2, 5.5: the earlier tool's "a group goes whole the first
-    time; a member is launched alone only again")."""
-    def seen(folder: Path) -> tuple[str, str, list[tuple[str, str]]]:
-        c = ctx()
-        m = folders.machine(c)
-        f, state = folders.observe(c, folder)
-        return state.value, m.word(state), [(x.call.operation, x.call.request["dir"]) for x in m.next(state, f)]
-
-    a = calculation(tmp_path / "runs" / "a", "echo a\n")
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a"])
-    prepared(batch)
-    assert seen(a) == ("in_launch", "needs update", [("job.launch", str(batch)), ("job.prepare", str(a))])
-    with refused(Refused, "not-allowed", str(a)) as caught:
-        launched(a)
-    assert [(x.call.operation, x.call.request["dir"]) for x in caught.value.next] == [("job.launch", str(batch)),
-                                                                                       ("job.prepare", str(a))]
-    b = calculation(tmp_path / "runs" / "b", "echo b\n")
-    inner = launch_folder(tmp_path / "runs" / "launch" / "batch-002", "members", ["../../b"])
-    seq = launch_folder(tmp_path / "runs" / "launch" / "seq-001", "sequence", ["../batch-002"])
-    prepared(seq)
-    assert seen(b)[:2] == seen(inner)[:2] == ("in_launch", "needs update")
-    assert seen(b)[2] == [("job.launch", str(seq)), ("job.prepare", str(b))]
-    assert seen(inner)[2] == [("job.launch", str(seq)), ("job.prepare", str(inner))]
-    with refused(Refused, "not-allowed", str(inner)):
-        launched(inner)
-    prepared(batch)
-    assert launched(batch, foreground=True).ok()
-    assert seen(a)[0] == "finished"
-    assert launched(a, foreground=True).ok()
-
-
-def test_a_member_with_runs_of_its_own_goes_whole_with_a_new_launch_folder_not_launched_yet(here, tmp_path):
-    """Fails if a member whose earlier run failed, prepared again with a new launch folder not
-    launched yet, does not read `in_launch` with that launch folder's launch as its first next step
-    — so a second writer would put it in yet another job (jobs.md § 5.5: "a member or part prepared
-    with a launch folder not launched yet, whatever runs it made before")."""
-    c = ctx()
-    a = calculation(tmp_path / "runs" / "a", "exit 3\n")
-    first = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a"])
-    prepared(first)
-    assert not launched(first, foreground=True).ok()
-    second = launch_folder(tmp_path / "runs" / "launch" / "batch-002", "members", ["../../a"])
-    prepared(second)
-    m = folders.machine(c)
-    f, state = folders.observe(c, a)
-    assert state.value == "in_launch"
-    assert [(x.call.operation, x.call.request["dir"]) for x in m.next(state, f)][0] == ("job.launch", str(second))
-
-
-def test_a_launch_folder_whose_member_was_prepared_apart_reads_regrouped_offering_its_makers_action_alone(
-        here, tmp_path):
-    """Fails if a launch folder not launched yet — a batch, and the sequence holding it — whose
-    member was prepared apart since does not read `regrouped`, *needs update*, offering only the
-    action its `maker.json` names, which forms the job again; or its launch is not refused
-    `prepared-apart`, naming that member, before anything is opened or the job goes; or the
-    member left in it still reads `in_launch` of a job that is not whole (jobs.md § 5.5, rows 5–6:
-    "a launch folder not launched yet, a member or part it names prepared apart since … `job
-    launch` refuses it `prepared-apart`"; "one whose launch folder is not there or not whole … is
-    in no job"; the earlier tool's `ready.regrouped`)."""
-    a = calculation(tmp_path / "runs" / "a", "echo a\n")
-    b = calculation(tmp_path / "runs" / "b", "echo b\n")
-    again = folders.MakerAction(action=run("job.status", dir=str(a)).next[0]).action   # what writes it again
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"], maker=again)
-    seq = launch_folder(tmp_path / "runs" / "launch" / "seq-001", "sequence", ["../batch-001"], maker=again)
-    assert folders.maker(ctx(), seq).action == again
-    prepared(seq)
-    assert folders.observe(ctx(), b)[1].value == "in_launch"
-    prepared(a)                                                     # taken out of its job
-    c = ctx()
-    m = folders.machine(c)
-    for folder in (batch, seq):
-        f, state = folders.observe(c, folder)
-        assert (state.value, m.word(state)) == ("regrouped", "needs update")
-        assert [x.command for x in folders.next_steps(c, state, f)] == [again.command]
-    assert folders.observe(c, b)[1].value == "prepared"
-    for folder in (seq, batch):
-        with refused(Refused, "prepared-apart", str(a)):
-            launched(folder)
-    assert not runs.runs(ctx(), b) and not (seq / files().name("launch_record")).exists()
-
-
-def test_a_launch_folder_offers_its_makers_action_where_its_row_says_so_whatever_the_rows_name(here, tmp_path,
-                                                                                                definitions):
-    """Fails if the action a launch folder's `maker.json` names is offered by the name of the row that
-    allows it, `again`, rather than by the row's own mark that its operation is its subject's — so a
-    row renamed stops offering it — or a row of neither operation nor shell offers it without that
-    mark (core.md § 7: "or neither: the request is allowed and asks nothing of a person, never
-    offered as a next step … save where the row says its operation is its subject's (`subject =
-    true`: a launch folder's maker's, read from `maker.json`)"; jobs.md § 5.5, row 5)."""
-    table = definitions / "states" / "calculation.toml"
-    kit.rewrite(table, 'again = { describe = "make the job again"',
-                'anew = { describe = "make the job again"')
-    a = calculation(tmp_path / "runs" / "a", "echo a\n")
-    calculation(tmp_path / "runs" / "b", "echo b\n")
-    again = folders.MakerAction(action=run("job.status", dir=str(a)).next[0]).action   # what writes it again
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"], maker=again)
-    prepared(batch)
-    prepared(a)                                                     # taken out of its job: regrouped
-
-    def offered() -> list[str]:
-        c = ctx()
-        f, state = folders.observe(c, batch)
-        assert state.value == "regrouped"
-        return [x.command for x in folders.next_steps(c, state, f)]
-
-    assert offered() == [again.command]
-    kit.rewrite(table, 'anew = { describe = "make the job again", subject = true }',
-                'anew = { describe = "make the job again" }')
-    assert offered() == []
-
-
-def test_a_member_whose_launch_folder_is_not_there_is_in_no_job(here, tmp_path):
-    """Fails if a member prepared with a launch folder that is not there — a prep cut short after it
-    wrote its stages and before their job — still reads `in_launch`, so no later prep would place it
-    in a job again (jobs.md § 5.5: "prepared with a launch folder that is there and not launched
-    yet"; ADR 0022: "a prep cut short leaves a project a second prep completes")."""
-    import shutil
-    c = ctx()
-    a = calculation(tmp_path / "runs" / "a", "echo a\n")
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a"])
-    prepared(batch)
-    assert folders.observe(c, a)[1].value == "in_launch"
-    shutil.rmtree(batch)
-    assert folders.observe(ctx(), a)[1].value != "in_launch"
-
-
-def test_a_launch_folder_launched_again_continues_its_job_and_reads_done_once_every_member_finished(here, tmp_path):
-    """Fails if a batch one of whose members failed does not read `launched`, *running*, offering
-    its launch again; or launched again it refuses, runs a finished member anew, or forgets the
-    runs its first launch started; or, once every member finished, it does not read `done`
-    (jobs.md § 5.3: "A stage is run again by launching its job again: its finished stages are kept,
-    and the rest run, each in a new run"; § 5.5)."""
-    a = calculation(tmp_path / "runs" / "a", "exit 3\n")
-    b = calculation(tmp_path / "runs" / "b", "echo b\n")
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"])
-    prepared(batch)
-    assert not launched(batch, foreground=True).ok()
-    c = ctx()
-    m = folders.machine(c)
-    f, state = folders.observe(c, batch)
-    assert (state.value, m.word(state)) == ("launched", "running")
-    assert [(x.call.operation, x.call.request["dir"]) for x in folders.next_steps(c, state, f)] == [
-        ("job.status", str(batch)), ("job.launch", str(batch))]
-    (a / "case.sif").write_text("echo a\n")
-    out = launched(batch, foreground=True)
-    assert out.ok() and [Path(r.run).parent.name for r in out.runs] == ["a"]
-    assert [(i.code, i.subject) for i in out.plan.issues] == [("left-out", str(b))]
-    assert (len(runs.runs(ctx(), a)), len(runs.runs(ctx(), b))) == (2, 1)
-    listed = folders.launch_record(ctx(), batch).value.listed
-    assert {e.folder: [Path(r).name for r in e.runs] for e in listed} == {
-        "../../a": [files().run_name(1), files().run_name(2)], "../../b": [files().run_name(1)]}
-    assert folders.observe(ctx(), batch)[1].value == "done"
-
-
-def test_a_launch_folder_none_of_whose_members_has_its_inputs_finished_reads_unready(here, tmp_path):
-    """Fails if a batch not launched yet none of whose members has the input it shares from outside
-    its job finished does not read `unready`, *waiting*, preparing it again allowed; or its launch
-    is not refused `shares-unfinished` naming that folder, with what that folder allows as its next
-    steps; or once the input finished it still reads so. Or if a batch launched, one member of which
-    it left out because that input did not finish, offers its own launch again — which would leave
-    that member out again — rather than, in its place, what the input's folder allows; or, once
-    that input finished, does not offer its status and its launch again (jobs.md § 5.5: "A waiting
-    stage's next steps are those of the stage it waits on"; § 4.2: a stage whose input did not
-    finish is left out, named)."""
-    g = calculation(tmp_path / "runs" / "g", "exit 1\n", outputs=["g.txt"], check=["{python}", "check.py"],
-                    files={"check.py": a_check(None, ["g.txt"])})
-    calculation(tmp_path / "runs" / "m", 'cat "$2" > m.txt\n', command=["ElmerSolver", "case.sif", "{share:g.txt}"],
-                shares=[{"folder": "../g", "file": "g.txt"}])
-    batch = launch_folder(tmp_path / "runs" / "launch" / "meshes-001", "members", ["../../m"])
-    prepared(g)
-    prepared(batch)
-    c = ctx()
-    m = folders.machine(c)
-    f, state = folders.observe(c, batch)
-    assert (state.value, m.word(state)) == ("unready", "waiting")
-    assert [(x.call.operation, x.call.request["dir"]) for x in folders.next_steps(c, state, f)] == [
-        ("job.prepare", str(batch))]                                    # a job not launched yet is prepared again
-    with refused(Refused, "shares-unfinished", str(g)) as caught:
-        launched(batch)
-    assert [(x.call.operation, x.call.request["dir"]) for x in caught.value.next] == [
-        ("job.launch", str(g)), ("job.prepare", str(g))]               # what the folder it waits on allows
-    left = calculation(tmp_path / "left" / "g", "exit 1\n", outputs=["g.txt"], check=["{python}", "check.py"],
-                       files={"check.py": a_check(None, ["g.txt"])})
-    left_out_after_a_launch(left, tmp_path / "left")
-    (g / "case.sif").write_text("echo g > g.txt\n")
-    launched(g, foreground=True)
-    assert folders.observe(ctx(), batch)[1].value == "prepared"
-
-
-def left_out_after_a_launch(g: Path, runs_: Path) -> None:
-    """A batch launched with ``g`` failed — a member sharing its output left out, another run — offers
-    what ``g`` allows in place of its own launch; once ``g`` finished, its own status and launch."""
-    m = calculation(runs_ / "m", 'cat "$2" > m.txt\n', command=["ElmerSolver", "case.sif", "{share:g.txt}"],
-                    shares=[{"folder": "../g", "file": "g.txt"}])
-    calculation(runs_ / "n", "echo n\n")
-    batch = launch_folder(runs_ / "launch" / "solves-001", "members", ["../../m", "../../n"])
-    prepared(g)
-    prepared(batch)
-    assert not launched(g, foreground=True).ok()                        # the input fails
-    out = launched(batch, foreground=True)                              # m is left out, n runs
-    assert [(i.code, i.subject) for i in out.plan.issues] == [("left-out", str(m))]
-    status = run("job.status", dir=str(batch))
-    assert status.state == "launched"
-    assert [(x.call.operation, x.call.request["dir"]) for x in status.next] == [
-        ("job.launch", str(g)), ("job.prepare", str(g)), ("job.status", str(g))]  # what the failed input allows
-    (g / "case.sif").write_text("echo g > g.txt\n")
-    launched(g, foreground=True)
-    assert [(x.call.operation, x.call.request["dir"]) for x in run("job.status", dir=str(batch)).next] == [
-        ("job.status", str(batch)), ("job.launch", str(batch))]
-
-
-def test_from_a_run_not_finished_is_read_as_named_with_a_warning(here, tmp_path):
-    """Fails if `job launch --from` naming a run of a folder its request shares from that did not
-    finish is refused, rather than read as named with the launch's warning `from-unfinished`
-    naming its state, and recorded as `--from` named it (jobs.md § 2: "Any run of it may be named,
-    finished or not. One not finished is a warning, naming its state"; § 5's table)."""
-    maker = calculation(tmp_path / "geometry", "echo made > out.txt\n", outputs=["out.txt"],
-                        check=["{python}", "check.py"], files={"check.py": a_check("not as asked", ["out.txt"])})
-    user = calculation(tmp_path / "mesh", 'cat "$2" > copy.txt\n', command=["ElmerSolver", "case.sif", "{share:out.txt}"],
-                       shares=[{"folder": "../geometry", "file": "out.txt"}])
-    prepared(maker)
-    prepared(user)
-    failed = Path(launched(maker, foreground=True).runs[0].run)
-    with refused(Refused, "shares-unfinished", str(maker)):
-        launched(user)
-    out = launched(user, foreground=True, run=str(failed))
-    assert [(i.severity, i.code, i.subject) for i in out.plan.issues] == [("warning", "from-unfinished", "--from")]
-    assert out.plan.issues[0].sentence.values["state"] == (Piece("failed", True),)
-    run_ = Path(out.runs[0].run)
-    assert out.ok() and (run_ / "copy.txt").read_text() == "made\n"
-    shared = persist.read_record(run_ / files().record("shared"), runs.model("shared")).value
-    assert [(s.run, s.named) for s in shared.shares] == [(os.path.relpath(failed, run_), True)]
-    with refused(UsageError, "from-not-shared", "--from") as caught:      # its next steps: what it shares from
-        launched(user, run=str(tmp_path / "elsewhere" / files().run_name(1)))
-    assert [(a.call.operation, a.call.request["dir"]) for a in caught.value.next] == [("job.status", str(maker))]
-    batch = launch_folder(tmp_path / "launch" / "meshes-001", "members", ["../../mesh"])
-    prepared(batch)
-    with refused(UsageError, "from-in-job", "--from") as caught:          # the member alone, once it ran
-        launched(batch, run=str(failed))
-    assert [(a.call.operation, a.call.request["dir"], a.call.request["run"]) for a in caught.value.next] == [
-        ("job.launch", str(user), str(failed))]
-
-
-def test_a_launch_folders_job_ends_with_its_makers_next_steps_and_a_makers_refusal_is_said(here, tmp_path):
-    """Fails if a launch folder's next steps at its job's end — a launch waited on, `job status` of
-    it done, `job list` of its job ended — are not those its maker, declared in its module's
-    `HANDS` and handed to the jobs domain at femkit's start, gives now for the operation its
-    `maker.json` names; or a maker's refusal is swallowed into no steps rather than said, a warning
-    with its code and steps (framework.md § 5: "its `makers`, each a `jobs.makers.MakerSteps` …
-    through the one `jobs.makers.provide`"; jobs.md §§ 1.1, 5.4) — the test's own maker registered
-    by the registry's public registration, the call femkit's start makes for each (api.md § 6;
-    testing.md § 2.1)."""
-    from femkit.core import view
-    from femkit.jobs import makers
-    from femkit.jobs.requests import JOB_LIST, JOB_STATUS
-    told = {"refuse": False}
-
-    def steps(c, action):
-        if told["refuse"]:
-            raise Refused(say("what it was made from is gone"), (view.command(JOB_LIST),), code="gone",
-                          subject=action.call.request["dir"])
-        return [view.command(JOB_LIST)]
-
-    with kit.own_maker(makers.MakerSteps(JOB_STATUS.name, steps)):
-        calculation(tmp_path / "runs" / "a", "echo a\n")
-        calculation(tmp_path / "runs" / "b", "echo b\n")
-        first, second = (tmp_path / "runs" / "launch" / name for name in ("batch-001", "batch-002"))
-        for folder, member in ((first, "../../a"), (second, "../../b")):
-            launch_folder(folder, "members", [member], maker=view.command(JOB_STATUS, dir=str(folder)))
-            prepared(folder)
-        out = launched(first, foreground=True)
-        assert [a.call.operation for a in out.next] == ["job.list", "job.status"]
-        assert [a.call.operation for a in run("job.status", dir=str(first)).next] == ["job.list", "job.status"]
-        went = launched(second)
-        assert [a.call.operation for a in went.next] == ["job.list", "job.status", "job.cancel"]
-        settled(tmp_path / "runs" / "b")
-        assert wait_until(lambda: not addresses.going(addresses.find(went.job).value, record.host_identity()), 30)
-        row = next(j for j in run("job.list").jobs if j.id == went.job)
-        assert [a.call.operation for a in row.next] == ["job.list", "job.status"]
-        told["refuse"] = True
-        status = run("job.status", dir=str(first))
-        assert [a.call.operation for a in status.next] == ["job.status"]
-        assert [(i.severity, i.code, [a.call.operation for a in i.next]) for i in status.issues] == [
-            ("warning", "gone", ["job.list"])]
-
-
-# ------------------------------------------------------------------ batches and sequences (jobs.md §§ 4.1, 4.2)
-
-def test_a_batch_runs_every_member_in_one_job_and_one_that_fails_leaves_the_rest_to_run(here, tmp_path):
-    """Fails if a batch's walk stops at a member that failed, runs a member outside its own new run,
-    or its members' runs ride any job but the walk's (jobs.md §§ 1.2, 4.1, 5.1)."""
-    a = calculation(tmp_path / "runs" / "a", "exit 3\n")
-    b = calculation(tmp_path / "runs" / "b", "echo b > b.txt\n")
-    batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"])
-    prepared(batch)
-    out = launched(batch, foreground=True)
-    assert not out.ok()
-    assert {Path(r.run).parent.name: r.state for r in out.runs} == {"a": "failed", "b": "finished"}
-    assert (b / files().run_name(1) / "b.txt").exists()
-    rides = {record_of(r, "launched").job for r in (a / files().run_name(1), b / files().run_name(1))}
-    assert rides == {folders.launch_record(ctx(), batch).value.job}
-    assert "../../b starts" in (batch / files().name("launch_log")).read_text()
-
-
-def test_a_sequence_whose_geometry_failed_for_one_case_makes_the_other_cases_meshes(here, tmp_path):
-    """Fails if a sequence's walk does not launch each part in turn inside its job, in femkit's
-    control environment entered by the record's activation, or a part's member whose shared input
-    did not finish is not left out while the others run; or a part's runs ride another job than
-    the sequence's (jobs.md §§ 1.2, 4.2; plan § 4, J's acceptance)."""
-    runs_ = tmp_path / "runs"
-    for n, command in ((1, "exit 1\n"), (2, "echo g2 > g.txt\n")):
-        calculation(runs_ / f"g{n}", command, outputs=["g.txt"], check=["{python}", "check.py"],
-                    files={"check.py": a_check(None, ["g.txt"])})
-    for n in (1, 2):
-        calculation(runs_ / f"m{n}", 'cat "$2" > m.txt\n', command=["ElmerSolver", "case.sif", "{share:g.txt}"],
-                    shares=[{"folder": f"../g{n}", "file": "g.txt"}])
-    launch_folder(runs_ / "launch" / "geometries-001", "members", ["../../g1", "../../g2"])
-    launch_folder(runs_ / "launch" / "meshes-001", "members", ["../../m1", "../../m2"])
-    seq = launch_folder(runs_ / "launch" / "mesh-001", "sequence", ["../geometries-001", "../meshes-001"])
-    prepared(seq)
-    out = launched(seq, foreground=True)
-    log = (seq / files().name("launch_log")).read_text()
-    assert out.closed, log
-    states = {Path(r.run).parent.name: r.state for r in out.runs}
-    assert states == {"g1": "failed", "g2": "finished", "m2": "finished"}, log
-    assert runs.runs(ctx(), runs_ / "m1") == [] and (runs_ / "m2" / files().run_name(1) / "m.txt").read_text() == "g2\n"
-    job = folders.launch_record(ctx(), seq).value.job
-    assert {record_of(Path(r.run), "launched").job for r in out.runs} == {job}

@@ -1,36 +1,36 @@
-"""The one catalogue of every file of a calculation folder, a launch folder and a run (jobs.md
-§ 1.1): `femkit/data/jobs/files.toml`, read here and nowhere else, once per invocation through its
-context (`read_once`). Every name the jobs domain writes or reads — the request, the run script,
-each record of a run — is the catalogue's, looked up by its role; nothing here or in the domain
-spells one a second time.
+"""The one catalogue of every file of a stage folder, a job folder and a run (jobs.md § 1.1):
+`femkit/data/jobs/files.toml`, read here and nowhere else, once per invocation through its context
+(`read_once`). Every name the jobs domain writes or reads — the request, the run script, `job.sh`,
+each record of a run and each start of a job — is the catalogue's, looked up by its role; nothing
+here or in the domain spells one a second time. Beside the files it holds what the scripts say when
+they stop (`[stops]`), and the lines a job ends with (`[next]`, `[closing]`, jobs.md § 1.2).
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Iterable, Literal
+from typing import Iterable, Literal, Mapping
 
-from pydantic import Field, PrivateAttr, model_validator
+from pydantic import Field, PrivateAttr, ValidationInfo, model_validator
 
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, refuse, templated
 from femkit.core.sentence import parsed, say
-from femkit.definitions import catalogue
-from femkit.definitions import programs
-from femkit.definitions.stages import file_of
 from femkit.engines.stages import documents
 
 FILE = Path("jobs") / "files.toml"   # under the shipped definitions (definitions.md § 1)
-WHERE = Literal["calculation", "launch", "run"]
-#: How the catalogue writes a run's folder's name: each `N` one digit of its number.
-NUMBERED = re.compile(r"([^N]*)(N+)")
+WHERE = Literal["stage", "job", "run"]
+#: How the catalogue writes a numbered file's name — a run's folder, a job's start: each `N` one digit
+#: of its number.
+NUMBERED = re.compile(r"([^N]*)(N+)(.*)")
 
 
 class FileRow(Model):
     """One file: its name, where it lies, and who writes and reads it."""
 
-    name: str = Field(description="its name; `<…>` stands for names job.toml gives, `run-NNN` for each run's folder")
+    name: str = Field(description="its name; `<…>` stands for names job.toml gives, `NNN` for each one's number, "
+                                  "from 1: `run-NNN`, each run's folder")
     lies: list[WHERE] = Field(min_length=1, description="where it lies: a stage's folder, a job's folder, or a run")
     writer: str = Field(description="who writes it")
     readers: list[str] = Field(min_length=1, description="who reads it")
@@ -44,24 +44,39 @@ class FileRow(Model):
     says: str = Field(description="what it holds")
 
 
-class Holds(Model):
-    """What a folder a job still going holds says of that job (jobs.md § 5.5, `held`), `{job}` the job
-    as `job cancel` names it."""
+class Offered(Model):
+    """What prep offers next, and the words it says it in (jobs.md § 1.2; workflow.md § 7)."""
 
-    run: templated("job") = Field(description="a run of it the job opened and has not started")
-    part: templated("job") = Field(description="a part of a sequence the job has not reached, or a member of one")
+    launch: str = Field(description="the heading of the launch of each job not launched yet")
+    here: str = Field(description="what such a launch says where it runs on this machine")
+    background: str = Field(description="what such a launch says of how it runs")
+    by_hand: str = Field(description="what the line typed in a job's folder, `bash job.sh`, says")
+    stages: str = Field(description="the heading of the study's stages, offered where no launch is")
+
+
+class Closing(Model):
+    """The step a case's job ends with, as data (jobs.md § 1.2)."""
+
+    operation: str = Field(description="the command, by its registered name")
+    request: dict[str, templated("project", "study", "engine", "machine")] = Field(
+        default_factory=dict, description="the command's values, each a placeholder of the study's: `{project}`, "
+                                          "`{study}`, `{engine}`, `{machine}`")
+    describe: str = Field(description="what the step says")
+    heading: str = Field(description="the heading it stands under, once every observable is computed")
 
 
 class RunCatalogue(Model):
-    """`femkit/data/jobs/files.toml`: every file of a calculation folder, a launch folder and a run;
-    what the run script says when it stops; and what a folder a job holds says of that job."""
+    """`femkit/data/jobs/files.toml`: every file of a stage folder, a job folder and a run; what the
+    scripts say when they stop; and the lines a job ends with. Its validation context may hold
+    `operations`, each registered operation's request model by its name, as `schema check` gives
+    them: given, the closing step's operation is one whose request has each field it fills."""
 
     files: dict[str, FileRow] = Field(description="each file by its role, the name the jobs domain looks it up by")
-    stops: dict[str, str] = Field(description="what the run script says when it stops, each by its reason; each "
-                                              "`{name}` a value the script fills", json_schema_extra={
+    stops: dict[str, str] = Field(description="what the run script and job.sh say when they stop, each by its reason; "
+                                              "each `{name}` a value the script fills", json_schema_extra={
                                                   "doc": "jobs.md § 4"})
-    holds: Holds = Field(description="what a folder a job still going holds says of that job", json_schema_extra={
-        "doc": "jobs.md § 5.5"})
+    next: Offered = Field(description="what prep offers next, in its words", json_schema_extra={"doc": "jobs.md § 1.2"})
+    closing: Closing = Field(description="the step a case's job ends with", json_schema_extra={"doc": "jobs.md § 1.2"})
     _source: Path = PrivateAttr(default=FILE)   # the file it was read from, which a refusal of it names
 
     @model_validator(mode="after")
@@ -90,6 +105,22 @@ class RunCatalogue(Model):
                 "{unknown} is no value the run script gives when it stops so (it gives: {given})",
                 unknown=["{%s}" % n for n in unknown], given=["{%s}" % n for n in sorted(given)]))])
         return said
+
+    @model_validator(mode="after")
+    def _closing(self, info: ValidationInfo) -> "RunCatalogue":
+        """The closing step's operation registered, its request holding each field it fills, as a
+        state table's action is (core.md § 7) — where the context gives the operations."""
+        operations = (info.context or {}).get("operations")
+        if operations is None:
+            return self
+        request = operations.get(self.closing.operation)
+        refuse("RunCatalogue", [(("closing", "operation"), say("{operation} is no registered operation",
+                                                               operation=self.closing.operation))]
+               if request is None else
+               [(("closing", "request", key), say("{operation}'s request has no field {key}",
+                                                  operation=self.closing.operation, key=key))
+                for key in self.closing.request if key not in request.model_fields])
+        return self
 
     @model_validator(mode="after")
     def _documents(self) -> "RunCatalogue":
@@ -140,25 +171,34 @@ class RunCatalogue(Model):
         return frozenset(r.name for r in self.files.values() if self._named(r))
 
     def _named(self, r: FileRow) -> bool:
-        """Whether the catalogue names this file itself — not a stand-in for files named elsewhere."""
-        return not r.name.startswith("<") and r.name != self.name("run")
+        """Whether the catalogue names this file itself — not a stand-in for files named elsewhere,
+        nor one numbered."""
+        return not r.name.startswith("<") and NUMBERED.fullmatch(r.name) is None
 
-    def _numbered(self) -> tuple[str, int]:
-        """A run folder's name before its number, and the number's digits."""
-        found = NUMBERED.fullmatch(self.name("run"))
-        assert found, f"{FILE}: files.run.name {self.name('run')!r} is no `<text>N…`"
-        return found.group(1), len(found.group(2))
+    def _numbered(self, role: str) -> tuple[str, int, str]:
+        """A numbered file's name before its number, the number's digits, and what follows it."""
+        found = NUMBERED.fullmatch(self.name(role))
+        assert found, f"{FILE}: files.{role}.name {self.name(role)!r} is no `<text>N…`"
+        return found.group(1), len(found.group(2)), found.group(3)
+
+    def numbered(self, role: str, number: int) -> str:
+        """The ``number``-th file of ``role`` — a run's folder, a job's start — from 1."""
+        before, digits, after = self._numbered(role)
+        return f"{before}{number:0{digits}d}{after}"
+
+    def number(self, role: str, name: str) -> int | None:
+        """The number of the file of ``role`` named ``name``; None for a name none of them has."""
+        before, digits, after = self._numbered(role)
+        found = re.fullmatch(re.escape(before) + rf"(\d{{{digits},}})" + re.escape(after), name)
+        return int(found.group(1)) if found else None
 
     def run_name(self, number: int) -> str:
-        """The folder of a calculation folder's ``number``-th run, from 1."""
-        before, digits = self._numbered()
-        return f"{before}{number:0{digits}d}"
+        """The folder of a stage folder's ``number``-th run, from 1."""
+        return self.numbered("run", number)
 
     def run_number(self, folder: str) -> int | None:
         """The number of the run whose folder is named ``folder``; None for a name no run has."""
-        before, digits = self._numbered()
-        found = re.fullmatch(re.escape(before) + rf"(\d{{{digits},}})", folder)
-        return int(found.group(1)) if found else None
+        return self.number("run", folder)
 
 
 def file(root: Path) -> Path:
@@ -166,9 +206,10 @@ def file(root: Path) -> Path:
     return root / FILE
 
 
-def read(root: Path) -> RunCatalogue:
-    """The catalogue under ``root``; a `DefinitionError` naming each problem when it does not load."""
-    found = load_toml(file(root), RunCatalogue)
+def read(root: Path, operations: Mapping[str, type] | None = None) -> RunCatalogue:
+    """The catalogue under ``root``; a `DefinitionError` naming each problem when it does not load —
+    given ``operations``, as `schema check` gives them, its closing step's among them."""
+    found = load_toml(file(root), RunCatalogue, {"operations": operations} if operations is not None else None)
     found._source = file(root)
     return found
 
@@ -181,7 +222,6 @@ def read_once(ctx: Context) -> RunCatalogue:
 
 def reserved(ctx: Context) -> frozenset[str]:
     """Every name a request's file may not take (jobs.md § 2): each the catalogue gives a file
-    itself, and each of femkit's files every calculation folder holds whatever it runs — the
-    modules every program has and the monitor, by their names there (workflow.md § 2.1)."""
-    every = {file_of(p) for p in programs.always(catalogue.programs(ctx))}
-    return read_once(ctx).reserved() | every
+    itself, femkit's zip among them, which holds every file of femkit's code a run has (jobs.md
+    § 1.1)."""
+    return read_once(ctx).reserved()

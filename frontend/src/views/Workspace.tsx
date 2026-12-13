@@ -5,8 +5,8 @@ import type {
 } from "../generated/schemas";
 import bundle from "../generated/bundle.json";
 import { actFor } from "../kernel/action";
-import { contextsOf, useChoices } from "../kernel/choices";
-import { familyOf, said, useDeclared } from "../kernel/declared";
+import { choiceOf, chosenOf, contextsOf, nextIn, ownContext, tagged, useChoices } from "../kernel/choices";
+import { familyOf, useDeclared } from "../kernel/declared";
 import { Read, requestFor, useDocument } from "../kernel/document";
 import { useRuns } from "../kernel/runs";
 import { go, openDrawer, SELECTED, useDrawer, usePage, WORKSPACE } from "../kernel/state";
@@ -19,7 +19,7 @@ import { Banner, WorkspaceTitle } from "../elements/Banner";
 import { Button } from "../elements/Button";
 import { Drawer } from "../elements/Drawer";
 import { Empty } from "../elements/Empty";
-import { Graph, related, type Sought } from "../elements/Graph";
+import { Graph, oneBox, related, type Sought } from "../elements/Graph";
 import { Inspector } from "../elements/Inspector";
 import { Issue, Issues, OpenIssue } from "../elements/Issue";
 import { Next } from "../elements/Next";
@@ -61,8 +61,8 @@ function useFirst(op: OperationInfo | undefined): (given?: Record<string, string
 }
 
 /** Under the hero (web.md § 10.2): a context's choices as cards, each choosing it — where its row opens
- *  anything (`opens`), else offering its actions alone — with the word its row holds for the tag the
- *  declaration names (a demo, and its state), and its row's own actions, the server's, by the one
+ *  anything (`opens`), else offering its actions alone — with what the tag the declaration names says
+ *  of its row (a demo, and its state), and its row's own actions, the server's, by the one
  *  `Actions` element (§ 8.6) — a project's copy, rename, download, upload, removal; and the first step
  *  started from each choice of the request field the declaration names. */
 function Landing({ workspace, op, part }: { workspace: WorkspacePart; op?: OperationInfo; part: ContextPart }) {
@@ -80,10 +80,10 @@ function Landing({ workspace, op, part }: { workspace: WorkspacePart; op?: Opera
           const detail = landing.detail ? c.row[landing.detail] : undefined;
           const held = landing.actions ? c.row[landing.actions] : undefined;
           const actions = Array.isArray(held) ? held as Action[] : [];
-          const word = landing.tag ? c.row[landing.tag.key] : undefined;
+          const tag = tagged(landing.tag, c.row);
           return (
             <Tile key={c.value} icon={workspace.icon} name={c.label} title={part.help}
-                  word={landing.tag && typeof word === "string" ? <Badge>{said(landing.tag.says, { value: word })}</Badge> : undefined}
+                  word={tag !== undefined ? <Badge>{tag}</Badge> : undefined}
                   detail={Array.isArray(detail) && detail.length > 0 ? detail.map(String).join(page.says.between) : undefined}
                   onPress={c.opens ? () => go({ [part.key]: c.value }, page.context) : undefined}
                   foot={actions.length > 0 ? <Actions actions={actions} /> : undefined} />
@@ -152,12 +152,17 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
 
   const answer = answerOf(read);
   const blocks = answer?.report?.blocks ?? [];
-  const graph = blocks.find((b): b is GraphPart => b.kind === "graph");
+  const whole = blocks.find((b): b is GraphPart => b.kind === "graph");
+  // Where a context chooses one of this graph's boxes — Runs' job — that box alone is drawn.
+  const boxed = ownContext(workspace, parts);
+  const box = boxed && whole ? chosenOf(whole.boxes, boxed, state) : undefined;
+  const graph = whole && box ? oneBox(whole, box) : whole;
   const said = blocks.filter((b) => b.kind === "text" || b.kind === "code" || b.kind === "table");
   // The next step as the server gives it (web.md § 8.4): the parts' next steps where it offers them,
   // else its first finding — the server orders them, the first the next step.
-  const next = [...blocks, ...reads.flatMap((r) => answerOf(r)?.report?.blocks ?? [])]
+  const offered = [...blocks, ...reads.flatMap((r) => answerOf(r)?.report?.blocks ?? [])]
     .find((b): b is NextPart => b.kind === "next");
+  const next = nextIn(offered, box);
   const first = next ? undefined : [...(answer?.issues ?? []), ...reads.flatMap((r) => answerOf(r)?.issues ?? [])][0];
   const selected = graph?.nodes.find((n) => n.address === state[SELECTED]);
   // What the diagram marks: what the selection is related to, and what a plan shown is about — a save's
@@ -175,6 +180,9 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
   }, [state[SELECTED], !!selected]);
 
   const select = (address?: string) => {
+    // A card of another job pressed chooses that job (`choiceOf`).
+    const chosen = address && boxed && whole ? choiceOf(whole, box, boxed, address) : undefined;
+    if (address && boxed && chosen !== undefined) return go({ [boxed.key]: chosen, [SELECTED]: address }, page.context);
     go({ [SELECTED]: address ?? "" });
     if (address && narrow) openDrawer("details");
   };
@@ -212,11 +220,18 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
         </div>
       );
     }
+    // the header as the drawing's own stands, so its choosers stay as they are once the last context is
+    // chosen, and none reads its choices again
     return (
-      <div className="workspace">
-        <WorkspaceTitle workspace={workspace}><ContextBar parts={parts} /></WorkspaceTitle>
-        <Empty icon={workspace.icon} title={workspace.empty}><ContextBar parts={missing} /></Empty>
-      </div>
+      <OpenIssue.Provider value={openIssue}>
+        <div className="workspace">
+          <header className="workspace__head">
+            <WorkspaceTitle workspace={workspace} />
+            <ContextBar parts={parts} />
+          </header>
+          <Empty icon={workspace.icon} title={workspace.empty}><ContextBar parts={missing} /></Empty>
+        </div>
+      </OpenIssue.Provider>
     );
   }
 

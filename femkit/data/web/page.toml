@@ -7,8 +7,8 @@
 schema = 10
 # How many notices the stack shows at once: the newest.
 notices = 4
-# The colours a box's tag takes on the blocks it holds — a case, the stages several cases share, a
-# grouping folder — one for each box in the graph's order, in turn (web.md § 7.6).
+# The colours a box's tag takes on the blocks it holds — a case, the study's geometries, a grouping
+# folder — one for each box in the graph's order, in turn (web.md § 7.6).
 tags = ["tag-1", "tag-2", "tag-3", "tag-4", "tag-5", "tag-6"]
 # What a page newer than its server shows as its next step, a line to copy (web.md § 9.1): the
 # server restarted, on the femkit it now runs from — each server answering it naming its own port or
@@ -87,9 +87,9 @@ help = "Prep the study to make its stages and jobs; select a stage to see its fo
 document = "study.flow"
 families = ["stage"]
 # the engine is study flow's own, required: its stages are that engine's translation of the study,
-# drawn once it is chosen; the machine is its option: unchosen, this machine's (context.target's
+# drawn once it is chosen; the machine is its option: unchosen, this machine's (context.machine's
 # `unset`)
-context = ["project", "study", "engine"]
+context = ["project", "study", "engine", "job"]
 empty = "Choose a project, a study and an engine to see the study's stages."
 
 [[workspaces]]
@@ -134,7 +134,7 @@ depends = ["study"]
 empty = "No engine can make the mesh this study's recipe asks for; study prep --engine NAME says what is missing."
 
 [[context]]
-key = "target"
+key = "machine"
 label = "machine"
 help = "The machine the stages are made for, by its record from job probe."
 unset = "this machine"
@@ -142,6 +142,27 @@ choices = "job.machines"
 rows = "rows"
 value_key = "name"
 depends = []
+
+# Runs draws one job at a time (web.md § 2.4): the geometry job or one case's job.
+[[context]]
+key = "job"
+label = "job"
+help = "The job to draw: the study's geometries, or one case's stages; each with its state."
+# its options are the job boxes in study flow's graph, each chosen by its address — its identity,
+# the same with a machine's run facts over it or not — and named by its label; the first is chosen
+# when none is
+choices = "study.flow"
+rows = "graph.boxes"
+value_key = "address"
+label_key = "label"
+first = true
+depends = ["project", "study", "engine", "machine"]
+
+# what each job's choice says beside its name: its state's word, with its state's name beside it
+# (api.md § 4.4); a job not prepared yet has none, and says its name alone
+[context.tag]
+key = "shows"
+says = "{value} ({state})"
 
 # Each kind's icon, keyed by a node's family and its kind within it (web.md §§ 7.6, 8.1–8.2): each
 # part kind and object type as the project layout names them, each stage kind as `stages.toml`

@@ -95,17 +95,26 @@ def conda_held(prefix: Path | None, kind: ManagerKind) -> frozenset[str]:
     return frozenset(conda_name(f.name) for f in records.glob("*.json"))
 
 
-def opt_in_present(prefix: Path | None, env: EnvironmentDefinition, conda: frozenset[str]) -> tuple[OptIn, ...]:
+def pip_held(prefix: Path | None) -> frozenset[str]:
+    """The names of the pip packages ``prefix`` holds, each by its `<name>-<version>.dist-info` in the
+    prefix's `site-packages`, in PEP 503's normal form (`_pip_name`): what a project's pip package and
+    an opt-in one are read as present by (envs.md §§ 3.6, 3.7); none where there is no prefix. Reads
+    names alone: no process, no network."""
+    return frozenset(_pip_name(d.name.removesuffix(".dist-info").rsplit("-", 1)[0])
+                     for site in (layout.site_packages(prefix) if prefix is not None else ())
+                     for d in site.glob("*.dist-info"))
+
+
+def opt_in_present(prefix: Path | None, env: EnvironmentDefinition, conda: frozenset[str],
+                   pip: frozenset[str]) -> tuple[OptIn, ...]:
     """Each opt-in item of ``env``, and whether ``prefix`` holds it (envs.md § 2.1): a conda package by
     its name among ``conda``, the conda packages the prefix holds (`conda_held`); a pip package by its
-    `<name>-<version>.dist-info` in the prefix's `site-packages`; a step by the file it `leaves`
+    name among ``pip``, the pip packages it holds (`pip_held`); a step by the file it `leaves`
     (envs.md § 3.7); none held where there is no prefix. Reads names alone: no process, no
     network."""
     opted = env.packages.opted
     if not env.opted_in:
         return ()
-    pip = {_pip_name(d.name.removesuffix(".dist-info").rsplit("-", 1)[0])
-           for site in (layout.site_packages(prefix) if prefix is not None else ()) for d in site.glob("*.dist-info")}
     held = {"conda": lambda name: name.lower() in conda, "pip": lambda name: _pip_name(name) in pip}
     return tuple(OptIn(by, record.name, record.opt_in, held[by](record.name)) for by, record in opted) + \
         tuple(OptIn("step", shlex.join(step.argv), step.opt_in,
@@ -133,6 +142,7 @@ class EnvFacts:
     device_checks: frozenset[str]
     orphan: Path | None = None  # where it lists none: a folder of its name where the manager keeps environments
     conda: frozenset[str] = frozenset()   # the names of the conda packages its prefix holds (`conda_held`)
+    pip: frozenset[str] = frozenset()     # the names of the pip packages its prefix holds (`pip_held`)
     clean: bool = False        # `env install`'s: it is asked to discard the saved lock (`--clean`)
     resumable: bool = False    # `env install`'s: the last install had the current fingerprint and did not end done
     lacking: bool = False      # `env install`'s: the projects declare a package for it its prefix does not hold
@@ -320,14 +330,14 @@ def usable(ctx: Context, name: str, by: str) -> EnvFacts:
 
 @dataclass(frozen=True)
 class DeclaredPackages:
-    """What the projects under the projects root declare for each environment that takes their
-    packages, by the environment's name (envs.md § 3.6): each package as a project writes
-    it, and a note at each project file whose packages for it could not be read — it adds none
-    there. Its keys are those environments, each with a table of its name in the project file
-    (models.md § 2), whether any project lists a package or none."""
+    """What the projects under the projects root declare in their one list of packages (models.md
+    § 2; envs.md § 3.6): each conda package as a project writes it, each pip package as its entry
+    names it, and a note at each project file whose list could not be read — it adds none. Which
+    environments take them is the run layer's table's (`taking`)."""
 
-    packages: dict[str, list[str]] = field(default_factory=dict)
-    notes: dict[str, list[Issue]] = field(default_factory=dict)
+    packages: list[str] = field(default_factory=list)
+    pip: list[str] = field(default_factory=list)
+    notes: list[Issue] = field(default_factory=list)
 
 
 #: What gives, for a context, what the projects under the projects root declare (envs.md
@@ -343,9 +353,9 @@ def provide(declared: Callable[[Context], DeclaredPackages]) -> None:
 
 
 def projects(ctx: Context) -> DeclaredPackages:
-    """What the projects under the projects root declare for each environment — each package once,
-    in order — read once per invocation (envs.md § 3.6): what an environment that takes them
-    is installed with beside its own, and delivered into as it stands (envs.md §§ 2.2, 4.1).
+    """What the projects under the projects root declare — each package once, in order — read once
+    per invocation (envs.md § 3.6): what an environment that takes them is installed with beside its
+    own, and delivered into as it stands (envs.md §§ 2.2, 4.1).
     Observing an environment never reads it: no package a project declares changes an environment's
     state (envs.md § 2.1)."""
     if not _DECLARED:
@@ -355,8 +365,15 @@ def projects(ctx: Context) -> DeclaredPackages:
 
 
 def _once(declared: DeclaredPackages) -> DeclaredPackages:
-    return DeclaredPackages(packages={name: list(dict.fromkeys(sorted(found))) for name, found in declared.packages.items()},
-                    notes=declared.notes)
+    return DeclaredPackages(packages=list(dict.fromkeys(sorted(declared.packages))),
+                            pip=list(dict.fromkeys(sorted(declared.pip))), notes=declared.notes)
+
+
+def taking(ctx: Context, name: str) -> bool:
+    """Whether the environment ``name`` takes the packages the projects list: one the run layer's table
+    runs a script of the person's in — the tool of a stage kind that brings a part — `engine` each
+    engine's environment, never a GPU environment (models.md § 2; jobs.md § 1.3)."""
+    return name in catalogue.scripts_run_in(ctx)
 
 
 def default_environments(ctx: Context) -> list[str]:
@@ -401,18 +418,27 @@ def definition(ctx: Context, name: str) -> EnvironmentDefinition:
 
 
 def added(ctx: Context, name: str) -> list[str]:
-    """The packages the projects under the projects root list for ``name``, under its name, that it is
-    installed with beside its own (envs.md §§ 3.6, 4.3): none for an environment
-    that takes no project's packages, and only new ones — none femkit's recipe declares or pins for
-    it, under any version, since what goes into it is the recipe's alone (envs.md § 5)."""
-    return taken(projects(ctx).packages.get(name, []), definition(ctx, name).held)
+    """The conda packages the projects under the projects root list that ``name`` is installed with
+    beside its own (envs.md §§ 3.6, 4.3): none for an environment that takes no project's packages,
+    and only new ones — none femkit's recipe declares or pins for it, under any version, since what
+    goes into it is the recipe's alone (envs.md § 5; models.md § 2)."""
+    return taken(projects(ctx).packages, definition(ctx, name).held) if taking(ctx, name) else []
+
+
+def added_pip(ctx: Context, name: str) -> list[str]:
+    """The pip packages the projects under the projects root list that ``name`` takes, by its own pip
+    after the manager's solve (envs.md § 3.6): none for an environment that takes no project's
+    packages, and none its recipe holds (models.md § 2)."""
+    return taken(projects(ctx).pip, definition(ctx, name).held) if taking(ctx, name) else []
 
 
 def lacking(ctx: Context, f: EnvFacts) -> list[str]:
     """The packages the projects declare for the environment of ``f`` that its prefix does not hold,
-    read off disk by their names (`EnvFacts.conda`; envs.md § 3.6): where there is one, `env install`
+    read off disk by their names — a conda package by its record in `conda-meta/`, a pip package by its
+    `*.dist-info` (`EnvFacts.conda`, `EnvFacts.pip`; envs.md § 3.6): where there is one, `env install`
     delivers every package the projects declare into it as it stands (envs.md §§ 2.2, 4.1)."""
-    return [p for p in added(ctx, f.name) if package_name(p).lower() not in f.conda]
+    return [p for p in added(ctx, f.name) if package_name(p).lower() not in f.conda] + \
+        [p for p in added_pip(ctx, f.name) if _pip_name(package_name(p)) not in f.pip]
 
 
 def delivering(ctx: Context, f: EnvFacts, state: Enum) -> list[str]:
@@ -475,7 +501,7 @@ def facts(ctx: Context, name: str) -> EnvFacts:
         "environment" if manager.made(where, catalogue.managers(ctx)) else "directory"
     manifest = read_record(layout.manifest_file(where), Manifest).value if where is not None else None
     made = where if kind == "environment" else None
-    conda = conda_held(made, m.kind)
+    conda, pip = conda_held(made, m.kind), pip_held(made)
     return EnvFacts(
         name=name,
         managed=managed,
@@ -490,7 +516,8 @@ def facts(ctx: Context, name: str) -> EnvFacts:
         declared_checks=frozenset(c.id for c in env.checks),
         device_checks=frozenset(c.id for c in env.checks if c.device),
         conda=conda,
-        opt_in_present=opt_in_present(made, env, conda),
+        pip=pip,
+        opt_in_present=opt_in_present(made, env, conda, pip),
     )
 
 

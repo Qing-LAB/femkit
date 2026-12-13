@@ -1,0 +1,44 @@
+# The states of one set of a run of sets (jobs.md § 5.6), observed from the facts femkit/jobs/runs.py
+# gathers and names of the set's folder in its run: `passed`, it ran and its check passed, so
+# outputs.json lists its outputs; `ended_not_ok`, its ended.json holds another status than 0, or does
+# not read — it stopped before its end; `ended`, its ended.json is there; `started`, its started.json
+# is there. The first rule that holds gives the state, its word the state's name spoken. The run of
+# sets' own program, femkit/engines/stages/sets.py, codes these rows again for a run on its own; a
+# basic test holds the two to the same answers.
+
+[states]
+done = "it ran and its check passed"
+failed = "its command did not exit 0, or it stopped before its end"
+not_done = "it ran to its end and its check did not pass"
+running = "it started and has not ended"
+not_run = "the run never started it"
+
+[[rules]]
+state = "done"
+when = "passed"
+
+[[rules]]
+state = "failed"
+when = "ended_not_ok"
+
+[[rules]]
+state = "not_done"
+when = "ended"
+
+[[rules]]
+state = "running"
+when = "started"
+
+[[rules]]
+state = "not_run"
+when = "otherwise"
+
+[actions.done]
+
+[actions.failed]
+
+[actions.not_done]
+
+[actions.running]
+
+[actions.not_run]

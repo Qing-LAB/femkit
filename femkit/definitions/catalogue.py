@@ -29,7 +29,7 @@ from femkit.core.locks import SUBJECT
 from femkit.core.operations import Context
 from femkit.core import commandline, homerule, states
 from femkit.core.commandline import CommandLine
-from femkit.core.schema import DefinitionError, load_toml, problem_path, render, validate
+from femkit.core.schema import DefinitionError, load_toml, placeholders, problem_path, render, validate
 from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.core.states import StateTable
 from femkit.core.units import UnitTable, Units
@@ -39,13 +39,14 @@ from femkit.definitions.formulations import FormulationDefinition, StepKind, Ste
 from femkit.definitions.groups import CommandGroup, Groups
 from femkit.definitions.importers import MAPS, Importer, TableRecord, property_of
 from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, EngineRoute, plan as plan_of, route
-from femkit.definitions.programs import OUTSIDE, Program, ProgramList, paths, placed
+from femkit.definitions.programs import OUTSIDE, Program, ProgramList, is_path, paths, placed
 from femkit.definitions.properties import Property, PropertyList
-from femkit.definitions.stages import Artifact, ArtifactList, Stages, opened
+from femkit.definitions.stages import ENGINE, RANKS, Artifact, ArtifactList, Stages, opened, tool_types
+from femkit.definitions.tools import ToolsTable
 from femkit.engines.stages import documents
 from femkit.schedulers import readers as scheduler_readers
 from femkit.definitions.models import (ControlDefinition, EnvironmentDefinition, ManagerKind, Naming, ProcessStart,
-                                       SchedulerKind, WhereTable, WhereWords)
+                                       SchedulerKind, WhereTable, WhereWords, package_name)
 from femkit.definitions.requests import SCHEMA_CHECK
 
 
@@ -74,9 +75,6 @@ def shipped(file: Path, read: Callable[[Path], Any] = persist.read_text) -> Any:
     if held is None:
         raise DefinitionError(file, [("", say("is not there"))])
     return held
-
-
-CUDA_SUFFIX = "-cuda"  # a definition's CUDA environment is named after it with this (envs.md § 3.5)
 
 
 # ------------------------------------------------------------------ the two passes
@@ -251,51 +249,66 @@ def _control(root: Path, loaded_: Mapping[str, Any]) -> ControlDefinition:
         raise (errors[0] if len(errors) == 1 else CatalogueError(errors, root)) from None
 
 
-def environment_context() -> dict:
-    """What an environment definition's validators are given beside its file as it loads (core.md
-    § 2): the registered engines, each with the reader IDs it registers — what femkit's code
-    registers, never another file's."""
-    return {"engines": registered()}
+def _tools(root: Path, loaded_: Mapping[str, Any]) -> ToolsTable:
+    """The run layer's one table of where each tool runs (jobs.md § 1.3); what it names of other files
+    is a check between files (`_tools_named`)."""
+    return load_toml(located(root, "tools"), ToolsTable)
 
 
 def _environments(root: Path, loaded_: Mapping[str, Any]) -> dict[str, EnvironmentDefinition]:
-    """Every environment: one per definition, built without CUDA, and a second, `<name>-cuda`, for
-    a definition with a [cuda] part (envs.md § 3.5); one that takes the control environment's
-    packages handed them as they loaded (envs.md § 3.6). Its engine and its checks' readers are held
-    to what the engine adapters register (`registered`)."""
-    found = _load_dir(root, "environments", EnvironmentDefinition, environment_context())
+    """Every environment: one per definition, built without CUDA, and, for each GPU environment the
+    run layer's table names, one built from its engine's environment's definition with its [cuda]
+    part, under the table's name (envs.md § 3.5); one that takes the control environment's packages
+    handed them as they loaded (envs.md § 3.6); one that includes a tool's package list solving it
+    with its own, as that tool's file writes it (envs.md § 3.2). A definition that names a list no
+    definition is, or writes again a package of a list it includes, does not load (definitions.md
+    § 2.2)."""
+    found = _load_dir(root, "environments", EnvironmentDefinition)
+    gpus = loaded_["tools"].gpus() if "tools" in loaded_ else {}
     taken = {name: say("{name} names the control environment ({file})", name=CONTROL, file="control.txt")
              for name in found if name == CONTROL}
     taken |= {name: say("{name} is no environment name: a letter or digit, then letters, digits, {marks} — it names "
                         "the environment's lock and folders", name=name, marks=one_of([".", "_", "-"]))
               for name in found if not SUBJECT.fullmatch(name)}
-    taken |= {name: say("a name ending in {suffix} is a definition's CUDA environment", suffix=CUDA_SUFFIX)
-              for name in found if name.endswith(CUDA_SUFFIX)}
+    taken |= {name: say("{name} is the run layer's table's name of {engine}'s GPU environment, made from {made}",
+                        name=name, engine=loaded_["tools"].engine_of(name), made=f"environments/{gpus[name]}.toml")
+              for name in found if name in gpus}
     taken |= {name: say("it takes the control environment's packages, which do not load ({file})", file="control.txt")
               for name, d in found.items() if d.control_packages and "control" not in loaded_}
-    engines: dict[str, list[str]] = {}
-    for name, definition in found.items():                 # one refused for its name declares nothing
-        if definition.engine is not None and name not in taken:
-            engines.setdefault(definition.engine, []).append(name)
-    clash = {name: ("engine", say("{names} both declare the engine {engine}: an engine names one environment",
-                                  names=names, engine=engine))
-             for engine, names in engines.items() if len(names) > 1 for name in names}
-    if taken or clash:
+    if taken:
         raise CatalogueError([DefinitionError(located(root, "environments", name), [("", why)])
-                              for name, why in taken.items()]
-                             + [DefinitionError(located(root, "environments", name), [held])
-                                for name, held in clash.items() if name not in taken], root)
+                              for name, why in taken.items()], root)
+    errors = [e for name, d in found.items() for e in _at(located(root, "environments", name), EnvironmentDefinition,
+                                                         _includes(d, found))]
+    if errors:
+        raise CatalogueError(errors, root)
     out = {}
     control_ = loaded_["control"].dependencies if any(d.control_packages for d in found.values()) else []
     for name, definition in found.items():
-        out[name] = definition.built(cuda=False)
+        included = [c for listed in definition.packages.includes for c in found[listed].packages.solved]
+        out[name] = definition.built(cuda=False, included=included)
         if definition.control_packages:  # femkit's own libraries, by reference (envs.md § 3.6)
             built = out[name]
             out[name] = built.model_copy(update={"packages": built.packages.model_copy(
                 update={"conda": [*control_, *built.packages.conda]})})
-        if definition.cuda is not None:
-            out[name + CUDA_SUFFIX] = definition.built(cuda=True)
+        for gpu in (g for g, made in gpus.items() if made == name and definition.cuda is not None):
+            out[gpu] = definition.built(cuda=True, included=included)
     return dict(sorted(out.items()))
+
+
+def _includes(definition: EnvironmentDefinition, found: Mapping[str, EnvironmentDefinition]
+              ) -> list[tuple[tuple, Sentence]]:
+    """What is wrong with the package lists ``definition`` includes, against every definition
+    ``found``, each at its key (envs.md § 3.2): a list no definition is, or a package it writes again,
+    which that list pins once (definitions.md § 2.2)."""
+    problems = [(("packages", "includes", i), say("{name} is no environment's definition", name=name))
+                for i, name in enumerate(definition.packages.includes) if name not in found]
+    listed = {package_name(c): name for name in definition.packages.includes if name in found
+              for c in found[name].packages.solved}
+    return problems + [(("packages", "conda", i), say("{package} is in the list of {name}, which it includes: a pin "
+                                                      "is written once, there", package=c, name=listed[package_name(c)]))
+                       for i, c in enumerate(definition.packages.conda)
+                       if isinstance(c, str) and package_name(c) in listed]
 
 
 def _managers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, ManagerKind]:
@@ -473,29 +486,25 @@ def _at(file: Path, model: type, problems: list[tuple[tuple, Sentence]]) -> list
     return [DefinitionError(file, [(problem_path(model, at), why) for at, why in problems])] if problems else []
 
 
-def _environment_names(loaded_: Mapping[str, Any]) -> set[str]:
-    """Every environment's name: each definition's, and its CUDA twin's (envs.md § 3.5)."""
-    return set(loaded_["environments"])
-
-
 def _definitions(loaded_: Mapping[str, Any]) -> dict[str, EnvironmentDefinition]:
-    """Each environment definition by its file's stem, as its file declares every part of it: its
-    CUDA twin where it has one, which keeps every check in its file's order, else the definition."""
-    envs = loaded_["environments"]
-    return {name: envs.get(name + CUDA_SUFFIX, env) for name, env in envs.items() if not name.endswith(CUDA_SUFFIX)}
+    """Each environment definition by its file's stem, as its file declares every part of it: the
+    GPU environment the run layer's table makes from it, where there is one, which keeps every check
+    in its file's order, else the definition."""
+    envs, gpus = loaded_["environments"], loaded_["tools"].gpus()
+    made = {source: name for name, source in gpus.items() if name in envs}
+    return {name: envs[made.get(name, name)] for name in envs if name not in gpus}
 
 
 def _programs_placed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-    """Each program of `programs.toml` that names an environment, one that exists, and no file a run
-    holds named like a module an environment provides (definitions.md § 2.2; jobs.md § 1.1)."""
+    """No file a run holds named like a module an environment provides (definitions.md § 2.2; jobs.md
+    § 1.1)."""
     return _at(located(root, "programs"), ProgramList, placed(
-        loaded_["programs"], _environment_names(loaded_),
-        (m for e in loaded_["environments"].values() for m in e.provides.modules)))
+        loaded_["programs"], (m for e in loaded_["environments"].values() for m in e.provides.modules)))
 
 
 def _artifacts_opened(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-    """Each artifact type opened in an environment that exists (workflow.md § 2.2)."""
-    return _at(located(root, "artifacts"), ArtifactList, opened(loaded_["artifacts"], _environment_names(loaded_)))
+    """Each artifact type opened with a tool a declaration holds: a mesher (workflow.md § 2.2)."""
+    return _at(located(root, "artifacts"), ArtifactList, opened(loaded_["artifacts"], loaded_["meshers"]))
 
 
 def stage_programs(root: Path) -> frozenset[str]:
@@ -505,29 +514,26 @@ def stage_programs(root: Path) -> frozenset[str]:
 
 
 def _named(loaded_: Mapping[str, Any]) -> dict[str, Any]:
-    """What a stage kind, a mesher and a converter are held to beside their files: the environments,
-    the artifact types and femkit's programs a stage runs, as they loaded."""
-    return {"environments": _environment_names(loaded_), "artifacts": frozenset(loaded_["artifacts"]),
-            "programs": frozenset(paths(loaded_["programs"]))}
+    """What a stage kind, a mesher and a converter are held to beside their files: the artifact types
+    and femkit's programs a stage runs, as they loaded."""
+    return {"artifacts": frozenset(loaded_["artifacts"]), "programs": frozenset(paths(loaded_["programs"]))}
 
 
 def _stages_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-    """Each environment, artifact type and program the stage kinds name, one that exists
-    (definitions.md § 2.2)."""
+    """Each artifact type and program the stage kinds name, one that exists (definitions.md § 2.2)."""
     return _at(located(root, "stages"), Stages, loaded_["stages"].references(_named(loaded_)))
 
 
 def _filling(held: Stages, declarations: str) -> list:
-    """The kinds a filler type whose declarations are the catalogue's type ``declarations`` fills
-    (`stages.toml`'s `[fillers]`, workflow.md § 2.1)."""
-    types = {name for name, f in held.fillers.items() if f.declarations == declarations}
-    return [k for k in held.kinds.values() if k.filled_by in types]
+    """The kinds whose tool an engine's route names among the declarations of the catalogue's type
+    ``declarations`` (`stages.toml`'s `tool`, workflow.md § 2.1)."""
+    return [k for k in held.kinds.values() if k.tool == declarations]
 
 
 def _blocks_named(declarations: str, model: type) -> Callable[[Path, Mapping[str, Any]], list[DefinitionError]]:
-    """The check of each filler of a meshing block, of the catalogue's type ``declarations``: it names
-    the environment that provides it, femkit's programs and artifact types that exist, and hands its
-    program only the documents the kind it fills is handed (definitions.md § 2.2)."""
+    """The check of each tool of a meshing block, of the catalogue's type ``declarations``: it names
+    femkit's programs and artifact types that exist, and hands its program only the documents the
+    kind whose tool it is is handed (definitions.md § 2.2)."""
     def check(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
         handed = frozenset(d for k in _filling(loaded_["stages"], declarations) for d in k.documents)
         context = {**_named(loaded_), "documents": handed, "placeholders": frozenset(loaded_["stages"].placeholders)}
@@ -537,8 +543,9 @@ def _blocks_named(declarations: str, model: type) -> Callable[[Path, Mapping[str
 
 
 def _meshers_after(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-    """The kind the meshers fill declared after every kind whose outputs they read, since a job runs
-    its batches in the kinds' order (workflow.md § 7): said at that kind in `stages.toml`."""
+    """The kind the meshers fill declared after every kind whose outputs they read, since a case's
+    stages run in the kinds' order, each after those it takes from (jobs.md § 4.2): said at that kind
+    in `stages.toml`."""
     held, found = loaded_["stages"], loaded_["meshers"]
     filled = [id(k) for k in _filling(held, "meshers")]
     given: set[str] = set()
@@ -546,8 +553,8 @@ def _meshers_after(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionErr
         reads = {t for m in found.values() for t in m.reads.values()} if id(kind) in filled else set()
         if reads - given:
             return [DefinitionError(located(root, "stages"), [(
-                f"kinds.{name}", say("its meshers read {types}, which no kind declared before it gives: a job runs its "
-                                     "batches in the kinds' order", types=sorted(reads - given)))])]
+                f"kinds.{name}", say("its meshers read {types}, which no kind declared before it gives: a case's "
+                                     "stages run in the kinds' order", types=sorted(reads - given)))])]
         given |= {*kind.stated_outputs().values(), *kind.asked.values()}
         given |= {t for m in found.values() for t in m.writes.values()} if id(kind) in filled else set()
     return []
@@ -555,11 +562,15 @@ def _meshers_after(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionErr
 
 def _engines_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
     """Each environment definition's parser, main loop, formulations' modules and checks' programs
-    held to `programs.toml`, and the environment its parser's read runs in one that exists
-    (definitions.md § 2.2; envs.md § 5.2)."""
-    context = {"programs": loaded_["programs"], "environments": _environment_names(loaded_)}
-    return [e for name, d in _definitions(loaded_).items()
-            for e in _at(located(root, "environments", name), EnvironmentDefinition, d.references(context))]
+    held to `programs.toml`; and each check's reader one of the generic readers or of those the
+    engine the run layer's table runs in it registers (definitions.md § 2.2; envs.md §§ 5.2, 6.4)."""
+    context, tools, adapters = {"programs": loaded_["programs"]}, loaded_["tools"], registered()
+    out = []
+    for name, d in _definitions(loaded_).items():
+        engine = tools.engine_of(name)
+        readers = d.readers_problems(engine, adapters[engine]) if engine in adapters else []
+        out += _at(located(root, "environments", name), EnvironmentDefinition, d.references(context) + readers)
+    return out
 
 
 def _plans(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
@@ -568,7 +579,6 @@ def _plans(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
     before it gives by type, no kind twice in one route; and the solve's kind one its step can hold —
     one the plan composes, filled by the engine."""
     held = loaded_["stages"]
-    fillers = {name: loaded_[f.declarations] for name, f in held.fillers.items() if f.rule == "plan"}
     before: list[str] = []                       # the kinds every engine's stages begin with, before its plan's
     for step in held.steps.values():
         if step.plan:
@@ -585,10 +595,14 @@ def _plans(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
         solve = held.kinds.get(p.solve.kind)
         if solve is None:
             problems.append(("plan.solve.kind", say("{kind} is no kind `stages.toml` declares", kind=p.solve.kind)))
-        elif p.solve.kind not in held.planned() or not (solve.filled_by in held.fillers
-                                                        and held.fillers[solve.filled_by].engine):
+        elif p.solve.kind not in held.planned() or solve.tool != ENGINE:
             problems.append(("plan.solve.kind", say("{kind} is no kind the solve can hold: one the engine's plan "
-                                                    "composes, which the engine fills", kind=p.solve.kind)))
+                                                    "composes, whose tool is the engine", kind=p.solve.kind)))
+        elif p.solve.cut is not None:            # the cut names the process count and the solve's inputs alone
+            named = {n for a in p.solve.cut for n, _ in placeholders(a)} - {RANKS} - set(solve.stated_inputs())
+            if named:
+                problems.append(("plan.solve.cut", say("{names}: neither {ranks} nor an input of the solve",
+                                                       names=sorted("{%s}" % n for n in named), ranks="{ranks}")))
         # What the geometry gives only when asked — the script's own mesh — counts as given on the
         # route a case takes where the script writes its own mesh alone (`meshers.route`).
         for route_name in type(p.mesh).model_fields:
@@ -606,9 +620,9 @@ def _plans(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
                 if b.kind in seen:
                     problems.append((at, say("the kind {kind} twice in one route", kind=b.kind)))
                 seen.add(b.kind)
-                decl = fillers.get(kind.filled_by, {}).get(b.filler)
+                decl = loaded_[kind.tool].get(b.filler) if kind.tool in loaded_ else None
                 if decl is None:
-                    problems.append((at, say("{filler} is no {type}", filler=b.filler, type=spoken(kind.filled_by))))
+                    problems.append((at, say("{filler} is none of the {type}", filler=b.filler, type=kind.tool)))
                     continue
                 lacking = sorted(set(decl.reads.values()) - given)
                 if lacking:
@@ -678,17 +692,88 @@ def _importers_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionE
     return errors
 
 
+def _tools_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """What the run layer's table names of other files, each at its key (definitions.md § 2.2; jobs.md
+    § 1.3): every stage kind has its row, and names no kind `stages.toml` lacks; a kind whose tool the
+    route names takes its place from its tool's row, and every other kind states it; no row of a
+    mesher or a converter names one no declaration holds, and every mesher and converter an engine's
+    route names has its row; each place is an environment's name or `engine`, never `engine` for a
+    tool every engine shares — a kind no engine keys, the geometry — nor for one of femkit's own
+    programs, which belong to no engine; each engine is one an adapter registers, with an
+    environment there is, and a GPU environment made from that environment's definition's [cuda]
+    part; each program a name of `programs.toml`."""
+    tools, held, envs = loaded_["tools"], loaded_["stages"], loaded_["environments"]
+    names = set(envs) | {ENGINE}
+    problems: list[tuple[tuple, Sentence]] = []
+
+    def place_of(at: tuple, place: str, shared: bool = False) -> None:
+        if place not in names:
+            problems.append((at, say("{place} is neither an environment's name nor {engine} (the environments are: "
+                                     "{environments})", place=place, engine=ENGINE, environments=sorted(envs))))
+        elif shared and place == ENGINE:
+            problems.append((at, say("{engine} means nothing here: this tool belongs to no engine", engine=ENGINE)))
+
+    problems += [(("kinds", k), say("{kind} is no kind `stages.toml` declares", kind=k)) for k in tools.kinds
+                 if k not in held.kinds]
+    problems += [(("kinds",), say("{kind} has no row: where its tool runs, and its resources, are this table's",
+                                  kind=k)) for k in held.kinds if k not in tools.kinds]
+    for k, row in tools.kinds.items():
+        kind = held.kinds.get(k)
+        if kind is None:
+            continue
+        routed = kind.tool not in (None, ENGINE)
+        if routed and row.runs is not None:
+            problems.append((("kinds", k, "runs"), say("its tool is one an engine's route names, which runs where its "
+                                                       "own row among the {tools} says", tools=kind.tool)))
+        elif not routed and row.runs is None:
+            problems.append((("kinds", k, "runs"), say("where its tool runs is stated nowhere")))
+        elif row.runs is not None:
+            place_of(("kinds", k, "runs"), row.runs, shared="engine" not in kind.per)
+    for declarations in sorted({k.tool for k in held.kinds.values() if k.tool not in (None, ENGINE)}):
+        if declarations not in loaded_:
+            continue
+        rows = tools.routed(declarations)
+        problems += [((declarations, name), say("{name} is none of the {tools}", name=name, tools=declarations))
+                     for name in rows if name not in loaded_[declarations]]
+        for name, place in rows.items():
+            place_of((declarations, name), place)
+    routed = {(held.kinds[b.kind].tool, b.filler) for d in _definitions(loaded_).values() if (p := plan_of(d)) is not None
+              for r in type(p.mesh).model_fields if (taken := getattr(p.mesh, r)) is not None for b in taken.blocks
+              if b.kind in held.kinds and held.kinds[b.kind].tool not in (None, ENGINE)}
+    problems += [((declarations,), say("{name}, which an engine's route names, has no row: where it runs is this "
+                                       "table's", name=name))
+                 for declarations, name in sorted(routed) if name not in tools.routed(declarations)]
+    adapters, gpus = registered(), tools.gpus()
+    for engine, row in tools.engines.items():
+        if engine not in adapters:
+            problems.append((("engines", engine), say("no engine adapter registers {engine} (registered: {registered})",
+                                                      engine=engine, registered=sorted(adapters))))
+        if row.environment not in envs or row.environment in gpus:
+            problems.append((("engines", engine, "environment"), say("{environment} is no environment's definition",
+                                                                     environment=row.environment)))
+        elif row.gpu is not None and row.gpu not in envs:
+            problems.append((("engines", engine, "gpu"), say("the definition of {environment} has no {cuda} part to "
+                                                             "make it from", environment=row.environment,
+                                                             cuda="[cuda]")))
+    for name, place in tools.programs.items():
+        if "programs" in loaded_ and (name not in loaded_["programs"] or is_path(name)):
+            problems.append((("programs", name), say("{name} is no program of `programs.toml` an operation starts",
+                                                     name=name)))
+        place_of(("programs", name), place, shared=True)
+    return _at(located(root, "tools"), ToolsTable, problems)
+
+
 #: Every check between two types' files, each run once after every type loaded (definitions.md § 2.2).
 BETWEEN = (
     Between("programs", ("environments",), _programs_placed),
-    Between("artifacts", ("environments",), _artifacts_opened),
-    Between("stages", ("environments", "artifacts", "programs"), _stages_named),
+    Between("artifacts", ("meshers",), _artifacts_opened),
+    Between("stages", ("artifacts", "programs"), _stages_named),
     Between("stages", ("meshers",), _meshers_after),
-    Between("meshers", ("environments", "artifacts", "programs", "stages"), _blocks_named("meshers", MesherDefinition)),
-    Between("converters", ("environments", "artifacts", "programs", "stages"),
-            _blocks_named("converters", ConverterDefinition)),
-    Between("environments", ("programs",), _engines_named),
-    Between("environments", ("stages", "meshers", "converters"), _plans),
+    Between("meshers", ("artifacts", "programs", "stages"), _blocks_named("meshers", MesherDefinition)),
+    Between("converters", ("artifacts", "programs", "stages"), _blocks_named("converters", ConverterDefinition)),
+    Between("tools", ("environments", "stages", "meshers", "converters"), _tools_named),
+    Between("environments", ("programs", "tools"), _engines_named),
+    Between("environments", ("stages", "meshers", "converters", "tools"), _plans),
     Between("formulations", ("step_kinds", "properties", "templates"), _formulations_named),
     Between("step_kinds", ("dispersion",), _step_kinds_named),
     Between("properties", ("dispersion", "importers"), _properties_named),
@@ -727,34 +812,43 @@ def environments(ctx: Context) -> dict[str, EnvironmentDefinition]:
     return _cached(ctx, "environments")
 
 
-def _engines(envs: dict[str, EnvironmentDefinition]) -> dict[str, str]:
-    """Each engine ``envs`` declare, by its name, with the environment whose definition declares it."""
-    return dict(sorted((env.engine, name) for name, env in envs.items()
-                       if env.engine is not None and not name.endswith(CUDA_SUFFIX)))
+def _engines(table: ToolsTable) -> dict[str, str]:
+    """Each engine the run layer's table names, by its name, with its environment (jobs.md § 1.3)."""
+    return dict(sorted((engine, row.environment) for engine, row in table.engines.items()))
 
 
 def load_engines(root: Path) -> dict[str, str]:
     """Each engine `study prep --engine` may name, with the environment it resolves to (`engines`),
-    read from the environments' files under ``root``."""
-    return _engines(load_environments(root))
+    read from the run layer's table under ``root``."""
+    return _engines(load_tools(root))
 
 
 def engines(ctx: Context) -> dict[str, str]:
-    """Each engine `study prep --engine` may name, with the environment it resolves to: the engine
-    environment whose definition declares it — one alone, two declaring one refused when they load
-    (definitions.md § 2.2; framework.md § 5)."""
-    return _engines(environments(ctx))
+    """Each engine `study prep --engine` may name, with the environment it resolves to: its row of the
+    run layer's table, the one home of that link (jobs.md § 1.3; framework.md § 5)."""
+    return _engines(tools(ctx))
 
 
-def with_gpus(ctx: Context, name: str, gpus: int) -> str | None:
-    """The environment ``name`` runs as where ``gpus`` are asked (envs.md § 3.5): itself
-    with none; with any, its CUDA environment, `<name>-cuda` — None where its definition has no
-    CUDA part. The one home of the twin by GPUs: a job's (jobs.md § 3, step 4), the one a GPU
-    validate names (envs.md § 6.5)."""
-    if gpus <= 0:
-        return name
-    twin = name + CUDA_SUFFIX
-    return twin if twin in environments(ctx) else None
+def tools(ctx: Context) -> ToolsTable:
+    """The run layer's one table of where each tool runs, loaded once per invocation (jobs.md § 1.3)."""
+    return _cached(ctx, "tools")
+
+
+def scripts_run_in(ctx: Context) -> frozenset[str]:
+    """Each environment the run layer's table runs a script of the person's in — where it runs the
+    tool of each stage kind that brings a part — `engine` each engine's environment, never its GPU
+    environment, since only a solve runs there: the environments that take the packages the projects
+    list (models.md § 2; jobs.md § 1.3)."""
+    held, table = stages(ctx), tools(ctx)
+    places = {table.kinds[k].runs for k, kind in held.kinds.items() if kind.brings is not None and k in table.kinds}
+    return frozenset(e for p in places if p is not None
+                     for e in ([r.environment for r in table.engines.values()] if p == ENGINE else [p]))
+
+
+def program_environment(ctx: Context, name: str) -> str:
+    """The environment femkit's own program ``name`` runs in, as the run layer's table's `[programs]`
+    says (jobs.md § 1.3)."""
+    return tools(ctx).programs[name]
 
 
 def control(ctx: Context) -> ControlDefinition:
@@ -874,6 +968,10 @@ def load_environments(root: Path) -> dict[str, EnvironmentDefinition]:
     return typed(root, "environments")
 
 
+def load_tools(root: Path) -> ToolsTable:
+    return typed(root, "tools")
+
+
 def load_managers(root: Path) -> dict[str, ManagerKind]:
     return typed(root, "managers")
 
@@ -986,6 +1084,7 @@ class Catalogue:
     schemas (projects.md § 7)."""
 
     control: ControlDefinition = _type("channels.txt, control.txt", ControlDefinition, _control)
+    tools: ToolsTable = _type("jobs/tools.toml", ToolsTable, _tools)
     environments: dict[str, EnvironmentDefinition] = _type("environments/<name>.toml", EnvironmentDefinition,
                                                            _environments)
     managers: dict[str, ManagerKind] = _type("managers/<kind>.toml", ManagerKind, _managers)

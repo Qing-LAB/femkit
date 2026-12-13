@@ -45,9 +45,8 @@ exists:
 | `bash run.sh`, in a stage folder ([`jobs.md`](jobs.md)) | that stage's run, as `job.sh` runs it. With `--dry-run`, it prints how the run enters its environment and what it would run, and runs nothing | a stage is read, tried and run on its own: its run script is the one place that says how its run enters its environment and what it runs |
 
 The registry builds the first three (§ 6). The install script, `job.sh` and
-`run.sh` are no adapters over it: none builds an operation. `bash job.sh`
-is not built yet, and today a run starts only through `job launch`: plan
-§ 4, 14b ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+`run.sh` are no adapters over it: none builds an operation
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decision 4).
 
 ## 2. Declaring an operation
@@ -62,8 +61,9 @@ says when a domain has a second one). `schema check|docs` live in
   it.** What another domain needs from a domain, such as a check, a record
   or a reader, lies in that domain's library modules, which its own
   operations module uses too: the one check of a project lies in
-  `models/check.py`, and what a command on one study's stages chooses, its
-  engine and its machine, in `workflow/chosen.py`. One operation composes
+  `models/check.py`; what a command on one study's stages chooses, its
+  engine in `workflow/chosen.py` and its machine in the run layer's
+  `jobs/prepare.py`. One operation composes
   others: `env bootstrap` runs `config init`'s and `env install`'s plans
   within its own (§ 3), so `jobs/setup.py` imports their operations; no
   other module does.
@@ -73,8 +73,7 @@ says when a domain has a second one). `schema check|docs` live in
 - **One verb for one act.** `study prep` is the one verb that prepares: it
   writes a study's stages and jobs, and prepares each of them to run
   ([`jobs.md`](jobs.md)). No verb prepares a stage or a job apart from its
-  study. Today `job prepare` prepares one folder on its own: it goes with
-  plan § 4, 14b.
+  study.
 
 ### 2.1 A read-only operation
 
@@ -163,11 +162,9 @@ class Outcome(Result):                    # the result of apply
   by `view.command` where that situation is found: an install that failed
   offers its log, a name that is none of its kind's offers their listing,
   a request is offered again, a setting a command lacks is offered by
-  `config/settings.py`. Not built
-  yet: the job commands' and `result show`'s next steps come from the run
-  layer's tables with plan § 4, 14b, a save's impact's `job cancel`, for a
-  job still running a stage it replaces, among them
-  ([`jobs.md`](jobs.md) § 5.5).
+  `config/settings.py`. The job commands' next steps are their stages' and
+  jobs' tables', and so is a save's impact's `job cancel`, for a job still
+  running a stage it replaces ([`jobs.md`](jobs.md) § 5.5).
 - **An upload in, a file out: one shape each, served by every surface.**
   - **An upload** is a request field declared `upload`
     (`json_schema_extra={"upload": true}`, [`core.md`](core.md) § 2). That
@@ -465,10 +462,9 @@ writes a study's run facts takes one field for the machine,
 `jobs.requests.machine`, `--machine`. [`framework.md`](framework.md) § 7.2
 lists those commands. `case list`, which shows cases alone, takes none.
 Every next step femkit composes for a run folder carries its `--machine`,
-as it carries `--project` ([`jobs.md`](jobs.md) §§ 1, 1.2). Today that
-field is `jobs.requests.target`, spelt `--target`: the code follows with
-plan § 4, 14b. Each command declares with the engine's field whether it
-is required, or whether it takes two of it. No command reads its
+as it carries `--project` ([`jobs.md`](jobs.md) §§ 1, 1.2). Each command
+declares with the engine's field whether it is required, or whether it
+takes two of it. No command reads its
 absence as no engine chosen. A missing one is refused one way,
 `engine-unchosen`, offering the engines that can solve the study, as the
 field declares it once ([`models.md`](models.md) § 11.1;
@@ -486,10 +482,6 @@ field declares it once ([`models.md`](models.md) § 11.1;
 | a field with no default | required |
 
 Every option is one the person may type, and every help and form shows it.
-Today a sequence's walk writes two options the person never types,
-`--in-sequence` and `--in-job`, marked `hidden` and left out of the help and
-the page's form ([`core.md`](core.md) § 2): they, and the mark with them, go
-with plan § 4, 14b.
 
 - Underscores become dashes (`cuda_architectures` → `--cuda-architectures`).
 - **A study is the first argument.** Every command that needs a study names
@@ -679,9 +671,6 @@ Its routes, `serve`, and the page are [`web.md`](web.md)'s.
 DOMAINS = ("femkit.config.operations", "femkit.envs.operations", ...)
 PARTS: tuple[str, ...] = ("femkit.models.project", "femkit.materials.material", ...)
                                              # the modules that own part schemas, each declaring REGISTERS
-HANDING: tuple[str, ...] = ("femkit.workflow.operations", "femkit.projects.operations")
-                                             # the modules that hand the jobs domain something, each
-                                             # declaring HANDS (jobs.makers.HandDown)
 MACHINES: tuple[str, ...] = ("femkit.envs.control", "femkit.envs.state", ...)
                                              # the modules that bind a state machine of femkit's, each
                                              # declaring its states.Binding among its names
@@ -695,18 +684,16 @@ def register_parts(name, registers: Registration) -> None   # what the module `n
                                              # and the check frame, beside every other name's, replacing what
                                              # `name` registered before. part_checks does this for each
                                              # module of PARTS, and a test for a part kind of its own
-def register_hands(name, hands: HandDown) -> None   # what the module `name` hands the jobs domain, beside every
-                                             # other name's, replacing what `name` handed before. femkit's
-                                             # start does this for each module of HANDING, and a test for its own
 def register_verbs(name, verbs: Iterable[Verb]) -> None   # the verbs the module `name` declares, handed to the
                                              # vocabulary beside every other name's, replacing what `name`
                                              # handed before. femkit's start does this for each module of
                                              # DOMAINS, with its operations' verbs, and a test for verbs of its own
 ```
 
-The registry holds four lists, each the one list of its kind: where
-operations live, where part schemas live, what hands the jobs domain
-something, and what binds a state machine.
+The registry holds three lists, each the one list of its kind: where
+operations live, where part schemas live, and what binds a state machine.
+It is also the one place that hands the design layer the run layer's
+answers (below).
 
 - Adding a verb to an existing domain changes only that domain's operations
   module.
@@ -726,10 +713,7 @@ something, and what binds a state machine.
 | `keys` | the key of each schema beside which a declaration states keys, and what states them ([`web.md`](web.md) § 8.3): a physics' formulation, a step's kind, a material's properties |
 | `packages` | what gives the conda packages that the projects under the projects root declare for their scripts ([`envs.md`](envs.md) § 3.6). It is the project file's module's, and one module's alone |
 
-Adding such a module adds a line to `PARTS`. A module that hands the jobs
-domain something declares it in one shape too, `HANDS =
-jobs.makers.HandDown(...)`, with its `setup` (below). Adding one adds a
-line to `HANDING`.
+Adding such a module adds a line to `PARTS`.
 
 The command groups are one table of data, `femkit/data/groups.toml`. It is a
 type of shipped definition that the catalogue loads
@@ -769,32 +753,36 @@ it:
   ([`envs.md`](envs.md) § 3.6). That is the `packages` of the
   one module of `PARTS` that registers it; two such modules, or none, is a
   defect.
-- **The jobs domain.** It hands the jobs domain what the domains above it
-  give it, in one declared shape, as a module of `PARTS` registers in one.
-  Each module of `HANDING` declares `HANDS = jobs.makers.HandDown(...)`,
-  filled only with what it has:
-  - `setup`: the step a machine's setup ends with, `project demos`. It is
-    the `projects` domain's, so `env bootstrap`, in `jobs`, ends with it
-    while importing nothing above it ([`envs.md`](envs.md) § 7.3).
+- **The run layer's answers.** The design layer imports nothing of the
+  run layer ([`framework.md`](framework.md) § 7.1). Where a design package
+  must say a run fact, the registry hands it the run layer's answer, in one
+  call, `_bind_run_layer`, made at femkit's start:
+  - the projects domain is handed, by `projects.state.provide`, whether a
+    job runs in a folder, the addresses of the jobs launched from this
+    machine under it, and those addresses a move carries
+    (`jobs.stages.for_projects`; [`projects.md`](projects.md) § 7);
+  - the check frame is handed, by `projects.checking.provide_scripts`,
+    where the run layer's table runs a script of the person's: for each
+    part kind a stage kind brings, where its script runs and the modules it
+    may import there; the environments that take a project's packages; and
+    where a project's `definitions.py` runs (`jobs.writing.for_checks`;
+    [`models.md`](models.md) §§ 2, 3, 5.2; [`jobs.md`](jobs.md) § 1.3).
 
-  `register_hands` hands them by one call, `jobs.makers.provide`, every
-  name's at once. The jobs domain imports nothing above it, and holds what
-  it is handed in that one module. No job's next step is handed down:
-  prep writes each job's next line into its folder ([`jobs.md`](jobs.md)
-  § 1.2). Not built yet (plan § 4, 14b): today `HandDown` also holds
-  `makers`, each the operation a job folder's `maker.json` names with its
-  one function of next steps (`study prep`'s, the workflow's), and
-  `places`, the project a job folder lies in (the `projects` domain's).
-  `job launch`, `job status` and a finished job end with the maker's
-  steps.
+  These two are all it hands. A run's record of what it took is named in an
+  observe stage's command by a placeholder, `{shared}`, which folder writing
+  fills ([`workflow.md`](workflow.md) § 2.1), and is handed to no package.
+
+  No job's next step is handed down: prep writes each job's next line into
+  its folder ([`jobs.md`](jobs.md) § 1.2). The step a machine's setup ends
+  with, `project demos`, is named in `jobs/setup.py`, which imports the
+  projects domain's requests, below it ([`envs.md`](envs.md) § 7.3).
 - **A registration is by name, and the same name registered again replaces
-  what it registered.** `register_parts` and `register_hands` are the calls
-  femkit's start makes for each module of `PARTS` and `HANDING`, by the
-  module's name. A test makes the same calls for a part kind, a check or a
-  hand-down of its own, under a name of its own, within its process
-  ([`testing.md`](testing.md) § 2.1). No lower layer keeps a registration of
-  its own. The door, the check frame and the jobs domain are each handed the
-  whole, every name's together. Nothing takes one back but the same call
+  what it registered.** `register_parts` is the call femkit's start makes
+  for each module of `PARTS`, by the module's name. A test makes the same
+  call for a part kind or a check of its own, under a name of its own,
+  within its process ([`testing.md`](testing.md) § 2.1). No lower layer
+  keeps a registration of its own. The door and the check frame are each
+  handed the whole, every name's together. Nothing takes one back but the same call
   with nothing in it.
 - **The server.** It hands the server what it loads before it starts
   (`femkit/server/startup.py`): the project layout, then the page's

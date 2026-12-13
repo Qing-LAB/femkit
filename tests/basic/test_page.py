@@ -98,7 +98,7 @@ CHANGED = [
     ("page.toml", 'shows = "issues"\ncontext = ["project"]', 'shows = "issues"\ncontext = ["galaxy"]',
      "workspaces[0].panels[1].context[0]"),                                                # a context undeclared
     ("page.toml", 'document = "project.graph"\ncontext = ["project"]',
-     'document = "project.graph"\ncontext = ["project", "target"]', "workspaces[0].context"),  # one its document takes not
+     'document = "project.graph"\ncontext = ["project", "machine"]', "workspaces[0].context"),  # one its document takes not
     # within a context it does not depend on; a key holding no list; saying nothing where it holds no choice
     ("page.toml", WITHIN, 'within = "study"\nrows = "engines"\ndepends = ["project"]', "context[2].within"),
     ("page.toml", WITHIN, 'within = "study"\nrows = "name"\ndepends = ["study"]', "context[2].rows"),

@@ -61,7 +61,7 @@ KEY = "models.observables"   # the key the layout names this schema by (projects
 OBSERVABLE = "observable"    # its object type, whose table the layout's declaration names (projects.md § 4)
 #: The shape of a case's observables' file, `observables.nc`, its `schema` attribute (models.md §§ 2,
 #: 10.1): written by the observe stage from its document, held on read by the results domain.
-OBSERVED = 1
+OBSERVED = 2
 ARGUMENTS = 1                # an observable's function takes one argument, `case` (models.md § 5.2)
 #: What `case` hands a function of what its `takes` lists: each field of `takes`, with the table of
 #: `case` it is read from, `case.defs.<name>` and `case.groups.<name>` (models.md § 5.2) — the one
@@ -132,14 +132,14 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     written = yield from _script(c, part, data, table)
     project = c.opened.parts.get(c.opened.layout.project_kind)
     known = sorted(objects(c.opened, project, DEFINITION)) if c.known else None
-    for study_name in data.studies:                # each study it reads states its observe job (models.md § 5.1)
+    for study_name in data.studies:                # each study it reads states `[observe]` (models.md § 5.1)
         kind = field_extras(ObservablesPart.model_fields["studies"]).get("ref")
         study = next((p for p in c.opened.parts.values() if p.address.kind == kind and p.address.name == study_name
                       and p.data is not None), None)
         if study is not None and getattr(study.data, "observe", "") is None:
             yield c.issue(study, "observe", code="resource-unstated",
                           sentence=say("{part} reads the study {study}, which has no {observe}: add it, with the "
-                                       "resources of the job that computes its observables", part=str(part.address),
+                                       "resources its observe stages ask", part=str(part.address),
                                        study=study_name, observe="[observe]"))
     for name, o in data.observables.items():
         at = (*table, name)
@@ -177,21 +177,21 @@ def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[
     """`observe.py`, read without running it by the one static reader (models.md § 5.2): each fault
     at its line; each observable's function there, taking one argument. What it may import is what
     the environment the stage that brings this part runs in provides (`Checking.running`; the
-    observe stage kind, workflow.md § 2.1) and the packages its project lists for that environment
-    (models.md § 2). It gives the file as read, none where it is not there or is not text."""
+    observe stage kind, as the run layer's table runs it, jobs.md § 1.3) and the packages its project
+    lists (models.md § 2). It gives the file as read, none where it is not there or is not text."""
     script = c.opened.layout.script(part.address.kind)
     held = c.opened.held_by(part.address).get(script)
     if held is None:
         return None                                           # the door says it is missing
     project = c.opened.parts.get(c.opened.layout.project_kind)
     running = c.running.get(part.address.kind)
-    own = projects.modules(project.data, running.environment) \
-        if running is not None and project is not None and project.data is not None else []
+    own = projects.modules(project.data) if running is not None and project is not None and project.data is not None \
+        else []
     try:
         written = functions.read(
             held.data.decode("utf-8"), name=script, handed=HANDED.values(),
             modules=[*(running.modules if running is not None else ()), *own],
-            beyond=(lambda module: projects.adding(module, running.environment)) if running is not None else None)
+            beyond=projects.adding if running is not None else None)
     except UnicodeDecodeError as exc:
         yield at_line(c.opened, held, functions.Fault(None, "not-python",
                                                       say("{script} is not UTF-8 text, from byte {at}", script=script,

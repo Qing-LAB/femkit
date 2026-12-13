@@ -1,13 +1,13 @@
 """ElmerGrid's conversion (geometry.md § 8): the block of Elmer's plan that makes Elmer's mesh from
 Gmsh's, and writes its report, inside Elmer's environment:
 
-    python convert.py MESH HANDED RANKS OUT REPORT
+    python convert.py MESH HANDED OUT REPORT
 
 MESH is the mesh stage's mesh, Gmsh's MSH 2.2 text format; HANDED a `handed` document, the groups
-the conversion hands Elmer, by the dimensions its converter's `hands` declares; RANKS a `ranks` document, the solve's rank count.
-It writes MESH with those groups alone, `elmer.msh`, beside OUT, runs `ElmerGrid 14 2 elmer.msh -out
-OUT`, and, where the solve runs on more than one rank, cuts OUT in place, `ElmerGrid 2 2 OUT -metis
-RANKS`, which keeps `mesh.names` (measured 2026-11-28). Then femkit's report step reads each handed
+the conversion hands Elmer, by the dimensions its converter's `hands` declares. It writes MESH with
+those groups alone, `elmer.msh`, beside OUT, and runs `ElmerGrid 14 2 elmer.msh -out OUT`: the same
+whatever the solve's process count, since the solve's own run cuts its mesh for it (geometry.md § 8;
+jobs.md § 4, block 12). Then femkit's report step reads each handed
 group's number from OUT's `mesh.names` — Gmsh's physical tag, as ElmerGrid keeps it — counts its
 elements in OUT's `mesh.elements` (a body) or `mesh.boundary` (a face), and writes REPORT, a
 `report` document (geometry.md § 8). Its check holds every handed group to be in the report
@@ -17,7 +17,7 @@ Why only bodies and faces (measured 2026-11-25, ElmerGrid of Elmer 26.2): ElmerG
 group's name, and in 3-D an edge or a point group makes it read the mesh as 2-D and drop every body's
 and face's name. OUT is named without a dot, since ElmerGrid cuts an output name at its first dot.
 
-A program run in the meshing job with `documents.py`, `process.py`, `report.py` and the message
+A program run in a case's job, in its conversion stage, with `documents.py`, `process.py`, `report.py` and the message
 renderer, `sentence.py`, beside it (framework.md § 1): it imports the standard library, what the
 `elmer` environment holds — meshio and NumPy — `documents`, `process`, through which it starts
 ElmerGrid, `report`, the one writer of a report, and `sentence`, by which it says its stop. It exits 0 when it wrote the report;
@@ -99,28 +99,26 @@ def report(out: str, groups: dict, dimension: int) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 5:
-        return documents.stop(say("usage: {usage}", usage="python convert.py MESH HANDED RANKS OUT REPORT"), 2)
-    mesh, handed_file, ranks_file, out, report_file = argv
+    if len(argv) != 4:
+        return documents.stop(say("usage: {usage}", usage="python convert.py MESH HANDED OUT REPORT"), 2)
+    mesh, handed_file, out, report_file = argv
     if "." in os.path.basename(out):
         return documents.stop(say("{file}: ElmerGrid cuts an output name at its first dot; name it without one",
                                   file=out), 2)
     try:
-        doc = documents.read(handed_file, "handed")
-        ranks = documents.read(ranks_file, "ranks")["ranks"]
+        doc = documents.read(handed_file, documents.HANDED)
     except documents.Malformed as exc:
         return documents.stop(exc.sentence, 2)
     groups, dimension = doc["groups"], doc["dimension"]
     given = os.path.join(os.path.dirname(os.path.abspath(out)), HANDED)
     handed(mesh, groups, given)
     # No time limit of its own: the run's wall time bounds it, and `job cancel` stops it.
-    for command in (["ElmerGrid", "14", "2", given, "-out", out],
-                    *([["ElmerGrid", "2", "2", out, "-metis", str(ranks)]] if ranks > 1 else [])):
-        result = process.run(command)
-        print(result.stdout, result.stderr, sep="", end="", flush=True)   # into the run's log
-        if not result.ok:
-            return documents.stop(say("{command} exited with {status}", command=command_words(command[:3]),
-                                      status=result.returncode))
+    command = ["ElmerGrid", "14", "2", given, "-out", out]
+    result = process.run(command)
+    print(result.stdout, result.stderr, sep="", end="", flush=True)   # into the run's log
+    if not result.ok:
+        return documents.stop(say("{command} exited with {status}", command=command_words(command[:3]),
+                                  status=result.returncode))
     return reported(out, groups, dimension, report_file)
 
 

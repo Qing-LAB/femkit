@@ -134,9 +134,7 @@ held back, `computed/<study>/held_back.json`
 ([`workflow.md`](workflow.md) § 6), come with plan § 4, T. With the map
 (plan § 4, checklist item 14e), `.femkit/python/` becomes femkit's folder in
 every project, written by `project stubs`
-([`translation.md`](translation.md) § 10). The job folders are not built
-yet (plan § 4, checklist item 14b): today a study's jobs are launch
-folders, at `runs/<study>/<machine>/launch/<name>/`.
+([`translation.md`](translation.md) § 10).
 
 - **Only data, facts and design are the project's protected data.** Where
   the page draws a node is not. A position says nothing of what connects to
@@ -414,10 +412,6 @@ that is the name of a machine it is prepared for, since
 Prep, which knows the machine, refuses such a pair before anything is
 written, `machine-in-name`, naming the study and the machine.
 
-Not built yet (plan § 4, checklist item 14b): today a job's folder is
-`launch:<study>/<name>`, and a job launched from this machine is also
-`job:<id>`, its address under `<state>`.
-
 ## 6. The one door — `femkit/projects/`
 
 - **Only this package** forms a path in a project, opens a project's file,
@@ -432,7 +426,10 @@ Not built yet (plan § 4, checklist item 14b): today a job's folder is
   and the parts in each. It is read from the folders as the layout declares
   them. The page's lists are drawn from it, and so are the graph's grouping
   folders, each a tag on its parts' cards. The global library is listed the
-  same way.
+  same way. In a folder femkit or a run writes, the door goes only as deep
+  as what it forms there (§ 4, `holds`): a stage's folder is listed with
+  its own files, and never walked further. What a run left inside it is
+  the jobs domain's.
 - **Opening a project** reads the project file and every part the layout
   finds, each through its schema, and **each on its own**. A part that does
   not load is a finding on that part: its file, its key path and its reason.
@@ -789,9 +786,8 @@ Not built yet (plan § 4, checklist item 14b): today a job's folder is
     - for one that is `not_a_demo`, an `info` finding `not-a-demo`, naming
       it. Its steps are the state's, `project rename` first.
   - **Who places them.** `project demos` alone.
-    - `env bootstrap` lies below the `projects` domain and places none. Its
-      outcome ends with `project demos` as its next step, handed down by the
-      registry as a maker's next steps are ([`envs.md`](envs.md) § 7.3).
+    - `env bootstrap` places none. Its outcome ends with `project demos` as
+      its next step ([`envs.md`](envs.md) § 7.3).
     - `formulation verify` places none. It refuses a benchmark's demo that
       is `missing`, `out_of_date`, `changed` or `not_a_demo`, and names
       `project demos <template>` for it, since a proof rests on femkit's
@@ -849,15 +845,11 @@ Not built yet (plan § 4, checklist item 14b): today a job's folder is
   - **Its jobs follow a move.** A job's records, its start records among
     them, lie in its job folder inside the project, and each names the
     project by no path of its own. So a rename, a remove, a restore or a
-    demo's replacement moves them with the project, and nothing outside the
-    project is rewritten ([`jobs.md`](jobs.md)). Not built yet (plan § 4,
-    checklist item 14b): the state is named `held` in the code, and its
-    test is `jobs.addresses.inside`, the addresses of the jobs launched
-    from this machine; a launch folder's next steps lie in its
-    `maker.json`; and the jobs domain's
-    `jobs.addresses.moved(folder, to)` relocates the address of each ended
-    job under the folder moved, kept under `<state>`, and forgets it for a
-    folder moved to the trash, as a step of each move's plan.
+    demo's replacement moves them with the project. The one thing outside
+    the project that a move changes is the address of each ended job
+    launched from this machine under it, which the jobs domain relocates,
+    or forgets for a move to the trash, as a step of the move's plan
+    ([`jobs.md`](jobs.md) § 5.4).
   - **`project rename NEW`** moves the project's folder to the place that
     `NEW` names under the projects root. It does so in one rename on one
     file system, never over anything there

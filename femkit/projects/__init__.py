@@ -12,7 +12,7 @@ Its modules, each the one home of what it names:
                    folder, a job (§ 5)
 - `layout`       — the layout as data: each part kind's folder, shape, fixed files, schema, rank,
                    library and writer; each folder that holds no part, and what the door forms
-                   inside one — a case's file, a stage's folder, a launch folder; the object
+                   inside one — a case's file, a stage's folder, a job's folder; the object
                    types; the files an editor keeps; the kind `project list` names (§ 4)
 - `schemas`      — the part schemas, registered by the registry at start, never imported; the
                    `schema` key every part's file opens with (`PartFile`) (§ 6)
@@ -25,7 +25,7 @@ Its modules, each the one home of what it names:
                    in place of the file's, in memory; a name found, the project's own first, then
                    the library's; a finding at a part's file and key; a part's text; the
                    references between parts; femkit's own outputs read and written, a case's file
-                   and the cases written; a stage's folder and a launch folder formed; a file the
+                   and the cases written; a stage's folder and a job's folder formed; a file the
                    person wrote saved exactly as typed, never over one changed since it was
                    opened; femkit's shipped parts, and a new library seeded with them; a new
                    folder part a person brings written whole, never over or into one (§§ 2, 3,

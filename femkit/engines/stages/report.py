@@ -36,4 +36,4 @@ def write(path: str, groups: dict) -> None:
     """The report of an engine's mesh written to ``path`` (geometry.md § 8): ``groups``, each group
     the engine's mesh holds, by name, with its `regions` as the engine names them and its number of
     `elements` there."""
-    documents.write(path, "report", documents.make("report", groups=groups))
+    documents.write(path, documents.REPORT, documents.make(documents.REPORT, groups=groups))

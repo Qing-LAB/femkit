@@ -85,13 +85,20 @@ def _listen(req: ServeRequest, ctx: Context, verb: view.Verb) -> Listen:
 
 # ------------------------------------------------------------------ what start refuses
 
-SERVER = "server"   # the server's child, by its name in programs.toml: its environment and module (envs.md § 5)
+SERVER = "server"   # the server's child, by its name in programs.toml: its module (envs.md § 5)
 
 
 def _child(ctx: Context):
-    """The server's child as `programs.toml` declares it: the environment it runs in, its module."""
+    """The server's child as `programs.toml` declares it: its module."""
     from femkit.envs import inside
     return inside.program(ctx, SERVER)
+
+
+def _child_environment(ctx: Context) -> str:
+    """The environment the server's child runs in, as the run layer's table says, `web` (jobs.md
+    § 1.3)."""
+    from femkit.definitions import catalogue
+    return catalogue.program_environment(ctx, SERVER)
 
 
 def _uses(ctx: Context) -> tuple[str, ...]:
@@ -99,7 +106,7 @@ def _uses(ctx: Context) -> tuple[str, ...]:
     the web environment, which runs its child, and the control environment, which runs its
     supervisor — its subject the control environment's name (envs.md § 8.2)."""
     from femkit.envs import layout
-    return (layout.subject(_child(ctx).environment), dirs.CONTROL)
+    return (layout.subject(_child_environment(ctx)), dirs.CONTROL)
 
 
 def web_python(ctx: Context) -> str:
@@ -108,7 +115,7 @@ def web_python(ctx: Context) -> str:
     envs.md § 2.2)."""
     from femkit.envs import layout
     from femkit.envs.state import usable
-    return str(layout.python(usable(ctx, _child(ctx).environment, "the web server").prefix))
+    return str(layout.python(usable(ctx, _child_environment(ctx), "the web server").prefix))
 
 
 def _entering(ctx: Context, config: settings.UserConfig) -> str:
@@ -120,7 +127,7 @@ def _entering(ctx: Context, config: settings.UserConfig) -> str:
     if unset := settings.unstated(config, settings.ACTIVATION):   # the keys a run script enters by too
         raise settings.unset_refusal(unset, say("{key} is unset: the web server enters its environment the way you "
                                                 "enter one", key=unset[0]))
-    return "\n".join(manager.resolve(ctx).entry(ctx, _child(ctx).environment, config.activation.preamble or (),
+    return "\n".join(manager.resolve(ctx).entry(ctx, _child_environment(ctx), config.activation.preamble or (),
                                                 config.activation.command).lines)
 
 
@@ -324,7 +331,7 @@ def _start_basis(req: ServeRequest, ctx: Context, verb: view.Verb) -> dict:
     """Where ``verb`` would listen, that server's state, and the state of the environment it runs
     in: what a start rests on."""
     from femkit.envs.state import observe
-    listen, environment = _listen(req, ctx, verb), _child(ctx).environment
+    listen, environment = _listen(req, ctx, verb), _child_environment(ctx)
     return {"state": machine(ctx).observe(facts(listen.name)).value, "listen": listen.as_json(),
             environment: observe(ctx, environment)[1].value}
 

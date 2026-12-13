@@ -1,17 +1,24 @@
 """Cases (models.md § 5.3): the component, the steps' physics, the materials' data, the mesh
-recipe, the numerics and one axis point, each resolved, every quantity in its exact form and every
-other number as its exact text. Each study's cases are its own, in its own folder,
+recipe, the numerics, one point of the axes that make cases, and its loop — the sets of every other
+axis's values — each resolved, every quantity in its exact form and every other number as its exact
+text. Each study's cases are its own, in its own folder,
 `cases/<study>/<id>/case.json`, where the door forms it, the ID the SHA-256 of the case's canonical
 JSON, by which `study prep` of the same study knows a case it wrote already; nothing is shared or
 compared between studies. `study prep` writes one for each point it lacks; it is refused while a
 part the study uses does not load, or `project check` has a finding on one.
 
-`case.json` is a typed model, `Case`: its component, steps, mesh, numerics and point each a model
-of its own, which its writer (`build`) and every reader — the workflow's, a stage's `stage.json`,
+`case.json` is a typed model, `Case`: its component, steps, mesh, numerics, point and loop each a
+model of its own, which its writer (`build`) and every reader — the workflow's, a stage's `stage.json`,
 the reference page — read by its fields, never as a table by its keys' names. A part's value in a
 case is the model of it in a case (`in_case`), derived from the part's own schema, so each of its
 fields is declared once, there: every quantity an `Exact`, every other number its exact text,
 every field written.
+
+Which axes make cases is the one rule `axes.makes_cases` reads (models.md § 5.1); every other axis
+is each case's loop. A case's parts are resolved at the first set of its loop; each set's table holds
+each loop axis's value, each definition computed from it, and each value of the case's parts the
+loop varies, by its key path in the case — so a case's part at any set is read from `case.json`
+alone (`at_set`), and a case whose loop changed is a new case (models.md § 5.3).
 
 What `study prep`'s first two steps decide is here, each a function of its own, which `makes`
 runs in one for every other reader — the cases a study makes now (workflow.md § 7): its
@@ -43,7 +50,7 @@ from femkit.core import persist, text, view
 from femkit.core.operations import Context
 from femkit.core.errors import Refused, Unstated
 from femkit.core.issues import Issue
-from femkit.core.schema import QUANTITIES, Measure, Model, field_extras, key_path, names_in
+from femkit.core.schema import QUANTITIES, Measure, Model, field_extras, key_path, names_in, parse_text
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.core.units import Quantity, UnitError, Units, decimal
 from femkit.geometry.component import Frame
@@ -246,7 +253,13 @@ class CaseComponent(Drawing):
 
 #: The shape `case.json` is written in (models.md § 2): a case of another reads as one whose file does
 #: not load.
-SHAPE = 2
+SHAPE = 3
+
+#: A value a set's table holds (models.md § 5.3): a quantity exact; a name, or a number's exact text,
+#: as itself; none; or a list of them, a value of the case's parts held whole.
+SetValue = Union[Exact, str, None, list[Any]]
+#: The parts of a case its loop may vary, each by its key path's first key (`at_set`).
+PARTS = ("component", "steps", "mesh", "numerics")
 
 
 class Case(Model):
@@ -263,8 +276,14 @@ class Case(Model):
     mesh: CaseRecipe = Field(description="the mesh recipe, resolved, every default written",
                              json_schema_extra={"doc": "geometry.md § 6"})
     numerics: CaseNumerics = Field(description="the numerics, every default written")
-    point: dict[str, Exact | str] = Field(description="each axis's address and its value: a quantity exact; a "
-                                                      "dataset's name, or a plain number's exact text, as itself")
+    point: dict[str, Exact | str] = Field(description="each address of an axis that makes cases, and its value: a "
+                                                      "quantity exact; a dataset's name, or a plain number's exact "
+                                                      "text, as itself")
+    loop: list[dict[str, SetValue]] = Field(description="its sets, in their order: each a table of each loop axis's "
+                                                        "address to its value, each definition computed from it by "
+                                                        "its address, and each value of its parts the loop varies, by "
+                                                        "its key path in the case; none where every axis makes cases",
+                                            json_schema_extra={"doc": "models.md § 5.3"})
 
 
 def case_id(case: Case) -> str:
@@ -338,9 +357,9 @@ def _read(given: Any, names: dict[str, Quantity] | None, units: Units, where: Ad
 # ------------------------------------------------------------------ one case
 
 def build(c: Checking, study: ProjectPart, point: dict[str, Any], applied: axes.Applied) -> Case:
-    """The case ``study`` makes at ``point`` (models.md § 5.3), its axis point applied, every
-    value resolved at it, ``applied``; `Waits` where a value rests on a computed definition not at
-    hand there."""
+    """The case ``study`` makes at ``point`` (models.md § 5.3) — every axis's value — its axis point
+    applied, every value resolved at it, ``applied``; its point every axis's, its loop none, until
+    `made` sorts them; `Waits` where a value rests on a computed definition not at hand there."""
     data: Study = study.data
     names, units, waits = applied.definitions, c.units, applied.waits
     holder = cites(c, "component", data.component)
@@ -358,7 +377,7 @@ def build(c: Checking, study: ProjectPart, point: dict[str, Any], applied: axes.
                 steps=steps,
                 mesh=content(applied.parts.get(str(recipe.address), recipe.data), names, units, recipe.address, waits),
                 numerics=content((changed or data).numerics, names, units, study.address, waits),
-                point={key: _value(c, study, key, value, applied) for key, value in point.items()})
+                point={key: _value(c, study, key, value, applied) for key, value in point.items()}, loop=[])
 
 
 def _value(c: Checking, study: ProjectPart, key: str, value: Any, applied: axes.Applied) -> Exact | str:
@@ -422,26 +441,43 @@ def _component(c: Checking, k: Contract, applied: axes.Applied, needed: list[str
 # ------------------------------------------------------------------ a study's cases
 
 @dataclass(frozen=True)
-class MadeCase:
-    """One case a study makes: its ID, its point as the study writes it, the case, and every
-    definition's value at its point as a function reads it — a plain number of its declared type,
-    in SI: what an observable taking a definition is handed (models.md § 5.2), never a part of the
-    case."""
+class MadeSet:
+    """One set of a case's loop (models.md § 5.3; jobs.md § 5.6): its name, by its values (`axes.label`)
+    — none for a case with no loop, which is one set; its loop axes' values as the study writes them;
+    the case at it (`at_set`); and every definition's value there as a function reads it."""
 
-    id: str
+    name: str | None
     point: dict[str, Any]
     case: Case
     definitions: dict[str, defined.Plain] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
+class MadeCase:
+    """One case a study makes: its ID, its point as the study writes it — the axes that make cases —
+    the case, every definition's value at its first set as a function reads it — a plain number of
+    its declared type, in SI: what an observable taking a definition is handed (models.md § 5.2),
+    never a part of the case — and each set of its loop, one where it has none."""
+
+    id: str
+    point: dict[str, Any]
+    case: Case
+    definitions: dict[str, defined.Plain] = field(default_factory=dict)
+    sets: tuple[MadeSet, ...] = ()
+    dims: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()   # each dimension of its loop, in order: its
+    #   name, and each coordinate on it by its name with the axis it is (models.md § 10.1)
+
+
+@dataclass(frozen=True)
 class Valued:
-    """One point of a study's sweep, as the study writes it, every value resolved at it, and every
-    definition's value there as a function reads it."""
+    """One point of a study's sweep — every axis — as the study writes it, every value resolved at
+    it, and every definition's value there as a function reads it; or, ``axis``, the computed axis
+    whose values are not at hand, for which every point waits."""
 
     point: dict[str, Any]
     applied: axes.Applied
     plain: dict[str, defined.Plain] = field(default_factory=dict)
+    axis: str | None = None
 
 
 def makes(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue], source: defined.Values
@@ -508,7 +544,10 @@ def values(c: Checking, study: ProjectPart, source: defined.Values) -> list[Valu
     prep`'s definitions step decides (workflow.md § 7). A computed definition ``source`` holds
     no value of at a point waits there."""
     d = source.d
-    points = axes.points(study)
+    given = axes.given_values(c, study, source.axis)
+    if isinstance(given, str):                 # a computed axis's values not at hand: every point waits
+        return [Valued({}, axes.Applied({}, {}, {}), axis=given)]
+    points = axes.points(study, given)
     applied = [axes.apply(c, study, point) for point in points]
     computed = source.at([d.constants(a.constants) for a in applied])
     out = []
@@ -520,27 +559,142 @@ def values(c: Checking, study: ProjectPart, source: defined.Values) -> list[Valu
 
 
 def made(c: Checking, study: ProjectPart, valued: list[Valued]) -> tuple[list[MadeCase], list[Valued]]:
-    """Every case ``study`` makes, one per point of ``valued`` — two spellings of one point are one
-    case (models.md § 5.3) — what `study prep`'s cases step decides (workflow.md § 7); and each
-    point whose case rests on a computed definition not at hand there, which waits."""
-    found: dict[str, MadeCase] = {}
+    """Every case ``study`` makes — one per point of the axes that make cases (`axes.makes_cases`),
+    each with its loop, the sets of every other axis's values, in the cases' order; two spellings of
+    one point are one case, and of one set one set (models.md §§ 5.1, 5.3) — what `study prep`'s
+    cases step decides (workflow.md § 7); and each point whose case rests on a computed definition
+    not at hand there, which waits, with every other point of its case."""
+    units = axes.crossed(study)
+    making = [a for unit in units if axes.makes_cases(c, study, unit) for a in unit]
+    looping = [a for unit in units for a in unit if a not in making]
+    short = axes.short_names(list(study.data.axes))
+    dims = tuple((short[unit[0]] if len(unit) == 1 else next(n for n, g in study.data.together.items()
+                                                             if set(unit) <= set(g.axes)),
+                  tuple((short[a], a) for a in unit)) for unit in units if unit[0] in looping)
+    groups: dict[str, list[tuple[Valued, Case]]] = {}
+    held_back: dict[str, list[Valued]] = {}
     waiting: list[Valued] = []
+
+    def grouped(v: Valued) -> str:
+        """The key of the case a point is a set of: its values of the axes that make cases, exactly."""
+        held = {k: _value(c, study, k, v.point[k], v.applied) for k in making}
+        return persist.canonical_sha256({k: x.model_dump(mode="json") if isinstance(x, Exact) else x
+                                         for k, x in held.items()})
+
     for v in valued:
+        if v.axis is not None:
+            waiting.append(v)
+            continue
         try:
             case = build(c, study, v.point, v.applied)
         except Waits as exc:
-            waiting.append(replace(v, applied=replace(v.applied, waits=frozenset(exc.names))))
+            v = replace(v, applied=replace(v.applied, waits=frozenset(exc.names)))
+            held_back.setdefault(grouped(v), []).append(v)
             continue
-        found.setdefault(case_id(case), MadeCase(case_id(case), v.point, case, dict(v.plain)))
+        groups.setdefault(grouped(v), []).append((v, case))
+    found: dict[str, MadeCase] = {}
+    for key, members in groups.items():
+        if key in held_back:                  # a set of its loop waits: so does the case
+            waiting += [v for v, _ in members] + held_back.pop(key)
+            continue
+        case = _looped(c, study, members, making, looping)
+        found.setdefault(case_id(case[0]), MadeCase(case_id(case[0]), {k: members[0][0].point[k] for k in making},
+                                                    case[0], dict(members[0][0].plain), case[1],
+                                                    dims if case[0].loop else ()))
+    waiting += [v for held in held_back.values() for v in held]
     return list(found.values()), waiting
+
+
+def _looped(c: Checking, study: ProjectPart, members: list[tuple[Valued, Case]], making: list[str],
+            looping: list[str]) -> tuple[Case, tuple[MadeSet, ...]]:
+    """One case, from every point of its loop (``members``, in order): its parts at its first set,
+    its point the axes that make cases, and its loop — each distinct set once, in order — each set's
+    table holding each loop axis's value, each definition computed from it, and each value of its
+    parts the loop varies (models.md § 5.3); with each set, made (`MadeSet`)."""
+    first = members[0][1]
+    point = {k: first.point[k] for k in making}
+    if not looping:
+        case = first.model_copy(update={"point": point, "loop": []})
+        return case, (MadeSet(None, {}, case, dict(members[0][0].plain)),)
+    distinct: dict[str, tuple[Valued, Case]] = {}
+    for v, built in members:
+        distinct.setdefault(persist.canonical_sha256(_json(built)["point"]), (v, built))
+    held = list(distinct.values())
+    leaves = [_leaves({k: _json(built)[k] for k in PARTS}) for _, built in held]
+    varied = sorted({k for one in leaves for k in one if any(other.get(k) != one.get(k) for other in leaves)})
+    loop_definitions = {axes.target(c, study, a).address.path[-1] for a in looping
+                        if axes.target(c, study, a).how == "definition"}
+    resting = [n for n, read in c.reads.items() if set(read) & loop_definitions]
+    project = str(c.opened.layout.project_kind)
+    table = c.opened.layout.objects[DEFINITION].keys
+    loop = []
+    for (v, built), one in zip(held, leaves):
+        row: dict[str, Any] = {a: _json(built)["point"][a] for a in looping}
+        row |= {str(Address(project, None, (*table, n))): exact(v.applied.definitions[n]).model_dump(mode="json")
+                for n in resting if n in v.applied.definitions}
+        row |= {k: one.get(k) for k in varied}
+        loop.append(row)
+    case = Case.model_validate({**_json(first), "point": {k: _json(first)["point"][k] for k in making}, "loop": loop})
+    return case, tuple(MadeSet(axes.label(c, study, {a: v.point[a] for a in looping}),
+                               {a: v.point[a] for a in looping}, at_set(case, n), dict(v.plain))
+                       for n, (v, _) in enumerate(held))
+
+
+def _leaves(tree: Any, at: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Every value of a case's parts as its file holds them, by its key path (`key_path`): a table's
+    each key in turn; a quantity's exact form, a list and any other value whole."""
+    if isinstance(tree, dict) and set(tree) != {"value", "dimension"}:
+        return {k: v for key, inner in tree.items() for k, v in _leaves(inner, (*at, str(key))).items()}
+    return {key_path(at): tree}
+
+
+def at_set(case: Case, n: int) -> Case:
+    """``case`` at the ``n``-th set of its loop (models.md § 5.3): each value of its parts the set's
+    table holds, by its key path, put in place — read from `case.json` alone; the case itself where it
+    has no loop."""
+    if not case.loop:
+        return case
+    tree = _json(case)
+    for key, value in case.loop[n].items():
+        path = _path(key)
+        if path is None:
+            continue                         # a loop axis's or a definition's address
+        node = tree
+        for step in path[:-1]:
+            node = node[step]
+        node[path[-1]] = value.model_dump(mode="json") if isinstance(value, Exact) else value
+    return Case.model_validate(tree)
+
+
+def _path(key: str) -> tuple[str, ...] | None:
+    """A key path of a case's parts, as `key_path` writes it, read back as a dotted key by the core's
+    one TOML reader (`schema.parse_text`, core.md § 2); None for a key no part's path is — an
+    address."""
+    if not any(key.startswith(f"{part}.") for part in PARTS):
+        return None
+    held, path = parse_text(f"{key} = 0", key), []
+    while isinstance(held, dict):
+        (step, held), = held.items()
+        path.append(step)
+    return tuple(path)
 
 
 def waiting(c: Checking, study: ProjectPart, waits: list[Valued]) -> Issue | None:
     """What the cases of ``study`` that wait say (models.md § 3; workflow.md § 3): one finding,
-    `not-kept`, at the first computed definition they rest on, naming how many points wait and
-    on what — their values computed and kept by `study prep`; none where none waits."""
+    `not-kept`, at the first computed definition they rest on — or the axis whose function computes
+    their values — naming how many points wait and on what — their values computed and kept by `study
+    prep`; none where none waits."""
     if not waits:
         return None
+    axis = next((w.axis for w in waits if w.axis is not None), None)
+    if axis is not None:
+        return door.finding(c.opened, Address(study.address.kind, study.address.name,
+                                              (*c.opened.layout.objects[axes.AXIS].keys, axis, "function")),
+                            code="not-kept", severity="info",
+                            sentence=say("the cases of {study} take the values of {axis} from {function}, computed by "
+                                         "{file}: their stages wait until `study prep` computes them",
+                                         study=called(study.address), axis=axis,
+                                         function=study.data.axes[axis].function, file="definitions.py"))
     names = sorted({n for v in waits for n in v.applied.waits})
     kind = c.opened.layout.project_kind
     keys = c.opened.layout.objects[DEFINITION].keys
@@ -618,7 +772,8 @@ def described(opened: door.Opened, study: str, case: MadeCase, renewing: dict[st
     its materials' data changed, that case, and how each dataset's data changed (materials.md
     § 6)."""
     file = door.case_file(opened, study, case.id).replace(case.id, short(case.id) + '…')
-    said = f"write {file}: {at_point(case.point)}"
+    said = f"write {file}: {at_point(case.point)}" + (f", its loop {text.count(len(case.case.loop), 'set')}"
+                                                       if case.case.loop else "")
     if case.id not in renewing:
         return said
     old, filled = renewing[case.id]

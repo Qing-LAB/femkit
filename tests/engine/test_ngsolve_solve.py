@@ -12,14 +12,12 @@ applied or a node's value exported at another node reads wrong there."""
 from __future__ import annotations
 
 import json
-import shutil
 import tomllib
 from pathlib import Path
 
 from femkit.engines import reporting
 from femkit.engines.ngsolve.solve import tables
-from femkit.jobs import prepare
-from tests.kit import ctx, handed, inside, said
+from tests.kit import ctx, handed, inside, said, staged
 
 #: The unit square, meshed by Netgen and saved in its own format with every group's name: the body
 #: `domain`, the faces `left`, `right` and `sides`.
@@ -82,17 +80,15 @@ relative_permittivity = 1.0
 ROUND_OFF = 1e-12
 
 def ran(tmp_path: Path, text: str):
-    """The main loop run on the tables ``text`` in a run's folder of its own, its programs copied in
-    flat as `job prepare` copies them (jobs.md § 1.1), beside the square's mesh: the folder and the
-    result."""
+    """The main loop run on the tables ``text`` in a run's folder of its own, started from femkit's
+    zip as prep writes it (jobs.md § 1.1), beside the square's mesh: the folder and the result."""
     work = tmp_path / "run"
     work.mkdir()
-    for name, source in prepare.sources(ctx(), ["ngsolve/solve/main.py"]).items():
-        shutil.copyfile(source, work / name)
+    main = staged("ngsolve/solve/main.py", work)
     (work / "square.py").write_text(SQUARE)
     assert inside("ngsolve", ["python", "square.py", "square.vol"], work).ok
     (work / "tables.toml").write_text(text)
-    return work, inside("ngsolve", ["python", "main.py", "tables.toml", "messages.jsonl"], work)
+    return work, inside("ngsolve", ["python", *main, "tables.toml", "messages.jsonl"], work)
 
 
 def leaves(table: dict, names: tuple = ()) -> set[tuple[str, str, str]]:
@@ -175,23 +171,23 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     from femkit.models import inputs as solving
 
     c = ctx()
-    d = next(e for e in catalogue.environments(c).values() if e.engine == "ngsolve" and e.parser is not None)
+    d = catalogue.environments(c)[catalogue.engines(c)["ngsolve"]]
     p, artifacts = solving.parser(d), catalogue.artifacts(c)
     h = handed({**HANDED, "schema": form.SCHEMA}, **solving.tables(d, "electrostatics", artifacts))
     f = p.write(h)
-    assert f.refused == () and f.command == ("{python}", "{solve}", "tables.toml", "{messages}")
+    assert f.refused == () and f.command == ("{python}", "{zip}", "{solve}", "tables.toml", "{messages}")
     rendered = solving.render(f, h)
     solving.check(h, f, rendered, d)
 
     work = tmp_path / "run"
     work.mkdir()
-    for name, source in prepare.sources(c, [d.parser.solve, d.parser.path]).items():
-        shutil.copyfile(source, work / name)
+    solve = staged(d.parser.solve, work, d.parser.path)          # the main loop and the parser, in one zip
+    zip_, parser = solve[0], d.parser.path
     (work / "square.py").write_text(SQUARE)
     assert inside("ngsolve", ["python", "square.py", "mesh.vol"], work).ok
     (work / "tables.toml").write_text(rendered["tables.toml"].text)
     documents.write(str(work / "parameters.json"), "parameters", documents.make("parameters", rows=form.rows(f)))
-    solved = inside("ngsolve", ["python", Path(d.parser.solve).name, "tables.toml", "messages.jsonl"], work)
+    solved = inside("ngsolve", ["python", *solve, "tables.toml", "messages.jsonl"], work)
     assert solved.ok, solved.stdout
     held = reporting.records(str(work / "messages.jsonl"))
     assert (held[0]["kind"], held[0]["engine"], held[-1]["kind"]) == ("start", "ngsolve", "done")
@@ -202,7 +198,7 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     used = {(v["section"], v["key"], v["value"]) for r in held if r["kind"] == "values" for v in r["values"]}
     assert used == leaves(tomllib.loads(rendered["tables.toml"].text))
 
-    checked = inside("ngsolve", ["python", "parser.py", "status", "parameters.json", "run.log", "messages.jsonl",
+    checked = inside("ngsolve", ["python", zip_, parser, "status", "parameters.json", "run.log", "messages.jsonl",
                                  "status.json", "checked.json", "outputs.json", "nodes.npz"], work)
     assert checked.ok, checked.stdout
     assert json.loads((work / "checked.json").read_text())["passed"]
@@ -219,7 +215,7 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
         form=artifacts[form_type].form.model_dump(mode="json"), status=status, attributes={"engine": "ngsolve"}))
     documents.write(str(work / "report.json"), "report", documents.make("report", groups={
         g["name"]: {"regions": [g["name"]], "elements": 1} for g in HANDED["groups"]}))
-    read = inside("postprocess", ["python", "parser.py", "read", "read.json", "nodes.nc", "returned.json",
+    read = inside("postprocess", ["python", zip_, parser, "read", "read.json", "nodes.nc", "returned.json",
                                   f"{parsing.shared(p.NODES)}=nodes.npz", f"{status}=status.json",
                                   f"{parsing.REPORT}=report.json"], work)
     assert read.ok, read.stdout

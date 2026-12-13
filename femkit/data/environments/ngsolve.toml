@@ -1,6 +1,5 @@
 # Netgen/NGSolve, built from pinned sources.
 # Constraint rationale: docs/decisions/0003-ngsolve-stability-first-baseline.md
-engine = "ngsolve"
 version = "6.2.2606"
 version_command = ["python", "-c", "import ngsolve; print(ngsolve.__version__)"]   # its last line
 description = "Netgen/NGSolve with MPI and threads"
@@ -69,12 +68,11 @@ growth = { status = "unsupported", setting = "no growth: Netgen's grading is not
 
 [plan.solve]
 kind = "solve"
+loop = "femkit"                       # each set of a case's loop its own input, run in turn (jobs.md § 5.6)
 
-# Its parser (models.md § 9.1), and femkit's main loop for it, whose modules are in programs.toml:
-# its read of the exported nodes runs in postprocess, where NumPy reads them.
+# Its parser (models.md § 9.1), and femkit's main loop for it, whose modules are in programs.toml.
 [parser]
 path = "ngsolve/parser.py"
-read = "postprocess"
 solve = "ngsolve/solve/main.py"
 
 # How its input, the case's tables, is written (models.md § 9.1; translation.md §§ 6.2–6.4): each

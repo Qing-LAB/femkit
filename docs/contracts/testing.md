@@ -132,15 +132,15 @@ home folder of its own, `HOME`.
   that only a test sets, and takes no branch that only a test takes.
   - No test replaces a name of femkit's, such as a function, a constant or a
     list of the registry's, to change what femkit reads or does (§ 3). A
-    test that needs a part kind, a check, a maker or a verb of its own adds
-    it through the registry's public registration. It does so within its
-    own process, under a name of its own. This is the very call by which a
-    package's part kinds, a domain's makers and its operations' verbs are
-    registered at femkit's start, by the module's name
+    test that needs a part kind, a check or a verb of its own adds it
+    through the registry's public registration. It does so within its own
+    process, under a name of its own. This is the very call by which a
+    package's part kinds and its operations' verbs are registered at
+    femkit's start, by the module's name
     ([`api.md`](api.md) § 6). There is one logic.
   - A registration lasts as long as its process. The same name registered
     again replaces what it registered. So the kit (`own_parts`,
-    `own_maker`, `own_verbs`) registers the test's name with nothing at its
+    `own_verbs`) registers the test's name with nothing at its
     end, by the same call. What the test added never reaches a test its
     process runs after it. What femkit's own names registered is never
     touched: femkit keeps no function to take a registration back.

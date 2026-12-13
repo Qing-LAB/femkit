@@ -2,6 +2,7 @@ import type { Graph as GraphPart, GraphNode } from "../generated/schemas";
 import { lookOf, useDeclared } from "../kernel/declared";
 import { Badge } from "./Badge";
 import { Entry } from "./Entry";
+import { Sentence } from "./Sentence";
 import { Count, reading, scene, Swatch, worstOf } from "./Graph";
 import "./Parts.css";
 
@@ -26,7 +27,7 @@ export function Parts({ graph, selected, find }: {
           <Swatch look={lookOf(page, n)} />
           <span className="parts__name">{n.label}</span>
           {n.state ? <Badge toned={!!n.shows}>{n.state}</Badge>
-                   : n.facts.map((f) => <span key={f.label} className="parts__value" title={f.label}>{f.value}</span>)}
+                   : n.facts.map((f) => <span key={f.label} className="parts__value" title={f.label}><Sentence text={f.value} /></span>)}
           {issues.length > 0 && <Count count={issues.length} severity={worstOf(page.severities, issues)} />}
         </Entry>
       </li>

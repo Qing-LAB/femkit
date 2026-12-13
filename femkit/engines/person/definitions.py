@@ -14,13 +14,18 @@ above its table, else its name — and, for a computed one, `function`, the func
 it, its `line` in the file, and `needs`, the computed definitions it reads, through any function it
 calls; `order`, the computed ones in the order their reads give; `sets`, each set of the constants,
 every constant by its name with its value in SI — a number of its type, a complex one `[real,
-imaginary]`; and `attributes`, the file's provenance — the study, the SHA-256 of `definitions.py`,
+imaginary]`; `axes`, each axis whose `function` returns its values, by its key — its function, its
+`line`, `needs`, the computed definitions it reads, and `units`, the SI unit of what it varies —
+and `written`, the constants as written, which those functions are called at, before any point is
+formed (models.md §§ 3, 5.1); and `attributes`, the file's provenance — the study, the SHA-256 of `definitions.py`,
 the script that computes them, of the project file's `[definitions]` table, and the environment
 with its install fingerprint — which VALUES carries as its own attributes, beside its `schema`.
 
 For each set it builds `project.definitions` — a module holding every constant of the set, then
 each computed definition as its function returns it, in their order — imports the person's file
-once, and calls each function. Each result is held to its definition's type by the one check of a
+once, and calls each function. Each axis's function is called once, at the constants as written,
+with every computed definition it reads there; what it returns is held as a list of finite numbers,
+never empty. Each result is held to its definition's type by the one check of a
 typed value (`values.checked`), as the project file's check holds a value written. Every value
 written is in SI, as the function returned it; femkit converts it into its declared unit.
 
@@ -34,9 +39,10 @@ Those keys are named here alone (`COMPUTING`, `POINT`, `FAILURES`), which femkit
 With no failure it writes VALUES whole, through the one store's writer (`values.write`), and exits
 0; otherwise it writes nothing and exits 1.
 
-VALUES (models.md § 3, "The kept values"): along one dimension, `point`, one entry per set; one
+VALUES (models.md § 3, "The kept values"): along one dimension, `set`, one entry per set; one
 variable per constant and per computed definition, of its declared type — a complex one by
-netCDF4's complex convention — each with its metadata; the file's `schema`, `SHAPE`, the
+netCDF4's complex convention — each with its metadata; one variable per computed axis, by its key,
+along a dimension of its own, its values in SI; the file's `schema`, `SHAPE`, the
 document's attributes, as its own, and `date_created`, when it computed them, as femkit writes a
 moment (`clock.stamp`): provenance alone, never compared.
 
@@ -57,13 +63,13 @@ import traceback
 import types
 
 from femkit.core import clock
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, returned, say
 from femkit.engines.person import values as typed
 from femkit.engines.person.values import Failed
 
-DOCUMENT = 2                   # the shape of the document femkit hands it
-SHAPE = 3                      # the shape of the file of values, its `schema` (models.md § 2)
-DIMENSION = "point"
+DOCUMENT = 3                   # the shape of the document femkit hands it
+SHAPE = 5                      # the shape of the file of values, its `schema` (models.md § 2)
+DIMENSION = "set"
 #: The attribute saying when the values were computed, by the name the ACDD conventions give it:
 #: provenance alone, never compared (models.md § 3).
 CREATED = "date_created"
@@ -72,12 +78,14 @@ CREATED = "date_created"
 COMPUTING, POINT, FAILURES = "computing", "point", "failures"
 
 
-def document(file: str, definitions: dict, order: list[str], sets: list[dict], attributes: dict) -> dict:
+def document(file: str, definitions: dict, order: list[str], sets: list[dict], attributes: dict, *,
+             axes: dict, written: dict) -> dict:
     """The document femkit hands this program for one run, in its one shape (above): the person's
     file's name beside it, each definition, the computed ones' order, each set of the constants,
-    and the provenance of the values."""
+    each axis whose function it calls, the constants as written it calls them at, and the provenance
+    of the values."""
     return {"schema": DOCUMENT, "file": file, "definitions": definitions, "order": order, "sets": sets,
-            "attributes": attributes}
+            "axes": axes, "written": written, "attributes": attributes}
 
 
 def read(path: str) -> dict:
@@ -142,16 +150,20 @@ def called(function) -> tuple[object, int | None]:
     return value, returned.get("line")
 
 
-def compute(document: dict, file: str) -> tuple[list[dict], list[dict]]:
-    """Each set's values — every constant and every computed definition — and every failure."""
+def compute(document: dict, file: str) -> tuple[list[dict], list[dict], dict[str, list]]:
+    """Each set's values — every constant and every computed definition — every failure, and each
+    computed axis's values, by its key."""
     declared, order = document["definitions"], document["order"]
     defs = types.ModuleType("project.definitions")
     try:
         module = imported(file, defs)
     except Failed as exc:
-        return [], [{"definition": None, "point": None, "line": exc.line, "reason": exc.reason.data()}]
+        return [], [{"definition": None, "point": None, "line": exc.line, "reason": exc.reason.data()}], {}
     values, failures, failed_once = [], [], set()
-    for point, constants in enumerate(document["sets"]):
+
+    def at(point, constants: dict) -> tuple[dict, set[str]]:
+        """Every constant of ``constants`` and each computed definition as its function returns it
+        there, ``defs`` holding them; and the names that failed there."""
         held = {name: number(declared[name]["type"], value) for name, value in constants.items()}
         defs.__dict__.clear()
         defs.__dict__.update(__name__="project.definitions", **held)
@@ -165,33 +177,64 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict]]:
             try:
                 value, line = called(getattr(module, spec["function"]))
                 held[name] = typed.checked(spec["type"], value, line or spec["line"])
-            except Failed as exc:
-                failed.add(name)
-                failures += [] if name in failed_once else [
-                    {"definition": name, "point": point, "line": exc.line, "reason": exc.reason.data()}]
-                failed_once.add(name)
-                continue
             except Exception as exc:
                 failed.add(name)
-                failures += [] if name in failed_once else [
-                    {"definition": name, "point": point, "line": where(exc, file, spec["line"]),
-                     "reason": say("raised {error}: {why}", error=type(exc).__name__,
-                                   why=Sentence.plain(str(exc))).data()}]
+                if name not in failed_once:
+                    failures.append({"definition": name, "point": point, **failed_at(exc, file, spec["line"])})
                 failed_once.add(name)
                 continue
             setattr(defs, name, held[name])
+        return held, failed
+
+    axes: dict[str, list] = {}
+    if document["axes"]:
+        _, failed = at(None, document["written"])
+        for key, spec in document["axes"].items():
+            if failed & set(spec["needs"]):
+                continue                          # a definition it reads failed: that one's failure says why
+            tell({COMPUTING: key, POINT: None})
+            try:
+                value, line = called(getattr(module, spec["function"]))
+                axes[key] = listed(value, line or spec["line"])
+            except Exception as exc:
+                failures.append({"definition": None, "axis": key, "point": None,
+                                 **failed_at(exc, file, spec["line"])})
+    for point, constants in enumerate(document["sets"]):
+        held, _ = at(point, constants)
         values.append(held)
-    return values, failures
+    return values, failures, axes
 
 
-def write(path: str, document: dict, values: list[dict]) -> None:
-    """The kept values, written whole by the one store's writer: along `point`, each definition a
-    variable of its type with its metadata; the document's attributes the file's, beside its
-    `schema` and `date_created`, this moment — when they were computed."""
+def failed_at(exc: BaseException, file: str, line: int | None) -> dict:
+    """Where and why a call into the person's file failed: the line, and the reason, a sentence's
+    data — a value its check refused said as the check says it, any other exception as raised."""
+    if isinstance(exc, Failed):
+        return {"line": exc.line, "reason": exc.reason.data()}
+    return {"line": where(exc, file, line), "reason": say("raised {error}: {why}", error=type(exc).__name__,
+                                                          why=Sentence.plain(str(exc))).data()}
+
+
+def listed(value, line: int | None) -> list[float]:
+    """An axis's values as its function returned them (models.md § 5.1): a list of finite numbers,
+    never empty, each held as a computed definition's result is, as a `float`; else `Failed`."""
+    if not isinstance(value, (list, tuple)) or not value:
+        raise Failed(line, say("returned {value}, which is no list of numbers holding one at least",
+                               value=returned(value)))
+    return [typed.checked("float", v, line) for v in value]
+
+
+def write(path: str, document: dict, values: list[dict], axes: dict[str, list]) -> None:
+    """The kept values, written whole by the one store's writer: along `set`, each definition a
+    variable of its type with its metadata; each computed axis along a dimension of its own, by its
+    key, in SI; the document's attributes the file's, beside its `schema` and `date_created`, this
+    moment — when they were computed."""
     variables = {name: {"type": spec["type"], "dims": (DIMENSION,), "values": [v[name] for v in values],
                         "units": spec["units"], "declared_unit": spec["declared_unit"],
                         "long_name": spec["long_name"]}
                  for name, spec in document["definitions"].items()}
+    variables |= {key: {"type": "float", "dims": (key,), "values": axes[key], "units": spec["units"],
+                        "declared_unit": spec["units"], "long_name": key}
+                  for key, spec in document["axes"].items()}
     typed.write(path, variables, {typed.SCHEMA: SHAPE, **document["attributes"], CREATED: clock.stamp()})
 
 
@@ -202,11 +245,11 @@ def main(argv: list[str]) -> int:
     sys.dont_write_bytecode = True           # the person's file is only read: nothing is cached beside it
     document = read(argv[0])
     file = os.path.abspath(os.path.join(os.path.dirname(argv[0]), document["file"]))
-    values, failures = compute(document, file)
+    values, failures, axes = compute(document, file)
     tell({FAILURES: failures})
     if failures:
         return 1
-    write(argv[1], document, values)
+    write(argv[1], document, values, axes)
     return 0
 
 

@@ -233,7 +233,12 @@ def records(args: argparse.Namespace) -> str:
 
 
 def _ended(name: str, held: dict) -> str:
-    return f"{name}: exit {held['status']}" + (f", {held['reason']}" if held.get("reason") else "")
+    """`ended.json` as it stands: its status, and its reason's sentence, a code and its sentence where
+    it has one (jobs.md § 5.1)."""
+    reason = held.get("reason")
+    said = Sentence.of(reason["sentence"]) if isinstance(reason, dict) and isinstance(reason.get("sentence"), dict) \
+        else reason
+    return f"{name}: exit {held['status']}" + (f", {said}" if said else "")
 
 
 def _checked(name: str, held: dict) -> str:

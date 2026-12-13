@@ -1,116 +1,107 @@
-# Every file of a calculation folder, a launch folder and a run (jobs.md § 1.1): its name, where
-# it lies, the code or the program that writes it, who reads it, and whether a run takes a copy of
-# it as it opens — for femkit's programs, never where they come from, which is the one registry of
-# programs' (programs.toml, workflow.md § 2.1), nor which of them a run holds, which its
-# prepared.json says; and, for a record a stage's run holds, the stage programs' document it holds
+# Every file of a stage folder, a job folder and a run (jobs.md § 1.1): its name, where it lies, the
+# code or the program that writes it, who reads it, and whether a run takes a copy of it as it opens
+# — for femkit's programs, never where they come from, which is the one registry of programs'
+# (programs.toml, workflow.md § 2.1), nor which of them a run holds, which its prepared.json says;
+# and, for a record a stage's run holds, the stage programs' document it holds
 # (femkit/engines/stages/documents.py), by which a stage kind's check names it. Read by
 # femkit/jobs/layout.py, the one reader; `femkit schema docs` renders it into docs/reference/jobs.md.
 # A name in angle brackets stands for files the request or the workflow names — a stage's record,
-# as the workflow declares it; `run-NNN`
-# for each run, numbered from 1. A prepare's files are written by `jobs.prepare.commit` into a folder
-# there, or with the folder, whole, by `jobs.folders.write` — what `job prepare` and `study prep`
-# both call (jobs.md § 3).
+# as the workflow declares it; a name with `NNN` stands for each one numbered, from 1: a run, a
+# job's start. `study prep` writes each folder whole, through `jobs.folders.write`, or its prepared
+# files into a folder there, through `jobs.prepare.commit` (jobs.md § 3).
 
-# ------------------------------------------------------------------ a calculation folder
+# ------------------------------------------------------------------ a stage folder
 
 [files.request]
 name = "job.toml"
-lies = ["calculation", "launch"]
-writer = "a person, or jobs.folders.write; its resources again, jobs.folders.restate"
-readers = ["job prepare", "job launch", "job status", "the run door"]
+lies = ["stage", "job"]
+writer = "jobs.folders.write, at study prep"
+readers = ["the run script", "the opener", "job.sh", "job launch", "job status"]
 copied = true
-says = "the request (jobs.md § 2)"
+says = "the request (jobs.md § 2): a stage's command and counts; a job's stages, in order, its resources and the line it ends with (§ 1.2)"
 
 [files.inputs]
 name = "<inputs>"
-lies = ["calculation"]
-writer = "a person, or jobs.folders.write"
+lies = ["stage"]
+writer = "jobs.folders.write, at study prep"
 readers = ["the command"]
 copied = true
 says = "files the command reads, as the request lists them"
 
 [files.record]
 name = "<record>"
-lies = ["calculation"]
+lies = ["stage"]
 writer = "jobs.folders.write"
 readers = ["study prep", "study flow", "case show", "a save's impact"]
 says = "the stage's record beside the request, named as the workflow declares it, stage.json (workflow.md § 4)"
 
-[files.maker_action]
-name = "maker.json"
-lies = ["launch"]
-writer = "jobs.folders.write"
-readers = ["job status", "job launch"]
-says = "the action that writes the launch folder again, offered for one whose members changed since it was prepared (jobs.md § 1.2)"
-
 [files.machine]
 name = "machine.toml"
-lies = ["calculation", "launch"]
+lies = ["stage", "job"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["job prepare", "job launch"]
-says = "the calculation's own copy of its target's record, taken at its first prepare (jobs.md § 3)"
+readers = ["study prep", "job launch", "the opener"]
+says = "the folder's own copy of its machine's record, taken at its first prep (jobs.md § 3)"
 
-[files.programs]
-name = "<programs>"
-lies = ["calculation"]
+[files.zip]
+name = "femkit.zip"
+lies = ["stage"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["the command", "the check", "the run script"]
+readers = ["the run script", "the opener", "the command", "the check"]
 copied = true
-says = "femkit's programs the request names, by their paths in programs.toml, each under its path's last step, with every module its chain reaches, the two every program has and the monitor (workflow.md § 2.1)"
+says = "femkit's programs as one zip: each program the request names, by its path in programs.toml, with every module its chain reaches, those every program has, the opener, the monitor and the one reader of finished; each started as {python} {zip} <entry> (jobs.md § 1.1)"
 
 [files.script]
 name = "run.sh"
-lies = ["calculation"]
+lies = ["stage"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["job launch"]
+readers = ["job.sh", "a person"]
 copied = true
-says = "the run script (jobs.md § 4); a run's copy holds the paths of what it shares, written in by job launch"
+says = "the run script (jobs.md § 4): it makes its run, enters its environment and runs the opener, then the tool"
 
 [files.submit]
 name = "submit.sh"
-lies = ["calculation", "launch"]
+lies = ["job"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["job launch"]
-copied = true
-says = "the scheduler header that starts run.sh, on a target with a scheduler (not built yet)"
+readers = ["job launch", "the scheduler"]
+says = "on a machine with a scheduler, its header, then femkit's names for what it granted, then job.sh, unchanged (jobs.md § 4.4)"
 
 [files.prepared]
 name = "prepared.json"
-lies = ["calculation", "launch"]
+lies = ["stage", "job"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["job prepare", "job launch", "job status", "study prep", "case show"]
+readers = ["study prep", "the opener", "job status", "case show"]
 copied = true
-says = "what prepare resolved, each file of femkit's it copied with its version among it — written last (jobs.md § 3, step 7); a run's copy says what the run ran"
+says = "what prep resolved, the SHA-256 of each file a run copies and each file of femkit's it copied with its version among it, and the job that holds the folder — written last (jobs.md § 3, step 7); a run's copy says what the run ran"
 
 [files.run]
 name = "run-NNN"
-lies = ["calculation"]
-writer = "job launch"
-readers = ["the run door"]
-says = "one start: a folder holding the files below (jobs.md § 5)"
+lies = ["stage"]
+writer = "the run script"
+readers = ["the run door", "job.sh", "the opener"]
+says = "one start: a folder holding the files below (jobs.md §§ 4, 5)"
 
-# ------------------------------------------------------------------ a launch folder
+# ------------------------------------------------------------------ a job folder
 
-[files.walk]
-name = "run.sh"
-lies = ["launch"]
-writer = "job launch"
-readers = ["the job"]
-says = "the walk of a batch or a sequence (jobs.md §§ 4.1, 4.2)"
+[files.job_script]
+name = "job.sh"
+lies = ["job"]
+writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
+readers = ["job launch", "submit.sh", "a person"]
+says = "the job's script (jobs.md § 4.2): each stage's run script, in order; `bash job.sh` runs it with no femkit"
 
-[files.launch_record]
-name = "launch.json"
-lies = ["launch"]
-writer = "job launch"
-readers = ["job launch", "job status", "job list"]
-says = "the launch record: when it went, the job, its members or parts, each part's runs (jobs.md § 5.1)"
+[files.start]
+name = "start-NNN.json"
+lies = ["job"]
+writer = "job.sh"
+readers = ["job.sh", "job status", "job list", "job cancel", "study prep", "the run door"]
+says = "one start of the job, its address: when, the host, its process, its start time and the boot; with a scheduler, the job ID and the cluster (jobs.md § 4.2)"
 
-[files.launch_log]
-name = "log"
-lies = ["launch"]
-writer = "the walk"
+[files.job_log]
+name = "job.log"
+lies = ["job"]
+writer = "job.sh"
 readers = ["a person"]
-says = "the walk's log: each member's start and end, each part's launch as it printed it"
+says = "the job's log, each start's: each stage kept, left out or run, with why, and how each ended (jobs.md § 4.2)"
 
 # ------------------------------------------------------------------ a run
 
@@ -142,38 +133,32 @@ says = "the check's output, its last line the reason when it fails (jobs.md § 4
 name = "<outputs>"
 lies = ["run"]
 writer = "the command"
-readers = ["the check", "a share's launch"]
+readers = ["the check", "the opener of a run that takes from it"]
 own = true
 says = "what the command left: the request's outputs, read-only once checked"
-
-[files.launched]
-name = "launched.json"
-lies = ["run"]
-writer = "job launch"
-readers = ["the run door"]
-says = "written once the start succeeded: when, the machine's identity, the job it rides (jobs.md § 5.1)"
 
 [files.started]
 name = "started.json"
 lies = ["run"]
 writer = "the run script"
-readers = ["the run door"]
+readers = ["the run door", "job.sh"]
 own = true
-says = "its start: the time, the host, what the scheduler granted, the GPU model (jobs.md § 4, block 4)"
+says = "its start, the run's address: the time, the host, the run script's process, its start time and the boot; what the scheduler granted; the GPU model (jobs.md § 4, block 4)"
 
 [files.ended]
 name = "ended.json"
 lies = ["run"]
 writer = "the run script"
-readers = ["the run door", "the monitor"]
+readers = ["the run door", "the monitor", "the one reader of finished"]
 own = true
+document = "ended"
 says = "how the command ended, or why the script stopped before its end (jobs.md § 4, blocks 6 and 14)"
 
 [files.checked]
 name = "checked.json"
 lies = ["run"]
 writer = "the check"
-readers = ["the run door", "the monitor"]
+readers = ["the run door", "the monitor", "the one reader of finished"]
 own = true
 document = "checked"
 says = "the contract's verdict on what the command left (jobs.md § 4, block 13)"
@@ -182,10 +167,28 @@ says = "the contract's verdict on what the command left (jobs.md § 4, block 13)
 name = "outputs.json"
 lies = ["run"]
 writer = "the check"
-readers = ["job launch"]
+readers = ["the opener", "the one reader of finished"]
 own = true
 document = "outputs"
 says = "each output with its SHA-256, once the check passed (jobs.md § 4, block 13)"
+
+[files.finished]
+name = "finished.json"
+lies = ["run"]
+writer = "the one reader of finished, at the run's end"
+readers = ["job.sh", "a person"]
+own = true
+document = "finished"
+says = "the run finished, and when: the one reader of finished's answer, written where it finished (jobs.md § 4, block 14; § 5.2)"
+
+[files.sets]
+name = "sets.json"
+lies = ["run"]
+writer = "the run of sets, as it starts and at its end"
+readers = ["the run door", "the run of sets that takes over from it"]
+own = true
+document = "sets"
+says = "a run of sets' index: each set's name, in order, and for one taken over, the run it was computed in (jobs.md § 5.6)"
 
 [files.monitor_log]
 name = "monitor.log"
@@ -215,7 +218,7 @@ name = "cancel.json"
 lies = ["run"]
 writer = "job cancel"
 readers = ["the run door"]
-says = "written once its signal was sent: the words a stopped run's state carries (jobs.md § 5.4)"
+says = "written into the run going once its signal was sent: the words a stopped run's state carries (jobs.md § 5.4)"
 
 [files.returned]
 name = "returned.json"
@@ -229,28 +232,25 @@ says = "what each function of the program returned, held or refused, with why (w
 [files.shared]
 name = "shared.json"
 lies = ["run"]
-writer = "job launch"
-readers = ["case show", "study flow", "case list", "a share read through this run", "the observe program"]
+writer = "the opener"
+readers = ["case show", "study flow", "the opener of a run that takes through this run", "the observe program"]
 document = "shared"
 says = "each share's folder, the run it was read in, whether --from named it or the run whose record led to it, its file and SHA-256 (jobs.md § 2)"
 
-# ------------------------------------------------------------------ what the run script says
+# ------------------------------------------------------------------ what the scripts say
 
-# What the run script says when it stops (jobs.md § 4), each reason by its name: written into its
-# log and its ended.json, which `job status` shows — but where it stops before it writes either,
-# said on its standard error: its folder or argument wrong, a second start, the launch-door gate, and
-# a walk's refused part. Each `{name}` is a value the script fills — the script's own name; the
-# folder it runs in and the one it was started in; the run's start record; what started it; a GPU
-# count; a file a preamble sources and what sources it; the manager, its activate script or the
-# line that needs it; the environment's name with the manager; the environment entered, its own
-# python, a program, where it resolves and the prefix; the femkit command; an exit status; a part
-# of a sequence. A sentence names only values the script gives where it stops for that reason.
+# What the run script and job.sh say when they stop (jobs.md §§ 4, 4.2), each reason by its name:
+# written into the run's log and its ended.json, which `job status` shows — but where it stops before
+# it writes either, said on its standard error: its folder or argument wrong, a job started again by
+# its scheduler. Each `{name}` is a value the script fills — the script's own name; the folder it runs
+# in and the one it was started in; a GPU count; a file a preamble sources and what sources it; the
+# manager, its activate script or the line that needs it; the environment's name with the manager;
+# the environment entered, its own python, a program, where it resolves and the prefix; an exit
+# status; the job's ID. A sentence names only values the script gives where it stops for that reason.
 [stops]
 dry-run-elsewhere = "--dry-run is typed inside the folder that holds {script}"
-elsewhere = "it runs in {dir}, and was started in {here}"
-started-already = "this run has started already ({started}): a run is one start, and `femkit job launch` opens the next"
-not-launched = "this script was not started by its launch, so the launch-door gate refuses it (launched-by: {claim}): a run is started by `femkit job launch`, which writes its records; no other start is taken"
-part-refused = "the launch of {part} was refused: the sequence stops"
+elsewhere = "{script} runs in its own folder, {dir}, and was started in {here}"
+requeued = "the scheduler started job {job} again: a job is one start; launch it again to run what has not finished"
 no-gpu = "{gpus} asked for, and none is visible: the scheduler granted none, CUDA_VISIBLE_DEVICES is unset, and the driver lists none"
 unreadable-source = "{by} sources {file}, which is not readable here"
 no-manager = "the activation evaluates the hook of the manager {manager}, which is not here"
@@ -260,15 +260,31 @@ wrong-environment = "the environment entered is {active}, not {managed}"
 no-python = "the environment's own python, {python}, is not there"
 not-found = "{program} is not found in {prefix}"
 outside = "{program} resolves to {found}, outside {prefix}"
-no-femkit = "the femkit command is not at {femkit}"
 before-end = "stopped before its end"
 before-command = "stopped before the command: what ran before it exited {status}"
+cut-failed = "stopped before the command: the cut of its mesh for its processes exited {status}"
+opener = "stopped before the command: the opener exited {status}"
+from-missing = "--from {run} is no run's folder here"
 
-# ------------------------------------------------------------------ what a held folder says
+# ------------------------------------------------------------------ the lines a job ends with
 
-# What a folder a job still going holds says of that job (jobs.md § 5.5, `held`), by how the job holds
-# it: a run of it the job opened and has not started; a part of a sequence the job has not reached,
-# or a member of one. `{job}` is the job, as `job cancel` names it.
-[holds]
-run = "runs in job {job}"
-part = "runs in job {job}, when the job reaches it"
+# What prep writes into each job's request and renders into job.sh's end, and what `study prep`,
+# `job status`, `job list` and a launch waited on end with (jobs.md § 1.2; workflow.md § 7): the launch
+# of each job, both ways — `femkit job launch` of its folder, and `bash job.sh` in it — under
+# `launch`, each saying where and how it runs, `here` where its machine is this one, then
+# `background`, and `by_hand` beside the line typed in its folder; with none, the study's stages,
+# under `stages`.
+[next]
+launch = "launch each job not launched yet"
+here = "on this machine"
+background = "in the background"
+by_hand = "by hand, in its folder, with no femkit"
+stages = "see its stages"
+
+# The step a case's job ends with, by its registered operation's name (workflow.md § 7): what it says,
+# and the heading it stands under once every observable is computed.
+[closing]
+operation = "result.show"
+request = { project = "{project}", study = "{study}", engine = "{engine}", machine = "{machine}" }
+describe = "each case's observables"
+heading = "every observable is computed; see them"

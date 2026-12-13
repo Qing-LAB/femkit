@@ -177,15 +177,10 @@ def test_the_next_steps_follow_the_findings_in_the_text_a_person_reads(slab):
 
 def test_a_part_modules_name_registered_again_replaces_what_it_registered_and_no_other_names():
     """Fails if registering a name again does not replace what that name registered — a module of
-    parts' schemas and checks, with the door and the check frame; what a module hands the jobs
-    domain, its makers' next steps and the step a machine's setup ends with — or touches what another
-    name registered: a test's own, taken back by its name registered with nothing, would stay for
-    every test its process runs after it, or take femkit's own with it; or a second place is taken
-    rather than refused (api.md § 6: "the same name registered again replaces what it registered";
-    testing.md § 2.1)."""
-    from femkit.core import view
-    from femkit.jobs import makers
-    from femkit.jobs.requests import JOB_LIST, JOB_STATUS
+    parts' schemas and checks, with the door and the check frame — or touches what another name
+    registered: a test's own, taken back by its name registered with nothing, would stay for every test
+    its process runs after it, or take femkit's own with it (api.md § 6: "the same name registered
+    again replaces what it registered"; testing.md § 2.1)."""
     registry.operations()
     femkits = checking.registered()
 
@@ -199,19 +194,3 @@ def test_a_part_modules_name_registered_again_replaces_what_it_registered_and_no
     finally:
         registry.register_parts("tests.again", checking.Registration())
     assert checking.registered() == femkits and "tests.again" not in schemas.registered()
-    setup, place = makers.setup(), makers.place()
-    assert [a.call.operation for a in setup] == ["project.demos"] and place is not None   # femkit's own
-
-    def steps(c, action):
-        return [view.command(JOB_LIST)]
-
-    try:
-        registry.register_hands("tests.again", makers.HandDown(makers=(makers.MakerSteps(JOB_STATUS.name, steps),),
-                                                               setup=(view.command(JOB_LIST),)))
-        assert makers.steps_of(JOB_STATUS.name).steps is steps and makers.setup() == [*setup, view.command(JOB_LIST)]
-        with pytest.raises(RuntimeError):
-            registry.register_hands("tests.again", makers.HandDown(places=(makers.FolderPlace(lambda c, f: {}),)))
-        assert makers.steps_of(JOB_STATUS.name).steps is steps                   # nothing handed: as it was
-    finally:
-        registry.register_hands("tests.again", makers.HandDown())
-    assert makers.steps_of(JOB_STATUS.name) is None and makers.setup() == setup and makers.place() is place

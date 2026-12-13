@@ -48,12 +48,12 @@ SPEC = {"gap": {"type": "float", "units": "m", "declared_unit": "nm", "long_name
                     "function": "doubled", "line": 10, "needs": []},
         "count": {"type": "int", "units": "1", "declared_unit": "1", "long_name": "count", "function": "count",
                   "line": 14, "needs": []}}
-ATTRIBUTES = {"study": "potential_distribution", "script_sha256": "a" * 64, "definitions_sha256": "b" * 64,
-              "environment": "model_prep", "fingerprint": "c" * 64}
+ATTRIBUTES = {"study": "potential_distribution", "axes": "{}", "script_sha256": "a" * 64,
+              "definitions_sha256": "b" * 64, "environment": "model_prep", "fingerprint": "c" * 64}
 
 
 def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_path):
-    """Fails if femkit's program in `model_prep` does not keep, along `point`, one variable per
+    """Fails if femkit's program in `model_prep` does not keep, along `set`, one variable per
     constant and per computed definition of its declared type — a complex one by netCDF4's
     convention — its values in SI with `units`, `declared_unit`, `long_name` and its declared type,
     and the file's `schema` and provenance as its attributes, read back by the one reader; or if the
@@ -65,7 +65,7 @@ def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_
     sets = [{"gap": 1e-8, "layers": 2, "amplitude": [1.0, 0.5]}, {"gap": 3e-8, "layers": 5, "amplitude": [0.0, -1.0]}]
     (tmp_path / "definitions.py").write_text(FILE)
     (tmp_path / "document.json").write_text(json.dumps(program.document(
-        "definitions.py", SPEC, ["half", "doubled", "count"], sets, ATTRIBUTES)))
+        "definitions.py", SPEC, ["half", "doubled", "count"], sets, ATTRIBUTES, axes={}, written=sets[0])))
     argv = ["python", "-P", "-m", program.__name__, "document.json", "values.nc"]
     ran = kit.inside("model_prep", argv, tmp_path, checkout=True)
     assert ran.ok, ran.stdout
@@ -145,8 +145,11 @@ def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with
     functions reading numpy and scipy — a value its function returns reaching every check that reads
     it, each of its type in SI as returned, a whole number for an `int` the count it holds, a complex
     one held to its value — or says a failure otherwise than as a finding at the definition's key
-    with its file and line, or writes anything into the project (models.md § 3: "They run in
-    `project check`, which computes and validates them and writes nothing"; `model_prep` "holds
+    with its file and line — an axis's `function` among them, at its key — or writes anything into
+    the project (models.md § 3: "They run in
+    `project check`, which computes and validates them and writes nothing"; "each of these is a
+    finding at the definition's key, or at the axis's `function`, with its file and line said";
+    `model_prep` "holds
     numpy, scipy, the netCDF4 library and xarray")."""
     laplace = kit.copy_template(tmp_path / "projects", "laplace_square")
     define(laplace, COMPUTED[0] + '\n[definitions.count]\ntype = "int"\nfunction = "count"\nunit = "1"\n'
@@ -173,3 +176,16 @@ def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with
     assert "ZeroDivisionError" in kit.apart(failure.sentence, "reason")
     assert (kit.apart(failure.sentence, "file"), "".join(p.text for p in said["line"])) == (["definitions.py"],
                                                                                          f", line {line}")
+    study = laplace / "studies" / "potential_distribution.toml"           # an axis whose function raises
+    text = study.read_text()
+    start = text.index("values = [0.1, 0.05, 0.025]")
+    study.write_text(text[:start] + 'function = "sizes"\n' + text[text.index('unit = "m"\n', start) + 11:])
+    with open(laplace / "definitions.py", "a") as f:
+        f.write("\n\ndef sizes():\n    raise ValueError(\"no sizes\")\n")
+    line = (laplace / "definitions.py").read_text().splitlines().index('    raise ValueError("no sizes")') + 1
+    (failure,) = [i for i in kit.run("project.check", project=laplace.name).issues
+                  if i.code == "function-failed" and i.file == "studies/potential_distribution.toml"]
+    assert failure.key == 'axes."mesh:uniform:size".function'
+    assert "ValueError" in kit.apart(failure.sentence, "why")
+    assert (kit.apart(failure.sentence, "file"), "".join(p.text for p in failure.sentence.values["line"])) == (
+        ["definitions.py"], f", line {line}")

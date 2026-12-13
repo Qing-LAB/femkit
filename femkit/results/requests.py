@@ -8,7 +8,7 @@ from pydantic import Field
 
 from femkit.core.commandline import ARGUMENT
 from femkit.core.view import Verb
-from femkit.jobs.requests import target
+from femkit.jobs.requests import machine
 from femkit.models.requests import StudyRequest, engine
 
 
@@ -19,8 +19,8 @@ class ResultShowRequest(StudyRequest):
     engine: str | None = engine("the engine whose results to show", context="engine")
     case: str | None = Field(default=None, description="one case, by its ID or a unique start of it; default: every "
                                                        "case", json_schema_extra=ARGUMENT)
-    target: str | None = target("the machine the stages were prepared for", doc="models.md § 11.1",
-                                context="target")
+    machine: str | None = machine("the machine the stages were prepared for", doc="models.md § 11.1",
+                                  context="machine")
 
 
 RESULT_SHOW = Verb("result.show", ResultShowRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")

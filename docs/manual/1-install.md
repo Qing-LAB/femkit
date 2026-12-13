@@ -251,7 +251,7 @@ Commands:
   config    your settings on this machine
   doctor    Check whether this machine is ready
   env       environments: bootstrap, install, validate, list, clean, log
-  job       jobs and machine records: prepare, launch, status, probe
+  job       jobs and machine records: launch, status, cancel, probe
   material  materials: import one from another source's file
   project   projects: start one, check it, list, rename or remove them
   result    a study's results: each case's observables in one engine
@@ -675,31 +675,36 @@ Your scripts run in femkit's environments:
   in `postprocess`, which holds numpy, scipy, matplotlib, netCDF4, xarray
   and meshio.
 
-A project whose scripts need more says so in its project file, in the table
-named after the environment its scripts run in (chapter 3): `[gmsh]
-packages` or `[postprocess] packages`. A copy of the project carries them.
-Each machine installs them:
+A project whose scripts need more lists them once in its project file, in
+`packages` (chapter 3): a conda package by its name, or a small table naming
+a conda or a pip package with the name a script imports it by. The list
+names no environment: every environment your scripts run in takes it, `gmsh`
+and `postprocess`, and never `model_prep`, where `definitions.py` runs on
+what femkit ships. A copy of the project carries them. Each machine
+installs them:
 
 ```bash
 femkit env install gmsh postprocess
 ```
 
-This installs each environment's own set, and every package any project
-under your projects root lists for it, in one solve. Each environment takes
-only the packages listed under its own name.
+This installs each environment's own set, and every conda package any
+project under your projects root lists, in one solve; then each pip package,
+by the environment's own pip.
 
 `project check` checks what `observe.py` imports before anything runs. What a
 geometry script imports is not checked before it runs yet: a package
-missing from `[gmsh] packages` stops the script with Python's own message,
-in its run's log.
+missing from `packages` stops the script with Python's own message, in its
+run's log.
 
 Adding a package to a project later leaves the environment as it is.
 `femkit env list` says it lacks a package your projects add, and `femkit
 doctor` names it after `to add:`. The same `femkit env install` installs it
-into the environment as it stands. A package added makes no stage anew: a
-geometry that failed for want of it is launched again, in the same folder. A package femkit's own set already holds
-— numpy, say — is never installed again, nor held to another version:
-`project check` says so at its line of your project file.
+into the environment as it stands. A package added makes no stage anew: the
+job of a geometry that failed for want of it is launched again, and the
+geometry runs again in the same folder. A package femkit's own set already holds
+— numpy, say — is never installed again where it is held, nor held to another version, and still goes
+into each other environment your scripts run in that lacks it: `project check` says so at its line of
+your project file.
 
 ## The web page — `serve`
 
@@ -855,5 +860,6 @@ for a workstation.
 
 Solving through a cluster's scheduler is not built yet. Today
 femkit installs and proves the solvers; starts and checks your projects;
-preps a study for Elmer or NGSolve — its cases, and the three jobs that mesh, solve and
-observe each case — and runs them on a workstation: chapters 2 to 7.
+preps a study for Elmer or NGSolve — its cases, the geometry job, and one job for each case
+that meshes, solves and observes it — and runs them on a workstation, or by `bash job.sh` on
+a machine without femkit: chapters 2 to 7.

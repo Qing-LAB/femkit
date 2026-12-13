@@ -35,6 +35,8 @@ Its findings, each on the study:
 from __future__ import annotations
 
 import itertools
+import re
+from decimal import Decimal
 from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Callable, Iterator
@@ -44,10 +46,11 @@ from pydantic import BaseModel
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.schema import (QUANTITIES, DefinitionError, Measure, Number, closest, field_extras, key_path, meant,
-                                nearest, validate)
+                                names_in, nearest, validate)
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Dimension, Quantity, UnitError, decimal
-from femkit.models.parts import ASSIGNMENT, DATASETS, contract, datasets, material, quantity_kind
+from femkit.engines.stages import documents
+from femkit.models.parts import ASSIGNMENT, DATASETS, contract, datasets, material, quantities, quantity_kind
 from femkit.projects import checking
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
@@ -217,7 +220,9 @@ def replaced(part: ProjectPart, path: tuple[str, ...], value: Any, context: dict
 
 
 def check(c: Checking, study: ProjectPart) -> Iterator[Issue]:
-    """Each axis's address, its unit and its values, and each group of axes that step together."""
+    """Each axis's address, its unit and its values — a computed axis's once its function ran, as
+    `project check` and `study prep` run it (models.md §§ 3, 5.1) — and each group of axes that step
+    together."""
     data = study.data
     for key, axis in data.axes.items():
         found = target(c, study, key)
@@ -229,20 +234,80 @@ def check(c: Checking, study: ProjectPart) -> Iterator[Issue]:
                           sentence=say("{key} is no address of what an axis may vary{meant}", key=key,
                                        meant=meant(*_meanings(c, study, key))) if near else found)
             continue
+        if axis.function is not None:
+            yield from _computed(c, study, key, axis.function, found)
+            continue
         wrong = unit_refused(c, found, axis.unit)
         if wrong is not None:
             why, right = wrong
             yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, "unit", code="bad-axis-unit", right=right,
                           sentence=say("the axis {key} {why}", key=key, why=why))
             continue
-        for value in axis.values:
-            why = refused(c, study, found, value, axis.unit)
-            if why is not None:
-                said = shown_value(given(value, axis.unit))
-                yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, "values", code="bad-axis-value", label=said,
-                              choices=closest(said, _held_datasets(c, found)) if found.how == "dataset" else (),
-                              sentence=say("the axis {key} cannot take {value}: {why}", key=key, value=said, why=why))
+        yield from _values(c, study, key, found, axis.values, axis.unit)
     yield from _together(c, study)
+
+
+def _values(c: Checking, study: ProjectPart, key: str, found: Varied, values: list, unit: str | None
+            ) -> Iterator[Issue]:
+    """Each of an axis's values its target refuses in its key's place, at its `values`."""
+    for value in values:
+        why = refused(c, study, found, value, unit)
+        if why is not None:
+            said = shown_value(given(value, unit))
+            yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, "values", code="bad-axis-value", label=said,
+                          choices=closest(said, _held_datasets(c, found)) if found.how == "dataset" else (),
+                          sentence=say("the axis {key} cannot take {value}: {why}", key=key, value=said, why=why))
+
+
+def _computed(c: Checking, study: ProjectPart, key: str, function: str, found: Varied) -> Iterator[Issue]:
+    """An axis whose `function` computes its values (models.md §§ 3, 5.1), at its `function`: a
+    function `definitions.py` lacks, `no-such-function`, its functions the choices; one that takes
+    arguments, `takes-arguments`; one that failed where it ran — raised, returned no list of finite
+    numbers, or ran past the time limit — `function-failed`, its file and line said. Its values,
+    once at hand, are checked in their key's place, in the SI unit of what it varies."""
+    at = (*c.opened.layout.objects[AXIS].keys, key, "function")
+    written = c.functions
+    if function not in written:
+        yield c.issue(study, *at, code="no-such-function", choices=closest(function, sorted(written)),
+                      sentence=say("{file} holds no function {function}{meant}", file=DEFINITIONS_FILE,
+                                   function=function, meant=meant(function, written)))
+        return
+    if written[function]:
+        yield c.issue(study, *at, code="takes-arguments",
+                      sentence=say("{function}, which computes the axis {key}, takes no arguments: it reads "
+                                   "definitions as {read}", function=function, key=key, read="defs.<name>"))
+        return
+    failed = c.axis_failures.get(function)
+    if failed is not None:
+        line, why = failed
+        yield c.issue(study, *at, code="function-failed",
+                      sentence=say("{function}, which computes the axis {key}, {why} ({file}{line})", function=function,
+                                   key=key, why=why, file=DEFINITIONS_FILE,
+                                   line=say(", line {line}", line=say(str(line))) if line else say("")))
+        return
+    values = c.axes.get(function)
+    if values is not None:
+        yield from _values(c, study, key, found, computed(values), si_unit(c, found))
+
+
+#: The file of a project's functions an axis's `function` names (models.md § 3).
+DEFINITIONS_FILE = "definitions.py"
+
+
+def si_unit(c: Checking, found: Varied) -> str | None:
+    """The SI unit of what ``found`` varies, which a computed axis's values are in (models.md
+    § 5.1); none where it has no dimension, or its dimension is not known."""
+    held = dimension(c, found)
+    return c.units.si(held[0]) if held is not None and held[0] else None
+
+
+def values_of(c: Checking, study: ProjectPart, key: str) -> list:
+    """The axis ``key``'s values, as plain numbers or names: as written, or, for a computed axis,
+    in SI as its function returned them where they are at hand here — none where they are not."""
+    axis = study.data.axes[key]
+    if axis.function is None:
+        return list(axis.values)
+    return list(c.axes.get(axis.function, ()))
 
 
 def dimension(c: Checking, found: Varied) -> tuple[Dimension, str | None] | None:
@@ -401,7 +466,7 @@ def _together(c: Checking, study: ProjectPart) -> Iterator[Issue]:
                           sentence=say("the axis {axis} is in the group {group} already: an axis is in one group only",
                                        axis=twice[0], group=seen[twice[0]]))
         seen.update({a: name for a in group.axes if a not in seen})
-        known = [a for a in group.axes if a in data.axes]
+        known = [a for a in group.axes if a in data.axes and data.axes[a].values is not None]
         counts = {a: len(data.axes[a].values) for a in known}
         if len(set(counts.values())) > 1:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-lengths",
@@ -426,19 +491,141 @@ def crossed(study: ProjectPart) -> list[tuple[str, ...]]:
     return sorted(units, key=lambda unit: min(axes.index(a) for a in unit))
 
 
-def points(study: ProjectPart) -> list[dict[str, Any]]:
+def given_values(c: Checking, study: ProjectPart, held_by: Callable[[str], list | None]) -> dict[str, list] | str:
+    """Each axis's values as a point holds them (`given`): as written, each in its unit; for a
+    computed axis, as ``held_by`` gives them by its address — kept or computed (models.md § 3) — in
+    SI, each in the SI unit of what it varies. The address of the first computed axis whose values
+    are not at hand, in place of them all: its cases wait for `study prep`."""
+    out = {}
+    for key, axis in study.data.axes.items():
+        if axis.function is None:
+            out[key] = [given(v, axis.unit) for v in axis.values]
+            continue
+        held = held_by(key)
+        if held is None:
+            return key
+        found = target(c, study, key)
+        out[key] = [given(v, si_unit(c, found) if isinstance(found, Varied) else None) for v in computed(held)]
+    return out
+
+
+def computed(values: Any) -> list[Decimal]:
+    """A computed axis's values as its function returned them, in SI, each exactly as its number
+    reads — `0.1` is 1/10 — so they are checked, and make cases, as written values are (models.md
+    §§ 3, 5.1)."""
+    return [Decimal(repr(float(v))) for v in values]
+
+
+def points(study: ProjectPart, values: dict[str, list]) -> list[dict[str, Any]]:
     """Every axis point (models.md § 5.1): each step of what is crossed with every step of the
     others, in the cases' order (`crossed`) — a group's n-th step each of its axes' n-th value, an
-    axis's each of its values; one point of no axis when it has none. Each point holds every axis,
-    in the order the study writes them, each value of an axis stating a unit `{value, unit}`."""
+    axis's each of its values, as ``values`` gives them (`given_values`); one point of no axis when
+    it has none. Each point holds every axis, in the order the study writes them, each value of an
+    axis stating a unit `{value, unit}`."""
     axes = study.data.axes
     units = crossed(study)
-    steps = [list(zip(*([given(v, axes[a].unit) for v in axes[a].values] for a in unit))) for unit in units]
+    steps = [list(zip(*(values[a] for a in unit))) for unit in units]
     out = []
     for chosen in itertools.product(*steps):
-        held = {a: v for unit, values in zip(units, chosen) for a, v in zip(unit, values)}
+        held = {a: v for unit, values_ in zip(units, chosen) for a, v in zip(unit, values_)}
         out.append({a: held[a] for a in axes if a in held})
     return out
+
+
+def makes_cases(c: Checking, study: ProjectPart, unit: tuple[str, ...]) -> bool:
+    """Whether the axes ``unit`` — one axis, or a group stepping together — make cases (models.md
+    § 5.1): an axis that changes what the geometry or the mesh is handed — read from what their
+    documents are made of, the component's inputs and the mesh recipe (`changes`; workflow.md § 4):
+    a value of the recipe, or a definition one of the component's inputs or a value of the recipe
+    rests on; never a step's or a kind's name. A group stepping together makes cases where one of
+    its axes does; every other axis is its case's loop."""
+    return any(changes(c, study, key) is not None for key in unit)
+
+
+def changes(c: Checking, study: ProjectPart, key: str) -> str | None:
+    """Which of the documents a case's geometry and its mesh are handed the axis ``key`` changes, by
+    its name in the documents' one home (`documents.py`): the geometry's `inputs`, where one of the
+    component's inputs reads it; the mesh's `recipe`, where it is a value of the recipe or a
+    definition the recipe reads; none for an axis of the case's loop (models.md § 5.1; workflow.md
+    §§ 3, 4)."""
+    data = study.data
+    refs = {name: field_extras(f).get("ref") for name, f in type(data).model_fields.items()}
+    found = target(c, study, key)
+    if not isinstance(found, Varied):
+        return None
+    if found.address.part == Address(refs["mesh"], data.mesh):
+        return documents.RECIPE
+    if found.how != "definition":
+        return None
+    inputs, recipe = _handed_apart(c, study)
+    name = found.address.path[-1]
+    return documents.INPUTS if name in inputs else documents.RECIPE if name in recipe else None
+
+
+def _handed_apart(c: Checking, study: ProjectPart) -> tuple[set[str], set[str]]:
+    """The definitions the geometry uses and those the mesh recipe uses, each with every definition
+    they read in turn (models.md § 3)."""
+    data = study.data
+    refs = {name: field_extras(f).get("ref") for name, f in type(data).model_fields.items()}
+    component = c.opened.parts.get(str(Address(refs["component"], data.component)))
+    k = contract(c.opened, component) if component is not None else None
+    inputs = set(k.inputs) if k is not None else set()
+    recipe = c.opened.parts.get(str(Address(refs["mesh"], data.mesh)))
+    named = {n for _, _, written in quantities(recipe.data) for n in names_in(written)} \
+        if recipe is not None and recipe.data is not None else set()
+    return (inputs | {r for n in inputs for r in c.reads.get(n, ())},
+            named | {r for n in named for r in c.reads.get(n, ())})
+
+
+def label(c: Checking, study: ProjectPart, point: dict[str, Any]) -> str:
+    """The one name of a case or a set, by its values (workflow.md § 7, step 6; jobs.md § 5.6):
+    each axis of ``point``, in the study's order, joined by `-` — written by the last name of its
+    address, longer where two of the study's axes share it, with its value and its unit as the study
+    writes it, a computed axis's in SI with the SI unit of what it varies — `size-0.05m` — each
+    character a folder's name cannot hold written `_`; empty for no axis."""
+    keys = list(study.data.axes)
+    names = short_names(keys)
+    out = []
+    for key in keys:
+        if key not in point:
+            continue
+        out.append(f"{names[key]}-{value_said(point[key], '')}")
+    return folder_name("-".join(out))
+
+
+def value_said(value: Any, gap: str = " ") -> str:
+    """An axis value as text: `0.05 m`, or `0.05m` with no gap for a label."""
+    number = value.value if isinstance(value, Measure) else value
+    said = number if isinstance(number, str) else str(number) if isinstance(number, float) else \
+        decimal(Fraction(number))
+    return said + (gap + value.unit if isinstance(value, Measure) else "")
+
+
+#: What a folder's name holds of a case's or a set's label: letters, digits and `_ + = , . -`, nothing
+#: a shell, a JSON text or a scheduler's header would have to quote, so a run script names it as
+#: written (workflow.md § 7, step 6; jobs.md § 5.6).
+NAME_HOLDS = "A-Za-z0-9_+=,.-"
+
+
+def folder_name(text: str) -> str:
+    """``text`` as a folder's name holds it — a case's or a set's label (workflow.md § 7, step 6;
+    jobs.md § 5.6), the design layer's name the run layer names its folders by (framework.md § 7.1):
+    each character a step of a path cannot hold written `_`."""
+    return re.sub(rf"[^{NAME_HOLDS}]", "_", text)
+
+
+def short_names(keys: list[str]) -> dict[str, str]:
+    """Each axis's address by its last name, one more name of its address before it while two of
+    ``keys`` share it (workflow.md § 7, step 6)."""
+    parts = {k: [p for p in k.replace(":", ".").split(".") if p] for k in keys}
+    depth = {k: 1 for k in keys}
+    while True:
+        said = {k: ".".join(parts[k][-depth[k]:]) for k in keys}
+        shared = {k for k in keys if list(said.values()).count(said[k]) > 1 and depth[k] < len(parts[k])}
+        if not shared:
+            return said
+        for k in shared:
+            depth[k] += 1
 
 
 def place(units: list[tuple[str, ...]], listed: dict[tuple[str, ...], list[tuple]], point: dict[str, Any],

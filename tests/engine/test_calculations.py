@@ -15,6 +15,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
+from femkit.core import persist
 from tests import kit
 
 ENGINE = "elmer"
@@ -43,10 +46,21 @@ def next_call(result, operation: str) -> dict:
     return call.request
 
 
+def launched(step, job: str):
+    """The one job launch ``step`` names, checked to be the job ``job``, launched and waited on to its
+    end, every stage finished: the launch's outcome."""
+    request = next_call(step, "job.launch")
+    assert Path(request["job"]).name == job
+    step = kit.apply("job.launch", **request, foreground=True)
+    assert step.ok() and step.stages, [(r.folder, r.state, r.words) for r in step.stages]
+    return step
+
+
 def test_the_laplace_square_solved_in_elmer_is_phi_equal_to_x_at_every_node(tmp_path):
     """Fails if any step of chapter 7's chain, as a person types it, is refused or ends unfinished —
-    the record, the prep, any of the three jobs; if prep and each launch do not name the next
-    step, the observe job's being `result show`; if a case's midpoint potential is not 0.5 V or its
+    the record, the prep, the geometry job, any case's job; if prep and each launch do not name the
+    next step — prep the geometry job's launch, the geometry job each case's job's, `size-0.1m-elmer`,
+    `size-0.05m-elmer` and `size-0.025m-elmer`, each case's job `result show`; if a case's midpoint potential is not 0.5 V or its
     solve did not converge; or if any node of any mesh holds a potential farther than round-off
     from φ = x (testing.md § 1: "One real calculation per engine, made as chapter 7 of the manual
     makes it"; "Every node's value the read wrote is held to the exact answer")."""
@@ -56,11 +70,12 @@ def test_the_laplace_square_solved_in_elmer_is_phi_equal_to_x_at_every_node(tmp_
     kit.apply("job.probe", write=True)
     step = kit.apply("study.prep", project="square", study=STUDY, engine=ENGINE)
     assert step.ok(), step.issues
-    for job in ("mesh", "solves", "observe"):
-        request = next_call(step, "job.launch")
-        assert Path(request["dir"]).name == f"{job}-{ENGINE}-{STUDY}-001"
+    step = launched(step, "geometry")
+    cases = [a.call.request for a in step.next if a.call is not None and a.call.operation == "job.launch"]
+    assert sorted(Path(r["job"]).name for r in cases) == sorted(f"size-{s}m-{ENGINE}" for s in ("0.1", "0.05", "0.025"))
+    for request in cases:
         step = kit.apply("job.launch", **request, foreground=True)
-        assert step.ok() and step.runs, [(r.run, r.state, r.words) for r in step.runs]
+        assert step.ok() and step.stages, [(r.folder, r.state, r.words) for r in step.stages]
 
     shown = kit.run("result.show", **next_call(step, "result.show"))
     assert (shown.study, shown.engine) == (STUDY, ENGINE) and len(shown.rows) == CASES
@@ -81,3 +96,118 @@ def test_the_laplace_square_solved_in_elmer_is_phi_equal_to_x_at_every_node(tmp_
         checked.append(json.loads(ran.stdout.strip().splitlines()[-1]))
     assert all(c["units"] == ["m", "V"] and c["error"] < ROUND_OFF for c in checked), checked
     assert len({c["nodes"] for c in checked}) == CASES, checked   # three meshes, each its own
+
+
+def solved(project: Path, ranks: int) -> tuple[set[str], dict[str, float]]:
+    """The Laplace demo, the project at ``project``, made as chapter 7 makes it, its solves asking
+    ``ranks`` processes: each conversion stage's ID, and each case's centre potential, by the case's
+    ID."""
+    name = project.name
+    study = project / "studies" / f"{STUDY}.toml"
+    if ranks != 1:
+        kit.rewrite(study, "[solve.resources]\n# MPI ranks\nranks = 1", f"[solve.resources]\n# MPI ranks\nranks = {ranks}")
+    step = kit.apply("study.prep", project=name, study=STUDY, engine=ENGINE)
+    assert step.ok(), step.issues
+    step = launched(step, "geometry")
+    for request in [a.call.request for a in step.next if a.call is not None and a.call.operation == "job.launch"]:
+        step = kit.apply("job.launch", **request, foreground=True)
+        assert step.ok() and step.stages, [(r.folder, r.state, r.words) for r in step.stages]
+    shown = kit.run("result.show", **next_call(step, "result.show"))
+    assert len(shown.rows) == CASES and all(r.converged == "yes" for r in shown.rows), shown.rows
+    converted = {f.name for f in (project / "runs" / STUDY / "local" / "convert").iterdir()}
+    return converted, {r.case: float(r.value.split()[0]) for r in shown.rows}
+
+
+def test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_the_one_process_answer(tmp_path):
+    """Fails if the Laplace square in Elmer, its solves asking two processes, does not run through
+    chapter 7's chain to its observables; if its conversion stages are other stages than with one
+    process — a process count entering a conversion's record; if the cut is written into the
+    conversion's run, not the solve's own; or if a case's centre potential differs from the one
+    process's by more than round-off (framework.md § 7.1: "8 processes for the solves | run |
+    nothing: each case job's request changes; Elmer cuts its mesh in the solve's own run"; jobs.md
+    § 4, block 12; § 4.1, step 4; geometry.md § 8)."""
+    root = tmp_path / "projects"
+    projects = [kit.copy_template(root, "laplace_square", name) for name in ("one", "two")]
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    (one, once), (two, twice) = (solved(p, ranks) for p, ranks in zip(projects, (1, 2)))
+    assert one == two
+    assert once.keys() == twice.keys() and all(abs(twice[c] - once[c]) < ROUND_OFF for c in once), (once, twice)
+    runs = root / "two" / "runs" / STUDY / "local"
+    assert not list((runs / "convert").glob("*/run-*/mesh/partitioning.*"))
+    cut = list((runs / "solve").glob("*/run-001/mesh/partitioning.2"))
+    assert len(cut) == CASES and all(not (c.parent).is_symlink() for c in cut), cut
+
+
+#: The Laplace study on one mesh, its bias the case's loop: two sets, each solved in the case's one solve,
+#: on its one mesh (models.md § 5.1).
+ONE_MESH = '[axes."mesh:uniform:size"]\nvalues = [0.1]\nunit = "m"\n'
+BIASES = '[axes."project:definitions.bias"]\nvalues = [1, 2]\nunit = "V"\n'
+#: An observable that reads the bias of the set it is called at: the centre's potential over it.
+OVER_BIAS = ('\n[observables.centre_over_bias]\nfunction = "centre_over_bias"\ntype = "float"\nunit = "1"\n\n'
+             '[observables.centre_over_bias.takes]\ndefinitions = ["side", "bias"]\nforms = ["form/nodes"]\n',
+             "\n\ndef centre_over_bias(case):\n    return potential_centre(case) / case.defs.bias\n")
+#: The check of one set's form, as `FIELD`, its potential held to φ = bias · x, the bias its argument.
+FIELD_AT = FIELD.replace("print(json.dumps(", "bias = float(sys.argv[2])\nprint(json.dumps(").replace(
+    "numpy.abs(phi - x)", "numpy.abs(phi - bias * x)")
+
+
+@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
+def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
+    """Fails if the Laplace square on one mesh, its bias at 1 V and 2 V — which only the solve is
+    handed, so the case's loop — does not run through chapter 7's chain as one case: one mesh stage,
+    and one finished solve run holding a folder for each set; if `result show` does not give the
+    centre's potential over the bias as 0.5 V and 1 V, and its ratio to the bias, read at each set,
+    0.5 at each; if a set's form holds a potential farther than round-off from φ = bias · x at any
+    node; or if the observables' file names the case's ID, rather than its point and its engine
+    (models.md § 5.1: "Each case runs every set of its loop inside its one solve, on its one mesh";
+    § 5.2: "femkit calls the function once for each set of its case's loop"; § 10.1: "Its outputs are
+    each observable's typed value over the loop's dimensions"; § 3: "The case's point is its values of
+    the axes that make cases, never its ID")."""
+    from femkit.results.operations import Observed
+    root = tmp_path / "projects"
+    project = kit.copy_template(root, "laplace_square", "square")
+    study = project / "studies" / f"{STUDY}.toml"
+    text = study.read_text()
+    start = text.index('[axes."mesh:uniform:size"]')
+    study.write_text(text[:start] + ONE_MESH + "\n" + BIASES + text[text.index("\n\n", start):])
+    part = project / "observables" / "midpoint_potential"
+    with open(part / "observables.toml", "a") as f:
+        f.write(OVER_BIAS[0])
+    with open(part / "observe.py", "a") as f:
+        f.write(OVER_BIAS[1])
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    step = kit.apply("study.prep", project="square", study=STUDY, engine=engine)
+    assert step.ok(), step.issues
+    for job in ("geometry", f"size-0.1m-{engine}"):
+        step = launched(step, job)
+    runs = root / "square" / "runs" / STUDY / "local"
+    assert len(list((runs / "mesh").iterdir())) == 1
+    (solve,) = (runs / "solve").iterdir()
+    (run,) = solve.glob("run-*")
+    assert sorted(p.name for p in run.iterdir() if p.is_dir() and p.name.startswith("bias-")) == ["bias-1V", "bias-2V"]
+    every = kit.run("result.show", **next_call(step, "result.show"))
+    (case,) = {r.case for r in every.rows}
+    shown = kit.run("result.show", **{**next_call(step, "result.show"), "case": case})
+    over = {a.observable: a for a in shown.arrays}
+    assert sorted(over) == ["centre_over_bias", "potential_centre"]
+    for name, expected in (("potential_centre", [0.5, 1.0]), ("centre_over_bias", [0.5, 0.5])):
+        assert [p["bias"] for p in over[name].points] == ["1.0 V", "2.0 V"], over[name]
+        got = [float(p["value"].split()[0]) for p in over[name].points]
+        assert all(abs(g - e) < ROUND_OFF for g, e in zip(got, expected)), (name, got)
+    work = tmp_path / "field"
+    work.mkdir()
+    (work / "field.py").write_text(FIELD_AT)
+    for bias, form in ((1, "bias-1V"), (2, "bias-2V")):
+        (nodes,) = (runs / "read").glob(f"*/run-001/{form}/nodes.nc")
+        ran = kit.inside("postprocess", ["python", "field.py", nodes, str(bias)], work)
+        assert ran.ok, ran.stdout
+        checked = json.loads(ran.stdout.strip().splitlines()[-1])
+        assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, (form, checked)
+    (values,) = (runs / "observe").glob("*/run-001/observables.nc")
+    held = persist.read_record(values, Observed)
+    assert held.reads, held.problem
+    attributes = held.value.attributes.model_dump(by_alias=True)
+    assert (attributes["point"], attributes["engine"]) == ("mesh:uniform:size = 0.1 m", engine)
+    assert not [v for v in attributes.values() if str(v) == case or (isinstance(v, str) and case in v)]

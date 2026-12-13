@@ -421,9 +421,9 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
   and the engine, `size-0.05m-elmer`, and every prep writes it again whole,
   so a case has one job (ADR 0032 decision 5; [`workflow.md`](workflow.md)
   § 7). Each choice shows its state's word, with its state's name beside it
-  ([`api.md`](api.md) § 4.4). The job chooser and one job per drawing are
-  not built yet: plan § 4, 14b. Until then, Runs draws every case's stages
-  at once. Runs' next step stands after the choosers it acts on. While the
+  ([`api.md`](api.md) § 4.4). They are the job boxes of `study flow`'s graph,
+  and the first is chosen without asking (§ 8.1), so Runs never draws
+  several cases at once. Runs' next step stands after the choosers it acts on. While the
   stages are to make, it is `study prep`, and its press is worded
   **Prepare**, as the person's mockup words it. Prepare names `study prep`
   alone, the one verb that prepares ([`api.md`](api.md) § 2). Once the
@@ -1335,7 +1335,7 @@ and the one graph element draws it:
     ([`jobs.md`](jobs.md)). Each fact stands under its label, a page word
     kept with the page's own words (§ 8.1), never in `stages.toml`. Today
     `stages.toml`'s `shown` holds the labels: not built yet: plan § 4,
-    checklist item 14b.
+    checklist item 14i.
   - `record`, for a stage, is the addresses of the parts and the stages
     its record names, what it is made from.
   - `engine`, for a stage of a kind keyed by the engine, is the engine whose
@@ -1371,7 +1371,7 @@ and the one graph element draws it:
   physics or a recipe names is wired through the study's pairing
   (`project graph --study S`, the page's study context). Without a study,
   it is drawn unwired.
-- `Box {address, label, kind, members, serves}` is a grouping folder, a
+- `Box {address, label, kind, members, serves, state, shows, actions}` is a grouping folder, a
   case's stages or the study's geometries
   ([`workflow.md`](workflow.md) §§ 3, 5). It is called "box" because
   "group" names a geometry's named group. Boxes of one kind never overlap.
@@ -1487,9 +1487,7 @@ derived is never written in the file (`page.Page`: the file's model
     choices are the engines that can solve the study chosen, by the one
     rule `solvers`.
   - `machine`, the machine whose run folder's facts Runs lays over the
-    stages (§ 2.2). Its choices are `job machines`'. Today page.toml names
-    this context `target`, as its request field is named: the code follows
-    with plan § 4, 14b.
+    stages (§ 2.2). Its choices are `job machines`'.
   - `job`, the job a Runs drawing shows. Its choices are the job boxes of
     `study flow`'s graph for the study, engine and machine chosen (`Box`,
     § 7.6). The page draws the chosen one's members from the graph it
@@ -1520,6 +1518,13 @@ derived is never written in the file (`page.Page`: the file's model
     (`opens`: the project's `there`, false for a demo not placed yet). It
     is checked at load to hold a yes or no. Such a row is offered by no
     chooser.
+  - where each choice says words beside its name from its row, the tag
+    that says them (`tag`), as a landing's card says its row's (below): the
+    row key holding the word, and the template that says it, `{value}`.
+    The job's says its state's word, with its state's name beside it
+    ([`api.md`](api.md) § 4.4): `{value} ({state})`. The key, and every
+    other key its template names, is checked at load to hold a word. A row
+    holding no word there shows its name alone.
 
   A request field that takes a context carries the `context` annotation
   ([`core.md`](core.md) § 2). So a form opened in the Operations view
@@ -1822,6 +1827,10 @@ holds this ([`testing.md`](testing.md) § 3).
   - A backtick in femkit's own words marks a word of femkit's as code: in a
     template, a help's sentence or a word of the declaration. The page
     draws it so.
+- **A document is read once at a time** (`kernel/document.ts`). A
+  workspace's document, its panels' and its choosers' choices are each read
+  from the context. Where several ask for the same request at once, they
+  take its one answer. A later ask reads it again.
 - **Never a blank window.** When femkit is rebuilt under an open page, a
   piece of the old page is gone from the server. Asking for it fails, and
   the page reads itself again, once for each build of it (`main.tsx`,

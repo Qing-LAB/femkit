@@ -2,19 +2,23 @@
 (workflow.md § 2.3; geometry.md § 8; definitions.md § 4): the fillers of the meshing blocks, and
 the plan that composes them.
 
-A mesher fills a mesh block and a converter a convert block: the environment that provides it,
-its program and arguments, its check, the artifacts it reads and writes — each by the name its
-program calls it — and where its mesh's geometry order comes from; a converter states besides the
-groups it hands, by how far each one's dimension lies below the frame's (`hands`), and whether it
-cuts the engine's mesh for the solve's rank count (`partitions`). Neither names an engine, and none
-is a default: an engine's plan names them.
+A mesher is the tool of a mesh block and a converter of a convert block, each declared once (definitions.md
+§ 1): its program and arguments, its check, the artifacts it reads and writes — each by the name its
+program calls it — and where its mesh's geometry order comes from, never where it runs, which is
+the run layer's one table's (jobs.md § 1.3); a converter states besides the
+groups it hands, by how far each one's dimension lies below the frame's (`hands`); a conversion is
+the same whatever the solve's process count, since the solve's own run cuts the mesh where the
+engine's plan names a cut (`Solving.cut`; geometry.md § 8). Neither names an engine, and none is a
+default: an engine's plan names them.
 
 An engine's plan (`EngineRoute`) is its routes for the mesh — one from the geometry, and one from a mesh
 the component's script writes where it has one — each its blocks in order, at least one, each a
 kind with its filler, and its recipe map: each key of the mesh recipe with its status and the
-setting it becomes; and its solve, the kind that realises it. One function reads it, `plan`, and
-one chooses a case's route, `route`, for the graph, a stage's identity, folder writing and the
-`plan` filler rule (workflow.md §§ 2–5). No code compares an engine's name.
+setting it becomes; and its solve: the kind that realises it, how it runs a case's loop, and, where
+its engine reads a mesh cut into one part per process, the cut (definitions.md § 4). One function
+reads it, `plan`, and
+one chooses a case's route, `route`, for the graph, a stage's identity and folder writing
+(workflow.md §§ 2–5). No code compares an engine's name.
 
 A mesher, a converter and a plan state only what is measured or cited, in `basis`; what is not
 known is left out.
@@ -24,25 +28,24 @@ from __future__ import annotations
 
 from typing import Any, Literal, Mapping
 
-from pydantic import Field, ValidationInfo, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from femkit.core.schema import Model, placeholders, refuse
 from femkit.core.sentence import Sentence, one_of, parsed, say
-from femkit.definitions.stages import ArtifactType, Role, arguments_problem, reserved
+from femkit.definitions.stages import ArtifactType, Role, arguments_problem, ran, reserved
 
 Order = Literal[1, 2]   # a geometry order (geometry.md § 6)
 FRAMES = (2, 3)         # a geometry's dimensions: 2, drawn in the x-y plane, or 3 (geometry.md § 3)
 
 
 class ToolDefinition(Model):
-    """A filler of a meshing block: the environment that provides it, its program and check, what it
-    reads and writes, and the geometry orders it makes. What it names of other files is checked
-    between files (`references`), which its validation context may give: `environments`,
-    `artifacts`, `programs` — femkit's programs a stage runs, by their paths — and `documents`,
-    those the stage it fills is handed."""
+    """A tool of a meshing block, declared once (definitions.md § 1): its program and check, what it
+    reads and writes, and the geometry orders it makes — never where it runs. What it names of other
+    files is checked between files (`references`), which its validation context may give:
+    `artifacts`, `programs` — femkit's programs a stage runs, by their paths — and `documents`, those
+    the stage whose tool it is is handed."""
 
     description: str = Field(description="one line")
-    provided_by: str = Field(description="the environment it runs in, which provides it")
     orders: list[Order] = Field(min_length=1, description="the geometry orders its mesh may have")
     program: str = Field(description="its program, by its path in `programs.toml`, run on its environment's own python")
     arguments: list[str] = Field(description="its program's arguments: each a document its stage is handed, "
@@ -86,16 +89,13 @@ class ToolDefinition(Model):
 
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where it
-        gives none (definitions.md § 2.2): the `environments`, `artifacts` and femkit's `programs` a
-        stage runs, and the `documents` the stage it fills is handed, as the catalogue loaded them."""
-        environments, artifacts = context.get("environments"), context.get("artifacts")
+        gives none (definitions.md § 2.2): the `artifacts` and femkit's `programs` a stage runs, and
+        the `documents` the stage whose tool it is is handed, as the catalogue loaded them."""
+        artifacts = context.get("artifacts")
         programs, documents = context.get("programs"), context.get("documents")
         fixed = context.get("placeholders") or ()        # `stages.toml`'s closed list (workflow.md § 2.1)
         problems: list[tuple[tuple, Sentence]] = []
-        if environments is not None and self.provided_by not in environments:
-            problems.append((("provided_by",), say("{environment} is not an environment (they are: {environments})",
-                                                   environment=self.provided_by, environments=sorted(environments))))
-        for field, program in (("program", self.program), ("check", self.check[1] if len(self.check) > 1 else "")):
+        for field, program in (("program", self.program), ("check", ran(self.check) if len(self.check) > 1 else "")):
             if programs is not None and program not in programs:
                 problems.append(((field,), say("{program} is none of femkit's programs in `programs.toml`",
                                                program=program)))
@@ -124,7 +124,7 @@ class ToolDefinition(Model):
 
 
 class MesherDefinition(ToolDefinition):
-    """One mesher, the filler of a mesh block (workflow.md § 2.3)."""
+    """One mesher, the tool of a mesh block (workflow.md § 2.3)."""
 
     dimensions: list[Literal[FRAMES]] = Field(min_length=1, description="the dimensions it meshes")
     order: Literal["recipe", "contract"] = Field(description="where its mesh's geometry order comes from: the "
@@ -133,15 +133,13 @@ class MesherDefinition(ToolDefinition):
 
 
 class ConverterDefinition(ToolDefinition):
-    """One converter, the filler of a convert block (geometry.md § 8): it turns a mesh into the
+    """One converter, the tool of a convert block (geometry.md § 8): it turns a mesh into the
     engine's own, or reads it as it is, and writes its report."""
 
     hands: list[Literal[0, 1, 2, 3]] = Field(min_length=1, description="the groups it hands the engine, by how far "
                                              "each one's dimension lies below the frame's: 0 for a body, 1 for a face",
                                              json_schema_extra={"doc": "geometry.md § 8"})
     conversion: str = Field(description="how the mesh becomes the engine's, in words")
-    partitions: bool = Field(default=False, description="whether it cuts the engine's mesh for the solve's rank "
-                                                        "count, handed it as its `ranks` document")
     gives: dict[Role, ArtifactType] = Field(default_factory=dict, description="what it gives through its run where "
                                             "it writes no mesh of its own: the mesh it read")
 
@@ -183,7 +181,26 @@ class Routes(Model):
 
 
 class Solving(Model):
+    """The solve of an engine's route (definitions.md § 4): the kind that realises it, how it runs its
+    case's loop, and, for an engine that reads a mesh cut into one part per process, the cut."""
+
     kind: str = Field(description="the stage kind that realises the solve, one `stages.toml` declares")
+    loop: Literal["femkit", "engine"] = Field(description="how it runs its case's loop: `femkit`, the engine run on "
+                                              "each set in turn, a run of sets; `engine`, its own solve looping",
+                                              json_schema_extra={"doc": "definitions.md § 4"})
+    cut: list[str] | None = Field(default=None, min_length=1, description="the command that cuts the solve's mesh for "
+                                  "the process count prep fixed, run in the solve's own run where it runs on more than "
+                                  "one process; none: its mesh is read whole", json_schema_extra={"doc": "jobs.md § 4"})
+
+    @field_validator("loop")
+    @classmethod
+    def _loop(cls, value: str) -> str:
+        """`engine` is declared only where measured: until a solve that loops by itself is built, a
+        route declaring it does not load (definitions.md § 4)."""
+        if value == "engine":
+            raise ValueError(say("{engine}: a solve that loops by itself is not built yet; declare {femkit}, the "
+                                 "engine run on each set in turn", engine="engine", femkit="femkit"))
+        return value
 
 
 class EngineRoute(Model):

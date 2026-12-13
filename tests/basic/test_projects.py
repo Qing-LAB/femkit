@@ -96,7 +96,7 @@ LAYOUT = {
     },
     "folders": {
         "runs": {"writer": "run", "moves": "yes",
-                 "holds": {"stage": "{study}/{machine}/{kind}/{id}", "launch": "{study}/{machine}/launch/{name}"}},
+                 "holds": {"stage": "{study}/{machine}/{kind}/{id}", "job": "{study}/{machine}/jobs/{name}"}},
         "cases": {"writer": "femkit", "moves": "yes", "holds": {"case": "{study}/{id}/case.json"}},
         "computed": {"writer": "femkit", "moves": "yes", "holds": {"definitions": "{study}/definitions.nc"}},
         ".femkit": {"writer": "femkit", "moves": "local"},
@@ -316,8 +316,6 @@ def spoiled(where: tuple[str, ...], value) -> dict:
     (("objects", "parameter", "table"), "parameters..x"),
     (("kinds", "stage"), {"folder": "stages", "shape": "file", "schema": "tests.study", "rank": 3,
                        "section": "Study"}),
-    (("kinds", "launch"), {"folder": "launches", "shape": "file", "schema": "tests.study", "rank": 3,
-                       "section": "Study"}),
     (("kinds", "job"), {"folder": "jobs", "shape": "file", "schema": "tests.study", "rank": 3,
                        "section": "Study"}),
     (("folders", "runs", "holds", "stage"), "{study}/{machine}/{id}"),
@@ -336,10 +334,10 @@ def spoiled(where: tuple[str, ...], value) -> dict:
         "a fixed file of a part that is one file",
         "a fixed file out of its part's folder", "a library of the project file", "an object in no part kind",
         "an object named like a part kind", "an object's table that is no table", "a part kind named stage",
-        "a part kind named launch", "a part kind named job", "a stage's folder without its kind",
+        "a part kind named job", "a stage's folder without its kind",
         "a stage's folder naming its ID twice", "a stage's folder out of its folder", "a step half a placeholder",
         "an optional step", "a folder the door forms none of", "a stage's folder declared twice",
-        "no launch folder declared", "a kind in no section", "a section declared twice"])
+        "no job folder declared", "a kind in no section", "a section declared twice"])
 def test_a_layout_breaking_its_rules_is_refused(definitions, toy_layout, spoil):
     """Fails if the layout loads while it names a schema no package registered — the keys
     registered reach it in its validation context — declares two kinds of thing on one folder, a
@@ -347,16 +345,15 @@ def test_a_layout_breaking_its_rules_is_refused(definitions, toy_layout, spoil):
     has not exactly one `single` kind, the project file; a writer but the person, femkit or a run;
     a fixed file of a part that is no folder, or out of its folder; a library of the project file;
     or an object type in no part kind, named like one, or in no table; or a part kind named
-    `stage`, `launch` or `job`, the forms that name what femkit makes; or what the door forms in a
-    folder holding no part — a stage's folder, a launch folder, a case's file — declared with a
+    `stage` or `job`, the forms that name what femkit makes; or what the door forms in a folder
+    holding no part — a stage's folder, a job's folder, a case's file — declared with a
     path that does not name each step it is formed from once, each a step of its own, inside its
     folder, declared none or twice, or something the door forms none of; or a kind in a section the
     layout does not declare, a section declared twice, or an object type with a rank of its own
     (projects.md § 4: "Whether a folder is a part or a group is read from that declaration"; "Every
     folder is one step"; "The project file is fixed"; the writer; `files`; `library`; each kind's
     section and the sections' order; the object types, each in its part's place; § 5: "the layout
-    refuses a part kind named `stage` or `job`" — `launch` too until checklist item 14b replaces
-    launch folders; § 6: "Schemas are registered, never imported"; a stage's folder and a job
+    refuses a part kind named `stage` or `job`"; § 6: "Schemas are registered, never imported"; a stage's folder and a job
     folder "in the form the layout's `holds` declares (§ 4)"). The tests' layout loads (the
     fixture), so each refusal is the one change's."""
     write_layout(definitions, spoiled(*spoil))
@@ -535,15 +532,15 @@ STAGE_ID = "91c0" + "0" * 60   # a stage's ID: a SHA-256, in hexadecimal (workfl
     (f"stage:sweeps/gap/mesh/{STAGE_ID}", addresses.Stage("sweeps/gap", "mesh", STAGE_ID)),
     (f"stage:potential_distribution/geometry/{STAGE_ID}",
      addresses.Stage("potential_distribution", "geometry", STAGE_ID)),
-    ("launch:potential_distribution/mesh-potential_distribution-001",
-     addresses.Launch("potential_distribution", "mesh-potential_distribution-001")),
-    ("launch:sweeps/gap/geometries-ngsolve-cuda-002", addresses.Launch("sweeps/gap", "geometries-ngsolve-cuda-002")),
-    ("job:workstation-41822", addresses.Job("workstation-41822")),
+    ("job:potential_distribution/local/size-0.05m-elmer",
+     addresses.Job("potential_distribution", "local", "size-0.05m-elmer")),
+    ("job:sweeps/gap/cluster-a/geometry", addresses.Job("sweeps/gap", "cluster-a", "geometry")),
 ])
 def test_what_femkit_makes_is_named_by_a_form_no_part_kind_takes(toy_layout, written, made):
-    """Fails if a stage — its last two steps its kind and ID, the rest its study's grouped name —
-    a launch folder or a job is read otherwise, written back otherwise, or read where an address of
-    a part or a value is asked for — an axis keyed by a stage (projects.md § 5)."""
+    """Fails if a stage — its last two steps its kind and ID, the rest its study's grouped name — or a
+    job, by its folder — its last two steps the machine and its name — is read otherwise, written back
+    otherwise, or read where an address of a part or a value is asked for — an axis keyed by a stage
+    (projects.md § 5)."""
     assert toy_layout.address(written, made=True) == made and str(made) == written
     with kit.refused(UsageError, "bad-address", written):
         toy_layout.address(written)
@@ -558,9 +555,8 @@ def test_what_femkit_makes_is_named_by_a_form_no_part_kind_takes(toy_layout, wri
     "stage:potential_distribution/mesh", f"stage:potential_distribution/mesh/{STAGE_ID[:12]}",
     f"stage:Potential_distribution/mesh/{STAGE_ID}", f"stage:potential_distribution/Mesh/{STAGE_ID}",
     f"stage:potential_distribution/mesh/{STAGE_ID}:x",
-    "launch:potential_distribution", "launch:potential_distribution/.hidden", "launch:Potential_distribution/mesh-elmer-001",
-    "launch:potential_distribution/a:b",
-    "job:", "job:a/b", "job:.hidden",
+    "job:potential_distribution", "job:potential_distribution/local", "job:potential_distribution/local/.hidden",
+    "job:Potential_distribution/local/size-0.1m-elmer", "job:potential_distribution/local/a:b", "job:", "job:.hidden",
 ])
 def test_an_address_breaking_the_grammar_is_refused(toy_layout, written):
     """Fails if an address naming no kind, a named kind without its name, a name breaking the rule,
@@ -569,49 +565,48 @@ def test_an_address_breaking_the_grammar_is_refused(toy_layout, written):
     with no library is read at all; or a file of a part that is no folder, a file's path that
     leaves the part's folder or is hidden or empty, a file holding a value, or the part's own file
     named as a file of it, which its address alone names; or a stage without its kind and ID, its
-    ID no SHA-256, its study's name or its kind breaking the name rule; a launch folder without
-    its study or with a name that is no folder's; or a job without its ID or with one that is no
-    one step (projects.md § 5)."""
+    ID no SHA-256, its study's name or its kind breaking the name rule; or a job without its study,
+    its machine or its name, or with a step that is no folder's (projects.md § 5)."""
     with kit.refused(UsageError, "bad-address", written):
         toy_layout.address(written, made=True)
 
 
 # ------------------------------------------------------------------ what the door forms, and a text in place
 
-def test_the_door_forms_each_stages_and_launch_folder_and_each_cases_file_as_the_layout_declares(demo, toy_layout,
-                                                                                                definitions):
-    """Fails if a stage's calculation folder, a launch folder or a case's file is formed otherwise
-    than the layout declares the folder that holds it — formed by a literal of the door's own, so a
-    layout declaring another place is not followed — or a written case is not found where it is
-    formed, or a study, a stage kind, an ID or a launch folder's name that breaks its grammar forms
+def test_the_door_forms_each_stages_and_job_folder_and_each_cases_file_as_the_layout_declares(demo, toy_layout,
+                                                                                             definitions):
+    """Fails if a stage's folder, a job's folder or a case's file is formed otherwise than the layout
+    declares the folder that holds it — formed by a literal of the door's own, so a layout declaring
+    another place is not followed — or a written case is not found where it is formed, or a study, a
+    stage kind, an ID or a job's name that breaks its grammar forms
     a path at all (projects.md §§ 2, 4, 6: "A stage folder and a job folder are formed by the door
     alone, each under the study's run folder for a machine, `runs/<study>/<machine>/`, in the form
     the layout's `holds` declares")."""
     opened = door.open_project(demo, kit.ctx(), toy_layout)
     assert door.stage_folder(opened, "sweeps/gap_sweep", "local", "mesh", STAGE_ID) == \
         demo.folder / "runs" / "sweeps" / "gap_sweep" / "local" / "mesh" / STAGE_ID
-    assert door.launch_folder(opened, "baseline", "cluster-a", "mesh-elmer-001") == \
-        demo.folder / "runs" / "baseline" / "cluster-a" / "launch" / "mesh-elmer-001"
+    assert door.job_folder(opened, "baseline", "cluster-a", "size-0.1m-elmer") == \
+        demo.folder / "runs" / "baseline" / "cluster-a" / "jobs" / "size-0.1m-elmer"
     assert door.run_folder(opened, "baseline", "local") == demo.folder / "runs" / "baseline" / "local"
     assert door.case_file(opened, "sweeps/gap_sweep", STAGE_ID) == f"cases/sweeps/gap_sweep/{STAGE_ID}/case.json"
     for study, kind, id_ in (("Bad", "mesh", STAGE_ID), ("baseline", "Mesh", STAGE_ID), ("baseline", "mesh", "x")):
         with kit.refused(UsageError, "bad-address"):
             door.stage_folder(opened, study, "local", kind, id_)
     with kit.refused(UsageError, "bad-address"):
-        door.launch_folder(opened, "baseline", "local", "../elsewhere")
+        door.job_folder(opened, "baseline", "local", "../elsewhere")
     with pytest.raises(ValueError):
         door.stage_folder(opened, "baseline", "..", "mesh", STAGE_ID)
 
     elsewhere = copy.deepcopy(LAYOUT)
     elsewhere["folders"]["runs"]["holds"] = {"stage": "{study}/on/{machine}/stages/{kind}/{id}",
-                                             "launch": "{study}/on/{machine}/jobs/{name}"}
+                                             "job": "{study}/on/{machine}/tasks/{name}"}
     elsewhere["folders"]["cases"]["holds"] = {"case": "{study}/written/{id}/the-case.json"}
     write_layout(definitions, elsewhere)
     opened = door.open_project(demo, kit.ctx(), layout.load(kit.ctx().definitions))
     assert door.stage_folder(opened, "baseline", "local", "geometry", STAGE_ID) == \
         demo.folder / "runs" / "baseline" / "on" / "local" / "stages" / "geometry" / STAGE_ID
-    assert door.launch_folder(opened, "baseline", "local", "mesh-elmer-001") == \
-        demo.folder / "runs" / "baseline" / "on" / "local" / "jobs" / "mesh-elmer-001"
+    assert door.job_folder(opened, "baseline", "local", "geometry") == \
+        demo.folder / "runs" / "baseline" / "on" / "local" / "tasks" / "geometry"
     assert door.run_folder(opened, "baseline", "local") == demo.folder / "runs" / "baseline" / "on" / "local"
     written = door.case_file(opened, "sweeps/gap_sweep", STAGE_ID)
     assert written == f"cases/sweeps/gap_sweep/written/{STAGE_ID}/the-case.json"

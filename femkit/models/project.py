@@ -5,11 +5,11 @@ definitions (`femkit/models/definitions.py`), and handed to the check frame
 (`femkit/projects/checking.py`), whose findings carry theirs.
 
 Its findings, each at the project file's key:
-- `package-held` (`<environment>.packages`): in the table named after an environment that takes a
-  project's packages, a package femkit's recipe declares or pins for that environment — what goes
-  into it is the recipe's alone, so the entry is never delivered (envs.md § 3.6): a warning
-  for its name alone, which that environment holds already; an error for a version it is held to,
-  which the recipe decides;
+- `package-held` (`packages`): in the project's one list of packages, a package femkit's recipe
+  declares or pins for an environment that takes the list — what goes into it is the recipe's alone,
+  so the entry is never delivered there, and still is to each other environment that takes the list
+  (models.md § 2; envs.md § 3.6): a warning for its name alone, which that environment holds
+  already; an error for a version it is held to, which the recipe decides;
 - `no-such-part` (error): a component or study it names has no file; its right value the list
   with the closest name there put in its place, or, with none close, its choices the ones there;
 - `not-named` (warning): a component or study is in its folder but the project file does not name
@@ -26,10 +26,10 @@ from pydantic import Field
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import (DefinitionError, Model, as_reference, classes, field_extras, matching, parse_text,
+from femkit.core.schema import (DefinitionError, Model, as_reference, field_extras, matching, parse_text,
                                 validate, whole)
 from femkit.core.sentence import Sentence, lines, say, spoken
-from femkit.definitions.models import CONSTRAINT, package_name, taken
+from femkit.definitions.models import CONSTRAINT, package_name
 from femkit.envs import state as env_state
 from femkit.models.definitions import Definition
 from femkit.models.parts import cited, missing
@@ -54,20 +54,24 @@ PACKAGES_SECTION = "1-install.md#your-scripts-own-packages"
 
 
 class Package(Model):
-    """A package whose module a script imports by a name other than the package's own."""
+    """A conda package whose module a script imports by a name other than the package's own."""
 
     conda: str = matching(PACKAGE, description="the conda package, with a version where one is needed: "
                                                "`scikit-image>=0.24`")
     module: str = matching(MODULE, description="the name a script imports it by: `skimage`")
 
 
-class ProjectPackages(Model):
-    """What the project's scripts that run in one environment import beyond what that environment
-    holds: the project file's table named after the environment (models.md § 2)."""
+class PipPackage(Model):
+    """A package from pip, and the name a script imports it by (models.md § 2)."""
 
-    packages: list[Annotated[str, Field(pattern=whole(PACKAGE.pattern))] | Package] = Field(
-        default_factory=list, description="conda packages these scripts import, which femkit adds to the environment "
-        "this table is named after", json_schema_extra={"manual": PACKAGES_SECTION})
+    pip: str = matching(PACKAGE, description="the pip package, with a version where one is needed: "
+                                             "`example-tool>=1.2`")
+    module: str = matching(MODULE, description="the name a script imports it by: `example_tool`")
+
+
+#: One entry of a project's list of packages: a conda package by its name, or a table naming the conda
+#: or pip package and the module a script imports it by (models.md § 2).
+Entry = Annotated[str, Field(pattern=whole(PACKAGE.pattern))] | Package | PipPackage
 
 
 class ProjectFile(PartFile):
@@ -83,14 +87,12 @@ class ProjectFile(PartFile):
                                                "name: each a number with its unit, given as a value or computed in "
                                                "`definitions.py`",
                                                json_schema_extra={"doc": "models.md § 3", "manual": PROJECT_SECTION})
-    # A table for each environment that takes a project's packages, named after it: the key is the
-    # environment's name. These tables are the one place that says which environments take them
-    # (models.md § 2; envs.md § 3.6).
-    gmsh: ProjectPackages | None = Field(default=None, description="what your geometry scripts need beyond the `gmsh` "
-                                  "environment", json_schema_extra={"doc": "models.md § 2", "manual": PACKAGES_SECTION})
-    postprocess: ProjectPackages | None = Field(default=None, description="what your observables scripts need beyond the "
-                                         "`postprocess` environment",
-                                         json_schema_extra={"doc": "models.md § 2", "manual": PACKAGES_SECTION})
+    # The one list of what the project's scripts import beyond femkit's environments. It names no
+    # environment: the run layer's table says which environments take it (models.md § 2).
+    packages: list[Entry] = Field(default_factory=list, description="the packages your scripts import beyond what "
+                                  "femkit's environments hold: a conda package by its name, or a table naming the "
+                                  "conda or pip package and the name a script imports it by",
+                                  json_schema_extra={"doc": "models.md § 2", "manual": PACKAGES_SECTION})
 
 
 def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
@@ -111,95 +113,80 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
                 yield c.issue(part, key, code="not-named", severity="warning", label=other, right=[*named, other],
                               sentence=say("the {kind} {name} is not listed in the project file, so it is not used",
                                            kind=spoken(kind), name=other))
-    for environment in sorted(tables()):
-        for entry in listed(data, environment):
-            constraint = PACKAGE.fullmatch(_name(entry))
-            name, version = constraint.group("name"), constraint.group("version")
-            if name in c.held[environment]:
-                yield c.issue(part, environment, PACKAGES, code="package-held", label=_name(entry),
-                              severity="error" if version else "warning",
-                              sentence=say("{name} is in the {environment} environment already, {rest}", name=name,
-                                           environment=environment,
-                                           rest=say("at the version femkit sets, not this one: write it without the "
-                                                    "version, or remove it") if version
-                                           else say("so this entry is ignored")))
+    for entry in listed(data):
+        constraint = PACKAGE.fullmatch(_name(entry))
+        name, version = constraint.group("name"), constraint.group("version")
+        holding = sorted(e for e in c.taking if name in c.held.get(e, ()))
+        if holding:
+            yield c.issue(part, PACKAGES, code="package-held", label=_name(entry),
+                          severity="error" if version else "warning",
+                          sentence=say("{name} is in {environments} already, {rest}", name=name,
+                                       environments=holding,
+                                       rest=say("at the version femkit sets, not this one: write it without the "
+                                                "version, or remove it") if version
+                                       else say("so this entry is ignored there")))
 
 
-def _name(entry: str | Package) -> str:
-    """The conda constraint an entry declares."""
-    return entry.conda if isinstance(entry, Package) else entry
+def _name(entry: str | Package | PipPackage) -> str:
+    """The constraint an entry declares: its conda package's, or its pip package's."""
+    return entry.conda if isinstance(entry, Package) else entry.pip if isinstance(entry, PipPackage) else entry
 
 
-#: Each table's list of packages: its field's key, as the file writes it.
-PACKAGES = ProjectPackages.model_fields["packages"].alias or "packages"
+#: The project file's one list of packages: its field's key, as the file writes it.
+PACKAGES = ProjectFile.model_fields["packages"].alias or "packages"
 
 
-def tables() -> dict[str, str]:
-    """The project file's tables of packages, each by its key — the name of the environment its
-    packages go into (envs.md § 3.6) — with its field's name in the schema."""
-    return {field.alias or name: name for name, field in ProjectFile.model_fields.items()
-            if ProjectPackages in classes(field.annotation)}
+def listed(data: Any) -> list[str | Package | PipPackage]:
+    """The entries a project file lists in its one list of packages, as it writes them (models.md
+    § 2); none for a project file that does not load, or a list that holds none."""
+    return list(data.packages) if isinstance(data, ProjectFile) else []
 
 
-def listed(data: Any, environment: str) -> list[str | Package]:
-    """The entries a project file lists in the table named after ``environment``, as it writes
-    them (models.md § 2); none for a project file that does not load, an environment that has no
-    such table, or a table that lists none."""
-    field = tables().get(environment)
-    held = getattr(data, field) if field is not None and isinstance(data, ProjectFile) else None
-    return list(held.packages) if held is not None else []
+def modules(data: Any) -> list[str]:
+    """The names a project's scripts import its packages by (models.md §§ 2, 5.2): each package's own
+    name, or the module its entry states."""
+    return [e.module if isinstance(e, (Package, PipPackage)) else package_name(e) for e in listed(data)]
 
 
-def modules(data: Any, environment: str) -> list[str]:
-    """The names a project's scripts that run in ``environment`` import its packages for that
-    environment by (models.md §§ 2, 5.2): each package's own name, or the module its entry states."""
-    return [e.module if isinstance(e, Package) else package_name(e) for e in listed(data, environment)]
+def adding(module: str) -> Sentence:
+    """What would let a project's script import ``module``, which neither its environment nor the
+    project gives (models.md §§ 2, 5.2): its package added to the project file's one list of
+    packages, the line said whole — the package by the module's own name, or a table naming both
+    where the package is named otherwise or is pip's; a sentence's part (core.md § 12)."""
+    return say("to import it, add its package to {key} in the project file: {line}, or {both} where its conda name "
+               "differs, or {pip} for a package from pip", key=PACKAGES, line=f'{PACKAGES} = ["{module}"]',
+               both=f'{{ conda = "NAME", module = "{module}" }}', pip=f'{{ pip = "NAME", module = "{module}" }}')
 
 
-def adding(module: str, environment: str) -> Sentence:
-    """What would let a project's script that runs in ``environment`` import ``module``, which
-    neither the environment nor the project gives (models.md §§ 2, 5.2): its conda package added to
-    the project file's table named after the environment, the line said whole — the package by the
-    module's own name, or a table naming both where the package is named otherwise; a sentence's
-    part (core.md § 12)."""
-    return say("to import it, add its conda package to {table} in the project file: {line}, or {both} where its "
-               "conda name differs", table=f"[{environment}] {PACKAGES}", line=f'{PACKAGES} = ["{module}"]',
-               both=f'{{ conda = "NAME", module = "{module}" }}')
+class Listed(Model):
+    """A project file's one list of packages, read alone, by the project file's schema of it
+    (`ProjectFile.packages`; envs.md § 3.6)."""
 
-
-def own(data: Any, environment: str, held: frozenset[str]) -> list[str]:
-    """The packages a project's own file lists for ``environment`` that it takes beside its recipe,
-    each once, sorted: every entry's conda constraint but those naming a package the recipe
-    ``held`` declares or pins, which are never delivered (envs.md § 3.6) — what a stage
-    that runs in it holds of its own project (workflow.md § 4)."""
-    return sorted(set(taken((_name(e) for e in listed(data, environment)), held)))
+    packages: list[Entry] = Field(default_factory=list, description=ProjectFile.model_fields["packages"].description)
 
 
 def declared(ctx: Context) -> env_state.DeclaredPackages:
-    """Every conda package the projects under the projects root list for each environment that takes
-    a project's packages, by the environment's name — the table each project file names after it,
-    as each writes it (envs.md § 3.6): what that environment is installed with on this
-    machine beside femkit's own set. Each project file is read alone, by the door's read of one
-    part's file on its own (`door.read_alone`, projects.md § 6), and each table through the project
-    file's schema (`ProjectPackages`), never by opening the project, so a project whose other parts or keys
-    do not load still declares its packages. None where no projects root is stated or made. A table
-    that does not load adds nothing to its environment, and a project file that is no TOML adds
-    nothing to any: a note at it says why, under each environment it adds nothing to (envs.md
-    § 3.6). Every environment with a table of its name is a key, whether any project lists a
-    package or none: the tables say which environments take a project's packages (models.md § 2)."""
-    taking = sorted(tables())
-    packages: dict[str, list[str]] = {name: [] for name in taking}
-    notes: dict[str, list[Issue]] = {name: [] for name in taking}
+    """Every package the projects under the projects root list in their one list, as each writes it
+    (models.md § 2; envs.md § 3.6) — the conda ones, and the pip ones apart: what each environment
+    that takes them is installed with on this machine beside femkit's own set. Each project file is
+    read alone, by the door's read of one part's file on its own (`door.read_alone`, projects.md
+    § 6), and its list through the project file's schema of it (`Listed`), never by opening the
+    project, so a project whose other parts or keys do not load still declares its packages. None
+    where no projects root is stated or made. A list that does not load adds nothing, and nor does a
+    project file that is no TOML: a note at it says why (envs.md § 3.6)."""
+    packages: list[str] = []
+    pip: list[str] = []
+    notes: list[Issue] = []
     try:
         found = location.projects(ctx)
     except Refusal:
-        return env_state.DeclaredPackages(packages=packages, notes=notes)
+        return env_state.DeclaredPackages()
     layout = layouts.read_once(ctx)
     for project in found:
         file = project.path(PROJECT_FILE)
 
-        def unread(why: Sentence, *tables_: str) -> Issue:
-            where = say("its {table} table", table=f"[{tables_[0]}]") if len(tables_) == 1 else say("its project file")
+        def unread(why: Sentence, listing: bool) -> Issue:
+            where = say("its {key} list", key=PACKAGES) if listing else say("its project file")
             return Issue(severity="info", code="packages-unread", subject=project.name, file=str(file),
                          sentence=say("the project {project} adds no package: {where} does not load: {why}",
                                       project=project.name, where=where, why=why))
@@ -208,28 +195,25 @@ def declared(ctx: Context) -> env_state.DeclaredPackages:
             text = door.read_alone(project, layout, Address(layout.project_kind, None))
             data = parse_text(text, file) if text is not None else {}
         except (DefinitionError, OSError) as exc:
-            said = unread(_why(exc, None))
-            for name in taking:
-                notes[name].append(said)
+            notes.append(unread(_why(exc), False))
             continue
-        for name in taking:
-            try:
-                held = validate(ProjectPackages, data.get(name, {}), file)
-            except DefinitionError as exc:
-                notes[name].append(unread(_why(exc, name), name))
-                continue
-            packages[name] += [_name(e) for e in held.packages]
-    return env_state.DeclaredPackages(packages=packages, notes=notes)
+        try:
+            held = validate(Listed, {PACKAGES: data[PACKAGES]} if PACKAGES in data else {}, file)
+        except DefinitionError as exc:
+            notes.append(unread(_why(exc), True))
+            continue
+        packages += [_name(e) for e in held.packages if not isinstance(e, PipPackage)]
+        pip += [e.pip for e in held.packages if isinstance(e, PipPackage)]
+    return env_state.DeclaredPackages(packages=packages, pip=pip, notes=notes)
 
 
-def _why(exc: DefinitionError | OSError, table: str | None) -> Sentence:
-    """Why a project file, or its table ``table``, does not load: each problem at its key, the
-    table's own key before it, each its own sentence (core.md § 12)."""
+def _why(exc: DefinitionError | OSError) -> Sentence:
+    """Why a project file, or its list of packages, does not load: each problem at its key, each its
+    own sentence (core.md § 12)."""
     if not isinstance(exc, DefinitionError):
         return Sentence.plain(exc.strerror or str(exc))
-    keys = [".".join(k for k in (table, p.path) if k) for p in exc.problems]
-    return lines((say("{key}: {reason}", key=key, reason=p.reason) if key else p.reason
-                  for key, p in zip(keys, exc.problems)), "; ")
+    return lines((say("{key}: {reason}", key=p.path, reason=p.reason) if p.path else p.reason
+                  for p in exc.problems), "; ")
 
 
 KEY = "models.project"   # the key the layout names this schema by (projects.md § 4)

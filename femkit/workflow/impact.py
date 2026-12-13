@@ -1,7 +1,8 @@
-"""A change's impact (workflow.md § 10): what saving one file's new text would do, shown before it
-writes. The door opens the project as it would be — that one file's text in place of the file's,
-in memory (`door.open_project`'s `texts`) — and the project as it is, and these comparisons run, in
-this order, each its owner's, each reading only what its owner declares:
+"""A change's impact (workflow.md § 10), the design layer's part of it: what saving one file's new
+text would do to the person's files, their cases and their stages, shown before it writes. The door
+opens the project as it would be — that one file's text in place of the file's, in memory
+(`door.open_project`'s `texts`) — and the project as it is (`sides`), and these comparisons run,
+each its owner's, each reading only what its owner declares:
 
 - **the file** — the door, through the part's schema: whether the new text loads, and where not
   each problem at its key, as opening it says (projects.md § 6);
@@ -10,62 +11,48 @@ this order, each its owner's, each reading only what its owner declares:
   promise among them, a group the contract no longer promises that a part names; each resolved,
   `resolved`; and, where what a study's kept computed values rest on changes — the `[definitions]`
   table, `definitions.py` — the computed definitions the next `study prep` computes again,
-  `computed-again` (models.md § 3);
-- **a built geometry's promise** — the geometry's reading of a finished geometry stage's
-  `groups.json` (geometry.md § 7): each group the saved contract promises that a geometry built of
-  it holds not, `promise-not-held`;
+  `computed-again` (models.md § 3) (`findings`);
 - **each study's cases** — the rule `study prep` makes them by (models.md § 5.3): those no longer
   made, `cases-no-longer-made`, and the new, `cases-new`; cases `study prep` can no longer make,
-  `cases-not-made`; cases waiting on computed values not kept for them, `cases-wait`;
-- **each study's workflow** — the graph on both (§ 3), for each engine whose stages the study has,
-  with no machine: each stage made anew, `made-anew` — the stage it replaces, where one, paired by
-  its kind, its engine and a case point they share, never by where it runs, each entry of their
-  records that differs (`identity.differs`), and whether that one's finished run, in any machine's
-  run folder, is no longer used; each made impossible, its mesh's input written by no stage (§ 2.2),
-  `made-impossible`; each no longer needed, `no-longer-needed`; and where the stages cannot form on
-  either side, why, by the one reason deriving gives, `not-compared`, comparing no stage;
-- **the jobs going** — the jobs domain's addresses (jobs.md § 5.4): a job still going that runs a
-  stage the change replaces, `job-going` — it runs on with what it was given, and its result serves
-  no case of the study as changed.
+  `cases-not-made`; cases waiting on computed values not kept for them, `cases-wait`
+  (`study_cases`);
+- **each study's workflow** — the graph on both (§ 3), for one engine, with no machine: each stage
+  made anew, with the stage it replaces, where one, paired by its kind, its engine and a case point
+  they share, never by where it runs; each no longer the study's that none replaces; and the
+  study's error that makes them impossible, its mesh's input written by no stage (§ 2.2); or, where
+  the stages cannot form on either side, why, by the one reason deriving gives (`compared`).
 
-Each line is a finding of its severity with its next step. It runs no tool — no script, mesher or
-solver, and no function of `definitions.py`: both sides check the project as `project check` does
-without computing them — and reads no run but the records these comparisons name.
+It runs no tool — no script, mesher or solver, and no function of `definitions.py`: both sides check
+the project as `project check` does without computing them. It reads no run. What a run folder
+holds — which engines a study has stages of, whether a stage's newest run finished, a finished
+geometry's `groups.json`, a job still going — is the run layer's: `project save`, a command that
+reads both layers, lies in the run layer (`jobs/study.py`), calls these comparisons and says each
+line with the run facts it reads (framework.md § 7.1).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 
-from femkit.definitions import catalogue
 from femkit.core import text, view
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.sentence import Sentence, say, spoken
-from femkit.geometry import steps as geometry
-from femkit.jobs import addresses, record, runs
-from femkit.jobs.addresses import How
-from femkit.jobs.requests import JOB_CANCEL
-from femkit.materials.assign import GROUP
+from femkit.core.sentence import Sentence, say
 from femkit.models import cases, definitions, study as studies
 from femkit.models.check import kept, seen as part_steps
 from femkit.projects import state as part_state
-from femkit.models.parts import contract
 from femkit.projects import checking, door
-from femkit.projects.addresses import Address, Job as JobAddress, Stage as StageAddress
+from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
 from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.project import Project
-from femkit.workflow import graph, identity, state
+from femkit.workflow import graph
 from femkit.workflow.requests import CASE_LIST
 
 #: Each line's code, by the comparison that says it (workflow.md § 10); a new finding keeps its own.
-RESOLVED, COMPUTED_AGAIN, PROMISE_NOT_HELD = "resolved", "computed-again", "promise-not-held"
+RESOLVED, COMPUTED_AGAIN = "resolved", "computed-again"
 CASES_NOT_MADE, CASES_GONE, CASES_NEW, CASES_WAIT = "cases-not-made", "cases-no-longer-made", "cases-new", "cases-wait"
-MADE_ANEW, MADE_IMPOSSIBLE, NO_LONGER_NEEDED = "made-anew", "made-impossible", "no-longer-needed"
-NOT_COMPARED, JOB_GOING = "not-compared", "job-going"
 
 
 @dataclass
@@ -118,27 +105,29 @@ class Side:
         return part_state.checking(ctx, project.root, self.opened.layout, project)
 
 
-def of(ctx: Context, project: Project, address: Address, typed: str) -> list[Issue]:
-    """Every line of the impact of saving ``typed`` as the file ``address`` names in ``project``
-    (workflow.md § 10), each comparison's in the table's order."""
-    before = Side.of(ctx, door.open_project(project, ctx))
-    after = Side.of(ctx, door.open_project(project, ctx, texts={address: typed}))
-    said = _file(after, address)
-    lines = [*said, *_findings(before, after, said), *_computed_again(ctx, before, after),
-             *_promise(ctx, after, address)]
-    held = before.studies()                         # one file changed: both sides hold the same parts
-    pairs = [(held[name], part) for name, part in sorted(after.studies().items())]
-    for was, now in pairs:
-        lines += _cases(ctx, before, after, was, now)
-    replaced: list[tuple[str, graph.Made]] = []
-    for was, now in pairs:
-        found, gone = _workflow(ctx, before, after, was, now)
-        lines += found
-        replaced += [(now.address.name, s) for s in gone]
-    return lines + _jobs(ctx, after, replaced)
+def sides(ctx: Context, project: Project, address: Address, typed: str) -> tuple[Side, Side]:
+    """The project as it is, and as it would be with ``typed`` as the file ``address`` names, each
+    opened once, in memory (workflow.md § 10)."""
+    return (Side.of(ctx, door.open_project(project, ctx)),
+            Side.of(ctx, door.open_project(project, ctx, texts={address: typed})))
+
+
+def paired(before: Side, after: Side) -> list[tuple[ProjectPart, ProjectPart]]:
+    """Each study on both sides, by its name, in order: one file changed, so both sides hold the
+    same parts."""
+    held = before.studies()
+    return [(held[name], part) for name, part in sorted(after.studies().items())]
 
 
 # ------------------------------------------------------------------ the file, and the findings
+
+def findings(ctx: Context, before: Side, after: Side, address: Address) -> list[Issue]:
+    """The lines of the file and of the project's findings, in the table's order (workflow.md § 10):
+    whether the new text loads; each finding of the one check new with it, and each resolved; and
+    the computed definitions the next `study prep` computes again."""
+    said = _file(after, address)
+    return [*said, *_new_and_resolved(before, after, said), *_computed_again(ctx, before, after)]
+
 
 def _file(after: Side, address: Address) -> list[Issue]:
     """Whether the new text loads (projects.md § 6): where not, each problem the door finds at the
@@ -154,7 +143,7 @@ def _told(issue: Issue) -> tuple:
     return issue.code, issue.file, issue.key if issue.key is not None else issue.subject
 
 
-def _findings(before: Side, after: Side, said: list[Issue]) -> list[Issue]:
+def _new_and_resolved(before: Side, after: Side, said: list[Issue]) -> list[Issue]:
     """Each finding of the one check new with the text, as it is — its severity, its next steps —
     but those the file's comparison says; and each resolved, `resolved`, a note at its file and key,
     at the line that key stands at in the new text."""
@@ -181,42 +170,9 @@ def _computed_again(ctx: Context, before: Side, after: Side) -> list[Issue]:
                          next=tuple(after.check(ctx)))]
 
 
-# ------------------------------------------------------------------ a built geometry's promise
-
-def _promise(ctx: Context, after: Side, address: Address) -> list[Issue]:
-    """Each group the saved contract promises that a finished geometry stage of a study pairing it
-    holds not, as that stage's newest finished run's `groups.json` says (geometry.md § 7) — each
-    stage found by its `stage.json`, whichever machine made it (workflow.md § 4)."""
-    holder = after.opened.part(address)
-    k = contract(after.opened, holder)
-    if k is None:
-        return []
-    first = _geometry(ctx)
-    keys = after.opened.layout.objects[GROUP].keys
-    out: list[Issue] = []
-    for name, part in sorted(after.studies().items()):
-        if part.data is None or studies.cites(after.c, "component", part.data.component) is not holder:
-            continue
-        for (machine, kind, sid), folder in sorted(door.stages(after.opened, name).items()):
-            if kind != first or not identity.read(ctx, folder).reads:
-                continue
-            seen = state.observe(ctx, str(StageAddress(name, kind, sid)), folder, project=after.opened.project.name,
-                                 study=name, target=machine, takes_from=[])
-            built = geometry.built(ctx, seen.facts.calculation.newest.run) if state.finished(ctx, seen) else None
-            for group in geometry.unheld(k.groups, built) if built is not None else ():
-                out.append(door.finding(
-                    after.opened, Address(holder.address.kind, holder.address.name, (*keys, group)),
-                    code=PROMISE_NOT_HELD, severity="warning",
-                    sentence=say("the geometry built for {study} ({stage}) holds no group {group} of dimension "
-                                 "{dimension}: the next geometry built shows whether the script makes it", study=name,
-                                 stage=cases.short(sid), group=group, dimension=k.groups[group]),
-                    next=after.prep(ctx, part)))
-    return out
-
-
 # ------------------------------------------------------------------ each study's cases
 
-def _cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: ProjectPart) -> list[Issue]:
+def study_cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: ProjectPart) -> list[Issue]:
     """A study's cases on both sides (models.md § 5.3): those no longer made and the new ones; or
     that `study prep` can no longer make them, and why; and those that wait for computed values
     `study prep` has not kept for them, whose cases are known once it computes them."""
@@ -252,24 +208,19 @@ def _cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: Proje
 
 # ------------------------------------------------------------------ each study's workflow
 
-def _geometry(ctx: Context) -> str:
-    """The kind of the stage that builds a case's geometry: the one whose outputs give the built
-    geometry's groups, the artifact type the geometry's reading takes (`geometry.GROUPS`; workflow.md
-    § 2.1)."""
-    return next(name for name, kind in catalogue.stages(ctx).kinds.items()
-                if geometry.GROUPS in kind.stated_outputs().values())
+@dataclass(frozen=True)
+class Compared:
+    """A study's stages in one engine on both sides of a change, paired by their records, with no
+    machine (workflow.md §§ 3, 4, 10): each stage made anew, with the stage it replaces — of its own
+    kind and engine, serving a point of its own — or none; each stage no longer the study's that none
+    replaces; every stage no longer the study's, replaced or not, which a job still going may run;
+    and, where the study's mesh has no input (§ 2.2), the study's error that makes those stages
+    impossible — none where they are no longer needed."""
 
-
-def _engines(ctx: Context, after: Side, name: str) -> list[str]:
-    """Each engine whose stages study ``name`` has, in any machine's run folder, as each `stage.json`
-    names it (workflow.md § 4)."""
-    found = []
-    for _, folder in sorted(door.stages(after.opened, name).items()):
-        held = identity.read(ctx, folder)
-        engine = held.value.record.engine if held.reads else None
-        if engine is not None and engine not in found and engine in after.c.plans:
-            found.append(engine)
-    return found
+    anew: list[tuple[graph.Made, graph.Made | None]]
+    gone: list[graph.Made]
+    dropped: list[graph.Made]
+    impossible: Issue | None
 
 
 def _derived(ctx: Context, side: Side, study: ProjectPart, engine: str) -> graph.Derived | Refusal:
@@ -296,107 +247,30 @@ def _points(side: Side, ctx: Context, study: ProjectPart, derived: graph.Derived
     return out
 
 
-def _workflow(ctx: Context, before: Side, after: Side, was: ProjectPart, now: ProjectPart) -> tuple[list[Issue], list[graph.Made]]:
-    """A study's workflow on both sides, for each engine whose stages it has, with no machine
-    (workflow.md §§ 3, 10): where its stages cannot form on either side, that one reason,
-    `not-compared`, and no stage compared; else each stage made anew, with the one it replaces — of
-    its own kind and engine, serving a point of its own — and whether that one's finished run is no
-    longer used; each one no longer the study's, made impossible where its mesh has no input
-    (§ 2.2), else no longer needed; and the stages replaced or dropped, for the jobs going."""
-    name = now.address.name
-    out: list[Issue] = []
-    dropped: list[graph.Made] = []
-    held = door.stages(after.opened, name)
-    for engine in _engines(ctx, after, name):
-        old, new = _derived(ctx, before, was, engine), _derived(ctx, after, now, engine)
-        unformed = next((d for d in (new, old) if isinstance(d, Refusal)), None)
-        if unformed is not None:
-            out.append(door.finding(after.opened, now.address, code=NOT_COMPARED, severity="info",
-                                    sentence=say("the stages of {study} in {engine} are not compared: {why}", study=name,
-                                                 engine=engine, why=unformed.sentence),
-                                    next=unformed.next))
-            continue
-        stages = new.stages
-        old_points, new_points = _points(before, ctx, was, old), _points(after, ctx, now, new)
-        impossible = next((i for i in part_state.on(after.opened, now, after.found) if i.code == graph.NO_INPUT),
-                          None)          # the study's error: its mesh has no input (§ 2.2)
-        prep = _stage_prep(ctx, after, name, engine)
+def compared(ctx: Context, before: Side, after: Side, was: ProjectPart, now: ProjectPart, engine: str
+             ) -> Compared | Refusal:
+    """A study's workflow on both sides for the engine ``engine``, with no machine (workflow.md §§ 3,
+    10): its stages paired by their records (`Compared`); or, where its stages cannot form on either
+    side, that one reason, and no stage compared."""
+    old, new = _derived(ctx, before, was, engine), _derived(ctx, after, now, engine)
+    unformed = next((d for d in (new, old) if isinstance(d, Refusal)), None)
+    if unformed is not None:
+        return unformed
+    old_points, new_points = _points(before, ctx, was, old), _points(after, ctx, now, new)
 
-        def finished(s: graph.Made) -> bool:
-            """Whether the stage's newest run finished, in any machine's run folder of the study."""
-            ended = runs.machine(ctx).states.finished
-            return any((newest := runs.newest(ctx, folder)) is not None and newest.state is ended
-                       for (_, kind, sid), folder in held.items() if (kind, sid) == (s.kind, s.id))
+    def replaced_by(s: graph.Made) -> list[graph.Made]:
+        return [o for a, o in old.stages.items() if a not in new.stages
+                and (o.kind, o.engine) == (s.kind, s.engine)
+                and old_points.get(a, set()) & new_points.get(s.address, set())]
 
-        def replaced_by(s: graph.Made) -> list[graph.Made]:
-            return [o for a, o in old.stages.items() if a not in stages
-                    and (o.kind, o.engine) == (s.kind, s.engine)
-                    and old_points.get(a, set()) & new_points.get(s.address, set())]
-
-        for address, s in stages.items():
-            if address in old.stages:
-                continue
+    anew = []
+    for address, s in new.stages.items():
+        if address not in old.stages:
             gone = replaced_by(s)
-            what = say("the {kind} {stage} is made anew", kind=spoken(s.kind), stage=cases.short(s.id))
-            if gone:
-                why = identity.differs(gone[0].record, s.record, s.declared.documents)
-                what = say("{what}, in place of {old}{changed}{unused}", what=what, old=cases.short(gone[0].id),
-                           changed=say(": {entries} changed", entries=why) if why else say(""),
-                           unused=say("; its finished run is no longer used" if finished(gone[0]) else ""))
-            out.append(_stage_line(gone[0].address if gone else address, MADE_ANEW, "info", what, *prep))
-        replacing = {o.address for s in stages.values() if s.address not in old.stages for o in replaced_by(s)}
-        for address, o in old.stages.items():
-            if address in stages:
-                continue
-            dropped.append(o)
-            if address in replacing:
-                continue
-            if impossible is not None:
-                out.append(_stage_line(address, MADE_IMPOSSIBLE, "warning",
-                                       say("the {kind} {stage} is made impossible: {why}", kind=spoken(o.kind),
-                                           stage=cases.short(o.id), why=impossible.sentence), *after.check(ctx)))
-            else:
-                out.append(_stage_line(address, NO_LONGER_NEEDED, "info",
-                                       say("the {kind} {stage} is no longer needed by any case of {study}{kept}",
-                                           kind=spoken(o.kind), stage=cases.short(o.id), study=name,
-                                           kept=say(", its finished run kept" if finished(o) else "")), *prep))
-    return out, dropped
-
-
-def _stage_prep(ctx: Context, side: Side, study: str, engine: str) -> tuple[view.Action, ...]:
-    """What a stage of ``study`` keyed by ``engine`` allows while it has no folder, as the stage's
-    table gives it — the study's prep carrying the engine, which a stage keyed by its engine carries
-    (workflow.md § 7) — for no machine, as a save's impact names none (§ 10): its target left out."""
-    facts = state.StageFacts(project=side.opened.project.name, study=study, target=None, folder=Path(), there=False,
-                             engine=engine)
-    m = state.machine(ctx)
-    return m.next(m.observe(facts), facts)
-
-
-def _stage_line(subject: str, code: str, severity: str, sentence: Sentence, *next_: view.Action) -> Issue:
-    """A line about a stage, by its address: the stage diagram marks it there (web.md § 2.4)."""
-    return Issue(severity=severity, code=code, subject=subject, sentence=sentence, next=next_)
-
-
-# ------------------------------------------------------------------ the jobs going
-
-def _jobs(ctx: Context, after: Side, dropped: list[tuple[str, graph.Made]]) -> list[Issue]:
-    """Each job still going that runs a stage the change replaces or drops, its folder in any
-    machine's run folder of the study (jobs.md § 5.4): it runs on with what it was given, and its
-    result serves no case of the study as changed — its `job cancel` where it went in the
-    background, which stops it."""
-    here, out, said = record.host_identity(), [], set()
-    held = {name: door.stages(after.opened, name) for name in {n for n, _ in dropped}}
-    for name, s in dropped:
-        jobs = [addresses.running(ctx, folder, here) for (_, kind, sid), folder in held[name].items()
-                if (kind, sid) == (s.kind, s.id)]
-        job = next((j for j in jobs if j is not None), None)
-        if job is None or job.id in said:
-            continue
-        said.add(job.id)
-        out.append(Issue(severity="warning", code=JOB_GOING, subject=str(JobAddress(job.id)),
-                         sentence=say("the job {job} is still running the {kind} {stage} as it was given; its result "
-                                      "serves no case of {study} once changed", job=job.id, kind=spoken(s.kind),
-                                      stage=cases.short(s.id), study=name),
-                         next=(view.command(JOB_CANCEL, id=job.id),) if job.how is How.background else ()))
-    return out
+            anew.append((s, gone[0] if gone else None))
+    replacing = {o.address for s in new.stages.values() if s.address not in old.stages for o in replaced_by(s)}
+    dropped = [o for a, o in old.stages.items() if a not in new.stages]
+    impossible = next((i for i in part_state.on(after.opened, now, after.found) if i.code == graph.NO_INPUT),
+                      None)          # the study's error: its mesh has no input (§ 2.2)
+    return Compared(anew=anew, gone=[o for o in dropped if o.address not in replacing], dropped=dropped,
+                    impossible=impossible)

@@ -155,14 +155,7 @@ components = ["slab"]
 # the project's studies, by name: each in `studies/<name>.toml`
 studies = ["potential_distribution"]
 
-# what your geometry scripts need beyond the `gmsh` environment
-# [gmsh]
-# conda packages these scripts import, which femkit adds to the environment this table is named after
-# packages = ["scipy"]
-
-# what your observables scripts need beyond the `postprocess` environment
-# [postprocess]
-# conda packages these scripts import, which femkit adds to the environment this table is named after
+# the packages your scripts import beyond what femkit's environments hold: a conda package by its name, or a table naming the conda or pip package and the name a script imports it by
 # packages = ["pint"]
 
 # the project's definitions, by name: each a number with its unit, given as a value or computed in `definitions.py`
@@ -225,18 +218,18 @@ unit = "V"
 - `components` and `studies`: the names of the project's components and
   studies. A component or study the project file does not name is never
   used, and `project check` says so.
-- `[gmsh]` and `[postprocess]`, shown commented out: the packages your
-  scripts need beyond what femkit's environment they run in holds. Each
-  table is named after its environment:
-  - `[gmsh]` is for your geometry scripts, beyond Gmsh and numpy;
-  - `[postprocess]` is for your observables scripts, beyond numpy, scipy,
-    matplotlib, netCDF4, xarray and meshio.
+- `packages`, shown commented out: the packages your scripts need beyond
+  what femkit's environments hold — your geometry scripts beyond Gmsh and
+  numpy, your observables scripts beyond numpy, scipy, matplotlib, netCDF4,
+  xarray and meshio. One list, naming no environment: every environment
+  your scripts run in takes it.
 
-  Each package is written by its conda name: `packages = ["pint"]`. A
+  Each conda package is written by its name: `packages = ["pint"]`. A
   package a script imports by another name is written as a small table:
-  `{ conda = "scikit-image", module = "skimage" }`. Each environment takes
-  only the packages its own table lists. A copy of the project carries them,
-  and `femkit env install` installs them on each machine (chapter 1).
+  `{ conda = "scikit-image", module = "skimage" }`; a package from pip
+  always so: `{ pip = "example-tool", module = "example_tool" }`. A copy of
+  the project carries them, and `femkit env install` installs them on each
+  machine (chapter 1).
 - `[definitions]`: the project's shared values, each by its name a small
   table — `type`, the number's kind (`int`, `float` or `complex`); `unit`,
   any unit femkit reads or a product of them (`nm`, `F/m`), `1` for a plain
@@ -267,7 +260,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `interface`'s value is `"0.5 m"`, not a real number (`float`); write its unit apart, in `unit`
-      project.toml, line 68: definitions.interface.value
+      project.toml, line 61: definitions.interface.value
 ```
 
 `project check` lists each part with its state, then its **findings**: here
@@ -285,17 +278,14 @@ line. Put the value back:
 ```
 
 What your scripts import beyond what femkit's environments hold, you list in
-the project file too, in the table named after the environment they run in
-(chapter 1). A package femkit's environment holds already is never installed
+the project file too, in its one `packages` (chapter 1). A package an
+environment your scripts run in holds already is never installed there
 again, nor held to another version, and `project check` says so at its line:
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
- unit = "V"
- # your note about it, shown on its card on the page
- # note = ""
-+
-+[postprocess]
+ # the packages your scripts import beyond what femkit's environments hold: a conda package by its name, or a table naming the conda or pip package and the name a script imports it by
+ # packages = ["pint"]
 +packages = ["numpy"]
 ```
 
@@ -312,20 +302,18 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date  complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
-  ! `numpy` is in the `postprocess` environment already, so this entry is ignored
-      project.toml, line 90: postprocess.packages
+  ! `numpy` is in `gmsh` and `postprocess` already, so this entry is ignored there
+      project.toml, line 26: packages
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
-Take the table out again: `postprocess` holds numpy, and your observables'
-scripts import it as they are.
+Take it out again: `gmsh` and `postprocess` hold numpy, and your scripts
+import it as they are.
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
- # note = ""
--
--[postprocess]
+ # packages = ["pint"]
 -packages = ["numpy"]
 ```
 
@@ -693,7 +681,8 @@ if __name__ == "__main__":
 </details>
 
 femkit runs the script for each case of a study, and meshes what it draws,
-in the stages `study prep` writes and the meshing job runs (chapter 7). You can also run it yourself, in a
+in the stages `study prep` writes: the geometry job draws it, and each case's job meshes it (chapter 7).
+You can also run it yourself, in a
 Python that has Gmsh's Python module — the `gmsh` environment, which femkit
 installs beside its engines, as `femkit-gmsh` (chapter 1): enter it first —
 with an inputs file of your own, in a folder outside the project, since
@@ -1006,8 +995,9 @@ $ cat ~/femkit-projects/square/studies/potential_distribution.toml
 # The potential across the square (manual: 3 · Write each part): the square, its physics and a
 # mesh recipe, and everything else its solve needs. It names no engine: you choose one when you
 # prep it, `femkit study prep potential_distribution --engine elmer`. Its one axis refines the
-# mesh, so `study prep` writes one case per size. Its three jobs (meshing, solving, observing)
-# each ask for one core, a short wall time and little memory, enough for these small 2-D meshes.
+# mesh, so `study prep` writes one case per size, each run by a job of its own once the geometry
+# job has run. Each stage asks for one core, a short wall time and little memory, enough for these
+# small 2-D meshes.
 
 # the version of this file's format: one of `3`
 schema = 3
@@ -1052,15 +1042,17 @@ kind = "direct"
 # the relative tolerance an iterative solver stops at: a plain number; required with `iterative`
 # tolerance = 1e-10
 
-# what varies: each axis keyed by what it varies, such as `mesh:uniform:size`; axes cross unless in `together`
+# what varies, each axis by what it varies; one the geometry or mesh takes makes cases, others loop in each case
 [axes]
 
 # the recipe's size, halved twice
 [axes."mesh:uniform:size"]
-# its values, in order: numbers in its `unit`, or, for a material's dataset, dataset names
+# its values, in order: numbers in its `unit`, or, for a material's dataset, dataset names; else set `function`
 values = [0.1, 0.05, 0.025]
 # the unit of its values, where what it varies has one
 unit = "m"
+# else the function in `definitions.py` that returns its values, a list of plain numbers in SI; it takes no `unit`
+# function = "sizes"
 
 # groups of axes that step together, by name: the n-th case takes each one's n-th value
 # [together]
@@ -1069,10 +1061,10 @@ unit = "m"
 # the axes that step together: two or more, with as many values each
 # axes = ["project:definitions.side", "project:definitions.bias"]
 
-# what the solve needs, whatever the engine: its job's resources
+# what the solve needs, whatever the engine: what each solve asks
 [solve]
 
-# the resources of the job that solves the study's cases, one after another
+# what each solve and its read ask, for one set of the case's loop
 [solve.resources]
 # MPI ranks
 ranks = 1
@@ -1080,7 +1072,7 @@ ranks = 1
 threads = 1
 # GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
+# the time one stage needs for one set, `[D-]HH:MM:SS`; its job asks the sum
 wall = "00:10:00"
 # memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "2G"
@@ -1089,10 +1081,10 @@ memory = "2G"
 # the quality of service, where the machine has one
 # qos = "normal"
 
-# the job that makes its geometries and meshes: its resources
+# the geometry, mesh and conversion stages: what each asks
 [meshing]
 
-# the resources of the job that makes the study's geometries and meshes, one after another
+# what each geometry, mesh and conversion asks
 [meshing.resources]
 # MPI ranks
 ranks = 1
@@ -1100,7 +1092,7 @@ ranks = 1
 threads = 1
 # GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
+# the time one stage needs for one set, `[D-]HH:MM:SS`; its job asks the sum
 wall = "00:05:00"
 # memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "1G"
@@ -1109,10 +1101,10 @@ memory = "1G"
 # the quality of service, where the machine has one
 # qos = "normal"
 
-# the job that computes its observables: its resources
+# the observe stages: what each asks; needed where an observables part reads the study
 [observe]
 
-# the resources of the job that computes the study's observables, one stage after another
+# what each observe stage asks, for one set of the case's loop
 [observe.resources]
 # MPI ranks
 ranks = 1
@@ -1120,7 +1112,7 @@ ranks = 1
 threads = 1
 # GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
+# the time one stage needs for one set, `[D-]HH:MM:SS`; its job asks the sum
 wall = "00:05:00"
 # memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "1G"
@@ -1145,26 +1137,32 @@ memory = "1G"
   **address**, in the file's comments: the kind of file, its name, and the
   key, `mesh:uniform:size` being `size` in the mesh recipe `uniform`, and
   `project:definitions.bias` the definition `bias` of the project file. Each
-  axis has its values, and their unit where what it varies has one.
+  axis has its values, and their unit where what it varies has one. An axis
+  that changes what your geometry script or your mesh recipe is handed makes
+  cases, each with its own geometry or mesh; every other axis is each case's
+  loop, its sets solved in turn inside the case's one solve (chapter 5).
 - `[together]`: groups of axes that step together instead of crossing, the
   n-th case taking each one's n-th value (chapter 5).
 - `[solve]`: what belongs to the solve, whatever engine solves it:
-  `resources`, the MPI ranks, threads, GPUs, time and memory of the job that
-  solves the study's cases (chapter 7), each solve in turn within it — a
-  GPU asked for there means the engine's GPU environment, such as `elmer-cuda`.
-  In Elmer, its `ranks` is also what each conversion cuts the mesh for, so
-  a changed `ranks` makes Elmer's conversions and its solves anew.
-  What only one engine has — its own options — will go under that engine's
-  name, `[solve.elmer]`, and apply only when it solves; that is not built
-  yet.
-- `[meshing]`: `resources` alone, the job that makes the study's geometries
-  and meshes (chapter 7), each stage of it one process — so it asks for one
-  core and far less time than a solve.
-- `[observe]`: `resources` alone, the job that computes the study's
-  observables in the engine chosen (chapter 7) — the engine's read of each
-  solve, then each observables part's functions, each one process. A study
-  an observables part reads must state it: one that does not is an error,
-  at the study, naming the part.
+  `resources`, the MPI ranks, threads, GPUs, time and memory that each solve
+  and the engine's read of it ask, for one set of its case's loop — a solve
+  counts its time once for each set. A GPU asked for there means the
+  engine's GPU environment, such as `elmer-cuda`. In Elmer, the solve's own
+  run cuts the mesh for its `ranks`, so a changed `ranks` makes no stage
+  anew. What only one engine has — its own options — will go under that
+  engine's name, `[solve.elmer]`, and apply only when it solves; that is
+  not built yet.
+- `[meshing]`: `resources` alone, what each geometry, mesh and conversion
+  stage asks, each one process — so it asks for one core and far less time
+  than a solve.
+- `[observe]`: `resources` alone, what each observe stage asks — each
+  observables part's functions, run on each solve, one process each. A
+  study an observables part reads must state it: one that does not is an
+  error, at the study, naming the part.
+
+Each table is what one stage of its kinds asks. A job asks what its stages
+ask together: the largest counts any of them asks, and the sum of their
+times, since they run one after another (chapter 7).
 
 A kind of calculation the physics does not have:
 
@@ -1187,7 +1185,7 @@ $ femkit project check --project square
   Study        study:potential_distribution    studies/potential_distribution.toml              needs attention  errors    elmer, ngsolve
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  up to date       complete
   x `electrostatics` does not support the `static` kind of calculation
-      studies/potential_distribution.toml, line 29: steps.potential.kind
+      studies/potential_distribution.toml, line 30: steps.potential.kind
       one of: `"stationary"`
 ```
 
@@ -1252,7 +1250,7 @@ $ femkit project check --project square
   Study        study:potential_distribution    studies/potential_distribution.toml              needs attention  unloadable
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  up to date       complete
   x `engine` is no key here
-      studies/potential_distribution.toml, line 15: engine
+      studies/potential_distribution.toml, line 16: engine
       one of: `together` or `note`
 ```
 
@@ -1513,7 +1511,7 @@ It returns a number of its type in SI units, or an xarray DataArray over its
 `dims`; femkit checks what it returns against what `observables.toml`
 declares. `observe.py` may hold only imports and functions, and may import what
 `postprocess` holds — numpy, scipy, matplotlib, netCDF4, xarray and meshio —
-and the packages its project lists in `[postprocess]` (above). `project
+and the packages its project lists in `packages` (above). `project
 check` reads it without running it. Its functions run after each case's
 solve, in a stage of their own (chapter 7), and read what `takes` gives
 them — the definitions, the groups with their regions, and the standard
@@ -1622,7 +1620,7 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
-  x `observe.py` imports `skimage`, and may import only the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy` and `xarray`; to import it, add its conda package to `[postprocess] packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs
+  x `observe.py` imports `skimage`, and may import only the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy` and `xarray`; to import it, add its package to `packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs, or `{ pip = "NAME", module = "skimage" }` for a package from pip
       observables/layer_potentials/observe.py, line 8
 ```
 
@@ -1632,11 +1630,7 @@ brings, and each machine installs it into `postprocess` (chapter 1):
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
- # what your observables scripts need beyond the `postprocess` environment
--# [postprocess]
-+[postprocess]
- # conda packages these scripts import, which femkit adds to the environment this table is named after
--# packages = ["pint"]
+ # packages = ["pint"]
 +packages = [{ conda = "scikit-image", module = "skimage" }]
 ```
 
@@ -1668,12 +1662,8 @@ Take both back out:
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
- # what your observables scripts need beyond the `postprocess` environment
--[postprocess]
-+# [postprocess]
- # conda packages these scripts import, which femkit adds to the environment this table is named after
+ # packages = ["pint"]
 -packages = [{ conda = "scikit-image", module = "skimage" }]
-+# packages = ["pint"]
 ```
 
 Its keys: the `ObservablesPart`, `Observable` and `Takes` tables of the

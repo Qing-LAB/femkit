@@ -255,7 +255,6 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   | `beside` | what is measured here and shown beside that question. Its value is the name of one measurement ([`config.md`](config.md) § 3.1) |
   | `propose` | what `config init` proposes a setting from. Its value is the name of one measurement ([`config.md`](config.md) § 3.1) |
   | `cli` | how the command line spells the field ([`api.md`](api.md) § 4.1). `argument` makes it an argument. `words` makes it an argument whose words may begin with `-`, such as `config set`'s value. An option's own spelling, such as `--from`, serves where the field's name cannot be the word. A setting's own spelling is the one its `config init` option takes, such as `--activation` |
-  | `hidden` | a request field that femkit itself fills and the person never types. It is left out of every help and every form, and the command line still takes it ([`api.md`](api.md) § 4.1) |
   | `roles` | what a job's resource is to the jobs domain: shared with a job's stages, read only with a scheduler, or the queue ([`jobs.md`](jobs.md) § 2) |
   | `empty` | a list setting's flag that states the list empty, and what the flag says, such as `no_preamble`. `config init`'s and `config set`'s requests and their steps read it ([`config.md`](config.md) § 3.2) |
   | `path` | a field that names a folder or a file. A next step for another machine gives it by its path from the project's folder ([`workflow.md`](workflow.md) § 7) |
@@ -562,15 +561,17 @@ def zip_stream(entries, cut=None) -> Iterator[bytes]   # a zip's bytes, made as 
                                                         # `PlanStale` · `changed-since`. A longer one is sent cut
                                                         # at its measured size, so the length stays exact, and is
                                                         # handed to cut(source, measured)
+def zip_bytes(files) -> bytes                          # the zip of files, {POSIX path: bytes}, in their order: each
+                                                        # stored and dated alike, so the same files make the same
+                                                        # bytes wherever they are made: femkit's zip of programs
+                                                        # (jobs.md § 1.1)
 def replace_folder(fresh, path) -> None                # fresh takes path's place whole: the old moved aside, fresh
                                                         # renamed in, the old removed; never a half of either
 def unpack_single(archive, path) -> bool               # a gzipped tar's one top folder becomes path, whole
 def link(path, target) -> Path                         # a symbolic link at path to target, a path from the link's
                                                         # folder or an absolute one, made beside it and renamed in
                                                         # whole. `env bootstrap`'s `femkit` link is made so
-                                                        # (envs.md § 8.3), and, until plan § 4, checklist item
-                                                        # 14b gives it to the opener, what a run takes from an
-                                                        # earlier stage (jobs.md)
+                                                        # (envs.md § 8.3)
 BARE                                                   # a key TOML writes bare; it quotes any other. A key path
                                                        # (§ 2), an address and a template's keys read it
 def plain_value(text) -> Any                           # a TOML inline value, as a person types it, as plain Python
@@ -843,14 +844,6 @@ A stage is past its newest run. A job is past nothing: its facts are its
 stages' states and its own newest start record. Only `study prep` acts on a
 stage, so a stage's `[does]` names the states of both tables.
 
-Not built yet (plan § 4, checklist item 14b): `job.toml`, `set.toml`, a
-stage past its newest run, and the opener's reader of "finished"; today a
-calculation folder's table, `calculation.toml`, stands between a stage and
-its run, holds a launch folder's states beside its own, and gives a launch
-folder's action from its `maker.json` (`subject = true`); and a stage's
-facts and predicates lie in `workflow/state.py`, until that item moves
-them into `jobs/` ([`framework.md`](framework.md) § 1).
-
 Three machines lie outside this folder, each for its reason:
 
 - an install's steps, a fold over its event log (§ 6;
@@ -878,7 +871,7 @@ these keys:
 | `[next_from.<state>]` | `subject = "<name>"`: a state whose next steps are another subject's. The binding hands that subject by that name (`Binding.subjects`). A waiting stage's next steps are those of the stage it waits on, `source`. They stand in place of the state's actions, never beside them. Where the binding hands no such subject, the state's own actions stand |
 | `[refuses.<state>]` | a state's own words for what it does not allow. Its fields follow this table |
 
-An action in `[actions.<state>]` has `describe`, and one of three forms:
+An action in `[actions.<state>]` has `describe`, and one of four forms:
 
 - `operation`: a registered operation, by its name. Its verb is looked up by
   that name only when its next step is built (`view.verb`). It comes with:
@@ -894,8 +887,12 @@ An action in `[actions.<state>]` has `describe`, and one of three forms:
 - `shell`: a line that is no operation, such as the control environment's
   install script. Each `{name}` in it is the value the subject gives under
   that name (`Binding.values`), such as an orphan environment's folder.
-- neither: the action is allowed, and asks nothing of a person. It is never
-  offered as a next step; what is done there is the machine's `[does]`.
+- `subject = true`: its steps are its subject's own, which that subject's
+  code gives. A job that finished offers the line it ends with, which prep
+  wrote into its request ([`jobs.md`](jobs.md) § 1.2).
+- none of these: the action is allowed, and asks nothing of a person. It is
+  never offered as a next step; what is done there is the machine's
+  `[does]`.
 
 What code does in a state is never an action: it is a task.
 

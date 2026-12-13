@@ -21,12 +21,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from typing import Callable
 
 from femkit.core import persist, states
 from femkit.core.operations import Context
 from femkit.core.schema import render
 from femkit.definitions import catalogue
-from femkit.jobs import addresses
 from femkit.projects import door, placed
 from femkit.projects.layout import Layout
 from femkit.projects.project import Project
@@ -190,16 +190,18 @@ def place(project: Project, fresh: Template) -> None:
                       beside={RECORD: placed.text(record_of(fresh)).encode("utf-8")})
 
 
-def replace(project: Project, layout: Layout, fresh: Template, moved: Aside, moment: str) -> Path:
+def replace(project: Project, layout: Layout, fresh: Template, moved: Aside, moment: str,
+            relocated: Callable[[Path, Path | None], list[str]]) -> Path:
     """A demo replaced (module docstring): what ``moved`` names moved, as it stood, into
     `replaced/<moment>/`, ``moment`` the replacement's own, taken as it runs — never its plan's
-    (api.md § 3) — each folder whole, each ended job's address under it relocated, and no folder
-    of yours left that the move emptied; then the shipped example's files placed afresh, and the
-    record written last. Where it moved them."""
+    (api.md § 3) — each folder whole, each ended job's address under it relocated by the run layer's
+    answer ``relocated`` (`state.JobsAnswer.moved`), and no folder of yours left that the move
+    emptied; then the shipped example's files placed afresh, and the record written last. Where it
+    moved them."""
     to = project.path(replaced_at(layout, moment))
     for top in moved.folders:
         persist.move(project.path(top), to / top, replace=False)
-        addresses.moved(project.path(top), to / top)
+        relocated(project.path(top), to / top)
     for f in moved.files:
         persist.move(project.path(f), to.joinpath(*PurePosixPath(f).parts), replace=False)
     persist.remove_emptied(project.folder, moved.files)

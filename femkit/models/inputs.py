@@ -69,9 +69,10 @@ def _said(address: Address, written: Any) -> str:
     return f"{address}" + (f", from project:definitions.{written}" if isinstance(written, str) else "")
 
 
-def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any, units: Units,
+def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any, engine: str, units: Units,
            artifacts: Any, mesh: tuple[str, str], kept: dict[str, int] | None) -> form.Handed:
-    """What the engine's parser's write is handed for ``case`` (models.md § 9.1): ``mesh``, the name
+    """What the engine's parser's write is handed for ``case`` (models.md § 9.1), ``engine`` the
+    engine whose environment's ``definition`` declares how its input is written: ``mesh``, the name
     its run reads its mesh by — its share's placed name — with the role of that share; each group it
     names with its dimension, as the component promises it, and whether the engine's mesh keeps it —
     ``kept`` the groups the conversion that makes that mesh hands the engine, none where every group
@@ -99,7 +100,7 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
         fixes = _convention(c.kind, formulation.conditions[c.kind].defines)
         vals = {param: _translated(f"condition:{group}:{param}", cases.quantity(held), units, eu,
                                    rows.get(c.kind, {}).get(param), _said(Address(physics_address.kind, physics_address.name, ("conditions", group, param)),
-                                         (written.model_extra or {}).get(param)), fixes, definition.engine)
+                                         (written.model_extra or {}).get(param)), fixes, engine)
                 for param, held in (c.model_extra or {}).items()}
         conditions.append(form.Condition(group=group, kind=c.kind, values=vals))
         values_named.add(group)
@@ -109,7 +110,7 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
         fixes = _convention(s.kind, formulation.sources[s.kind].defines)
         vals = {param: _translated(f"source:{name}:{param}", cases.quantity(held), units, eu,
                                    rows.get(s.kind, {}).get(param), _said(Address(physics_address.kind, physics_address.name, ("sources", name, param)),
-                                         (written.model_extra or {}).get(param)), fixes, definition.engine)
+                                         (written.model_extra or {}).get(param)), fixes, engine)
                 for param, held in (s.model_extra or {}).items()}
         sources.append(form.Condition(group=s.on, kind=s.kind, values=vals))
         values_named.add(s.on)
@@ -122,11 +123,11 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
             if held is None:
                 raise Refused(say("femkit writes a material property for {engine} as a single value alone, and the "
                                   "{property} of {group} ({material}, its dataset {dataset}) is no single value",
-                                  engine=definition.engine, property=prop, group=group,
+                                  engine=engine, property=prop, group=group,
                                   material=str(Address("material", a.material)), dataset=ds.dataset),
                               code=UNSUPPORTED, subject=f"material:{group}:{prop}")
             props[prop] = _translated(f"material:{group}:{prop}", cases.quantity(held), units, eu,
-                                      property_rows.get(prop), said, f"{prop} = value (femkit)", definition.engine)
+                                      property_rows.get(prop), said, f"{prop} = value (femkit)", engine)
         materials[group] = props
         values_named.add(group)
     groups = []
@@ -151,7 +152,7 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
             origin=str(Address(study_address.kind, study_address.name, ("numerics", "solver", "tolerance"))))
     stated = {name: _translated(f"constant:{name}", units.measure(c.value), units, eu, constant_rows.get(name),
                                 f"formulation:{physics.formulation}:constants.{name}", f"{name} = value (femkit)",
-                                definition.engine)
+                                engine)
               for name, c in formulation.constants.items()}
     meaning = physics.meaning
     return form.Handed(

@@ -1,0 +1,45 @@
+# The states of a job (jobs.md § 5.5), observed from the facts femkit/jobs/stages.py gathers and names:
+# `going`, its newest start record names a job still going, asked through the job's word (§ 5.1);
+# `all_finished`, every stage of it has a finished newest run. The first rule that holds gives the
+# state; where none holds, the job is in the state of its first stage, in its order, that has not
+# finished (`stage.toml`), with that table's actions, words and refusals.
+past = "stage"
+
+[states]
+running = "its newest start record names a job still going"
+finished = "every stage of it finished"
+
+[[rules]]
+state = "running"
+when = "going"
+
+[[rules]]
+state = "finished"
+when = "all_finished"
+
+# Each state's word, the one its block shows (web.md § 7.6).
+[shows]
+running = "running"
+finished = "up to date"
+
+# What each state allows (jobs.md § 5.5): a job going, its status and its cancel, by its folder,
+# `{folder}`; a job every stage of which finished, the line it ends with, which prep wrote into its
+# request, its subject's own (§ 1.2), and its launch with --cold alone (§ 5), allowed and never
+# offered as its next step: a stage prep refreshed offers it (`stage.toml`).
+[actions.running]
+status = { describe = "its stages' states", operation = "job.status", request = { dir = "{folder}" } }
+cancel = { describe = "cancel it", operation = "job.cancel", request = { job = "{folder}" } }
+
+[actions.finished]
+next = { describe = "the line it ends with", subject = true }
+cold = { describe = "launched with --cold: every stage runs anew, finished ones included" }
+
+# What a state says to its launch (jobs.md § 5): a job going, `in-job`; one with nothing to run,
+# `not-allowed`.
+[refuses.running]
+code = "in-job"
+describe = "{job} is going: it is one start, launched again once it ended"
+
+[refuses.finished]
+code = "not-allowed"
+describe = "every stage of {job} finished: there is nothing to run"

@@ -236,19 +236,20 @@ Moving or merging a document is a review, not a file move:
   as a graph; a file edited on the page, what the change does shown before
   it is saved.
 - [`manual/5-studies-and-cases.md`](manual/5-studies-and-cases.md) — studies,
-  cases, `study prep` and `case list`, new cases from a changed file, axes
-  crossed and stepped together, and the engine chosen to solve them,
-  `--engine`.
+  cases and their loops, `study prep` and `case list`, new cases from a
+  changed file, axes crossed, looped and stepped together, and the engine
+  chosen to solve them, `--engine`.
 - [`manual/6-materials.md`](manual/6-materials.md) — a material's datasets — a
   value, a table, a formula — refractive index or permittivity, data that
   varies under a static study, the library and `GLOBAL/`, and importing from
   refractiveindex.info.
 - [`manual/7-run-a-study.md`](manual/7-run-a-study.md) —
-  running a study: the stages each case needs in the engine chosen — its
-  geometry, mesh, solve and observables — `study prep` and `study flow`,
-  each solve's input with where each value comes from, the three jobs that
-  run them, a solve that failed or did not converge, `result show` and
-  `case show`.
+  running a study: what a case is apart from how it runs, the stages each
+  case needs in the engine chosen — its geometry, mesh, solve and
+  observables — `study prep` and `study flow`, each solve's input with
+  where each value comes from, the geometry job and each case's job, by
+  `job launch` or `bash job.sh`, a second machine, a solve that failed or
+  did not converge, `result show` and `case show`.
 
 ### Contracts
 

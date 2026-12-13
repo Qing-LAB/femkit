@@ -25,14 +25,15 @@ from femkit.core.operations import SilentObserver
 from femkit.definitions.models import Agreement, Check, Expectation
 from femkit.engines import Output, junit
 from femkit.core.schema import render
-from femkit.definitions.catalogue import CUDA_SUFFIX, load_environments, load_managers
+from femkit.core import dirs
+from femkit.definitions.catalogue import load_environments, load_managers, load_tools
 from femkit.envs import checks, layout, state as state_module
 from femkit.core.persist import read_record, write_toml
 from femkit.envs.records import CheckOutcome, ChecksRecord
 from femkit.envs.state import facts, observe
 
 DEFINITION = "ngsolve"  # thread_variables NGS_NUM_THREADS, fixed_variables OMP_NUM_THREADS = "1"
-NAME = DEFINITION + CUDA_SUFFIX  # its CUDA environment: it runs CPU and device checks alike
+NAME = load_tools(dirs.definitions()).engines[DEFINITION].gpu  # its GPU environment: it runs CPU and device checks alike
 
 # A check program for femkit: reports what it was started with, the value it is given, and the
 # engine it ran — the version the environment pins (envs.md § 6.4).

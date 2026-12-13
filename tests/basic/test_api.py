@@ -628,13 +628,13 @@ def _results_holding_what_once_decided_a_next_step():
     server up and not answering, a stage with its state's steps."""
     from femkit.envs.operations import EnvResult, InstallOutcome
     from femkit.server.operations import ServerRow, StatusResult
-    from femkit.workflow.operations import FlowResult
+    from femkit.jobs.study import FlowResult
     from femkit.jobs.requests import JOB_LIST
     step = view.command(JOB_LIST)
     return [InstallOutcome(plan=Plan(), status="failed", environments=[EnvResult(name="x", status="failed")]),
             StatusResult(servers=[ServerRow(name="8000", host="h", state="running", child=7, answers=False,
                                             log="l")]),
-            FlowResult(project="p", study="s", target="t", graph=view.Graph(nodes=[view.GraphNode(
+            FlowResult(project="p", study="s", machine="t", graph=view.Graph(nodes=[view.GraphNode(
                 address="stage:s/mesh/1", family="stage", kind="mesh", label="mesh", actions=[step])]))], step
 
 
@@ -729,9 +729,9 @@ def test_a_steps_label_is_said_by_the_one_rendering_of_an_action_wherever_it_sta
     label carries (api.md § 4.4: "the commands, one a line, indented, prose after `#`"; web.md § 7.2:
     `label`, "what a person reads on it")."""
     from femkit.jobs.requests import JOB_LAUNCH, JOB_LIST
-    labelled = view.command(JOB_LAUNCH, dir="/p/runs/potential_distribution/launch/mesh-elmer-001", label="launch it",
+    labelled = view.command(JOB_LAUNCH, job="/p/runs/potential_distribution/local/jobs/geometry", label="launch it",
                             note="on this machine")
-    line = "femkit job launch /p/runs/potential_distribution/launch/mesh-elmer-001   # launch it; on this machine"
+    line = "femkit job launch /p/runs/potential_distribution/local/jobs/geometry   # launch it; on this machine"
     steps = [labelled, view.command(JOB_LIST), view.shell("ss -ltn")]
     lines = text.report(view.Report(blocks=[view.Next(label="what to do", actions=steps)])).splitlines()
     assert lines == ["next -- what to do:", f"    {line}", "    femkit job list", "    ss -ltn"]
@@ -747,7 +747,7 @@ def test_an_actions_json_carries_its_command_and_its_verbs_effect_alone_and_read
     write commands of its own — or its operation's effect, from its verb's declaration, so the page
     would decide its button's tone and whether to ask itself; or if it carries a second fact beside
     the effect that the effect already says, whether it asks before applying; or if an action
-    written so does not read back as itself — a lock's file and a launch folder's maker hold them
+    written so does not read back as itself — a lock's file and a job's start record hold them
     (web.md § 7.2: "`command` … serialized with it"; "`effect` … from its operation's declaration";
     the page confirms an action whose effect is not `reads`; api.md § 2: one home, the verb)."""
     from femkit.envs.requests import ENV_CLEAN, ENV_LIST
@@ -1097,7 +1097,8 @@ def test_a_fills_help_links_the_section_its_field_states_and_nothing_else():
                     for key, m in stated.items()}
     assert sum(m is not None for m in stated.values()) > 20
     assert said[("env.validate", "gpu")] == ("docs/manual/1-install.md", "the-gpu-checks----gpu")
-    assert said[("study.prep", "engine")] is not None and said[("job.launch", "in_job")] is None
+    assert said[("study.prep", "engine")] is not None and said[("job.launch", "foreground")] is not None
+    assert said[("job.launch", "cold")] is None
     # Every option the manual explains links its section: serving's `--port` and `--socket`, on every verb.
     serving = {said[(f"serve.{verb}", option)] for verb in ("start", "stop", "restart", "status")
                for option in ("port", "socket")}
@@ -1140,22 +1141,6 @@ def test_every_place_in_the_manual_a_field_states_is_a_section_the_manual_holds(
         if not at or section(file, at) is None:
             missing[where] = manual
     assert len(stated) > 60 and missing == {}
-
-
-def test_an_option_femkit_fills_itself_is_taken_but_never_shown_in_a_help_or_a_form():
-    """Fails if `job launch`'s `--in-sequence` and `--in-job`, which the walk of a job's sequence
-    writes and the person never types, are listed in its help or asked on the page's form, or if the
-    command line no longer takes them — declared `hidden` on their fields, no branch on a name (api.md
-    § 4.1; docs/README.md § 3.2, T6)."""
-    from femkit.core import commandline
-    from femkit.jobs.requests import LaunchRequest
-    hidden = [n for n, f in LaunchRequest.model_fields.items() if commandline.hidden(f)]
-    assert hidden == ["in_sequence", "in_job"]
-    shown = CliRunner().invoke(build(), ["job", "launch", "--help"]).output
-    assert "--foreground" in shown and "--in-job" not in shown and "--in-sequence" not in shown
-    assert {"--in-job", "--in-sequence"} <= kit.commands()[("job", "launch")]
-    refused = CliRunner().invoke(build(), ["job", "launch", "x", "--in-job", "7", "--json"])
-    assert json.loads(refused.stdout)["refused"]                       # taken: the request's own refusal, not click's
 
 
 def test_an_options_value_is_written_as_the_shell_takes_it_and_a_repeated_one_with_dots():
@@ -1368,19 +1353,19 @@ def test_a_step_for_another_machine_is_made_by_the_one_core_function_from_its_ve
     another machine with nothing saying where it is typed (web.md § 7.2, `on`: "A surface writes
     such an action as a line for that machine. Its paths, the request's fields declared `path`, are
     written from the project's folder. A surface never runs it here")."""
-    from femkit.jobs.requests import JOB_LAUNCH, JOB_PREPARE
+    from femkit.jobs.requests import JOB_LAUNCH, JOB_STATUS
     project = Path("/p/square")
-    folder = project / "runs/potential_distribution/launch/mesh-elmer-001"
+    folder = project / "runs/potential_distribution/far/jobs/geometry"
     cluster = view.OtherMachine("cluster", project)
-    launched = view.command(JOB_LAUNCH, dir=str(folder), machine=cluster)
-    assert (launched.on, launched.call.request["dir"]) == ("cluster", "runs/potential_distribution/launch/mesh-elmer-001")
-    prepared = view.command(JOB_PREPARE, dir=str(folder), machine=cluster)
-    assert (prepared.on, prepared.call.request["dir"]) == (None, str(folder))
+    launched = view.command(JOB_LAUNCH, job=str(folder), on=cluster)
+    assert (launched.on, launched.call.request["job"]) == ("cluster", "runs/potential_distribution/far/jobs/geometry")
+    status = view.command(JOB_STATUS, dir=str(folder), on=cluster)
+    assert (status.on, status.call.request["dir"]) == (None, str(folder))
     assert view.shell("gmsh mesh.msh", machine=cluster).on == "cluster"
-    assert view.command(JOB_LAUNCH, dir=str(folder)) == view.at(view.command(JOB_LAUNCH, dir=str(folder)), None)
-    assert view.at(view.command(JOB_LAUNCH, dir=str(folder)), cluster) == launched
+    assert view.command(JOB_LAUNCH, job=str(folder)) == view.at(view.command(JOB_LAUNCH, job=str(folder)), None)
+    assert view.at(view.command(JOB_LAUNCH, job=str(folder)), cluster) == launched
     assert "cluster" in str(launched).partition("   # ")[2] and "cluster" not in str(view.command(JOB_LAUNCH,
-                                                                                              dir=str(folder)))
+                                                                                              job=str(folder)))
 
 
 def test_a_fill_built_for_a_request_field_carries_its_whole_schema_its_help_and_whether_required():
@@ -1450,7 +1435,6 @@ PLANNED_ON = {
     "env.validate": lambda w: {"name": "gmsh"},
     "env.bootstrap": lambda w: STATED,
     "job.probe": lambda w: {"write": True},
-    "job.prepare": lambda w: {"dir": w["launch"]["dir"]},
     "job.launch": lambda w: w["launch"],
     "job.cancel": "it needs a job of this machine still running, which only a launch starts",
     "material.import": lambda w: {"source": "refractiveindex_info", "name": "gold", "library": True,

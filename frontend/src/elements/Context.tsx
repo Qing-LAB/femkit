@@ -17,7 +17,8 @@ export function Chooser({ part, hero }: { part: ContextPart; hero?: boolean }) {
   const state = usePage();
   const choices = useChoices(part, state)?.filter((c) => c.opens) ?? null;      // a row that opens nothing: no choice
   const waiting = part.depends.some((d) => !state[d]);
-  const only = !state[part.key] && !waiting && choices?.length === 1 ? choices[0].value : null;
+  const only = !state[part.key] && !waiting && choices && (choices.length === 1 || (part.first && choices.length > 0))
+    ? choices[0].value : null;
   const none = !waiting && choices?.length === 0;
   useEffect(() => { if (only) go({ [part.key]: only }, page.context, true); }, [only]);
   return (

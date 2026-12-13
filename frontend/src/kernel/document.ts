@@ -31,6 +31,20 @@ export function changed(): void {
 
 export type Read = { kind: "waiting" } | { kind: "incomplete" } | Outcome<RunAnswer>;
 
+// A read in flight, by its generation and its request: a document and a chooser asking for the same
+// request at once take its one answer, so the server answers it once (web.md § 9.1). It is let go
+// when it is answered: a later ask reads again.
+const reading = new Map<string, Promise<Outcome<RunAnswer>>>();
+
+function readOnce(op: OperationInfo, request: Record<string, string>, key: string): Promise<Outcome<RunAnswer>> {
+  let held = reading.get(key);
+  if (!held) {
+    held = server.run(op, request).finally(() => reading.delete(key));
+    reading.set(key, held);
+  }
+  return held;
+}
+
 /** The document of the read-only operation ``op`` for the context ``state``: waiting while it is
  *  read, incomplete while a context it ``needs`` — as the declaration says what a workspace or a
  *  panel needs — is not chosen, else the client's outcome. */
@@ -42,9 +56,9 @@ export function useDocument(op: OperationInfo | undefined, state: PageState, nee
   const [read, setRead] = useState<{ key: string; outcome: Read }>({ key: "", outcome: { kind: "waiting" } });
   const load = useCallback(async (live: () => boolean) => {
     if (!op) return;
-    const outcome = await server.run(op, request);
+    const outcome = await readOnce(op, request, `${fresh} ${key}`);
     if (live()) setRead({ key, outcome });
-  }, [key]);   // the request is the key's
+  }, [key, fresh]);   // the request is the key's
   useEffect(() => {
     if (!op || !complete) return;
     let alive = true;

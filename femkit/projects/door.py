@@ -19,10 +19,12 @@ it reads and writes itself, `read_output` and `write_output` — and a file femk
 copied in whole, `copy_output` — each in a folder the layout declares femkit writes, refused
 elsewhere: `UsageError`, code `not-femkits`. What it forms inside a folder that holds no part — a
 case's file (`case_file`, and the cases written, `cases`), a study's kept definitions
-(`definitions_file`), a stage's calculation folder in a study's run folder for one machine
-(`stage_folder`, and a study's stages in every run folder, `stages`) and a launch folder
-(`launch_folder`), where the jobs domain writes — it forms as the layout declares (projects.md
-§§ 2, 4, 6). A new folder part the person
+(`definitions_file`), a stage's folder in a study's run folder for one machine
+(`stage_folder`, and a study's stages in every run folder, `stages`) and a job's folder
+(`job_folder`, and a study's jobs in one run folder, `jobs`), where the jobs domain writes — it forms
+as the layout declares (projects.md §§ 2, 4, 6); and it reads a stage's or a job's folder back by the
+same pattern, its machine and its kind and ID or its name (`stage_at`, `job_at`), so no other
+package reads a path by the position of its steps. A new folder part the person
 brings — a material `material import` writes from another source's file (materials.md § 7) — it
 writes whole where nothing is, in a project or a global library (`new_part`, `write_part`), never
 over or into one: `Refused`, code `exists` or `inside-part`, its subject the new part's name. A
@@ -287,14 +289,17 @@ def files_in(folder: Path, skip: Iterable[str] = ()) -> list[str]:
 
 def _inventory(project: Project, layout: Layout) -> list[str]:
     """Every file in the project's folder, as POSIX paths from it, but those an editor keeps
-    beside what it edits."""
-    return _files(project.folder, project.relative, layout)
+    beside what it edits; in a folder femkit or a run writes, only as deep as what the door forms
+    there (`Layout.entered`)."""
+    return _files(project.folder, project.relative, layout, layout.entered)
 
 
-def _files(folder: Path, relative, layout: Layout) -> list[str]:
+def _files(folder: Path, relative, layout: Layout, enter: Callable[[str], bool] = lambda path: True) -> list[str]:
     """Every file in ``folder`` — a link read as the file it names — as ``relative`` names it, but
-    those an editor keeps beside what it edits."""
-    return sorted({f for e in walk(folder) if (e.kind == "file" or e.kind == "link" and (folder / e.path).is_file())
+    those an editor keeps beside what it edits; in the folders ``enter`` takes, by their paths from
+    ``folder``."""
+    return sorted({f for e in walk(folder, enter)
+                   if (e.kind == "file" or e.kind == "link" and (folder / e.path).is_file())
                    and not layout.edited(f := relative(folder / e.path))})
 
 
@@ -597,15 +602,15 @@ def copy_output(opened: Opened, relative: str, source: Path) -> Path:
 
 
 #: What each step of a path the door forms may be (projects.md §§ 3, 5): a study, by its name; a
-#: stage's kind, one step of the name rule; an ID, a SHA-256 in hexadecimal; a launch folder's name,
-#: one step of a file's path.
+#: stage's kind, one step of the name rule; an ID, a SHA-256 in hexadecimal; a job's name, one step of
+#: a file's path.
 STEPS = {"study": names.NAME.pattern, "machine": names.FILE_STEP, "kind": names.STEP, "id": addresses.ID.pattern,
          "name": names.FILE_STEP}
 
 
 def _formed(opened: Opened, what: str, **steps: str) -> str:
     """The path, from the project's folder, of ``what`` the door forms — a stage's folder, a
-    launch folder, a case's file — from ``steps``, as the layout declares it (projects.md § 6)."""
+    job's folder, a case's file — from ``steps``, as the layout declares it (projects.md § 6)."""
     return render(opened.layout.formed(what), steps)
 
 
@@ -635,7 +640,7 @@ def run_folder(opened: Opened, study: str, machine: str) -> Path:
 
 
 def stage_folder(opened: Opened, study: str, machine: str, kind: str, id: str) -> Path:
-    """A stage's calculation folder (projects.md §§ 2, 6; workflow.md § 4), by its study, the machine
+    """A stage's folder (projects.md §§ 2, 6; workflow.md § 4), by its study, the machine
     whose run folder holds it, its kind and its ID, as the layout declares the folder that holds it:
     `runs/<study>/<machine>/<kind>/<id>/` (jobs.md § 1). Formed by the door alone; the jobs domain
     writes inside it (jobs.md § 1.1)."""
@@ -644,13 +649,13 @@ def stage_folder(opened: Opened, study: str, machine: str, kind: str, id: str) -
     return opened.project.path(_formed(opened, "stage", study=study, machine=machine, kind=kind, id=id))
 
 
-def launch_folder(opened: Opened, study: str, machine: str, name: str) -> Path:
-    """A launch folder of a study (projects.md §§ 2, 6; jobs.md § 1.2), by its machine and its name,
-    as the layout declares the folder that holds it: `runs/<study>/<machine>/launch/<name>/`. Formed
-    by the door alone; the jobs domain writes inside it."""
-    _named(opened, addresses.Launch(study, name))
+def job_folder(opened: Opened, study: str, machine: str, name: str) -> Path:
+    """A job's folder of a study (projects.md §§ 2, 6; jobs.md § 1.2), by its machine and its name,
+    as the layout declares the folder that holds it: `runs/<study>/<machine>/jobs/<name>/`. Formed by
+    the door alone; the jobs domain writes inside it."""
+    _named(opened, addresses.Job(study, machine, name))
     _machine(machine)
-    return opened.project.path(_formed(opened, "launch", study=study, machine=machine, name=name))
+    return opened.project.path(_formed(opened, "job", study=study, machine=machine, name=name))
 
 
 def case_file(opened: Opened, study: str, id: str) -> str:
@@ -679,16 +684,50 @@ def comment(opened: Opened, part: ProjectPart, keys: tuple[str, ...]) -> str | N
     return next((k.comment for k in persist.key_comments(written) if k.path == keys and k.comment), None)
 
 
-def _pattern(opened: Opened, what: str, **fixed: str) -> re.Pattern:
-    """The pattern of every path the layout forms ``what`` by (projects.md § 2): each step of its
-    template a group of its own, by its name, but those ``fixed`` gives."""
-    path = opened.layout.formed(what)
+def _compiled(path: str, **fixed: str) -> re.Pattern:
+    """The pattern of the paths a template of the layout forms (projects.md § 2): each step of it a
+    group of its own, by its name, but those ``fixed`` gives."""
     pattern, at = [], 0
     for p in parsed(path):
         pattern += [re.escape(path[at:p.span[0]]),
                     re.escape(fixed[p.name]) if p.name in fixed else f"(?P<{p.name}>{STEPS[p.name]})"]
         at = p.span[1]
     return re.compile("".join(pattern) + re.escape(path[at:]))
+
+
+def _pattern(opened: Opened, what: str, **fixed: str) -> re.Pattern:
+    """The pattern of every path the layout forms ``what`` by (projects.md § 2), from the project's
+    folder."""
+    return _compiled(opened.layout.formed(what), **fixed)
+
+
+def _at(ctx: Context, what: str, folder: Path) -> dict[str, str] | None:
+    """The steps of ``what`` — a stage's folder, a job's folder — that ``folder`` is, by the pattern
+    the layout forms it by, read in the context's layout: each step below the study's, by its name —
+    the machine's and those below it — read from the folder's own last steps, so a run folder copied
+    anywhere reads alike (jobs.md § 1); none for a folder that is no such folder."""
+    steps = layouts.read_once(ctx).formed(what).split("/")
+    below = next(i for i, step in enumerate(steps) if any(p.name == "study" for p in parsed(step))) + 1
+    tail = steps[below:]
+    held = Path(folder).parts[-len(tail):]
+    found = _compiled("/".join(tail)).fullmatch("/".join(held)) if len(held) == len(tail) else None
+    return found.groupdict() if found is not None else None
+
+
+def stage_at(ctx: Context, folder: Path) -> tuple[str, str, str] | None:
+    """The machine, the kind and the ID of the stage whose folder ``folder`` is — the inverse of
+    `stage_folder`, by the same pattern (`stages`): what a reader of a folder alone, with no project
+    opened, names a stage by; none for a folder that is no stage's (projects.md § 6; jobs.md § 1)."""
+    held = _at(ctx, "stage", folder)
+    return (held["machine"], held["kind"], held["id"]) if held is not None else None
+
+
+def job_at(ctx: Context, folder: Path) -> tuple[str, str] | None:
+    """The machine and the name of the job whose folder ``folder`` is — the inverse of `job_folder`,
+    by the same pattern (`jobs`); none for a folder that is no job's (projects.md § 6; jobs.md
+    § 1.2)."""
+    held = _at(ctx, "job", folder)
+    return (held["machine"], held["name"]) if held is not None else None
 
 
 def cases(opened: Opened) -> dict[str, dict[str, str]]:
@@ -703,9 +742,9 @@ def cases(opened: Opened) -> dict[str, dict[str, str]]:
 
 
 def stages(opened: Opened, study: str, machine: str | None = None) -> dict[tuple[str, str, str], Path]:
-    """Every stage's calculation folder of ``study`` the project holds, by the machine whose run
+    """Every stage's folder of ``study`` the project holds, by the machine whose run
     folder holds it, its kind and its ID — in ``machine``'s run folder alone, where one is named:
-    each folder, holding a file, where the layout declares a stage's folder is formed (projects.md
+    each folder, holding a file at its top, where the layout declares a stage's folder is formed (projects.md
     § 2) — what a reader finds a stage's `stage.json` in (workflow.md § 4)."""
     stage = _pattern(opened, "stage", study=study, **({"machine": machine} if machine is not None else {}))
     found: dict[tuple[str, str, str], Path] = {}
@@ -717,14 +756,14 @@ def stages(opened: Opened, study: str, machine: str | None = None) -> dict[tuple
     return found
 
 
-def launches(opened: Opened, study: str, machine: str) -> dict[str, Path]:
-    """Every launch folder of ``study`` in ``machine``'s run folder the project holds, by its name:
-    each folder, holding a file, where the layout declares a launch folder is formed (projects.md
-    § 2; jobs.md § 1.2)."""
-    launch = _pattern(opened, "launch", study=study, machine=machine)
+def jobs(opened: Opened, study: str, machine: str) -> dict[str, Path]:
+    """Every job's folder of ``study`` in ``machine``'s run folder the project holds, by its name:
+    each folder, holding a file at its top, where the layout declares a job's folder is formed (projects.md § 2;
+    jobs.md § 1.2)."""
+    job = _pattern(opened, "job", study=study, machine=machine)
     found: dict[str, Path] = {}
     for f in opened.files:
-        if (match := launch.match(f)) and f[match.end():].startswith("/"):
+        if (match := job.match(f)) and f[match.end():].startswith("/"):
             found.setdefault(match["name"], opened.project.path(f[:match.end()]))
     return found
 
@@ -894,11 +933,12 @@ def written(opened: Opened) -> tuple[list[str], list[Issue]]:
     kept |= {f for f in opened.files if "/" in f and f.split("/")[0] in layout.person_writes()}
     kinds = {p.file: p.address.kind for p in opened.parts.values()} | {h.file: h.part.kind for h in opened.held.values()}
     left: list[Issue] = []
-    folders: dict[str, int] = {}
+    # a folder femkit or a run writes is counted by a walk of its own: the project's walk lists it only
+    # as deep as what the door forms there (`Layout.entered`)
+    folders = {top: n for top in sorted(layout.made())
+               if (n := len(_files(opened.project.path(top), opened.project.relative, layout)))}
     for f in (f for f in opened.files if f not in kept):
-        top = f.split("/")[0]
-        if "/" in f and top in layout.folders:
-            folders[top] = folders.get(top, 0) + 1
+        if "/" in f and f.split("/")[0] in layout.folders:
             continue
         why = (say("{writes} this file", writes=Sentence.plain(layout.writers[writer(kinds[f])])) if f in kinds
                else say("femkit ignores this file: it is no part of the project"))

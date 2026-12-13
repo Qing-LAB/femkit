@@ -30,7 +30,9 @@ with the record's reason, otherwise.
 the read stage's program: it hands the parser's `read` each shared file by its role, the record of
 the solve it reads and each handed group's regions from the engine's mesh report; holds what it
 returns to the standard form READ declares (`values.formed`) and writes it as NODES through the one
-store, or its refusal into RETURNED, which the generic check of declared outputs reads.
+store, or its refusal into RETURNED, which the generic check of declared outputs reads. Of a solve
+that ran its case's loop, each file is handed below its set, `SET/ROLE=PATH`: the read gives one
+standard form for each set, `SET/NODES` (models.md § 9.1; jobs.md § 5.6).
 
 It exits 0 when it ran through, whatever it found; 2 for a malformed call.
 """
@@ -38,6 +40,7 @@ It exits 0 when it ran through, whatever it found; 2 for a malformed call.
 from __future__ import annotations
 
 import os
+import pathlib
 import traceback
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -147,8 +150,8 @@ def record(outcome: str, exit: int | None, reason: Sentence | None = None, steps
            used=None, norm=None) -> dict:
     """A run-status record, the one shape every parser's status returns, checked: its reason a
     sentence's data, which femkit reads back whole (core.md § 12)."""
-    return documents.make("status", outcome=outcome, exit=exit, reason=reason.data() if reason is not None else None,
-                          steps=list(steps),
+    return documents.make(documents.STATUS, outcome=outcome, exit=exit,
+                          reason=reason.data() if reason is not None else None, steps=list(steps),
                           iterations=list(iterations), converged=dict(converged or {}), used=dict(used or {}),
                           norm=dict(norm or {}))
 
@@ -159,7 +162,7 @@ def _status(parser, argv: list[str]) -> int:
                                                          "CHECKED OUTPUTS [OUTPUT ...]"), 2)
     parameters_file, log_file, messages_file, status_file, checked, outputs, *files = argv
     try:
-        rows = documents.read(parameters_file, "parameters")["rows"]
+        rows = documents.read(parameters_file, documents.PARAMETERS)["rows"]
         messages = reporting.records(messages_file)
     except (documents.Malformed, ValueError) as exc:
         return documents.stop(documents.said(exc), 2)
@@ -174,7 +177,7 @@ def _status(parser, argv: list[str]) -> int:
     unwritten = say("it wrote no {files}", files=missing) if missing else None
     if unwritten is not None:
         found = dict(found, outcome=FAILED, reason=unwritten.data())
-    documents.write(status_file, "status", found)
+    documents.write(status_file, documents.STATUS, found)
     print("the parameters, each with its default, what the case asked and what the engine used:")
     for row in rows:
         value = found["used"].get(used(row["section"], row["keyword"]), "not reported")
@@ -195,32 +198,36 @@ def _read(parser, argv: list[str]) -> int:
                               2)
     read_file, nodes, returned, *words = argv
     try:
-        doc = documents.read(read_file, "read")
+        doc = documents.read(read_file, documents.READ)
         given = documents.pairs(words)
     except (documents.Malformed, ValueError) as exc:
         return documents.stop(documents.said(exc), 2)
-    import pathlib
-
     if __package__:
         from femkit.engines.person import values
     else:
         import values
-    files = {role: pathlib.Path(path) for role, path in given.items()}
     refused: list[dict] = []
-    try:
-        status = documents.read(str(files[doc["status"]]), "status")
-        report = documents.read(str(files[REPORT]), "report")
-        groups = {name: g["regions"] for name, g in report["groups"].items()}
-        dataset = parser.read(Source(files=files, status=status, groups=groups, read=doc))
-        wrong = values.formed(dataset, doc["form"])
-        if wrong:
-            refused.append({"what": "the standard form", "why": wrong.data()})
-        else:
-            values.write_dataset(nodes, dataset, doc["attributes"])
-    except Exception as exc:                  # the parser's own failure, said with where it came from
-        refused.append({"what": "the read", "why": documents.ended(exc).data()})
-        traceback.print_exc()
-    documents.write(returned, "returned", documents.make("returned", refused=refused))
+    status = "/" + doc["status"]          # each set of the loop hands its own run-status record, below it
+    names = [role[:-len(status)] for role in given if role.endswith(status)] or [None]
+    for name, held in documents.by_set(given, names).items():
+        files = {role: pathlib.Path(path) for role, path in held.items()}
+        what = f"the read of {name}" if name else "the read"
+        try:
+            status = documents.read(str(files[doc["status"]]), documents.STATUS)
+            report = documents.read(str(files[REPORT]), documents.REPORT)
+            groups = {g: held["regions"] for g, held in report["groups"].items()}
+            dataset = parser.read(Source(files=files, status=status, groups=groups, read=doc))
+            wrong = values.formed(dataset, doc["form"])
+            if wrong:
+                refused.append({"what": f"{what}: the standard form", "why": wrong.data()})
+            else:
+                written = os.path.join(name, nodes) if name else nodes
+                os.makedirs(os.path.dirname(written) or ".", exist_ok=True)
+                values.write_dataset(written, dataset, doc["attributes"])
+        except Exception as exc:                  # the parser's own failure, said with where it came from
+            refused.append({"what": what, "why": documents.ended(exc).data()})
+            traceback.print_exc()
+    documents.write(returned, documents.RETURNED, documents.make(documents.RETURNED, refused=refused))
     return 0
 
 

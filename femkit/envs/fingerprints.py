@@ -18,7 +18,7 @@ def install(env: EnvironmentDefinition, control: ControlDefinition, cuda_archite
     builds it (envs.md § 3.3), so their own list is left out."""
     needs_cuda = any(b.cuda_architectures for b in env.builds)
     return persist.canonical_sha256({
-        "packages": env.packages.plain.model_dump(mode="json", exclude={"mpi"}),
+        "packages": env.packages.plain.model_dump(mode="json", exclude={"mpi", "includes"}),
         "sources": [s.model_dump(mode="json") for s in env.sources],
         "builds": [b.model_dump(mode="json") for b in env.builds],
         "python": control.python_minor if env.holds_python else None,

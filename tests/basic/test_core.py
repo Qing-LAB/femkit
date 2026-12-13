@@ -427,6 +427,23 @@ def test_a_states_next_steps_declared_from_another_subject_are_that_subjects(tmp
     assert [a.call.request for a in m.next(m.observe(lit), lit)] == [{"lamp": "c"}]
 
 
+def test_a_state_whose_binding_hands_no_subject_for_its_facts_offers_its_own_actions(tmp_path):
+    """Fails if a state the table declares `[next_from.<state>]` for offers, where the binding hands
+    no such subject for its facts, nothing rather than its own actions — or, where it hands one, its
+    own actions beside that subject's (core.md § 7, `[next_from.<state>]`: "They stand in place of
+    the state's actions, never beside them. Where the binding hands no such subject, the state's own
+    actions stand")."""
+    path = tmp_path / "relay.toml"
+    path.write_text(once(RELAY, "[actions.waiting]\n", '[actions.waiting.off]\ndescribe = "switch it off"\n'
+                                                        'operation = "lamp.off"\nrequest = { lamp = "{name}" }\n'))
+    m = states.load(path, states.Binding("relay", RELAY_BINDING.predicates, RELAY_BINDING.values, subjects={
+        "source": lambda f: f.source if f.source is not None and f.source.name != "mains" else None}))
+    fed, mains = RelayFacts(name="b", source=RelayFacts(name="c")), RelayFacts(name="a", source=RelayFacts(name="mains"))
+    assert m.observe(fed) is m.observe(mains) is m.states.waiting
+    assert [a.call.request for a in m.next(m.observe(fed), fed)] == [{"lamp": "c"}]
+    assert [a.call.request for a in m.next(m.observe(mains), mains)] == [{"lamp": "a"}]
+
+
 #: The registered operations a table's actions are held to, as `schema check` hands them (core.md § 7).
 OPERATIONS = {LAMP_OFF.name: LAMP_OFF.request}
 
@@ -546,10 +563,6 @@ BROKEN = [
                  "next_from.asleep", id="next steps from a state the table lacks"),
     pytest.param({"relay": once(RELAY, 'subject = "source"', 'subject = "feeder"')}, RELAY_BINDING,
                  "next_from.waiting.subject", id="next steps from a subject the binding hands none by"),
-    pytest.param({"relay": once(RELAY, "[actions.waiting]\n",
-                                '[actions.waiting.off]\ndescribe = "switch it off"\noperation = "lamp.off"\n'
-                                'request = { lamp = "{name}" }\n')},
-                 RELAY_BINDING, "actions.waiting", id="next steps from another beside actions of its own"),
 ]
 
 
@@ -566,14 +579,13 @@ def test_a_state_table_breaking_its_rules_is_refused_at_its_key(tmp_path, tables
     the binding's code reads that its table does not declare; a `past` naming no machine, one past
     it, one that does not load, or one its binding hands no facts; a `[does]` naming other than
     every state of its own and down its `past` chain, a task its `[tasks]` lacks, or a state's name
-    two tables of the chain share; a `[next_from]` of no state, of a subject the binding hands none
-    by, or beside actions of its own — each refused at its key path (core.md § 7: "Closed and
+    two tables of the chain share; a `[next_from]` of no state, or of a subject the binding hands
+    none by — each refused at its key path (core.md § 7: "Closed and
     total. These are checked when the machine loads, and each failure is a `DefinitionError` at its
     key path"; "`schema check` checks that every action names a registered operation whose request
-    has each field the row fills and asks"). Until plan item 14b retires today's
-    `calculation.toml`, a row whose operation is its subject's own (core.md § 7, "Not built yet":
-    "gives a launch folder's action from its `maker.json` (`subject = true`)") is refused beside an
-    operation or a shell line of its own."""
+    has each field the row fills and asks"). A row whose steps are its subject's own (core.md § 7,
+    `subject = true`, one of an action's four forms) is refused beside an operation or a shell line
+    of its own."""
     with refused(DefinitionError, "definition-invalid") as caught:
         loaded(tmp_path, tables, binding)
     assert at in [where for where, _ in caught.value.problems], caught.value.problems

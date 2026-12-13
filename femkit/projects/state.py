@@ -23,15 +23,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Iterable, Mapping, NamedTuple, Sequence
+from typing import Callable, Iterable, Mapping, NamedTuple, Sequence
 
-from femkit.core import dirs, states, view
+from femkit.core import states, view
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, say
 from femkit.core.view import Shows
 from femkit.definitions import catalogue
-from femkit.jobs import addresses
 from femkit.projects import demos, door, names
 from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.layout import Layout
@@ -136,13 +135,57 @@ def steps(seen: dict[str, PartSeen], order: Iterable[str]) -> list[view.Action]:
 # ------------------------------------------------------------------ a project folder (projects.md § 7)
 
 @dataclass(frozen=True)
+class JobIn:
+    """A job still going in a folder, as the run layer's one containment test answers it (jobs.md
+    § 5.4): its folder; for one started on another host, which cannot be asked from here, that host;
+    and each run of its stages that has started and not ended, by its path — what an archive leaves
+    out whole (projects.md § 7)."""
+
+    folder: str
+    host: str | None = None
+    runs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class JobsAnswer:
+    """What the run layer answers the projects domain, handed at femkit's start through the registry,
+    which binds the run layer's readers to it — this design-layer package imports nothing of the run
+    layer (framework.md § 7.1): each job still going under a folder, the one containment test, by its
+    start records, however it was started; the jobs launched from this machine whose addresses lie
+    under a folder, by their IDs; and those addresses moved with the folder to its new place, or
+    forgotten for a folder moved to the trash (jobs.md § 5.4)."""
+
+    going: Callable[[Context, Path], list[JobIn]]
+    under: Callable[[Path], list[str]]
+    moved: Callable[[Path, Path | None], list[str]]
+
+
+#: What the run layer answers, as femkit's start handed it.
+_JOBS: list[JobsAnswer] = []
+
+
+def provide(answer: JobsAnswer) -> None:
+    """Hand the projects domain the run layer's answers (api.md § 6): the registry's binding, made at
+    femkit's start."""
+    _JOBS[:] = [answer]
+
+
+def jobs() -> JobsAnswer:
+    """The run layer's answers, as femkit's start handed them; asked before it, a defect."""
+    if not _JOBS:
+        raise RuntimeError("the run layer's answers are asked before femkit's start handed them (registry.operations, "
+                           "api.md § 6)")
+    return _JOBS[0]
+
+
+@dataclass(frozen=True)
 class ProjectFolderFacts:
     """What is observed of a project folder under the projects root: the jobs still running in it,
-    and another host's, which may — the jobs domain's one containment test — and, for a demo's place,
+    and another host's, which may — the run layer's one containment test — and, for a demo's place,
     its demo's facts; the folders an upload may go into."""
 
     project: str                                    # its name: its path from the projects root
-    held: tuple[addresses.JobAddress, ...]             # each job running in it, or another host's that may
+    held: tuple[JobIn, ...]                         # each job running in it, or another host's that may
     demo: demos.DemoFacts | None                    # for `demos/<template>`, its demo's facts
     folders: tuple[str, ...] = ()                   # the folders of it an upload may go into
     named: bool = False                             # `project demos` names its demo: whether a changed one
@@ -150,30 +193,28 @@ class ProjectFolderFacts:
 
     @property
     def job(self) -> str | None:
-        """The first job launched from this machine running in it, which `job cancel` stops; none
+        """The folder of the first job running in it on this host, which `job cancel` stops; none
         where only another host's may run, which cannot be asked from here (jobs.md § 5.4)."""
-        here = dirs.host()
-        return next((a.id for a in self.held if a.host == here), None)
+        return next((j.folder for j in self.held if j.host is None), None)
 
     @property
     def jobs(self) -> list[str | Sentence]:
-        """Each job running in it, each its own value (core.md § 12), one launched on another host with
-        where to ask."""
-        here = dirs.host()
-        return [a.id if a.host == here else say("{job} (on {host}: ask there)", job=a.id, host=a.host)
-                for a in self.held]
+        """Each job running in it, by its folder, each its own value (core.md § 12), one started on
+        another host with where to ask."""
+        return [j.folder if j.host is None else say("{job} (on {host}: ask there)", job=j.folder, host=j.host)
+                for j in self.held]
 
 
 #: What `project demos` does to a demo's place, its table's tasks (projects.md § 7).
 PLACE, REPLACE, LEAVE = "place", "replace", "leave"
 
 FOLDER = states.Binding("project_folder", {
-    "held": lambda f: bool(f.held),
+    "in_job": lambda f: bool(f.held),
     "demo": lambda f: f.demo is not None,
     "named": lambda f: f.named,
     "edited": lambda f: f.demo is not None and bool(f.demo.edited),
 }, values={"project": lambda f: f.project, "job": lambda f: f.job, "jobs": lambda f: f.jobs},
-   choices={"folder": lambda f: f.folders}, reads=frozenset({"held", "free"}),
+   choices={"folder": lambda f: f.folders}, reads=frozenset({"in_job", "free"}),
    acts=frozenset({"rename", "remove", "archive", "upload", demos.CHECK}), tasks=frozenset({PLACE, REPLACE, LEAVE}),
    past=demos.BINDING, hands=lambda f: f.demo)
 
@@ -249,4 +290,4 @@ def folder_facts(ctx: Context, top: Path, layout: Layout, project: Project, name
     steps = names.steps(project.name)
     folders = upload_folders(project, layout) if project.folder.is_dir() else ()
     demo = demos.facts(ctx, top, layout, steps[1], folders) if len(steps) == 2 and steps[0] == layout.demos else None
-    return ProjectFolderFacts(project.name, tuple(addresses.inside(project.folder)), demo, folders, named)
+    return ProjectFolderFacts(project.name, tuple(jobs().going(ctx, project.folder)), demo, folders, named)

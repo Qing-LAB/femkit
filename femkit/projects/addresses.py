@@ -11,9 +11,9 @@ name, never by position.
 The same grammar names a file of a folder part, by its path from the part's folder —
 `<kind>:<name>@<file>`, `component:bowtie@geometry.py`; the part's own file is named by the part's
 address alone — and what femkit makes, each by a form no part kind can take (`MADE`): a stage,
-`stage:<study>/<kind>/<id>`, its last two steps its kind and ID (workflow.md § 4); a launch
-folder, `launch:<study>/<name>` (jobs.md § 1.2); a job launched from this machine, `job:<id>`
-(jobs.md § 5.4).
+`stage:<study>/<kind>/<id>`, its last two steps its kind and ID (workflow.md § 4); a job, by its
+folder, `job:<study>/<machine>/<name>`, its last two steps the machine and the job's name (jobs.md
+§ 1.2).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from femkit.projects import names
 FORM_END = ":"
 #: A stage's ID: the SHA-256 of what it is made from, in hexadecimal (workflow.md § 4).
 ID = re.compile(r"[0-9a-f]{64}")
-#: A launch folder's name or a job's ID: one step of a file's path, so never `..` nor hidden.
+#: A job's name or a machine's: one step of a file's path, so never `..` nor hidden.
 FILE_STEP = re.compile(names.FILE_STEP)
 
 
@@ -107,27 +107,19 @@ class Stage:
 
 
 @dataclass(frozen=True)
-class Launch:
-    """A launch folder of a study (jobs.md § 1.2): the study's name and the folder's."""
+class Job:
+    """A job of a study, by its folder (jobs.md § 1.2): the study's name, the machine whose run folder
+    holds it, and the job's name."""
 
     study: str
+    machine: str
     name: str
 
     def __str__(self) -> str:
-        return f"launch:{self.study}/{self.name}"
+        return f"job:{self.study}/{self.machine}/{self.name}"
 
 
-@dataclass(frozen=True)
-class Job:
-    """A job launched from this machine (jobs.md § 5.4), by its ID."""
-
-    id: str
-
-    def __str__(self) -> str:
-        return f"job:{self.id}"
-
-
-Made = Stage | Launch | Job
+Made = Stage | Job
 
 
 def _stage(text: str, rest: str) -> Stage:
@@ -143,25 +135,20 @@ def _stage(text: str, rest: str) -> Stage:
     return Stage(study, kind, id_)
 
 
-def _launch(text: str, rest: str) -> Launch:
-    study, _, name = rest.rpartition("/")
-    if not names.valid(study):
-        raise _refuse(text, say("a launch folder is named by its study's name, then its own"))
-    if not FILE_STEP.fullmatch(name):
-        raise _refuse(text, say("{name} is no launch folder's name: letters, digits, `.`, `_` and `-`, not starting "
-                                "with `.` or `-`", name=name))
-    return Launch(study, name)
-
-
 def _job(text: str, rest: str) -> Job:
-    if not FILE_STEP.fullmatch(rest):
-        raise _refuse(text, say("{id} is no job's ID: letters, digits, `.`, `_` and `-`, not starting with `.` or "
-                                "`-`", id=rest))
-    return Job(rest)
+    steps = rest.split("/")
+    study = "/".join(steps[:-2])
+    if len(steps) < 3 or not names.valid(study):
+        raise _refuse(text, say("a job is named by its study's name, then its machine and its own name"))
+    for step in steps[-2:]:
+        if not FILE_STEP.fullmatch(step):
+            raise _refuse(text, say("{name} is no machine's or job's name: letters, digits, `.`, `_` and `-`, not "
+                                    "starting with `.` or `-`", name=step))
+    return Job(study, *steps[-2:])
 
 
 #: What femkit makes, each by the form that names it (projects.md § 5): forms no part kind may take.
-MADE = {"stage": _stage, "launch": _launch, "job": _job}
+MADE = {"stage": _stage, "job": _job}
 
 
 def parse(text: str, kinds: Mapping[str, bool], libraries: Collection[str] = (),

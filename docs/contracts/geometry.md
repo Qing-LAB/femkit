@@ -435,7 +435,8 @@ The geometry stage's check writes what it found into `groups.json`:
   kernel gives a point the origin and 0 (measured 2026-12-09);
 - each group the script made that the contract does not promise (§ 3).
 
-The pass-through reads each promised group's dimension from it (§ 5;
+The pass-through takes each promised group's dimension from the recipe
+document it is handed, never from `groups.json` (§ 5;
 [`workflow.md`](workflow.md) § 2.3). An observe stage takes it from the
 geometry, linked, and hands
 each group's dimension to the person's script
@@ -561,13 +562,9 @@ run's own, holding a link to each of its files, so the cut writes its
 `partitioning.<N>/` beside the linked files, in that run alone, never into
 the conversion's run ([`jobs.md`](jobs.md) § 4.1). The conversion is the
 same whatever the count, and no stage's record holds a count
-([`models.md`](models.md) § 9.4). Not measured: that ElmerGrid writes the
-cut beside linked files, and that ElmerSolver reads it there; plan § 4,
-checklist item 14b measures both. Not built yet (plan § 4, checklist item
-14b): today the converter states `partitions = true`, and the conversion
-cuts the mesh in place for the solve's rank count, which enters the
-conversion's record, so a solve on another count has a conversion of its
-own.
+([`models.md`](models.md) § 9.4). That ElmerGrid writes the cut beside
+the linked files, and that ElmerSolver reads it there, is measured
+([`jobs.md`](jobs.md) § 4.1).
 
 | converter | reads | orders | keeps | writes | how |
 |---|---|---|---|---|---|
@@ -616,7 +613,12 @@ own.
   entity names but this file does not exits: ./mesh/mesh.names`). On two
   ranks, from the mesh cut in place, the square's potential at (0.25, 0.5)
   and (0.75, 0.5) is the one rank's: 0.25 and 0.75, to the 13 digits Elmer
-  prints. The cut in the solve's own run is not measured yet (above).
+  prints. The cut in the solve's own run was measured 2026-12-11, Elmer
+  26.2, on two ranks: it is written into the run's own mesh folder, the
+  conversion's run unchanged, and the field is the one rank's node by node
+  to 4e-15 ([`jobs.md`](jobs.md) § 4.1). The engine test
+  `test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_the_one_process_answer`
+  holds it.
 
   Not measured: what ElmerGrid does with an element two groups share
   ([`models.md`](models.md) § 9.1), and its numbering in 3-D.

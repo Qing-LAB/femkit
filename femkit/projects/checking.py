@@ -43,6 +43,7 @@ from femkit.definitions.formulations import FormulationDefinition, StepKind
 from femkit.definitions.meshers import EngineRoute, plan as plan_of
 from femkit.envs.state import DeclaredPackages
 from femkit.definitions import stages as stage_kinds
+from femkit.definitions.stages import ENGINE
 from femkit.definitions.properties import Property
 from femkit.projects import door, schemas
 from femkit.projects.addresses import Address
@@ -125,15 +126,56 @@ class Defined:
     unresolved: frozenset[str] = frozenset()
     complex: frozenset[str] = frozenset()
     issues: tuple[Issue, ...] = ()
+    functions: Mapping[str, bool] = field(default_factory=dict)   # each function of definitions.py: takes arguments?
+    reads: Mapping[str, tuple[str, ...]] = field(default_factory=dict)   # each computed one: every one it reads
+    axes: Mapping[str, tuple] = field(default_factory=dict)    # each axis function's values, as it returned them
+    axis_failures: Mapping[str, tuple] = field(default_factory=dict)   # each that failed: its line and why
 
 
 @dataclass(frozen=True)
 class Running:
-    """Where a part's script runs: the environment the stage kind that brings the part declares it
-    runs in, and the modules that environment provides (workflow.md § 2.1)."""
+    """Where a part's script runs: the place the run layer's table gives the stage kind that brings
+    the part — an environment's name, or `engine` — and the modules it may import there: what that
+    environment provides, or, for `engine`, what every engine's environment provides, since a study
+    names no engine (jobs.md § 1.3; models.md § 5.2)."""
 
     environment: str
     modules: frozenset[str]
+
+
+@dataclass(frozen=True)
+class ScriptsAnswer:
+    """Where the run layer runs a script of the person's, handed at femkit's start through the
+    registry, which binds the run layer's readers to it — the design layer imports nothing of the run
+    layer, and its check never reads the run layer's table itself (framework.md § 7.1; api.md § 6):
+    for each part kind a stage kind brings, where its script runs and the modules it may import there
+    (`running`); each environment that takes the packages a project lists (`taking`, models.md § 2);
+    and the environment a project's `definitions.py` runs in, where the run layer's table runs prep's
+    definitions program (`definitions`, models.md § 3) — each under the context it is asked in, its
+    definitions' (jobs.md § 1.3)."""
+
+    running: Callable[[Context], Mapping[str, Running]]
+    taking: Callable[[Context], frozenset[str]]
+    definitions: Callable[[Context], str]
+
+
+#: What the run layer answers, as femkit's start handed it.
+_SCRIPTS: list[ScriptsAnswer] = []
+
+
+def provide_scripts(answer: ScriptsAnswer) -> None:
+    """Hand the check frame the run layer's answers of where a script of the person's runs (api.md
+    § 6): the registry's binding, made at femkit's start."""
+    _SCRIPTS[:] = [answer]
+
+
+def scripts() -> ScriptsAnswer:
+    """The run layer's answers of where a script of the person's runs, as femkit's start handed them;
+    asked before it, a defect."""
+    if not _SCRIPTS:
+        raise RuntimeError("the run layer's answers are asked before femkit's start handed them (registry.operations, "
+                           "api.md § 6)")
+    return _SCRIPTS[0]
 
 
 @dataclass(frozen=True)
@@ -152,42 +194,58 @@ class Checking:
     step_kinds: Mapping[str, StepKind]   # what each kind of calculation supplies (models.md § 4.2)
     engines: Mapping[str, str]            # each engine `study prep --engine` may name, with the environment it
                                           # resolves to (models.md § 5.1; framework.md § 5)
-    fillers: Mapping[str, Mapping[str, Any]]   # each filler type's declarations, by the type's name — a mesh
-                                          # block's meshers, a convert block's converters (workflow.md § 2.1)
+    tools: Mapping[str, Mapping[str, Any]]   # the declarations of each type of shipped definition an engine's
+                                          # route names a kind's tool among, by the type's name — a mesh block's
+                                          # meshers, a convert block's converters (workflow.md § 2.1)
     plans: Mapping[str, EngineRoute]             # each engine's plan, by the engine (definitions.md § 4)
-    running: Mapping[str, Running]       # for each part kind a stage kind brings, the environment that kind runs
-                                         # in and the modules it provides: what its script may import beside
-                                         # its project's packages for that environment — `observe.py`'s, the
-                                         # observe kind's `postprocess` (workflow.md § 2.1; models.md § 5.2)
+    running: Mapping[str, Running]       # for each part kind a stage kind brings, where the run layer's table runs
+                                         # that kind and the modules it may import there, beside its project's
+                                         # packages — `observe.py`'s — as the run layer answers it (`scripts`;
+                                         # jobs.md § 1.3; models.md § 5.2)
     stages: Mapping[str, stage_kinds.StageKind]   # the stage kinds (workflow.md § 2.1)
     held: Mapping[str, frozenset[str]]   # for each environment, by its name, every package femkit's recipe
-                                         # declares or pins for it, by name: what a project's table of
-                                         # packages named after it never adds (envs.md § 3.6)
+                                         # declares or pins for it, by name: what a project's package list
+                                         # never adds there (models.md § 2; envs.md § 3.6)
+    taking: frozenset[str]               # each environment that takes the packages a project lists, as the run
+                                         # layer answers where it runs a script of the person's (`scripts`;
+                                         # models.md § 2)
     definitions: Mapping[str, Quantity]  # each real definition whose value is at hand, by name, in SI exactly
     dimensions: Mapping[str, Dimension]  # each definition whose unit reads, its unit's dimension
     unresolved: frozenset[str]           # each whose value is not: its own finding, or the run, says why
     complex: frozenset[str]              # each complex one: no field of a real number names it
     issues: tuple[Issue, ...]            # what resolving them found
     known: bool = True                   # whether the definitions are known: the project file loads
+    functions: Mapping[str, bool] = field(default_factory=dict)   # each function of definitions.py, by its name:
+                                         # whether it takes arguments (models.md § 3)
+    reads: Mapping[str, tuple[str, ...]] = field(default_factory=dict)   # each computed definition: every
+                                         # definition it reads, through every function it calls
+    axes: Mapping[str, tuple] = field(default_factory=dict)   # each function an axis names that ran here, by its
+                                         # name: its values as it returned them, in SI (models.md §§ 3, 5.1)
+    axis_failures: Mapping[str, tuple] = field(default_factory=dict)   # each that failed: its line and why
 
     @classmethod
     def of(cls, opened: Opened, ctx: Context, defined: Defined) -> "Checking":
         """The frame for ``opened``, its definitions as the models domain resolved them
-        (``defined``, models.md § 3)."""
+        (``defined``, models.md § 3); where a script of the person's runs, as the run layer answers it
+        (`scripts`)."""
         project = opened.parts.get(opened.layout.project_kind)
+        answer = scripts()
         return cls(opened=opened, shipped=ctx.definitions, units=catalogue.units(ctx),
                    formulations=catalogue.formulations(ctx),
                    properties=catalogue.properties(ctx), dispersion=catalogue.dispersion(ctx),
                    step_kinds=catalogue.step_kinds(ctx),
                    engines=catalogue.engines(ctx), plans=_plans(ctx),
-                   fillers={name: catalogue.declared(ctx, f.declarations)
-                            for name, f in catalogue.stages(ctx).fillers.items()},
-                   running=_running(ctx), stages=catalogue.stages(ctx).kinds,
+                   tools={name: catalogue.declared(ctx, name) for name in sorted(
+                       {k.tool for k in catalogue.stages(ctx).kinds.values() if k.tool not in (None, ENGINE)})},
+                   running=answer.running(ctx), stages=catalogue.stages(ctx).kinds,
                    held={name: e.held for name, e in catalogue.environments(ctx).items()},
+                   taking=answer.taking(ctx),
                    definitions=dict(defined.values),
                    dimensions=dict(defined.dimensions),
                    unresolved=frozenset(defined.unresolved), complex=frozenset(defined.complex),
-                   issues=tuple(defined.issues), known=project is not None and project.data is not None)
+                   issues=tuple(defined.issues), known=project is not None and project.data is not None,
+                   functions=dict(defined.functions), reads=dict(defined.reads), axes=dict(defined.axes),
+                   axis_failures=dict(defined.axis_failures))
 
     def measure(self, part: ProjectPart, keys: tuple[str, ...], value: Any, dimension: Dimension | None = None,
                 what: str = "", *, definitions: bool = True, unit: str | None = None
@@ -260,16 +318,6 @@ def _plans(ctx: Context) -> dict[str, EngineRoute]:
     environments = catalogue.environments(ctx)
     planned = {engine: plan_of(environments[env]) for engine, env in catalogue.engines(ctx).items()}
     return {engine: p for engine, p in planned.items() if p is not None}
-
-
-def _running(ctx: Context) -> dict[str, Running]:
-    """For each part kind a stage kind brings, the environment that kind declares it runs in, with
-    the modules it provides (workflow.md § 2.1): the one home of where a part's script runs, read
-    from the stage kinds, never from an environment's own name or flags."""
-    environments = catalogue.environments(ctx)
-    return {kind.brings: Running(kind.environment, frozenset(environments[kind.environment].provides.modules))
-            for kind in catalogue.stages(ctx).kinds.values()
-            if kind.brings is not None and kind.environment in environments}
 
 
 def _leaves(found: Any) -> list[Quantity]:

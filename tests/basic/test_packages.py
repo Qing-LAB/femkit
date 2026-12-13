@@ -1,12 +1,13 @@
-"""The packages a project's scripts need travel with it (models.md § 2; envs.md
-§§ 3.6, 4): its project file's table named after each environment that takes a project's packages —
-`[gmsh] packages` for its geometry scripts, `[postprocess] packages` for its observables scripts —
-each a conda package and, where a script imports it by another name, that name; read from each
-project file alone, through its schema, never by opening the project; each such environment
-installed on each machine with femkit's own set and every package the projects under the projects
-root list under its name — which enter its create and its lock, never its install
-fingerprint, and no other environment's — a package added later delivered into it as it stands by
-`env install`, never by a rebuild; `model_prep` and `postprocess` installed by default."""
+"""The packages a project's scripts need travel with it (models.md § 2; envs.md §§ 3.6, 4): its
+project file's one `packages` list — a conda package by its name, or a table naming the module a
+script imports it by, and a pip package, a table naming its module — read from each project file
+alone, through its schema, never by opening the project; delivered to each environment the run
+layer's table runs a script of the person's in, `model_prep` aside; each such environment installed
+on each machine with femkit's own set and every package the projects under the projects root list
+— the conda ones in its create and its lock, the pip ones by its own pip after the solve, none in its
+install fingerprint — a package added later delivered into it as it stands by `env install`, never
+by a rebuild; an entry its recipe holds never delivered there; `model_prep` and `postprocess`
+installed by default."""
 
 from __future__ import annotations
 
@@ -20,48 +21,28 @@ from femkit.envs import install
 from femkit.envs.state import facts, observe
 from femkit.models import project
 
-DECLARED = '\n[postprocess]\npackages = ["meshio", { conda = "scikit-image>=0.24", module = "skimage" }]\n'
-#: Packages for the geometry scripts, as the person writes them beside those of the observables.
-GEOMETRY = '\n[gmsh]\npackages = [{ conda = "shapely", module = "shapely.geometry" }]\n'
-
-
-def declare(folder: Path, text: str = DECLARED) -> None:
-    """Packages declared in the project file of the project at ``folder``, as the person writes them."""
-    with open(folder / "project.toml", "a", encoding="utf-8") as f:
-        f.write(text)
-
-
-def test_schema_check_holds_the_project_files_tables_to_the_environments_your_scripts_run_in(definitions):
-    """Fails if `schema check` passes a stage kind that runs the person's scripts in an environment
-    the project file has no table of packages for — what those scripts need could not be listed —
-    or a table named after an environment no such kind runs in, so no script imports what it lists;
-    or if, as shipped, it finds either. The project file's tables are the one place that says which
-    environments take a project's packages (definitions.md § 2.3; models.md § 2)."""
-    assert kit.run("schema.check").issues == []
-    stages = definitions / "stages.toml"
-    kit.rewrite(stages, 'environment = "postprocess"', 'environment = "model_prep"')
-    said = sorted(kit.apart(i.sentence, "said") for i in kit.run("schema.check").issues)
-    assert said == [["[postprocess]", "postprocess"], ["observe", "model_prep"]]     # the table; the kind, its environment
+#: A project's packages, as the person lists them: a conda package `postprocess` holds already, one a
+#: script imports by another name, and a pip package.
+DECLARED = ('["meshio", { conda = "scikit-image>=0.24", module = "skimage" }, '
+            '{ pip = "example-tool", module = "example_tool" }]')
 
 
 def test_a_project_declares_its_scripts_packages_each_with_the_name_it_is_imported_by(laplace):
-    """Fails if a project file's `[postprocess] packages` or `[gmsh] packages` does not load — a
-    conda package by its name, or a table naming the module a script imports it by — or if the
-    names the scripts that run in each environment may import are not each of its own packages' own
-    name or the module it states; or if an entry that is no conda package is not a finding at its
-    key (models.md § 2: "The packages its scripts need travel with it"; "Where the name it is
-    imported by differs, or the package is pip's, the entry is a table that states it")."""
-    declare(laplace)
-    declare(laplace, GEOMETRY)
+    """Fails if a project file's one `packages` list does not load — a conda package by its name, or
+    a table naming the conda or pip package and the module a script imports it by — or if the names
+    its scripts may import are not each of its own packages' own name or the module it states; or
+    if an entry that is no package is not a finding at its key (models.md § 2: "The packages its
+    scripts need travel with it"; "Where the name it is imported by differs, or the package is pip's,
+    the entry is a table that states it")."""
+    kit.packages_listed(laplace, DECLARED)
     opened = kit.opened(laplace)
     data = opened.parts[opened.layout.project_kind].data
-    assert project.modules(data, "postprocess") == ["meshio", "skimage"]
-    assert project.modules(data, "gmsh") == ["shapely.geometry"]
+    assert project.modules(data) == ["meshio", "skimage", "example_tool"]
     said = [(i.code, i.label) for i in kit.run("project.check", project=laplace.name).issues if i.file == "project.toml"]
     assert said == [("package-held", "meshio")]                         # femkit's recipe holds it already
     kit.rewrite(laplace / "project.toml", 'packages = ["meshio",', 'packages = ["mesh io",')
     found = [(i.code, i.key) for i in kit.run("project.check", project=laplace.name).issues if i.file == "project.toml"]
-    assert ("unloadable", "postprocess.packages[0]") in found
+    assert ("unloadable", "packages[0]") in found
 
 
 def _steps(name: str = "postprocess") -> dict[str, tuple[str, ...] | None]:
@@ -71,38 +52,42 @@ def _steps(name: str = "postprocess") -> dict[str, tuple[str, ...] | None]:
 
 def test_a_package_a_project_adds_is_delivered_into_its_environment_as_it_stands(laplace, manager):
     """Fails if a package a project under the projects root lists moves the install fingerprint of
-    the environment it is listed for — the installed environment then `outdated`, and another
-    project's package would make its stages anew — or any other environment's; or if `env install`
-    of that environment does not deliver each package the projects list under its name that it
-    lacks, once each, into its prefix as it stands — the manager's install from the declared
-    channels, the manifest written again, then the validate, the saved lock left the create's —
-    or removes or creates it to do so; or if a package listed for one environment reaches another
-    (envs.md §§ 6.1, 2.2, 4.1, 4.2, 4.3; envs.md § 3.6: "delivered into the environment as it stands")."""
+    any environment — an installed one then `outdated`, and another project's package would make its
+    stages anew; or if `env install` of each environment the run layer's table runs a script of the
+    person's in — `gmsh`, `postprocess` — does not deliver each conda package of the one list it
+    lacks and its recipe does not hold, once each, into its prefix as it stands — the manager's
+    install from the declared channels, never the pip entry — then the pip entry by a step running
+    `programs.toml`'s `pip`, the manifest written again, then the validate, the saved lock left the
+    create's; or removes or creates it to do so; or if `model_prep` takes any (models.md § 2: "to
+    each environment the run layer's table runs a script of the person's in, `model_prep` aside";
+    envs.md §§ 6.1, 2.2, 4.1, 4.2, 4.3; envs.md § 3.6: "A pip entry is installed by the environment's
+    own pip … after the manager's solve")."""
     registry.operations()
-    alone = {name: facts(kit.ctx(), name).install_fingerprint for name in ("postprocess", "model_prep", "gmsh")}
-    kit.installed("postprocess", outcomes=[])
-    kit.installed("gmsh", outcomes=[])                                     # unchecked: its check not run
-    states = {name: observe(kit.ctx(), name)[1].value for name in ("postprocess", "gmsh")}
-    assert _steps() == {} and "deliver" not in _steps("gmsh")             # nothing lacking
-    declare(laplace)
-    declare(laplace, GEOMETRY)
+    names = ("postprocess", "model_prep", "gmsh")
+    alone = {name: facts(kit.ctx(), name).install_fingerprint for name in names}
+    for name in names:
+        kit.installed(name, outcomes=[])                                      # gmsh unchecked: its check not run
+    states = {name: observe(kit.ctx(), name)[1].value for name in names}
+    assert not [name for name in names if "deliver" in _steps(name)]           # nothing lacking
+    kit.packages_listed(laplace, DECLARED)
     other = kit.copy_template(laplace.parent, "layered_capacitor", "slab")
-    declare(other, '\n[postprocess]\npackages = ["pint", "meshio"]\n')
-    assert {name: facts(kit.ctx(), name).install_fingerprint for name in alone} == alone
-    assert {name: observe(kit.ctx(), name)[1].value for name in states} == states == {
-        "postprocess": "ready", "gmsh": "unchecked"}
-    steps = _steps()
-    assert list(steps) == ["deliver", "manifest", "validate"]
-    deliver = steps["deliver"]
-    assert deliver[1:2] == ("install",) and "--override-channels" in deliver
-    assert "https://conda.anaconda.org/conda-forge" in deliver             # the declared channel, by its address
-    wanted = ("pint", "scikit-image>=0.24", "meshio", "shapely")
-    assert [w for w in deliver if w in wanted] == ["pint", "scikit-image>=0.24"]
-    assert install.target(kit.ctx(), "postprocess").projects == ["pint", "scikit-image>=0.24"]   # meshio: femkit's
-    geometry = _steps("gmsh")
-    assert list(geometry) == ["deliver", "manifest", "validate"]
-    assert [w for w in geometry["deliver"] if w in wanted] == ["shapely"]
-    assert install.target(kit.ctx(), "gmsh").projects == ["shapely"]
+    kit.packages_listed(other, '["pint", "meshio"]')
+    assert {name: facts(kit.ctx(), name).install_fingerprint for name in names} == alone
+    assert {name: observe(kit.ctx(), name)[1].value for name in names} == states == {
+        "postprocess": "ready", "model_prep": "ready", "gmsh": "unchecked"}
+    wanted = ("pint", "scikit-image>=0.24", "meshio", "example-tool")
+    for name, delivered in (("postprocess", ["pint", "scikit-image>=0.24"]),     # meshio: femkit's recipe holds it
+                            ("gmsh", ["meshio", "pint", "scikit-image>=0.24"])):
+        steps = _steps(name)
+        assert list(steps) == ["deliver", "deliver-pip", "manifest", "validate"], name
+        deliver = steps["deliver"]
+        assert deliver[1:2] == ("install",) and "--override-channels" in deliver
+        assert "https://conda.anaconda.org/conda-forge" in deliver             # the declared channel, by its address
+        assert [w for w in deliver if w in wanted] == delivered
+        assert install.target(kit.ctx(), name).projects == delivered
+        pip = steps["deliver-pip"]
+        assert pip[-7:] == ("python", "-m", "pip", "install", "--isolated", "--no-cache-dir", "example-tool")
+    assert _steps("model_prep") == {}
 
 
 def test_what_an_environment_lacks_is_read_off_its_prefix_and_a_delivery_hands_over_every_package(laplace, manager):
@@ -113,8 +98,8 @@ def test_what_an_environment_lacks_is_read_off_its_prefix_and_a_delivery_hands_o
     `env list` names any but the absent ones (envs.md §§ 3.6, 4.1)."""
     registry.operations()
     records = kit.installed("postprocess", outcomes=[]).prefix / "conda-meta"
-    declare(laplace)
-    declare(kit.copy_template(laplace.parent, "layered_capacitor", "slab"), '\n[postprocess]\npackages = ["pint"]\n')
+    kit.packages_listed(laplace, '[{ conda = "scikit-image>=0.24", module = "skimage" }]')
+    kit.packages_listed(kit.copy_template(laplace.parent, "layered_capacitor", "slab"), '["pint"]')
     (records / "pint-0.24.4-pyhd8ed1ab_0.json").write_text("{}")               # pint is there; scikit-image is not
     deliver = _steps()["deliver"]
     assert [w for w in deliver if w in ("pint", "scikit-image>=0.24")] == ["pint", "scikit-image>=0.24"]
@@ -124,41 +109,47 @@ def test_what_an_environment_lacks_is_read_off_its_prefix_and_a_delivery_hands_o
     assert _steps() == {}                                                       # nothing lacking: nothing to do
 
 
-def test_a_build_of_postprocess_takes_every_package_the_projects_declare(laplace, manager):
-    """Fails if `postprocess` built from its constraints does not take each package the projects
-    list under its name in its one create, or, built from its saved lock, does not deliver them
-    after it; or if another environment takes them — `gmsh`, which takes its own table's, among
-    them (envs.md §§ 3.6, 4.1)."""
+def test_a_build_of_postprocess_takes_every_package_the_projects_declare(laplace, manager, definitions):
+    """Fails if `postprocess` built from its constraints does not take each conda package the projects
+    list in its one create, or, built from its saved lock, does not deliver them after it; or if an
+    environment the run layer's table runs no script of the person's in takes them — `model_prep`
+    among them; or if, once the table moves `observe.py` to `engine`, each engine's environment does
+    not take the list in its create — `elmer`'s — or `postprocess` still does (models.md § 2: "Where
+    the table names `engine` for a script, each engine's environment takes it"; envs.md §§ 3.6, 4.1)."""
     registry.operations()
-    declare(laplace)
+    kit.packages_listed(laplace, '[{ conda = "scikit-image>=0.24", module = "skimage" }]')
     steps = _steps()
     assert "deliver" not in steps and steps["create"].count("scikit-image>=0.24") == 1
-    for name in ("model_prep", "gmsh"):
+    for name in ("model_prep", "elmer"):
         assert not [w for s in _steps(name).values() if s for w in s if w == "scikit-image>=0.24"], name
     lock = install.target(kit.ctx(), "postprocess").lock
     lock.parent.mkdir(parents=True)
     lock.write_text("@EXPLICIT\n")
     steps = _steps()
     assert list(steps)[:3] == ["create", "deliver", "lock"] and "scikit-image>=0.24" in steps["deliver"]
+    kit.toml_changed(definitions / "jobs" / "tools.toml", lambda d: d["kinds"]["observe"].update(runs="engine"))
+    assert _steps("elmer")["create"].count("scikit-image>=0.24") == 1
+    assert not [w for s in _steps().values() if s for w in s if w == "scikit-image>=0.24"]
+    assert not [w for s in _steps("model_prep").values() if s for w in s if w == "scikit-image>=0.24"]
 
 
 def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace, manager):
-    """Fails if a project file whose `[postprocess]` does not load, or which is no TOML, adds a
-    package, makes `postprocess` anything but what it was, or goes unsaid in `env install`'s plan —
-    a note naming the file; or if a project file whose other keys do not load, or a project another
-    of whose parts does not load, loses the packages its `[postprocess]` declares: each is read
-    alone, through the project file's schema, never by opening the project (envs.md § 3.6: "A
-    project whose other parts do not load still declares its packages"; "A list that does not read
-    adds none, and the install's report says so"; § 2.1)."""
+    """Fails if a project file whose `packages` does not load, or which is no TOML, adds a package,
+    makes `postprocess` anything but what it was, or goes unsaid in `env install`'s plan — a note
+    naming the file; or if a project file whose other keys do not load, or a project another of
+    whose parts does not load, loses the packages its `packages` declares: each is read alone,
+    through the project file's schema, never by opening the project (envs.md § 3.6: "A project whose
+    other parts do not load still declares its packages"; "A list that does not read adds none, and
+    the install's report says so"; § 2.1)."""
     registry.operations()
     kit.installed("postprocess", outcomes=[])
-    declare(laplace, '\n[postprocess]\npackages = ["mesh io"]\n')
+    kit.packages_listed(laplace, '["mesh io"]')
     other = kit.copy_template(laplace.parent, "layered_capacitor", "slab")
     (other / "project.toml").write_text("description = \"unclosed\n")
     third = kit.copy_template(laplace.parent, "layered_capacitor", "third")
-    declare(third, '\nnot_a_key_of_the_project_file = 1\n[postprocess]\npackages = ["pint"]\n')
+    kit.packages_listed(third, '["pint"]\nnot_a_key_of_the_project_file = 1')
     fourth = kit.copy_template(laplace.parent, "layered_capacitor", "fourth")
-    declare(fourth, '\n[postprocess]\npackages = ["sympy"]\n')
+    kit.packages_listed(fourth, '["sympy"]')
     (fourth / "studies" / "potential_distribution.toml").write_text("schema = [\n")   # a part that does not load
     assert observe(kit.ctx(), "postprocess")[1].value == "ready"
     plan = kit.planned("env.install", names=["postprocess"])[1]

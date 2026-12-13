@@ -16,7 +16,7 @@ import pytest
 from tests import kit
 from tests.kit import apply, ctx, made, planned, rewrite
 from femkit.core import dirs
-from femkit.definitions.catalogue import CUDA_SUFFIX, load_environments
+from femkit.definitions.catalogue import load_environments, load_tools
 from femkit.engines.toolchain import LANGUAGES
 from femkit.envs import checks, install, layout, toolchain
 
@@ -35,7 +35,8 @@ def test_each_engine_environments_create_solves_its_own_toolchain_and_its_librar
     built = [name for name, env in load_environments(root).items() if env.builds]
     assert built
     for name in built:
-        declared = tomllib.loads((root / "environments" / f"{name.removesuffix(CUDA_SUFFIX)}.toml").read_text())
+        made_from = load_tools(root).gpus().get(name, name)       # a GPU environment's file is its engine's
+        declared = tomllib.loads((root / "environments" / f"{made_from}.toml").read_text())
         chain = declared["toolchain"]
         (create,) = [list(s.argv) for s in planned("env.install", names=[name])[1].steps if s.id == f"{name}/create"]
         assert set(chain["packages"]) <= set(create), name

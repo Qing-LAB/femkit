@@ -1,7 +1,7 @@
 """`web build`: the web page's bundle, built with the Node.js of the `web` environment (web.md § 3).
 
-npm, as `programs.toml` declares it — its environment, and the variables it is set beyond the
-clean start — runs inside that environment through the one door into it (envs.md § 5), where
+npm, as `programs.toml` declares it — the variables it is set beyond the clean start — runs inside
+the environment the run layer's table gives it (jobs.md § 1.3) through the one door into it (envs.md § 5), where
 its state allows its use (§ 2.2), in a work folder under femkit's cache, with its cache and
 configuration there too: nothing reaches the person's home or the checkout but the bundle it
 ships.
@@ -102,9 +102,9 @@ class WebBuild:
     Node.js; writes build.json and the third-party licenses beside it."""
 
     def plan(self, req: BuildRequest, ctx: Context) -> Plan:
-        npm = inside.program(ctx, NPM)
-        usable(ctx, npm.environment, "web build")
-        builds, work = inside.entered(ctx, npm.environment), work_root() / "work"
+        npm, environment = inside.program(ctx, NPM), catalogue.program_environment(ctx, NPM)
+        usable(ctx, environment, "web build")
+        builds, work = inside.entered(ctx, environment), work_root() / "work"
         steps = [Step(id="copy", describe=f"copy the sources of frontend/ to {text.path(work)}")]
         if req.relock:
             steps.append(Step(id="relock", describe="solve package-lock.json again from package.json",
@@ -115,18 +115,18 @@ class WebBuild:
                        argv=tuple(builds.program(npm, "run", "build"))),
                   Step(id="ship", describe=f"write the page, build.json and its licenses into "
                                            f"{text.path(static_dir())}")]
-        return Plan(shared=(layout.subject(npm.environment), DOCS_SUBJECT),   # the environment it builds with,
+        return Plan(shared=(layout.subject(environment), DOCS_SUBJECT),   # the environment it builds with,
                     steps=tuple(steps))                         # and the files `schema docs` generates for it, in use
 
     def observe(self, req: BuildRequest, ctx: Context) -> dict:
         """The declared sources of frontend/ as they are now — what the bundle is built from —
         and the state of the environment it is built with."""
-        environment = inside.program(ctx, NPM).environment
+        environment = catalogue.program_environment(ctx, NPM)
         return {"sources": sources_hash(source_dir())["sha256"], environment: observe(ctx, environment)[1].value}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> BuildOutcome:
         npm, work = inside.program(ctx, NPM), work_root() / "work"
-        builds = inside.entered(ctx, npm.environment)
+        builds = inside.entered(ctx, catalogue.program_environment(ctx, NPM))
         written: list[str] = []
         built_from: dict = {}
 
@@ -164,7 +164,7 @@ def _ship(work: Path, builds: inside.Inside, ctx: Context, written: list[str], b
     """The bundle replaces femkit/web/static/ whole; build.json is written last: Node.js's version
     as the web environment's own version command states it, and npm's."""
     npm = inside.program(ctx, NPM)
-    command = catalogue.environments(ctx)[npm.environment].version_command
+    command = catalogue.environments(ctx)[catalogue.program_environment(ctx, NPM)].version_command
     versions = {"node": _version(builds.run(builds.argv(command), declared=inside.program(ctx, VERSION))),
                 "npm": _version(builds.run(builds.program(npm, "--version"), declared=npm, work=work_root()))}
     static, fresh = static_dir(), static_dir().with_name("static.new")

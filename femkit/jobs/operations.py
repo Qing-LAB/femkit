@@ -1,5 +1,8 @@
-"""Job operations (jobs.md § 8): the machine record's — `job probe`, `job machines` — and a
-folder's and a job's — `job prepare`, `job launch`, `job status`, `job list`, `job cancel`."""
+"""Job operations (jobs.md § 8): the machine record's — `job probe`, `job machines` — and a job's —
+`job launch`, `job status`, `job list`, `job cancel`. A job is what is launched (§ 5.3); `study prep`
+is the one command that prepares (§ 3). Every next step these give is one their subject's table
+allows (api.md § 2.3): a job's, from `job.toml`; a stage's, from `stage.toml`; a run's, from
+`run.toml`; and a job's line it ends with, the one prep wrote into its request (§ 1.2)."""
 
 from __future__ import annotations
 
@@ -8,21 +11,19 @@ from pathlib import Path
 from pydantic import Field
 
 from femkit.config import settings
-from femkit.core import dirs, persist, text, view
-from femkit.core.errors import Unstated, UsageError
+from femkit.core import commandline, dirs, persist, text, view
+from femkit.core.errors import Refusal, Unstated, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, pointer
-from femkit.definitions import catalogue, programs
 from femkit.core.sentence import Sentence, say
-from femkit.jobs import addresses, folders, launch, layout, prepare, probe, record, runs
+from femkit.jobs import addresses, folders, launch, layout, probe, record, runs, stages, writing
 from femkit.jobs.addresses import How
 from femkit.jobs.record import LOCAL, MachineRecord, shown
-from femkit.jobs.request import JobRequest
-from femkit.jobs.requests import (CancelRequest, LaunchRequest, JobListRequest, MachinesRequest, PrepareRequest,
-                                  ProbeRequest, JobStatusRequest)
-from femkit.jobs.requests import (JOB_CANCEL, JOB_LAUNCH, JOB_LIST, JOB_MACHINES, JOB_PREPARE, JOB_PROBE,
-                                  JOB_STATUS)
+from femkit.jobs.requests import (CancelRequest, LaunchRequest, JobListRequest, MachinesRequest, ProbeRequest,
+                                  JobStatusRequest)
+from femkit.jobs.requests import JOB_CANCEL, JOB_LAUNCH, JOB_LIST, JOB_MACHINES, JOB_PROBE, JOB_STATUS
+from femkit.projects import door, location
 
 
 class PartitionRow(Model):
@@ -319,115 +320,94 @@ def _subjects(paths) -> tuple[str, ...]:
 
 
 def _basis(ctx: Context, paths) -> dict:
-    """What a plan over these folders rests on: each one's request, preparation and runs."""
+    """What a plan over these folders rests on: each one's request, preparation, newest start record
+    and runs."""
     out, files = {}, layout.read_once(ctx)
     for p in map(Path, paths):
+        newest = stages.newest_start(ctx, p)
         out[str(p)] = {"request": persist.sha256(p / files.name("request")),
                        "prepared": persist.sha256(p / files.name("prepared")),
-                       "launched": persist.sha256(p / files.name("launch_record")),
+                       "start": persist.sha256(newest) if newest is not None else None,
                        "runs": [r.name for r in runs.runs(ctx, p)]}
     return out
 
 
-# ------------------------------------------------------------------ job prepare
-
-class PreparedRow(Model):
-    folder: str = Field(description="a folder prepared")
-    environment: str = Field(description="the environment its run enters; none for a job's folder")
-    script: str = Field(description="its run script; none for a job's folder")
-
-
-class PrepareOutcome(Outcome):
-    target: str = Field(default="", description="the machine record it was prepared for")
-    folder: str = Field(default="", description="the folder, as named")
-    rows: list[PreparedRow] = Field(default_factory=list, description="each folder prepared: a job's stages first")
-    next: list[view.Action] = Field(default_factory=list, description="the launch its state allows, for another "
-                                    "machine a line for that machine", json_schema_extra={"doc": "jobs.md § 5.5"})
-
-    @property
-    def report(self) -> view.Report:
-        head = f"prepared for {self.target}" if self.status == "done" else f"preparing for {self.target} failed"
-        return view.Report(blocks=[
-            view.Text(text=f"{head}: {self.folder}"),
-            view.Table.of(PreparedRow, [r.model_dump() for r in self.rows], "folder", "environment", "script"),
-            *([view.Next(label="to start it", actions=self.next)] if self.next else [])])
+def made_for(ctx: Context, folder: Path) -> view.OtherMachine | None:
+    """The machine a stage's or a job's folder was prepared for, as a step for it is made (jobs.md § 1;
+    workflow.md § 7): none where its copy of the record names this machine, or does not read, or
+    where the folder is no stage's or job's; otherwise that machine, by its run folder's name as the
+    door reads it from the folder (`door.stage_at`, `door.job_at`), with the project's folder a line
+    there is typed in, where the folder lies in a project here (`view.at`)."""
+    try:
+        if record.of_this_machine(record.read(folder / layout.read_once(ctx).name("machine"))):
+            return None
+    except DefinitionError:
+        return None
+    at = door.stage_at(ctx, folder) or door.job_at(ctx, folder)     # its machine, by the door's pattern
+    if at is None:
+        return None
+    try:
+        project = location.locate(ctx, None, folder).folder
+    except Refusal:                                    # no projects root here, or the folder lies in none
+        project = None
+    return view.OtherMachine(at[0], project)
 
 
-@operation(JOB_PREPARE, result=PrepareOutcome, subject="plan")
-class JobPrepare:
-    """Write a folder's run script for its machine. For a job's folder, its stages' run scripts too. Shows how
-    job.toml's resources fit the machine."""
-
-    def plan(self, req: PrepareRequest, ctx: Context) -> Plan:
-        p = prepare.prepare(ctx, req.dir, req.target)
-        steps = tuple(Step(id=f"prepare:{i}", describe=f"write {', '.join(_written(ctx, w))} in {text.path(w.folder)}")
-                      for i, w in enumerate(p.folders))
-        return Plan(subjects=_subjects(w.folder for w in p.folders), steps=steps,
-                    holds={"target": p.target, "folders": [w.held() for w in p.folders], "launches": p.launches,
-                           "here": p.here},
-                    issues=p.issues)
-
-    def observe(self, req: PrepareRequest, ctx: Context) -> dict:
-        """The folders it prepares, every machine record and every file of femkit's code it may copy,
-        as they are now."""
-        return {"folders": _basis(ctx, folders.tree(ctx, Path(req.dir).resolve())),
-                "records": {str(file): persist.sha256(file) for _, file, *_ in record.listing()},
-                "programs": {path: persist.sha256(catalogue.program_source(path))
-                             for path in sorted(programs.paths(catalogue.programs(ctx)))}}
-
-    def apply(self, plan: Plan, ctx: Context, observer) -> PrepareOutcome:
-        held, files = plan.holds["folders"], layout.read_once(ctx)
-
-        def do(step: Step, where: Path):
-            prepare.commit(ctx, prepare.Writing.of(held[int(step.id.split(":")[1])]))
-            return "done", None
-
-        status, where = run_steps(plan, ctx, observer, do)
-        return PrepareOutcome(plan=plan, status=status, log=str(where), target=plan.holds["target"],
-                              folder=plan.request["dir"],
-                              next=_launch(ctx, Path(plan.request["dir"]), plan.holds["target"], plan.holds["here"])
-                              if status == "done" and plan.holds["launches"] else [],
-                              rows=[PreparedRow(folder=w["named"], environment=w["prepared"].get("environment") or "",
-                                                script=text.path(Path(w["path"]) / files.name("script"))
-                                                if w["script"] is not None else "") for w in held])
+def ended_with(ctx: Context, folder: Path, f: stages.JobFacts) -> list[view.Action]:
+    """The line a job ends with, as prep wrote it into its request (jobs.md § 1.2): each step, both
+    ways where it is a job's launch, each folder it names — by its path from the job's folder there —
+    named by the one rule of a step's paths (§ 1): by its full path, then as the machine it was
+    prepared for takes it (`made_for`) — on this machine, as it is."""
+    if f.request is None:
+        return []
+    machine = made_for(ctx, folder)
+    return [view.at(a, machine) for step in f.request.next
+            for a in writing.ways(ctx, writing.placed_step(step, folder, machine), machine is None)]
 
 
-def _launch(ctx: Context, folder: Path, target: str, here: bool) -> list[view.Action]:
-    """The launch a prepared folder's state allows, as its table gives it, by its full path (jobs.md
-    §§ 1, 5.5) — for another machine's target, a line for that machine, never run here (`view.at`);
-    none where its state allows none."""
-    f, state = folders.observe(ctx, folder.resolve())
-    step = folders.launch_step(ctx, state, f)
-    return [view.at(step, None if here else view.OtherMachine(target))] if step is not None else []
-
-
-def _written(ctx: Context, w: prepare.Writing) -> list[str]:
-    files = layout.read_once(ctx)
-    return [*([files.name("machine")] if w.copy else []), *w.sources,
-            *([files.name("script")] if w.script is not None else []), files.name("prepared")]
+def job_steps(ctx: Context, folder: Path, f: stages.JobFacts, state) -> list[view.Action]:
+    """What a job's state allows, each its next step (jobs.md § 5.5), as the machine it was prepared
+    for takes it (`made_for`): its table's — and, for a job every stage of which finished, the line
+    it ends with, its subject's own (`ended_with`)."""
+    m = stages.job_machine(ctx)
+    machine = made_for(ctx, folder)
+    steps = [view.at(a, machine) for a in m.next(state, f)]
+    if state is m.states.finished:
+        steps += ended_with(ctx, folder, f)
+    return steps
 
 
 # ------------------------------------------------------------------ job launch
 
-class RunRow(Model):
-    run: str = Field(description="the run, by its path")
+class StageRow(Model):
+    folder: str = Field(description="one of the job's stages, by its folder's path")
     shows: str = Field(default="", description="its state's word, as its card shows it",
                        json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.2"})
-    words: str = Field(default="", description="what its records say of it")
+    state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.5"})
+    run: str = Field(default="", description="its newest run")
+    words: str = Field(default="", description="what its newest run's records say")
+
+
+def stage_rows(ctx: Context, f: stages.JobFacts) -> list[StageRow]:
+    """Each stage of a job, in its order, with its state, its newest run and what that run's records
+    say (jobs.md § 5.5)."""
+    m = stages.machine(ctx)
+    return [StageRow(folder=str(s.facts.folder), shows=m.word(s.state) or "", state=s.state.value,
+                     run=s.facts.newest.run.name if s.facts.newest else "",
+                     words=s.facts.newest.words if s.facts.newest else "") for s in f.stages]
 
 
 class LaunchOutcome(Outcome):
-    folder: str = Field(default="", description="the folder launched, as named")
+    job: str = Field(default="", description="the job's folder, as named")
     how: How = Field(default=How.background, description="how the job went")
-    job: str = Field(default="", description="the job, as `job list` names it")
-    runs: list[RunRow] = Field(default_factory=list, description="each run it started; waited on, as each ended")
-    closed: bool = Field(default=True, description="waited on: whether its runs had ended when the launch read them")
-    finished: bool = Field(default=True, description="waited on: whether every run it started finished",
+    id: str = Field(default="", description="the job, as `job list` names it: `<host>-<pid>`")
+    stages: list[StageRow] = Field(default_factory=list, description="waited on: each stage, as the job ended")
+    closed: bool = Field(default=True, description="waited on: whether the job had ended when the launch read it")
+    finished: bool = Field(default=True, description="waited on: whether every stage finished",
                            json_schema_extra={"doc": "jobs.md § 5"})
-    next: list[view.Action] = Field(default_factory=list, description="what follows: its next steps, `job status`, "
-                                    "and the line that stops a job in the background", json_schema_extra={
-                                        "doc": "jobs.md § 5"})
+    next: list[view.Action] = Field(default_factory=list, description="what follows: `job status` of the job; for a "
+                                    "job in the background, the line that stops it; for one waited on that ended, "
+                                    "the line it ends with", json_schema_extra={"doc": "jobs.md § 5"})
 
     def ok(self) -> bool:
         if self.how is not How.waited_on:
@@ -437,120 +417,87 @@ class LaunchOutcome(Outcome):
     @property
     def report(self) -> view.Report:
         if self.status != "done":
-            return view.Report(blocks=[view.Text(text=f"launching {self.folder} failed")])
-        said = {How.background: f"started in the background, as job {self.job}",
-                How.waited_on: f"ran here as job {self.job}" if self.closed
-                else f"stopped waiting; job {self.job} has not ended yet",
-                How.in_sequence: f"ran inside job {self.job}"}[self.how]
-        blocks: list = [view.Text(text=f"{said}: {self.folder}")]
-        if self.runs:     # in the background, each run only: its state is read by `job status`
-            keys = ("run",) if self.how is How.background else ("run", "shows", "state", "words")
-            blocks.append(view.Table.of(RunRow, [{k: text.path(r.run) if k == "run" else getattr(r, k) for k in keys}
-                                                 for r in self.runs], *keys))
+            return view.Report(blocks=[view.Text(text=f"launching {self.job} failed")])
+        said = {How.background: f"started in the background, as {self.id}",
+                How.waited_on: f"ran here as {self.id}" if self.closed
+                else f"stopped waiting; {self.id} has not ended yet"}[self.how]
+        blocks: list = [view.Text(text=f"{said}: {self.job}")]
+        if self.stages:
+            blocks.append(view.Table.of(StageRow, [{**r.model_dump(), "folder": text.path(r.folder)} for r in self.stages],
+                                        "folder", "shows", "state", "run", "words"))
         if self.next:
             blocks.append(view.Next(label="to follow it", actions=self.next))
         return view.Report(blocks=blocks)
 
 
-def _opening(o: dict) -> launch.Opening:
-    return launch.Opening(folder=Path(o["folder"]), named=o["named"], run=Path(o["run"]), refill=o["refill"],
-                          files={n: Path(s) for n, s in o["files"].items()}, script=o["script"],
-                          links=o["links"], shared=o["shared"])
-
-
 @operation(JOB_LAUNCH, result=LaunchOutcome, subject="plan")
 class JobLaunch:
-    """Start a prepared folder's job on this machine. It runs in the background; --foreground waits for it here."""
+    """Start a job on this machine: its stages in order, each kept, run or left out. It runs in the
+    background; --foreground waits for it here. `bash job.sh` in its folder does the same without
+    femkit."""
 
     def plan(self, req: LaunchRequest, ctx: Context) -> Plan:
         l = launch.launching(ctx, req)
-        steps = [Step(id=f"open:{i}", describe=f"{'fill again' if o.refill else 'open'} {text.path(o.run)}: "
-                                               f"{text.count(len(o.files) + 1, 'file')} copied in")
-                 for i, o in enumerate(l.openings)]
         how = How.waited_on if req.foreground else How.background
-        if l.starts:
-            where = l.started
-            script = where / layout.read_once(ctx).name("script")
-            steps.append(Step(id="start", describe=f"start {text.path(script)}: {how}",
-                              argv=("bash", str(script), str(where))))
-        held = {"folder": str(l.folder), "named": l.named, "request": l.request.model_dump(mode="json"),
-                "target": l.target, "identity": l.identity, "walk": l.walk,
-                "listed": [[name, str(path)] for name, path in l.listed],
-                "left": [[x.named, x.why.data()] for x in l.left],
-                "inside": {"folder": str(l.inside.folder), "record": l.inside.record.model_dump(mode="json")}
-                if l.inside else None,
-                "openings": [{"folder": str(o.folder), "named": o.named, "run": str(o.run), "refill": o.refill,
-                              "files": {n: str(s) for n, s in o.files.items()}, "script": o.script,
-                              "links": o.links, "shared": o.shared}
-                             for o in l.openings]}
-        issues = [*l.warnings, *(Issue(severity="info", code="left-out", subject=x.named, sentence=x.why)
-                                 for x in l.left)]
-        return Plan(subjects=_subjects([l.folder, *(p for _, p in l.listed), *(o.folder for o in l.openings)]),
-                    steps=tuple(steps), holds=held, issues=issues)
+        script = l.folder / layout.read_once(ctx).name("job_script")
+        held = stages.job_facts(ctx, l.folder)
+        return Plan(subjects=_subjects([l.folder, *(s.facts.folder for s in held.stages)]),
+                    steps=(Step(id="start", describe=f"start {text.path(script)}: {how}",
+                                argv=tuple(launch.argv(ctx, l))),),
+                    holds={"folder": str(l.folder), "wall": l.wall,
+                           "from": str(l.frm) if l.frm else None, "cold": l.cold},
+                    issues=list(l.warnings))
 
     def observe(self, req: LaunchRequest, ctx: Context) -> dict:
-        """The folders it launches, as they are now."""
-        return {"folders": _basis(ctx, folders.tree(ctx, Path(req.dir).resolve()))}
+        """The job's folder and its stages' folders, as they are now."""
+        folder = Path(req.job).resolve()
+        held = stages.job_facts(ctx, folder)
+        return {"folders": _basis(ctx, [folder, *(s.facts.folder for s in held.stages)])}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> LaunchOutcome:
         req = LaunchRequest.model_validate(plan.request)
         h = plan.holds
-        inside = h["inside"]
-        l = launch.Launching(folder=Path(h["folder"]), named=h["named"], request=JobRequest.model_validate(h["request"]),
-                             target=h["target"], identity=h["identity"], walk=h["walk"],
-                             openings=[_opening(o) for o in h["openings"]],
-                             left=[launch.Left(n, Sentence.of(w)) for n, w in h["left"]],
-                             listed=[(n, Path(p)) for n, p in h["listed"]],
-                             inside=launch.EnclosingJob(Path(inside["folder"]), folders.LaunchRecord.model_validate(
-                                 inside["record"])) if inside else None)
-        how = How.in_sequence if l.inside else How.waited_on if req.foreground else How.background
-        got: dict = {"job": "", "runs": [], "closed": True, "finished": True}
+        l = launch.Launching(folder=Path(h["folder"]), named=req.job,
+                             request=runs.request_of(ctx, Path(h["folder"])), wall=h["wall"],
+                             frm=Path(h["from"]) if h["from"] else None, cold=h["cold"])
+        how = How.waited_on if req.foreground else How.background
+        got: dict = {"id": "", "stages": [], "closed": True, "finished": True}
+        ended: list = []
 
         def do(step: Step, where: Path):
-            if step.id.startswith("open:"):
-                launch.fill(ctx, l.openings[int(step.id.split(":")[1])])
-                return "done", None
             s = launch.start(ctx, l, req.foreground)
-            got.update(job=s.job.id, runs=[RunRow(run=str(r), state="") for r in s.runs])
+            got.update(id=s.address)
             ctx.release()            # every write done: the hold ends before it waits (api.md § 3)
             if req.foreground:
-                seen, closed, finished = launch.waited(ctx, s)
-                got.update(closed=closed, finished=finished,
-                           runs=[RunRow(run=str(x.run), shows=x.shows,
-                                        state=x.state.value, words=x.words) for x in seen])
+                now, f, state, closed, finished = launch.waited(ctx, s, l.folder)
+                got.update(closed=closed, finished=finished, stages=stage_rows(now, f))
+                ended.append((now, f, state))
             return "done", None
 
         status, where = run_steps(plan, ctx, observer, do)
-        steps, said = _following(ctx, l.folder, how, got["job"], got["closed"]) if status == "done" else ([], [])
-        return LaunchOutcome(plan=plan, status=status, log=str(where), folder=l.named, how=how, next=steps,
-                             issues=said, **got)
-
-
-def _following(ctx: Context, folder: Path, how: How, job: str, closed: bool) -> tuple[list[view.Action], list[Issue]]:
-    """What follows a launch (jobs.md § 5): for a launch folder, its maker's next steps first, read
-    as its folders are now — once its runs ended, for one waited on — and where its maker refuses,
-    why (`folders.after`; workflow.md § 5); none for a part's launch inside a sequence, whose walk
-    goes on; `job status` of its folder, by its full path; for a job left in the background, the line
-    that stops it; for one waited on and not closed at its terminal, `job list`, which keeps its
-    address."""
-    given, said = folders.after(ctx.fresh(), folder) if how is not How.in_sequence else ([], [])
-    steps = [*given, view.command(JOB_STATUS, dir=str(folder))]
-    if how is How.background:
-        steps.append(view.command(JOB_CANCEL, id=job))
-    elif not closed:
-        steps.append(view.command(JOB_LIST))
-    return steps, said
+        steps = [view.command(JOB_STATUS, dir=str(l.folder))] if status == "done" else []
+        if status == "done" and how is How.background:
+            m = stages.job_machine(ctx)                   # it goes: what the job table's `running` row allows
+            steps = list(m.next(m.states.running, stages.job_facts(ctx, l.folder)))
+        elif status == "done" and ended and got["closed"]:
+            now, f, state = ended[0]
+            steps = [*job_steps(now, l.folder, f, state), *steps]
+        elif status == "done":
+            steps.append(view.command(JOB_LIST))
+        return LaunchOutcome(plan=plan, status=status, log=str(where), job=req.job, how=how,
+                             next=list({a.command: a for a in steps}.values()), **got)
 
 
 # ------------------------------------------------------------------ job status
 
-class MemberRow(Model):
-    folder: str = Field(description="one of the job's stages, by its folder's path")
+class RunRow(Model):
+    run: str = Field(description="the run, by its path")
     shows: str = Field(default="", description="its state's word, as its card shows it",
                        json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.5"})
-    run: str = Field(default="", description="its newest run")
-    words: str = Field(default="", description="what its newest run's records say")
+    state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.2"})
+    words: str = Field(default="", description="what its records say of it")
+    sets: dict[str, int] = Field(default_factory=dict, description="for a run of sets, how many sets it holds, and "
+                                 "how many have each word", json_schema_extra={"doc": "jobs.md § 5.6"})
 
 
 class FileRun(RunRow):
@@ -563,17 +510,19 @@ class JobStatusResult(Result):
                        json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.5"})
     describe: str = Field(default="", description="its state in words")
-    runs: list[FileRun] = Field(default_factory=list, description="each run, oldest first, and the files it left")
-    members: list[MemberRow] = Field(default_factory=list, description="for a job's folder, its stages")
+    runs: list[FileRun] = Field(default_factory=list, description="for a stage's folder, each run, oldest first, and "
+                                                                  "the files it left")
+    stages: list[StageRow] = Field(default_factory=list, description="for a job's folder, its stages")
     next: list[view.Action] = Field(default_factory=list, description="what its state allows")
 
     @property
     def report(self) -> view.Report:
-        blocks: list = [view.Text(text=f"{self.folder}: {self.shows} ({self.state}) — {self.describe}")]
-        if self.members:
-            blocks.append(view.Table.of(MemberRow, [{"folder": text.path(m.folder), "shows": m.shows, "state": m.state,
-                                                     "run": m.run, "words": m.words} for m in self.members],
-                                        "folder", "shows", "state", "run", "words"))
+        blocks: list = [view.Text(text=str(say(commandline.declared().words.status, folder=Path(self.folder),
+                                               shows=self.shows, state=self.state,
+                                               describe=Sentence.plain(self.describe))))]
+        if self.stages:
+            blocks.append(view.Table.of(StageRow, [{**m.model_dump(), "folder": text.path(m.folder)}
+                                                   for m in self.stages], "folder", "shows", "state", "run", "words"))
         if self.runs:
             blocks.append(view.Table.of(FileRun, [{"run": r.run, "shows": r.shows, "state": r.state, "words": r.words,
                                                    "files": " ".join(r.files)} for r in self.runs],
@@ -583,60 +532,49 @@ class JobStatusResult(Result):
         return view.Report(blocks=blocks)
 
 
+def _said(m, state, words: str = "") -> str:
+    """A state in words: its table's sentence, and what its newest run's records say."""
+    said = next((r.describe for r in m.rules if r.state is state), None)
+    if said is None and m.past is not None:
+        return _said(m.past, state, words)
+    return f"{said}: {words}" if words else said or ""
+
+
 @operation(JOB_STATUS, result=JobStatusResult)
 def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
-    """Show a folder's state and its runs. Each run with its state and the files it left; for a job's folder, its
-    stages too."""
-    folder = Path(req.dir).resolve()
-    request = layout.read_once(ctx).name("request")
-    if not (folder / request).is_file():
-        raise UsageError(say("{folder} holds no {request}: it is not a stage's or a job's folder", folder=req.dir,
-                             request=request), code="no-request", subject=req.dir)
-    m = folders.machine(ctx)
-    f, state = folders.observe(ctx, folder)
-    rows = [FileRun(run=r.name, shows=(x := runs.observe(ctx, r)).shows, state=x.state.value, words=x.words,
+    """Show a job's state and its stages', or a stage's and its runs. Each run with its state and the
+    files it left."""
+    folder, held = launch.requested(ctx, req.dir, job=False)
+    if held.is_job:
+        m = stages.job_machine(ctx)
+        f, state = stages.observe_job(ctx, folder)
+        first = f.first.facts.newest.words if f.first is not None and f.first.facts.newest else ""
+        return JobStatusResult(folder=req.dir, shows=m.word(state) or "", state=state.value,
+                               describe=_said(m, state, first if not m.own(state) else ""),
+                               stages=stage_rows(ctx, f), next=job_steps(ctx, folder, f, state))
+    m = stages.machine(ctx)
+    seen = stages.from_folder(ctx, folder)
+    rows = [FileRun(run=r.name, shows=(x := runs.observe(ctx, r)).shows, state=x.state.value, words=x.words, sets=x.sets,
                     files=folders.own_files(ctx, r)) for r in runs.runs(ctx, folder)]
-    members = []
-    for v in folders.walk(ctx, folder):
-        if v.depth != 1:                  # its own members or parts
-            continue
-        member = v.folder
-        mf, ms = folders.observe(ctx, member)
-        members.append(MemberRow(folder=str(member), shows=m.word(ms) or "", state=ms.value,
-                                 run=mf.newest.run.name if mf.newest else "",
-                                 words=mf.newest.words if mf.newest else (str(mf.holding.why) if mf.holding else "")))
-    unknown = folders.maker(ctx, folder).unknown
-    said = [Issue(severity="warning", code="maker-unknown", subject=str(folder / layout.read_once(ctx).name(
-        "maker_action")), sentence=say("{folder} was written by {unknown}, a command femkit does not have: nothing can "
-                                       "write it again", folder=req.dir, unknown=unknown))] if unknown else []
-    over = state is m.states.done or (state is m.states.launched and not folders.going(ctx, folder))
-    given, refused = folders.after(ctx, folder) if over else ([], [])
-    return JobStatusResult(folder=req.dir, shows=m.word(state) or "", state=state.value, describe=_said(m, state, f),
-                           runs=rows, members=members,
-                           next=[*given, *folders.next_steps(ctx, state, f)], issues=[*said, *refused])
-
-
-def _said(m, state, f: folders.FolderFacts) -> str:
-    """A folder's state in words: the table's sentence, and what its newest run's records say."""
-    words = next(r.describe for r in m.rules if r.state is state)
-    if f.holding is not None and state is m.states.held:
-        return f"{words}: {f.holding.why}"   # the run's table's words and the catalogue's, written whole
-    if f.newest is not None and f.newest.words and state.value == f.newest.state.value:
-        return f"{words}: {f.newest.words}"
-    return words
+    words = seen.facts.newest.words if seen.facts.newest is not None and not m.own(seen.state) else ""
+    machine = made_for(ctx, folder)
+    return JobStatusResult(folder=req.dir, shows=m.word(seen.state) or "", state=seen.state.value,
+                           describe=_said(m, seen.state, words), runs=rows,
+                           next=[view.at(a, machine) for a in stages.next_steps(ctx, seen)])
 
 
 # ------------------------------------------------------------------ job list
 
 class JobRow(Model):
-    id: str = Field(description="the job, as `job cancel` names it")
+    id: str = Field(description="the job, as its address names it: `<host>-<pid>`")
     how: str = Field(description="how and when it went")
-    folder: str = Field(description="the folder it was launched from")
+    folder: str = Field(description="the job's folder")
     going: str = Field(description="whether it is still running, has ended, or runs on another host")
-    runs: list[RunRow] = Field(default_factory=list, description="each run it started, with its state")
-    waiting: list[str] = Field(default_factory=list, description="its stages not launched yet")
-    next: list[view.Action] = Field(default_factory=list, description="its next steps: when it has ended, what "
-                                    "follows; its `job status`; while it runs, `job cancel`",
+    shows: str = Field(default="", description="the job's state's word", json_schema_extra={"doc": "web.md § 7.6"})
+    state: str = Field(default="", description="the job's state", json_schema_extra={"doc": "jobs.md § 5.5"})
+    stages: list[StageRow] = Field(default_factory=list, description="each of its stages, with its state")
+    next: list[view.Action] = Field(default_factory=list, description="its next steps: `job status`; while it runs, "
+                                    "`job cancel`; when it has ended, the line it ends with",
                                     json_schema_extra={"doc": "jobs.md § 5.4"})
 
 
@@ -650,11 +588,11 @@ class JobListResult(Result):
             return view.Report(blocks=[view.Text(text="no job launched from this machine")])
         blocks: list = [view.Text(text=text.count(len(self.jobs), "job"))]
         for j in self.jobs:
-            blocks.append(view.Text(text=f"{j.id}  {j.how}, {j.folder} -- {j.going}"))
-            rows = [{"run": text.path(r.run), "shows": r.shows, "state": r.state, "words": r.words} for r in j.runs]
-            rows += [{"run": text.path(p), "shows": "", "state": "not launched yet", "words": ""} for p in j.waiting]
-            if rows:
-                blocks.append(view.Table.of(RunRow, rows, "run", "shows", "state", "words"))
+            blocks.append(view.Text(text=f"{j.id}  {j.how}, {j.folder} -- {j.going}"
+                                         + (f"; {j.shows} ({j.state})" if j.state else "")))
+            if j.stages:
+                blocks.append(view.Table.of(StageRow, [{**s.model_dump(), "folder": text.path(s.folder)}
+                                                       for s in j.stages], "folder", "shows", "state", "run", "words"))
             if j.next:
                 blocks.append(view.Next(label=f"for {j.id}", actions=j.next))
         blocks += [view.Text(text=f"{text.path(p)} does not read; it is kept") for p in self.unreadable]
@@ -663,52 +601,48 @@ class JobListResult(Result):
 
 @operation(JOB_LIST, result=JobListResult)
 def job_list(req: JobListRequest, ctx: Context) -> JobListResult:
-    """List the jobs launched from this machine, and their runs. A job that has ended is shown once, with its
-    next steps, then dropped from the list."""
+    """List the jobs launched from this machine, their states and their stages'. A job that has ended
+    is shown once, with its next steps, then dropped from the list."""
     here = record.host_identity()
-    jobs, unreadable, said = [], [], []
+    jobs, unreadable = [], []
+    m = stages.job_machine(ctx)
     for file, held in addresses.listing():
         if not held.reads:
             unreadable.append(str(file))
             continue
         a: addresses.JobAddress = held.value
-        going = addresses.going(a, here)
+        going = addresses.going(a, here)        # the process it launched: its start record may not be written yet
         if going is None:
             jobs.append(JobRow(id=a.id, how=f"{a.how}, {a.time}", folder=a.folder,
                                going=f"on {a.host}: run job list there"))
             continue
-        seen = [runs.observe(ctx, Path(r)) for r in a.runs]
-        reached = {Path(r).parent for r in a.runs}
-        waiting = [p for p in a.sequence or [] if not _reached(ctx, Path(p), reached)]
-        given, refused = ([], []) if going else folders.after(ctx.fresh(), Path(a.folder))
-        steps = [*given, view.command(JOB_STATUS, dir=a.folder)]
-        if going:
-            steps.append(view.command(JOB_CANCEL, id=a.id))
-        said += refused
+        folder = Path(a.folder)
+        f, state = stages.observe_job(ctx, folder) if folder.is_dir() else (None, None)
+        steps = []                              # its job table's steps: a job going, its `running` row's (§ 5.5)
+        if f is not None:
+            shown = m.states.running if going else state
+            only = (stages.STATUS,) if going and a.how is How.waited_on else ()     # stopped at its terminal
+            steps = [view.at(s, made_for(ctx, folder)) for s in m.next(shown, f, *only)] if going \
+                else job_steps(ctx, folder, f, state)
+        steps.append(view.command(JOB_STATUS, dir=a.folder))      # each job comes with its status line
         jobs.append(JobRow(id=a.id, how=f"{a.how}, {a.time}", folder=a.folder,
                            going="running" if going else "ended -- shown once, now dropped from the list",
-                           runs=[RunRow(run=str(x.run), shows=x.shows,
-                                        state=x.state.value, words=x.words) for x in seen],
-                           waiting=waiting, next=steps))
+                           shows=m.word(state) or "" if state is not None else "",
+                           state=state.value if state is not None else "",
+                           stages=stage_rows(ctx, f) if f is not None else [],
+                           next=list({s.command: s for s in steps}.values())))
         if not going:
             addresses.remove(a.id)
-    return JobListResult(jobs=jobs, unreadable=unreadable, issues=said)
-
-
-def _reached(ctx: Context, part: Path, reached: set[Path]) -> bool:
-    """Whether a sequence has launched a part: a run of it, or of one of its members."""
-    if part in reached or (part / layout.read_once(ctx).name("launch_record")).exists():
-        return True
-    return False
+    return JobListResult(jobs=jobs, unreadable=unreadable)
 
 
 # ------------------------------------------------------------------ job cancel
 
 class CancelOutcome(Outcome):
-    job: str = Field(default="", description="the job")
+    job: str = Field(default="", description="the job's folder")
     stopped: bool = Field(default=False, description="whether it was running when it was stopped")
-    runs: list[str] = Field(default_factory=list, description="each run it held that had not ended")
-    next: list[view.Action] = Field(default_factory=list, description="to see how it ended: `job list`",
+    runs: list[str] = Field(default_factory=list, description="each run of its stages that had not ended")
+    next: list[view.Action] = Field(default_factory=list, description="what its state allows once stopped",
                                     json_schema_extra={"doc": "jobs.md § 5.4"})
 
     @property
@@ -720,33 +654,33 @@ class CancelOutcome(Outcome):
 
 @operation(JOB_CANCEL, result=CancelOutcome, subject=lambda req: [])
 class JobCancel:
-    """Stop a job that `job list` shows. Its processes are sent SIGTERM; its run script then ends its runs."""
+    """Stop a job, by its folder: the job its newest start record names, launched by femkit or started
+    by `bash job.sh`. Its processes are sent SIGTERM; each stage's run script then ends its run."""
 
     def plan(self, req: CancelRequest, ctx: Context) -> Plan:
-        c = launch.cancelling(ctx, req.id)
-        if not c.going:
-            return Plan(holds={"runs": []}, issues=[Issue(severity="info", code="ended", subject=req.id,
-                                                          sentence=say("{job} has ended already: nothing to stop",
-                                                                       job=req.id))])
+        c = launch.cancelling(ctx, req)
         return Plan(holds={"runs": [str(r) for r in c.runs]}, steps=(Step(
-            id="cancel", describe=f"send SIGTERM to job {req.id} (process {c.address.job.pid}), on {c.address.folder}; "
-                                  f"write {layout.read_once(ctx).name('cancel')} into its "
-                                  f"{text.count(len(c.runs), 'run')}"),))
+            id="cancel", describe=f"send SIGTERM to the job in {text.path(c.folder)} (process {c.job.pid}); write "
+                                  f"{layout.read_once(ctx).name('cancel')} into its "
+                                  f"{text.count(len(c.runs), 'run')} going"),))
 
     def observe(self, req: CancelRequest, ctx: Context) -> dict:
-        """The job's address, and whether it goes, as they are now."""
-        held = addresses.find(req.id)
-        return {"address": persist.sha256(addresses.path(req.id)),
-                "going": bool(held.reads and held.value.job.identity().alive())}
+        """The job's newest start record, and whether it goes, as they are now."""
+        folder = Path(req.job).resolve()
+        g = stages.going(ctx, folder)
+        return {"start": persist.sha256(g.file) if g.file is not None else None, "going": g.going}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> CancelOutcome:
         req = CancelRequest.model_validate(plan.request)
         stopped: list[bool] = []
 
         def do(step: Step, where: Path):
-            stopped.append(launch.cancel(ctx, launch.cancelling(ctx, req.id)))
+            stopped.append(launch.cancel(ctx, launch.cancelling(ctx, req)))
             return "done", None
 
         status, where = run_steps(plan, ctx, observer, do)
-        return CancelOutcome(plan=plan, status=status, log=str(where), job=req.id, stopped=bool(stopped and stopped[0]),
-                             runs=plan.holds["runs"], next=[view.command(JOB_LIST)])
+        now = ctx.fresh()
+        folder = Path(req.job).resolve()
+        f, state = stages.observe_job(now, folder)
+        return CancelOutcome(plan=plan, status=status, log=str(where), job=req.job, stopped=bool(stopped and stopped[0]),
+                             runs=plan.holds["runs"], next=job_steps(now, folder, f, state))

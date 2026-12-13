@@ -43,24 +43,30 @@ def states() -> dict[str, tuple[str | None, str]]:
     return {p.name: (p.demo, p.state) for p in kit.run("project.list").projects}
 
 
-def running_in(folder: Path) -> addresses.JobAddress:
-    """A job launched from this machine still running in ``folder``: this test's own process, as
-    a launch's address names the job it started (jobs.md § 5.4)."""
-    own = process.identify(os.getpid())
-    a = addresses.JobAddress(id=f"{dirs.host()}-{own.pid}", how="background", host=dirs.host(),
-                          job=runs.RunJob.of(dirs.host(), own), folder=str(folder / "runs" / "s" / "launch" / "x"),
-                          runs=[str(folder / "runs" / "s" / "solve" / "a" / "run-0")], time="2026-01-01T00:00:00+00:00")
-    addresses.write(a)
-    return a
+def job_folder(folder: Path) -> Path:
+    """A job's folder in the project ``folder``: its `job.sh`, as prep writes one (jobs.md § 1.2)."""
+    job = folder / "runs" / "s" / "local" / "jobs" / "x"
+    job.mkdir(parents=True, exist_ok=True)
+    (job / kit.files().name("job_script")).write_text("#!/bin/bash\n")
+    return job
+
+
+def running_in(folder: Path) -> Path:
+    """A job still running in ``folder``, started by hand: no address names it, and its start record
+    names this test's own process (`kit.job_going`; jobs.md §§ 4.4, 5.4) — the containment test sees it
+    all the same. Its job's folder."""
+    job = job_folder(folder)
+    kit.job_going(job)
+    return job
 
 
 def ended_in(folder: Path) -> addresses.JobAddress:
     """An ended job's address under ``folder``: a process that no longer runs."""
     own = process.identify(os.getpid())
     gone = process.Identity(own.pid, own.start + 1, own.boot)
-    a = addresses.JobAddress(id=f"{dirs.host()}-1", how="background", host=dirs.host(), job=runs.RunJob.of(dirs.host(), gone),
-                          folder=str(folder / "runs" / "s" / "launch" / "x"),
-                          runs=[str(folder / "runs" / "s" / "solve" / "a" / "run-0")], time="2026-01-01T00:00:00+00:00")
+    a = addresses.JobAddress(id=f"{dirs.host()}-1", how="background", host=dirs.host(),
+                             job=runs.RunJob.of(dirs.host(), gone),
+                             folder=str(folder / "runs" / "s" / "local" / "jobs" / "x"), time="2026-01-01T00:00:00+00:00")
     addresses.write(a)
     return a
 
@@ -125,8 +131,7 @@ def test_a_demo_changed_is_replaced_only_when_named_and_what_it_moves_aside_is_k
     assert not (folder / "custom").exists()
     assert states()["demos/laplace_square"][0] == "current"
     moved = addresses.find(job.id).value
-    assert moved.folder == str(aside / "runs" / "s" / "launch" / "x") and moved.runs == [
-        str(aside / "runs" / "s" / "solve" / "a" / "run-0")]
+    assert moved.folder == str(aside / "runs" / "s" / "local" / "jobs" / "x")
 
 
 def test_a_demo_out_of_date_is_replaced_by_project_demos_and_one_the_person_changed_too_only_when_named(
@@ -213,7 +218,7 @@ def test_what_project_demos_leaves_or_refuses(root):
     plan = kit.planned("project.demos", names=["layered_capacitor"])[1]
     assert [s.id for s in plan.steps] == [] and [(i.code, i.severity) for i in plan.issues] == [
         ("job-running", "warning")]
-    assert f"femkit job cancel {job.id}" in [a.command for a in plan.issues[0].next]
+    assert f"femkit job cancel {job}" in [a.command for a in plan.issues[0].next]
     with kit.refused(UsageError, "no-such-demo", "bowtie"):
         kit.planned("project.demos", names=["bowtie"])
     other = root.parent / "other"
@@ -240,8 +245,8 @@ def test_each_rows_actions_are_its_folders_state_rows(root):
     ops = {n: [a.call.operation for a in r.actions] for n, r in rows.items()}
     assert ops["free"] == ["project.new", "project.rename", "project.archive", "project.upload", "project.remove",
                            "project.check"]
-    assert ops["busy"] == ["project.archive", "job.cancel", "project.check"] and rows["busy"].state == "held"
-    assert rows["busy"].actions[1].command == f"femkit job cancel {job.id}"
+    assert ops["busy"] == ["project.archive", "job.cancel", "project.check"] and rows["busy"].state == "in_job"
+    assert rows["busy"].actions[1].command == f"femkit job cancel {job}"
     assert ops["demos/laplace_square"] == ["project.new", "project.archive", "project.upload", "project.check"]
     upload = next(a for a in rows["free"].actions if a.call.operation == "project.upload")
     folders = upload.fills[0].json_schema["enum"]
@@ -261,7 +266,7 @@ def test_a_rename_moves_the_folder_whole_and_its_ended_jobs_addresses_with_it(ro
     assert [s.id for s in plan.steps] == ["move", "jobs"] and job.id in plan.steps[1].describe
     outcome = kit.apply("project.rename", project="first", new="groups/second")
     assert outcome.ok() and not (root / "first").exists() and kit.tree(root / "groups" / "second") == before
-    assert addresses.find(job.id).value.folder == str(root / "groups" / "second" / "runs" / "s" / "launch" / "x")
+    assert addresses.find(job.id).value.folder == str(root / "groups" / "second" / "runs" / "s" / "local" / "jobs" / "x")
 
 
 def test_a_project_a_job_runs_in_or_a_demo_is_never_moved_or_uploaded_into(root):
@@ -277,7 +282,7 @@ def test_a_project_a_job_runs_in_or_a_demo_is_never_moved_or_uploaded_into(root)
         with kit.refused(Refused, "job-running", "busy") as caught:
             kit.planned(name, project="busy", **more)
         assert [a.call.operation for a in caught.value.next] == ["project.archive", "job.cancel", "project.check"]
-        assert caught.value.next[1].command == f"femkit job cancel {job.id}"
+        assert caught.value.next[1].command == f"femkit job cancel {job}"
     kit.apply("project.demos")
     for name, more in [("project.rename", {"new": "x"}), ("project.remove", {})]:
         with kit.refused(Refused, "demo", "demos/laplace_square") as caught:
@@ -315,17 +320,19 @@ def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_
     forgotten by a move here (jobs.md § 5.4; projects.md § 7: `held`)."""
     kit.apply("project.new", name="first", source="laplace_square")
     own = process.identify(os.getpid())
+    job = job_folder(root / "first")
+    persist.write_json(job / kit.files().numbered("start", 1), runs.RunStarted(
+        time="2026-01-01T00:00:00+00:00", host=f"{dirs.host()}-not", pid=own.pid, start=own.start,
+        boot=own.boot).model_dump(mode="json", exclude_none=True))
     there = addresses.JobAddress(id="elsewhere-41822", how="background", host=f"{dirs.host()}-not",
-                              job=runs.RunJob.of(f"{dirs.host()}-not", own),
-                              folder=str(root / "first" / "runs" / "s" / "launch" / "x"),
-                              runs=[str(root / "first" / "runs" / "s" / "solve" / "a" / "run-0")],
-                              time="2026-01-01T00:00:00+00:00")
+                                 job=runs.RunJob.of(f"{dirs.host()}-not", own), folder=str(job),
+                                 time="2026-01-01T00:00:00+00:00")
     addresses.write(there)
-    assert states()["first"] == (None, "held")
+    assert states()["first"] == (None, "in_job")
     with kit.refused(Refused, "job-running", "first") as caught:
         kit.planned("project.rename", project="first", new="second")
     assert "job.cancel" not in {n.call.operation for n in caught.value.next if n.call}   # none here can stop it
-    assert kit.apart(caught.value.sentence, "jobs") == [there.id, there.host]          # each its own value
+    assert kit.apart(caught.value.sentence, "jobs") == [str(job), f"{dirs.host()}-not"]   # each its own value
     assert addresses.moved(root / "first", root / "second") == [] and addresses.find(there.id).value == there
     assert addresses.moved(root / "first", None) == [] and addresses.find(there.id).value == there
 
@@ -403,14 +410,17 @@ def test_an_archive_leaves_a_running_run_out_whole(root):
     it leaves out (projects.md § 7: "A run still going is left out whole, and named in the plan and
     the outcome")."""
     kit.apply("project.new", name="busy", source="laplace_square")
-    run = root / "busy" / "runs" / "s" / "solve" / "a" / "run-0"
+    job = running_in(root / "busy")
+    run = root / "busy" / "runs" / "s" / "local" / "solve" / "a" / kit.files().run_name(1)
     run.mkdir(parents=True)
+    (run / kit.files().name("started")).write_text("{}\n")
     (run / "log").write_text("going\n")
-    running_in(root / "busy")
+    persist.write_toml(job / kit.files().name("request"), {
+        "name": "x", "stages": ["../../solve/a"], "resources": {"ranks": 1, "threads": 1, "gpus": 0}})
     op, plan, c = kit.planned("project.archive", project="busy", with_runs=True)
     outcome = op.apply(plan, c)
-    assert not [n for n in zipped(op, outcome).namelist() if "run-0" in n]
-    assert "runs/s/solve/a/run-0/" in [r.left for r in outcome.left]
+    assert not [n for n in zipped(op, outcome).namelist() if run.name in n]
+    assert f"runs/s/local/solve/a/{run.name}/" in [r.left for r in outcome.left]
 
 
 def test_a_file_grown_since_the_archive_was_planned_goes_in_cut_and_the_log_names_it(root):

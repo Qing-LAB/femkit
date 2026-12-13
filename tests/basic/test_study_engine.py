@@ -146,20 +146,19 @@ def test_an_observables_part_may_import_what_its_project_declares(laplace):
     import one its project lists, by the name the project states it is imported by (models.md
     § 5.2: what `observe.py` may import is "the modules of the packages its project's one
     `[packages]` list holds, conda's or pip's, each by the name the project states it is imported
-    by"). Today the list is the project's `[postprocess]` table: one `[packages]` with plan § 4
-    item 14b."""
+    by")."""
     kit.rewrite(laplace / f"{PART}/observe.py", "def potential_centre(case):",
-                "import skimage\n\n\ndef potential_centre(case):")
+                "import skimage\nimport example_tool\n\n\ndef potential_centre(case):")
     assert at(checked(), "bad-import", f"{PART}/observe.py")
-    with (laplace / "project.toml").open("a") as f:
-        f.write('\n[postprocess]\npackages = [{ conda = "scikit-image", module = "skimage" }]\n')
+    kit.packages_listed(laplace, '[{ conda = "scikit-image", module = "skimage" }, '
+                                 '{ pip = "example-tool", module = "example_tool" }]')
     assert not at(checked(), "bad-import", f"{PART}/observe.py")
 
 
 def test_a_forbidden_import_in_observe_py_says_what_would_be_right(laplace):
     """Fails if an import `observe.py` may not make is not a finding at its line that says what would
-    be right — its package named in the project file's `[postprocess] packages`, with the line to
-    write — or a module of Python's own standard library, which no package brings, or a script whose
+    be right — its package named in the project file's one `packages` list, with the line to write —
+    or a module of Python's own standard library, which no package brings, or a script whose
     environment takes no project's packages, `definitions.py`, is told so (models.md §§ 2, 5.2;
     core.md § 10: a finding says what would be right)."""
     kit.rewrite(laplace / SCRIPT, "def potential_centre(case):",
@@ -167,11 +166,11 @@ def test_a_forbidden_import_in_observe_py_says_what_would_be_right(laplace):
     found = {(laplace / SCRIPT).read_text().splitlines()[i.line - 1]: i for i in at(checked(), "bad-import", SCRIPT)}
     assert set(found) == {"import skimage.filters", "import os"}
     said = kit.apart(found["import skimage.filters"].sentence)
-    assert "[postprocess] packages" in said and 'packages = ["skimage"]' in said
-    assert "[postprocess] packages" not in kit.apart(found["import os"].sentence)
+    assert 'packages = ["skimage"]' in said
+    assert not [s for s in kit.apart(found["import os"].sentence) if "packages" in s]
     kit.rewrite(laplace / "definitions.py", "import numpy as np", "import numpy as np\nimport skimage")
     (other,) = at(checked(), "bad-import", "definitions.py")
-    assert "[postprocess] packages" not in kit.apart(other.sentence)
+    assert not [s for s in kit.apart(other.sentence) if "packages" in s]
 
 
 def test_two_parts_reading_one_study_name_an_observable_once(laplace):

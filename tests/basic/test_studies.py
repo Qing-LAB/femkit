@@ -58,7 +58,8 @@ def test_prep_writes_one_complete_case_per_point_named_by_its_content(laplace, t
     for name, data in cases_there.items():
         canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
         assert hashlib.sha256(canonical).hexdigest() == name
-        assert sorted(data) == ["component", "mesh", "numerics", "point", "schema", "steps"]
+        assert sorted(data) == ["component", "loop", "mesh", "numerics", "point", "schema", "steps"]
+        assert data["loop"] == []
         assert door.read_record(kit.opened(laplace),
                                 door.case_file(kit.opened(laplace), "potential_distribution", name),
                                 cases.Case).value.schema_ == cases.SHAPE
@@ -215,26 +216,26 @@ def test_case_list_orders_a_studys_cases_by_their_point_as_the_study_lists_it(la
     the study declares its axes, each value where the study lists it, neither by ID nor by value —
     those the study makes now first, then those it no longer makes in that order, a value it no
     longer lists after those it does, by its value (models.md § 5.3)."""
-    size, bias = "mesh:uniform:size", "project:definitions.bias"
+    size, side = "mesh:uniform:size", "project:definitions.side"
     study = laplace / "studies" / "potential_distribution.toml"
     kit.rewrite(study, f'[axes."{size}"]',                             # declared first, though it sorts last
-                f'[axes."{bias}"]\nvalues = [2, 1]\nunit = "V"\n\n[axes."{size}"]')
+                f'[axes."{side}"]\nvalues = [2, 1]\nunit = "m"\n\n[axes."{size}"]')
     kit.rewrite(study, "[0.1, 0.05, 0.025]", "[0.05, 0.1, 0.025]")
     prepped()
 
     def listed() -> list[tuple[str, str, bool]]:
         held = by_name(kit.run("case.list", project="laplace_square"))["potential_distribution"]
-        return [(c.point[bias], c.point[size], c.made) for c in held.written]
+        return [(c.point[side], c.point[size], c.made) for c in held.written]
 
-    points = [(b, s) for b in ("2 V", "1 V") for s in ("0.05 m", "0.1 m", "0.025 m")]
+    points = [(b, s) for b in ("2 m", "1 m") for s in ("0.05 m", "0.1 m", "0.025 m")]
     assert listed() == [(b, s, True) for b, s in points]
     kit.rewrite(laplace / "mesh" / "uniform.toml", "# growth = 0.5", "growth = 0.5")   # each point anew
     prepped()
     assert listed() == [(b, s, True) for b, s in points] + [(b, s, False) for b, s in points]
     kit.rewrite(study, "[0.05, 0.1, 0.025]", "[0.2, 0.05]")
     no_longer = ("0.05 m", "0.025 m", "0.025 m", "0.1 m", "0.1 m")    # listed first; the others by value
-    assert listed() == [(b, "0.05 m", True) for b in ("2 V", "1 V")] + [
-        (b, s, False) for b in ("2 V", "1 V") for s in no_longer]
+    assert listed() == [(b, "0.05 m", True) for b in ("2 m", "1 m")] + [
+        (b, s, False) for b in ("2 m", "1 m") for s in no_longer]
 
 
 def test_an_axis_value_out_of_its_recipes_range_is_a_finding_and_prep_makes_nothing(laplace, this_machine):
@@ -288,7 +289,9 @@ def step_together(folder: Path, text: str = TOGETHER) -> None:
 def test_axes_that_step_together_make_as_many_cases_as_each_has_values_crossed_as_one(laplace, this_machine):
     """Fails if two axes a group steps together are crossed — nine cases where the n-th case takes
     each one's n-th value — or the group is not crossed as one axis with the others, at its first
-    axis's place in the cases' order, which `case list` shows (models.md §§ 5.1, 5.3)."""
+    axis's place in the cases' order, which `case list` shows; the bias, which only the solve is
+    handed, making cases with the side the script reads (models.md § 5.1: "An axis that steps
+    together with one that makes cases makes cases too"; § 5.3)."""
     step_together(laplace, TOGETHER.replace("[together", '[axes."mesh:uniform:size"]\nvalues = [0.1, 0.2]\n'
                                                      'unit = "m"\n\n[together'))
     assert not [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]
@@ -324,9 +327,11 @@ def test_a_group_breaking_its_rule_is_a_finding_at_its_key_and_prep_makes_nothin
 def test_an_axis_states_its_values_as_plain_numbers_and_its_unit_once(laplace, this_machine):
     """Fails if an axis's values — plain numbers, its `unit` stated once — do not reach each case
     exactly in what it varies: a recipe's size in its unit, in its point and its recipe alike, 100
-    and 100.0 one case; a definition in its unit's dimension; a dimensionless numerics field as
-    itself; a dataset by its name; or if `case list` does not show each value with its axis's unit
-    (models.md § 5.1: "Its values are plain numbers, with its `unit` stated once on the axis";
+    and 100.0 one case; a definition in its unit's dimension, a dimensionless numerics field as
+    itself and a dataset by its name, none of which the geometry or the mesh is handed, each in the
+    case's loop's sets, in order; or if `case list` does not show each size with its axis's unit
+    beside how many sets its case's loop holds (models.md § 5.1: "Its values are plain numbers, with
+    its `unit` stated once on the axis"; "Every other axis is its case's loop";
     "femkit converts the values to what the varied field reads"; § 5.3: "So `-1` and `-1.0` are one
     value"; core.md § 11)."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml",
@@ -337,19 +342,16 @@ def test_an_axis_states_its_values_as_plain_numbers_and_its_unit_once(laplace, t
                 'values = ["definition"]\n')
     assert not [i for i in kit.run("project.check", project="laplace_square").issues
                 if i.severity == "error" and i.file == "studies/potential_distribution.toml"]
-    assert len(prepped().added) == 4
-    held = sorted((d["point"]["mesh:uniform:size"]["value"], d["mesh"]["size"]["value"],
-                   d["point"]["project:definitions.bias"]["value"],
-                   d["steps"]["potential"]["physics"]["conditions"]["right"]["value"]["value"],
-                   d["numerics"]["element"]["degree"],
-                   d["point"]["study:potential_distribution:numerics.element.degree"],
-                   d["point"]["component:square:assign.domain.datasets.relative_permittivity"])
+    assert len(prepped().added) == 2
+    degree, dataset = ("study:potential_distribution:numerics.element.degree",
+                       "component:square:assign.domain.datasets.relative_permittivity")
+    held = sorted((d["point"]["mesh:uniform:size"]["value"], d["mesh"]["size"]["value"], d["numerics"]["element"]["degree"],
+                   [(s["project:definitions.bias"]["value"], s[degree], s[dataset]) for s in d["loop"]])
                   for d in written(laplace).values())
-    assert held == [(size, size, bias, bias, "1", "1", "definition")
-                    for size in ("1/10", "1/20") for bias in ("1000", "2500")]
+    assert held == [(size, size, "1", [("1000", "1", "definition"), ("2500", "1", "definition")])
+                    for size in ("1/10", "1/20")]
     listed = by_name(kit.run("case.list", project="laplace_square"))["potential_distribution"].written
-    assert [(w.point["mesh:uniform:size"], w.point["project:definitions.bias"]) for w in listed] == [
-        ("100 mm", "1 kV"), ("100 mm", "2.5 kV"), ("50 mm", "1 kV"), ("50 mm", "2.5 kV")]
+    assert [(w.point["mesh:uniform:size"], w.sets) for w in listed] == [("100 mm", 2), ("50 mm", 2)]
 
 
 @pytest.mark.parametrize("axis, right", [

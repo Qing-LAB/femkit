@@ -46,7 +46,7 @@ def test_the_server_is_refused_while_the_activation_is_unset(verb):
 def test_an_activation_the_managers_kind_has_no_form_of_is_refused_offering_its_forms():
     """Fails if `serve start` plans a server whose child would enter the web environment by an
     `activation.command` the named manager's kind has no form of, instead of refusing it as `env
-    bootstrap` and `job prepare` do, offering each of the kind's forms as the `config set` that
+    bootstrap` and `study prep` do, offering each of the kind's forms as the `config set` that
     writes it (web.md § 4; envs.md § 3.8)."""
     from tests import kit
     from femkit.core.errors import UsageError

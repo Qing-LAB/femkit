@@ -45,7 +45,7 @@ def main(argv: list[str]) -> int:
         return documents.stop(say("usage: {usage}", usage=USAGE), 2)
     contract_file, geometry, groups_file, brep, checked, outputs, *rest = argv
     try:
-        contract = documents.read(contract_file, "contract")
+        contract = documents.read(contract_file, documents.CONTRACT)
         if len(rest) != (contract["mesh"] is not None):
             raise documents.Malformed(say("usage: {usage}: {mesh} given exactly when the contract declares a mesh",
                                           usage=USAGE, mesh="MESH"))
@@ -92,8 +92,8 @@ def main(argv: list[str]) -> int:
                             "{promised}", group=name, dimensions=other, promised=dimension) if other else
                         say("{group} is promised and not in the geometry", group=name))
 
-    documents.write(groups_file, "groups", documents.make("groups", dimension=contract["dimension"], groups=groups,
-                                                          unpromised=unpromised))
+    documents.write(groups_file, documents.GROUPS, documents.make(documents.GROUPS, dimension=contract["dimension"],
+                                                                  groups=groups, unpromised=unpromised))
     if unpromised:
         print(say("made by the script and not promised, so never used downstream: {groups}",
                   groups=[say("{group} ({dimension}-D)", group=g["name"], dimension=say(str(g["dimension"])))

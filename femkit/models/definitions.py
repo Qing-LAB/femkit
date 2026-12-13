@@ -18,8 +18,9 @@ of the project's `definitions.py`.
   (core.md § 11) — and the computed ones in their order; for the check frame, every real value at
   hand by name, the computed ones computed where the operation computes them (`defined`).
 - **Computed** (`Computing`): femkit's program in `model_prep`,
-  `femkit/engines/person/definitions.py`, as `programs.toml` declares it — its environment and
-  its time limit — run through the one door into it (envs.md § 5), where its state allows its
+  `femkit/engines/person/definitions.py`, as `programs.toml` declares it — its time limit — in the
+  environment the run layer's table runs it in, as the registry hands it (`environment`;
+  framework.md § 7.1) — run through the one door into it (envs.md § 5), where its state allows its
   use (§ 3.3), handed the document the program defines and its JSON lines read through `persist`,
   once per distinct request: its values kept in femkit's cache by the SHA-256 of what they rest
   on — `definitions.py`, the `[definitions]` table and the sets of constants, and the study they
@@ -60,6 +61,7 @@ Its findings, each an `Issue` (core.md § 10):
 
 from __future__ import annotations
 
+import json
 import keyword
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -85,14 +87,14 @@ from femkit.envs import inside
 from femkit.envs import state as env_state
 from femkit.projects import door, state as part_state
 from femkit.projects.addresses import Address
-from femkit.projects.checking import DEFINITION, Defined, at_line
+from femkit.projects.checking import DEFINITION, Defined, at_line, scripts
 from femkit.projects.door import Held, Opened
 from femkit.projects.schemas import NOTE, Note
 from femkit.models.typed import Typed, unit_said
 
 #: femkit's program that runs a project's `definitions.py`, by its name in `programs.toml`, which
-#: declares the environment it runs in — `model_prep` — and its time limit (models.md § 3; envs.md
-#: § 5).
+#: declares its time limit; the run layer's table runs it in `model_prep` (models.md § 3; envs.md
+#: § 5; jobs.md § 1.3).
 DEFINITIONS = "definitions"
 #: How `definitions.py` imports `project.definitions`, and the modules it may import beside it and
 #: those `model_prep` declares (models.md § 3).
@@ -144,6 +146,7 @@ class Declared:
     complexes: dict[str, tuple[Fraction, Fraction]] = field(default_factory=dict)
     order: tuple[str, ...] = ()
     needs: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    reads: dict[str, tuple[str, ...]] = field(default_factory=dict)     # every definition a computed one reads
     held: Held | None = None
     written: Written | None = None
     broken: frozenset[str] = frozenset()
@@ -173,9 +176,10 @@ def held(opened: Opened) -> Held | None:
 
 
 def environment(ctx: Context) -> str:
-    """The environment a project's `definitions.py` runs in, as its program's declaration names it:
-    `model_prep` (models.md § 3)."""
-    return inside.program(ctx, DEFINITIONS).environment
+    """The environment a project's `definitions.py` runs in: where the run layer's table runs prep's
+    definitions program, `model_prep`, as the run layer answers it through the registry (`scripts`;
+    models.md § 3; jobs.md § 1.3; framework.md § 7.1)."""
+    return scripts().definitions(ctx)
 
 
 def provided(ctx: Context) -> list[str]:
@@ -286,6 +290,7 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
     return Declared(table=table, dimensions=dimensions, exact=exact, complexes=complexes,
                     order=tuple(n for n in order if n not in resting),
                     needs={n: tuple(r for r in _all(reads, n) if r in reads) for n in order},
+                    reads={n: tuple(_all(reads, n)) for n in reads},
                     held=held_file, written=script, broken=frozenset(resting), issues=tuple(found))
 
 
@@ -362,18 +367,50 @@ def defined(opened: Opened, ctx: Context, *, compute: bool) -> Defined:
     d = declared(opened, ctx)
     values = dict(d.exact)
     issues = list(d.issues)
-    if compute and d.order:
+    axes = axis_functions(opened, d)
+    found_axes: dict[str, tuple] = {}
+    failed_axes: dict[str, tuple] = {}
+    if compute and (d.order or axes):
         try:
-            ran = Computing(ctx, opened, d).run([d.constants()])
+            ran = Computing(ctx, opened, d, axes={f: f for f in axes}).run([d.constants()])
         except Refusal as exc:   # model_prep may not be used here, or no manager enters it: a finding
             issues.append(Issue.of(exc, "error"))
         else:
             issues += ran.findings(opened, d)
             if ran.values:
                 values |= quantities(d, ran.values[0])
+            found_axes = {f: tuple(v) for f, v in ran.axes.items()}
+            failed_axes = {f["axis"]: (f["line"], Sentence.of(f["reason"])) for f in ran.failures if f.get("axis")}
     real = {n for n, t in d.table.items() if t.type != "complex"}
+    functions = {name: f.takes for name, f in d.written.functions.items()} if d.written is not None else {}
     return Defined(values=values, dimensions=dict(d.dimensions), unresolved=frozenset(real - set(values)),
-                   complex=frozenset(set(d.table) - real), issues=tuple(issues))
+                   complex=frozenset(set(d.table) - real), issues=tuple(issues), functions=functions,
+                   reads=dict(d.reads), axes=found_axes, axis_failures=failed_axes)
+
+
+def axis_functions(opened: Opened, d: Declared) -> list[str]:
+    """Every function of `definitions.py` an axis of a study names that can run (models.md §§ 3,
+    5.1): one the file holds, taking no arguments, in a file with no fault — each once, in the
+    studies' order; what each study's check says of the others."""
+    if d.written is None or d.written.faults:
+        return []
+    from femkit.models import study as studies       # above this module: a study's axes name these
+    kind = opened.layout.kind_of(studies.KEY)
+    found = [axis.function for part in sorted(opened.parts.values(), key=lambda p: p.file)
+             if part.address.kind == kind and part.data is not None for axis in part.data.axes.values()
+             if axis.function is not None]
+    return [f for f in dict.fromkeys(found) if f in d.written.functions and not d.written.functions[f].takes]
+
+
+def study_axes(opened: Opened, d: Declared, study: str) -> dict[str, str]:
+    """Each axis of ``study`` whose function computes its values, by its address, with that function,
+    where it can run (`axis_functions`): what its kept values rest on beside the definitions
+    (models.md § 3)."""
+    from femkit.models import study as studies
+    part = opened.parts.get(str(Address(opened.layout.kind_of(studies.KEY), study)))
+    can = set(axis_functions(opened, d))
+    return {key: axis.function for key, axis in (part.data.axes.items() if part is not None and part.data else ())
+            if axis.function in can}
 
 
 def quantities(d: Declared, values: Mapping[str, Plain]) -> dict[str, Quantity]:
@@ -400,11 +437,14 @@ def shown(units: Units, d: Declared, name: str, value: Plain) -> str:
 class Values(Protocol):
     """Where a study's computed values come from, for each point's set of constants: computed
     (`Computing`), or kept (`Keeping`) — each set's values, every constant and computed definition
-    by name, or None where they are not at hand; the project's definitions as declared, ``d``."""
+    by name, or None where they are not at hand; each computed axis's values, by its address, None
+    where they are not at hand (models.md § 3); the project's definitions as declared, ``d``."""
 
     d: Declared
 
     def at(self, sets: list[dict[str, Plain]]) -> list[dict[str, Plain] | None]: ...
+
+    def axis(self, key: str) -> list[Plain] | None: ...
 
 
 def digest(d: Declared) -> str:
@@ -421,12 +461,13 @@ def fingerprint(ctx: Context) -> str | None:
     return f.manifest.install_fingerprint if f.manifest is not None else None
 
 
-def attributes(ctx: Context, d: Declared, study: str | None) -> RestsOn:
+def attributes(ctx: Context, d: Declared, study: str | None, axes: Mapping[str, str] | None = None) -> RestsOn:
     """What a study's values rest on now, as their file's attributes say it (models.md § 3): the
-    study they are kept for — none for `project check`'s, which keeps nothing — and the SHA-256 of
-    `definitions.py`, the script that computes them, and of the `[definitions]` table."""
-    return RestsOn(study=study or "", script_sha256=d.held.sha256 if d.held is not None else "",
-                   definitions_sha256=digest(d))
+    study they are kept for — none for `project check`'s, which keeps nothing — its axes' functions,
+    each axis by its address, ``axes``; and the SHA-256 of `definitions.py`, the script that
+    computes them, and of the `[definitions]` table."""
+    return RestsOn(study=study or "", axes=json.dumps(dict(axes or {}), sort_keys=True),
+                   script_sha256=d.held.sha256 if d.held is not None else "", definitions_sha256=digest(d))
 
 
 def provenance(ctx: Context) -> dict[str, str]:
@@ -444,9 +485,10 @@ def described(opened: Opened, name: str) -> str:
 
 
 class KeptVariable(Model):
-    """One definition's values along `point`, as the one store holds it (models.md § 3)."""
+    """One definition's values along `set`, or a computed axis's along a dimension of its own, by its
+    address, as the one store holds it (models.md § 3)."""
 
-    dimensions: list[Literal["point"]] = Field(description="the dimension its values lie along")
+    dimensions: list[str] = Field(description="the dimension its values lie along: `set`, or the axis's own")
     attributes: dict[str, str] = Field(description="its metadata: `units`, its values' SI unit; `declared_unit`; "
                                                    "`long_name`; `declared_type`")
     values: list[int | float | complex] = Field(description="its value at each set of the constants, in SI")
@@ -457,6 +499,7 @@ class RestsOn(Model):
     is that of now — the definitions alone, never the install that computed them."""
 
     study: str = Field(description="the study it is kept for; none for a run that keeps nothing")
+    axes: str = Field(description="its axes' functions, each axis by its address, as JSON")
     script_sha256: str = Field(description="the SHA-256 of `definitions.py`, the script that computed it")
     definitions_sha256: str = Field(description="the SHA-256 of the project file's `[definitions]` table")
 
@@ -484,8 +527,13 @@ class KeptValues(Model):
 
     def entries(self) -> list[dict[str, Plain]]:
         """Each set's values, every definition by its name as a plain number of its type."""
-        n = len(next(iter(self.variables.values())).values) if self.variables else 0
-        return [{name: v.values[i] for name, v in self.variables.items()} for i in range(n)]
+        along = {name: v for name, v in self.variables.items() if v.dimensions == [program.DIMENSION]}
+        n = len(next(iter(along.values())).values) if along else 0
+        return [{name: v.values[i] for name, v in along.items()} for i in range(n)]
+
+    def axes(self) -> dict[str, list[Plain]]:
+        """Each computed axis's values, by its address, as its function returned them, in SI."""
+        return {name: list(v.values) for name, v in self.variables.items() if v.dimensions != [program.DIMENSION]}
 
     def rests_on(self) -> RestsOn:
         """What it is kept for and rests on, of its attributes; never when its values were computed,
@@ -495,14 +543,15 @@ class KeptValues(Model):
 
     def digest(self) -> str:
         """Its digest as it is compared (`kept_digest`)."""
-        return kept_digest(self.entries(), self.rests_on())
+        return kept_digest(self.entries(), self.rests_on(), self.axes())
 
 
-def kept_digest(values: list[dict[str, Plain]], rests_on: RestsOn) -> str:
+def kept_digest(values: list[dict[str, Plain]], rests_on: RestsOn, axes: Mapping[str, list] | None = None) -> str:
     """The one digest of a study's kept values as they are compared (models.md § 3): each set's
-    values, a `complex` as `[real, imaginary]`, and what they rest on — never when they were
-    computed, nor their file's bytes."""
-    return persist.canonical_sha256({"values": [_plain(s) for s in values], "rests_on": rests_on.model_dump()})
+    values, a `complex` as `[real, imaginary]`, each computed axis's values, and what they rest on —
+    never when they were computed, nor their file's bytes."""
+    return persist.canonical_sha256({"values": [_plain(s) for s in values], "axes": dict(axes or {}),
+                                     "rests_on": rests_on.model_dump()})
 
 
 @dataclass(frozen=True)
@@ -514,6 +563,7 @@ class Ran:
     values: list[dict[str, Plain]] = field(default_factory=list)
     file: Path | None = None
     failures: list[dict[str, Any]] = field(default_factory=list)
+    axes: dict[str, list[Plain]] = field(default_factory=dict)      # each computed axis's values, by its key
 
     def findings(self, opened: Opened, d: Declared, points: list[Sentence] | None = None) -> list[Issue]:
         """Each failure as a finding (models.md § 3): at its definition's key, its file and line
@@ -523,6 +573,8 @@ class Ran:
         out = []
         for f in self.failures:
             reason = Sentence.of(f["reason"])
+            if f.get("axis"):
+                continue                     # an axis's function: its study's check says it, at its key
             if f["definition"] is None:
                 out.append(at_line(opened, d.held, Fault(f["line"], "function-failed",
                                                          say("{file} {reason}", file=d.held.name if d.held
@@ -551,10 +603,16 @@ class Computing:
     d: Declared
     ran: Ran | None = None      # the last run `at` asked for: what a study keeps (models.md § 3)
     study: str | None = field(default=None, kw_only=True)   # the study its values are kept for, if any
+    axes: dict[str, str] = field(default_factory=dict, kw_only=True)   # each axis whose function it runs, by
+    #   its key — its study's, by its address — with that function (models.md § 3)
+    units: dict[str, str] = field(default_factory=dict, kw_only=True)  # each such axis's SI unit, by its key
+    known: dict[str, list[Plain]] = field(default_factory=dict, kw_only=True)   # each such axis's values as the
+    #   check ran them, by its key: what its cases' points are formed from before any point is (models.md § 3)
 
     def document(self, sets: list[dict[str, Plain]]) -> dict:
         """What the program is handed, in the shape it defines (`program.document`): each
-        definition, the order, the sets, and what its values rest on."""
+        definition, the order, the sets, each axis whose function it runs, the constants as written
+        it runs them at, and what its values rest on."""
         units = catalogue.units(self.ctx)
         written = self.d.written
         definitions = {}
@@ -567,8 +625,15 @@ class Computing:
                 spec |= {"function": t.function, "line": written.functions[t.function].line,
                          "needs": list(self.d.needs[name])}
             definitions[name] = spec
+        axes = {key: {"function": f, "line": written.functions[f].line, "units": self.units.get(key, "1"),
+                      "needs": [n for n in dict.fromkeys(r for read in written.reads(f)
+                                                         for r in (read, *self.d.reads.get(read, ())))
+                                if n in self.d.order]}
+                for key, f in self.axes.items()}
         return program.document(self.d.held.name, definitions, list(self.d.order),
-                                [_plain(s) for s in sets], attributes(self.ctx, self.d, self.study).model_dump())
+                                [_plain(s) for s in sets],
+                                attributes(self.ctx, self.d, self.study, self.axes).model_dump(),
+                                axes=axes, written=_plain(self.d.constants()))
 
     def run(self, sets: list[dict[str, Plain]]) -> Ran:
         """The values at each of ``sets`` (models.md § 3): from femkit's cache where a run of the
@@ -586,14 +651,14 @@ class Computing:
         handed the run's provenance beside what they rest on (`provenance`)."""
         held = persist.read_record(kept, KeptValues)
         if held.reads:
-            return Ran(values=held.value.entries(), file=kept)
+            return Ran(values=held.value.entries(), file=kept, axes=held.value.axes())
         work = kept.with_suffix(".work")
         persist.remove(work)
         handed = {**document, "attributes": {**document["attributes"], **provenance(self.ctx)}}
         persist.write_folder(work, {self.d.held.name: self.d.held.data,
                                     "document.json": persist.json_text(handed).encode("utf-8")})
-        declared = inside.program(self.ctx, DEFINITIONS)
-        where = inside.entered(self.ctx, declared.environment)
+        declared, running = inside.program(self.ctx, DEFINITIONS), environment(self.ctx)
+        where = inside.entered(self.ctx, running)
         result = where.run(where.program(declared, "document.json", "values.nc"), declared=declared, cwd=work,
                            log=work / "definitions.log")
         said = [line for line in (_json(t) for t in result.stdout.splitlines()) if line is not None]
@@ -604,10 +669,10 @@ class Computing:
                                   "point": last[program.POINT] if last else None, "line": None,
                                   "reason": say("did not return within {limit}, the time limit of femkit's "
                                                 "program in {environment}", limit=f"{declared.timeout} s",   # a quantity
-                                                environment=declared.environment).data()}])
+                                                environment=running).data()}])
         failures = next((s[program.FAILURES] for s in reversed(said) if program.FAILURES in s), None)
         if failures is None or (result.ok and failures):
-            raise RuntimeError(f"femkit's program in {declared.environment} ended with {result.returncode} and said "
+            raise RuntimeError(f"femkit's program in {running} ended with {result.returncode} and said "
                                f"nothing of its definitions: its log is {work / 'definitions.log'}")
         if failures:
             persist.remove(work)
@@ -616,15 +681,15 @@ class Computing:
         persist.remove(work)
         held = persist.read_record(kept, KeptValues)
         if not held.reads:
-            raise RuntimeError(f"femkit's program in {declared.environment} wrote values that do not read: "
+            raise RuntimeError(f"femkit's program in {running} wrote values that do not read: "
                                f"{held.problem}")
-        return Ran(values=held.value.entries(), file=kept)
+        return Ran(values=held.value.entries(), file=kept, axes=held.value.axes())
 
     def at(self, sets: list[dict[str, Plain]]) -> list[dict[str, Plain] | None]:
         """Each set's values, every set computed in one run; refused, `has-findings`, at the first
         definition that failed, its file and line said (workflow.md § 7). With no computed
-        definition, each set as it is: nothing runs."""
-        if not self.d.order:
+        definition and no axis whose function it runs, each set as it is: nothing runs."""
+        if not self.d.order and not self.axes:
             return [dict(s) for s in sets]
         ran = self.ran = self.run(_distinct(sets))
         if ran.failures:   # every finding it rests on carried, shown before its sentence (core.md § 9)
@@ -635,6 +700,10 @@ class Computing:
                           code="has-findings", subject=found[0].subject, issues=found)
         by_set = {_key(self.d, v): v for v in ran.values}
         return [by_set.get(_key(self.d, s)) for s in sets]
+
+    def axis(self, key: str) -> list[Plain] | None:
+        """A computed axis's values, as the check ran its function (models.md § 3)."""
+        return self.known.get(key)
 
 
 def _json(text: str) -> dict | None:
@@ -686,20 +755,32 @@ class Keeping:
     d: Declared
     study: str
 
-    def entries(self) -> list[dict[str, Plain]] | None:
-        """The kept values, each set's; None where there are none, they do not read, or they are not
-        in sync — kept for another study, or resting on another script or table."""
+    def kept(self) -> KeptValues | None:
+        """The study's kept values, where they read and are in sync — kept for this study, its axes'
+        functions those of now, resting on the script and the table of now; None otherwise."""
         held = door.read_record(self.opened, door.definitions_file(self.opened, self.study), KeptValues)
         if not held.reads:
             return None
-        return held.value.entries() if held.value.rests_on() == attributes(self.ctx, self.d, self.study) else None
+        now = attributes(self.ctx, self.d, self.study, study_axes(self.opened, self.d, self.study))
+        return held.value if held.value.rests_on() == now else None
+
+    def entries(self) -> list[dict[str, Plain]] | None:
+        """The kept values, each set's; None where there are none, they do not read, or they are not
+        in sync."""
+        held = self.kept()
+        return held.entries() if held is not None else None
 
     def at(self, sets: list[dict[str, Plain]]) -> list[dict[str, Plain] | None]:
         """Each set's values as kept in sync; None for a set they do not hold. With no computed
-        definition, each set as it is: nothing is kept."""
+        definition, each set as it is: nothing is kept for them."""
         if not self.d.order:
             return [dict(s) for s in sets]
         entries = self.entries() or []
         by_set = {_key(self.d, v): v for v in entries}
         return [by_set.get(_key(self.d, s)) for s in sets]
+
+    def axis(self, key: str) -> list[Plain] | None:
+        """A computed axis's values as kept in sync, by its address; None where they are not."""
+        held = self.kept()
+        return held.axes().get(key) if held is not None else None
 

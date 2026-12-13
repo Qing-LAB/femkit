@@ -41,6 +41,7 @@ class Runner:
 
     name: str
     env: EnvironmentDefinition
+    engine: str | None          # the engine the run layer's table runs in it, whose readers its checks read by
     inside: Inside
     programs: Mapping[str, Program]
 
@@ -53,8 +54,10 @@ class Runner:
 
 def runner(ctx: Context, name: str, env: EnvironmentDefinition) -> Runner:
     """What runs the checks of the environment ``name``, defined as ``env``: entered as the manager
-    lists it now."""
-    return Runner(name=name, env=env, inside=entered(ctx, name), programs=catalogue.programs(ctx))
+    lists it now; its checks read by the readers of the engine the run layer's table runs in it
+    (envs.md § 6.4; jobs.md § 1.3)."""
+    return Runner(name=name, env=env, engine=catalogue.tools(ctx).engine_of(name), inside=entered(ctx, name),
+                  programs=catalogue.programs(ctx))
 
 
 # ------------------------------------------------------------------ which checks
@@ -179,10 +182,10 @@ def run_check(r: Runner, check: Check, argv: tuple[str, ...], work: Path) -> Che
                        and p.stat().st_mtime >= started)
         return {p.name: held for p in found if (held := persist.read_bytes(p)) is not None}
 
-    output = Output(written=written, ranks=check.ranks, threads=check.threads, product=r.env.engine or r.name,
+    output = Output(written=written, ranks=check.ranks, threads=check.threads, product=r.engine or r.name,
                     version=r.env.version, tests=tuple(check.tests), upstream_verdict=check.upstream_verdict)
     try:
-        quantities = reader(r.env.engine, check.read)(output)
+        quantities = reader(r.engine, check.read)(output)
     except ValueError as exc:
         return failed(str(exc))
     problems = ran_as_asked(check, quantities) + judge(check.expect, quantities)

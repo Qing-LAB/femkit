@@ -166,16 +166,22 @@ COMPUTED = ('[definitions.half]\ntype = "float"\nfunction = "half"\nunit = "m"\n
             "def half():\n    return defs.side / 2\n")
 
 
-def test_a_computed_definition_checked_where_model_prep_is_not_installed_names_its_install(laplace):
-    """Fails if `project check` of a project with a computed definition, where `model_prep` is not
-    installed, does not say so in a finding naming its install, as the environment's table gives
-    an absent one's next steps — or tries to run it (models.md § 3; envs.md § 2.2: "One check,
-    `envs.state.usable`, refuses any other state with that state's own next steps")."""
+def test_a_computed_definition_checked_where_model_prep_is_not_installed_names_its_install(laplace, definitions):
+    """Fails if `project check` of a project with a computed definition, where the environment its
+    program runs in is not installed, does not say so in a finding naming its install, as the
+    environment's table gives an absent one's next steps — or tries to run it; or if that environment
+    is any but the one the run layer's table gives prep's definitions program, `model_prep`, or
+    `postprocess` once its row names it (models.md § 3; envs.md § 2.2: "One check,
+    `envs.state.usable`, refuses any other state with that state's own next steps"; definitions.md
+    § 1: "An operation's program runs where that table says its tool runs"; jobs.md § 1.3)."""
     define(laplace, *COMPUTED)
-    (found,) = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "not-allowed"]
-    assert found.subject == "model_prep" and found.severity == "error"
-    assert {a.call.operation for a in found.next} == {"env.install"}
-    assert all(a.call.request["names"] == ["model_prep"] for a in found.next)
+    for environment in ("model_prep", "postprocess"):
+        kit.toml_changed(definitions / "jobs" / "tools.toml",
+                         lambda d: d["programs"].update(definitions=environment))
+        (found,) = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "not-allowed"]
+        assert found.subject == environment and found.severity == "error"
+        assert {a.call.operation for a in found.next} == {"env.install"}
+        assert all(a.call.request["names"] == [environment] for a in found.next)
 
 
 def test_a_value_naming_a_computed_definition_not_at_hand_rests_on_its_finding(laplace):
@@ -262,13 +268,17 @@ def test_an_axis_sweeps_a_definition_written_as_its_value_never_a_computed_one(l
 
 def test_kept_values_are_compared_by_their_values_and_what_they_rest_on_a_complex_one_too():
     """Fails if the one digest of kept values — prep's basis — cannot be taken of a `complex` value,
-    or does not change with a value or with what they rest on, so a changed `definitions.py` or
-    value would be read as in sync (models.md § 3: "What is compared, prep's basis, is their one
+    or does not change with a value, an axis's computed values or what they rest on — its axes'
+    functions among it — so a changed `definitions.py` or value would be read as in sync (models.md
+    § 3: "its axes' functions among it"; "What is compared, prep's basis, is their one
     digest, `kept_digest`, of their values and what they rest on"; the person, 2026-12-04: "kept
     values recompute only when definitions change")."""
-    rests = definitions.RestsOn(study="s", script_sha256="a" * 64, definitions_sha256="b" * 64)
+    rests = definitions.RestsOn(study="s", axes="{}", script_sha256="a" * 64, definitions_sha256="b" * 64)
     values = [{"gap": 1e-8, "layers": 2, "amplitude": 1 + 0.5j}]
     digest = definitions.kept_digest(values, rests)
     assert definitions.kept_digest([dict(values[0])], rests.model_copy()) == digest
     assert definitions.kept_digest([values[0] | {"amplitude": 1 + 0.25j}], rests) != digest
     assert definitions.kept_digest(values, rests.model_copy(update={"script_sha256": "d" * 64})) != digest
+    assert definitions.kept_digest(values, rests.model_copy(update={"axes": '{"mesh:uniform:size": "sizes"}'})) \
+        != digest                                       # the study's axes' functions, among what they rest on
+    assert definitions.kept_digest(values, rests, {"mesh:uniform:size": [0.1, 0.05]}) != digest

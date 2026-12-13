@@ -33,9 +33,8 @@ def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_i
     contract = disk(tmp_path)
     assert mesh(tmp_path, contract, size=0.2, order=2).ok
     write_json(tmp_path / "handed.json", documents.make("handed", dimension=2, groups=contract["groups"]))
-    write_json(tmp_path / "ranks.json", documents.make("ranks", ranks=1))
-    converted = inside("elmer", ["python", staged("elmer/convert.py", tmp_path), "mesh.msh", "handed.json",
-                                 "ranks.json", "mesh", "report.json"], tmp_path)
+    converted = inside("elmer", ["python", *staged("elmer/convert.py", tmp_path), "mesh.msh", "handed.json",
+                                 "mesh", "report.json"], tmp_path)
     assert converted.ok, converted.stdout
     report = documents.check("report", read_json(tmp_path / "report.json"))["groups"]
     regions = read_json(tmp_path / "regions.json")["groups"]
@@ -52,22 +51,23 @@ class _Stored(Model):
 
 
 def _read_fixtures():
-    """Each parser's read fixtures, by its engine: once for an engine, whichever of its environments
-    — its `-cuda` twin among them — names its parser."""
-    parsers = {d.engine: solving.parser(d) for d in catalogue.load_environments(SHIPPED).values()
-               if d.parser is not None and d.engine is not None}
+    """Each parser's read fixtures, by its engine, its parser named by its environment's definition, as
+    the run layer's table gives that environment (jobs.md § 1.3)."""
+    environments = catalogue.load_environments(SHIPPED)
+    parsers = {engine: solving.parser(environments[env]) for engine, env in catalogue.load_engines(SHIPPED).items()}
     return [(engine, f) for engine, p in sorted(parsers.items()) for f in p.FIXTURES if f.function == "read"]
 
 
 @pytest.mark.parametrize("engine,fixture", _read_fixtures(), ids=lambda v: v if isinstance(v, str) else "")
 def test_every_parser_reads_its_fixtures_into_the_standard_form_they_must_give(engine, fixture, tmp_path):
-    """Fails if a parser's read, run as its read stage runs it — in the environment its engine's
-    definition names for its read, handed each result file its fixture declares by its role, the
+    """Fails if a parser's read, run as its read stage runs it — in the environment the run layer's
+    table gives the read, handed each result file its fixture declares by its role, the
     run-status record of the run that wrote them and each group's regions — refuses, or gives a
     standard form whose nodes, groups or a coordinate's least or greatest over a group's nodes are
     not what its fixture says (models.md § 9.1: "for `read`: result files the engine wrote,
     measured"; "It also holds the standard form they must give")."""
-    d = next(e for e in catalogue.load_environments(SHIPPED).values() if e.engine == engine and e.parser is not None)
+    d = catalogue.load_environments(SHIPPED)[catalogue.load_engines(SHIPPED)[engine]]
+    tools = catalogue.load_tools(SHIPPED)
     p, given = solving.parser(d), fixture.given
     held = Path(p.__file__).parent / "fixtures"
     stages, artifacts = catalogue.stages(ctx()), catalogue.artifacts(ctx())
@@ -85,7 +85,7 @@ def test_every_parser_reads_its_fixtures_into_the_standard_form_they_must_give(e
     for role, name in given["files"].items():
         shutil.copyfile(held / name, tmp_path / name)
     shared = [f"{role}={name}" for role, name in given["files"].items()]
-    read = inside(d.parser.read, ["python", staged(d.parser.path, tmp_path), "read", "read.json", "nodes.nc",
+    read = inside(tools.environment(tools.kinds["read"].runs, engine), ["python", *staged(d.parser.path, tmp_path), "read", "read.json", "nodes.nc",
                                   "returned.json", *shared, f"{status}=status.json",
                                   f"{parsing.REPORT}=report.json"], tmp_path)
     assert read.ok, read.stdout

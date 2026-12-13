@@ -36,8 +36,8 @@ def main(argv: list[str]) -> int:
         documents.judged(checked, outputs, reason, [])
         return documents.stop(reason)
     try:
-        handed = documents.read(handed_file, "handed")
-        report = documents.read(report_file, "report")
+        handed = documents.read(handed_file, documents.HANDED)
+        report = documents.read(report_file, documents.REPORT)
     except documents.Malformed as exc:
         documents.judged(checked, outputs, exc.sentence, [])
         return documents.stop(exc.sentence, 2)

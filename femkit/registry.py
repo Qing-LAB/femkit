@@ -1,6 +1,7 @@
-"""The one list of where operations live, of where part schemas and their checks live, and of what
-hands the jobs domain something; what the server loads before it starts, handed to it; and the verbs
-and the state machines' bindings, handed down at femkit's start (api.md § 6)."""
+"""The one list of where operations live and of where part schemas and their checks live; what the
+server loads before it starts, handed to it; the run layer's answers the design layer is handed (the
+one place that binds modules across the two layers, framework.md § 7.1); and the verbs and the state
+machines' bindings, handed down at femkit's start (api.md § 6)."""
 
 from __future__ import annotations
 
@@ -14,8 +15,8 @@ from femkit.core.schema import Model
 from femkit.definitions import catalogue
 from femkit.definitions.requests import SCHEMA_CHECK
 from femkit.envs import state as env_state
-from femkit.jobs import makers
 from femkit.projects import checking, schemas
+from femkit.projects import state as project_state
 from femkit.server import startup
 
 
@@ -39,6 +40,7 @@ DOMAINS = (
     "femkit.reference",
     "femkit.models.operations",
     "femkit.workflow.operations",
+    "femkit.jobs.study",
     "femkit.results.operations",
     "femkit.server.operations",
     "femkit.server.build",
@@ -147,8 +149,7 @@ MACHINES: tuple[str, ...] = (
     "femkit.envs.state",
     "femkit.jobs.record",
     "femkit.jobs.runs",
-    "femkit.jobs.folders",
-    "femkit.workflow.state",
+    "femkit.jobs.stages",
     "femkit.projects.demos",
     "femkit.projects.state",
     "femkit.server.state",
@@ -161,33 +162,6 @@ def machines() -> list[states.Binding]:
     found = {id(b): b for name in MACHINES for b in vars(importlib.import_module(name)).values()
              if isinstance(b, states.Binding)}
     return list(found.values())
-
-
-#: The modules that hand the jobs domain something at femkit's start (api.md § 6; jobs.md § 1.1), each
-#: declaring what it hands in one shape, `HANDS` (`jobs.makers.HandDown`), filled only with what it
-#: has: its makers' next steps, what a launch folder's place gives its maker's action, the step a
-#: machine's setup ends with.
-HANDING: tuple[str, ...] = (
-    "femkit.workflow.operations",
-    "femkit.projects.operations",
-)
-
-#: What each name handed the jobs domain in this process (`register_hands`), by its name: each module
-#: of ``HANDING``, at each start, and a test's own.
-_HANDS: dict[str, makers.HandDown] = {}
-
-
-def register_hands(name: str, hands: makers.HandDown) -> None:
-    """What the module ``name`` hands the jobs domain — its `HANDS` — handed beside every other
-    name's, replacing what ``name`` handed before (`jobs.makers.provide`; jobs.md § 1.1): the one
-    call femkit's start makes for each module of ``HANDING``, by its name, and the call a test makes
-    for a maker of its own, under a name of its own, within its process — and, at its end, with
-    nothing, by the same call (api.md § 6; testing.md § 2.1). Two makers of one operation, or two
-    places, are a defect, and nothing is handed."""
-    handed = {**_HANDS, name: hands}
-    makers.provide(handed.values())
-    _HANDS.clear()
-    _HANDS.update(handed)
 
 
 #: The verbs each name handed the vocabulary in this process (`register_verbs`): each module of
@@ -230,11 +204,9 @@ def operations() -> dict[str, Operation]:
     refused; and the server is handed what it loads before it starts — the page's declaration,
     against these operations (web.md §§ 4, 8.1); and the envs domain is handed what gives the packages
     the projects under the projects root declare, as the module of PARTS that registers it declares
-    it (envs.md § 3.6); and the jobs domain is handed what each module of HANDING declares in
-    its `HANDS`, by `register_hands` — its makers of launch folders, what a launch folder's place
-    gives its maker's action, the step a machine's setup ends with — a maker or a step naming no
-    registered operation refused (`jobs.makers.provide`; jobs.md § 1.1; envs.md § 7.3); and the
-    vocabulary is handed every registered operation's verb (`register_verbs`), and the state machines
+    it (envs.md § 3.6); and the design layer is handed the run layer's answers it says — whether a job
+    runs in a folder, and where a script of the person's runs (`_bind_run_layer`; framework.md § 7.1);
+    and the vocabulary is handed every registered operation's verb (`register_verbs`), and the state machines
     every binding the modules of ``MACHINES`` declare (`states.provide`), so neither is ever looked
     up in what happens to be imported (core.md § 7) — a verb of femkit's naming no chapter of the
     manual refused."""
@@ -252,15 +224,7 @@ def operations() -> dict[str, Operation]:
                     raise RuntimeError(f"operation {value.name!r} is declared twice")
                 found[value.name] = value
                 declared.setdefault(module_name, []).append(value.verb)
-    for module_name in HANDING:
-        register_hands(module_name, importlib.import_module(module_name).HANDS)
-    unknown = sorted(m.operation for h in _HANDS.values() for m in h.makers if m.operation not in found)
-    if unknown:
-        raise RuntimeError(f"makers of launch folders naming no registered operation: {', '.join(unknown)}")
-    ending = sorted(a.call.operation for h in _HANDS.values() for a in h.setup
-                    if a.call is not None and a.call.operation not in found)
-    if ending:
-        raise RuntimeError(f"the step a machine's setup ends with names no registered operation: {', '.join(ending)}")
+    _bind_run_layer()
     ours = [v for v in view.declared() if v.request.__module__.startswith("femkit.")]   # a test's own are its own
     unexplained = sorted(v.name for v in ours if v.manual is None)
     if unexplained:
@@ -285,3 +249,14 @@ def offered(ops: dict[str, Operation], surface: str) -> dict[str, Operation]:
     each surface's set is decided — the command line's commands, the page's routes and the page
     declaration's check."""
     return {name: op for name, op in ops.items() if surface in op.surfaces}
+
+
+def _bind_run_layer() -> None:
+    """The run layer's answers, handed to the design layer, which imports nothing of it (framework.md
+    § 7.1): the projects domain's — whether a job runs in a folder, and the jobs' addresses a move
+    carries (`jobs.stages.for_projects`); and the check frame's — where a script of the person's runs
+    and what it may import there, the environments that take a project's packages, and where a
+    project's `definitions.py` runs (`jobs.writing.for_checks`)."""
+    from femkit.jobs import stages, writing
+    project_state.provide(stages.for_projects())
+    checking.provide_scripts(writing.for_checks())

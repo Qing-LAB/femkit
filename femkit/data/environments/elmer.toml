@@ -1,6 +1,5 @@
 # Elmer built from pinned sources; its CUDA environment adds AmgX.
 # Constraint rationale: docs/decisions/0004-elmer-stability-first-baseline.md
-engine = "elmer"
 version = "26.2"                      # what `ElmerSolver -v` reports for release-26.2.1
 version_command = ["ElmerSolver", "-v"]   # read by Elmer's own version reader: no line it prints is the version alone
 description = "Elmer with MPI and OpenMP"
@@ -11,10 +10,12 @@ thread_variables = ["OMP_NUM_THREADS"]
 conda = [
   "curl",
   "mpi4py", "libblas=*=*openblas", "liblapack=*=*openblas", "scalapack",
-  "mumps-mpi", "hypre", "parmetis", "gmsh=4.15.2", "meshio", "numpy",
+  "mumps-mpi", "hypre", "parmetis", "meshio",
   # femkit writes the NetCDF files Elmer/Ice reads with xarray, on the netCDF4 library.
   "xarray",
 ]
+# Gmsh, which its checks mesh with, by gmsh's own list: each pin written once, there (envs.md § 3.2).
+includes = ["gmsh"]
 # Elmer/Ice's NetCDF readers link NetCDF's C and Fortran libraries: each taken as the MPI's build.
 mpi = ["hdf5", "libnetcdf", "netcdf-fortran", "netcdf4"]
 forbid = ["rocm", "rocalution", "cudss", "ngsolve", "netgen"]
@@ -75,11 +76,12 @@ growth = { status = "unsupported", setting = "the script's own mesh: no size is 
 
 [plan.solve]
 kind = "solve"
+loop = "femkit"                       # each set of a case's loop its own input, run in turn (jobs.md § 5.6)
+cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut in the solve's own run (geometry.md § 8)
 
-# Its parser (models.md § 9.1): its read of the VTU runs in postprocess, where meshio reads it.
+# Its parser (models.md § 9.1).
 [parser]
 path = "elmer/parser.py"
-read = "postprocess"
 
 # How its input is written (models.md §§ 6.1, 9.1), each fact measured 2026-11-28 with Elmer 26.2.
 [inputs]
@@ -155,6 +157,7 @@ preconditioning = { value = "ILU0", why = "the incomplete factorisation Elmer's 
 max_iterations = { value = 500, why = "the iteration limit at which Elmer's linear solve stops, aborting the run, as Elmer does by default" }
 steady_iterations = { value = 1, why = "a stationary step of a linear formulation is solved in one pass: one steady-state iteration" }
 nonlinear_iterations = { value = 1, why = "electrostatics is linear: one nonlinear iteration solves it" }
+output_name = { value = "case", why = "the name Elmer gives its VTU in the results folder, whatever the process count: <name>_t0001.vtu on one rank, <name>_t0001.pvtu and a piece for each rank on several (measured 2026-12-11)" }
 steady_tolerance = { value = 1.0e-8, why = "stated so that no default of Elmer's applies unseen; one steady-state iteration is taken whatever it is" }
 
 [[sources]]

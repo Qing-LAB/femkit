@@ -43,7 +43,7 @@ def check(work: Path, contract: dict, *mesh: str):
     `geometry.brep`, its verdict into `checked.json` and its outputs' record into `outputs.json`;
     ``mesh``, the script's mesh where the contract declares one."""
     write_json(work / "contract.json", contract)
-    return inside("gmsh", ["python", staged("stages/check_geometry.py", work), "contract.json", "geometry.xao",
+    return inside("gmsh", ["python", *staged("stages/check_geometry.py", work), "contract.json", "geometry.xao",
                            "groups.json", "geometry.brep", "checked.json", "outputs.json", *mesh], work)
 
 
@@ -158,24 +158,27 @@ def test_a_mesh_the_script_writes_is_checked_for_every_promised_group(tmp_path):
 def test_the_pass_through_passes_the_scripts_mesh_on_unchanged_and_maps_it_as_every_mesher_does(tmp_path):
     """Fails if the pass-through changes the mesh the script wrote, or maps it otherwise than every
     mesher's region map — each promised group by name with its elements, the mesh's own order —
-    or the one mesh check refuses it (workflow.md § 2.3: the pass-through "passes it on unchanged";
-    "The program writes its region map from the mesh and `groups.json`, under the same check as any
-    mesher's"; geometry.md § 5)."""
+    or the one mesh check refuses it; or it reads the promised groups' dimensions from anywhere but
+    the recipe document it is handed — the geometry's `groups.json` removed before it runs
+    (workflow.md § 2.3: the pass-through "passes it on unchanged"; geometry.md § 7: "The
+    pass-through takes each promised group's dimension from the recipe document it is handed, never
+    from `groups.json`"; § 5)."""
     contract = disk_contract() | {"mesh": 2}
     (tmp_path / "geometry.py").write_text(DISK_MESHED)
     write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
     assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao", "given.msh"], tmp_path).ok
     assert check(tmp_path, contract, "given.msh").ok
-    passed = inside("gmsh", ["python", staged("stages/pass_mesh.py", tmp_path), "given.msh", "groups.json",
+    (tmp_path / "groups.json").unlink()
+    write_json(tmp_path / "recipe.json", documents.make(
+        "recipe", dimension=2, groups=contract["groups"], size=0.2, order=2, growth=None, sizes={}))
+    passed = inside("gmsh", ["python", *staged("stages/pass_mesh.py", tmp_path), "given.msh", "recipe.json",
                              "mesh.msh", "regions.json"], tmp_path)
     assert passed.ok, passed.stdout
     assert (tmp_path / "mesh.msh").read_bytes() == (tmp_path / "given.msh").read_bytes()
     regions = documents.check("regions", read_json(tmp_path / "regions.json"))
     assert set(regions["groups"]) == {"body", "rim"}
     assert all(g["elements"] > 0 for g in regions["groups"].values())
-    write_json(tmp_path / "recipe.json", documents.make(
-        "recipe", dimension=2, groups=contract["groups"], size=0.2, order=2, growth=None, sizes={}))
-    judged = inside("gmsh", ["python", staged("stages/check_mesh.py", tmp_path), "recipe.json", "regions.json",
+    judged = inside("gmsh", ["python", *staged("stages/check_mesh.py", tmp_path), "recipe.json", "regions.json",
                              "checked.json", "outputs.json", "mesh.msh"], tmp_path)
     assert judged.ok, judged.stdout
 
@@ -197,21 +200,22 @@ def test_each_piece_carries_its_centre_and_measure_as_the_geometry_has_them(tmp_
 
 def netgen(work: Path, contract: dict, size: float):
     """Netgen's meshing of `<work>/geometry.brep` and `<work>/groups.json`, as the geometry's check
-    wrote them, at the largest size ``size``, then the one mesh check, each run inside the `ngsolve`
-    environment that provides the mesher, with the arguments its definition declares (netgen.toml):
-    the meshing's result where it failed, else the check's."""
+    wrote them, at the largest size ``size``, then the one mesh check, each run inside the environment
+    the run layer's table gives the mesher, `ngsolve`, with the arguments its definition declares
+    (netgen.toml): the meshing's result where it failed, else the check's."""
     mesher = catalogue.meshers(ctx())["netgen"]
+    runs = catalogue.tools(ctx()).meshers["netgen"]
     write_json(work / "recipe.json", documents.make("recipe", dimension=contract["dimension"],
                                                     groups=contract["groups"], size=size, order=1, growth=None,
                                                     sizes={}))
     files = {"{recipe}": "recipe.json", "{geometry}": "geometry.brep", "{groups}": "groups.json", "{mesh}": "mesh.vol",
              "{regions}": "regions.json", "{report}": "report.json", "{checked}": "checked.json",
              "{outputs}": "outputs.json"}
-    meshed = inside(mesher.provided_by, ["python", staged(mesher.program, work),
+    meshed = inside(runs, ["python", *staged(mesher.program, work),
                                          *[files.get(a, a) for a in mesher.arguments]], work)
     if not meshed.ok:
         return meshed
-    return inside(mesher.provided_by, ["python", staged(mesher.check[1], work),
+    return inside(runs, ["python", *staged(mesher.check[2], work),
                                        *[files.get(a, a) for a in mesher.check[2:]]], work)
 
 

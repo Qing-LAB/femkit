@@ -6,9 +6,14 @@
 tests run each example and hold it to what femkit prints
 
 A **study** says what to solve and what to vary. A **case** is one
-calculation: your study's settings at one point of its sweep. `study prep`
-writes one file for each case, holding everything that calculation needs and
-nothing else, so a case can be run, compared and repeated on its own.
+calculation on its own geometry and mesh: your study's settings at one point
+of the axes that change what your geometry script or your mesh recipe is
+handed. Every other axis — a voltage, a frequency, a material's dataset —
+is the case's **loop**: each **set** of those values is solved in turn,
+inside the case's one solve, on its one mesh. `study prep` writes one file
+for each case, holding everything that calculation needs, its loop
+included, and nothing else, so a case can be run, compared and repeated on
+its own.
 
 ```mermaid
 flowchart LR
@@ -96,8 +101,9 @@ asks for the engine first. It shows the same plan, and writes on your yes.
 
 On a machine with its record, prep's plan has a step for each case it
 writes, `cases/potential_distribution/<name>/case.json`, with the case's
-**point**: the value of each axis there, here the mesh recipe `uniform`'s
-`size`. Each case is named by its content's SHA-256 fingerprint — 64
+**point**: the value of each axis that makes cases, here the mesh recipe
+`uniform`'s `size`; and its **loop**: each set of the other axes' values,
+none here. Each case is named by its content's SHA-256 fingerprint — 64
 characters, often shown by its first twelve and `…` — so two cases with
 the same content always have the same name, and a case's name changes
 whenever anything in it does.
@@ -105,11 +111,11 @@ whenever anything in it does.
 Each case is one folder holding `case.json`: the component — its script's
 fingerprint, the definitions it is handed, its groups — and each assigned
 group's material data; the physics of each step; the mesh recipe; the
-numerics; and the point. Every number in it is written exactly, as a whole number or a
+numerics; the point; and the loop. Every number in it is written exactly, as a whole number or a
 fraction in SI base units — angles in degrees — so the 0.1 m of the mesh
 size is `"1/10"` with the dimension of a length. What is read from a case —
-its observables —, the engine that solves it and the resources each job
-asks for are not part of it: the same case is the same calculation whatever
+its observables —, the engine that solves it and the resources its stages
+ask for are not part of it: the same case is the same calculation whatever
 you read from it, whichever solver solves it, and wherever it runs. Every key of `case.json` is in the
 [cases reference](../reference/cases.md).
 
@@ -218,7 +224,7 @@ next -- check the new project:
 
 <!-- edit ~/femkit-projects/layers/studies/potential_distribution.toml -->
 ```diff
- # what varies: each axis keyed by what it varies, such as `mesh:uniform:size`; axes cross unless in `together`
+ # what varies, each axis by what it varies; one the geometry or mesh takes makes cases, others loop in each case
 -# [axes]
 +[axes]
 +
@@ -250,6 +256,39 @@ it moves with it: the geometry script is handed `interface` at each case's
 value, and the observable `potential_middle` of `layer_potentials`, whose
 function reads `case.defs.interface`, reads the potential on the interface
 wherever it lies.
+
+## An axis the solve alone takes — the loop
+
+An axis whose values your geometry script and your mesh recipe never see
+makes no case: it is each case's loop. Vary the bias on the square's right
+side, which only the physics reads:
+
+<!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
+```diff
++[axes."project:definitions.bias"]
++values = [1, 2]
++unit = "V"
++
+ # the recipe's size, halved twice
+```
+
+```console
+$ femkit study list --project square
+[study list] square: 1 study
+  study                   prep can make its cases  cases  engines that can solve it  why not
+  potential_distribution  yes                      3      elmer
+next -- prep a study:
+    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
+```
+
+Still three cases, one for each mesh size, each now with a loop of two
+sets, `bias-1V` and `bias-2V`. Each case's one solve runs both sets in
+turn, on its one mesh, and your observables are kept over the loop's axis:
+`potential_centre` is then an array over `bias`. A set is named by its
+values, as a case's job is named by its point (chapter 7).
+
+Which axes make cases is the same in every engine, so every engine solves
+the same cases and the same loop.
 
 ### Axes that step together — `[together]`
 
@@ -300,8 +339,10 @@ command that compares them is not built yet.
 
 ## What happens next
 
-Each case's stages are made by the three jobs `study prep` writes for the
-engine — its meshing, its solves, its observables — each launched with
-`femkit job launch`, and each ending with the step after it (chapter 7);
-`femkit result show` then shows each case's observables, and `femkit case
-show` one case in full.
+Each case's stages are made by the jobs `study prep` writes for the
+engine: the geometry job, which makes the study's geometries, then one job
+for each case — its mesh, its solve running its loop, its observables. Each
+is launched with `femkit job launch`, or by `bash job.sh` in its folder,
+and each ends with the step after it (chapter 7). `femkit result show`
+then shows each case's observables, and `femkit case show` one case in
+full.

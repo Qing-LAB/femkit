@@ -14,7 +14,7 @@ from femkit.core.persist import write_json
 from femkit.core.sentence import Piece
 from femkit.definitions.models import Check
 from femkit.core import dirs
-from femkit.definitions.catalogue import CUDA_SUFFIX, load_managers
+from femkit.definitions.catalogue import load_managers, load_tools
 from tests.basic.conftest import CHECK_PROGRAM
 from femkit.envs import install, layout
 from femkit.envs import manager as manager_module
@@ -23,7 +23,7 @@ from femkit.envs.records import CheckOutcome
 from femkit.envs.state import facts, machine, observe
 
 NAME = "ngsolve"
-CUDA = NAME + CUDA_SUFFIX   # the environment the device check belongs to
+CUDA = load_tools(dirs.definitions()).engines[NAME].gpu   # its GPU environment, where the device check runs
 CPU = Check(id="cpu", kind="command", timeout=60, run=["python", CHECK_PROGRAM], read="summary")
 GPU = Check(id="gpu", kind="command", timeout=60, run=["python", CHECK_PROGRAM], read="summary", device=True)
 
@@ -403,6 +403,24 @@ def test_whether_an_environment_provides_python_enters_its_install_fingerprint(d
     assert facts(ctx(), "gmsh").install_fingerprint != before
 
 
+def test_a_pin_is_written_once_and_each_recipe_naming_its_list_follows_it(definitions, manager):
+    """Fails if Gmsh's pin is written in more than one recipe — Elmer's holding Gmsh by a copy of it —
+    so moving it in `gmsh.toml` leaves `elmer` or its GPU environment solving the old one; or if
+    moving it leaves their install fingerprints as they were, or moves that of an environment whose
+    recipe names no such list, `ngsolve`'s (envs.md § 3.2: "A pin is written once … moving a pin
+    rebuilds every environment that names the list")."""
+    apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
+    names = ("elmer", "elmer-cuda", "ngsolve")
+    before = {n: facts(ctx(), n).install_fingerprint for n in names}
+    rewrite(definitions / "environments" / "gmsh.toml", '"gmsh=4.15.2"', '"gmsh=4.15.3"')
+    after = {n: facts(ctx(), n).install_fingerprint for n in names}
+    for name in ("elmer", "elmer-cuda"):
+        (create,) = [s.argv for s in planned("env.install", names=[name])[1].steps if s.id == f"{name}/create"]
+        assert [w for w in create if w.startswith("gmsh=")] == ["gmsh=4.15.3"], name
+        assert after[name] != before[name], name
+    assert after["ngsolve"] == before["ngsolve"]
+
+
 def test_the_launch_line_enters_the_check_fingerprint_of_an_environment_on_mpi(definitions, manager):
     """Fails if a change to the launch line of the MPI an environment runs on leaves its check
     results counting: the line starts each of its `command` checks on several ranks, so it decides
@@ -573,26 +591,25 @@ def test_a_setting_nothing_sets_aside_refuses_an_install_before_any_create(manag
 # ------------------------------------------------------------------ a project's packages (envs.md § 3.6)
 
 def test_a_project_package_femkits_recipe_holds_is_never_delivered_and_said_at_its_entry(manager, laplace):
-    """Fails if a project's entry naming a package femkit's recipe declares or pins for the
-    environment its table is named after — numpy, with or without a version, in `[postprocess]` or
-    in `[gmsh]` — is delivered, so a project could change femkit's environment; or if it is not said
-    at that entry of the project file, an error for a version, which the recipe decides; or if an
-    entry another environment's recipe holds — netCDF4, `postprocess`'s, listed for `gmsh` — is held
-    back from the environment it is listed for (envs.md §§ 3.6, 5; the person,
-    2026-12-03: each environment gets exactly what the project lists under its name)."""
-    with open(laplace / "project.toml", "a") as f:
-        f.write('\n[postprocess]\npackages = ["numpy<2", "python", "scikit-image"]\n'
-                '\n[gmsh]\npackages = ["numpy", "netcdf4"]\n')
+    """Fails if a project's entry naming a package femkit's recipe declares or pins for an environment
+    that takes the list — numpy, with or without a version, which `gmsh` and `postprocess` both hold —
+    is delivered there, so a project could change femkit's environment; or if it is not said at that
+    entry of the project file, an error for a version, which the recipe decides; or if an entry one
+    environment's recipe holds — netCDF4, `postprocess`'s — is held back from another that takes the
+    list, `gmsh` (models.md § 2: "Such an entry is never delivered where a recipe holds it … It is
+    still delivered to each other environment that takes the list"; envs.md §§ 3.6, 5)."""
+    kit.packages_listed(laplace, '["numpy<2", "python", "scikit-image", "netcdf4"]')
     installed("postprocess", outcomes=[])
     installed("gmsh", outcomes=[])
     found = {(i.key, i.label): i.severity for i in run("project.check", project=laplace.name).issues
              if i.code == "package-held" and i.file.endswith("project.toml")}
-    assert found == {("postprocess.packages", "numpy<2"): "error", ("postprocess.packages", "python"): "warning",
-                     ("gmsh.packages", "numpy"): "warning"}
+    assert found == {("packages", "numpy<2"): "error", ("packages", "python"): "warning",
+                     ("packages", "netcdf4"): "warning"}
     steps = {s.id: s.argv for s in planned("env.install", names=["postprocess", "gmsh"])[1].steps}
     assert [w for w in steps["postprocess/deliver"] if w in ("numpy<2", "python", "scikit-image", "netcdf4")] \
         == ["scikit-image"]
-    assert [w for w in steps["gmsh/deliver"] if w in ("numpy", "netcdf4", "scikit-image")] == ["netcdf4"]
+    assert [w for w in steps["gmsh/deliver"] if w in ("numpy<2", "python", "netcdf4", "scikit-image")] \
+        == ["netcdf4", "scikit-image"]
 
 
 def test_env_list_and_doctor_say_what_a_project_added_is_to_be_delivered(manager, laplace):
@@ -602,8 +619,7 @@ def test_env_list_and_doctor_say_what_a_project_added_is_to_be_delivered(manager
     6.1)."""
     installed("postprocess", outcomes=[])
     assert {r.name: r.deliver for r in run("env.list").rows}["postprocess"] == []
-    with open(laplace / "project.toml", "a") as f:
-        f.write('\n[postprocess]\npackages = ["scikit-image"]\n')
+    kit.packages_listed(laplace, '["scikit-image"]')
     listed = run("env.list")
     assert {r.name: (r.state, r.deliver) for r in listed.rows}["postprocess"] == ("ready", ["scikit-image"])
     (said,) = [i for i in listed.issues if i.code == "packages-to-deliver"]

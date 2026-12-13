@@ -69,21 +69,26 @@ def runs_kept() -> dict[str, int]:
 
 def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(laplace):
     """Fails if prep's definitions step does not compute each computed definition at every distinct
-    set of the constants its sweep gives, in one run per plan — its preview and its apply, and a
+    set of the constants its sweep gives — every point of its cases and every set of their loops,
+    six for three sides and two biases — in one run per plan — its preview and its apply, and a
     later one, reading femkit's cache — or does not write `computed/<study>/definitions.nc` whole
     with every value, saying each in its declared unit in its plan, and when they were computed,
     `date_created`, a moment as femkit writes one; if a case does not hold the value it got, its
     script's input among them; or if a second prep writes the values again though nothing they rest
     on changed — the moment they were computed none of it (models.md § 3: "That step keeps their
-    values for its study"; "when they were computed, `date_created` … None of it is ever compared";
+    values for its study"; "Prep computes every point of the study's cases and every set of their
+    loops"; "when they were computed, `date_created` … None of it is ever compared";
     "A plan runs them once, cached in femkit's cache by what they rest on"; "Each case records the
     values it got. That record is the one source of a case's values, a geometry script's included";
     workflow.md § 7)."""
     from femkit.models import definitions
+    with open(laplace / "studies" / "potential_distribution.toml", "a") as f:   # the bias, each case's loop
+        f.write('\n[axes."project:definitions.bias"]\nvalues = [1, 2]\nunit = "V"\n')
     op, plan, c = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
     (step,) = [s for s in plan.steps if s.id.startswith("definitions:")]
-    assert step.describe == ("write computed/potential_distribution/definitions.nc: at side = 1 m: half = 0.5 m; "
-                             "at side = 2 m: half = 1 m; at side = 3 m: half = 1.5 m")
+    assert step.describe == "write computed/potential_distribution/definitions.nc: " + "; ".join(
+        f"at bias = {b} V, side = {s} m: half = {h} m" for s, h in (("1", "0.5"), ("2", "1"), ("3", "1.5"))
+        for b in ("1", "2"))
     ran = runs_kept()
     assert ran
     op.apply(plan, c)
@@ -91,7 +96,8 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
     held = persist.read_record(laplace / "computed" / "potential_distribution" / "definitions.nc", definitions.KeptValues)
     assert held.reads, held.problem
     values = held.value.entries()
-    assert [v["half"] for v in values] == [0.5, 1.0, 1.5] and [v["side"] for v in values] == [1.0, 2.0, 3.0]
+    assert [v["half"] for v in values] == [0.5, 0.5, 1.0, 1.0, 1.5, 1.5]
+    assert [(v["side"], v["bias"]) for v in values] == [(s, b) for s in (1.0, 2.0, 3.0) for b in (1.0, 2.0)]
     created = held.value.attributes.created
     assert clock.stamp(datetime.fromisoformat(created)) == created
     inputs = [json.loads(f.read_text())["component"]["inputs"]["half"]
@@ -148,3 +154,36 @@ def test_a_saves_plan_names_the_computed_definitions_the_change_computes_again_a
     assert [(i.code, i.file) for i in plan.issues if i.code in ("cases-wait", "cases-no-longer-made")] == [
         ("cases-wait", "studies/potential_distribution.toml")]
     assert runs_kept() == ran
+
+
+#: A mesh size axis whose values a function of `definitions.py` returns, in SI (models.md §§ 3, 5.1).
+SIZES = ('[axes."mesh:uniform:size"]\nfunction = "sizes"\n',
+         "\n\ndef sizes():\n    return [defs.side / 10, defs.side / 20]\n")
+
+
+def test_an_axis_takes_its_values_from_its_function(laplace):
+    """Fails if an axis naming a `function` of `definitions.py` in place of its values does not load,
+    or does not make a case at each value the function returns, from the constants as written, each
+    in SI as the function returned it — the side's tenth and twentieth, 1/10 m and 1/20 m exactly —
+    or if those values are not kept with the computed definitions, the axis by its address along a
+    dimension of its own (models.md § 5.1: "In place of `values`, an axis may state `function`: the
+    name of the function in the project's `definitions.py` that returns them, as a list of plain
+    numbers in SI, computed at prep"; § 3: "An axis's values from its `function` are kept with
+    them, each axis by its address, a variable along a dimension of its own, in SI")."""
+    from femkit.models import definitions
+    study = laplace / "studies" / "potential_distribution.toml"
+    text = study.read_text()
+    start = text.index(SIDE_AXIS)
+    study.write_text(text[:start] + SIZES[0] + text[start + len(SIDE_AXIS):])
+    with open(laplace / "definitions.py", "a") as f:
+        f.write(SIZES[1])
+    assert not [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]
+    outcome = kit.apply("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
+    assert outcome.ok() and len(outcome.added) == 2
+    held = sorted(Fraction(json.loads(f.read_text())["point"]["mesh:uniform:size"]["value"])
+                  for f in (laplace / "cases" / "potential_distribution").glob("*/case.json"))
+    assert held == [Fraction(1, 20), Fraction(1, 10)]
+    kept = persist.read_record(laplace / "computed" / "potential_distribution" / "definitions.nc",
+                               definitions.KeptValues)
+    assert kept.reads, kept.problem
+    assert kept.value.axes() == {"mesh:uniform:size": [0.1, 0.05]}

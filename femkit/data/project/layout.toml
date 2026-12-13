@@ -99,7 +99,7 @@ manual = "3-write-each-part.md"
 
 # ------------------------------------------------------------------ the folders that hold no part
 #
-# What the door forms inside one — a case's file, a stage's calculation folder, a launch folder, a
+# What the door forms inside one — a case's file, a stage's folder, a job's folder, a
 # study's kept definitions — is declared once, under `holds`, its path from the folder each step it
 # is formed from in braces.
 
@@ -120,7 +120,7 @@ holds = { definitions = "{study}/definitions.nc" }
 [folders.runs]
 writer = "run"
 moves = "yes"
-holds = { stage = "{study}/{machine}/{kind}/{id}", launch = "{study}/{machine}/launch/{name}" }
+holds = { stage = "{study}/{machine}/{kind}/{id}", job = "{study}/{machine}/jobs/{name}" }
 
 [folders.results]
 writer = "femkit"

@@ -1,18 +1,18 @@
 """A stage's record (workflow.md § 4; ADR 0036, as ADR 0037 decision 1 amends it): what it is made
 from — `stage.json`, its model `StageFile`, written and read here alone (`kept`, `read`), by the name
-the workflow's own declaration gives it, `stages.toml`'s `stage_record` (`named`): to the jobs
-domain, which knows nothing of stages, it is a calculation folder's record (jobs.md § 1.1), which
-that domain alone finds in a folder (`folders.record_file`, `file`) — and its ID, the SHA-256 of
+the workflow's own declaration gives it, `stages.toml`'s `stage_record` (`named`), beside a stage
+folder's request (jobs.md § 1.1), in whichever folder the run layer hands (`file`, `read`) — and its
+ID, the SHA-256 of
 the record and its shape number, as canonical JSON (core.md § 4): a record of another shape is never
 at a stage's ID, and is invalid as every file is (conventions § 2).
 
 **A stage is made from what it depends on, and nothing else, by one rule for every kind**: its
 kind; each stage it takes an input from, by the role of that input; its documents, each with its
 whole content — a solve's writer input among them, without a sentence of femkit's (`form.recorded`);
-its filler — its type, its name and the SHA-256, as a value, of the parts of its declaration its
-filler type names (`filler`); the files it brings, each by its SHA-256; for a kind keyed by the
-engine, the engine. No field is one kind's alone. Each part is kept by its name, never folded into
-another.
+its tool — its name and the SHA-256, as a value, of the parts of its declaration it reads, the
+formats it reads and writes, an engine held by its name alone (`tool`); the files it brings, each by
+its SHA-256; for a kind keyed by the engine, the engine. No field is one kind's alone. Each part is
+kept by its name, never folded into another.
 
 **Never how it runs**: no environment, no machine, no process count, thread or GPU — the run
 layer's (jobs.md). Never femkit's code, how the environment is installed, a whole plan, or a part
@@ -21,8 +21,7 @@ with its copy, by the prepare that copies it, in `prepared.json` (jobs.md § 3).
 
 **Its documents** are built here, each by its kind (`BUILDERS`, the stage programs' documents'
 kinds, `documents.SHAPES`), from the stage as the graph derives it and the context its kind lists
-alone (workflow.md § 5) — the very documents folder writing writes into its folder. And what a
-stage of a kind states inside a job (`within`) is here too (workflow.md § 5).
+alone (workflow.md § 5) — the very documents folder writing writes into its folder.
 """
 
 from __future__ import annotations
@@ -44,13 +43,11 @@ from femkit.core.schema import LENGTH, Model
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Units
 from femkit.definitions import catalogue
-from femkit.definitions.stages import StageKind
+from femkit.definitions.stages import document
 from femkit.core.errors import Refused
 from femkit.engines import form
 from femkit.engines.stages import documents
 from femkit.geometry import steps as geometry_steps
-from femkit.jobs import folders, runs
-from femkit.jobs.request import Resources
 from femkit.models import cases
 from femkit.models.observables import OBSERVABLE, OBSERVED
 from femkit.projects import door
@@ -58,7 +55,7 @@ from femkit.projects.addresses import Address
 
 #: The shape `stage.json` is written in (models.md § 2): a file of another reads `unreadable`, never as
 #: a stage (workflow.md § 4) — part of a stage's ID, so raising it makes every stage anew once.
-SHAPE = 8
+SHAPE = 11
 
 
 #: The key of a field's words in the person's terms, where a stage made anew names what differs
@@ -87,15 +84,20 @@ class _Held(Model):
         return {k: v for k, v in handler(self).items() if v is not None}
 
 
-class StageTool(_Held):
-    """What fills a stage (workflow.md §§ 2.1, 4): its filler type, its declaration's name, and the
-    SHA-256 of the parts of its declaration its filler type names, `stage_parts` — none where it
-    names none of them: held by its name alone."""
+#: The parts of a tool's declaration a stage reads, and is made from: the formats it reads and writes
+#: — never its description, its basis or the programs it runs, which are femkit's code (workflow.md
+#: § 4).
+TOOL_PARTS = ("reads", "writes")
 
-    type: str = Field(description="its filler type")
+
+class StageTool(_Held):
+    """A stage's tool (workflow.md §§ 2.1, 4): its declaration's name, and the SHA-256 of the parts of
+    its declaration it reads, the formats it reads and writes — none for an engine, held by its name
+    alone."""
+
     name: str = Field(description="its declaration, by its name")
-    sha256: str | None = Field(default=None, description="the SHA-256, as canonical JSON, of the parts of its "
-                               "declaration its filler type names (`stage_parts`); none where it names none")
+    sha256: str | None = Field(default=None, description="the SHA-256, as canonical JSON, of the formats it reads "
+                               "and writes; none for an engine, held by its name alone")
 
 
 #: The document a solve's record holds of what its engine's write is handed (workflow.md § 4): the
@@ -128,7 +130,7 @@ def recorded(shape: Any) -> Any:
     return shape
 
 #: Each document a stage's record holds, by its kind — every kind of the stage programs' documents
-#: (`documents.SHAPES`), each by its one model (`runs.model`), and a solve's writer input, in the
+#: (`documents.SHAPES`), each by its one model (`stages.document`), and a solve's writer input, in the
 #: shape its one home declares (`femkit/engines/form.py`): what a stage's record holds of each, its
 #: whole content.
 Documents = create_model(
@@ -136,31 +138,13 @@ Documents = create_model(
     __doc__="Each document of a stage's record, by its kind, with its whole content, in the shape the stage "
             "programs' documents declare (`femkit/engines/stages/documents.py`), and a solve's writer input in "
             "the shape `femkit/engines/form.py` declares",
-    **{kind: (runs.model(kind) | None, Field(default=None, description=f"its `{kind}` document"))
+    **{kind: (document(kind) | None, Field(default=None, description=f"its `{kind}` document"))
        for kind in documents.SHAPES},
-    **{WRITER_INPUT: (recorded(form.Handed) | None, Field(
-        default=None, description="for a solve, its writer input: every value its engine's write is handed, with its "
-                                  "handle and its unit, and no sentence of femkit's",
+    **{WRITER_INPUT: (list[recorded(form.Handed)] | None, Field(
+        default=None, description="for a solve, its writer input at each set of its case's loop, in order — one where "
+                                  "it has none: every value its engine's write is handed, with its handle and its "
+                                  "unit, and no sentence of femkit's",
         json_schema_extra=_said("the values femkit hands the engine")))})
-
-
-class Extras(_Held):
-    """For a solve, what it is made from beside its documents until checklist item 14b: its case's
-    ID (workflow.md § 4); none for any other kind."""
-
-    case: str | None = Field(default=None, description="the case's ID, its content every value final, until "
-                                                       "checklist item 14b",
-                             json_schema_extra=_said("the case's values"))
-
-
-class PreparedFor(Model):
-    """For a solve, what it was prepared for (models.md § 9.4) — none of what it is made from again."""
-
-    study: str = Field(description="its study")
-    input: dict[str, str] = Field(description="each file of its input as femkit rendered it, with its SHA-256")
-    command: list[str] = Field(description="the command its form returns")
-    writes: list[str] = Field(description="the artifact types its form says it writes")
-    scaling: float = Field(description="the coordinates' scaling, the frame's unit to the engine's length unit")
 
 
 class Record(Model):
@@ -175,28 +159,23 @@ class Record(Model):
                                         json_schema_extra=_said("the {name} stage it reads"))
     documents: Documents = Field(description="each document femkit writes for it, by its kind, with its whole "
                                              "content", json_schema_extra=_said("the {name} femkit writes for it"))
-    filler: StageTool | None = Field(description="what fills it, where a filler does: its type, its name and the "
-                                              "SHA-256 of the parts of its declaration it is made from",
-                                  json_schema_extra=_said("what fills it ({name})"))
+    tool: StageTool | None = Field(description="its tool, where it is not its own kind: its name and the SHA-256 of "
+                                               "the parts of its declaration it reads",
+                                   json_schema_extra=_said("its tool ({name})"))
     brings: dict[str, str] = Field(description="each file of the part it brings, by its name, with its SHA-256",
                                    json_schema_extra=_said("your file {name}"))
-    extras: Extras = Field(description="for a solve, its case's ID, until checklist item 14b")
     engine: str | None = Field(description="the engine, for a kind keyed by it", json_schema_extra=_said("the engine"))
 
 
 class StageFile(Model):
     """`stage.json`: the stage's record, `record`, whose canonical SHA-256 with the record's shape is
-    its ID; and, for a solve, what it was prepared for, `prepared`, until checklist item 14b
-    (workflow.md § 4; models.md § 9.4)."""
+    its ID (workflow.md § 4). What a folder was prepared for is its `prepared.json`, the run layer's
+    one record of it (jobs.md § 3)."""
 
     schema_: Literal[SHAPE] = Field(alias="schema", description="the shape of this file, raised when it changes — "
                                     "part of the stage's ID, so raising it makes every stage anew",
                                     json_schema_extra={"doc": "models.md § 2"})
     record: Record = Field(description="what it is made from, whose canonical SHA-256 with the shape is its ID")
-    prepared: PreparedFor | None = Field(default=None, description="for a solve, what it was prepared for: the study, "
-                                      "the files of its input with their SHA-256, the command and what its form says "
-                                      "it writes, the coordinates' scaling",
-                                      json_schema_extra={"doc": "models.md § 9.4"})
 
     @property
     def kind(self) -> str:
@@ -207,24 +186,25 @@ class StageFile(Model):
         return self.record.takes_from
 
 
-def filler(type_: str, name: str, declaration: Any, parts: list[str]) -> StageTool:
-    """What fills a stage, as its identity holds it (workflow.md § 4): its filler type, its name, and
-    the SHA-256, as canonical JSON, of the ``parts`` of its ``declaration`` its filler type names
-    (`stage_parts`) — none where it names none, the filler held by its name alone."""
+def tool(name: str, declaration: Any) -> StageTool:
+    """A stage's tool, as its record holds it (workflow.md § 4): its name, and the SHA-256, as
+    canonical JSON, of the parts of its ``declaration`` it reads, `TOOL_PARTS` — none for a
+    declaration that declares none of them, an engine's, held by its name alone."""
+    parts = [p for p in TOOL_PARTS if p in type(declaration).model_fields]
     if not parts:
-        return StageTool(type=type_, name=name)
+        return StageTool(name=name)
     held = declaration.model_dump(mode="json", by_alias=True)
-    return StageTool(type=type_, name=name, sha256=persist.canonical_sha256({p: held[p] for p in parts}))
+    return StageTool(name=name, sha256=persist.canonical_sha256({p: held[p] for p in parts}))
 
 
 def made(kind: str, takes_from: dict[str, Took] | None = None, *, documents: dict[str, Any] | None = None,
-         filler: StageTool | None = None, brings: dict[str, bytes] | None = None, case: str | None = None,
+         tool: StageTool | None = None, brings: dict[str, bytes] | None = None,
          engine: str | None = None) -> Record:
     """The record of a stage of ``kind``, by the one rule (workflow.md § 4): each file it brings by its
-    SHA-256; for a solve, its ``case``, until checklist item 14b; nothing of where or how it runs."""
-    return Record(kind=kind, takes_from=takes_from or {}, documents=documents or {}, filler=filler,
+    SHA-256; never its case's ID, nor anything of where or how it runs."""
+    return Record(kind=kind, takes_from=takes_from or {}, documents=documents or {}, tool=tool,
                   brings={name: persist.digest(data) for name, data in sorted((brings or {}).items())},
-                  extras=Extras(case=case), engine=engine)
+                  engine=engine)
 
 
 def _held(record: Record) -> dict[str, Any]:
@@ -261,9 +241,7 @@ def differs(old: Record, new: Record, files: Mapping[str, str]) -> list[Sentence
         a, b = was.get(key), now.get(key)
         if a == b:
             continue
-        if key == "extras":
-            out += [say(_words(Extras, k)) for k in Extras.model_fields if (a or {}).get(k) != (b or {}).get(k)]
-        elif key in named_:
+        if key in named_:
             a, b = a or {}, b or {}
             for name in sorted({*a, *b}):
                 if a.get(name) == b.get(name):
@@ -283,24 +261,24 @@ def named(ctx: Context) -> str:
     return catalogue.stages(ctx).stage_record
 
 
-def kept(ctx: Context, record: Record, prepared: dict[str, Any] | None = None) -> dict[str, bytes]:
+def kept(ctx: Context, record: Record) -> dict[str, bytes]:
     """`stage.json`, as its folder keeps it — the stage's record to the jobs domain's one writer
-    (jobs.md § 1.1): its record, and, for a solve, what it was prepared for."""
-    held = StageFile(schema=SHAPE, record=record, prepared=prepared)
+    (jobs.md § 1.1)."""
+    held = StageFile(schema=SHAPE, record=record)
     return {named(ctx): persist.json_text(held.model_dump(mode="json", by_alias=True)).encode("utf-8")}
 
 
 def file(ctx: Context, folder) -> Path:
-    """Where the stage in ``folder`` keeps its record, `stage.json`, as the jobs domain finds a
-    folder's record (jobs.md § 1.1)."""
-    return folders.record_file(folder, named(ctx))
+    """Where the stage in ``folder`` keeps its record, `stage.json`, beside its request (jobs.md
+    § 1.1)."""
+    return Path(folder) / named(ctx)
 
 
 def read(ctx: Context, folder) -> persist.Read:
     """The record of the stage in ``folder``, as its `stage.json` says, in whichever machine's run
     folder it lies (workflow.md § 4): there or not, and, where it does not read in the shape femkit
     writes, why — a file stating another shape does not load (models.md § 2)."""
-    return folders.read_record(folder, named(ctx), StageFile)
+    return persist.read_record(file(ctx, folder), StageFile)
 
 
 def programs_in(templates: list[list[str] | None], registry: Mapping[str, Any]) -> list[str]:
@@ -309,28 +287,13 @@ def programs_in(templates: list[list[str] | None], registry: Mapping[str, Any]) 
     return sorted({a for template in templates if template for a in template if a in registry})
 
 
-# ------------------------------------------------------------------ a stage inside its job
-
-def resources(job: Resources) -> Resources:
-    """A stage inside a meshing or an observe job (workflow.md § 5): the job's queue, wall and
-    memory, one rank, the job's cores — its ranks × threads — as its threads, and no GPU."""
-    return Resources(ranks=1, threads=job.cores, gpus=0, **job.shared())
-
-
-def within(kind: StageKind, job: Resources) -> Resources:
-    """What a stage of ``kind`` inside a job holding ``job`` states: a kind of one process, as a
-    stage inside a meshing or an observe job; a solve, the job's own counts (workflow.md § 5) — what
-    its request states, and the GPUs its environment resolves by (jobs.md § 1.3)."""
-    return resources(job) if kind.one_process else job
-
-
 # ------------------------------------------------------------------ its documents
 
 @dataclass(frozen=True)
 class Handing:
     """What building a stage's documents reads beside the stage (workflow.md § 5): the unit table;
     the artifact types; the programs; the artifact type of the run-status record (`stages.toml`'s
-    `status`); the name of a run's record of what it shared; the study's formulation; the project
+    `status`); the study's formulation; the project
     as opened — the part a stage brings, its files and its text; and the project's check, as its
     folder's state allows it (`projects.state.checking`): the next step of a refusal here."""
 
@@ -338,7 +301,6 @@ class Handing:
     artifacts: Mapping[str, Any]
     programs: Mapping[str, Any]
     status: str
-    shared: str
     formulation: Any
     opened: door.Opened
     check: tuple[view.Action, ...]
@@ -358,11 +320,13 @@ def _frame(s: Any) -> tuple[int, str, dict[str, int]]:
             {g: int(Fraction(d)) for g, d in component.groups.items()})
 
 
-def _provenance(s: Any) -> dict[str, str]:
+def _provenance(s: Any, h: Handing) -> dict[str, str]:
     """What a file a stage's run writes says it applies to (models.md § 3), of what the stage is
-    made from: the study, the case and the engine — never where it runs, which its run says
-    (workflow.md § 4)."""
-    return {"study": s.study.address.name, "case": s.case_id, "engine": s.engine}
+    made from: the study, the case's point — its values of the axes that make cases, never its ID,
+    which its loop changes — and the engine; never where it runs, which its run says (workflow.md
+    § 4)."""
+    point = cases.at_point({k: cases.shown(v, h.units) for k, v in s.case.point.items()})
+    return {"study": s.study.address.name, "point": point, "engine": s.engine}
 
 
 def _inputs(s: Any, h: Handing) -> dict:
@@ -371,21 +335,22 @@ def _inputs(s: Any, h: Handing) -> dict:
     for name, held in s.case.component.inputs.items():
         q = cases.quantity(held)
         values[name] = _length(held, unit, h.units) if q.dimension == LENGTH else float(q.value)
-    return documents.make("inputs", definitions=values)
+    return documents.make(documents.INPUTS, definitions=values)
 
 
 def _contract(s: Any, h: Handing) -> dict:
     dimension, _, groups = _frame(s)
     mesh = s.part.data.outputs.mesh if s.part is not None else None
-    return documents.make("contract", dimension=dimension, groups=groups,
+    return documents.make(documents.CONTRACT, dimension=dimension, groups=groups,
                           mesh=mesh.order if mesh is not None else None)
 
 
 def _recipe(s: Any, h: Handing) -> dict:
     dimension, unit, groups = _frame(s)
     recipe = s.case.mesh
-    return documents.make("recipe", dimension=dimension, groups=groups, size=_length(recipe.size, unit, h.units),
-                          order=int(Fraction(recipe.order)), growth=_number(recipe.growth),
+    return documents.make(documents.RECIPE, dimension=dimension, groups=groups,
+                          size=_length(recipe.size, unit, h.units), order=int(Fraction(recipe.order)),
+                          growth=_number(recipe.growth),
                           sizes={g: _length(v, unit, h.units) for g, v in recipe.sizes.items()})
 
 
@@ -393,37 +358,31 @@ def _handed(s: Any, h: Handing) -> dict:
     """The groups a conversion hands its engine (geometry.md § 8): each promised group of a dimension
     its converter hands."""
     dimension, _, groups = _frame(s)
-    return documents.make(HANDED, dimension=dimension, groups=geometry_steps.handed(s.declaration, dimension, groups))
+    return documents.make(documents.HANDED, dimension=dimension,
+                          groups=geometry_steps.handed(s.declaration, dimension, groups))
 
 
 def mesh_keeps(maker: Any) -> dict[str, int] | None:
     """The groups the engine's mesh keeps, by the stage ``maker`` that made it: those its conversion
     hands the engine, by their dimensions — its `handed` document's — or None, every group kept, where
     a stage that converts nothing made the mesh (models.md § 9.1)."""
-    held = maker.documents.get(HANDED)
+    held = maker.documents.get(documents.HANDED)
     return None if held is None else held["groups"]
-
-
-def _ranks(s: Any, h: Handing) -> dict:
-    """The solve's rank count, where the converter cuts the engine's mesh for it — the graph's one
-    check of that, which hands it in ``s.extra`` — 1 where it does not (geometry.md § 8; workflow.md
-    § 4)."""
-    return documents.make("ranks", ranks=s.extra.get("ranks", 1))
 
 
 def _names(s: Any, h: Handing) -> dict:
     """Each group name the solve's input uses (models.md § 9.1), from what its write is handed."""
-    return documents.make("names", names=sorted(g.name for g in s.handed.groups))
+    return documents.make(documents.NAMES, names=sorted({g.name for h in s.handed for g in h.groups}))
 
 
 def _read(s: Any, h: Handing) -> dict:
     """The read's (workflow.md § 2.4): the formulation's field and its unit, the standard form the
     stage gives, the role it is handed the run-status record under, and its file's provenance."""
     form = next(h.artifacts[ty].form for ty in s.gives.values() if h.artifacts[ty].form is not None)
-    return documents.make("read", field=h.formulation.unknown.name, unit=h.formulation.unknown.unit,
+    return documents.make(documents.READ, field=h.formulation.unknown.name, unit=h.formulation.unknown.unit,
                           dimension=_frame(s)[0], form=form.model_dump(mode="json"),
                           status=next(r for r, i in s.takes.items() if i.type == h.status),
-                          attributes=_provenance(s))
+                          attributes=_provenance(s, h))
 
 
 def handed(value: Any) -> Any:
@@ -441,12 +400,14 @@ def handed(value: Any) -> Any:
 
 def _observe(s: Any, h: Handing) -> dict:
     """An observe stage's (models.md § 10.1): each observable of the part it brings with its
-    function, type and units, its `long_name` the comment above its table, else its name; the
-    values at the case's point of the definitions they take — the case's own, each by its declared
-    type (`handed`), refused at prep where one cannot be handed; the study, the engine, the solve's
-    folder, the file of the run's record of what it shared, the part's script as the layout fixes
-    it, its program's time limit and the file's provenance — the script's SHA-256 its program adds,
-    from the script it ran, which the stage holds once, in `brings`."""
+    function, type and units, its `long_name` the comment above its table, else its name; each set
+    of the case's loop — one, unnamed, where it has none — with the values there of the definitions
+    they take — the case's own, each by its declared type (`handed`), refused at prep where one
+    cannot be handed; the loop's dimensions, each coordinate on it in SI (`_loop`); the study, the
+    engine, the solve's folder, the part's script as the layout fixes it, and the file's provenance — the script's SHA-256 its program adds, from the
+    script it ran, which the stage holds once, in `brings`; never its program's time limit, which
+    femkit's zip hands its run, nor the name of its run's record of what it took, a run fact its program
+    is handed as a placeholder, `{shared}` (workflow.md § 4; framework.md § 7.1)."""
     part, units = s.part, h.units
     table = h.opened.layout.objects[OBSERVABLE].keys
     observables, taken = {}, set()
@@ -457,8 +418,10 @@ def _observe(s: Any, h: Handing) -> dict:
                              "dims": {d: units.si(units.unit(u).dimension) for d, u in o.dims.items()},
                              "line": None}
         taken |= set(o.takes.definitions)
-    defs = {name: handed(s.values.get(name)) for name in sorted(taken)}
-    lacking = [n for n, v in defs.items() if v is None]
+    made = s.made_case
+    sets = [{"name": one.name, "defs": {name: handed(one.definitions.get(name)) for name in sorted(taken)}}
+            for one in made.sets]
+    lacking = list(dict.fromkeys(n for one in sets for n, v in one["defs"].items() if v is None))
     if lacking:
         raise Refused(say("the observables of {part} take {name}, which has no value at a case of {study} femkit can "
                           "hand them: a whole number, a real or a complex one", part=part.address.name, name=lacking[0],
@@ -466,25 +429,56 @@ def _observe(s: Any, h: Handing) -> dict:
                       h.check, code=NOT_HANDED, subject=str(Address(part.address.kind, part.address.name, ("observables",))))
     solve = next(i.source for i in s.takes.values() if i.source.declared.sourced("outputs") == "form")
     script = h.opened.layout.script(part.address.kind)
-    (program,) = programs_in([s.declared.program], h.programs)
-    return documents.make("observe", observables=observables, defs=defs, study=s.study.address.name,
-                          engine=s.engine, solve=f"{solve.kind}/{solve.id}", shared=h.shared, script=script,
-                          timeout=h.programs[program].timeout,
-                          attributes={"schema": OBSERVED, **_provenance(s), "part": str(part.address)})
+    return documents.make(documents.OBSERVE, observables=observables, sets=sets, loop=_loop(made, h),
+                          study=s.study.address.name, engine=s.engine, solve=f"{solve.kind}/{solve.id}",
+                          script=script,
+                          attributes={"schema": OBSERVED, **_provenance(s, h), "part": str(part.address)})
+
+
+def _loop(made: cases.MadeCase, h: Handing) -> list[dict]:
+    """The dimensions of a case's loop, in order (models.md § 10.1): each loop axis one, named as a
+    case's label names it, its values in SI its coordinate; a group stepping together one, named by
+    the group, each of its axes a coordinate on it — each value as its set's table holds it, a
+    quantity in its SI unit, a number as itself, a dataset by its name."""
+    out = []
+    written = made.sets[0].point if made.sets else {}
+    for dimension, coordinates in made.dims:
+        steps = list(dict.fromkeys(tuple(_coordinate(row[a], getattr(written.get(a), "unit", None), h)
+                                         for _, a in coordinates) for row in made.case.loop))
+        out.append({"dimension": dimension, "coordinates": {
+            name: {"values": [step[i][0] for step in steps], "units": steps[0][i][1]}
+            for i, (name, _) in enumerate(coordinates)}})
+    return out
+
+
+def _coordinate(held: Any, unit: str | None, h: Handing) -> tuple[Any, str]:
+    """A loop axis's value as a coordinate holds it, with its unit: a quantity in SI, its unit the
+    one its axis is written in where that is an SI unit, `V`, else the SI unit of its dimension; a
+    number's exact text a number, a name as itself."""
+    q = cases.quantity(held)
+    if q is not None:
+        named = unit is not None and h.units.unit(unit).value == 1 and h.units.unit(unit).dimension == q.dimension
+        return float(q.value), unit if named else h.units.si(q.dimension) if q.dimension else "1"
+    try:
+        return float(Fraction(str(held))), "1"
+    except (ValueError, ZeroDivisionError):
+        return str(held), "1"
 
 
 #: The code of prep's refusal of a definition an observable takes that cannot be handed to it.
 NOT_HANDED = "not-handed"
 
-#: The document a conversion is handed: the groups it hands its engine (geometry.md § 8).
-HANDED = "handed"
-
-#: Each document a stage may be handed and its record holds, by its kind (`documents.SHAPES`): what
+#: Each document a stage may be handed and its record holds, by its name (`documents.SHAPES`): what
 #: builds it. The solve's `parameters` comes from the form its write returns, built by prep, and is
 #: derived from its writer input, so its record holds it not (workflow.md § 4).
 BUILDERS: dict[str, Callable[[Any, Handing], dict]] = {
-    "inputs": _inputs, "contract": _contract, "recipe": _recipe, HANDED: _handed,
-    "ranks": _ranks, "names": _names, "read": _read, "observe": _observe}
+    documents.INPUTS: _inputs, documents.CONTRACT: _contract, documents.RECIPE: _recipe, documents.HANDED: _handed,
+    documents.NAMES: _names, documents.READ: _read, documents.OBSERVE: _observe}
+
+#: The documents a case's geometry and its mesh are handed, by their names (workflow.md § 4): the
+#: component's inputs and the mesh recipe. An axis that makes cases changes one of them
+#: (`axes.changes`), and they tell one case's stages from another's (`fed`, `of_case`).
+FED = (documents.INPUTS, documents.RECIPE)
 
 
 def built(s: Any, h: Handing) -> dict[str, Any]:
@@ -492,4 +486,61 @@ def built(s: Any, h: Handing) -> dict[str, Any]:
     from its listed context alone (workflow.md § 5): each its kind declares that a builder builds,
     and, for a stage an engine's write is handed for, its writer input (`form.recorded`)."""
     out = {d: BUILDERS[d](s, h) for d in s.declared.documents if d in BUILDERS}
-    return out | ({WRITER_INPUT: form.recorded(s.handed)} if s.handed is not None else {})
+    return out | ({WRITER_INPUT: [form.recorded(h) for h in s.handed]} if s.handed is not None else {})
+
+
+# ------------------------------------------------------------------ a case's stages, by their records
+
+def fed(case: cases.Case, units: Units) -> dict[str, dict]:
+    """The documents ``case``'s geometry and mesh are handed (`FED`), each built from the case
+    alone, as their builders build them: the values that tell one case's stages from another's
+    (models.md § 5.1), never its ID, which no record holds (workflow.md § 4)."""
+    s, h = types.SimpleNamespace(case=case), types.SimpleNamespace(units=units)
+    return {kind: BUILDERS[kind](s, h) for kind in FED}
+
+
+def of_case(records: Mapping[Any, Record], case: cases.Case, units: Units,
+            took: Callable[[Any, Took], Any], writer: Callable[[Record, cases.Case], Any] | None = None) -> set[Any]:
+    """The stages of ``records`` that are ``case``'s (workflow.md § 4: "A case's stages are those whose
+    values of what they are fed are the case's"): each whose own documents and those of every stage
+    it takes from, each in turn, hold each of `FED`, each as the case's own — its geometry's, its
+    mesh's, and every stage after its mesh — and whose solve's writer input, and that of every solve
+    it takes from, is the one ``writer`` gives for the case at every set of its loop, as its record
+    holds it — so a solve on the same mesh with another loop is another case's — with every stage
+    they take from. ``took`` gives the key of the stage a record takes from, by its `Took`."""
+    own = {k: persist.canonical_sha256(v) for k, v in fed(case, units).items()}
+    memo: dict[Any, tuple[dict[str, set[str]], bool] | None] = {}
+
+    def held(key: Any) -> tuple[dict[str, set[str]], bool]:
+        if memo.get(key) is None:
+            memo[key] = ({}, False)          # a stage taking from itself, through a broken record, ends here
+            record = records.get(key)
+            found: dict[str, set[str]] = {}
+            fed_its = True
+            if record is not None:
+                docs = record.documents.model_dump(mode="json", by_alias=True)   # as its builder made it
+                for kind in FED:
+                    if docs.get(kind) is not None:
+                        found.setdefault(kind, set()).add(persist.canonical_sha256(docs[kind]))
+                if writer is not None and docs.get(WRITER_INPUT) is not None:
+                    fed_its = writer(record, case) == docs[WRITER_INPUT]
+                for t in record.takes_from.values():
+                    sums, ok = held(took(key, t))
+                    fed_its = fed_its and ok
+                    for kind, held_sums in sums.items():
+                        found.setdefault(kind, set()).update(held_sums)
+            memo[key] = (found, fed_its)
+        return memo[key]
+
+    mine = {k for k in records if held(k)[1] and held(k)[0].keys() == own.keys()
+            and all(held(k)[0][d] == {own[d]} for d in own)}
+    out, todo = set(mine), list(mine)
+    while todo:
+        key = todo.pop()
+        record = records.get(key)
+        for t in record.takes_from.values() if record is not None else ():
+            k = took(key, t)
+            if k in records and k not in out:
+                out.add(k)
+                todo.append(k)
+    return out
