@@ -179,7 +179,8 @@ what it waits for. Each item's design stands in its entry below.
 1. [ ] **14r, a job started where femkit never runs again** (entry below),
    then **14p** beside it.
 2. [ ] **14l**: reproduce and fix `study prep` refusing itself for a
-   component that writes its own mesh in Elmer.
+   component that writes its own mesh in Elmer; **14u**: Runs fitting a job
+   chosen in view.
 3. [ ] **14b's remainder**, small (its entry below).
 4. [ ] **14e, the map**, then T's slices 2–5 (15–18), 18b, 18c.
 5. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
@@ -223,7 +224,7 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
       14b", and no item holds it. Given an item, or the pointer dropped.
     S.
 
-**Following the read path and a job's end** (14i, 14n, 14o, 14q, 14s: built and landed)
+**Following the read path and a job's end** (14i, 14n, 14o, 14q, 14s, 14t: built and landed)
 
 14l. [ ] A defect found while building 14i, not yet reproduced by me: `study
     prep` in Elmer refused itself for a component whose script writes its own
@@ -231,6 +232,15 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
     (`JobRequest`'s check, "is named by `outputs` too"). Reproduce it on a
     fixture of the tests, then fix it where the request lists a stage's
     outputs, with a test seen failing first. S.
+
+14u. [ ] A defect found while looking at 14t's page: choosing another job in
+    Runs keeps the view where the last job's cards stood, so the new job's
+    cards may stand out of view until Fit is pressed. The canvas takes the
+    new job's drawing as a refresh of the same graph, since its document,
+    `study flow`, is the same; a job is a drawing of its own (`web.md`
+    § 2.2), and its first draw fits every card in view. Fit a job's
+    drawing when it is chosen, keeping where the person put each card of a
+    job they come back to, with a browser test seen failing first. S.
 
 14m. [ ] The drift 14i's review found, cleared in one batch at the next
     milestone review. Each breaks a written rule's letter, and none changes

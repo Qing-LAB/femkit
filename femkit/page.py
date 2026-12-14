@@ -67,7 +67,7 @@ Saying = Literal["loading", "nothing-to-do", "refused", "defect", "applied", "no
                  "files", "facts", "run", "issues", "ports", "made-from", "actions", "optional", "preview", "steps",
                  "outcome",
                  "each", "line", "none", "edited", "copies", "between", "either", "and",
-                 "labelled", "cannot-draw", "server-older", "no-drawing"]
+                 "labelled", "cannot-draw", "server-older", "no-drawing", "several"]
 #: The page's own sentences written as templates, each placeholder in the core's grammar (core.md
 #: § 2.1): the words the page puts around a value of the server's.
 TEMPLATES: dict[str, frozenset[str]] = {"line": frozenset({"file", "line"}), "copies": frozenset({"count"}),
@@ -279,9 +279,10 @@ class FamilyLook(Model):
 
     legend: Literal["section", "kind"] = Field(description="what the legend groups its cards by: their section's "
                                                            "look, or their kind, in its section's look")
-    ports: Literal["rows", "edge"] = Field(description="where its card's own ports stand: each a row with its words, "
-                                                       "or each a connector on the card's edge, with no row, the card "
-                                                       "holding its words alone", json_schema_extra={"doc": "web.md § 2.2"})
+    ports: Literal["rows", "sides"] = Field(description="where its card's own ports stand: each a row with its words, "
+                                                        "or, with no rows, one connector for each side, in and out, "
+                                                        "where every wire of that side meets, the card holding its "
+                                                        "words alone", json_schema_extra={"doc": "web.md § 2.2"})
 
 
 class Carried(Model):

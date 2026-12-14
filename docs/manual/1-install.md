@@ -759,8 +759,11 @@ in your own names and values, then its ports — `domain vacuum` among them, a
 group and what stands on it — each with a dot a wire plugs
 into, on the side facing the cards its wires come from, and a finding counted
 on the port it belongs to. A stage's card in Runs holds only its words, `mesh`,
-`up to date`, `size 0.05 m`; its ports are dots on its edge, one for each file
-it takes or gives, and a click on a wire says which file flows. A card's state shows as its word, `up to date`;
+`up to date`, `size 0.05 m`, with one dot on its left where the files it
+takes come in and one on its right where the files it gives go out. One wire
+joins two stages, however many files flow between them: a click on it lists
+them, and a wire carrying more than one kind of file is drawn in the plain
+wire colour. A file no stage reads is listed in its stage's Details. A card's state shows as its word, `up to date`;
 the Details tab says its state's name beside it. A study's card names no engine — the engine is
 chosen in Runs, beside the study; an observables part stands after the studies it
 reads, a wire running from each study into its `studies` port. The wires

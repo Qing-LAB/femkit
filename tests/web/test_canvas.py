@@ -4,7 +4,8 @@ node's wires only when its node has fewer cards than wires, every card one befor
 of the assignments that keep to that, the one whose wires are shortest in all, chosen again as cards
 move; each card, the inspector's head, the master list and the job chooser say the words their
 node or box gives and add none of their own — no engine, job, state's name, address or digest; and a
-stage's card holds its words alone, its ports connectors on its edges.
+stage's card holds its words alone, with one connector each side, one wire joining two stages and a
+click on it saying each file it carries.
 Checked on the page as `serve` serves it, in a headless chromium driven through Playwright and
 pytest-playwright — the web environment's opt-in test tooling, its browser inside the environment's
 prefix (testing.md § 1; envs.md § 3.7) — skipping, naming what to do, where the tooling cannot serve
@@ -83,10 +84,11 @@ def middle(box: dict) -> float:
     return (box["top"] + box["bottom"]) / 2
 
 
-def settled(tab) -> dict:
-    """The scene once two reads of it agree: every card dropped and every wire drawn where it now runs."""
+def settled(tab, script: str = SCENE, arg: str | None = NODE) -> dict:
+    """What ``script`` reads of the scene once two reads of it agree: every card dropped and every wire
+    drawn where it now runs."""
     seen: list[dict] = []
-    assert wait_until(lambda: seen.append(tab.evaluate(SCENE, NODE)) or (len(seen) > 1 and seen[-1] == seen[-2]),
+    assert wait_until(lambda: seen.append(tab.evaluate(script, arg)) or (len(seen) > 1 and seen[-1] == seen[-2]),
                       timeout=10)
     return seen[-1]
 
@@ -297,18 +299,38 @@ def test_the_page_draws_each_nodes_words_and_adds_none(tab, this_machine, tmp_pa
     assert wrong == []
 
 
-#: Each card's box, how many rows it holds, and each of its connectors' box and the edge it stands on, by
-#: the card's id.
-DRAWN = r"""() => {
+#: Each card's box, how many rows it holds, and each of its connectors' box, the edge it stands on and its
+#: side, by the card's id; the box of each card's connector, by the card and its handle; and each drawn
+#: wire: where it starts and ends, the colour key it wears, and a point of it a click reaches.
+STAGES = r"""() => {
 const box = (e) => { const r = e.getBoundingClientRect(); return {left: r.left, top: r.top, right: r.right, bottom: r.bottom}; };
 const edge = (h) => h.classList.contains('react-flow__handle-left') ? 'left'
                   : h.classList.contains('react-flow__handle-right') ? 'right' : 'other';
-const cards = {};
-for (const n of document.querySelectorAll('.react-flow__node'))
+const cards = {}, slots = {};
+for (const n of document.querySelectorAll('.react-flow__node')) {
+  const handles = [...n.querySelectorAll('.react-flow__handle')];
   cards[n.dataset.id] = {box: box(n), rows: n.querySelectorAll('.graph__row').length,
-                         connectors: [...n.querySelectorAll('.react-flow__handle')].map(h => ({box: box(h), edge: edge(h)}))};
-return cards;
+                         connectors: handles.map(h => ({box: box(h), edge: edge(h), side: h.classList.contains('target') ? 'in' : 'out'}))};
+  for (const h of handles) slots[n.dataset.id + '#' + h.dataset.handleid] = box(h);
+}
+const wires = [...document.querySelectorAll('.react-flow__edge')].map(g => {
+  const p = g.querySelector('path.react-flow__edge-path'), m = p.getScreenCTM(), length = p.getTotalLength();
+  const at = (s) => { const q = p.getPointAtLength(s); return [q.x * m.a + m.e, q.y * m.d + m.f]; };
+  // A point a click on it reaches, sought from its middle outward, a twentieth of its length at a step —
+  // a long wire runs behind the cards it passes: a wire on top, no card over it, and this wire among
+  // those under it, every one of which the click picks.
+  const under = ([x, y]) => document.elementsFromPoint(x, y).map(e => e.closest('.react-flow__edge'));
+  const press = Array.from({length: 19}, (_, i) => 0.5 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) / 20).map(f => at(f * length))
+    .find(point => { const hit = under(point); return !!hit[0] && hit.includes(g); }) ?? null;
+  return {carries: g.querySelector('[data-wire]')?.getAttribute('data-wire') ?? null, start: at(0), end: at(length), press};
+});
+return {cards, slots, wires};
 }"""
+
+
+#: A wide screen's window: a job's stages in view whole at the readable size, so each wire can be
+#: clicked — in a narrower one the drawing opens at that size on its start, and the person pans (web.md § 2.2).
+WIDE = {"width": 2560, "height": 900}
 
 
 def centre(box: dict) -> list[float]:
@@ -316,35 +338,59 @@ def centre(box: dict) -> list[float]:
     return [(box["left"] + box["right"]) / 2, middle(box)]
 
 
-def overlap(a: dict, b: dict) -> bool:
-    """Whether boxes ``a`` and ``b`` share more than an edge."""
-    return a["left"] < b["right"] and b["left"] < a["right"] and a["top"] < b["bottom"] and b["top"] < a["bottom"]
-
-
-def test_a_stage_card_holds_its_words_and_its_ports_stand_on_its_edges(tab, this_machine, tmp_path):
+def test_a_stage_card_has_one_connector_each_side_and_one_wire_joins_two_stages(tab, this_machine, tmp_path):
     """Fails if a stage's card in Runs gives a port a row of its own — a row with no words, so the card
-    reads blank under its title — or draws other than one connector for each of its node's ports, every
-    one a file a wire carries: one merged or left out; or a connector stands off its card, on neither
-    its left nor its right edge, or over another, the card not grown to hold them (web.md § 2.2: "A
-    stage's card has no port rows"; "one connector for each … none is merged or left out"; "A card with
-    more connectors on an edge than its words are tall grows to hold them at that gap"; the person,
-    2026-12-14, of Runs drawn with a row for each port: "all cards are blank")."""
+    reads blank under its title; draws more than one connector on a side, or one no wire reaches, or one
+    off its card; draws two wires between one pair of stages, or a wire its job does not have, or leaves
+    one out; colours a wire carrying several types as one of them, or one carrying a single type other
+    than that type's; or a click on a wire carrying several files says fewer than one sentence for each
+    (web.md § 2.2: "one connector on each side at most"; "A side no wire reaches has none"; "One wire
+    joins two stages, however many files flow from one to the other"; "A click on it says each file it
+    carries"; "A curve that carries more than one type … is drawn in the plain wire colour"; the person,
+    2026-12-14, of a dot for each file, several wired to the same card: "this is confusing")."""
     project, study = "laplace_square", "potential_distribution"
     copy_template(tmp_path / "projects", project)
     kit.apply("study.prep", project=project, study=study, engine="elmer")
     flow = kit.run("study.flow", project=project, study=study, engine="elmer").graph
     port, token = server_started()
+    tab.set_viewport_size(WIDE)
     tab.goto(f"http://127.0.0.1:{port}/#token={token}")
     runs = {"workspace": "runs", "project": project, "study": study, "engine": "elmer", "machine": "local"}
-    by_stage = {n.address: n for n in flow.nodes}
+    label = {n.address: n.label for n in flow.nodes}
     wrong: list = []
     for box in flow.boxes:
-        drawn = read(tab, port, {**runs, "job": box.address}, "document.querySelectorAll('.react-flow__node').length > 0",
-                     DRAWN)
-        for at, card in drawn.items():
-            node, dots = by_stage[at.split("~")[0]], card["connectors"]
+        # The job's wires, as Runs draws them: each into a stage of the job, by the stages it joins.
+        pairs: dict[tuple[str, str], set[str]] = {}
+        for w in flow.wires:
+            if w.target in box.members and w.source != w.target:
+                pairs.setdefault((w.source, w.target), set()).add(w.type)
+        read(tab, port, {**runs, "job": box.address}, "document.querySelectorAll('.react-flow__node').length > 0")
+        drawn = settled(tab, STAGES, None)
+        cards, slots = drawn["cards"], drawn["slots"]
+        for at, card in cards.items():
+            dots = card["connectors"]
+            sides = sorted(d["side"] for d in dots)
+            wanted = sorted({"in" for _, b in pairs if b == at} | {"out" for a, _ in pairs if a == at})
             wrong += [(at, "rows", card["rows"])] if card["rows"] else []
-            wrong += [(at, "connectors", len(dots), len(node.ports))] if len(dots) != len(node.ports) else []
+            wrong += [(at, "connectors", sides, wanted)] if sides != wanted else []
             wrong += [(at, "off its card", d) for d in dots if d["edge"] == "other" or not within(centre(d["box"]), card["box"])]
-            wrong += [(at, "over another") for a, b in itertools.combinations(dots, 2) if overlap(a["box"], b["box"])]
+        joined = [(card_at(slots, w["start"]), card_at(slots, w["end"])) for w in drawn["wires"]]
+        if sorted(joined, key=str) != sorted(pairs, key=str):
+            wrong.append((box.address, "wires", sorted(joined, key=str), sorted(pairs, key=str)))
+        for w, pair in zip(drawn["wires"], joined):
+            types = pairs.get(pair, set())
+            colour = next(iter(types)) if len(types) == 1 else None
+            wrong += [(pair, "colour", w["carries"], colour)] if w["carries"] != colour else []
+            if len(types) < 2:
+                continue
+            if w["press"] is None:
+                wrong.append((pair, "no point a click reaches"))
+                continue
+            tab.mouse.click(*w["press"])
+            tab.wait_for_function("() => document.querySelectorAll('.graph__tip--shown .graph__tip-line').length > 0",
+                                  timeout=10_000)
+            said = tab.locator(".graph__tip-line").all_inner_texts()
+            each = [x for x in said if label[pair[0]] in x and label[pair[1]] in x]
+            wrong += [(pair, "said", said, sorted(types))] if len(each) < len(types) else []
+            tab.mouse.click(*w["press"])                                  # a second click lets it go
     assert wrong == []

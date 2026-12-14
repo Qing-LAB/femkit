@@ -43,15 +43,16 @@ import "./Graph.css";
 // are shortest in all, chosen again as cards move; every card of a node lights together, each saying it
 // is one of so many. Where its family's card has rows (`ports`), every named slot shows as a row: a
 // part's ports, each by its label and names, then its objects, each by its label and its facts' values.
-// Where it has none — a stage's, whose ports have no words — each port is a connector down the card's
-// edge, one gap apart, the card holding its words alone and as tall as its deepest edge needs. Each
-// slot is a dot in the colour of what it carries, on the edge that faces the cards its wires come from or go to — the side most of them stand on, read
-// again as cards move; where none is either side, inputs on the left and outputs on the right. A port
-// whose names are no node of the graph — its types no kind of node the declaration knows, and nothing a
-// wire carries — is no slot, as nothing ever reaches it: each name it holds is a chip on the card's kind
-// line. A card folds to
-// its title, its wires reaching it there. Each wire is a smooth curve from
-// slot to slot, coloured by what it carries; an input's triangle its direction.
+// Where it has none — a stage's, whose ports have no words — every wire of a side meets at one
+// connector of the card's, its title's, drawn where a wire reaches it, the card holding its words
+// alone. Each slot is a dot in the colour of what it carries, on the edge that faces the cards its
+// wires come from or go to — the side most of them stand on, read again as cards move; where none is
+// either side, inputs on the left and outputs on the right. A port whose names are no node of the
+// graph — its types no kind of node the declaration knows, and nothing a wire carries — is no slot, as
+// nothing ever reaches it: each name it holds is a chip on the card's kind line. A card folds to its
+// title, its wires reaching it there. The wires joining the same two slots are one smooth curve,
+// coloured by what they carry — plain where they carry several kinds, as one between two stages may —
+// an input's triangle its direction, a click saying each.
 // Where a card first stands is ELK's proposal (`elkjs`): the graph's columns in its sections' order,
 // places alone. The person drags any card anywhere and the wires follow; a refresh, or coming back to
 // the diagram while the page is open, keeps where it stands, ELK proposing only for cards the graph
@@ -119,12 +120,14 @@ export function scene(graph: GraphPart, reading: Reading): Scene {
   return { cards, objects, byAddress, cardOf, listed: graph.nodes.find(listed) };
 }
 
-/** A wire as the canvas draws it: the cards it runs between, the slot of each it plugs into — the
- *  port it names, on its card or its object's row; the object's row itself; else the card's title —
- *  and the key of what it carries, its colour. */
+/** A curve as the canvas draws it: the cards it runs between, the slot of each it plugs into — the
+ *  port it names, on its card or its object's row; the object's row itself; else the card's title,
+ *  where the card is folded or its family's card meets every wire of a side at one connector — every
+ *  wire of the graph joining those two slots, keyed by the first, and the key of what they carry, its
+ *  colour: none where they carry several kinds (web.md § 2.2). */
 interface Line {
   key: string;
-  wire: Wire;
+  wires: Wire[];
   source: string;
   target: string;
   sourceHandle: string;
@@ -132,25 +135,30 @@ interface Line {
   carries?: string;
 }
 
-function lines(s: Scene, wires: Wire[], folded: Set<string>, carriedBy: (type: string) => string | undefined): Line[] {
-  const seen = new Map<string, number>();
+function lines(s: Scene, wires: Wire[], whole: (card: string) => boolean,
+               carriedBy: (type: string) => string | undefined): Line[] {
   // A slot as drawn: a port the node declares on that side, or the card's title, or its object's row.
   const slot = (address: string, card: string, side: Side, port: string | null): string => {
-    if (folded.has(card)) return side;
+    if (whole(card)) return side;
     const has = !!port && !!s.byAddress.get(address)?.ports.some((p) => p.name === port && p.side === side);
     if (address === card) return has ? `${side}:${port}` : side;
     return has ? `${address}${OF}${side}:${port}` : `${address}${OF}${side}`;
   };
-  return wires.flatMap((w) => {
+  const joined = new Map<string, Line>();
+  for (const w of wires) {
     const source = s.cardOf(w.source), target = s.cardOf(w.target);
-    if (source === undefined || target === undefined || source === target) return [];
-    const base = [w.source, w.source_port ?? "", w.target, w.target_port ?? "", w.address ?? ""].join(">");
-    const n = seen.get(base) ?? 0;
-    seen.set(base, n + 1);
-    const key = n ? `${base}>${n}` : base, carries = carriedBy(w.type);
-    return [{ key, wire: w, source, target, carries,
-              sourceHandle: slot(w.source, source, OUT, w.source_port), targetHandle: slot(w.target, target, IN, w.target_port) }];
-  });
+    if (source === undefined || target === undefined || source === target) continue;
+    const sourceHandle = slot(w.source, source, OUT, w.source_port), targetHandle = slot(w.target, target, IN, w.target_port);
+    const ends = [source, sourceHandle, target, targetHandle].join("\n"), carries = carriedBy(w.type), was = joined.get(ends);
+    if (was) {
+      was.wires.push(w);
+      if (was.carries !== carries) was.carries = undefined;
+      continue;
+    }
+    const key = [w.source, w.source_port ?? "", w.target, w.target_port ?? "", w.address ?? ""].join(">");
+    joined.set(ends, { key, wires: [w], source, target, sourceHandle, targetHandle, carries });
+  }
+  return [...joined.values()];
 }
 
 /** ELK's proposal of where each card first stands: a layered arrangement read left to right by the wires
@@ -228,7 +236,7 @@ interface CardData extends Record<string, unknown> {
   tags: { label: string; tag: number }[];
   ends: Slot[];                // the title's own slots: the card named, or giving, whole
   rows: Row[];
-  edges: Slot[];               // its ports where its family's card has no rows: connectors on its edge
+  alone: boolean;              // its words alone, no rows: every wire of a side meets at its title's slot
   folded: boolean;
   selected: boolean;
   marked: boolean;
@@ -265,18 +273,16 @@ const Facing = createContext(new Map<string, Position>());
 const own = (slot: Slot) => (slot.side === IN ? Position.Left : Position.Right);
 
 /** The dots of one row, or of a title, each on the edge it faces: where several stand on one edge, each
- *  after the first a step further in, so none hides another. Or, ``down``, a card's ports where its
- *  family's card has no rows (web.md § 2.2): each down the edge it faces, one gap after the one before. */
-function SlotDots({ slots, at, down = false }: { slots: Slot[]; at: (slot: Slot) => Position; down?: boolean }) {
+ *  after the first a step further in, so none hides another. */
+function SlotDots({ slots, at }: { slots: Slot[]; at: (slot: Slot) => Position }) {
   const count = new Map<Position, number>();
   return slots.map((slot) => {
     const edge = at(slot), step = count.get(edge) ?? 0;
     count.set(edge, step + 1);
-    const style = down ? { "--graph-edge-at": step } : step ? { "--graph-slot-step": step } : undefined;
     return <Handle key={slot.id} id={slot.id} type={slot.side === IN ? "target" : "source"} isConnectable={false}
-                   position={edge} data-wire={slot.carries} style={style as CSSProperties | undefined}
-                   className={["graph__slot", down && "graph__slot--edge", slot.lit && "graph__slot--lit"]
-                     .filter(Boolean).join(" ")} />;
+                   position={edge} data-wire={slot.carries}
+                   style={step ? { "--graph-slot-step": step } as CSSProperties : undefined}
+                   className={["graph__slot", slot.lit && "graph__slot--lit"].filter(Boolean).join(" ")} />;
   });
 }
 
@@ -347,7 +353,7 @@ function CardRow({ row, at, select }: { row: Row; at: (slot: Slot) => Position; 
 }
 
 function Card({ id, data }: NodeProps<Node<CardData>>) {
-  const { node, small, look, copy, copies, chips, count, severity, tags, ends, rows, edges, folded, selected, marked,
+  const { node, small, look, copy, copies, chips, count, severity, tags, ends, rows, alone, folded, selected, marked,
           tone, fold, duplicate, remove, select, focus } = data;
   const { page } = useDeclared();
   const words = useControl(folded ? "open" : "fold"), twin = useControl("duplicate"), drop = useControl("remove-copy");
@@ -356,19 +362,16 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
   // wires reach them where they now stand.
   const facing = useContext(Facing), update = useUpdateNodeInternals();
   const at = (slot: Slot) => facing.get(`${id}${FACES}${slot.id}`) ?? own(slot);
-  const turned = [...ends, ...rows.flatMap((r) => r.slots), ...edges].map(at).join(" ");
-  // The most connectors one edge holds: the card is tall enough for them, one gap apart.
-  const deepest = Math.max(0, ...[Position.Left, Position.Right].map((e) => edges.filter((x) => at(x) === e).length));
+  const turned = [...ends, ...rows.flatMap((r) => r.slots)].map(at).join(" ");
   useEffect(() => update(id), [id, turned]);
   const keyed = useKeyed({ select: () => select?.(node.address) });   // the keys the declaration binds to it
   const key = (e: KeyboardEvent) => { if (e.target === e.currentTarget) keyed(e); };
-  const classes = ["graph__card", small && "graph__card--small", deepest > 0 && "graph__card--edged",
+  const classes = ["graph__card", small && "graph__card--small", alone && "graph__card--alone",
                    selected && "graph__card--selected", marked && "graph__card--marked",
                    tone && `graph__card--${tone}`].filter(Boolean).join(" ");
   const press = (act: (id: string) => void) => (e: MouseEvent) => { e.stopPropagation(); act(id); };
   return (
     <div className={classes} data-section={look.section} data-shape={look.shape}
-         style={deepest ? { "--graph-edge-count": deepest } as CSSProperties : undefined}
          data-shows={node.shows ?? undefined} role="button" tabIndex={0} aria-pressed={selected} aria-expanded={!folded}
          onKeyDown={key} onBlur={() => focus(undefined)}
          onFocus={(e) => { if (e.target === e.currentTarget && e.currentTarget.matches(":focus-visible")) focus(node.address); }}>
@@ -415,7 +418,6 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
       {!folded && rows.length > 0 && (
         <ul className="graph__rows">{rows.map((r) => <CardRow key={r.key} row={r} at={at} select={select} />)}</ul>
       )}
-      <SlotDots slots={edges} at={at} down />
     </div>
   );
 }
@@ -508,7 +510,10 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
 
   const s = useMemo(() => scene(graph, reading(page)), [graph, page]);
   const carriedBy = (type: string) => carried(page, type);
-  const drawn = useMemo(() => lines(s, graph.wires, folded, carriedBy), [s, graph, folded, page]);
+  // A node whose family's card has no rows: every wire of a side meets at one connector (web.md § 2.2).
+  const sided = (n?: GraphNode) => !!n && page.families[n.family as keyof Page["families"]]?.ports === "sides";
+  const drawn = useMemo(() => lines(s, graph.wires, (c) => folded.has(c) || sided(s.byAddress.get(c)), carriedBy),
+                        [s, graph, folded, page]);
   // Each node's cards: its first, and each copy the person put down — the same node, its file one.
   const instances = (address: string) => [address, ...(copies.get(address) ?? [])];
   const addressOf = (id: string) => (s.byAddress.has(id) ? id : id.slice(0, id.lastIndexOf(COPY)));
@@ -564,19 +569,20 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     cards.add(card);
     marked?.forEach((m) => { const c = s.cardOf(m); if (c !== undefined) cards.add(c); });
     for (const l of drawn) {
-      if (at === card ? l.source === at || l.target === at : l.wire.source === at || l.wire.target === at) light(l);
+      if (at === card ? l.source === at || l.target === at : l.wires.some((w) => w.source === at || w.target === at)) light(l);
     }
     return { on: true, wires, cards, slots };
   }, [pickedLines, focused, selected, marked, drawn, s]);
 
   const worst = (issues: { severity: string }[]) => worstOf(page.severities, issues);
 
-  // The slots each card's wires use, with what each carries: a whole one is drawn where a wire uses it.
+  // The slots each card's wires use, with what they carry — none where curves of several kinds meet: a
+  // whole one is drawn where a wire uses it.
   const used = useMemo(() => {
     const out = new Map<string, Map<string, string | undefined>>();
     const use = (card: string, handle: string, carries?: string) => {
       const m = out.get(card) ?? new Map<string, string | undefined>();
-      if (!m.has(handle)) m.set(handle, carries);
+      m.set(handle, m.has(handle) && m.get(handle) !== carries ? undefined : carries);
       out.set(card, m);
     };
     for (const l of drawn) { use(l.source, l.sourceHandle, l.carries); use(l.target, l.targetHandle, l.carries); }
@@ -587,9 +593,9 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   // giving, its target the part that names, or the node that takes; a file it carries by the words its
   // file type is declared with (web.md § 8.1), a part kind or an object type by its own name.
   const label = (address: string) => s.byAddress.get(address)?.label ?? address;
-  const say = (l: Line) => sentence(page.sentences.wire, {
-    ...texts(l.wire, page.says.and), source: label(l.wire.source), target: label(s.cardOf(l.wire.target) ?? l.wire.target),
-    type: l.wire.type in page.file_types ? page.file_types[l.wire.type].says : l.wire.type,
+  const say = (w: Wire) => sentence(page.sentences.wire, {
+    ...texts(w, page.says.and), source: label(w.source), target: label(s.cardOf(w.target) ?? w.target),
+    type: w.type in page.file_types ? page.file_types[w.type].says : w.type,
   });
 
   // A port whose names are no node of the graph: none of its types is a kind of node the declaration knows,
@@ -600,7 +606,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   const card = (n: GraphNode, id = n.address): Node<CardData> => {
     const mine = used.get(n.address) ?? new Map<string, string | undefined>();
     const slot = (id: string, side: Side, carries?: string): Slot =>
-      ({ id, side, carries: mine.get(id) ?? carries, lit: lit.slots.has(`${n.address}${FACES}${id}`) });
+      ({ id, side, carries: mine.has(id) ? mine.get(id) : carries, lit: lit.slots.has(`${n.address}${FACES}${id}`) });
     const whole = (id: string, side: Side) => (mine.has(id) ? [slot(id, side)] : []);
     // Its slots: its own ports; then each object of a part's that has one — a port of its own, or a wire
     // reaching it whole — named by the object, the object's findings counted there. An object with no
@@ -610,12 +616,10 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
       [slot(id(p.side as Side), p.side as Side, carried(page, p.accepts[0] ?? ""))];
     // A port of the card's own: its label, and the names its field holds where they say more than it.
     const named = (p: GraphPort) => p.names.filter((x) => x !== p.label).join(page.says.and) || undefined;
-    // Its own ports: rows, each with its words; or, where its family's card has none, connectors on its
-    // edge (web.md § 2.2).
-    const reached = n.ports.filter((p) => !nodeless(p));
-    const edged = page.families[n.family as keyof Page["families"]]?.ports === "edge";
-    const edges = edged ? reached.flatMap((p) => portSlots(p, (side) => `${side}:${p.name}`)) : [];
-    const rows: Row[] = (edged ? [] : reached).map((p) => {
+    // Its own ports: rows, each with its words; or, where its family's card has none, no slot of their
+    // own: every wire of a side meets at its title's (web.md § 2.2).
+    const alone = sided(n), reached = alone ? [] : n.ports.filter((p) => !nodeless(p));
+    const rows: Row[] = reached.map((p) => {
       const slots = portSlots(p, (side) => `${side}:${p.name}`);
       return { key: `${p.side}:${p.name}`, slots, label: p.label || undefined, words: named(p), title: p.label || undefined,
                count: 0, selected: false, marked: false, lit: slots.some((x) => x.lit) };
@@ -649,7 +653,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
         chips: [...new Set([n, ...(s.objects.get(n.address) ?? [])].flatMap((x) => x.ports).filter(nodeless).flatMap((p) => p.names))],
         duplicate, remove, count: titled.length, severity: worst(titled),
         tags: graph.boxes.filter((b) => b.members.includes(n.address)).map((b) => ({ label: b.label, tag: tag(b.address) })),
-        ends: [...whole(IN, IN), ...whole(OUT, OUT)], rows, edges, folded: closed,
+        ends: [...whole(IN, IN), ...whole(OUT, OUT)], rows, alone, folded: closed,
         selected: n.address === selected, marked: [n.address, ...(s.objects.get(n.address) ?? []).map((o) => o.address)]
           .some((a) => marked?.has(a)),
         tone: lit.on ? (lit.cards.has(n.address) ? "lit" : "dim") : undefined, fold, select, focus: setFocused,
@@ -786,7 +790,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
       const t = lit.on ? (lit.wires.has(l.key) ? "lit" : "dim") : undefined;
       return {
         id: l.key, source: l.a, target: l.b, sourceHandle: l.sourceHandle, targetHandle: l.targetHandle,
-        type: "wire", focusable: false, ariaLabel: say(l), data: { carries: l.carries },
+        type: "wire", focusable: false, ariaLabel: l.wires.map(say).join(page.says.and), data: { carries: l.carries },
         className: ["graph__wire", t && `graph__wire--${t}`].filter(Boolean).join(" "),
       };
     });
@@ -810,7 +814,8 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
 
   // The legend, in the declaration's words: each group the cards are told apart by, as each family's
   // facts say — a section, its shape, colour and own icon; or a kind, its section's look and its kind's
-  // icon — and what the wires carry, each by its colour.
+  // icon — and what the wires carry, each by its colour, and the plain colour where a curve carries
+  // several kinds.
   const groups = new Map<string, { look: Look; says: string }>();
   for (const c of s.cards) {
     const byKind = page.families[c.family as keyof Page["families"]]?.legend === "kind";
@@ -825,6 +830,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
       kinds.set(k, { carries: k, says });
     }
   }
+  const several = drawn.some((l) => l.wires.length > 1 && l.carries === undefined);
   useCommand("cancel", () => setLegend(false), legend);
   useCommand("cancel", () => setMenu(undefined), !!menu);
 
@@ -882,12 +888,13 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
                     <span className="graph__legend-line" data-wire={k.carries} />{k.says}
                   </span>
                 ))}
+                {several && <span className="graph__legend-entry"><span className="graph__legend-line" />{page.says.several}</span>}
               </span>
             )}
           </div>
         )}
         <div ref={tip} className={`graph__tip ${pickedLines.length ? "graph__tip--shown" : ""}`} role="status">
-          {pickedLines.map((l) => <p key={l.key} className="graph__tip-line">{say(l)}</p>)}
+          {pickedLines.flatMap((l) => l.wires.map((w, i) => <p key={`${l.key}>${i}`} className="graph__tip-line">{say(w)}</p>))}
         </div>
         {menu && (
           <div className="graph__menu" role="menu"

@@ -171,20 +171,11 @@
 .graph .graph__slot.target.react-flow__handle-left { clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .graph .graph__slot.target.react-flow__handle-right { clip-path: polygon(100% 0, 0 50%, 100% 100%); }
 .graph .graph__slot--lit { box-shadow: 0 0 0 var(--size-rule) var(--color-ring); }
-/* A card whose family's card has no rows — a stage's (web.md § 2.2): each port a connector down the edge
-   it faces, from under the card's name, one gap after the one before, beside the card's words; the card
-   as tall as its deepest edge needs. */
-.graph__card { --graph-edge-top: calc(var(--space-2) + var(--size-control-sm)); }
-.graph__card--edged {
-  min-height: calc(var(--graph-edge-top) + var(--graph-edge-count) * var(--size-port-gap) + var(--space-2));
-}
-/* Its words fill it, their wash to its foot, kept clear of its connectors as a row's are. */
-.graph__card--edged .graph__title {
+/* A card whose family's card has no rows — a stage's (web.md § 2.2): its words fill it, their wash to its
+   foot, kept clear of its one connector each side, which stands at the middle of its edge. */
+.graph__card--alone .graph__title {
   flex: 1; border-bottom: none; border-bottom-left-radius: inherit; border-bottom-right-radius: inherit;
   padding-inline: calc(var(--size-handle) + var(--space-3));
-}
-.graph .graph__slot--edge {
-  top: calc(var(--graph-edge-top) + var(--graph-edge-at) * var(--size-port-gap) + var(--size-port-gap) / 2);
 }
 
 /* A wire: a curve in the colour of what it carries; a click lights it and says it, the pointer passing
