@@ -15,7 +15,7 @@ each; the user configuration, and the page's theme the person chooses
 | **One root**, femkit's home: `FEMKIT_HOME`, else `~/.local/share/femkit`. Every folder femkit uses in it is declared in `femkit/data/home.toml`. Outside it lie the projects root, the environments the package manager keeps (the `femkit` command's launcher in femkit's own), the `femkit` link, and the files femkit generates in its checkout. A file is read from its one place only. Files are never merged, with one exception: the person's theme, the one declared overlay over femkit's (§ 3.3). `config path` says what chose the home | 2 |
 | A test and a check by hand each give femkit a home of its own by `FEMKIT_HOME`. The manual's tool gives each session a home folder of its own, with `FEMKIT_HOME` unset. Nothing else differs | 2 |
 | `config.toml` holds **how femkit itself behaves on this machine**. These are the person's choices: the projects root, the CUDA targets, the build jobs, the activation preamble and command, and the largest upload. It never holds what a project, a study or a job needs, which lives with it. It never holds where an environment lies, which is the package manager's ([`envs.md`](envs.md) § 3.1) | 3.1 |
-| Each key's **help**, what its **absence** means and the **question** `config init` asks for it are declared once, on its field of `UserConfig`. The template's comments, the questions, `config show` and the reference page read them there. Each key reaches what reads it along one path, a link of the chain [`framework.md`](framework.md) § 7 tells | 3.1, 3.2 |
+| Each key's **help**, what its **absence** means and the **question** `config init` asks for it are declared once, on its field of `UserConfig`. The template's comments, the questions, `config show` and the format page read them there. Each key reaches what reads it along one path, a link of the chain [`framework.md`](framework.md) § 7 tells | 3.1, 3.2 |
 | How a job's shell gets ready on a machine and enters an environment (`activation.preamble`, `activation.command`) has **no default**. `config init` asks for both on a terminal and proposes nothing. No record is written, no job is prepared and no web server starts until both are stated | 3.1, 3.2 |
 | A **default is never written**. `build.jobs` unset means the CPUs this process may use, never a number fixed into the file | 3.2 |
 | A **machine record** holds **facts**. Only `job probe`, run on that machine, writes it. A choice is never measured into it, only copied. `--machine` names a record, and a study's run folder is named by it: a run folder's machine, once set, never changes ([`jobs.md`](jobs.md) § 1). [`jobs.md`](jobs.md) § 9 states a record's contents | 1, 4 |
@@ -52,15 +52,15 @@ decision 1).
 **One declaration.** The home's rule is data, in `femkit/data/home.toml`. It
 states the variable, the default, each folder of the home with what it
 holds, and the folders whose every file `config path` lists. Its model is
-`HomeRule` (`core/homerule.py`), whose fields the reference page shows
-([`../reference/definitions.md`](../reference/definitions.md)), and
+`HomeRule` (`core/homerule.py`), whose fields its format page shows
+([`../formats/definitions.md`](../formats/definitions.md)), and
 `schema check` holds the file to it.
 
 - Every folder femkit uses under the home is declared there, a folder inside
   one of the home's folders included. Code takes each folder from the
   declaration, never by a name of its own (`dirs.folder`). `schema docs`
   renders each folder, with its place and what it holds, into
-  [`../reference/home.md`](../reference/home.md).
+  [`../formats/home.md`](../formats/home.md).
 - Other documents write a folder of the home by its name in angle brackets:
   `<config>`, `<locks>`, `<cache>`, `<state>`, and `<runtime>` for this
   host's own folder under `run`, `<home>/run/<host>/`.
@@ -135,8 +135,9 @@ owned by the contract named:
   account's shell path. Only `env bootstrap` writes it.
   [`envs.md`](envs.md) § 8.3 states where it lies and its default.
 - **The files femkit generates in its checkout:** the install script's data,
-  the reference pages and the page's bundle, each written from its one
-  source by its own command ([`framework.md`](framework.md) § 5).
+  the format pages, the page's generated inputs and the built page, each
+  written from its one source by its own command. Git keeps only the
+  install script's data ([`framework.md`](framework.md) § 5).
 
 Nothing else is written outside the home. femkit writes no shell start-up
 file and none of the package manager's settings
@@ -182,7 +183,7 @@ The measurements a `beside` or a `propose` names are code, each written
 once. These read the facts on the field, and nothing restates them: the
 template's comments (§ 3.2), `config init`'s questions, `config show`, the
 command line's help, every step that states a key, and
-[`../reference/config.md`](../reference/config.md). The schema model is the
+[`../formats/config.md`](../formats/config.md). The schema model is the
 authority for types and allowed values too. `activation.command` is held as
 written; which forms it may take, and where a form the manager lacks is
 refused, is [`envs.md`](envs.md) § 3.8. The table names what reads each key,

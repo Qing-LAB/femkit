@@ -1,7 +1,7 @@
 """Schema models of the shipped definitions (definitions.md).
 
 Each class is the one home of its fields: type, default, allowed values and
-description. `femkit schema docs` renders `docs/reference/` from them.
+description. `femkit schema docs` renders the format pages, `docs/formats/`, from them.
 """
 
 from __future__ import annotations

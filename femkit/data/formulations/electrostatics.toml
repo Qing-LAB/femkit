@@ -1,6 +1,6 @@
 # The electrostatic potential. Every term, equation and sign is defined in its science
 # document; each description here is the one sentence a person reads beside the choice —
-# a tooltip, a hint, a line of the reference — and `section` points to where it is defined.
+# a tooltip, a hint, a line of a format page — and `section` points to where it is defined.
 description = "the electrostatic potential: -div(eps grad phi) = rho"
 kinds = ["stationary"]                           # the step kinds it supports (models.md § 4.2)
 science = "docs/science/electrostatics.md"

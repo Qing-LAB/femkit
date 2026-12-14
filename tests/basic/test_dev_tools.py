@@ -3,7 +3,7 @@ taken only with `--with-dev-tools`, their presence read off disk, said by `env l
 and never counted against ready (envs.md §§ 2.1, 3.7, 4.1, 5, 7).
 
 Nothing is installed: the stand-in manager records each command and the variables it was handed,
-and runs none of them (tests/basic/conftest.py)."""
+and runs none of them (tests/kit.py)."""
 
 from __future__ import annotations
 

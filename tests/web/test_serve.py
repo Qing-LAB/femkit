@@ -214,6 +214,31 @@ def test_start_refuses_its_plan_when_the_web_environment_changed_since(web_envir
         op.apply(plan, c)
 
 
+@pytest.mark.parametrize("verb", ["serve.start", "web.test"])
+def test_a_current_page_is_not_built_and_a_format_page_that_differs_is_written_first(verb, request):
+    """Fails if, with the page up to date — `web test` brought it so before the tier — `serve start` or
+    `web test` plans to build it, or to write a generated file, all the same; or if, where only a
+    format page differs from femkit's definitions — a declaration it renders into `docs/formats/` and
+    into none of the page's generated inputs, as an update that changed a key's help leaves it — the
+    plan builds the page, which nothing of it changed, or does not write that page first, in a step
+    of the server's task `generate` holding `schema docs`' plan, so the format pages stay old (web.md
+    § 3: "otherwise, where a file `schema docs` writes still differs from what femkit's definitions
+    give now, `schema docs`' plan … the format pages are written, and nothing is built"; § 12)."""
+    from femkit.core.operations import Plan
+    build, generate = "build", "generate"                                       # the server table's tasks
+    asked = {"port": free_port(), "tcp": True} if verb == "serve.start" else {}
+    current = [s.id for s in planned(verb, **asked)[1].steps]                   # the shipped definitions
+    assert not {build, generate} & set(current), current
+    definitions = request.getfixturevalue("definitions")
+    kit.rewrite(definitions / kit.REWORDED[0], *kit.REWORDED[1:])               # one format page alone differs
+    plan = planned(verb, **asked)[1]
+    first, docs = plan.steps[0], planned("schema.docs")[1].steps
+    held = Plan.model_validate(plan.holds.get(first.id) or {})
+    assert (first.id, held.operation) == (generate, "schema.docs") and build not in {s.id for s in plan.steps}, \
+        [s.id for s in plan.steps]
+    assert docs and [(s.id, s.describe) for s in held.steps] == [(s.id, s.describe) for s in docs]
+
+
 def test_the_supervisor_runs_as_the_plan_showed_it():
     """Fails if `serve start` runs a supervisor command other than its plan's — built again at
     apply — beyond the descriptors only the apply knows (api.md § 3)."""
@@ -540,7 +565,10 @@ def test_the_server_answers_with_its_declaration_the_digest_the_bundle_built_fro
     with nothing changed — the web environment's own Python writing the page's schemas otherwise than
     the control environment's `schema docs` wrote them among the ways it could (web.md § 9.1: "the
     server answers its own with the declaration (`GET /api/page`); where the two differ, the page …
-    says … that the server is older than the page"). Its answer stands in the page's `ETag`."""
+    says … that the server is older than the page"). The bundle's digest is read from the checkout's
+    `frontend/src/generated/bundle.json`, which `web test` writes in the control environment's process
+    before the tier, or finds current (web.md § 3), never computed here, in the web environment's
+    Python: that is the risk this test guards. The server's answer stands in the page's `ETag`."""
     from femkit import reference
     answer = client.get("/api/page", headers=AUTH)
     carried = json.loads(reference.bundle_file().read_text(encoding="utf-8"))["digest"]
@@ -557,11 +585,10 @@ def test_a_page_newer_than_its_server_is_given_the_line_that_restarts_that_serve
     the page reads it, and typed through the command line, whose plan for the server it names — this
     one, stopped here — refuses about that server."""
     from click.testing import CliRunner
-    from femkit import reference
     from femkit.cli import build
     from femkit.web.app import create_app
     listen = Listen.unix() if on_socket else Listen(port=free_port())      # never the default port, 8000
-    header = json.loads(reference.bundle_file().read_text(encoding="utf-8"))["older"]["header"]
+    header = _bundle()["older"]["header"]
     answer = create_app("t", listen, operations=registry.operations(), checkout=dirs.checkout()).test_client().get(
         "/api/page", headers={"Authorization": "Bearer t", "Host": f"127.0.0.1:{listen.port or 8000}"})
     line = answer.headers.get(header)
@@ -1023,6 +1050,46 @@ def test_start_on_a_socket_offers_its_forwarding_line_as_an_action(short_home):
     assert offered == [view.shell(forwarding(Listen.unix()))]
 
 
+#: The web environment's `python` as the server's child: it says whether the descriptor after `--fd`
+#: is a socket it holds, and every variable it began with, then exits.
+SAYS = """#!/bin/bash
+for word in "$@"; do
+  [ "$last" != --fd ] || {{ [ -S "/proc/$$/fd/$word" ] && held=socket || held=none; }}
+  last=$word
+done
+echo "$held" > {held}
+env > {seen}
+exit 3
+"""
+
+
+def test_the_servers_child_enters_the_web_environment_by_the_activation_holding_its_socket_and_nothing_else(
+        web_environment, short_home, tmp_path, monkeypatch):
+    """Fails if the web server's child, femkit's own program on the web environment's Python, does
+    not enter that environment by this machine's activation — the variable the manager's activation
+    sets naming its prefix — and keep, through the shell that entered it, the listening socket its
+    supervisor handed it and the checkout as its import path, so `femkit.web` imports after the
+    `exec`; or if it, or its supervisor, starts with anything of the shell femkit was typed in but what
+    the clean start passes: injected libraries, another active environment and its folder on `PATH`,
+    an outside compiler (envs.md §§ 5, 5.5; web.md § 4)."""
+    from femkit.definitions import catalogue
+    from femkit.envs.manager import resolve
+    seen, held = tmp_path / "child.env", tmp_path / "child.fd"
+    python = web_environment.prefix / "bin" / "python"
+    python.unlink()                                         # the tier's own Python, linked: the child stands there
+    python.write_text(SAYS.format(held=held, seen=seen))   # the child: says what it got
+    python.chmod(0o755)
+    active, path = resolve(ctx()).kind.activate.active, catalogue.process(ctx()).path
+    kit.polluted(monkeypatch)
+    outcome = apply("serve.start")                          # on the socket: the home is short enough for it
+    assert outcome.status == "failed" and wait_until(seen.exists), outcome   # the child ran, never answered
+    env = dict(line.split("=", 1) for line in seen.read_text().splitlines() if "=" in line)
+    assert kit.kept(env) and not kit.leaked(env), kit.leaked(env)
+    assert env.get(active) == str(web_environment.prefix) and env["PATH"].endswith(f":{path}"), \
+        (env.get(active), env["PATH"])
+    assert env["PYTHONPATH"] == str(dirs.checkout()) and held.read_text().strip() == "socket"
+
+
 # ------------------------------------------------------------------ an upload in, a file out (web.md §§ 1, 5)
 
 def _a_project(tmp_path) -> None:
@@ -1086,12 +1153,18 @@ def persist_digest(data: bytes) -> str:
 
 # ------------------------------------------------------------------ the server's grammar, as data (plan § 4, R2)
 
-def _grammar() -> dict:
-    """The grammar the bundle carries for the page (web.md § 8.1), as `schema docs` writes it."""
+def _bundle() -> dict:
+    """What the bundle carries before any token (web.md § 8.1), as `schema docs` gives it now: git
+    keeps no copy of it (web.md § 3)."""
     from femkit import page, reference
     from tests.kit import ctx
     return page.bundle(page.load(registry.offered(registry.operations(), "page"), ctx().definitions),
-                       reference.page_schemas())["grammar"]
+                       reference.page_schemas())
+
+
+def _grammar() -> dict:
+    """The grammar the bundle carries for the page (web.md § 8.1), as `schema docs` gives it now."""
+    return _bundle()["grammar"]
 
 
 def test_each_operation_is_reached_at_the_routes_its_listing_gives_and_an_apply_streams_as_the_bundle_says():

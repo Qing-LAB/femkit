@@ -18,6 +18,7 @@ flowchart LR
     B --> L["~/.local/bin/femkit:<br/>femkit in every shell with ~/.local/bin on its path"]
     B --> H["~/.local/share/femkit:<br/>femkit's home, its own files"]
     B --> R["this machine's record"]
+    B --> F["~/femkit/docs/formats:<br/>every key of every file, with its help"]
     B --> D["doctor: ready?"]
     D --> N["project demos — chapter 2:<br/>femkit's demos, your first project"]
     D -.->|"projects root left unset"| P["config init<br/>your projects root"]
@@ -66,7 +67,12 @@ femkit names each `femkit-…`:
   your observables scripts run — numpy, scipy, matplotlib, netCDF4, xarray
   and meshio, and the packages your projects add (below);
 - **this machine's record**: what femkit measured about the machine — its
-  cores, memory, GPUs, and on a cluster its scheduler and queues.
+  cores, memory, GPUs, and on a cluster its scheduler and queues;
+- the **format pages**, in the checkout's `docs/formats/`: every key of
+  every file you write, with its type, default and help, written from
+  femkit's own source. A fresh clone has none until `bootstrap` writes
+  them. After an update, `serve start` and `serve restart` write them
+  again, and `femkit doctor` says while any still differs.
 
 ```bash
 git clone https://github.com/Qing-LAB/femkit.git ~/femkit
@@ -255,7 +261,7 @@ Commands:
   material  materials: import one from another source's file
   project   projects: start one, check it, list, rename or remove them
   result    a study's results: each case's observables in one engine
-  schema    check femkit's definitions; write the reference pages
+  schema    check femkit's definitions; write the format pages
   serve     the web page's server: start, stop, status
   study     a project's studies: list them, prep one, show its workflow
   web       build the web page from its sources, and run its tests
@@ -444,8 +450,8 @@ Options:
   (manual: 1 · Install and set up)
 ```
 
-Every key, with its type, is listed in the [settings
-reference](../reference/config.md).
+Every key, with its type, is listed in the [settings file's
+format page](../formats/config.md).
 
 ## The page's look — your theme
 
@@ -530,8 +536,8 @@ femkit records of each lies inside that environment's own folder, and the
 
 `femkit config path` prints the home on your machine, what chose it, each
 folder of it with what is in it, and your projects root. Every folder femkit
-uses in its home, each with what it holds, is listed in the [home
-reference](../reference/home.md).
+uses in its home, each with what it holds, is listed in the [home's
+format page](../formats/home.md).
 
 ### Another home: `FEMKIT_HOME`
 
@@ -609,7 +615,8 @@ To update femkit, pull the new version into the checkout (`git pull` in
 `~/femkit`), then run `femkit doctor`: it names whatever the update left
 out of date, each with the line that brings it current — the install
 script's `bootstrap` for femkit's own environment, `env install` for any
-other.
+other, `schema docs` for the format pages and the web page's generated
+inputs. `serve restart` brings the web page up to date too.
 
 femkit knows each environment by the name conda gives it, `femkit-…`, in the
 folders where conda keeps environments. A folder of that name there which
@@ -714,7 +721,12 @@ diagrams drawn. It needs the `web` environment
 (`femkit env install web`), and both activation settings: the page's server
 enters the `web` environment as a job does, by your `activation.preamble`
 and `activation.command`, so `serve start` is refused while either is unset,
-naming `config init`.
+naming `config init`. `serve start` builds the page from femkit's source
+before it starts the server: the first time, and whenever an update of
+femkit changed the page since. Where an update changed only the format
+pages, it writes those, and builds nothing. `serve restart` does the same
+before it restarts it. The first build takes the page's packages from npm's
+registry, over the network.
 
 ```bash
 femkit serve start        # start the page's server in the background and print the address to open
@@ -782,11 +794,14 @@ projects from anywhere, and the project's name to its flowchart. Each
 project's card in that list carries what
 you may do to it now — copy it, rename it, download it as one zip, upload a
 file into one of its folders, or move it to the trash — each showing what it
-will do before it does it. If femkit was updated while its server ran, the
-page says the server is older than the page, with the line to type that
-restarts that very server — `femkit serve restart --port 8000` for the one
-on port 8000, `--socket` for the one on the socket — and draws nothing
-until it is restarted.
+will do before it does it. After you update femkit, `femkit serve
+restart` builds the page anew where the update changed it, and restarts
+its server. If `femkit web
+build` built the page anew while its server ran, the page says the server
+is older than the page. It shows the line to type that restarts that very
+server, `femkit serve restart --port 8000` for the one on port 8000 or
+`--socket` for the one on the socket, and draws nothing until it is
+restarted.
 
 To change a file on the page, open its card: the page's text editor shows
 the file, each finding at its line, a key's help when the mouse rests on it,
@@ -806,8 +821,8 @@ it:
 
 ```bash
 femkit schema check    # load every definition femkit ships, and report each problem
-femkit schema docs     # write the reference pages, and the install script's data, from femkit's definitions again
-femkit web build       # build the web page from its sources, with the web environment
+femkit schema docs     # write the format pages, the web page's generated inputs and the install script's data from femkit's definitions again
+femkit web build       # write those files, then build the web page from its sources, with the web environment
 femkit web test        # run the web page's tests, in the web environment
 ```
 

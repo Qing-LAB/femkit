@@ -198,7 +198,7 @@ environment may also hold the others' tools: contained, never merged.
 `stages.toml`, `artifacts.toml`, the meshers', the converters' and the
 output translators' files, and each engine's route hold the shipped rows.
 They are their authority. The tables of §§ 2.1–2.4 summarize them, and give
-way to the reference pages once those render each file's rows
+way to the format pages once those render each file's rows
 ([`definitions.md`](definitions.md) § 2.3; plan § 4, T).
 
 Not built yet (plan § 4, checklist item 14e): these names in the shipped

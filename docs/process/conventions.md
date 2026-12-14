@@ -60,10 +60,11 @@ use of it.
 
 A change that crosses a public or persisted boundary then continues:
 
-5. Regenerate [`docs/reference/`](../reference/) with
-   `femkit schema docs --yes`, and update the manual
-   ([`docs/manual/`](../manual/)): every chapter whose commands, files,
-   messages or output moved, its examples run again
+5. Run `femkit schema docs --yes`: it writes the install script's data,
+   which git keeps, and the format pages and the page's generated inputs,
+   which it does not ([`framework.md`](../contracts/framework.md) § 5).
+   Update the manual ([`docs/manual/`](../manual/)): every chapter whose
+   commands, files, messages or output moved, its examples run again
    ([`docs/README.md`](../README.md) § 3.1) — `python tools/manual.py` runs
    each chapter and writes what femkit printed back into it, to be read as a
    diff.
@@ -137,7 +138,7 @@ finished work.
   the only place a field, its default or its validation rule is defined: a new
   input is a request-model field, a new setting a `UserConfig` field, a new
   definition key a definition-model field. Command-line help, web forms,
-  reference pages and tests pick it up without edits. A fact held in a
+  format pages and tests pick it up without edits. A fact held in a
   second place is one of the three kinds of copy
   [`framework.md`](../contracts/framework.md) § 5 allows, with its reason
   and its check, or it is a defect.

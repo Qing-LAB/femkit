@@ -43,9 +43,8 @@ pip-wheel-metadata/
 frontend/node_modules/
 
 # Generated from femkit's own source by its commands, never kept (the person, 2026-12-14): the built
-# page (`web build`), the page's generated inputs and its mark, and the pages of femkit's file formats
-# (`schema docs`).
+# page (`web build`), the page's generated inputs and its mark, and the format pages (`schema docs`).
 /femkit/web/static/
 /frontend/src/generated/
 /frontend/public/mark.svg
-/docs/reference/
+/docs/formats/

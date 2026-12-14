@@ -55,14 +55,14 @@ same change.
 | `CONTRIBUTING.md` | where a contributor starts, pointing to the rules | a second set of rules |
 | `SECURITY.md` | the trust boundary and how to report a problem | scientific validation |
 | `LICENSE` | the terms femkit is distributed under | anything else |
-| `.gitignore` | what git never tracks: caches, build output, credentials, the folders of femkit's home as `femkit/data/home.toml` names them, for a home pointed into the checkout, the test runner's logs, and `projects/` and `work/` | where a tracked file belongs |
+| `.gitignore` | what git never tracks: caches, build output, credentials, the folders of femkit's home as `femkit/data/home.toml` names them, for a home pointed into the checkout, the test runner's logs, `projects/` and `work/`, and what femkit's commands generate from its source and git never keeps ([`framework.md`](docs/contracts/framework.md) § 5) | where a tracked file belongs |
 | `pyproject.toml` | developer-tool configuration (pytest) | package metadata for installing femkit |
 | `scripts/` | the install script, and the data it reads, written from `femkit/data/` by `femkit schema docs` and never edited ([`envs.md`](docs/contracts/envs.md) § 8) | version or package knowledge kept outside `femkit/data/` |
-| `femkit/` | product code and shipped definitions, run from the checkout | user projects, generated cases or results |
-| `frontend/` | the web page's source, built into `femkit/web/static/` ([`web.md`](docs/contracts/web.md) § 3) | the built bundle, or `node_modules/` |
+| `femkit/` | product code and shipped definitions, run from the checkout | user projects, generated cases or results, or the built page, `web/static/`, which `web build` writes |
+| `frontend/` | the web page's source, built into `femkit/web/static/` where the page is served ([`web.md`](docs/contracts/web.md) § 3) | the page's generated inputs, `src/generated/` and `public/mark.svg`, which `schema docs` writes; the built page; or `node_modules/` |
 | `tests/` | executable evidence of the contracts ([`testing.md`](docs/contracts/testing.md)) | data copied from `projects/` or `work/` |
 | `tools/` | developer tools that import nothing from `femkit`; `femkit web test` starts the test runner as a program, never importing it ([`testing.md`](docs/contracts/testing.md) § 4.1) | product code |
-| `docs/` | the documents [`docs/README.md`](docs/README.md) lists | generated dumps other than `docs/reference/`, copied upstream manuals, or history |
+| `docs/` | the documents [`docs/README.md`](docs/README.md) lists, but the format pages | the format pages, `docs/formats/`, which `schema docs` writes on each machine; other generated dumps, copied upstream manuals, or history |
 
 `projects/` and `work/` are the person's research data: ignored by git, never
 read as evidence or test input. The repository holds no user, machine or

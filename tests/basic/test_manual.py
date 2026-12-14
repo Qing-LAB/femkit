@@ -86,16 +86,24 @@ def test_every_command_femkit_has_appears_in_the_manual():
 
 def test_every_link_in_the_manual_resolves():
     """Fails if a link of the manual, outside its code, names a file of the repository that is not
-    there, or a section by a `#` anchor, which a heading's change breaks unseen (docs/README.md
-    § 3.1, M4: "every link resolves"; § 2, D6)."""
+    there — a link into the format pages' folder, which git keeps none of, a page `schema docs` does
+    not render — or a section by a `#` anchor, which a heading's change breaks unseen (docs/README.md
+    § 3.1, M4: "every link resolves. A link into `formats/` names a page `femkit schema docs` writes";
+    § 2, D6; testing.md § 3)."""
+    from femkit import reference, registry
+    registry.operations()                # femkit's start: what the format pages read of the registry, handed
+    formats, rendered = reference.formats_dir().resolve(), {f"{name}.md" for name in reference.pages()}
     wrong = []
     for path in manual.documents():
         for n, target in manual.links(path):
             if re.match(r"^[a-z][a-z0-9+.-]*:", target):  # another site: not this repository's
                 continue
+            named = (path.parent / target).resolve()
             if "#" in target:
                 wrong.append(f"{path.name}:{n}: {target} names a section by its anchor; name it in plain text (D6)")
-            elif not (path.parent / target).exists():
+            elif named.parent == formats and named.name not in rendered:
+                wrong.append(f"{path.name}:{n}: {target} is no format page `schema docs` writes")
+            elif named.parent != formats and not named.exists():
                 wrong.append(f"{path.name}:{n}: {target} is not there")
     assert not wrong, "\n".join(wrong)
 

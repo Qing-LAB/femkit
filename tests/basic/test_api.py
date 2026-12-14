@@ -474,8 +474,8 @@ def test_a_verb_or_a_binding_asked_before_femkits_start_is_a_defect_and_every_on
 
 def test_every_registered_operation_is_expressible_on_the_web():
     """Fails if an operation's request model cannot produce the JSON schema the page builds its form
-    from (api.md § 1; web.md § 1). Every result's schema is the page's generated file's, which the
-    reference pages' test holds."""
+    from (api.md § 1; web.md § 1). Every result's schema is among the page's generated inputs, which
+    `schema docs` writes before every build (web.md § 8.7)."""
     ops = operations()
     assert ops
     for op in ops.values():
@@ -1118,7 +1118,7 @@ def test_every_place_in_the_manual_a_field_states_is_a_section_the_manual_holds(
         return [*classes(annotation), *(m for held in (items_of(annotation), values_of(annotation))
                                         if held is not None for m in inside(held))]
 
-    ops = operations()                  # femkit's start: what the reference pages read of the registry, handed
+    ops = operations()                  # femkit's start: what the format pages read of the registry, handed
     models = [m for page in reference.pages().values() for m in page.models]
     models += [op.request for op in ops.values()]
     seen, stated = set(), {}

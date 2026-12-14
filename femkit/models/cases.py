@@ -9,7 +9,7 @@ part the study uses does not load, or `project check` has a finding on one.
 
 `case.json` is a typed model, `Case`: its component, steps, mesh, numerics, point and loop each a
 model of its own, which its writer (`build`) and every reader — the workflow's, a stage's `stage.json`,
-the reference page — read by its fields, never as a table by its keys' names. A part's value in a
+the format page — read by its fields, never as a table by its keys' names. A part's value in a
 case is the model of it in a case (`in_case`), derived from the part's own schema, so each of its
 fields is declared once, there: every quantity an `Exact`, every other number its exact text,
 every field written.

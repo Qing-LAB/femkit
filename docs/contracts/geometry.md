@@ -351,8 +351,8 @@ load: it is an unknown key, refused at the key ([`core.md`](core.md) § 2),
 as a study's `engine` is.
 
 Its keys are `size`, `order`, `sizes` and `growth`. Each key's type, its
-default and what it holds are the `Recipe` model's, in the reference
-([`../reference/parts.md`](../reference/parts.md)).
+default and what it holds are the `Recipe` model's, on its format page
+([`../formats/parts.md`](../formats/parts.md)).
 
 ```toml
 schema = 3

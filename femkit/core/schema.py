@@ -542,7 +542,7 @@ def check_placeholders(text: str, allowed: frozenset[str]) -> str:
 def templated(*names: str) -> Any:
     """The type of a sentence femkit says of its own, written as a template of the grammar (core.md
     § 2.1): a text whose every placeholder is one of ``names`` by its name alone — none optional,
-    none with an argument — declared beside it (`placeholders`, which the reference lists) and
+    none with an argument — declared beside it (`placeholders`, which the format pages list) and
     refused at load, at its key, otherwise; what the message renderer fills (core.md § 12). The one
     way a word table's field names the values it is filled with."""
     allowed = frozenset(names)
@@ -684,7 +684,7 @@ class Measure(Model, Generic[V]):
     @classmethod
     def model_parametrized_name(cls, params: tuple[Any, ...]) -> str:
         """`Measure` for one number; `MeasureList` for a point or a range, `MeasureListList` for a
-        line: a name a reference page heads it with."""
+        line: a name a format page heads it with."""
         depth, held = 0, params[0]
         while typing.get_origin(held) is list:
             depth, held = depth + 1, typing.get_args(held)[0]
@@ -721,7 +721,7 @@ class QuantityKind(NamedTuple):
 
 
 #: Each `quantity` kind — the one table the loaders, the cases, the forms' units and the
-#: reference pages read.
+#: format pages read.
 QUANTITIES: dict[str, QuantityKind] = {
     "any": QuantityKind("quantity", True, None, "a quantity, `{value, unit}` — a plain number where it has no unit — "
                                                 "or a definition's name"),

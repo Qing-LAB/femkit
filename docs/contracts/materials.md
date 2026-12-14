@@ -81,7 +81,7 @@ names = { refractiveindex_info = "nk" }  # its name in each source that has one
   - One dataset name held both under the property and under an equivalent
     is a finding on the material, naming both.
 - Every key of the list is listed in
-  [`../reference/definitions.md`](../reference/definitions.md).
+  [`../formats/definitions.md`](../formats/definitions.md).
 - **The entries** are two today. `relative_permittivity` is the one property
   `electrostatics` reads. `refractive_index` is its equivalent, which the
   first importer writes (§ 7). Other properties join with the formulations
@@ -110,7 +110,7 @@ the variables its datasets may vary with. A step kind names the variable it
 supplies ([`models.md`](models.md) § 4.2).
 
 **The dispersion models** are a closed list. The list is the data file, and
-its keys are on [`../reference/definitions.md`](../reference/definitions.md).
+its keys are on [`../formats/definitions.md`](../formats/definitions.md).
 Each model states:
 
 - its name and its sentence;

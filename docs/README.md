@@ -6,10 +6,11 @@
 follows; [`../PROJECT_CONTRACT.md`](../PROJECT_CONTRACT.md) says which
 document wins
 
-This is the one index. Every document in the repository has exactly one line
-here (§ 5), added in the same change that adds, moves or removes it. A
-document not listed here does not exist; review looks for files without a line
-and lines without a file.
+This is the one index. Every document in the repository, and every format
+page `femkit schema docs` writes, has exactly one line here (§ 5), added in
+the same change that adds, moves or removes it. A document not listed here
+does not exist; review looks for files without a line and lines without a
+file.
 
 ## 1. Structure
 
@@ -20,7 +21,7 @@ kind of document each is.
 |---|---|
 | *(root)* | this index; [`design.md`](design.md) — mission, design values, the two layers and the glossary, scientific-data rules, settled choices |
 | `contracts/` | the contracts; [`contracts/framework.md`](contracts/framework.md) § 1's map says which sections each directory's work reads first, and § 2 which contract owns each concern |
-| `reference/` | pages generated from the schema models and the declarations by `femkit schema docs`; never edited by hand |
+| `formats/` | the format pages, generated from the schema models and the declarations by `femkit schema docs`: every field of each file femkit reads or writes, the folders of its home, and its state machines; never edited by hand, and never kept in git |
 | `science/` | equations, assumptions, validity limits, citations, observable definitions |
 | `decisions/` | ADRs, `NNNN-short-name.md`, one settled choice each |
 | `process/` | how work is done: the order of work, design discipline, rules for code |
@@ -28,10 +29,18 @@ kind of document each is.
 | `manual/` | the user manual: for the person using femkit — what to type, what to write, what femkit shows — rich in examples and diagrams |
 | `assets/` | images the documents and the README show |
 
+`formats/` is never kept in git. `femkit schema docs` writes it from
+femkit's own source, so it changes whenever that source does, and it is
+never lost: `env bootstrap` writes it on every machine the install script
+sets up. [`contracts/framework.md`](contracts/framework.md) § 5 says what
+else femkit generates and git never keeps, and why.
+
 ## 2. Rules for documents
 
 - **D1 — Header.** Every document begins with `Role`, `Status` and
-  `Authority`. `Role` is one of the table below; `Status` says what is true
+  `Authority`. A format page has one line above its title, saying that
+  `femkit schema docs` generated it ([`definitions.md`](contracts/definitions.md)
+  § 2.3). `Role` is one of the table below; `Status` says what is true
   now (`current`, or `current; what is not built yet is marked so`);
   `Authority` names what the document decides, and nothing else.
 - **D2 — Present tense.** A document says what is true now. What is not built
@@ -50,8 +59,8 @@ kind of document each is.
   ([`../PROJECT_CONTRACT.md`](../PROJECT_CONTRACT.md) § 1).
 - **D6 — Links.** A link is a relative path to the file. In a document written
   by hand, a section is named in plain text (`§ 4.2`), never as a `#` anchor,
-  so a heading can change without breaking links; a generated reference page
-  links its own headings, since one generator writes both.
+  so a heading can change without breaking links; a format page links its
+  own headings, since one generator writes both.
 - **D7 — Upstream is cited, not copied.** A document links upstream
   documentation, at a release where it matters, instead of restating it.
 
@@ -63,7 +72,7 @@ kind of document each is.
 | principle | durable reasons and design values | implementation status |
 | contract | current interfaces, invariants, schemas, refusals; what is not built yet, marked so | work lists and dates |
 | scientific background | equations, assumptions, validity limits, citations, observable definitions | software status |
-| reference | generated from the schema models and the declarations | promises, or text written by hand |
+| format page | generated from the schema models and the declarations by `femkit schema docs`, its first line saying so | promises, or text written by hand |
 | process | how work is done, and the rules a review checks | rules of a single package |
 | manual | for the person using femkit, in their words: what to type, write and see, step by step, each step an example the tests run, with diagrams | developer terms, femkit's internal names, a contract as the explanation, a rule no contract states |
 | ADR | one decision: context, alternatives, reason, consequences | living interface documentation |
@@ -118,11 +127,12 @@ someone changing it. Beyond the rules above:
     shows it, and the one a later line types back.
   - Every command and option the manual names exists, and every command
     femkit has appears in it.
-  - Every link resolves.
+  - Every link resolves. A link into `formats/` names a page `femkit
+    schema docs` writes.
 
   An example is not a second home of a fact (D5): the tests hold it to
   femkit's real output. For the full list of a file's keys, the manual
-  links the generated reference pages.
+  links the format pages.
 - **M5 — The person's help points here.** A command's help, at its end, and
   a file femkit gives the person, at its head, name once the manual's
   chapter that explains them; a key's or an option's help is its sentence
@@ -174,7 +184,7 @@ description each of these is made from included. Beyond the rules above:
   made true.
 - **T8 — One home.** A sentence said in two places is written once and read
   from there: a key's help is its field's description, which the template's
-  comment, the command line, the editor's hover and the reference pages
+  comment, the command line, the editor's hover and the format pages
   show; a word on the page is the page declaration's or a state table's,
   never the page's code.
 - **T9 — Words are not names.** Rewording changes no refusal code, key,
@@ -329,26 +339,29 @@ Moving or merging a document is a review, not a file move:
   earns a test, and the runner: the one way the suite runs, and every run's
   log kept.
 
-### Reference (generated)
+### Format pages (generated)
 
-- [`reference/definitions.md`](reference/definitions.md) — the types of
+Written on each machine by `femkit schema docs`, and never kept in git
+(§ 1).
+
+- [`formats/definitions.md`](formats/definitions.md) — the types of
   shipped definition in the order they load, and every field of the shipped
   definition files.
-- [`reference/config.md`](reference/config.md) — every field of `config.toml`.
-- [`reference/home.md`](reference/home.md) — femkit's home: every folder
+- [`formats/config.md`](formats/config.md) — every field of `config.toml`.
+- [`formats/home.md`](formats/home.md) — femkit's home: every folder
   femkit uses in it, with its place and what it holds.
-- [`reference/machines.md`](reference/machines.md) — every field of a machine
+- [`formats/machines.md`](formats/machines.md) — every field of a machine
   record.
-- [`reference/parts.md`](reference/parts.md) — the project's layout: each
+- [`formats/parts.md`](formats/parts.md) — the project's layout: each
   part kind, each folder that holds no part and each object type; and every
   field of a project's parts: the project file, physics, studies,
   observables parts, and each part another package registers.
-- [`reference/cases.md`](reference/cases.md) — every field of a case's
+- [`formats/cases.md`](formats/cases.md) — every field of a case's
   `case.json`.
-- [`reference/jobs.md`](reference/jobs.md) — every file of a stage folder, a
+- [`formats/jobs.md`](formats/jobs.md) — every file of a stage folder, a
   job's folder and a run, with its writer, its readers and whether a run
   takes a copy of it; and every field of a job request and a run's records.
-- [`reference/states.md`](reference/states.md) — every state machine: each
+- [`formats/states.md`](formats/states.md) — every state machine: each
   table's states, the rules that give them, what each allows and does, its
   tasks and its refusals.
 
@@ -389,8 +402,9 @@ Moving or merging a document is a review, not a file move:
   engine cannot take holds a solve back, with T, and decisions are
   withdrawn; by 0034: an engine's abilities are its map.
 - [`decisions/0009-web-front-end.md`](decisions/0009-web-front-end.md)
-  — the web front end is a React application with React Flow, built and
-  shipped in the package.
+  — the web front end is a React application with React Flow; amended
+  2026-12-14: built from its source where it is served, never kept in
+  git.
 - [`decisions/0010-describe-the-system.md`](decisions/0010-describe-the-system.md)
   — the page describes the system's structure; each part's detail is
   text.

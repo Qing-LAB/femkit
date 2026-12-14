@@ -345,7 +345,7 @@ $ femkit project check --project layers
 Each formula, with every symbol, is in
 [the science of material data](../science/material-data.md); every key of
 a dataset — a value, a table and its first column, a model — is listed
-with its help in the [parts reference](../reference/parts.md).
+with its help in the [parts' format page](../formats/parts.md).
 
 ## Refractive index or permittivity
 

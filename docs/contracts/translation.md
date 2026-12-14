@@ -686,7 +686,7 @@ value that the stage's record does not hold.
   (§ 10). With that folder on Python's path, the module reads `values.json`
   in the folder you run in. A stage's run folder holds the one prep wrote.
   Elsewhere you write your own, in the same form: its keys are the names
-  above, as the values document's reference page lists them.
+  above, as the values document's format page lists them.
 
 The values document's form is defined once, in the stages' documents
 module, `femkit/engines/stages/documents.py`, beside every other document

@@ -173,7 +173,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
 
 - **One home per field.** A field's type, default, allowed values and
   description are written once, on its model, with `pydantic.Field(...,
-  description=...)`. Help text, `docs/reference/` and the web form read that
+  description=...)`. Help text, the format pages and the web form read that
   description, and nothing restates it.
   - A field's **help** is one text, which `described` makes of it. It is the
     field's description, and nothing more but this: when its value is a
@@ -221,7 +221,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
 - **`doc` is the developer's.** A field's `doc` annotation names the
   contract's section where the field is defined, for whoever reads the code.
   No text a person reads cites it: not a help, a template's comment, a
-  message, or the reference pages ([`definitions.md`](definitions.md)
+  message, or the format pages ([`definitions.md`](definitions.md)
   § 2.3). None of those cites the plan either. `doc` decides nothing a
   person sees. A test reads it, and holds each `doc` to a section the
   repository has.
@@ -263,7 +263,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   | `path` | a field that names a folder or a file. A next step for another machine gives it by its path from the project's folder ([`workflow.md`](workflow.md) § 7) |
   | `placeholders` | the names a templated field accepts (§ 2.1) |
   | `ref` | the type of object the field refers to by name. The cross-reference check and the project graph both read it ([`models.md`](models.md) § 11.2). `as_reference` makes such a field |
-  | `quantity` | a value written as a quantity (§ 11). `as_quantity` makes such a field. `QUANTITIES` is the one table of the kinds: what each reads, its fixed dimension and its sentence. The loaders, the cases, the forms' units and the reference pages read that table |
+  | `quantity` | a value written as a quantity (§ 11). `as_quantity` makes such a field. `QUANTITIES` is the one table of the kinds: what each reads, its fixed dimension and its sentence. The loaders, the cases, the forms' units and the format pages read that table |
   | `doc` | where the field is defined: a document and its section, so that the description holds its sentence and nothing else. It is the developer's (above) |
   | `manual` | where the manual explains the field beyond its sentence: a chapter and its section's anchor. It is the person's (above) |
   | `context` | the page's context that a request field takes: `project`, `study`, `engine` or `machine` ([`web.md`](web.md) § 8.1) |
@@ -364,7 +364,7 @@ carries reads a sentence's template by it too.
 
 - Each templated field declares which names it accepts. It validates with
   `check_placeholders`, or with `check_arguments` for an argument list.
-  `docs/reference/` lists the names for each field.
+  The format pages list the names for each field.
 - A sentence femkit says of its own, in a table of its words, is typed
   `templated(*names)`. The command line's words, a stage's and a held
   folder's are such tables. The type both declares the names and checks
@@ -839,7 +839,7 @@ machine observed from facts is built so. Its table lies in
 The one list of femkit's state machines, one row for each table in
 `femkit/data/states/` with the module that gathers its facts, is rendered
 from those tables by `schema docs` into
-[`../reference/states.md`](../reference/states.md), each machine whole beside
+[`../formats/states.md`](../formats/states.md), each machine whole beside
 it: its states with the rules that give them, what each allows and does,
 its tasks and its refusals. Each table's contract names it where it states
 its subject's rules; no document lists them again.
@@ -1064,7 +1064,7 @@ class Seen(Generic[F]):                    # one subject as a view shows it, by 
   A count over subjects, such as a project's parts or a study's cases, is a
   summary, never a machine.
 - `schema docs` renders the list and each machine from
-  `femkit/data/states/` into `docs/reference/`, so a contract and a
+  `femkit/data/states/` into `docs/formats/`, so a contract and a
   declaration cannot drift.
 
 ## 8. Processes — `core/process.py`
@@ -1717,6 +1717,6 @@ carries.
     ([`framework.md`](framework.md) § 1).
   - So a stage program, an engine's parser and femkit itself form a value
     one way, and a run's log reads the same when a job runs with no femkit.
-- **The reference pages are documents, not sentences.** Their generator
+- **The format pages are documents, not sentences.** Their generator
   writes a value as Markdown code itself
   ([`definitions.md`](definitions.md) § 2.3).

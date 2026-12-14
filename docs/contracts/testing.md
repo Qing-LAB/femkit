@@ -206,6 +206,19 @@ The kit's helpers act only inside a test. Called from a script of one's
 own, outside this isolation, they refuse before anything runs, since
 femkit's home would then be the person's own.
 
+No test writes into the checkout. The files femkit generates there
+([`definitions.md`](definitions.md) § 2.3) are written before any test,
+as the person's own commands write them. The basic tier's session asks
+`schema docs` for its plan once, under a home of its own, before its first
+test. Where the plan writes a file git keeps, the install script's data,
+the tier does not start: it names the file, and says to run `schema docs`
+and commit what it writes. Otherwise it applies the plan, writing only
+files git never keeps. `web test` brings the page up to date before the
+web tier ([`web.md`](web.md) § 3). So a test that applies `env bootstrap` or `web
+build` with the shipped definitions finds those files current, and writes
+nothing there. A test that needs them to differ edits its own definitions,
+and only plans.
+
 In the **basic** and **web** tiers, `PATH` starts with a directory of
 tripwires, one for every outside program femkit can start.
 
@@ -330,16 +343,25 @@ run, naming what changed:
   and the page naming no field ([`web.md`](web.md) § 12). No test reads
   code: this is the person's decision. There is one exception, theirs too,
   in three parts:
-  - A generated file is checked against its source, so a change made
-    without regenerating fails. The reference pages are rendered again and
-    compared ([`definitions.md`](definitions.md) § 2.3). The page's bundle
-    is checked against the hashes of its sources ([`web.md`](web.md) § 3).
+  - A generated file git keeps is checked against its source, so a change
+    made without regenerating fails. The install script's data is the one
+    such file: the basic tier does not start while `schema docs` would
+    write it again (§ 2.1; [`definitions.md`](definitions.md) § 2.3). Git never keeps the format
+    pages, the page's generated inputs or the built page. No test compares
+    them to their source, since the repository holds no copy of them to
+    fall behind it: each is written again where it is used
+    ([`framework.md`](framework.md) § 5). Whether the built page is older
+    than its sources is `serve`'s plan's answer, tested through the API as
+    any plan is ([`web.md`](web.md) §§ 3, 12). A test asks git whether it
+    ignores every path femkit generates but the install script's data, so
+    none is kept by mistake.
   - The manual is held to what femkit does. Every example it marks as run
     is run through the command line, as the person types it, in a temporary
     projects root, in its chapter's order, and must print what it shows.
     Every command and option it names is one femkit has. Every command
-    femkit has appears in it. Every link resolves
-    ([`../README.md`](../README.md) § 3.1).
+    femkit has appears in it. Every link resolves: a link into
+    `docs/formats/` names a page `schema docs` renders, since git keeps
+    none of them ([`../README.md`](../README.md) § 3.1).
   - The map of the packages is held to the tree. Every directory git keeps
     under the folders it maps has a row, and every section a row cites is
     one its document holds ([`framework.md`](framework.md) § 1). The test
@@ -409,7 +431,11 @@ by `femkit web test`.
   the runner there through femkit's one door into an environment
   ([`envs.md`](envs.md) § 5): the manager's own `run`, from the clean
   start, in the checkout's root. The runner is declared as a program of
-  `web` in `femkit/data/programs.toml`, as npm is for `web build`.
+  `web` in `femkit/data/programs.toml`, as npm is for `web build`. Its plan
+  brings the page up to date first ([`web.md`](web.md) § 3), in femkit's
+  own process, before the tier's tripwires stand. So the tier runs on the
+  page as its sources give it, with its generated inputs as the control
+  environment's `schema docs` writes them.
   - Given test files or tests under `tests/web`, it runs those, the tier
     run `custom`. `--again` runs the whole tier again (§ 4.5).
   - It uses the environment as any program does: only while `ready`, and

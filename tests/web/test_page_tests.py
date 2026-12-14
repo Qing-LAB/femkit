@@ -1,10 +1,12 @@
-"""`web test`: the page's tests, run by the test runner inside the web environment (testing.md § 4.1)."""
+"""`web test`: the page's tests, run by the test runner inside the web environment (testing.md § 4.1).
+Here in the web tier, which `web test` starts on the page it built first where it was missing or older
+than its sources, so a `web test` planned here builds none, and its runner is what runs (web.md § 3)."""
 
 from __future__ import annotations
 
 import shlex
 
-from tests.kit import apply, installed
+from tests.kit import apply, installed, manager_doing  # noqa: F401 -- a fixture
 from femkit.core import dirs
 
 WEB = "web"   # the environment the page's tests run in, as the runner's declaration names it (programs.toml)

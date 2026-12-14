@@ -1,8 +1,9 @@
 """The one list of where operations live and of where part schemas and their checks live; what the
 server loads before it starts, handed to it; the run layer's answers the design layer is handed (the
 one place that binds modules across the two layers, framework.md § 7.1); what `schema check` and
-`schema docs` read of the registry, handed to `reference.py`, which imports nothing of this module;
-and the verbs and the state machines' bindings, handed down at femkit's start (api.md § 6)."""
+`schema docs` read of the registry, handed to `reference.py`, which imports nothing of this module,
+and `schema docs` handed in turn, by its one slot, to the operations that run its plan within their
+own; and the verbs and the state machines' bindings, handed down at femkit's start (api.md § 6)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from femkit.core import schema, states, view
 from femkit.core.operations import Context, Operation
 from femkit.core.schema import Model
 from femkit.definitions import catalogue
-from femkit.definitions.requests import SCHEMA_CHECK
+from femkit.definitions.requests import SCHEMA_CHECK, SCHEMA_DOCS, provide_docs
 from femkit.envs import state as env_state
 from femkit.projects import checking, schemas
 from femkit.projects import state as project_state
@@ -200,7 +201,8 @@ def operations() -> dict[str, Operation]:
     the projects under the projects root declare, as the module of PARTS that registers it declares
     it (envs.md § 3.6); and the design layer is handed the run layer's answers it says — whether a job
     runs in a folder, and where a script of the person's runs (`_bind_run_layer`; framework.md § 7.1);
-    and `schema check` and `schema docs` are handed what they read of the registry (`_bind_reference`);
+    and `schema check` and `schema docs` are handed what they read of the registry, and `schema docs`
+    itself, by its one slot, to the operations that run its plan within their own (`_bind_reference`);
     and the vocabulary is handed every registered operation's verb (`register_verbs`), and the state machines
     every binding the modules of ``MACHINES`` declare (`states.provide`), so neither is ever looked
     up in what happens to be imported (core.md § 7) — a verb of femkit's naming no chapter of the
@@ -263,10 +265,14 @@ def _bind_reference(found: dict[str, Operation]) -> None:
     this module imports for those operations and which imports nothing of it (framework.md § 1):
     every operation, ``found``, and those the page offers; every part schema the modules of
     ``PARTS`` declare, by its key; and the module of ``MACHINES`` that binds each state machine, by
-    the machine's name."""
+    the machine's name. In the same call, `schema docs` itself, by the one slot beside its verb
+    (`definitions/requests.py`), which the operations that run its plan within their own read —
+    `env bootstrap` and the page's — since they lie below `reference.py` and import nothing of it
+    (api.md §§ 2, 6)."""
     from femkit import reference
     reference.provide(reference.Registered(
         operations=found, page=offered(found, "page"),
         parts={key: model for _, registers in registrations() for key, model in registers.schemas.items()},
         bound={b.machine: name for name in MACHINES for b in vars(importlib.import_module(name)).values()
                if isinstance(b, states.Binding)}))
+    provide_docs(found[SCHEMA_DOCS.name])

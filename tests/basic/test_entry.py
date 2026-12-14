@@ -1,7 +1,7 @@
 """scripts/install-env.sh and its data, the control environment's states, and the `femkit` command
 `env bootstrap` writes into it, links from `<bin>` and records the link of (envs.md § 8).
 
-The `manager` fixture (tests/basic/conftest.py) is a stand-in that records each call and keeps
+The `manager` fixture (tests/kit.py) is a stand-in that records each call and keeps
 its environments where a manager does, the control environment `femkit` among them; the real
 managers run the same forms in the field tier. Every bootstrap here links into a folder of the
 test's own, by `--bin` or a home folder of the test's: the link canary watches the person's
@@ -25,7 +25,6 @@ from femkit.core import dirs, locks, text
 from tests import kit
 from tests.kit import (a_record, apply, hold, installed, laplace, planned, run,
                        workstation)  # noqa: F401 -- laplace, workstation: fixtures
-from femkit import registry
 from femkit.config import settings
 from femkit.core.schema import render
 from femkit.definitions import catalogue
@@ -495,16 +494,6 @@ def test_a_rebuilt_control_environment_keeps_its_femkit_command_and_the_record_o
     assert link().resolve() == (control() / LAUNCHER).resolve()
 
 
-def test_the_install_scripts_data_is_what_femkits_declarations_give_now():
-    """Fails if scripts/install-env-data.sh, which the install script reads in place of femkit's
-    declarations, differs from what they give now — a kind's command, a verb's effect, the clean
-    start changed, and the file not written again (envs.md § 8: "a basic test fails when it is not
-    what the declarations give now")."""
-    registry.operations()                    # femkit's start: the verbs it reads handed first, as `schema docs` has them
-    assert (REPO / control_env.SCRIPT_DATA).read_text() == control_env.script_data(kit.ctx()), \
-        f"{control_env.SCRIPT_DATA} is stale: run `femkit schema docs`"
-
-
 # ------------------------------------------------------------------ the `femkit` command and its link (envs.md § 8.3)
 
 #: The script's bootstrap, by the script's absolute path in this checkout, so it pastes from any folder (envs.md § 8).
@@ -740,10 +729,11 @@ def test_femkit_started_by_its_command_keeps_the_shell_but_what_changes_its_own_
 
 def test_a_bootstrap_with_nothing_to_do_lists_every_part_as_left_alone(manager, workstation):
     """Fails if a bootstrap that finds nothing to do — config.toml holding every key, the `femkit`
-    command current, each default environment ready, this machine's record current — leaves a part
-    out of its outcome, or says one other than `left alone` (envs.md § 7.3: "The outcome lists every
-    part with its status")."""
+    command current, each default environment ready, this machine's record current, the generated
+    files all current — leaves a part out of its outcome, or says one other than `left alone`
+    (envs.md § 7.3: "The outcome lists every part with its status")."""
     from femkit.jobs import record
+    from femkit.jobs.setup import GENERATED
     stated = {"no_preamble": True, "command": "source activate"}
     stand(control(), True, 0o755, "its own", REPO)
     apply("env.bootstrap", **GIVEN, **stated)                      # config.toml written, and the files to copy
@@ -755,4 +745,4 @@ def test_a_bootstrap_with_nothing_to_do_lists_every_part_as_left_alone(manager, 
     record.write(record.path(record.LOCAL), a_record(settings=now))
     outcome = apply("env.bootstrap", **GIVEN, **stated)
     assert [(r.part, r.status) for r in outcome.rows] == [
-        (part, "left alone") for part in ["config.toml", COMMAND, *defaults, "this machine's record"]]
+        (part, "left alone") for part in ["config.toml", COMMAND, *defaults, "this machine's record", GENERATED]]

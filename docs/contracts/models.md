@@ -96,8 +96,8 @@ project. This contract adds the following.
 
   Every part's file the person writes states it too, as its first key,
   `schema`. It is the number of its part kind's shape, which its schema
-  model declares and the reference lists
-  ([`../reference/parts.md`](../reference/parts.md)). A file stating another
+  model declares and its format page lists
+  ([`../formats/parts.md`](../formats/parts.md)). A file stating another
   number does not load. It gets the finding every
   file that does not match its schema gets, at `schema`, naming the number
   femkit reads. femkit never rewrites the file.
@@ -689,11 +689,11 @@ proven, and is refused.
 
 Here is `electrostatics` in its keys, in part. The whole file is
 `femkit/data/formulations/electrostatics.toml`, and every key is in
-[`../reference/definitions.md`](../reference/definitions.md).
+[`../formats/definitions.md`](../formats/definitions.md).
 
 - Each property, condition, source and derived quantity carries the one
   plain sentence a person reads beside it: a tooltip in the page, a hint in
-  a finding, a line of the reference. A property's sentence is the property
+  a finding, a line of the format pages. A property's sentence is the property
   list's, with what the formulation adds.
 - Each also carries the section of the science document that defines it.
   Loading refuses a section the document lacks.
@@ -1373,7 +1373,7 @@ one judged unreached at prep, come with T.
   the same fields, each quantity held exact). So each field stays declared
   once, in its part's file. Its point is a table of each axis's address to
   its exact value, and its loop is a list of such tables. Its writer, the
-  workflow's readers, a stage's `stage.json` and the reference page read
+  workflow's readers, a stage's `stage.json` and the format page read
   the model, never a table read back by its keys' names.
 - **The case ID** is the SHA-256 of `case.json`'s canonical JSON: keys
   sorted, no whitespace, UTF-8. So two spellings of one value give one ID.
@@ -3001,7 +3001,7 @@ text editor ([`web.md`](web.md)).
 | the proof record | `<prefix>/.femkit/proofs.json` ([`envs.md`](envs.md) § 4.3) |
 | a benchmark's project | Its template's demo, `demos/<template>/` under the projects root, a project like any other ([`projects.md`](projects.md) §§ 1, 7) |
 | the one check of a project, which `project check` and `project graph` run, and what every reader of a study shares of it: the project opened and checked, each study and whether prep can make its cases, one study by its name | `femkit/models/check.py`; the operations module serves the surfaces alone ([`api.md`](api.md) § 2) |
-| every field of each part and of a case's `case.json`, listed | Generated from their schemas: [`../reference/parts.md`](../reference/parts.md), [`../reference/cases.md`](../reference/cases.md) |
+| every field of each part and of a case's `case.json`, listed | Generated from their schemas: [`../formats/parts.md`](../formats/parts.md), [`../formats/cases.md`](../formats/cases.md) |
 
 ## 13. Refusals
 

@@ -85,7 +85,7 @@ rules:
 | MPI is part of the toolchain: each library with an MPI build is taken as that MPI's build, and every start on several ranks uses the environment's own launch line | 3.3 |
 | Every call starts from a declared pass list of variables | 5.1 |
 | The person's channels, pip and npm settings are set aside | 5.3 |
-| The install script reads femkit's declarations from `scripts/install-env-data.sh`, which Python writes: the shell parses no TOML. The earlier tool's script read its Python floor from `pyproject.toml` with `sed`, and its rule is that a second copy of a fact drifts. This data is such a copy, kept for the shell, which must read it before Python exists. It cannot drift unnoticed: one generator writes it, and a basic test fails when it is not what the declarations give now | 8 |
+| The install script reads femkit's declarations from `scripts/install-env-data.sh`, which Python writes: the shell parses no TOML. The earlier tool's script read its Python floor from `pyproject.toml` with `sed`, and its rule is that a second copy of a fact drifts. This data is such a copy, kept for the shell, which must read it before Python exists. It cannot drift unnoticed: one generator writes it, and the basic tier does not start while it is not what the declarations give now | 8 |
 | An environment's check proves the environment's own tools, as the earlier tool's do. femkit's stage programs are proven by the test tiers, never by an environment's check | 3.6, 6.3 |
 | The manager is confirmed before every verb that changes an environment: `bootstrap`, `install`, `validate` and `clean`. The earlier tool confirms it only for the verbs that create one, since its confirmation guards against creating with the wrong manager. Here `validate` records into, and `clean` removes, the environment the named manager knows by its name, so another manager would act on another environment | 8.1 |
 | `env bootstrap` writes the `femkit` command and links it from `~/.local/bin`, so femkit runs in any shell without entering an environment. The earlier tool ran as `python -m` after its environment's activation | 8.3 |
@@ -125,7 +125,7 @@ reads no project.
 
 The first rule that matches is the state. The rules in their order, each
 state's sentence and what each allows are the table's, rendered from it into
-[`../reference/states.md`](../reference/states.md). femkit never makes an
+[`../formats/states.md`](../formats/states.md). femkit never makes an
 environment over an `orphan` folder, and never installs into or removes an
 `orphan` or a `broken` one (§ 2.2).
 
@@ -304,7 +304,7 @@ the script's state, and the step its refusal names, to the table's.
 The first rule that holds over these facts is the state: `absent`,
 `broken`, `outdated`, `unlinked`, otherwise `current`. The rules, each
 state's sentence and what each allows are the table's, rendered from it into
-[`../reference/states.md`](../reference/states.md). Rule 2 tests one kind's
+[`../formats/states.md`](../formats/states.md). Rule 2 tests one kind's
 folder, the named manager's, in the script and in `doctor` alike.
 
 The stamp, `<prefix of femkit>/.femkit/control.sha256`, is written last when
@@ -599,7 +599,7 @@ a script that machine's installed engine runs.
   ([`config.md`](config.md) § 3.1), never from a device query.
 - **Placeholders** use the core's one grammar ([`core.md`](core.md) § 2.1).
   Each templated field declares the names it accepts on its schema model, and
-  `docs/reference/` lists them. Build options take `{prefix}`,
+  the format pages list them. Build options take `{prefix}`,
   `{source:<id>}` and `{build:<id>}`; an `<id>` must name a declared source
   or build. A manager command must pass each name it is rendered with:
   `{name}` on an environment, and `{file}` for a create from a lock. Any
@@ -750,7 +750,7 @@ reinventing wheels".
 | pytest, pytest-xdist | the basic tier, run on the control environment's own Python ([`testing.md`](testing.md) § 4) | `control.txt` ([`definitions.md`](definitions.md) § 3), and so `web`, which takes the control environment's packages | plainly, as the earlier tool's host environment holds its runner: the one plain exception |
 | Playwright, pytest-playwright | the web tier, run in `web` by `femkit web test` ([`testing.md`](testing.md) § 4.1) | `web.toml`, pip records | opt-in |
 | chromium | the browser the web tier drives | `web.toml`, a step that puts it inside the prefix | opt-in |
-| Node.js and npm | `web build`, which builds the page's bundle from its source ([`web.md`](web.md) § 3) | `web.toml`, a conda package | with `web` itself, which is optional (ADR 0009); the page ships built |
+| Node.js and npm | `web build`, which builds the page's bundle from its source, and the commands that serve or test the page, which build it where it is missing or older than its sources ([`web.md`](web.md) § 3) | `web.toml`, a conda package | with `web` itself, which is optional (ADR 0009): where the page is served, the environment that serves it builds it |
 
 - **`opt_in` is a field on any record**, the reason a plain install leaves it
   out, never a second list:
@@ -1435,6 +1435,7 @@ is missing, the next command:
 | control environment | `current` (§ 2.4). The detail is the state's own sentence in its table, then where the link lies, from its record (§ 8.3) | `bash <checkout>/scripts/install-env.sh bootstrap`, by the script's absolute path, never with `--clean` |
 | `config.toml` | found, loads, and states `activation.preamble` and `activation.command` | `config init`, which asks for each key unset |
 | this machine's record | present, loads, and not `stale` ([`jobs.md`](jobs.md) § 9.3) | `job probe --write`; while an activation key is unset, the keys first |
+| the generated files | every file `schema docs` writes is what femkit's definitions give now ([`definitions.md`](definitions.md) § 2.3) | how many differ, and `schema docs` |
 | each default environment, and any other once installed | `ready`, and holding every package the projects declare for it | that state's allowed actions; for what it lacks, its `install` |
 | an environment never installed and not a default | — | said as installed on request, with its `install`. Never counted |
 | `<name> opt-in`, beside an installed environment with opt-in records | — | how many opt-in items are absent, each with its reason, and `env install NAME --with-dev-tools`. Never counted |
@@ -1451,7 +1452,7 @@ counted row is ready, and 1 otherwise.
 ### 7.3 `env bootstrap`
 
 Install time is when the person who knows the answers is there. Bootstrap
-makes one plan, asks for one consent, then does five parts in order:
+makes one plan, asks for one consent, then does six parts in order:
 
 1. **`config init`**, with bootstrap's own copies of its options. Its
    questions ([`config.md`](config.md) § 3.2) come first. Every install reads
@@ -1480,7 +1481,15 @@ makes one plan, asks for one consent, then does five parts in order:
    the plan says so (info · `record-kept`), with the step the record table
    gives its state. While an activation key is unset, no record is written, and the
    plan says what each unset key blocks.
-5. **`doctor`** (§ 7.2).
+5. **The generated files**, by `schema docs`' plan within bootstrap's own:
+   the format pages, the page's generated inputs and the install script's
+   data, each where it differs from what femkit's definitions give now
+   ([`definitions.md`](definitions.md) § 2.3). Git keeps none of them but
+   the install script's data, so this part is what puts the others on a
+   machine the install script sets up ([`framework.md`](framework.md)
+   § 5). It runs on the control environment alone, and depends on no part
+   before it.
+6. **`doctor`** (§ 7.2).
 
 - Before its plan, bootstrap is refused while no package manager is named,
   naming the install script, or the one named is of no kind femkit has
@@ -1490,7 +1499,8 @@ makes one plan, asks for one consent, then does five parts in order:
   `refused`, `left alone`), the doctor report and one verdict. A part is
   `left alone` where the plan decided it has nothing to do: `config.toml`
   with nothing to add or write, a current `femkit` command, a ready environment,
-  a kept record, or a record not written while an activation key is unset.
+  a kept record, a record not written while an activation key is unset, or
+  generated files that are all current.
   The exit is 0 only when every part is done or left alone and `doctor`
   finds the machine ready.
 - Where the `femkit` command is not on this shell's path — no link, or
@@ -1588,11 +1598,11 @@ list of it; every other document points here:
   `envs/start.py`, their one writer (§§ 5.1, 5.5);
 - the variable that hands femkit the manager.
 
-`femkit schema docs` writes it from the declarations, beside the reference
-pages, by the same mechanism ([`framework.md`](framework.md) § 5). It is
-committed, so a first install needs no Python. Nobody edits it: it is
-derived, as the reference pages are, and a basic test fails when it is not
-what the declarations give now. The script reads nothing else of femkit's but
+`femkit schema docs` writes it from the declarations, beside the format
+pages, by the same mechanism ([`framework.md`](framework.md) § 5). Unlike
+them, it is kept in git, so a first install needs no Python. Nobody edits
+it: it is derived, and the basic tier does not start while it is not what
+the declarations give now ([`testing.md`](testing.md) § 2.1). The script reads nothing else of femkit's but
 `channels.txt` and `control.txt`, plain lists.
 
 It reads `--yes`/`-y`, `--clean`, `--dry-run` and `--help` for its own steps,

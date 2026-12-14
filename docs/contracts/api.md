@@ -66,9 +66,19 @@ says when a domain has a second one). `schema check|docs` live in
   `models/check.py`; what a command on one study's stages chooses, its
   engine in `workflow/chosen.py` and its machine in the run layer's
   `jobs/prepare.py`. One operation composes
-  others: `env bootstrap` runs `config init`'s and `env install`'s plans
-  within its own (§ 3), so `jobs/setup.py` imports their operations; no
-  other module does.
+  others by running their plans within its own, each in a step of its own
+  that holds the plan it runs (§ 3):
+  - `env bootstrap` runs `config init`'s, `env install`'s and `schema
+    docs`' plans;
+  - `web build` runs `schema docs`' plan;
+  - `serve start`, `serve foreground`, `serve restart` and `web test` run
+    `web build`'s or `schema docs`' plan, in their own domain
+    ([`web.md`](web.md) § 3).
+
+  So `jobs/setup.py` imports the operations of `config init` and `env
+  install`, and no other module imports another domain's operations.
+  `schema docs` lies in `reference.py`, above every domain, so the registry
+  hands it to the modules that run it (§ 6).
 - **A type has one name across femkit.** No two of femkit's classes share a
   name, so a request, a result or a record is never taken for another by
   its name.
@@ -468,8 +478,11 @@ line never loses whose it is.
    - An apply that waits once its writes are done, such as a launch waited
      on, ends its hold first, by `ctx.release()`. After that it writes
      nothing but what a reader of a run writes ([`jobs.md`](jobs.md) § 5).
-   - An apply inside another's (`env bootstrap`'s installs) shares its
-     recording, so each step is recorded once.
+   - An operation run within another's (§ 2) runs in one step of the
+     outer plan, a step that holds the inner plan. Its apply shares the
+     outer's recording, so each step is recorded once, and its steps are
+     shown under that step (§ 4.4). Examples are `env bootstrap`'s
+     installs, and the page brought up to date by `serve start`.
    - The first step that does not finish stops the run. The exception is
      steps that do not depend on one another (`env bootstrap`'s installs,
      envs.md § 7.3): then every step runs, and the run fails if any step
@@ -769,7 +782,8 @@ written by [`../README.md`](../README.md) § 3.2.
     steps after it that share it. A step that did not finish shows its
     log's path and last lines.
   - An operation run inside another's step (`env bootstrap`'s installs,
-    `env install`'s validate) is indented under that step.
+    `env install`'s validate, `web build` run by `serve start`) is
+    indented under that step.
   - On a terminal, a running step whose log the observer was told of shows
     one line under it, rewritten in place about once a second: the time it
     has run, and its log's last line, cut to the terminal's width. The line
@@ -909,12 +923,18 @@ it:
   keeps a registration of its own. The door and the check frame are each
   handed the whole, every name's together. Nothing takes one back but the same call
   with nothing in it.
-- **The reference.** `schema check` and `schema docs` (`femkit/reference.py`)
+- **`schema check` and `schema docs`.** They (`femkit/reference.py`)
   read every operation, those the page offers, every part schema and the
   module that binds each state machine. The registry imports that module
   for its operations, and hands it these, by `reference.provide`, in one
   call, `_bind_reference`, made at femkit's start. So the module imports
-  nothing of the registry ([`framework.md`](framework.md) § 1).
+  nothing of the registry ([`framework.md`](framework.md) § 1). In the
+  same call, the registry hands the operation `schema docs` to the
+  operations that run its plan within their own (§ 2). It does so by one
+  slot beside its verb, in `definitions/requests.py`, which `env
+  bootstrap` (`jobs/setup.py`) and the page's operations
+  (`server/build.py`) read. So none of them imports `reference.py`, which
+  lies above them.
 - **The server.** It hands the server what it loads before it starts
   (`femkit/server/startup.py`): the project layout, then the page's
   declaration, against the operations it collected ([`web.md`](web.md)

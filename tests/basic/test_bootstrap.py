@@ -239,6 +239,29 @@ def test_doctor_names_the_probe_while_this_machine_has_no_record_and_states_the_
     assert [n.command for n in _row("this machine's record").next] == [probe]
 
 
+def test_doctor_names_the_generated_files_while_one_differs_from_femkits_definitions(request):
+    """Fails if doctor counts this machine ready while a file `schema docs` writes differs from what
+    femkit's definitions give now — after an update that changed a declaration's help, the format
+    pages say the old one, and git keeps no copy to tell — or says it without how many differ and
+    `schema docs`, which writes them; or holds them against the machine while every one is current,
+    as the tier's session left them (envs.md § 7.2: "the generated files | every file `schema docs`
+    writes is what femkit's definitions give now | how many differ, and `schema docs`")."""
+    from femkit.core import text
+    from femkit.jobs.setup import GENERATED
+
+    def row():
+        return next((r for r in run("doctor").rows if r.subject == GENERATED), None)
+
+    current = row()
+    assert current is not None and (current.ready, current.counted, current.next) == (True, True, [])
+    definitions = request.getfixturevalue("definitions")
+    rewrite(definitions / kit.REWORDED[0], *kit.REWORDED[1:])                  # one format page alone differs
+    differs = row()
+    assert (differs.ready, differs.counted, [(n.call.operation, n.call.request) for n in differs.next]) == \
+        (False, True, [("schema.docs", {})])
+    assert text.count(1, "file") in differs.detail, differs.detail
+
+
 def test_doctors_rows_are_named_as_their_tables_name_their_subjects(definitions):
     """Fails if doctor names the row of a machine's subject — the control environment, this
     machine's record — in words written in code rather than its table's `label`, so a table that

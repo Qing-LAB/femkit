@@ -1,8 +1,8 @@
-"""The shipped web page (web.md § 3): built from its sources as they are."""
+"""`web build` (web.md § 3): the page built from its sources in the web environment, after
+`schema docs` wrote its generated inputs."""
 
 from __future__ import annotations
 
-import json
 import shlex
 
 from tests.kit import apply, hold, installed, planned, refused
@@ -10,24 +10,15 @@ from femkit.core import dirs
 from femkit.core.errors import Busy, PlanStale
 from femkit.definitions.requests import DOCS_SUBJECT
 from femkit.envs import layout
-from femkit.server.build import bundle_hashes, source_dir, sources_hash, static_dir
 
 WEB = "web"   # the environment the page is built in, as its program's declaration names it (programs.toml)
-
-
-def test_the_shipped_bundle_is_built_from_the_sources_as_they_are():
-    """Fails if a source of the page changed without `web build`, or a bundle file was edited,
-    added or removed by hand: both hashes are recomputed here, without Node.js (web.md § 3)."""
-    recorded = json.loads((static_dir() / "build.json").read_text())
-    assert sources_hash(source_dir())["sha256"] == recorded["sources"]["sha256"], "run: femkit web build"
-    assert bundle_hashes(static_dir()) == recorded["bundle"]
-
 
 
 def test_a_build_waits_for_neither_the_web_environment_nor_the_generated_files_to_change(manager):
     """Fails if `web build` runs while `schema docs` writes the files it builds from, or while
     the web environment it builds with changes — either holding its lock alone: the bundle would
-    be built from half-written sources, and build.json name others (web.md § 3, api.md § 3)."""
+    be built from half-written sources, and build.json name others (web.md § 3: "`web build` holds
+    the subject `schema-docs` alone while it runs, as `schema docs` does"; api.md § 3)."""
     installed(WEB, outcomes=[])
     for subject in (layout.subject(WEB), DOCS_SUBJECT):
         op, plan, c = planned("web.build")

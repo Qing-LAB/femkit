@@ -15,7 +15,7 @@ styles and help
 | Every route is derived from the operation registry. A request body is the request model and nothing else | 1 |
 | A read's answer carries a tag of what it rested on. The page checks an answer it holds by that tag, when the page is shown again and while the answer is live, and the server opens no file while all of it stands. Refresh reads everything again | 1, 9.1 |
 | The page is built from the registry, the schemas and the server's documents, never from a list of its own. It writes only through plan and apply | 2 |
-| `web build` builds the page in the `web` environment, `web test` runs its tests there, and the page is shipped with its hashes | 3 |
+| `web build` builds the page in the `web` environment, after `schema docs`, and `web test` runs its tests there. The built page is never kept in git: the commands that serve or test it bring it up to date first | 3, 4 |
 | `serve` is a state machine observed from its lock and its pidfile. A supervisor runs the application | 4 |
 | Every request carries the token. The page holds nothing the server did not give it | 5 |
 | The page shows the project's parts as a flowchart. Each part's detail is its text: TOML, or a geometry script. The text is shown in a plain text editor, beside the help of every key it may hold, with its findings and the templates to copy. The page writes a file the person wrote only as they typed it there ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)). The same graph element draws Runs: the stages one engine's route makes of a case, drawn without a machine, with the run facts of the machine chosen laid over them. Two drawings, never three | 2.2, 2.4, 8.3 |
@@ -654,41 +654,74 @@ flowchart LR
   (`PROJECT_CONTRACT.md` § 2). Its graph view uses React Flow
   ([ADR 0009](../decisions/0009-web-front-end.md)). `package.json` declares,
   under `femkit.sources`, the files the bundle is built from, its lock file
-  included.
+  included. Among them are **the page's generated inputs**, which `schema
+  docs` writes from femkit's definitions: `frontend/src/generated/` (§§ 8.1,
+  8.7, 10.1) and the mark, `frontend/public/mark.svg` (§ 10.2). They are
+  never edited by hand, and never kept in git.
 - **Built by `web build`**, an operation like any other, with the Node.js of
   the `web` environment ([`envs.md`](envs.md) § 3.7;
   `env install web`). It never uses the control environment, and never a
   Node.js of the person's own. It takes these steps:
+  - Where `schema docs`' plan has steps, it first writes the generated
+    inputs, in a step of its own that holds that plan
+    ([`api.md`](api.md) § 3). So they are what femkit's definitions give
+    now ([`definitions.md`](definitions.md) § 2.3).
   - It copies the declared sources into `<cache>/frontend/work/`.
   - It runs `npm ci --ignore-scripts` there, from the committed lock file.
   - Then it runs `npm run build`.
 
-  Each step runs inside the environment through the manager
+  Each npm step runs inside the environment through the manager
   ([`envs.md`](envs.md) § 5), with npm's cache and configuration under
   `<cache>/frontend/`. Nothing is read from or written to the person's
   `~/.npm` or `~/.npmrc`, and no `node_modules` lands in the checkout.
   `web build --relock` first solves `package-lock.json` again from
   `package.json` and writes it into `frontend/`.
-  `web build` holds the generated files it builds from shared while it
-  runs, the subject `reference-docs`, which `schema docs` holds alone while
-  it writes them ([`core.md`](core.md) § 5): one never builds from what the
-  other half wrote.
+  `web build` holds the subject `schema-docs` alone while it runs, as
+  `schema docs` does ([`core.md`](core.md) § 5). It writes the generated
+  inputs and builds from them, so no other build or `schema docs` writes
+  them meanwhile.
 - **Tested by `web test`**, which runs the page's tests, the web tier, in
   the same environment, by femkit's test runner
-  ([`testing.md`](testing.md) § 4.1).
-- **The built bundle is shipped** in `femkit/web/static/`. It is generated,
-  and never edited by hand. `web build` writes two more files there:
-  - `static/build.json`. It holds the SHA-256 over the declared source
-    files: the core's one digest of a value, `canonical_sha256` of each
-    file's digest by its path ([`core.md`](core.md) § 4). It also holds the
-    Node.js and npm versions, and the SHA-256 of every bundle file.
+  ([`testing.md`](testing.md) § 4.1). Its plan brings the page up to date
+  first (below), in femkit's own process. So the tier's tests start
+  servers on the page as its sources give it now, with its generated
+  inputs as the control environment's `schema docs` writes them, and
+  inside the tier Node.js is a tripwire.
+- **The built page** lies in `femkit/web/static/`. It is generated, never
+  edited by hand, and never kept in git
+  ([ADR 0009](../decisions/0009-web-front-end.md) decision 3). `web build`
+  writes two more files there:
+  - `static/build.json`, written last. It holds the digest of the declared
+    sources the page was built from: the core's one digest of a value,
+    `canonical_sha256` of each file's digest by its path
+    ([`core.md`](core.md) § 4). It also holds the Node.js and npm versions
+    that built it.
   - `static/THIRD-PARTY-LICENSES.txt`: each package the lock file installs
     for the page, with its license text.
+- **Brought up to date where it is served and tested.** The page is
+  *missing* where `static/build.json` is not there or does not read. It is
+  *older than its sources* where the digest `build.json` holds differs
+  from the digest of the declared sources now, the generated inputs taken
+  as `schema docs` gives them now. `serve start`, `serve foreground`,
+  `serve restart` and `web test` each bring it up to date first, in one
+  step of their plan that holds the plan it runs ([`api.md`](api.md) § 3):
+  - where the page is missing or older, `web build`'s plan, so it is
+    built;
+  - otherwise, where a file `schema docs` writes still differs from what
+    femkit's definitions give now, `schema docs`' plan. An update that
+    changed a model's help, and nothing of the page, is such a case: the
+    format pages are written, and nothing is built;
+  - otherwise, no such step.
 
-  A basic test recomputes both hashes without Node.js. So a source changed
-  without rebuilding fails it, and so does a bundle edited by hand.
-  Installing femkit never needs Node.js. The page loads nothing from the
-  network: scripts, styles and fonts are all in the bundle.
+  Their plan computes this without Node.js. A step that fails stops the
+  plan: `start` starts no server, `restart` leaves the running one alone,
+  and `web test` runs no test. This is the one place that says which
+  commands bring the page up to date. Other documents link here.
+- **What the page needs.** Installing femkit never needs Node.js. The
+  `web` environment holds it, and serving the page needs that environment
+  anyway. A build takes the page's packages from npm's registry, as the
+  lock file names them. The page loads nothing from the network: scripts, styles and fonts
+  are all in the bundle.
 
 ## 4. Serving — `serve`
 
@@ -697,11 +730,11 @@ flowchart LR
 
 | verb | does |
 |---|---|
-| `serve start` | It plans the address, the files and the child's command. Applying it takes the server's lock, opens the listening socket, writes the access token (§ 5), and starts the supervisor detached. The supervisor inherits the lock and holds it for as long as it runs. `start` returns once the child answers with that token. It prints the address to open, with the token |
+| `serve start` | It plans the step that brings the page up to date (§ 3), then the address, the files and the child's command. Applying it takes the server's lock and runs that step first. If that step fails, nothing starts. It then opens the listening socket, writes the access token (§ 5), and starts the supervisor detached. The supervisor inherits the lock and holds it for as long as it runs. `start` returns once the child answers with that token. It prints the address to open, with the token |
 | `serve status` | It shows every server this account runs under this home. A server belongs to its home, and its pidfile lies in that home's `<runtime>` ([`config.md`](config.md) § 2). Each server has two answers, kept apart: is the process up (the pidfile's checks), and does it answer with this server's token (§ 5). It shows the address with its token only for one named server (`--port`, `--socket`) |
-| `serve restart` | It first reads the configuration and the page's declaration (§ 8.1), as a fresh child would. If either does not load, it refuses with its reason and leaves the running server alone. It refuses while the child holds an operation's lock, such as a `study prep` started from the page, unless `--force` is given; the refusal names each operation. Otherwise it signals the supervisor (`SIGHUP`), which replaces its child with the same token |
+| `serve restart` | It first reads the configuration and the page's declaration (§ 8.1), as a fresh child would. If either does not load, it refuses with its reason and leaves the running server alone. It refuses while the child holds an operation's lock, such as a `study prep` started from the page, unless `--force` is given; the refusal names each operation. It brings the page up to date first (§ 3). If that step fails, the running server is left alone. Then it signals the supervisor (`SIGHUP`), which replaces its child with the same token |
 | `serve stop` | It refuses while the child holds an operation's lock, unless `--force` is given; the refusal names each operation. Otherwise it stops the supervisor (`SIGTERM`). The supervisor sends its child `SIGTERM`, ends its event streams, waits, then sends `SIGKILL`. It removes the pidfile, the socket and the token. Forced or not, `stop` returns once the supervisor has ended and its lock is free. It sees each of the two, since the kernel frees the lock a moment before the process has ended. Where the supervisor has not ended in time, `stop` kills it and its child |
-| `serve foreground` | It is `start` without detaching. It takes the same lock, checks and files, so `status`, `restart` and `stop` from another terminal act on it. The child's output goes to the terminal as well as the log. Ctrl-C stops them, and is a normal stop, exit 0 |
+| `serve foreground` | It is `start` without detaching. It brings the page up to date first, as `start` does. It takes the same lock, checks and files, so `status`, `restart` and `stop` from another terminal act on it. The child's output goes to the terminal as well as the log. Ctrl-C stops them, and is a normal stop, exit 0 |
 
 `start`, `foreground`, `restart` and `stop` are the command line's alone
 ([`api.md`](api.md) § 2, `surfaces`): run from the page, each would stop or
@@ -882,8 +915,12 @@ server of this home runs, these are refused:
 No server starts while anything of this home holds either subject alone.
 Each promise holds within one home. A server started under another home
 holds that home's locks, and a second home never installs, cleans or
-rebuilds the person's environments ([`core.md`](core.md) § 5). `restart`
-and `stop` take no lock of their own: they verify the holder and signal it.
+rebuilds the person's environments ([`core.md`](core.md) § 5). `stop`
+takes no lock of its own, and `restart` none but what its first step
+holds: each verifies the holder and signals it. A `start` or a `restart`
+whose first step brings the page up to date holds what that step's
+operation holds (§ 3), for that step's run alone. The supervisor is never
+handed `schema-docs`.
 Which operation locks the child holds is read from the kernel's lock table,
 never from a lock file's text. The rules, in order:
 
@@ -901,6 +938,10 @@ Answering can change between two looks.
 Each step of a plan of `start`, `foreground`, `stop` and `restart` is one of
 the table's own tasks:
 
+- build the page, where it is missing or older than its sources: a step
+  that holds `web build`'s plan (§ 3);
+- write the generated files that differ from femkit's definitions, where
+  the page is current: a step that holds `schema docs`' plan (§ 3);
 - listen;
 - write the token;
 - start in the background and wait until it answers, or run in this
@@ -909,9 +950,11 @@ the table's own tasks:
 - restart and wait until it answers again;
 - remove the stale files.
 
-Each step's sentence is the table's. Where it listens, the token's file and
+Each task's sentence is the table's. Where it listens, the token's file and
 the supervisor's process are filled in from the server's facts
-([`core.md`](core.md) § 7). No step is written in code. `elsewhere`'s and
+([`core.md`](core.md) § 7). No task is written in code. `web test`'s first
+step takes the first two tasks' sentences too. It builds for no server, so
+neither sentence names a value of one. `elsewhere`'s and
 `starting`'s refusals are the table's own words (`[refuses]`). `starting`'s
 refusal is a `Busy` that offers `status`, the one thing it allows.
 
@@ -1913,8 +1956,9 @@ mockup, is not built yet either (plan § 4, G).
 
 `schema docs` also writes JSON schemas into `frontend/src/generated/`: the
 vocabulary's, the declaration's and the routes' answers', in their
-serialization form. They are committed, and checked as the reference pages
-are ([`definitions.md`](definitions.md) § 2.3). `web build` turns them into
+serialization form. They are among the page's generated inputs, never kept
+in git and written again before every build (§ 3;
+[`definitions.md`](definitions.md) § 2.3). `web build` turns them into
 TypeScript with `json-schema-to-typescript`. The icons the declaration
 names become one generated module. No type of server data is written by
 hand in the page.
@@ -2132,7 +2176,7 @@ The context's choosers are elements (`Context`), imported downward.
 | layer | owns |
 |---|---|
 | `femkit/data/web/theme.toml` | Every design value, declared once under schema. The schema is `Theme`, in `femkit/definitions/theme.py`, below every domain that reads it, with its one writer of the tokens as custom properties. `page.py` keeps only the bindings page.toml declares. `schema check` loads it. Under `color` it holds a palette scale; `[color.named]`, each named colour with its light and its dark; the opacities; and the pairs held to a contrast. Each named colour has its help, one sentence saying what it colours, in the comment directly above it, and a colour without one is refused. A contrast pair is a text on its surface, at 4.5:1, or a graphic, at 3:1; a pair below its minimum is refused at load. `space` is on the 4px grid, and a value off it is refused. It also holds `size` and `type`. `motion` holds the durations, the easings, and which timings reduced motion leaves. `layer` holds each layer's z-order and its shadow. `layout` holds the content's minimums. It holds the group, card-word and severity tokens the declaration names, and a name it lacks is refused. It is the one place a value changes |
-| `frontend/src/generated/tokens.css` | Generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated files (§ 3). Each value is a custom property, `--color-*`, `--space-*`, …, in both schemes. It holds each word of the declaration bound to its colour token (`page.bindings`): an element carrying the word in its `data-<attribute>` reads the token as `--<attribute>`. The seven attributes are a card's word (`shows`), a group of operations (`group`), a finding's severity (`severity`), a step's outcome (`outcome`), a section (`section`), what a wire carries (`wire`; a file type's, bound when the page loads, § 8.1) and a box's tag (`tag`). So no page code names a colour. It holds nothing else. It is never written by hand: the reference test refuses one that differs from what they give. The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
+| `frontend/src/generated/tokens.css` | Generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated inputs (§ 3). Each value is a custom property, `--color-*`, `--space-*`, …, in both schemes. It holds each word of the declaration bound to its colour token (`page.bindings`): an element carrying the word in its `data-<attribute>` reads the token as `--<attribute>`. The seven attributes are a card's word (`shows`), a group of operations (`group`), a finding's severity (`severity`), a step's outcome (`outcome`), a section (`section`), what a wire carries (`wire`; a file type's, bound when the page loads, § 8.1) and a box's tag (`tag`). So no page code names a colour. It holds nothing else. It is never written by hand, and never kept in git: `schema docs` writes it again before every build (§ 3). The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
 | `styles/shell.css` | the page: body, the banner's place, the workspace bar, `main` |
 | `elements/<element>.css` | one element each, its classes prefixed with its name |
 | a view's sheet | arrangement only |
@@ -2179,8 +2223,8 @@ ELK runs in a worker file the bundle ships, same-origin under the page's
   they are listed, each with its title and icon.
 - **The icon** is femkit's one logo, `docs/assets/femkit.svg`, the README's
   and the repository's. `schema docs` copies it into the page as its mark
-  (`frontend/public/mark.svg`) and checks it against the logo, so the two
-  never differ. It is the banner's mark, the page's icon and the
+  (`frontend/public/mark.svg`) before every build, so the two never differ
+  (§ 3). It is the banner's mark, the page's icon and the
   documents'. It is legible at the browser tab's size and in both schemes.
 - **A hero banner** stands at the top of the Project workspace before a
   project is chosen, and at the top of the landing page. It shows the mark,
@@ -2294,7 +2338,11 @@ type, everything the theme holds. It needs no rebuild of the page
 
 - The vocabulary round-trips. Every action a document offers plans against
   its operation. Every template passes `project check`, and its comments
-  are its schemas' help. The generated schemas are fresh.
+  are its schemas' help.
+- The plans of `serve start`, `serve foreground`, `serve restart` and `web
+  test` build the page where it is missing or older than its sources. They
+  write the generated files where only those differ, and do neither where
+  all is current (§ 3).
 - The page works on any project the server describes. Served a project
   whose fields and kinds are renamed, it still shows them. This is the
   API's test of a page that names no field of its own.
@@ -2308,7 +2356,8 @@ type, everything the theme holds. It needs no rebuild of the page
   - no hand-written type of server data.
 
   What tests hold is data ([`testing.md`](testing.md) § 3):
-  - the generated `tokens.css`, against `theme.toml` and the declaration;
+  - the `tokens.css` `schema docs` writes, against `theme.toml` and the
+    declaration;
   - each contrast pair, computed from `theme.toml`;
   - the theme and the declaration, refused at load where a value or a name
     is missing;

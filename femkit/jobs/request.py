@@ -1,5 +1,5 @@
 """The request, `job.toml` (jobs.md § 2): what a stage or a job asks of a machine, and nothing about
-a machine. The model is the one authority for every field (`docs/reference/`).
+a machine. The model is the one authority for every field (its format page, `docs/formats/jobs.md`).
 
 A stage folder's request runs one command in one environment, with its own counts — and names
 femkit's programs it runs, what the run must leave, the check that judges it, and the files it

@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Sequence
 
 from pydantic import Field
 
@@ -29,7 +30,7 @@ from femkit.core.schema import DefinitionError, Model
 from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.envs import manager, start
-from femkit.server import health, protocol, startup, supervisor
+from femkit.server import build, health, protocol, startup, supervisor
 from femkit.server.protocol import LOOPBACK, Listen
 from femkit.server.state import (ANSWER, ANSWERED, ATTACH, CLEAN, DETACH, GONE, LISTEN, NEW_CHILD, RESTART, STOP,
                                  TOKEN, does, facts, machine, require)
@@ -308,8 +309,9 @@ class ServeOutcome(Outcome):
             blocks += [view.Text(text=line) for line in self.plan.text(brief=True).splitlines()]
         if self.address and self.status == "done":
             blocks += _serving(self.listen or "", self.forwarding, self.address)
-        if self.server_log:
-            blocks.append(view.Text(text=str(say(commandline.declared().words.log, path=Path(self.server_log)))))
+        said = self.server_log or (self.log if self.status == "failed" else None)   # the page not brought up to
+        if said:                                                                     # date: that step's log
+            blocks.append(view.Text(text=str(say(commandline.declared().words.log, path=Path(said)))))
         return view.Report(blocks=blocks)
 
 
@@ -319,7 +321,15 @@ def _forwarding(listen: Listen) -> view.Action | None:
     return view.shell(line) if line else None
 
 
-def _outcome(plan: Plan, status: str, where: Path, listen: Listen, token: str | None) -> ServeOutcome:
+def _outcome(plan: Plan, status: str, where: Path, listen: Listen, token: str | None,
+             brought: Sequence[Outcome] = ()) -> ServeOutcome:
+    """What a start, a foreground run, a restart or a stop ends with. Where the step that brings the
+    page up to date did not finish (``brought``, its outcome; a stop has none), the plan stopped there
+    — nothing started, or the running server left alone (web.md § 4) — and the outcome shows that
+    step's log, with what it found; otherwise the server's log."""
+    if brought and not brought[0].ok():
+        return ServeOutcome(plan=plan, status="failed", log=brought[0].log, listen=listen.describe(),
+                            issues=brought[0].issues)
     return ServeOutcome(plan=plan, status=status, log=str(where), listen=listen.describe(),
                         address=address(listen, token) if token else None, forwarding=_forwarding(listen),
                         server_log=str(protocol.log_file(listen.name)))
@@ -343,10 +353,11 @@ def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
     state = m.observe(f)
     require(ctx, f, state, "start")
     enter = _preflight(listen, ctx)
-    done = does(ctx, f, state)     # what its table gives the state: a stale one's files removed first
-    steps = [_step(m, f, CLEAN)] if CLEAN in done else []
+    done = does(ctx, f, state)     # what its table gives the state: the page brought up to date, a stale one cleaned
+    held, steps = build.ahead(ctx, done)
+    steps = [*steps, *([_step(m, f, CLEAN)] if CLEAN in done else [])]
     if LISTEN not in done:
-        return Plan(subjects=(protocol.subject(listen.name),), steps=tuple(steps))
+        return Plan(subjects=(protocol.subject(listen.name),), holds=held, steps=tuple(steps))
     steps += [_step(m, f, LISTEN), _step(m, f, TOKEN)]
     uses = _uses(ctx)
     child = {"python": web_python(ctx), "module": _child(ctx).module, "enter": enter}
@@ -356,10 +367,11 @@ def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
                                 json.dumps(_holds(ctx, listen)), catalogue.units(ctx).megabytes(req.log_max_mb),
                                 req.log_keep)
         steps += [_step(m, f, DETACH, shown), _step(m, f, ANSWER)]
-        return Plan(subjects=(protocol.subject(listen.name),), shared=uses, steps=tuple(steps))
+        return Plan(subjects=(protocol.subject(listen.name),), shared=uses, holds=held, steps=tuple(steps))
     steps += [_step(m, f, ATTACH, supervisor.child_argv(enter, child["python"], child["module"], listen, "<socket>",
                                                          "<this process>"))]
-    return Plan(subjects=(protocol.subject(listen.name),), shared=uses, holds={"child": child}, steps=tuple(steps))
+    return Plan(subjects=(protocol.subject(listen.name),), shared=uses, holds={**held, "child": child},
+                steps=tuple(steps))
 
 
 def _step(m, f, task: str, argv=None) -> Step:
@@ -376,7 +388,8 @@ def _started(plan: Plan) -> tuple[Listen, object]:
 
 @operation(SERVE_START, result=ServeOutcome, subject="plan", surfaces=CLI_ALONE)
 class ServeStart:
-    """Start the page's server in the background. Prints the address to open, with its token."""
+    """Start the page's server in the background, first bringing the page and the generated files up to
+    date. Prints the address to open, with its token."""
 
     def plan(self, req: ServeRequest, ctx: Context) -> Plan:
         return _start_plan(req, ctx, detached=True)
@@ -388,8 +401,11 @@ class ServeStart:
         # the runner holds the server's lock (subject "plan")
         listen, f = _started(plan)
         held: dict = {}
+        brought: list[Outcome] = []
 
         def do(step: Step, where: Path):
+            if build.brings(step):    # the page first, where it is not up to date; failed, nothing starts
+                return build.bring(step, plan, ctx, observer, brought)
             if step.id == CLEAN:
                 for line in _end_stale(f):
                     observer.note(line)
@@ -424,13 +440,13 @@ class ServeStart:
                 held["socket"].close()
                 if "supervisor" not in held:
                     supervisor.remove_files(listen)
-        return _outcome(plan, status, where, listen, held.get("token") if status == "done" else None)
+        return _outcome(plan, status, where, listen, held.get("token") if status == "done" else None, brought)
 
 
 @operation(SERVE_FOREGROUND, result=ServeOutcome, subject="plan", surfaces=CLI_ALONE)
 class ServeForeground:
-    """Run the page's server in this terminal. Ctrl-C stops it; `serve status`, `restart` and
-    `stop` work on it from another terminal."""
+    """Run the page's server in this terminal, bringing the page up to date first as `serve start` does.
+    Ctrl-C stops it; `serve status`, `restart` and `stop` work on it from another terminal."""
 
     def plan(self, req: ServeRequest, ctx: Context) -> Plan:
         return _start_plan(req, ctx, detached=False)
@@ -443,6 +459,7 @@ class ServeForeground:
         # the runner holds the server's lock (subject "plan") for as long as the supervisor runs
         listen, f = _started(plan)
         held: dict = {}
+        brought: list[Outcome] = []
 
         def announce(child: Identity) -> None:
             def wait() -> None:
@@ -455,6 +472,8 @@ class ServeForeground:
             threading.Thread(target=wait, daemon=True).start()
 
         def do(step: Step, where: Path):
+            if build.brings(step):    # the page first, where it is not up to date; failed, nothing starts
+                return build.bring(step, plan, ctx, observer, brought)
             if step.id == CLEAN:
                 for line in _end_stale(f):
                     observer.note(line)
@@ -481,7 +500,7 @@ class ServeForeground:
             if "socket" in held:
                 held["socket"].close()
             supervisor.remove_files(listen)
-        return _outcome(plan, status, where, listen, None)
+        return _outcome(plan, status, where, listen, None, brought)
 
 
 # ------------------------------------------------------------------ restart and stop
@@ -510,8 +529,8 @@ def _signal(f, sig: int) -> Identity:
 
 @operation(SERVE_RESTART, result=ServeOutcome, surfaces=CLI_ALONE)
 class ServeRestart:
-    """Restart the server, keeping its address and token. A change to femkit's code takes
-    effect then."""
+    """Restart the server, keeping its address and token, first bringing the page and the generated
+    files up to date. A change to femkit's code takes effect then."""
 
     def plan(self, req: TargetRequest, ctx: Context) -> Plan:
         name = _target(req, ctx).name
@@ -519,11 +538,13 @@ class ServeRestart:
         m = machine(ctx)
         state = m.observe(f)
         require(ctx, f, state, "restart")
-        if NEW_CHILD not in does(ctx, f, state):   # what its table gives the state
+        done = does(ctx, f, state)                   # what its table gives the state
+        if NEW_CHILD not in done:
             return Plan()
         _preflight(f.pidfile.listen, ctx)
         _child_locks(f, req.force, SERVE_RESTART)
-        return Plan(steps=(_step(m, f, NEW_CHILD), _step(m, f, ANSWERED)))
+        held, bringing = build.ahead(ctx, done)
+        return Plan(holds=held, steps=(*bringing, _step(m, f, NEW_CHILD), _step(m, f, ANSWERED)))
 
     def observe(self, req: TargetRequest, ctx: Context) -> dict:
         """The supervisor the pidfile names: the one a restart signals."""
@@ -535,8 +556,11 @@ class ServeRestart:
         f = facts(_target(req, ctx).name)
         _child_locks(f, req.force, SERVE_RESTART)  # again: the page may have started one since the plan
         listen, token, held = f.pidfile.listen, _read_token(f.name), {}
+        brought: list[Outcome] = []
 
         def do(step: Step, where: Path):
+            if build.brings(step):    # the page first; failed, the running server is left alone
+                return build.bring(step, plan, ctx, observer, brought)
             if step.id == NEW_CHILD:
                 held["supervisor"] = _signal(f, signal.SIGHUP)
             elif step.id == ANSWERED:
@@ -546,7 +570,7 @@ class ServeRestart:
             return "done", None
 
         status, where = run_steps(plan, ctx, observer, do)
-        return _outcome(plan, status, where, listen, token if status == "done" else None)
+        return _outcome(plan, status, where, listen, token if status == "done" else None, brought)
 
 
 @operation(SERVE_STOP, result=ServeOutcome, subject="plan", surfaces=CLI_ALONE)

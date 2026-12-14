@@ -1,7 +1,7 @@
 # femkit's settings for this machine (manual: 1 · Install and set up).
 # Every key is optional; the comment above it says what it sets. To set a key, remove the `#`
 # before it and write your value. `femkit config show` says what each unset key means.
-# Every key and its type: docs/reference/config.md.
+# Every key and its type: docs/formats/config.md, which `femkit schema docs` writes.
 
 # folders
 [paths]

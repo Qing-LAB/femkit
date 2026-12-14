@@ -44,9 +44,13 @@ RESTART = "restart"
 #: a plan, its sentence the table's (web.md § 4): a stale server's files removed; the server started
 #: — it listens, writes its token, then detaches and is waited on, or runs here; stopped and waited
 #: on; its child replaced and waited on — each of `serve start`, `foreground`, `stop` and `restart`
-#: doing its own of those its state lists (`CLEAN` a start's and a stop's).
+#: doing its own of those its state lists (`CLEAN` a start's and a stop's); and the page brought up to
+#: date first, a start's and a restart's, in one step holding the plan it runs: built, where it is
+#: missing or older than its sources (`BUILD`, `web build`'s plan), or else the generated files that
+#: differ written (`GENERATE`, `schema docs`' plan; web.md § 3).
 CLEAN, LISTEN, TOKEN, DETACH, ANSWER, ATTACH = "clean", "listen", "token", "detach", "answer", "attach"
 STOP, GONE, NEW_CHILD, ANSWERED = "stop", "gone", "restart", "answered"
+BUILD, GENERATE = "build", "generate"
 
 BINDING = states.Binding("server", {
     "another_host": lambda f: f.pidfile is not None and f.pidfile.host != f.here,
@@ -65,12 +69,19 @@ BINDING = states.Binding("server", {
     "holder": lambda f: locks.holders().get(protocol.subject(f.name), "not found") if f.locked else None,
 }, reads=frozenset({"elsewhere", "starting", "running"}),
    acts=frozenset({"start", "stop", RESTART}),
-   tasks=frozenset({CLEAN, LISTEN, TOKEN, DETACH, ANSWER, ATTACH, STOP, GONE, NEW_CHILD, ANSWERED}))
+   tasks=frozenset({CLEAN, LISTEN, TOKEN, DETACH, ANSWER, ATTACH, STOP, GONE, NEW_CHILD, ANSWERED, BUILD, GENERATE}))
 
 
 def machine(ctx: Context) -> states.Machine:
     """The machine `femkit/data/states/server.toml` declares, bound to these facts (web.md § 4)."""
     return catalogue.machine(ctx, BINDING)
+
+
+def said(ctx: Context, task: str) -> str:
+    """The sentence of the server's task ``task``, its table's, where it names no value of a server:
+    the step that brings the page up to date first, `BUILD` or `GENERATE` (web.md §§ 3, 4) — `serve
+    start`'s, `foreground`'s and `restart`'s, and `web test`'s, which builds for no server."""
+    return str(machine(ctx).said(task, None))
 
 
 def does(ctx: Context, f: ServerFacts, state: Enum) -> tuple[str, ...]:

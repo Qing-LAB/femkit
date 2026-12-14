@@ -1,6 +1,6 @@
 """The schema of femkit's home rule, `femkit/data/home.toml` (config.md § 2; core.md § 3): one model,
 loaded by the core's one TOML reader — by `dirs.rule` from the checkout, when the rule is first
-asked, and by the catalogue under a context's definitions, for `schema check` and the reference.
+asked, and by the catalogue under a context's definitions, for `schema check` and the format pages.
 
 `dirs` imports this module where it first reads the rule, never at its top: the web server's
 supervisor imports `dirs` (web.md § 4). The install script reads what it needs of the rule from its

@@ -129,7 +129,7 @@ commands of § 8.
 
 Every file of a stage folder, as femkit writes it today, with its writer, its
 readers and whether a run takes a copy of it, is rendered from the
-catalogue (§ 1.1) into [`../reference/jobs.md`](../reference/jobs.md).
+catalogue (§ 1.1) into [`../formats/jobs.md`](../formats/jobs.md).
 
 Runs are numbered from 1, in three digits: `run-001`, `run-002`, … Each run
 takes the next unused number. The catalogue's `run-NNN` is the one home of
@@ -233,7 +233,7 @@ runs, so a run folder copied anywhere prints lines that work there
     (`copied`), and `jobs/folders.copies` reads it there.
   - `schema docs` renders each file's row, its writer, its readers and
     whether a run takes a copy of it, into
-    [`../reference/jobs.md`](../reference/jobs.md). No contract draws a
+    [`../formats/jobs.md`](../formats/jobs.md). No contract draws a
     folder's files again.
 - **Programs.** A request names femkit's own programs, `programs`, by their
   path in `femkit/engines/`. A program may be a stage program, the person's
@@ -527,7 +527,7 @@ partition = "<partition>"              # the queue, on a machine with a schedule
 qos = "<qos>"                          # where the record lists QOS for the partition
 ```
 
-The schema model is the authority for every field (`docs/reference/`). The
+The schema model is the authority for every field (`docs/formats/`). The
 request holds only what this stage or job asks for, and nothing about a
 machine.
 
@@ -1209,7 +1209,7 @@ ended, the job's next line (§ 1.2).
 
 Each record is one JSON file, written whole by one writer, as the catalogue
 declares it (§ 1.1). The writer the catalogue declares today for each is
-rendered in [`../reference/jobs.md`](../reference/jobs.md).
+rendered in [`../formats/jobs.md`](../formats/jobs.md).
 
 | fact | from |
 |---|---|

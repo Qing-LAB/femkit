@@ -4,7 +4,10 @@ They live in `jobs`, the top domain, because both read or write this machine's r
 (jobs.md § 9) besides the configuration and the environments below it. `env bootstrap`
 does configuration first, then the `femkit` command and its link, every default environment
 installed one after another — a failed one does not stop the next — this machine's
-record, then `doctor`, the entry line, and one verdict.
+record, the files femkit generates from its definitions, by `schema docs`' plan, which the
+registry hands down by the one slot beside its verb since `reference.py` lies above this domain
+(api.md § 6), then `doctor`, the entry line, and one verdict. `doctor` asks the same plan whether
+those files are what femkit's definitions give now.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, St
 from femkit.core.schema import DefinitionError, Model
 from femkit.core.sentence import Sentence, lines, say
 from femkit.definitions import catalogue
+from femkit.definitions.requests import SCHEMA_DOCS, schema_docs
 from femkit.envs import control
 from femkit.envs.control import COMMAND
 from femkit.envs.manager import resolve
@@ -115,6 +119,36 @@ def _record_row(ctx: Context, config: settings.UserConfig) -> DoctorRow:
                      next=[] if ready else list(prepare.record_steps(ctx, LOCAL)))
 
 
+#: Bootstrap's fifth part, by its name in its outcome and its plan's step, and doctor's row of the same
+#: files: the format pages, the page's generated inputs and the install script's data, written by
+#: `schema docs`' plan (envs.md §§ 7.2, 7.3).
+GENERATED, WRITE = "the generated files", "generated"
+
+
+def _differing(n: int) -> str:
+    """How many of the generated files differ from what femkit's definitions give now: what doctor's row
+    says, and bootstrap's step brings up to date."""
+    return f"{text.count(n, 'file')} {'differs' if n == 1 else 'differ'} from femkit's definitions"
+
+
+def _generated_row(ctx: Context) -> DoctorRow:
+    """The generated files: ready where `schema docs`' plan has no steps — every file it writes what
+    femkit's definitions give now, and none left that it no longer writes; otherwise how many differ,
+    and `schema docs` (envs.md § 7.2). `unknown` where the plan cannot be made, saying why: a
+    definition that does not load."""
+    try:
+        docs = schema_docs()
+        steps = docs.plan(docs.request(), ctx).steps
+    except DefinitionError as exc:     # said as the row's state: doctor always reports (envs.md § 7.2)
+        return DoctorRow(subject=GENERATED, state=UNKNOWN, detail=f"{text.path(Path(exc.file))}: {exc.summary()}",
+                         ready=False)
+    except Refusal as exc:
+        return DoctorRow(subject=GENERATED, state=UNKNOWN, detail=str(exc), ready=False, next=list(exc.next))
+    return DoctorRow(subject=GENERATED, state="current" if not steps else "out of date",
+                     detail=_differing(len(steps)) if steps else "", ready=not steps,
+                     next=[] if not steps else [view.command(SCHEMA_DOCS)])
+
+
 def named(ctx: Context) -> tuple[str, str]:
     """What doctor's rows call this machine's record — the item bootstrap writes last — and every
     environment, while none can be observed: each its table's `label` (envs.md § 7.2; core.md § 7)."""
@@ -124,7 +158,7 @@ def named(ctx: Context) -> tuple[str, str]:
 @operation(DOCTOR, result=DoctorResult)
 def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
     """Check whether this machine is ready. One line each for the control environment, your settings, this machine's
-    record and every environment, with the command that fixes what is not ready."""
+    record, the generated files and every environment, with the command that fixes what is not ready."""
     rows = [_control_row(ctx)]
     record_, environments = named(ctx)
     try:
@@ -134,8 +168,9 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
         return DoctorResult(rows=[*rows, DoctorRow(subject=settings.FILE_NAME, state="does not load", detail=str(exc.summary()),
                                                    ready=False),
                                   DoctorRow(subject=record_, state=UNKNOWN, detail=unloaded, ready=False),
+                                  _generated_row(ctx),
                                   DoctorRow(subject=environments, state=UNKNOWN, detail=unloaded, ready=False)])
-    rows += [_config_row(loaded), _record_row(ctx, loaded.config)]
+    rows += [_config_row(loaded), _record_row(ctx, loaded.config), _generated_row(ctx)]
     try:
         resolve(ctx)  # every environment's install fingerprint names the manager's kind
     except Refusal as exc:
@@ -178,10 +213,9 @@ def _opt_in_row(ctx: Context, f: env_state.EnvFacts) -> list[DoctorRow]:
 
 # ------------------------------------------------------------------ env bootstrap
 
-
 class BootstrapRow(Model):
-    part: str = Field(description="config.toml, the femkit command, an environment, or this machine's record",
-                      title="item")
+    part: str = Field(description="config.toml, the femkit command, an environment, this machine's record, or the "
+                                  "generated files", title="item")
     status: Literal["done", "failed", "killed", "refused", "left alone"] = Field(description="how it ended")
     detail: str = Field(default="", description="its state afterwards, its file, or why it did not finish")
     log: str | None = Field(default=None, description="the folder of its log")
@@ -281,7 +315,8 @@ def bootstrapped(ctx: Context, dev_tools: bool) -> list[str]:
            surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
 class EnvBootstrap:
     """Set up this machine. Runs config init, writes the femkit command and links it, installs every default
-    environment (one failing does not stop the next), writes this machine's record, then runs doctor."""
+    environment (one failing does not stop the next), writes this machine's record and the files femkit generates
+    from its definitions, then runs doctor."""
 
     def plan(self, req: BootstrapRequest, ctx: Context) -> Plan:
         init = ConfigInit.request.model_validate(req.model_dump(exclude={"bin", "clean", "with_dev_tools"}))
@@ -365,9 +400,17 @@ class EnvBootstrap:
             else:
                 issues += probe.issues
                 steps.append(Step(id="record", describe=f"{why[0]}, {text.path(file)}"))
+        docs = schema_docs()  # the generated files: on the control environment alone, depending on no part before
+        generated = docs.plan(docs.request(), ctx)
+        if generated.steps:
+            steps.append(Step(id=WRITE, describe=f"{GENERATED}: {_differing(len(generated.steps))}; bring them "
+                                                 f"up to date"))
+        else:
+            left[GENERATED] = "all current"
         return Plan(holds={"config_plan": config_plan.model_dump(mode="json"), "installs": installs,
                            "refused": refused, "left": left, "probe": probe.model_dump(mode="json") if probe else None,
-                           "link": linking.model_dump(mode="json") if linking else None},
+                           "link": linking.model_dump(mode="json") if linking else None,
+                           WRITE: generated.model_dump(mode="json") if generated.steps else None},
                     steps=tuple(steps), issues=issues, asks=config_plan.asks)
 
     def observe(self, req: BootstrapRequest, ctx: Context) -> dict:
@@ -419,6 +462,18 @@ class EnvBootstrap:
                     issues.append(Issue(severity="error", code="failed", subject=name,
                                         sentence=say("{name}: a step failed", name=name), next=failed_steps(env)))
                 return status, Path(env.log) if env.log else None
+            if step.id == WRITE:
+                try:  # the plan shown, applied as `schema docs` applies it (PlanStale where a file changed since)
+                    out = schema_docs().apply(Plan.model_validate(plan.holds[WRITE]), ctx, observer)
+                except Refusal as exc:
+                    rows.append(BootstrapRow(part=GENERATED, status="refused", detail=str(exc)))
+                    issues.append(Issue.of(exc, "error"))
+                    return "failed", None
+                rows.append(BootstrapRow(part=GENERATED, status=out.status, log=out.log,
+                                         detail=", ".join([f"{text.count(len(out.written), 'file')} written",
+                                                           *([f"{len(out.removed)} removed"] if out.removed else [])])))
+                issues.extend(out.issues)
+                return out.status, Path(out.log) if out.log else None
             c = again()  # the record: after the installs, so its environments are what is here now
             try:     # measured again: what it could not measure, and each difference from the record there
                 out = JobProbe.apply(JobProbe.plan(JobProbe.request(write=True), c), c, observer)
@@ -433,7 +488,8 @@ class EnvBootstrap:
 
         status, where = run_steps(plan, ctx, observer, do, keep_going=True)
         order = [settings.FILE_NAME, COMMAND,
-                 *bootstrapped(ctx, BootstrapRequest.model_validate(plan.request).with_dev_tools), named(ctx)[0]]
+                 *bootstrapped(ctx, BootstrapRequest.model_validate(plan.request).with_dev_tools), named(ctx)[0],
+                 GENERATED]
         rows.sort(key=lambda r: order.index(r.part))
         c = again()
         config = settings.load(c).config

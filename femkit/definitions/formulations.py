@@ -58,7 +58,7 @@ class Unknown(Model):
 
 
 class Described(Model):
-    """What a person reads beside a choice — a tooltip, a hint, a line of the reference: one
+    """What a person reads beside a choice — a tooltip, a hint, a line of a format page: one
     plain sentence, and the section of the science document that defines it."""
     description: str = Field(description="one plain sentence: what it is or states")
     section: str = Field(description="the science document's section that defines it, as its link anchor "

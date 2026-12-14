@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from tests import kit
-from tests.kit import ctx as kit_ctx, planned, refused, run
+from tests.kit import ctx as kit_ctx, planned, refused, run, workstation  # noqa: F401 -- a fixture
 from femkit.core import dirs
 from femkit.core.dirs import CONTROL
 from femkit.core import persist
@@ -157,34 +157,60 @@ def test_schema_check_holds_the_state_tables_to_femkits_bindings_one_to_one(defi
     assert ("definition-invalid", str(states / "run.toml"), None) in found, found
 
 
-def test_the_reference_pages_match_the_models():
-    """Fails if docs/reference/ differs from what the models render (definitions.md § 2.3)."""
-    plan = planned("schema.docs")[1]
-    assert plan.steps == (), "docs/reference/ is stale: run `femkit schema docs`"
+#: Nothing measured, and what only a person can state, as `env bootstrap` is planned in the basic tier
+#: (config.md § 3.1).
+GIVEN = {"cuda_architectures": ["80"]}
+STATED = {"no_preamble": True, "command": "source activate"}
 
 
-def test_no_reference_page_holds_two_headings_of_one_anchor():
-    """Fails if a reference page holds two headings of one link anchor — two models of one name on
+@pytest.mark.parametrize("operation", ["env.bootstrap", "web.build"])
+def test_bootstrap_and_web_build_run_schema_docs_plan_in_one_step_of_their_own(operation, definitions, manager,
+                                                                               request):
+    """Fails if `env bootstrap` or `web build` does not run `schema docs`' plan within its own — a
+    machine the install script set up left without the format pages and the page's generated inputs,
+    which git no longer keeps, or a page built from inputs older than femkit's definitions — or runs
+    it otherwise than in one step of its own that holds that plan, `web build`'s its first: that plan's
+    steps spliced among its own, numbered and logged as its own steps (api.md § 3: "An operation run
+    within another's (§ 2) runs in one step of the outer plan, a step that holds the inner plan";
+    envs.md § 7.3, part 5; web.md § 3; definitions.md § 2.3)."""
+    from femkit.core.operations import Plan
+    kit.rewrite(definitions / kit.RECOLOURED[0], *kit.RECOLOURED[1:])
+    if operation == "env.bootstrap":            # plans only: nothing is written with the test's own definitions
+        request.getfixturevalue("workstation")
+        plan = planned(operation, **GIVEN, **STATED)[1]
+    else:
+        kit.installed("web", outcomes=[])                                   # ready: it declares no check
+        plan = planned(operation)[1]
+    holding = [s for s in plan.steps if (plan.holds.get(s.id) or {}).get("operation") == "schema.docs"]
+    docs = planned("schema.docs")[1].steps
+    assert docs and [[(s.id, s.describe) for s in Plan.model_validate(plan.holds[h.id]).steps] for h in holding] \
+        == [[(s.id, s.describe) for s in docs]]
+    assert operation != "web.build" or holding[0] == plan.steps[0]          # the page's inputs first, then its build
+    assert not {s.id for s in docs} & {s.id for s in plan.steps}
+
+
+def test_no_format_page_holds_two_headings_of_one_anchor():
+    """Fails if a format page holds two headings of one link anchor — two models of one name on
     it — so a link to the second opens the first's table (PROJECT_CONTRACT.md § 1: "one name";
-    docs/README.md D6: "a generated reference page links its own headings")."""
+    docs/README.md D6: "a format page links its own headings")."""
     from femkit import reference, registry
     from femkit.core import markdown
-    registry.operations()                # femkit's start: what the reference pages read of the registry, handed
+    registry.operations()                # femkit's start: what the format pages read of the registry, handed
     for name in reference.pages():
         page = reference.render_page(name, kit.ctx().definitions)
         anchors = [markdown.anchor(h.text) for h in markdown.headings(page)]
         assert not {a for a in anchors if anchors.count(a) > 1}, name
 
 
-def test_no_reference_page_cites_a_document():
-    """Fails if a reference page — read by the person, linked from the manual — cites a contract's
+def test_no_format_page_cites_a_document():
+    """Fails if a format page — read by the person, linked from the manual — cites a contract's
     section, from a model's docstring, a key's description, the `doc` a field states, or the page's
     own head (definitions.md § 2.3: "A page holds each model's docstring, without the citations a
     developer reads it by. It holds each field's meaning … never its `doc`"; core.md § 2: "No text a
-    person reads cites it: not a help, a template's comment, a message, or the reference pages";
+    person reads cites it: not a help, a template's comment, a message, or the format pages";
     docs/README.md § 3.1, M5)."""
     from femkit import reference, registry
-    registry.operations()                # femkit's start: what the reference pages read of the registry, handed
+    registry.operations()                # femkit's start: what the format pages read of the registry, handed
     root = kit.ctx().definitions
     cited = {name: [line for line in reference.render_page(name, root).splitlines() if "§" in line]
              for name in reference.pages()}

@@ -12,7 +12,7 @@ It also decides the boundary between declared data and engine code.
 | A **shipped definition** says what femkit supports: environments, the tools it drives, and the checks that prove an install. It is reviewed source, never per-user or per-machine | 1 |
 | A **tool** is declared once: what it reads, what it writes, its program and its check. Where it runs is the run layer's one table, and no other definition names an environment | 1 |
 | Generic code reads declared fields and registered IDs. It never tests an engine, manager or scheduler **name** ([`conventions.md`](../process/conventions.md) § 2) | 1 |
-| Every field's type, default and description is defined **once**, on a schema model. The reference page is generated from it | 2 |
+| Every field's type, default and description is defined **once**, on a schema model. Its format page is generated from it | 2 |
 | Every command loads the shipped definitions **once**, type by type in the catalogue's order, then checks between files once. Unknown keys, wrong types and dangling references fail **at load**, before any plan or process | 2.2 |
 | The control environment is two plain lists, **`channels.txt`** and **`control.txt`**. The install script, the package manager and Python all read them | 3 |
 | An engine's **route**, how the phases become its stages, lies in its `engine.toml` | 4 |
@@ -31,8 +31,8 @@ femkit ships its definitions under `femkit/data/`, beside its templates
 (§ 2.1). It names each type, where its files lie, its model and its loader,
 in the order the types load. § 2.1 also names each file read beside the
 catalogue, and why. `femkit schema check` lists every type and file it
-loaded. `femkit schema docs` renders the list into the reference, each type
-beside its model.
+loaded. `femkit schema docs` renders the list into the format pages, each
+type beside its model.
 
 Two kinds of definition are not built yet, as the person decided:
 couplings, after M9 ([`models.md`](models.md) § 4.5;
@@ -76,8 +76,8 @@ parser's paths, and how its input is written, each row measured
 ([`translation.md`](translation.md) §§ 6, 11; [`models.md`](models.md)
 §§ 6.1, 9.1). How each environment is installed is its own file
 ([`envs.md`](envs.md) § 3), whose fields are the `EnvironmentDefinition`
-model's, in the reference
-([`../reference/definitions.md`](../reference/definitions.md)).
+model's, on its format page
+([`../formats/definitions.md`](../formats/definitions.md)).
 
 **A tool is declared once, and names no environment.** A tool is what does
 a stage's work: a mesher, a converter, an engine, or a script of the
@@ -105,7 +105,7 @@ The catalogue's record (`definitions/catalogue.py`, `Catalogue`) holds one
 field for each type of shipped definition. Each field declares where its
 files are, its model and its loader. The fields stand in the order the types
 load: each type after every type it reads (§ 2.2). The catalogue,
-`schema check`, `schema docs` and the reference all read that list, and no
+`schema check` and `schema docs` all read that list, and no
 other module keeps one. A definition's name is its file stem:
 `environments/ngsolve.toml` defines the environment `ngsolve`. The stem is
 not repeated inside the file.
@@ -253,8 +253,7 @@ option fills it otherwise. **Every reader of shipped data reads under
 `ctx.definitions` alone**, and none forms `femkit/data/` on its own. The
 readers are the catalogue's loaders, for every type of its list, the state
 tables and the templates among them; each reader § 2.1 names beside the
-catalogue; and the reference (`reference.py`, `schema check|docs`), which
-reads them all.
+catalogue; and `reference.py`, `schema check|docs`, which reads them all.
 
 Two shipped files are read outside the context:
 
@@ -262,13 +261,13 @@ Two shipped files are read outside the context:
   § 4). The core reads it where no context is handed, such as for a result's
   text or a plan's. It reads it from the checkout once, when first asked
   (`commandline.declared()`). The catalogue loads the context's copy by the
-  same model, for `schema check`, the reference and the install script's
+  same model, for `schema check`, the format pages and the install script's
   data ([`envs.md`](envs.md) § 8).
 - `home.toml`, femkit's home rule ([`config.md`](config.md) § 2), since its
   readers run before or beside femkit's Python.
   - `core/dirs.py` reads it once a process, when first asked, through its
     model in the core, `HomeRule`. The catalogue loads the context's copy by
-    the same model, for `schema check` and the reference.
+    the same model, for `schema check` and the format pages.
   - `scripts/install-env.sh` reads it from its data (below).
   - `tools/manual.py` reads the data file, importing nothing of femkit's, to
     unset the home's variable in a session.
@@ -296,24 +295,51 @@ own: a copy that it edited. femkit's one code reads that folder as it reads
 the shipped one ([`testing.md`](testing.md) § 2.1;
 [ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md)).
 
-### 2.3 Generated reference
+### 2.3 Generated files — `schema docs`
 
-`femkit schema docs` renders `docs/reference/` from the schema models and
-the declarations. It is in `femkit/reference.py`, beside the registry,
-because it reads every domain's models. It renders each declared structure
-from its declaration under the context's definitions, by one renderer: the
-catalogue's types in their order, the home, the files of a stage folder, a
-job's folder and a run, the project's layout, and each state table
-([`core.md`](core.md) § 7). No contract draws one again. A page holds each
-model's docstring, without the citations a developer reads it by. It holds
-each field's meaning: its help, and what its other annotations say, never
-its `doc`. The person reads these pages from the manual, and none cites a
-contract ([`core.md`](core.md) § 2).
-The committed pages are that output. It also writes the install script's
-data, `scripts/install-env-data.sh`, from the definitions the script needs
-([`envs.md`](envs.md) § 8). A test renders each again and fails on any
-difference. Contracts, guides and help text link to the reference
-instead of restating fields.
+`femkit schema docs` renders **the format pages**, `docs/formats/`, from
+the schema models and the declarations. It is in `femkit/reference.py`,
+beside the registry, because it reads every domain's models. It renders
+each declared structure from its declaration under the context's
+definitions, by one renderer: the catalogue's types in their order, the
+home, the files of a stage folder, a job's folder and a run, the project's
+layout, and each state table ([`core.md`](core.md) § 7). No contract draws
+one again.
+
+- Each page's first line, above its title, says that `femkit schema docs`
+  generated it, and that it is never edited by hand.
+- A page holds each model's docstring, without the citations a developer
+  reads it by. It holds each field's meaning: its help, and what its other
+  annotations say, never its `doc`.
+- The person reads these pages from the manual, and none cites a contract
+  ([`core.md`](core.md) § 2). Contracts, guides and help text link to them
+  instead of restating fields.
+
+It writes two more things from the same definitions, by the same mechanism
+([`framework.md`](framework.md) § 5): the page's generated inputs
+([`web.md`](web.md) § 3), and the install script's data,
+`scripts/install-env-data.sh`, from the definitions the script needs
+([`envs.md`](envs.md) § 8). Each file is written only where it differs
+from what the definitions give now, so a second run writes nothing. It
+owns two folders whole, `docs/formats/` and `frontend/src/generated/`: a
+file there that it no longer writes is removed, as a step of its plan. So
+a page femkit renamed or dropped does not stay behind on a machine. It
+holds the subject `schema-docs` alone while it writes
+([`core.md`](core.md) § 5).
+
+**What git keeps of them.** Only the install script's data. The script
+reads it before any femkit environment exists, so a first install needs no
+Python. The basic tier does not start while it differs from what the
+definitions give now ([`testing.md`](testing.md) § 2.1). The format
+pages and the page's generated inputs are never kept in git
+([`framework.md`](framework.md) § 5). Their first writer on a machine is
+`env bootstrap`, whose last part before `doctor` runs `schema docs`' plan
+within its own ([`envs.md`](envs.md) § 7.3). `web build` runs it again
+before it builds, and the commands that serve or test the page run it
+wherever a file still differs ([`web.md`](web.md) § 3). After an update,
+`doctor` names them while any differs ([`envs.md`](envs.md) § 7.2). The person, 2026-12-14, of these pages: "they
+should (1) be gone from git, and (2) renamed so that they do not mislead
+me again".
 
 `femkit schema check` loads every shipped definition, the catalogue's and
 those beside it (§ 2.1), and a test runs it. Last, after every check between
@@ -520,7 +546,7 @@ and `slurm`), declares everything femkit says to one scheduler: its command
 lines as argument templates, and how to read its answers. Code keeps only
 the readers of answers too irregular for a pattern. They are registered by
 ID and named in the kind. The kind's parts are the `SchedulerKind` model's
-(`docs/reference/`). Among them are its `passes`, the variables a job of the
+(`docs/formats/`). Among them are its `passes`, the variables a job of the
 kind sees that a clean start passes, and its `functions`, the shell
 functions it needs passed ([`envs.md`](envs.md) § 5.1).
 [`jobs.md`](jobs.md) § 7 says what each part is for.

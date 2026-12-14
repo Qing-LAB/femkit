@@ -3,7 +3,10 @@
 They read every domain's models, so they live beside the registry, above the
 domains (framework.md § 1). The registry imports this module for its operations,
 and hands it at femkit's start what they read of the registry (`provide`): this
-module imports nothing of the registry.
+module imports nothing of the registry. The registry hands `schema docs` in turn,
+by the one slot beside its verb, to the operations that run its plan within their
+own — `env bootstrap` and the page's — which import nothing of this module (api.md
+§§ 2, 6).
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
 
 from femkit.config.settings import UserConfig
-from femkit.core import dirs, homerule, markdown, reports, states, text, view
+from femkit.core import dirs, homerule, markdown, persist, reports, states, text, view
 from femkit.definitions.requests import CheckRequest, DocsRequest
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Operation, Outcome, Plan, Result, Step, operation, run_steps
@@ -78,8 +81,8 @@ def _registered() -> Registered:
     return _REGISTERED[0]
 
 
-class ReferencePage(NamedTuple):
-    """One reference page: its title, the files it describes, what it renders from their
+class FormatPage(NamedTuple):
+    """One format page: its title, the files it describes, what it renders from their
     declarations under a folder of definitions (`declared`), and the models whose fields it lists."""
 
     title: str
@@ -88,36 +91,38 @@ class ReferencePage(NamedTuple):
     declared: Callable[[Path], list[str]] = lambda root: []
 
 
-def pages() -> dict[str, ReferencePage]:
+def pages() -> dict[str, FormatPage]:
     """page name -> its page. A project's parts are the part schemas the registry registers (api.md
     § 6), a page once there is one. Each declared structure is rendered from its declaration, by
     this module alone (framework.md § 5): the catalogue's types, the home, the files of a stage's,
     a job's and a run's folders, the project's layout, and each state table."""
     parts = list(_registered().parts.values())
     return {
-        "definitions": ReferencePage("Shipped definitions", "`femkit/data/`",
+        "definitions": FormatPage("Shipped definitions", "`femkit/data/`",
                             [kind.metadata["model"] for kind in fields(catalogue.Catalogue) if kind.metadata["model"]]
                             + [layouts.Layout, page.PageFile, themes.Theme], render_types),
-        "config": ReferencePage("User configuration", "`<config>/config.toml`", [UserConfig]),
-        "home": ReferencePage("femkit's home", "`femkit/data/home.toml`, every folder femkit uses in its home", [],
+        "config": FormatPage("User configuration", "`<config>/config.toml`", [UserConfig]),
+        "home": FormatPage("femkit's home", "`femkit/data/home.toml`, every folder femkit uses in its home", [],
                      render_home),
-        "machines": ReferencePage("Machine records", "`<config>/machine.toml`, this machine's, and "
+        "machines": FormatPage("Machine records", "`<config>/machine.toml`, this machine's, and "
                          "`<config>/machines/<name>.toml`, another machine's", [MachineRecord]),
-        "jobs": ReferencePage("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a stage folder, a "
+        "jobs": FormatPage("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a stage folder, a "
                      "job folder and a run; `job.toml`, `prepared.json`, each run's records, a job's start and "
                      "end records, and a job's address",
                      [layout.RunCatalogue, JobRequest, folders.Prepared, *runs.RECORDS.values(), *runs.CHECKS.values(),
                       runs.JobEnded, addresses.JobAddress], render_files),
-        "cases": ReferencePage("Cases", "`<project>/cases/<study>/<id>/case.json`", [Case]),
-        "parts": ReferencePage("A project's parts", "each part of a project, as the layout, "
+        "cases": FormatPage("Cases", "`<project>/cases/<study>/<id>/case.json`", [Case]),
+        "parts": FormatPage("A project's parts", "each part of a project, as the layout, "
                       "`femkit/data/project/layout.toml`, places it", parts, render_layout),
-        "states": ReferencePage("State machines", "`femkit/data/states/`, each subject's states and what each allows",
+        "states": FormatPage("State machines", "`femkit/data/states/`, each subject's states and what each allows",
                        [states.StateTable], render_machines),
     }
 
 
-def reference_dir() -> Path:
-    return dirs.checkout() / "docs" / "reference"
+def formats_dir() -> Path:
+    """The format pages' folder, `docs/formats/` in the checkout: the one place it is named, which
+    `schema docs` writes on each machine and git never keeps (definitions.md § 2.3)."""
+    return dirs.checkout() / "docs" / "formats"
 
 
 # ----------------------------------------------------------------- schema check
@@ -308,7 +313,7 @@ def _benchmark_issues(cat, ctx: Context) -> list[Issue]:
 # ------------------------------------------------------------------ rendering
 
 def _code(value: Any) -> str:
-    """A value as the reference pages write it, as Markdown code — documents, not sentences
+    """A value as the format pages write it, as Markdown code — documents, not sentences
     (core.md § 12): a name or a key as it is; any other value as its file writes it (`toml_line`)."""
     return f"`{value if isinstance(value, str) else toml_line(value)}`"
 
@@ -364,7 +369,7 @@ CITATION = re.compile(r"\s*\((?:[^()]|\([^()]*\))*?(?:\.md\b|§)(?:[^()]|\([^()]
 
 
 def uncited(doc: str | None) -> str:
-    """A model's docstring as a person reads it on a reference page: its words on one line, without
+    """A model's docstring as a person reads it on a format page: its words on one line, without
     the citations a developer reads it by."""
     return CITATION.sub("", " ".join((doc or "").split()))
 
@@ -398,15 +403,21 @@ def render_model(model: type[Model], seen: set) -> list[str]:
     return lines
 
 
+#: A format page's first line, above its title (definitions.md § 2.3).
+NOTICE = "*Generated by `femkit schema docs` from femkit's definitions; never edited by hand.*"
+
+
 def render_page(name: str, root: Path) -> str:
-    """The reference page ``name``: what it renders from the declarations under ``root``, the
-    context's folder of definitions, then each model's fields."""
+    """The format page ``name``: its first line saying `schema docs` generated it, then what it
+    renders from the declarations under ``root``, the context's folder of definitions, then each
+    model's fields."""
     title, describes, models, declared = pages()[name]
     rendered = declared(root)
     authority = "the declarations and the schema models are" if rendered else "the schema models are"
     lines = [
+        NOTICE, "",
         f"# {title}", "",
-        "**Role:** reference",
+        "**Role:** format page",
         "**Status:** generated by `femkit schema docs` — do not edit",
         f"**Authority:** none of its own; {authority} the authority for {describes}",
         "",
@@ -547,20 +558,38 @@ def render_machines(root: Path) -> list[str]:
 # ------------------------------------------------------------------ schema docs
 
 class DocsOutcome(Outcome):
-    written: list[str] = Field(default_factory=list, description="pages written")
+    written: list[str] = Field(default_factory=list, description="files written")
+    removed: list[str] = Field(default_factory=list, description="files removed from docs/formats/ and "
+                                                                 "frontend/src/generated/, which it no longer writes",
+                               json_schema_extra={"doc": "definitions.md § 2.3"})
 
     @property
     def report(self) -> view.Report:
-        if not self.written:
+        if not self.written and not self.removed:
             return view.Report(blocks=[view.Text(text=reports.line(SCHEMA_DOCS, "current"))])
-        return view.Report(blocks=[view.Text(text=reports.line(SCHEMA_DOCS, "wrote",
-                                                               pages=say(text.count(len(self.written), "page")))),
-                                   view.Table.of(DocsOutcome, [{"written": p} for p in self.written], "written")])
+        blocks: list = []
+        for line, column, files in (("wrote", "written", self.written), ("removed", "removed", self.removed)):
+            if files:
+                blocks += [view.Text(text=reports.line(SCHEMA_DOCS, line, files=say(text.count(len(files), "file")))),
+                           view.Table.of(DocsOutcome, [{column: p} for p in files], column)]
+        return view.Report(blocks=blocks)
+
+
+def generated_dir() -> Path:
+    """The page's generated inputs' folder, `frontend/src/generated/` (web.md § 3): one of the two
+    folders `schema docs` owns whole (`owned`), which git never keeps (definitions.md § 2.3)."""
+    return build.source_dir() / "src" / "generated"
+
+
+def owned() -> tuple[Path, ...]:
+    """The two folders `schema docs` owns whole, the format pages' and the page's generated inputs': a
+    file there that it no longer writes is removed, as a step of its plan (definitions.md § 2.3)."""
+    return formats_dir(), generated_dir()
 
 
 def schemas_file() -> Path:
     """The page's schemas, from which `web build` writes its types (web.md § 8.7)."""
-    return build.source_dir() / "src" / "generated" / "schemas.json"
+    return generated_dir() / "schemas.json"
 
 
 def page_schemas() -> str:
@@ -595,7 +624,7 @@ def page_schemas() -> str:
 
 def icons_file() -> Path:
     """The icons the page declaration names, as one module the page imports (web.md § 8.7)."""
-    return build.source_dir() / "src" / "generated" / "icons.ts"
+    return generated_dir() / "icons.ts"
 
 
 def page_icons(root: Path) -> str:
@@ -611,7 +640,7 @@ def page_icons(root: Path) -> str:
 
 def tokens_file() -> Path:
     """The page's design tokens, as one stylesheet the page imports first (web.md § 10.1)."""
-    return build.source_dir() / "src" / "generated" / "tokens.css"
+    return generated_dir() / "tokens.css"
 
 
 def page_tokens(root: Path) -> str:
@@ -624,7 +653,7 @@ def bundle_file() -> Path:
     """What the bundle carries before any token — the gate, the mark, the addresses, the attribute
     naming the scheme chosen, the digest it is built from and what it says where its server answers
     another — as one file the page and its build read (web.md §§ 5, 8.1, 9.1)."""
-    return build.source_dir() / "src" / "generated" / "bundle.json"
+    return generated_dir() / "bundle.json"
 
 
 def page_bundle(root: Path) -> str:
@@ -644,47 +673,82 @@ def logo_file() -> Path:
     return dirs.checkout() / "docs" / "assets" / "femkit.svg"
 
 
-def _stale(ctx: Context) -> dict[str, str]:
-    """file, from the checkout -> its text, for every reference page, the page's generated
-    files — its schemas, its icons, its tokens, its mark (femkit's one logo) — and the install
-    script's data (envs.md § 8) that differ from what the models render, the page's from its
-    declaration and theme under the context's definitions, the script's data from them."""
-    out, root = {}, ctx.definitions
-    wanted = {reference_dir() / f"{name}.md": render_page(name, root) for name in pages()}
+def generated(ctx: Context) -> dict[Path, str]:
+    """Every file `schema docs` writes, by its path, with the text the definitions under ``ctx`` give
+    it now (definitions.md § 2.3): each format page; the page's generated inputs — its schemas, its
+    icons, its tokens, its bundle, and its mark, femkit's one logo — from its declaration and theme;
+    and the install script's data (envs.md § 8)."""
+    root = ctx.definitions
+    wanted = {formats_dir() / f"{name}.md": render_page(name, root) for name in pages()}
     wanted[schemas_file()] = page_schemas()
     wanted[icons_file()] = page_icons(root)
     wanted[tokens_file()] = page_tokens(root)
     wanted[bundle_file()] = page_bundle(root)
     wanted[mark_file()] = read_text(logo_file())
     wanted[dirs.checkout() / control.SCRIPT_DATA] = control.script_data(ctx)
-    for path, text in wanted.items():
-        if read_text(path) != text:
-            out[str(path.relative_to(dirs.checkout()))] = text
-    return out
+    return wanted
+
+
+def _stale(ctx: Context) -> dict[str, str | None]:
+    """file, from the checkout -> what `schema docs` makes of it now: its text, for each file it
+    writes (`generated`) that differs from what is there, a file not there among them; none, for each
+    file of a folder it owns whole that it no longer writes, which it removes (`owned`) — in the
+    order of their paths. Rendered once in an invocation (api.md § 2.4): its plan and the basis it
+    rests on read one answer, and its apply observes again with a fresh context (§ 3)."""
+    def stale() -> dict[str, str | None]:
+        wanted = generated(ctx)
+        out: dict[str, str | None] = {str(path.relative_to(dirs.checkout())): body
+                                      for path, body in wanted.items() if read_text(path) != body}
+        for folder in owned():
+            left = sorted(folder.rglob("*")) if folder.is_dir() else []
+            out |= {str(path.relative_to(dirs.checkout())): None for path in left
+                    if (path.is_file() or path.is_symlink()) and path not in wanted}
+        return dict(sorted(out.items()))
+    return ctx.cached("schema docs", stale)
+
+
+def _digests(stale: dict[str, str | None]) -> dict[str, str | None]:
+    """Each file the plan changes, by its path from the checkout, with the SHA-256 of what it writes
+    there, or none where it removes it."""
+    return {name: persist.digest(body) if body is not None else None for name, body in stale.items()}
 
 
 @operation(SCHEMA_DOCS, result=DocsOutcome, subject=lambda req: [DOCS_SUBJECT])
 class SchemaDocs:
-    """Write the reference pages from femkit's definitions. Writes docs/reference/, the page's schemas and the
-    install script's data; files already up to date are left alone."""
+    """Write the format pages, the web page's generated inputs and the install script's data from femkit's
+    definitions, only where they differ. A file it no longer writes in docs/formats/ or
+    frontend/src/generated/ is removed."""
 
     def plan(self, req: DocsRequest, ctx: Context) -> Plan:
+        """A step for each file that differs from what the definitions give now, and for each file of
+        the folders it owns whole that it no longer writes, by its path from the checkout; and what
+        each step leaves there, held — the SHA-256 of what it writes, or none where it removes the
+        file — so a plan that runs this one within its own knows what its files will be before they
+        are written (`web build`, web.md § 3)."""
         stale = _stale(ctx)
-        steps = tuple(Step(id=name, describe=f"write {text.path(dirs.checkout() / name)}") for name in sorted(stale))
-        return Plan(steps=steps)
+        steps = tuple(Step(id=name, describe=f"write {text.path(dirs.checkout() / name)}" if body is not None
+                           else f"remove {text.path(dirs.checkout() / name)}: no longer written")
+                      for name, body in stale.items())
+        return Plan(steps=steps, holds={"sha256": _digests(stale)})
 
     def observe(self, req: DocsRequest, ctx: Context) -> dict:
-        """The pages that differ from what the models render now: what the plan writes."""
-        return {"stale": sorted(_stale(ctx))}
+        """The files that differ from what the definitions give now, and those of the folders it owns
+        whole that it no longer writes, each with what the plan leaves there: what it changes."""
+        return {"stale": _digests(_stale(ctx))}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> DocsOutcome:
-        pages = _stale(ctx)
+        files = _stale(ctx)
         written: list[str] = []
+        removed: list[str] = []
 
         def do(step: Step, where):
-            path = atomic_write_text(dirs.checkout() / step.id, pages[step.id])
-            written.append(str(path))
+            path = dirs.checkout() / step.id
+            if files[step.id] is None:
+                persist.remove(path)
+                removed.append(str(path))
+            else:
+                written.append(str(atomic_write_text(path, files[step.id])))
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
-        return DocsOutcome(plan=plan, status=status, log=str(log), written=written)
+        return DocsOutcome(plan=plan, status=status, log=str(log), written=written, removed=removed)

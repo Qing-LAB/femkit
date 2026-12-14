@@ -370,7 +370,7 @@ withdrawn.
   observable's inputs, outputs and function, beside `observe.py`; a study's,
   a recipe's and an observables part's `schema` become 2; each template holds
   one study, which every engine solves; the templates, the manual and the
-  reference pages change with them. `study prep --engine` chooses the
+  format pages change with them. `study prep --engine` chooses the
   engine; which engines `formulation verify` solves a benchmark in is
   settled with T.
 - **Environments**: `postprocess` joins the tool environments — numpy,

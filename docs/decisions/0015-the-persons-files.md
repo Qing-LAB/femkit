@@ -61,7 +61,7 @@ safe against their editor.
   checks and history to be safe. Checking what they wrote needs none of it.
 - **A template generated per part kind.** It shows every key, but it is a
   second set beside the projects that work, and the help it would carry is
-  already on the reference pages, the page and each finding.
+  already on the format pages, the page and each finding.
 - **A `shared/` folder for the person's own pieces.** A copy from any project
   does the same with no second place, and a project never points outside its
   own folder.

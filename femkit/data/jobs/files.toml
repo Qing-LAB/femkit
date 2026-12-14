@@ -4,7 +4,7 @@
 # (programs.toml, workflow.md § 2.1), nor which of them a run holds, which its prepared.json says;
 # and, for a record a stage's run holds, the stage programs' document it holds
 # (femkit/engines/stages/documents.py), by which a stage kind's check names it. Read by
-# femkit/jobs/layout.py, the one reader; `femkit schema docs` renders it into docs/reference/jobs.md.
+# femkit/jobs/layout.py, the one reader; `femkit schema docs` renders it into docs/formats/jobs.md.
 # A name in angle brackets stands for files the request or the workflow names — a stage's record,
 # as the workflow declares it; a name with `NNN` stands for each one numbered, from 1: a run, a
 # job's start; a job's end bears the number of the start it ends. `study prep` writes each folder

@@ -117,7 +117,7 @@ size is `"1/10"` with the dimension of a length. What is read from a case —
 its observables —, the engine that solves it and the resources its stages
 ask for are not part of it: the same case is the same calculation whatever
 you read from it, whichever solver solves it, and wherever it runs. Every key of `case.json` is in the
-[cases reference](../reference/cases.md).
+[cases' format page](../formats/cases.md).
 
 Prep's outcome lists each case by its whole name, `written` `now`.
 Prepping again writes only the cases the study does not have yet; the ones

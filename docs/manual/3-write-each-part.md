@@ -62,7 +62,7 @@ recipe, `schema = 2` for an observables part, `schema = 1` for every other. A
 file stating another version is told, at its `schema`, the one femkit reads.
 
 The full list of every key of every part, with its type and default, is the
-[parts reference](../reference/parts.md); each section below names its table
+[parts' format page](../formats/parts.md); each section below names its table
 there.
 
 To follow along, make the two projects of chapter 2:
@@ -319,7 +319,7 @@ import it as they are.
 
 Every key a project file may hold — each definition's, and each of your
 scripts' own packages — is listed with its help in the
-[parts reference](../reference/parts.md).
+[parts' format page](../formats/parts.md).
 
 ### A value you calculate — `definitions.py`
 
@@ -459,7 +459,7 @@ is a plain number, written as itself. Put it back:
 
 Every key a material may hold — and each of a dataset: a value, a table
 or a model — is listed with its help in the
-[parts reference](../reference/parts.md).
+[parts' format page](../formats/parts.md).
 
 ## A component — `components/<name>/`
 
@@ -742,7 +742,7 @@ names it. Put it back:
 
 Every key a component may hold — its frame, what its script reads and
 writes, its own mesh, and each group's material — is listed with its help
-in the [parts reference](../reference/parts.md).
+in the [parts' format page](../formats/parts.md).
 
 ## The physics — `physics/<name>.toml`
 
@@ -860,7 +860,7 @@ back:
 
 Every key a physics may hold — each condition's and each source's among
 them — is listed with its help in the
-[parts reference](../reference/parts.md).
+[parts' format page](../formats/parts.md).
 
 ## A mesh recipe — `mesh/<name>.toml`
 
@@ -981,7 +981,7 @@ reads. Put it back:
 ```
 
 Its keys: the `Recipe` table of the
-[parts reference](../reference/parts.md).
+[parts' format page](../formats/parts.md).
 
 ## A study — `studies/<name>.toml`
 
@@ -1264,7 +1264,7 @@ $ femkit project check --project square
 Chapter 5 is about studies, their axes, and the calculations they make. Every
 key a study may hold — its steps, numerics, axes, the axes that step
 together, and the resources of its solve, its meshing and its observables —
-is listed with its help in the [parts reference](../reference/parts.md).
+is listed with its help in the [parts' format page](../formats/parts.md).
 
 ## Observables — `observables/<name>/`
 
@@ -1667,7 +1667,7 @@ Take both back out:
 ```
 
 Its keys: the `ObservablesPart`, `Observable` and `Takes` tables of the
-[parts reference](../reference/parts.md).
+[parts' format page](../formats/parts.md).
 
 ## Your own files — `custom/`
 

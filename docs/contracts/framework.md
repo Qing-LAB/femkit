@@ -27,11 +27,14 @@ each other, and which contract governs each concern
 `scripts/`, `tools/` and `tests/`, tracked or new, has one row: what it owns,
 its layer, and the contract sections to read before working in it. A row
 marked "and below" stands also for every directory under it, such as a
-template's parts or the built page's assets. A file whose owner differs from
-its directory's has a row of its own. A brief for work in a directory starts
-from its row ([`../process/conventions.md`](../process/conventions.md) § 1).
-A basic test holds every such directory to a row, and every section a row
-cites to one that exists ([`testing.md`](testing.md) § 3).
+template's parts. A file whose owner differs from its directory's has a row
+of its own. A brief for work in a directory starts from its row
+([`../process/conventions.md`](../process/conventions.md) § 1). A basic
+test holds every such directory to a row, and every section a row cites to
+one that exists ([`testing.md`](testing.md) § 3). A folder git never keeps
+has no row: the built page, `femkit/web/static/`, and the page's generated
+inputs, `frontend/src/generated/`, are written where they are used by the
+commands that own them (§ 5; [`web.md`](web.md) § 3).
 
 | directory or file | what it owns | layer | read first |
 |---|---|---|---|
@@ -81,14 +84,12 @@ cites to one that exists ([`testing.md`](testing.md) § 3).
 | `femkit/schedulers/` | the readers of each scheduler kind's answers | programs and readers | [`jobs.md`](jobs.md) § 7 |
 | `femkit/cli/` | the generic command-line adapter | surfaces | [`api.md`](api.md) § 4 |
 | `femkit/web/` | the generic flask adapter, run in the `web` environment | surfaces | [`web.md`](web.md) §§ 1, 4, 5 |
-| `femkit/web/static/`, and below | the page's built bundle, written by `web build` | surfaces | [`web.md`](web.md) § 3 |
 | `frontend/src/` | the page's entry | the page | [`web.md`](web.md) §§ 6, 9 |
 | `frontend/src/kernel/` | the page's kernel: the client, the store, documents, choices, actions and their states, the theme's tokens | the page | [`web.md`](web.md) § 9.1 |
 | `frontend/src/elements/` | the elements, one for each need | the page | [`web.md`](web.md) §§ 7, 9.2 |
 | `frontend/src/views/` | the views | the page | [`web.md`](web.md) §§ 2.1, 9.3 |
 | `frontend/src/shell/` | the shell around the views | the page | [`web.md`](web.md) § 9.4 |
 | `frontend/src/styles/` | the page's own styles | the page | [`web.md`](web.md) § 10.1 |
-| `frontend/src/generated/` | what `schema docs` and `web build` write for the page: its schemas, icons, tokens and its sources' hashes | the page | [`web.md`](web.md) § 3 |
 | `scripts/` | the install script, and the data it reads, written by `schema docs` | the install | [`envs.md`](envs.md) § 8 |
 | `tools/` | developer tools that import nothing from femkit: the test runner, its progress log, and the manual's runner | tools | [`testing.md`](testing.md) § 4; [`../README.md`](../README.md) § 3.1 |
 | `tests/` | the kit every test takes what it shares from | tests | [`testing.md`](testing.md) §§ 2, 3 |
@@ -211,7 +212,7 @@ The rules every change follows, whatever package it touches, are in
 Every machine femkit observes from durable facts is one table in
 `femkit/data/states/`. The one list of them, each with the module that
 binds it, is rendered from them into
-[`../reference/states.md`](../reference/states.md) ([`core.md`](core.md)
+[`../formats/states.md`](../formats/states.md) ([`core.md`](core.md)
 § 7). Three machines lie outside that list:
 
 - an install's steps, a fold over its event log ([`envs.md`](envs.md)
@@ -332,7 +333,7 @@ it is not.
 | a file femkit wrote, read back, a netCDF file of the one store among them | `persist.read_record(file, model)` | [`core.md`](core.md) § 4 |
 | a declared file loaded | `schema.load_toml` and `schema.load_text`, or `schema.parse_text` then `schema.validate` | [`core.md`](core.md) § 2 |
 | the names a field may take from declared data | `schema.provide` at femkit's start, `schema.choices` to read them | [`core.md`](core.md) § 2; [`api.md`](api.md) § 6 |
-| what a lower layer is handed at femkit's start: a part kind, the run layer's answers the design layer says, and what `schema check` and `schema docs` read of the registry | the registry: `registry.register_parts` hands each `PARTS` module's `REGISTERS`, and `_bind_run_layer` the run layer's answers (§ 7.1): to the projects domain, whether a job runs in a folder and the jobs' addresses a move carries (`projects.state.provide`); to the check frame, where a script of the person's runs and what it may import there, the environments that take a project's packages, and where `definitions.py` runs (`projects.checking.provide_scripts`); and `_bind_reference` what `schema check` and `schema docs` read of the registry (`reference.provide`) | [`api.md`](api.md) § 6; [`testing.md`](testing.md) § 2.1 |
+| what a lower layer is handed at femkit's start: a part kind, the run layer's answers the design layer says, what `schema check` and `schema docs` read of the registry, and `schema docs` to those that run it | the registry: `registry.register_parts` hands each `PARTS` module's `REGISTERS`, and `_bind_run_layer` the run layer's answers (§ 7.1): to the projects domain, whether a job runs in a folder and the jobs' addresses a move carries (`projects.state.provide`); to the check frame, where a script of the person's runs and what it may import there, the environments that take a project's packages, and where `definitions.py` runs (`projects.checking.provide_scripts`); and `_bind_reference` what `schema check` and `schema docs` read of the registry (`reference.provide`), and `schema docs` itself, by the one slot beside its verb (`definitions/requests.py`), to the operations that run its plan within their own: `env bootstrap` and `doctor`'s row (`jobs/setup.py`), `web build` and the step that brings the page up to date (`server/build.py`) | [`api.md`](api.md) § 6; [`testing.md`](testing.md) § 2.1 |
 | the packages a project's scripts need beyond their environment | the project file's one `[packages]` list, read by `models/project.py` alone, delivered by `env install` into the environments [`models.md`](models.md) § 2 names | [`models.md`](models.md) § 2; [`envs.md`](envs.md) §§ 3.6, 4.1 |
 | a key a part's file may hold, and its help | `checking.keys` → `view.Field.keys`; a JSON schema fragment by `schema.fragment` | [`web.md`](web.md) § 8.3 |
 | a field declared | its schema model, once, with `as_quantity`, `as_reference` and `as_path` | [`core.md`](core.md) § 2 |
@@ -471,7 +472,9 @@ it is not.
 | which surface offers an operation | its `surfaces`, read by `registry.offered` | [`api.md`](api.md) § 2 |
 | a file the server loads before it serves | `server/startup.register` | [`web.md`](web.md) § 4 |
 | the web server's log | one writer in `server/`, every line in one shape | [`web.md`](web.md) § 4 |
-| a file generated from femkit's declarations | `reference.py`, by `schema docs`, held current by the reference test; the install script's data by `envs/control.py`'s `script_data` | [`definitions.md`](definitions.md) § 2.3; [`envs.md`](envs.md) § 8 |
+| a file generated from femkit's declarations | `reference.py`, by `schema docs`, which `env bootstrap`, `web build` and the commands that serve or test the page run within their own; the install script's data by `envs/control.py`'s `script_data`, held current by the basic tier's start | [`definitions.md`](definitions.md) § 2.3; [`envs.md`](envs.md) § 8 |
+| the page built from its source | `web build`, in `server/build.py`, which the commands that serve or test the page run where it is missing or older than its sources | [`web.md`](web.md) § 3 |
+| an operation run within another's | one step of the outer plan, holding the inner plan, shown under it | [`api.md`](api.md) §§ 2, 3 |
 | a fact held in a second place | one of three kinds of copy, and no other (below) | this section |
 | a design value read by the page's code | `kernel/tokens.ts`'s `measure` | [`web.md`](web.md) § 10.1 |
 | a colour by a word of the page declaration | the element's `data-<attribute>`, bound to its token in `tokens.css` by `page.bindings` | [`web.md`](web.md) § 10.1 |
@@ -494,11 +497,29 @@ second home is a defect, fixed where it is found.
     rule 1 never change once a run ended, so the answer never goes stale.
     Its check: a basic test holds the reader's answers to `run.toml`'s
     rule 1 over the same fixtures.
-- **Generated files, from one source:** `scripts/install-env-data.sh`,
-  `docs/reference/`, the page's bundle and its tokens. Their readers cannot
-  read the source: a shell before Python runs, a person reading documents,
-  a browser. Each is held by its one generator and a test that it is
-  current.
+- **Generated files, from one source:** `scripts/install-env-data.sh`;
+  the format pages, `docs/formats/`; the page's generated inputs, its
+  tokens among them; and the built page. Their readers cannot read the
+  source: a shell before Python runs, a person reading documents, a
+  browser. Each is written by its one generator.
+  - **Git keeps only what is read before femkit can write it:** the
+    install script's data, which the basic tier's start holds current
+    ([`testing.md`](testing.md) § 2.1).
+  - **The rest is never kept in git.** It changes whenever its source
+    does, and is never lost: its command writes it again where it is used.
+    `env bootstrap` writes the format pages and the page's generated
+    inputs on every machine the install script sets up. The commands that
+    build, serve or test the page write them again wherever they differ,
+    and build the page where it is missing or older than its sources
+    ([`envs.md`](envs.md) § 7.3; [`web.md`](web.md) § 3). It is the
+    person's decision ([ADR 0009](../decisions/0009-web-front-end.md)
+    decision 3).
+  - **Not copies, so kept in git**, though a command writes or checks
+    part of each: `frontend/package-lock.json`, the versions `web build
+    --relock` chose, a decision; the manual's chapters, whose prose is the
+    person's, though `tools/manual.py` writes femkit's output back into
+    their examples; and `programs.toml`'s versions, each a recorded
+    decision, held to its file by a test (§ 5.1).
 - **What an engine needs to run on its own:** femkit's travelling zip, the
   programs a run carries with every module their chains reach and those
   beside every program, and the documents module's copy of the file
@@ -598,7 +619,7 @@ Beside the workflow, femkit guards its own working the same way:
 | the plan the person saw | the plan's SHA-256, `Plan.digest`, which the page holds with its apply | the page's apply, which plans the request again | refused, `plan-differs`; nothing is written | [`api.md`](api.md) § 3 |
 | a file the page's editor opened | its SHA-256 when the page opened it, in `project save`'s request | `project save` | refused, `file-changed`; nothing is written | [`projects.md`](projects.md) § 7 |
 | a file uploaded from the page | its size and SHA-256, in `project upload`'s plan | `project upload`, as the file arrives | refused, `upload-differs`; nothing is written | [`projects.md`](projects.md) § 7 |
-| the page's bundle | `web build`, in `static/build.json`: the SHA-256 over the declared sources, and of each bundle file | a basic test, without Node.js | the test fails; `web build` | [`web.md`](web.md) § 3 |
+| the built page | `web build`, in `static/build.json`: the SHA-256 over its declared sources, the generated inputs among them | the commands that serve or test the page, in their plan, the generated inputs taken as `schema docs` gives them now | the page is built again before the server starts or the tests run | [`web.md`](web.md) § 3 |
 | the page's declaration and schemas the bundle was built from | `schema docs`, in the bundle; the server answers its own with `GET /api/page` | the page, when it loads | the page says it is newer than its server, with the step that restarts it | [`web.md`](web.md) §§ 8.1, 9.1 |
 | a default file `config init` writes for the person to copy | `config init`, against the text it would write now | `config init` | `rewritten`; else `kept` | [`config.md`](config.md) § 3.2 |
 | the code a test result is about | the test runner, `tools/testrun.py`, in each run's log: the digest of every file git keeps | `testrun.py status` | the count is said to be of other code | [`testing.md`](testing.md) § 4.5 |

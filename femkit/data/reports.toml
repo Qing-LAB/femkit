@@ -19,8 +19,9 @@ loaded = "every shipped definition loads"
 unloaded = "shipped definitions that do not load"
 
 [lines."schema.docs"]
-current = "`docs/reference/`, the page's schemas and the install script's data are up to date"
-wrote = "wrote {pages}"
+current = "the format pages, the web page's generated inputs and the install script's data are up to date"
+wrote = "wrote {files}"
+removed = "removed {files} it no longer writes"
 
 [lines.doctor]
 ready = "this machine is ready"

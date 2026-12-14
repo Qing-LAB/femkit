@@ -33,13 +33,24 @@ when = "otherwise"
 
 # What femkit's code does to a server (web.md § 4): each task a step of a plan, with the sentence
 # that step says — `{address}` where it listens, `{token}` its access token's file, `{pid}` its
-# supervisor's process. A stale server's files removed, a child it left ended; the server started —
-# it listens, writes its access token, and its supervisor starts in the background and is waited on
+# supervisor's process. The page brought up to date first, in one step holding the plan it runs:
+# built, where it is missing or older than its sources, holding `web build`'s plan; or else, where
+# only a file `schema docs` writes differs, those files written, holding `schema docs`' plan —
+# `web test`'s first step takes the same two sentences, and builds for no server, so neither names a
+# value of one. A stale server's files removed, a child it left ended; the server started — it
+# listens, writes its access token, and its supervisor starts in the background and is waited on
 # until it answers, or runs in this terminal; stopped, and waited on until it has ended; restarted,
 # its supervisor asked for a new child, and waited on until it answers again. Each of `serve start`,
-# `foreground`, `stop` and `restart` does the tasks of its own the state lists — a start cleans,
-# listens, writes the token, then detaches and waits, or runs here; a stop cleans, or stops and
-# waits; a restart restarts and waits — where the state allows it, and nothing where it lists none.
+# `foreground`, `stop` and `restart` does the tasks of its own the state lists — a start brings the
+# page up to date, cleans, listens, writes the token, then detaches and waits, or runs here; a stop
+# cleans, or stops and waits; a restart brings the page up to date, restarts and waits — where the
+# state allows it, and nothing where it lists none.
+[tasks.build]
+describe = "build the page: it is missing, or older than its sources"
+
+[tasks.generate]
+describe = "write the generated files that differ from femkit's definitions"
+
 [tasks.clean]
 describe = "remove what an ended server left: its files, and its web process"
 
@@ -72,9 +83,9 @@ describe = "wait until it answers again"
 
 [does]
 elsewhere = []
-stopped = ["listen", "token", "detach", "answer", "attach"]
-stale = ["clean", "listen", "token", "detach", "answer", "attach"]
-running = ["stop", "gone", "restart", "answered"]
+stopped = ["build", "generate", "listen", "token", "detach", "answer", "attach"]
+stale = ["build", "generate", "clean", "listen", "token", "detach", "answer", "attach"]
+running = ["build", "generate", "stop", "gone", "restart", "answered"]
 starting = []
 
 # What each state allows, by the verb (web.md § 4); a request names the server by its port, or

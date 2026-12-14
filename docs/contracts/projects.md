@@ -103,8 +103,8 @@ A project's tree is declared once, in the layout,
 and files, and each folder that holds no part, with what the door forms in
 it. For each, it names its writer and whether it moves with the project. The
 door reads it, and nothing else forms a path in a project (§ 6).
-`femkit schema docs` renders the layout into the reference,
-[`../reference/parts.md`](../reference/parts.md).
+`femkit schema docs` renders the layout into its format page,
+[`../formats/parts.md`](../formats/parts.md).
 
 What each place holds is decided by the contract that owns it:
 
@@ -276,7 +276,7 @@ One function gives each, and no caller sorts on its own:
   is shown under Results, after the studies.
 
 The declaration itself is the example: `femkit/data/project/layout.toml`,
-each key with its comment, which the reference renders (§ 2). This contract
+each key with its comment, which its format page renders (§ 2). This contract
 keeps its rules and draws no second copy of it.
 
 - **A folder that holds no part** is femkit's or a run's: `cases/`,
@@ -1119,7 +1119,7 @@ The findings on a part are its own, by their subject. A file of the part,
 Its states are `unloadable`, `errors`, `uses_errors` and, otherwise,
 `complete`. Each state's rule, its sentence and its card's word are the
 table's, rendered from it into
-[`../reference/states.md`](../reference/states.md).
+[`../formats/states.md`](../formats/states.md).
 
 Each part is seen in the one shape every view gives, by its address: its
 state, the state's word and its next steps ([`core.md`](core.md) § 7). The

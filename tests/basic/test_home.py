@@ -71,3 +71,25 @@ def test_git_keeps_out_every_folder_of_a_home_pointed_into_the_checkout():
     kept_out = {line.split("\t")[1].split("/")[0] for line in found.stdout.splitlines()
                 if not line.startswith("::")}
     assert kept_out == set(places), sorted(set(places) - kept_out)
+
+
+def test_git_keeps_none_of_what_femkit_generates_but_the_install_scripts_data():
+    """Fails if git would keep a file femkit writes again from its own source where it is used —
+    a format page, one of the page's generated inputs, the built page — so a copy older than its
+    source could be committed and mislead; or if it ignores the install script's data, which the
+    script reads before femkit can write it, and which git alone puts on a new machine
+    (testing.md § 3: "A test asks git whether it ignores every path femkit generates but the install
+    script's data, so none is kept by mistake"; framework.md § 5; PROJECT_CONTRACT.md § 2)."""
+    import subprocess
+    from femkit import reference, registry
+    from femkit.envs.control import SCRIPT_DATA
+    from femkit.server import build
+    from tests.kit import ctx
+    registry.operations()                # femkit's start: what `schema docs` reads of the registry, handed
+    written = [str(path.relative_to(dirs.checkout())) for path in reference.generated(ctx())]
+    asked = [*written, str((build.static_dir() / build.BUILT).relative_to(dirs.checkout()))]
+    found = subprocess.run(["git", "check-ignore", "--stdin", "-v", "-n"], cwd=dirs.checkout(), capture_output=True,
+                           text=True, input="".join(f"{path}\n" for path in asked), timeout=30)
+    ignored = {line.split("\t")[1] for line in found.stdout.splitlines() if not line.startswith("::")}
+    kept = str(SCRIPT_DATA)
+    assert kept in written and ignored == set(asked) - {kept}, sorted(set(asked) - {kept} - ignored) or kept

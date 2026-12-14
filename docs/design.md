@@ -123,6 +123,7 @@ name the person meets, in their terms.
 | **design layer**, **run layer** | what a case is; how it runs | description, structure, translation, execution |
 | **the API** | femkit's one entry | door, as that entry |
 | **in a job**, **held back** | a folder a running job holds; a stage a finding holds back | held, held_back |
+| **format page** | a page of `docs/formats/`: every field of one kind of file, written by `femkit schema docs` from femkit's source, never kept in git | reference page, the reference |
 
 ## Scientific data
 
@@ -179,7 +180,7 @@ same change that writes it into its ADR or contract.
 | requests, the machine's record, results | execution runs the request; what the machine's record measured is shown, never a veto; a missing statement, or one that contradicts the record, is refused ([`contracts/framework.md`](contracts/framework.md) § 4) |
 | refusals | each of a kind, with a code and the subject it is about; a statement the work needs and nobody made — a setting, the package manager, a scheduler's kind or command — is `Unstated`, naming what does not exist a `UsageError`, making what exists already `Refused` ([`contracts/core.md`](contracts/core.md) § 9) |
 | results | each a report — its rows, findings and next steps as data — that the terminal writes and the page draws ([`contracts/web.md`](contracts/web.md) § 7.7) |
-| surfaces | the command line (click) and the web page (flask, with a React application built in the `web` environment and shipped in the package), both generic adapters over the same operations ([ADR 0009](decisions/0009-web-front-end.md); [`contracts/api.md`](contracts/api.md), [`contracts/web.md`](contracts/web.md)) |
+| surfaces | the command line (click) and the web page (flask, with a React application built in the `web` environment where it is served, never kept in git), both generic adapters over the same operations ([ADR 0009](decisions/0009-web-front-end.md); [`contracts/api.md`](contracts/api.md), [`contracts/web.md`](contracts/web.md)) |
 | the page's diagrams | a node editor: React Flow draws the cards and their wires, ELK proposes the first positions from the graph's declared order, in a worker, and the person places every card ([ADR 0023](decisions/0023-react-flow-draws-elk-places.md); [`contracts/web.md`](contracts/web.md) §§ 2.2, 2.4, 10.1) |
 | the page's text editor | CodeMirror 6, one element for viewing and editing a part's file: each finding at its key, a key's help on hover, its allowed values suggested as the person types, the file exactly what was typed ([ADR 0024](decisions/0024-codemirror-text-editor.md); [`contracts/web.md`](contracts/web.md) § 9.2) |
 | serving | on a cluster login node the web server listens on a Unix socket; its token travels in the address's fragment, never in a cookie; a supervisor whose application exits by itself ends too ([`contracts/web.md`](contracts/web.md) §§ 4–5) |

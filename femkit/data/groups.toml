@@ -79,7 +79,7 @@ accent = "group-web"
 
 [groups.schema]
 title = "Definitions"
-sentence = "check femkit's definitions; write the reference pages"
+sentence = "check femkit's definitions; write the format pages"
 manual = "1-install.md"
 icon = "file-code"
 accent = "group-schema"

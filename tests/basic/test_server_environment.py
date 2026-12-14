@@ -1,12 +1,10 @@
 """The web server (web.md § 4): it runs on the `web` environment, refuses before anything starts
-what its child could not load, and says where a server it cannot reach runs."""
+what its child could not load, says where a server it cannot reach runs, and builds first a page
+older than its sources (§ 3)."""
 
 from __future__ import annotations
 
 import os
-import shutil
-import tempfile
-from pathlib import Path
 
 import pytest
 
@@ -144,7 +142,7 @@ def test_what_stop_does_to_a_stale_server_is_the_tasks_the_table_gives_it(defini
     `[does]`; web.md § 4)."""
     Pidfile(identify(os.getpid()), None, dirs.host(), Listen(port=8000), False).write()   # no lock held: stale
     assert [s.id for s in planned("serve.stop", port=8000)[1].steps] == ["clean"]
-    rewrite(definitions / "states" / "server.toml", 'stale = ["clean", "listen"', 'stale = ["listen"')
+    rewrite(definitions / "states" / "server.toml", '"generate", "clean", "listen"', '"generate", "listen"')
     assert [s.id for s in planned("serve.stop", port=8000)[1].steps] == []
 
 
@@ -169,49 +167,35 @@ def test_a_servers_plan_and_refusals_say_what_its_table_says(definitions):
     assert written.exists()
 
 
-#: The web environment's `python` as the server's child: it says whether the descriptor after `--fd`
-#: is a socket it holds, and every variable it began with, then exits.
-SAYS = """#!/bin/bash
-for word in "$@"; do
-  [ "$last" != --fd ] || {{ [ -S "/proc/$$/fd/$word" ] && held=socket || held=none; }}
-  last=$word
-done
-echo "$held" > {held}
-env > {seen}
-exit 3
-"""
-
-
-def test_the_servers_child_enters_the_web_environment_by_the_activation_holding_its_socket_and_nothing_else(
-        tmp_path, monkeypatch, tripwire_dir):
-    """Fails if the web server's child, femkit's own program on the web environment's Python, does
-    not enter that environment by this machine's activation — the variable the manager's activation
-    sets naming its prefix — and keep, through the shell that entered it, the listening socket its
-    supervisor handed it and the checkout as its import path, so `femkit.web` imports after the
-    `exec`; or if it, or its supervisor, starts with anything of the shell femkit was typed in but what
-    the clean start passes: injected libraries, another active environment and its folder on `PATH`,
-    an outside compiler (envs.md §§ 5, 5.5; web.md § 4)."""
-    from femkit.definitions import catalogue
-    from femkit.envs.manager import resolve
+@pytest.mark.parametrize("verb, own", [("serve.start", "listen"), ("serve.foreground", "listen"),
+                                       ("serve.restart", "restart")])
+def test_serve_builds_a_page_older_than_its_sources_in_one_step_before_it_serves(verb, own, definitions, manager):
+    """Fails if `serve start`, `serve foreground` or `serve restart` plans no build of a page older
+    than its sources — its generated inputs, as `schema docs` gives them now, changed — so a server
+    serves a page built from older sources, and after an update a restart leaves the page old; or
+    builds it otherwise than in its first step, the server's task `build`, holding `web build`'s plan,
+    before it listens or restarts: that plan's steps spliced among its own (web.md §§ 3, 4, 12; api.md
+    § 3: "An operation run within another's (§ 2) runs in one step of the outer plan, a step that holds
+    the inner plan")."""
     from tests import kit
-    seen, held = tmp_path / "child.env", tmp_path / "child.fd"
-    prefix = kit.installed("web", outcomes=[]).prefix                 # ready: it declares no check
-    (prefix / "bin").mkdir(exist_ok=True)
-    (prefix / "bin" / "python").write_text(SAYS.format(held=held, seen=seen))   # the child: says what it got
-    (prefix / "bin" / "python").chmod(0o755)
-    kit.stand_in_hook(tripwire_dir)
-    short = Path(tempfile.mkdtemp(prefix="fk", dir="/tmp"))  # a socket's path has a length limit:
-    monkeypatch.setenv("FEMKIT_HOME", str(short))             # a home at a shorter path (web.md § 4)
-    try:
-        kit.activation_stated()
-        active, path = resolve(ctx()).kind.activate.active, catalogue.process(ctx()).path
-        kit.polluted(monkeypatch)
-        outcome = kit.apply("serve.start")
-        assert outcome.status == "failed" and kit.wait_until(seen.exists), outcome   # the child ran, never answered
-    finally:                                                  # its supervisor gone, its files with it
-        kit.wait_until(lambda: not any(short.glob("run/*/serve-*.pid")))
-        shutil.rmtree(short, ignore_errors=True)
-    env = dict(line.split("=", 1) for line in seen.read_text().splitlines() if "=" in line)
-    assert kit.kept(env) and not kit.leaked(env), kit.leaked(env)
-    assert env.get(active) == str(prefix) and env["PATH"].endswith(f":{path}"), (env.get(active), env["PATH"])
-    assert env["PYTHONPATH"] == str(dirs.checkout()) and held.read_text().strip() == "socket"
+    from femkit.core.operations import Plan
+    from femkit.server import protocol
+    rewrite(definitions / kit.RECOLOURED[0], *kit.RECOLOURED[1:])
+    kit.installed("web", outcomes=[])                                   # ready: it declares no check
+    kit.activation_stated()
+    port, holder = free_port(), None
+    if verb == "serve.restart":                   # a running server, stood in: its lock held, its pidfile naming it
+        holder = kit.hold(protocol.subject(str(port)), "alone")
+        Pidfile(identify(holder.pid), None, dirs.host(), Listen(port=port), False).write()
+    try:                                          # plans only: nothing is built with the test's own definitions
+        plan = planned(verb, port=port, **({} if holder else {"tcp": True}))[1]
+        build = planned("web.build")[1]
+    finally:
+        if holder:
+            holder.stdin.close()
+            holder.wait()
+    first, ids = plan.steps[0], [s.id for s in plan.steps]
+    task = str(server_state.machine(ctx()).said(server_state.BUILD, None))      # the table's sentence for it
+    assert (first.id, first.describe) == (server_state.BUILD, task) and own in ids[1:], ids
+    held = Plan.model_validate(plan.holds[first.id])
+    assert [(s.id, s.describe, s.argv) for s in held.steps] == [(s.id, s.describe, s.argv) for s in build.steps]

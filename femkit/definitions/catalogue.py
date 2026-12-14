@@ -998,7 +998,7 @@ def _type(files: str, model: type | None, load: Callable[[Path, Mapping[str, Any
 class Catalogue:
     """Every shipped definition, one field per type, each with where its files are under the
     folder of definitions, its model and its reader, handed that folder and every type loaded
-    before it: the one list the catalogue, `schema check`, `schema docs` and the reference read,
+    before it: the one list the catalogue, `schema check`, `schema docs` and the format pages read,
     in the order the types load — each after every type it reads its values by (definitions.md
     §§ 2.1–2.2). A template has no model of its own: it is a project, read through the part
     schemas (projects.md § 7)."""

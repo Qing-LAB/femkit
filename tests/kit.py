@@ -1,21 +1,21 @@
 """What tests share, written once (testing.md § 3): a context for one command — the test's own definitions
 in it, while it holds a copy — and the shipped definitions read where no test runs yet, an operation
-called through the registry as a surface calls it, a changing one planned again later and a read one run
-again later, a refusal told apart by its code, a sentence read by its values, the files this process
-opens and the folders it lists counted, a lock held by another process, a process of the test's own that
-sleeps until it is ended, an environment left as an install leaves it, a machine record, part schemas and
-checks of a test's own registered as a package's are, a project opened as femkit's start leaves the door,
-a projects root stated, a copy of a project template — the Laplace square and the layered capacitor as
-fixtures — every command of the command line with its options, a contract or the plan cited as a text
-would cite it, a folder's files, a file of a test's own changed, what a writer is handed as an engine's
-parser's fixture states it, a condition waited for, a tick of the clock files are stamped by waited past,
-the tripwires the basic and web tiers stand behind, a
-web server started on a free port and a headless browser's page, a web server a test started found by its
-own process and stopped, and for the engine tier a program run inside an environment as a check runs
-there, copied in as a run holds it, its reason read, a template's geometry built by its own script, a
-unit disk built by a script of the test's own, and Gmsh's meshing and the mesh's check run on them. Each
-test file takes these from here, never from another test file; a tier's conftest.py takes the tripwire
-fixtures it applies."""
+called through the registry as a surface calls it, a changing one planned again later and a read one
+run again later, a refusal told apart by its code, a sentence read by its values, the files this
+process opens and the folders it lists counted, a lock held by another process, a process of the test's
+own that sleeps until it is ended, an environment left as an install leaves it, a stand-in package
+manager that records each call, a machine record, part schemas and checks of a test's own registered as
+a package's are, a project opened as femkit's start leaves the door, a projects root stated, a copy of
+a project template — the Laplace square and the layered capacitor as fixtures — every command of the
+command line with its options, a contract or the plan cited as a text would cite it, a folder's files,
+a file of a test's own changed, what a writer is handed as an engine's parser's fixture states it, a
+condition waited for, a tick of the clock files are stamped by waited past, the tripwires the basic and
+web tiers stand behind, a web server started on a free port and a headless browser's page, a web server
+a test started found by its own process and stopped, and for the engine tier a program run inside an
+environment as a check runs there, copied in as a run holds it, its reason read, a template's geometry
+built by its own script, a unit disk built by a script of the test's own, and Gmsh's meshing and the
+mesh's check run on them. Each test file takes these from here, never from another test file; a tier's
+conftest.py takes the tripwire fixtures it applies."""
 
 from __future__ import annotations
 
@@ -638,6 +638,18 @@ def rewrite(path: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
+#: A colour of the page changed in a test's own definitions, one no contrast pair holds — its file in
+#: the definitions, then the text there and what it becomes (`rewrite`): what `schema docs` gives of
+#: the page's tokens then differs from what the checkout holds, and from what any page was built from
+#: (web.md §§ 3, 10.1).
+RECOLOURED = ("web/theme.toml", 'hero-glow = { light = "#a3aefc40"', 'hero-glow = { light = "#a3aefc41"')
+#: A file's words changed in a test's own definitions, as an update that changed a declaration's help
+#: changes them: `schema docs` renders them into one format page, `docs/formats/jobs.md`, and into
+#: none of the page's generated inputs, so that page alone differs (definitions.md § 2.3; web.md § 3).
+REWORDED = ("jobs/files.toml", 'says = "files the command reads, as the request lists them"',
+            'says = "files the command reads, as its request lists them"')
+
+
 def toml_changed(path: Path, change) -> None:
     """A TOML file of a test's own — its copy of the definitions — as TOML reads it, changed in place by
     ``change`` and written back, as a person editing it leaves it."""
@@ -863,9 +875,84 @@ def answering(script: str) -> str:
         .replace("@SETTINGS@", SETTINGS).replace("@HOOK@", HOOK).replace("@ROOT@", root)
 
 
+# A stand-in manager: it records each call, and every variable each call was handed — a line
+# `----` before each call's `env` — keeps its environments where a manager does, `<root>/envs/<name>`
+# (`manager_root`), lists them — as JSON for femkit, plain for the install script — says where it
+# keeps them and which of the person's settings it read (`answering`), makes one a create names,
+# with a `python` that records how it was called,
+# the Python path it was given and every variable it began with (the install script's forward, the
+# `femkit` command), and removes one;
+# `running_manager`'s also runs what it is asked to run in an environment. Apart from its list of
+# environments it prints nothing, so no manager output is typed in; the real managers run the same
+# forms in the field tier. Its own settings are written into it, as a real manager's are its
+# installation: femkit hands each command a clean start (envs.md § 5), and a stand-in that read
+# its log path from the variables would lose it. It is bash, as its python is, so the shell functions
+# it is handed reach what it records — another shell drops them.
+STAND_IN = r"""#!/bin/bash
+printf '%s\n' "$*" >> @LOG@
+printf '%s\n' ---- >> @LOG@.env
+env >> @LOG@.env
+case "$1 $2" in
+RUN_LINE
+  "env list") if [ "${3-}" = --json ]; then @LISTS@
+              else @LISTING@
+              fi ;;
+  "info --json") @FOLDERS@ ;;
+  "config --show-sources") @SETTINGS@ ;;
+  "shell.bash hook") @HOOK@ ;;
+  "create -y") prefix=@ROOT@/envs/"$4"; mkdir -p "$prefix/conda-meta" "$prefix/bin"
+                printf '#!/bin/bash\necho "python $*" >> %s\necho "${PYTHONPATH-unset} ${PYTHONNOUSERSITE-unset}" >> %s.python\nenv > %s.python.env\n' \
+                  @LOG@ @LOG@ @LOG@ > "$prefix/bin/python"
+                chmod +x "$prefix/bin/python" ;;
+  "env remove") rm -rf @ROOT@/envs/"$5" ;;
+  "remove --all") rm -rf @ROOT@/envs/"$5" ;;
+esac
+exit 0
+"""
+
+
+# run COMMAND in the environment NAME: as an activation would, put the environment's own interpreter
+# (here, the test process's) on PATH — after the tripwires, so a command run in an environment that
+# reaches an outside program still fails the test instead of finding the host's copy on the system
+# PATH of the clean start.
+RUNS = '  "run --no-capture-output") shift 4; PATH=@TRIPWIRES@:@ACTIVATION@:"$PATH" exec "$@" ;;'
+
+
+def _stand_in(tmp_path, monkeypatch, tripwires: Path, runs: bool, case: str = "") -> Path:
+    fake = tmp_path / "stand-in" / "conda"
+    fake.parent.mkdir(exist_ok=True)
+    log = tmp_path / "manager.log"
+    script = STAND_IN.replace("RUN_LINE\n", (RUNS + "\n" if runs else "") + (case + "\n" if case else ""))
+    fake.write_text(answering(script).replace("@LOG@", shlex.quote(str(log)))
+                    .replace("@TRIPWIRES@", shlex.quote(str(tripwires)))
+                    .replace("@ACTIVATION@", shlex.quote(str(Path(sys.executable).parent))))
+    fake.chmod(0o755)
+    monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(fake))
+    return log
+
+
+@pytest.fixture
+def manager(tmp_path, monkeypatch, tripwire_dir):
+    """FEMKIT_ENV_MANAGER pointing at the stand-in; returns the file its calls go to."""
+    return _stand_in(tmp_path, monkeypatch, tripwire_dir, runs=False)
+
+
+@pytest.fixture
+def manager_doing(tmp_path, monkeypatch, tripwire_dir):
+    """The stand-in with one case of the test's own before its others — a shell `case` line:
+    what a command did to the machine besides, as another shell working meanwhile would."""
+    return lambda case, runs=False: _stand_in(tmp_path, monkeypatch, tripwire_dir, runs=runs, case=case)
+
+
+@pytest.fixture
+def running_manager(tmp_path, monkeypatch, tripwire_dir):
+    """The stand-in, also running each command it is asked to run in a prefix."""
+    return _stand_in(tmp_path, monkeypatch, tripwire_dir, runs=True)
+
+
 # The manager every test of the tier stands on: it answers what it is asked of its environments —
 # looking at an environment asks it where one is (envs.md § 2.1) — and is a tripwire for anything
-# else; a test that installs or removes one takes the stand-in that does (tests/basic/conftest.py).
+# else; a test that installs or removes one takes the stand-in that does (`manager`, above).
 LISTER = """#!/bin/bash
 case "$*" in
   "env list --json") @LISTS@ ;;

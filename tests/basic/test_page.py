@@ -22,8 +22,8 @@ from femkit.core.view import Verb
 def test_every_model_the_page_reads_has_a_name_no_other_has():
     """Fails if two models the page reads — the vocabulary, every registered operation's result, the
     page declaration — share a name: the page names each generated type by its model's name, so
-    `schema docs` could not write the page's schemas and the reference pages could not be
-    regenerated (api.md § 2: "A type has one name across femkit"; web.md § 8.7)."""
+    `schema docs` could not write the page's schemas, and the format pages could not be written
+    (api.md § 2: "A type has one name across femkit"; web.md § 8.7)."""
     import json
     from femkit import reference
     registry.operations()                # femkit's start: what the schemas read of the registry, handed

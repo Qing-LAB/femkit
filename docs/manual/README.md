@@ -112,7 +112,7 @@ page. Each names the chapter that explains it in full.
 
    ```bash
    femkit env install web   # once: the environment the page's server runs in
-   femkit serve start       # prints the address to open, with its token
+   femkit serve start       # builds the page where needed, then prints the address to open, with its token
    femkit serve stop
    ```
 
@@ -234,6 +234,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | plan | the numbered steps a command will take, shown before it changes anything; `--dry-run` shows the plan alone | 1 |
 | next step | a command femkit prints under `next --`, ready to paste | 1 |
 | the page | femkit's web page, served by `serve start` | 1 |
+| format page | a page of `docs/formats/` listing every key of one kind of file — a part, `case.json`, your settings — with its type, default and help; femkit writes it from its own source | 1, 3 |
 | projects root | the folder that holds all your projects and your global library | 1, 2 |
 | global library | your materials, shared by every project, in the projects root's `materials/`; a name starting `GLOBAL/` is one of them | 2, 6 |
 | template | a whole, working project femkit ships, which you copy to start | 2 |
@@ -292,9 +293,14 @@ of the files it gives you — uses these words, each for one thing alone.
 
 ## Where else to look
 
-- Every key of every file, with its type and default:
-  [parts](../reference/parts.md), [cases](../reference/cases.md),
-  [settings](../reference/config.md).
+- Every key of every file, with its type and default, on the format
+  pages: [parts](../formats/parts.md), [cases](../formats/cases.md),
+  [settings](../formats/config.md). femkit writes them into the checkout's
+  `docs/formats/` from its own source. `bootstrap` writes them at the
+  install. After an update, `serve start` and `serve restart` write them
+  again, and `femkit schema docs` does whenever you want. `femkit doctor`
+  says while any differs from the femkit you run. A fresh clone, before
+  its install, has none.
 - The science behind each physics and material:
   [electrostatics](../science/electrostatics.md),
   [material data](../science/material-data.md).

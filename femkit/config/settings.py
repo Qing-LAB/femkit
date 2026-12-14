@@ -3,7 +3,7 @@
 Choices for this machine, set by the person. The model below is the one home
 of every key, its type, its help, what its absence means and the question
 `config init` asks for it; `config show`, `config init`, the command-line
-options, the reference page and the template's comments all read it.
+options, the format page and the template's comments all read it.
 """
 
 from __future__ import annotations
