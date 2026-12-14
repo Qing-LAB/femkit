@@ -279,6 +279,9 @@ class FamilyLook(Model):
 
     legend: Literal["section", "kind"] = Field(description="what the legend groups its cards by: their section's "
                                                            "look, or their kind, in its section's look")
+    ports: Literal["rows", "edge"] = Field(description="where its card's own ports stand: each a row with its words, "
+                                                       "or each a connector on the card's edge, with no row, the card "
+                                                       "holding its words alone", json_schema_extra={"doc": "web.md § 2.2"})
 
 
 class Carried(Model):

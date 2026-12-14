@@ -758,7 +758,9 @@ or value and its findings; press one to find its card. Each card says its facts
 in your own names and values, then its ports — `domain vacuum` among them, a
 group and what stands on it — each with a dot a wire plugs
 into, on the side facing the cards its wires come from, and a finding counted
-on the port it belongs to. A card's state shows as its word, `up to date`;
+on the port it belongs to. A stage's card in Runs holds only its words, `mesh`,
+`up to date`, `size 0.05 m`; its ports are dots on its edge, one for each file
+it takes or gives, and a click on a wire says which file flows. A card's state shows as its word, `up to date`;
 the Details tab says its state's name beside it. A study's card names no engine — the engine is
 chosen in Runs, beside the study; an observables part stands after the studies it
 reads, a wire running from each study into its `studies` port. The wires

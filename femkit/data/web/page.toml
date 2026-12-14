@@ -203,17 +203,22 @@ read = "scan-line"
 observe = "eye"
 
 # How a node of each family is drawn (web.md § 8.1): what the legend groups its cards by — its
-# section's look, or its kind, in its section's look. The node a graph names as its head (`heads`) is
+# section's look, or its kind, in its section's look — and where its card's own ports stand: rows,
+# each with its words, or connectors on its edge (web.md § 2.2). The node a graph names as its head (`heads`) is
 # listed beside the canvas and never drawn. A node inside a part is a row of the part's card, or, of a
 # kind `canvas.cards` names, a small card of its own; the page names no family.
 [families.part]
 legend = "section"
+ports = "rows"
 
 [families.object]
 legend = "section"
+ports = "rows"
 
+# A stage's port has no words: a connector on its card's edge, the card holding its words alone.
 [families.stage]
 legend = "kind"
+ports = "edge"
 
 # Each block word of the vocabulary's closed list (web.md § 7.6), with the design token a block
 # showing it is colored by (§ 10.2): a block is colored by its word alone, the same in every

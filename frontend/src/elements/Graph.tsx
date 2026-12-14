@@ -41,9 +41,11 @@ import "./Graph.css";
 // when its node has fewer cards than wires ("multiple connection is only needed when we have a short of
 // one side", the person, 2026-11-29), and among the assignments that hold to that, the one whose wires
 // are shortest in all, chosen again as cards move; every card of a node lights together, each saying it
-// is one of so many. Every named slot shows as a row: a part's or a stage's ports, each by its label
-// and names — a stage's by its dot alone — then a part's objects, each by its label and its facts'
-// values, each a dot in the colour of what it carries, on the edge that faces the cards its wires come from or go to — the side most of them stand on, read
+// is one of so many. Where its family's card has rows (`ports`), every named slot shows as a row: a
+// part's ports, each by its label and names, then its objects, each by its label and its facts' values.
+// Where it has none — a stage's, whose ports have no words — each port is a connector down the card's
+// edge, one gap apart, the card holding its words alone and as tall as its deepest edge needs. Each
+// slot is a dot in the colour of what it carries, on the edge that faces the cards its wires come from or go to — the side most of them stand on, read
 // again as cards move; where none is either side, inputs on the left and outputs on the right. A port
 // whose names are no node of the graph — its types no kind of node the declaration knows, and nothing a
 // wire carries — is no slot, as nothing ever reaches it: each name it holds is a chip on the card's kind
@@ -226,6 +228,7 @@ interface CardData extends Record<string, unknown> {
   tags: { label: string; tag: number }[];
   ends: Slot[];                // the title's own slots: the card named, or giving, whole
   rows: Row[];
+  edges: Slot[];               // its ports where its family's card has no rows: connectors on its edge
   folded: boolean;
   selected: boolean;
   marked: boolean;
@@ -262,15 +265,18 @@ const Facing = createContext(new Map<string, Position>());
 const own = (slot: Slot) => (slot.side === IN ? Position.Left : Position.Right);
 
 /** The dots of one row, or of a title, each on the edge it faces: where several stand on one edge, each
- *  after the first a step further in, so none hides another. */
-function SlotDots({ slots, at }: { slots: Slot[]; at: (slot: Slot) => Position }) {
+ *  after the first a step further in, so none hides another. Or, ``down``, a card's ports where its
+ *  family's card has no rows (web.md § 2.2): each down the edge it faces, one gap after the one before. */
+function SlotDots({ slots, at, down = false }: { slots: Slot[]; at: (slot: Slot) => Position; down?: boolean }) {
   const count = new Map<Position, number>();
   return slots.map((slot) => {
     const edge = at(slot), step = count.get(edge) ?? 0;
     count.set(edge, step + 1);
+    const style = down ? { "--graph-edge-at": step } : step ? { "--graph-slot-step": step } : undefined;
     return <Handle key={slot.id} id={slot.id} type={slot.side === IN ? "target" : "source"} isConnectable={false}
-                   position={edge} data-wire={slot.carries} style={step ? { "--graph-slot-step": step } as CSSProperties : undefined}
-                   className={`graph__slot ${slot.lit ? "graph__slot--lit" : ""}`} />;
+                   position={edge} data-wire={slot.carries} style={style as CSSProperties | undefined}
+                   className={["graph__slot", down && "graph__slot--edge", slot.lit && "graph__slot--lit"]
+                     .filter(Boolean).join(" ")} />;
   });
 }
 
@@ -341,8 +347,8 @@ function CardRow({ row, at, select }: { row: Row; at: (slot: Slot) => Position; 
 }
 
 function Card({ id, data }: NodeProps<Node<CardData>>) {
-  const { node, small, look, copy, copies, chips, count, severity, tags, ends, rows, folded, selected, marked, tone,
-          fold, duplicate, remove, select, focus } = data;
+  const { node, small, look, copy, copies, chips, count, severity, tags, ends, rows, edges, folded, selected, marked,
+          tone, fold, duplicate, remove, select, focus } = data;
   const { page } = useDeclared();
   const words = useControl(folded ? "open" : "fold"), twin = useControl("duplicate"), drop = useControl("remove-copy");
   const named = (control: { label: string }) => said(page.says.labelled, { label: control.label, value: node.label });
@@ -350,15 +356,19 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
   // wires reach them where they now stand.
   const facing = useContext(Facing), update = useUpdateNodeInternals();
   const at = (slot: Slot) => facing.get(`${id}${FACES}${slot.id}`) ?? own(slot);
-  const turned = [...ends, ...rows.flatMap((r) => r.slots)].map(at).join(" ");
+  const turned = [...ends, ...rows.flatMap((r) => r.slots), ...edges].map(at).join(" ");
+  // The most connectors one edge holds: the card is tall enough for them, one gap apart.
+  const deepest = Math.max(0, ...[Position.Left, Position.Right].map((e) => edges.filter((x) => at(x) === e).length));
   useEffect(() => update(id), [id, turned]);
   const keyed = useKeyed({ select: () => select?.(node.address) });   // the keys the declaration binds to it
   const key = (e: KeyboardEvent) => { if (e.target === e.currentTarget) keyed(e); };
-  const classes = ["graph__card", small && "graph__card--small", selected && "graph__card--selected", marked && "graph__card--marked",
+  const classes = ["graph__card", small && "graph__card--small", deepest > 0 && "graph__card--edged",
+                   selected && "graph__card--selected", marked && "graph__card--marked",
                    tone && `graph__card--${tone}`].filter(Boolean).join(" ");
   const press = (act: (id: string) => void) => (e: MouseEvent) => { e.stopPropagation(); act(id); };
   return (
     <div className={classes} data-section={look.section} data-shape={look.shape}
+         style={deepest ? { "--graph-edge-count": deepest } as CSSProperties : undefined}
          data-shows={node.shows ?? undefined} role="button" tabIndex={0} aria-pressed={selected} aria-expanded={!folded}
          onKeyDown={key} onBlur={() => focus(undefined)}
          onFocus={(e) => { if (e.target === e.currentTarget && e.currentTarget.matches(":focus-visible")) focus(node.address); }}>
@@ -405,6 +415,7 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
       {!folded && rows.length > 0 && (
         <ul className="graph__rows">{rows.map((r) => <CardRow key={r.key} row={r} at={at} select={select} />)}</ul>
       )}
+      <SlotDots slots={edges} at={at} down />
     </div>
   );
 }
@@ -599,7 +610,12 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
       [slot(id(p.side as Side), p.side as Side, carried(page, p.accepts[0] ?? ""))];
     // A port of the card's own: its label, and the names its field holds where they say more than it.
     const named = (p: GraphPort) => p.names.filter((x) => x !== p.label).join(page.says.and) || undefined;
-    const rows: Row[] = n.ports.filter((p) => !nodeless(p)).map((p) => {
+    // Its own ports: rows, each with its words; or, where its family's card has none, connectors on its
+    // edge (web.md § 2.2).
+    const reached = n.ports.filter((p) => !nodeless(p));
+    const edged = page.families[n.family as keyof Page["families"]]?.ports === "edge";
+    const edges = edged ? reached.flatMap((p) => portSlots(p, (side) => `${side}:${p.name}`)) : [];
+    const rows: Row[] = (edged ? [] : reached).map((p) => {
       const slots = portSlots(p, (side) => `${side}:${p.name}`);
       return { key: `${p.side}:${p.name}`, slots, label: p.label || undefined, words: named(p), title: p.label || undefined,
                count: 0, selected: false, marked: false, lit: slots.some((x) => x.lit) };
@@ -633,7 +649,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
         chips: [...new Set([n, ...(s.objects.get(n.address) ?? [])].flatMap((x) => x.ports).filter(nodeless).flatMap((p) => p.names))],
         duplicate, remove, count: titled.length, severity: worst(titled),
         tags: graph.boxes.filter((b) => b.members.includes(n.address)).map((b) => ({ label: b.label, tag: tag(b.address) })),
-        ends: [...whole(IN, IN), ...whole(OUT, OUT)], rows, folded: closed,
+        ends: [...whole(IN, IN), ...whole(OUT, OUT)], rows, edges, folded: closed,
         selected: n.address === selected, marked: [n.address, ...(s.objects.get(n.address) ?? []).map((o) => o.address)]
           .some((a) => marked?.has(a)),
         tone: lit.on ? (lit.cards.has(n.address) ? "lit" : "dim") : undefined, fold, select, focus: setFocused,

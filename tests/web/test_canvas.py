@@ -2,8 +2,9 @@
 person's rule — every wire on exactly one card at each end; a card carrying more than one of its
 node's wires only when its node has fewer cards than wires, every card one before any takes a second;
 of the assignments that keep to that, the one whose wires are shortest in all, chosen again as cards
-move; and each card, the inspector's head, the master list and the job chooser say the words their
-node or box gives and add none of their own — no engine, job, state's name, address or digest.
+move; each card, the inspector's head, the master list and the job chooser say the words their
+node or box gives and add none of their own — no engine, job, state's name, address or digest; and a
+stage's card holds its words alone, its ports connectors on its edges.
 Checked on the page as `serve` serves it, in a headless chromium driven through Playwright and
 pytest-playwright — the web environment's opt-in test tooling, its browser inside the environment's
 prefix (testing.md § 1; envs.md § 3.7) — skipping, naming what to do, where the tooling cannot serve
@@ -229,13 +230,13 @@ return {cards, choices: chooser ? [...chooser.querySelectorAll('option')].map(o 
 }"""
 
 
-def read(tab, port: int, at: dict, ready: str) -> dict:
+def read(tab, port: int, at: dict, ready: str, script: str = SAID) -> dict:
     """The page loaded afresh at the state ``at``, once ``ready`` holds and every card is placed: what it
-    says."""
+    says, or what ``script`` reads of it."""
     tab.goto("about:blank")
     tab.goto(f"http://127.0.0.1:{port}/#{urlencode(at)}")
     tab.wait_for_function(f"() => !!document.querySelector('.graph--placed') && ({ready})", timeout=30_000)
-    return tab.evaluate(SAID, "job")
+    return tab.evaluate(script, "job")
 
 
 def test_the_page_draws_each_nodes_words_and_adds_none(tab, this_machine, tmp_path):
@@ -293,4 +294,57 @@ def test_the_page_draws_each_nodes_words_and_adds_none(tab, this_machine, tmp_pa
                 "!!document.querySelector('.inspector__head')")
     wrong.extend(("a part's inspector", "missing", w) for w in (physics.shows, physics.state) if w not in said["head"])
     wrong.extend(("a part's inspector", "added", w) for w in forbidden(said["head"]) if w != physics.state)
+    assert wrong == []
+
+
+#: Each card's box, how many rows it holds, and each of its connectors' box and the edge it stands on, by
+#: the card's id.
+DRAWN = r"""() => {
+const box = (e) => { const r = e.getBoundingClientRect(); return {left: r.left, top: r.top, right: r.right, bottom: r.bottom}; };
+const edge = (h) => h.classList.contains('react-flow__handle-left') ? 'left'
+                  : h.classList.contains('react-flow__handle-right') ? 'right' : 'other';
+const cards = {};
+for (const n of document.querySelectorAll('.react-flow__node'))
+  cards[n.dataset.id] = {box: box(n), rows: n.querySelectorAll('.graph__row').length,
+                         connectors: [...n.querySelectorAll('.react-flow__handle')].map(h => ({box: box(h), edge: edge(h)}))};
+return cards;
+}"""
+
+
+def centre(box: dict) -> list[float]:
+    """The middle of ``box``."""
+    return [(box["left"] + box["right"]) / 2, middle(box)]
+
+
+def overlap(a: dict, b: dict) -> bool:
+    """Whether boxes ``a`` and ``b`` share more than an edge."""
+    return a["left"] < b["right"] and b["left"] < a["right"] and a["top"] < b["bottom"] and b["top"] < a["bottom"]
+
+
+def test_a_stage_card_holds_its_words_and_its_ports_stand_on_its_edges(tab, this_machine, tmp_path):
+    """Fails if a stage's card in Runs gives a port a row of its own — a row with no words, so the card
+    reads blank under its title — or draws other than one connector for each of its node's ports, every
+    one a file a wire carries: one merged or left out; or a connector stands off its card, on neither
+    its left nor its right edge, or over another, the card not grown to hold them (web.md § 2.2: "A
+    stage's card has no port rows"; "one connector for each … none is merged or left out"; "A card with
+    more connectors on an edge than its words are tall grows to hold them at that gap"; the person,
+    2026-12-14, of Runs drawn with a row for each port: "all cards are blank")."""
+    project, study = "laplace_square", "potential_distribution"
+    copy_template(tmp_path / "projects", project)
+    kit.apply("study.prep", project=project, study=study, engine="elmer")
+    flow = kit.run("study.flow", project=project, study=study, engine="elmer").graph
+    port, token = server_started()
+    tab.goto(f"http://127.0.0.1:{port}/#token={token}")
+    runs = {"workspace": "runs", "project": project, "study": study, "engine": "elmer", "machine": "local"}
+    by_stage = {n.address: n for n in flow.nodes}
+    wrong: list = []
+    for box in flow.boxes:
+        drawn = read(tab, port, {**runs, "job": box.address}, "document.querySelectorAll('.react-flow__node').length > 0",
+                     DRAWN)
+        for at, card in drawn.items():
+            node, dots = by_stage[at.split("~")[0]], card["connectors"]
+            wrong += [(at, "rows", card["rows"])] if card["rows"] else []
+            wrong += [(at, "connectors", len(dots), len(node.ports))] if len(dots) != len(node.ports) else []
+            wrong += [(at, "off its card", d) for d in dots if d["edge"] == "other" or not within(centre(d["box"]), card["box"])]
+            wrong += [(at, "over another") for a, b in itertools.combinations(dots, 2) if overlap(a["box"], b["box"])]
     assert wrong == []

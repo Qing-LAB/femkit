@@ -405,6 +405,8 @@ ring = 3
 stripe = 4
 dot = 8
 handle = 8
+# the distance between two connectors on one edge of a stage's card, which has no port rows (web.md § 2.2)
+port-gap = 24
 radius-sm = 6
 radius = 10
 radius-lg = 16

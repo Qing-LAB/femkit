@@ -223,7 +223,7 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
       14b", and no item holds it. Given an item, or the pointer dropped.
     S.
 
-**Following the read path and a job's end** (14i, 14n, 14o, 14q: built and landed)
+**Following the read path and a job's end** (14i, 14n, 14o, 14q, 14s: built and landed)
 
 14l. [ ] A defect found while building 14i, not yet reproduced by me: `study
     prep` in Elmer refused itself for a component whose script writes its own
