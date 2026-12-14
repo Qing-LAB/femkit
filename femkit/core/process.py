@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import signal as signals
 import subprocess
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -274,7 +275,16 @@ def run(
 
 # ------------------------------------------------------------ processes not waited for
 
-_unreaped: list[Child] = []  # started detached and not yet reaped: an ended one is collected at the next start
+_unreaped: list[Child] = []  # started detached and not yet reaped: each collected once it ends (`reap`)
+_REAPING = threading.Lock()  # a web server starts and reaps from several threads
+
+
+def reap() -> None:
+    """Each process started detached that has ended, reaped: until then its entry under `/proc` stays,
+    its time and size as they were. The web server reaps before every check of what a read rested on,
+    so a process it started that ended is gone, a change (api.md § 2.4)."""
+    with _REAPING:
+        _unreaped[:] = [c for c in _unreaped if c.poll() is None]
 
 
 def start_detached(
@@ -288,7 +298,9 @@ def start_detached(
     """A `Child` not waited for: started in a session of its own, its output to ``log`` or
     discarded, keeping only ``keep_fds`` open beside the standard three; reaped later."""
     child = Child.start(argv, env=env, cwd=cwd, keep_fds=keep_fds, output=log)
-    _unreaped[:] = [c for c in _unreaped if c.poll() is None] + [child]
+    reap()
+    with _REAPING:
+        _unreaped.append(child)
     return child.identity
 
 

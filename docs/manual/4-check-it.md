@@ -569,4 +569,6 @@ None of these stops the save: the file is yours, and you decide. One thing
 does: a file changed since the page opened it — in your own editor, say — is
 not saved over; read it again (**Reload**) and make the change there. A
 change made in your own editor has no "before" the page saw: `project check`
-shows its findings, and `study flow` each stage's state (chapter 7).
+shows its findings, and `study flow` each stage's state (chapter 7). The page
+shows that change as soon as you come back to it; **Refresh**, at the end of
+a view's header, reads it again whenever you want.

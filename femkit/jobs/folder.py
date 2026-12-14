@@ -16,10 +16,12 @@ machine's record and each run once, when first asked — a run through the reade
 folder itself — the machine from its path, the job from the stage's `prepared.json`, the engine from
 its `stage.json`, a stage keyed by none carrying the engine the command was asked — or, for a stage
 prep has not written yet, from the stage as the design layer derives it, placed where prep would
-write it (`Placement`). A job still going is asked once by its newest start record (`going`), the one
-test of a job going, wherever one is asked: a stage `in_job`, a job `running`, `job cancel`, and the
-jobs going under a folder (`under`), found by the layout's job form in its `runs/` and in each old
-copy under `replaced/`.
+write it (`Placement`). Whether a job still goes is asked once for each job folder (`going`), of the
+one test of a job going, in the reader of a run's and a job's records (`runs.job_going`): its newest
+start and that start's end record or cut-off record, and a launch's address until its start record is
+written — wherever one is asked: a stage `in_job`, a job `running`, prep, `job cancel`, and the jobs
+going under a folder (`under`), found by the layout's job form in its `runs/` and in each old copy
+under `replaced/`.
 """
 
 from __future__ import annotations
@@ -29,15 +31,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from femkit.core import dirs, persist, states
+from femkit.core import dirs, persist, reading, states
 from femkit.core.errors import Refusal
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError
 from femkit.jobs import addresses, folders, layout, record, runs, stages
 from femkit.jobs.record import MachineRecord
 from femkit.jobs.request import JobRequest
-from femkit.jobs.runs import RunStarted
-from femkit.jobs.stages import Going, JobFacts, StageFacts
+from femkit.jobs.runs import Going
+from femkit.jobs.stages import JobFacts, StageFacts
 from femkit.projects import door, layout as project_layout, location, state as project_state
 from femkit.projects.addresses import Job as JobAddress, Stage as StageAddress
 from femkit.projects.door import Opened
@@ -51,43 +53,28 @@ def _key(folder: Path) -> Path:
 
 # ------------------------------------------------------------------ a job going (jobs.md §§ 4.2, 5.1)
 
-def newest_start(ctx: Context, folder: Path) -> Path | None:
-    """The newest start record of the job folder ``folder``, by its number; none where it has none."""
-    files = layout.read_once(ctx)
-    found = [(n, p) for p in (folder.iterdir() if folder.is_dir() else ())
-             if (n := files.number("start", p.name)) is not None]
-    return max(found)[1] if found else None
-
-
 def going(ctx: Context, folder: Path) -> Going:
-    """Whether the job in ``folder`` still goes (jobs.md § 5.1, the job's word): its newest start
-    record's address asked — a job here by its process (host, process ID, start time, boot ID); one
-    started on another host cannot be asked from here, and holds what it holds — once in an
-    invocation, however often it is asked. The one test of a job going, wherever one is asked: a stage
-    `in_job`, a job `running`, `job cancel`, and the jobs going under a folder (`under`). A start
-    record that does not read names no job going."""
+    """Whether the job in ``folder`` still goes, by the one test of a job going in the reader of a
+    run's and a job's records (`runs.job_going`; jobs.md § 5.1): its newest start and that start's end
+    record or cut-off record, and the address the newest launch of it from this home wrote, which it
+    goes by until its start record is written — asked once for each job folder in an invocation,
+    however often it is asked: a stage `in_job`, a job `running`, prep, `job cancel`, and the jobs
+    going under a folder (`under`). The addresses are read once in the invocation."""
     def asked() -> Going:
-        file = newest_start(ctx, folder)
-        held = persist.read_record(file, RunStarted) if file is not None else None
-        if held is None or not held.reads:
-            return Going(folder, file, None, False)
-        started: RunStarted = held.value
-        address = started.address()
-        if address is None:
-            return Going(folder, file, started, False)
-        if address.host != dirs.host():
-            return Going(folder, file, started, None)
-        return Going(folder, file, started, address.identity().alive())
+        launch = addresses.of_folder(folder, ctx.cached("job addresses", addresses.listing))
+        return runs.job_going(ctx, folder, launch.job if launch is not None else None)
 
     return ctx.cached(f"job going {Path(folder).resolve()}", asked)
 
 
 def under(ctx: Context, top: Path) -> list[Going]:
     """Each job going under the folder ``top`` — a project, a demo — started by `job launch` or by
-    hand, one started on another host among them, which cannot be asked from here: each job folder the
-    layout's job form finds there, in its `runs/` and in each old copy under `replaced/` (`copies`),
-    whatever study it names, by the job's word (`going`). The one containment test (jobs.md § 5.4):
-    what a project folder's `in_job`, a rename and a save's impact read."""
+    hand, one started on another host among them, whose newest start has no end record or cut-off
+    record, which cannot be asked from here: each job folder the layout's job form finds there, in its
+    `runs/` and in each old copy under `replaced/` (`copies`), whatever study it names, by the one test
+    of a job going (`going`) — one whose newest start has its end record holds nothing, on any host.
+    The one containment test (jobs.md § 5.4): what a project folder's `in_job`, a rename and a save's
+    impact read."""
     found = door.found_by(Path(top), project_layout.read_once(ctx), "job", copies=True)["job"]
     return [g for g in (going(ctx, folder) for _, folder in sorted(found, key=lambda f: f[1])) if g.holds]
 
@@ -173,9 +160,11 @@ class RunFolder:
 
     def copy_of(self, folder: Path) -> MachineRecord | DefinitionError | None:
         """A folder's copy of its machine's record, read once: the record, why it does not load, or
-        none where the folder holds none (jobs.md § 1)."""
+        none where the folder holds none (jobs.md § 1) — looked at for whether it is there, added to what
+        the read rests on (api.md § 2.4)."""
         def read() -> MachineRecord | DefinitionError | None:
             file = folder / layout.read_once(self.ctx).name("machine")
+            reading.looked(file)
             return _reading(lambda: record.read(file)) if file.is_file() else None
         return self._once("copy", folder, read)
 
@@ -254,6 +243,7 @@ class RunFolder:
         return self._once("stage", folder, lambda: self._stage(folder, placement))
 
     def _stage(self, folder: Path, placement: Placement | None) -> states.Seen:
+        reading.looked(folder)                 # whether prep has written it, added to what the read rests on
         there = folder.is_dir()
         newest = self.newest(folder) if there else None
         job = self.holder(folder, placement) if there else placement.job if placement is not None else None
@@ -320,10 +310,11 @@ class RunFolder:
     # a job
 
     def job(self, folder: Path, placed: Sequence[Path] = (), name: str | None = None) -> states.Seen:
-        """A job, seen once (jobs.md § 5.5): its request, its newest start record asked by the job's
-        word, and each of its stages, seen; for a job prep has not written yet, its stages as placed,
-        ``placed``, and its name, ``name`` — no request and none going, so it is in the state of its
-        first stage not finished, or of its last where each finished."""
+        """A job, seen once (jobs.md § 5.5): its request, its newest start and that start's end
+        record or cut-off record, asked by the one test of a job going, and each of its stages, seen;
+        for a job prep has not written yet, its stages as placed, ``placed``, and its name, ``name`` —
+        no request and none going, so it is in the state of its first stage not finished, or of its
+        last where each finished."""
         return self._once("job", folder, lambda: self._job(folder, placed, name))
 
     def _job(self, folder: Path, placed: Sequence[Path], name: str | None) -> states.Seen:
@@ -404,7 +395,7 @@ def for_projects() -> project_state.JobsAnswer:
     (`under`), one started on another host with that host; the addresses of the jobs launched from
     this machine under a folder, by their IDs; and those addresses moved with it."""
     def going_in(ctx: Context, top: Path) -> list:
-        return [project_state.JobIn(str(g.folder), None if g.going is not None else g.started.host,
+        return [project_state.JobIn(str(g.folder), None if g.going is not None else g.job.host,
                                     tuple(str(r) for r in runs_going(ctx, g.folder)))
                 for g in under(ctx, top)]
 

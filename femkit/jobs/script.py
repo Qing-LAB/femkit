@@ -811,10 +811,26 @@ def job_one_start(s: JobScript) -> list[str]:
     writes nothing, and exits 2; a start with no `FEMKIT_JOB_ID`, or another one, is a new start,
     which writes its start record: when, the host, its process, its start time and the boot; with a
     scheduler, the job ID and the cluster, the run folder's machine's identity; with `--cold`, that it
-    was. A dry run passes it, writing nothing."""
+    was. Then, at once, the exit trap that writes that start's end record, `end-NNN.json`, NNN its
+    number, as the job ends however it ends — its own end, a line of its own failing under strict
+    mode, a stop signal (`job_traps`): when, the status it exits with, and the stop signal that ended
+    it, by its name, or null; then it closes the job's log and waits for it. A dry run passes it,
+    writing nothing and setting no trap; a requeue and a start refused before its record write no
+    end."""
     f, job_id = s.files, GRANTED["id"]
     before_, _, after = f._numbered("start")
+    end_before, end_digits, end_after = f._numbered("end")
     return [*process_lines(),
+            'signalled=""                    # the stop signal that ends the job, by its name (job_traps)',
+            "on_exit() {",
+            "  local status=$?",
+            "  set +e",
+            "  trap - EXIT",
+            '  record "$end" "{\\"time\\": \\"$(now)\\", \\"status\\": $status, \\"signal\\": $(json_text "$signalled")}"',
+            "  exec >&- 2>&-",
+            '  [ -z "${tee_pid:-}" ] || wait "$tee_pid" 2>/dev/null',
+            '  exit "$status"',
+            "}",
             "newest_start() {",
             '  local held best="" n=-1 k',
             f"  for held in {q(before_)}[0-9]*{q(after)}; do",
@@ -838,19 +854,21 @@ def job_one_start(s: JobScript) -> list[str]:
             f'\\"cluster\\": $(json_text {q(s.target.identity)})"',
             '  [ -z "$cold" ] || started+=\', \\"cold\\": true\'',
             '  record "$start" "{$started}"',
+            f'  end=$(printf {q(f"{end_before}%0{end_digits}d{end_after}")} "$n")   # its end bears its number',
+            "  trap on_exit EXIT",
             "fi"]
 
 
 def job_traps(s: JobScript) -> list[str]:
     """Its traps (jobs.md § 4.2, as a run script's block 6): one handler for every stop signal, which
-    logs it and exits 128 + its number once the stage that runs has stopped — the signal reaches that
-    stage's whole process group, and no later stage starts."""
+    logs it, keeps its name for the end record, and exits 128 + its number once the stage that runs
+    has stopped — the signal reaches that stage's whole process group, and no later stage starts; the
+    exit trap set with its start (`job_one_start`) writes its end on the way out."""
     log = q(log_of(s))
     return ["on_signal() {",
             "  set +e",
+            "  signalled=$1",
             f"  printf '%s femkit: stopped by SIG%s; no later stage starts\\n' \"$(now)\" \"$1\" >> {log}",
-            "  exec >&- 2>&-",
-            '  [ -z "$tee_pid" ] || wait "$tee_pid" 2>/dev/null',
             '  exit $((128 + $(kill -l "$1")))',
             "}",
             'if [ -z "$dry" ]; then',

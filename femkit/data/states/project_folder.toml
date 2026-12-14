@@ -1,12 +1,12 @@
 # The states of a project folder under the projects root (projects.md § 7), observed from the facts
 # femkit/projects/state.py gathers and names: `in_job`, a job still runs in it, or one started on
-# another host that shares this home, which cannot be asked from here — the run layer's one
-# containment test, handed to it through the registry (jobs.md § 5.4); `demo`, it is a demo's place,
-# `demos/<template>`. The first rule that holds gives the state; past them, a demo is in its own
-# state (`demo.toml`), with that table's actions and refusals — a folder of yours in a demo's place
-# renamed or moved to the trash as any project of yours. What may be done to a project folder
-# is read here alone: its row in `project list`, its card on the page and every refusal of a move or
-# an upload.
+# another host that shares this home, whose newest start has no end record and no cut-off record,
+# which cannot be asked from here — the run layer's one containment test, handed to it through the
+# registry (jobs.md § 5.4); `demo`, it is a demo's place, `demos/<template>`. The first rule that
+# holds gives the state; past them, a demo is in its own state (`demo.toml`), with that table's
+# actions and refusals — a folder of yours in a demo's place renamed or moved to the trash as any
+# project of yours. What may be done to a project folder is read here alone: its row in `project
+# list`, its card on the page and every refusal of a move or an upload.
 past = "demo"
 
 [states]

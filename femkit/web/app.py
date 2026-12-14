@@ -3,7 +3,8 @@
 Nothing here knows an operation: each is served from its declaration, as the
 command line serves it (api.md § 4). Each route's path, and every sentence it
 answers a refusal with, is the page declaration's (`addresses`, `door`; web.md
-§ 8.1).
+§ 8.1). A read's answer carries the tag of what it rested on, and a read sent
+with a tag that still stands is answered `304`, no file opened (web.md § 1).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import secrets
 import threading
 import time
 import traceback
+from collections import OrderedDict
 from http import HTTPStatus
 from pathlib import Path
 from typing import Iterator
@@ -23,15 +25,16 @@ from pydantic import ValidationError
 
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
+from werkzeug.http import parse_etags, quote_etag
 
 from femkit import reference, registry
-from femkit.core import commandline, eventlog, view
+from femkit.core import commandline, eventlog, reading, view
 from femkit.core.schema import choices
 from femkit.core.markdown import headings
 from femkit.core.errors import Busy, PlanStale, Refusal
 from femkit.core.operations import (Applying, Context, FileOutcome, Operation, OperationAddress, Plan, PlanAnswer,
                                     SilentObserver, Started, operations_root, upload_field)
-from femkit.core.process import TAIL_LINES, tail
+from femkit.core.process import TAIL_LINES, reap, tail
 from femkit.core.sentence import parsed
 from femkit.definitions import catalogue, groups
 from femkit.server import health, protocol
@@ -45,6 +48,7 @@ KEEPALIVE = 5.0          # seconds of quiet after which a stream sends an empty 
 
 REFUSAL_STATUS = HTTPStatus.CONFLICT   # a refusal's answer (api.md § 4.3)
 DOWNLOAD_FOR = 300.0         # seconds a download's address is good for, once
+TAGS = 512                   # reads' tags whose times and sizes the server keeps, the oldest dropped first
 NONCE = (8, 128)             # the length of a health route's nonce, at least and at most
 
 
@@ -77,6 +81,52 @@ class _Downloads:
         if held is None or held[2] <= time.monotonic():
             return None
         return held[:2]
+
+
+class _Tags:
+    """What each tag a read's answer carried stands for (web.md § 1): what that read rested on, its
+    files and folders with their times and sizes and its moments, kept in memory and shared by the
+    server's threads — never an answer, nothing read, and never read in place of a file: it only says
+    whether to read again. At most `TAGS` are kept, the oldest dropped first; a tag no longer kept, or
+    one from before a restart, costs one full read."""
+
+    def __init__(self) -> None:
+        self.held: OrderedDict[str, reading.RestsOn] = OrderedDict()
+        self.lock = threading.Lock()
+
+    def keep(self, rests: reading.RestsOn, operation: str, request_: dict) -> str | None:
+        """The tag of the answer a read of ``operation`` for ``request_`` gave, kept with what it
+        rested on; none for a read no tag vouches for — one that started a process (api.md § 2.4)."""
+        tag = rests.tag(operation, request_)
+        if tag is not None:
+            with self.lock:
+                self.held[tag] = rests
+                self.held.move_to_end(tag)
+                while len(self.held) > TAGS:
+                    self.held.popitem(last=False)
+        return tag
+
+    def stands(self, tag: str, operation: str, request_: dict) -> bool:
+        """Whether ``tag`` is one kept for ``operation`` and ``request_``, and all its read rested on
+        still stands — by times and sizes and the clock, no file opened (api.md § 2.4)."""
+        with self.lock:
+            rests = self.held.get(tag)
+        return rests is not None and rests.tag(operation, request_) == tag and rests.still()
+
+
+def _sent_tags() -> set[str]:
+    """The tags a read was sent with to be checked, in the header the grammar names (web.md §§ 1, 8.1);
+    none for a read sent whole."""
+    sent = request.headers.get(protocol.CHECK)
+    return parse_etags(sent).as_set(include_weak=True) if sent else set()
+
+
+def _tagged(response: Response, tag: str | None) -> Response:
+    """A read's answer with its tag, weak, in the header the grammar names; none where it carries none
+    (web.md § 1)."""
+    if tag is not None:
+        response.headers[protocol.TAG] = quote_etag(tag, weak=True)
+    return response
 
 
 def _json(model) -> Response:
@@ -179,6 +229,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
                    uploads={addresses.served(name, op.changes)["apply"] for name, op in ops.items()
                             if op.changes and upload_field(op.request) is not None})
     downloads = _Downloads(addresses)
+    tags = _Tags()
     documents, document_limit = checkout, catalogue.units(begun).megabytes(docs.LIMIT_MB)
     # The digest of the declaration and the schemas this server serves, as its own code gives them: a page
     # built from others — femkit updated under a running server — says the server is older (web.md § 9.1).
@@ -240,7 +291,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     @app.get(_rule(addresses, "page"))
     def declaration_route():
         response = _json(declared)
-        response.set_etag(served)
+        response.headers[protocol.TAG] = quote_etag(served)
         response.headers[page_declaration.RESTART_HEADER] = restarting
         return response
 
@@ -327,10 +378,20 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
             served = addresses.served(op.name, op.changes)
             return access.refusal(HTTPStatus.METHOD_NOT_ALLOWED, "method", request.path, access.said_by(
                 door["changes"], operation=op.name, plan=served["plan"], apply=served["apply"]))
+        body = _body(door)
+        reap()                          # a process this server started and that ended: gone before a check
+        for sent in _sent_tags():       # a check: its tag still stands, so the answer held stands (web.md § 1)
+            if tags.stands(sent, op.name, body):
+                return _tagged(Response(status=protocol.UNCHANGED), sent)
         ctx = Context.from_process()
-        req = op.request_from(_body(door), ctx)
-        result = op.run(req, ctx)
-        return _json(view.RunAnswer(ok=result.ok(), result=result.model_dump(mode="json")))
+        try:
+            with reading.recorded() as rests:          # what the read rests on, as it reads (api.md § 2.4)
+                req = op.request_from(body, ctx)
+                result = op.run(req, ctx)
+                answer = _json(view.RunAnswer(ok=result.ok(), result=result.model_dump(mode="json")))
+        except Refusal as exc:                         # a refusal carries its tag too; a defect none
+            return _tagged(access.answer(exc, REFUSAL_STATUS), tags.keep(rests, op.name, body))
+        return _tagged(answer, tags.keep(rests, op.name, body))
 
     @app.get(_rule(addresses, "download"))
     def download_route(token: str):

@@ -980,26 +980,35 @@ def _unindented(item: Any) -> None:
         _unindented(child)
 
 
+#: What opening a path to read raises where no file is there: nothing, a folder, or a path through a file.
+_NO_FILE = (FileNotFoundError, IsADirectoryError, NotADirectoryError)
+
+
 def read_text(path: Path) -> str | None:
     """A file's text as its bytes hold it — line endings kept, UTF-8 — or None when no file is there."""
-    path = Path(path)
-    return path.read_bytes().decode("utf-8") if path.is_file() else None
+    held = read_bytes(path)
+    return held.decode("utf-8") if held is not None else None
 
 
 def read_bytes(path: Path) -> bytes | None:
-    """A file's bytes, or None when no file is there."""
-    path = Path(path)
-    return path.read_bytes() if path.is_file() else None
+    """A file's bytes, or None when no file is there: looked at by opening it, never by asking whether
+    it is there, so a read resting on its absence notes it (api.md § 2.4)."""
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except _NO_FILE:
+        return None
 
 
 def sha256(path: Path) -> str | None:
-    """A file's sha256 over its bytes, read a block at a time, or None when no file is there: the
-    one digest of a file (core.md § 4)."""
-    path = Path(path)
-    if not path.is_file():
+    """A file's sha256 over its bytes, read a block at a time, or None when no file is there — looked
+    at by opening it (`read_bytes`): the one digest of a file (core.md § 4)."""
+    try:
+        fh = open(path, "rb")
+    except _NO_FILE:
         return None
     digest = hashlib.sha256()
-    with open(path, "rb") as fh:
+    with fh:
         while block := fh.read(BLOCK):
             digest.update(block)
     return digest.hexdigest()

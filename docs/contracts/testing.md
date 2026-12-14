@@ -151,6 +151,9 @@ home folder of its own, `HOME`.
     test holds what one invocation reads: each file opened once
     ([`api.md`](api.md) § 2.4), and no folder femkit or a run writes listed
     but those the layout's forms name ([`projects.md`](projects.md) § 4).
+    A request's record of what its read rests on takes the same events, and
+    a check of it opens no file and lists no folder
+    ([`api.md`](api.md) § 2.4).
     It counts on a project shaped as the case the reads were measured on: a
     demo replaced three times, with three cases run. A time limit or a
     thread count of the server's, and the documents the viewer shows, are

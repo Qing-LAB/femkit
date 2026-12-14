@@ -24,7 +24,7 @@ export function bind(page: Page): void {
 export async function wear(page: Page, operations: Map<string, OperationInfo>): Promise<void> {
   const op = operations.get(page.theme.operation);
   if (!op) return;
-  const read = await server.run(op, {});
+  const { outcome: read } = await server.read(op, {});
   if (read.kind !== "ok") return;
   const css = (read.value.result as Record<string, unknown>)[page.theme.sheet];
   const text = typeof css === "string" ? css : "";

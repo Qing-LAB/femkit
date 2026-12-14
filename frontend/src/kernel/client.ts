@@ -1,13 +1,15 @@
 // The client (web.md § 9.1): the only code that talks to the server, and the one reader of its
 // answers. Every answer comes back as one outcome — ok, refused, defect, token, unreachable,
-// unreadable — and is never painted as data. The token is taken once from the address's
-// fragment and kept in this tab; it is sent in the header the server names, never a cookie. An
-// upload's apply streams the file as its body, its request and digest in the query; a file an
-// outcome names is taken through its one-time address, never the session's token, each read by the
-// field the declaration names (web.md §§ 1, 5, 8.1; api.md § 2.3). Every route, the token's key and
-// header, the apply's fields, a stream's media type and the keys of its lines are the server's, by
-// the grammar the bundle carries (`addresses`, `grammar`), and each operation's routes are those
-// `GET /api/operations` gives it: nothing of the server's grammar is written here.
+// unreadable, and, to a read sent with the tag of the answer held, unchanged — and is never painted
+// as data. The token is taken once from the address's fragment and kept in this tab; it is sent in
+// the header the server names, never a cookie. An upload's apply streams the file as its body, its
+// request and digest in the query; a file an outcome names is taken through its one-time address,
+// never the session's token, each read by the field the declaration names (web.md §§ 1, 5, 8.1;
+// api.md § 2.3). Every route, the token's key and
+// header, the apply's fields, a stream's media type and the keys of its lines, the headers a read's
+// tag travels in and the status that says it stands are the server's, by the grammar the bundle
+// carries (`addresses`, `grammar`), and each operation's routes are those `GET /api/operations` gives
+// it: nothing of the server's grammar is written here.
 
 import type {
   DefectAnswer, Document, Documents, Ended, Image, Lines, LogState, OperationInfo, Page, PlanAnswer, RefusalAnswer,
@@ -23,6 +25,13 @@ export type Outcome<T> =
   | { kind: "token" }
   | { kind: "unreachable" }
   | { kind: "unreadable"; status: number };
+
+/** A read's outcome: one of the server's answers or, to a read sent with the tag of the answer held,
+ *  unchanged — all that answer rested on still stands (web.md § 1). */
+export type Checked<T> = Outcome<T> | { kind: "unchanged" };
+
+/** A read's outcome and the tag its answer carries; none where it carries none. */
+export interface Answered<T> { outcome: Checked<T>; tag: string | null }
 
 /** One line of an apply's answer, as it streams. */
 export type ApplyLine =
@@ -96,14 +105,14 @@ export function viewerAddress(place: Place = {}): string {
   return viewer(token ?? "", place);
 }
 
-async function send(path: string, body?: unknown): Promise<Response | Outcome<never>> {
+async function send(path: string, body?: unknown, more: Record<string, string> = {}): Promise<Response | Outcome<never>> {
   // A file is sent as itself, streamed, under its own type (web.md § 5); any other body as JSON.
   const file = body instanceof Blob ? body : null;
   const type = file ? file.type || "application/octet-stream" : "application/json";
   try {
     const response = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
-      headers: { ...authorization(), ...(body === undefined ? {} : { "Content-Type": type }) },
+      headers: { ...authorization(), ...more, ...(body === undefined ? {} : { "Content-Type": type }) },
       body: body === undefined ? undefined : file ?? JSON.stringify(body),
       credentials: "omit",
     });
@@ -128,11 +137,13 @@ function read<T>(status: number, data: any): Outcome<T> {
   return { kind: "ok", value: data as T };
 }
 
-/** A route's JSON answer, read by the one rule, and the headers it came with — none where none came. */
-async function answer<T>(path: string, body?: unknown): Promise<{ outcome: Outcome<T>; headers?: Headers }> {
-  const response = await send(path, body);
+/** A route's JSON answer, read by the one rule, and the headers it came with — none where none came;
+ *  sent with ``tag``, in the header the server names, unchanged where it answers that the tag stands. */
+async function answer<T>(path: string, body?: unknown, tag?: string): Promise<{ outcome: Checked<T>; headers?: Headers }> {
+  const response = await send(path, body, tag ? { [said.tag.check]: tag } : {});
   if (!(response instanceof Response)) return { outcome: response };
   if (response.status === 401) return { outcome: { kind: "token" } };
+  if (tag && response.status === said.tag.unchanged) return { outcome: { kind: "unchanged" }, headers: response.headers };
   try {
     return { outcome: read<T>(response.status, await response.json()), headers: response.headers };
   } catch {
@@ -140,8 +151,9 @@ async function answer<T>(path: string, body?: unknown): Promise<{ outcome: Outco
   }
 }
 
+/** A route's answer to a request sent with no tag, which is never unchanged. */
 async function ask<T>(path: string, body?: unknown): Promise<Outcome<T>> {
-  return (await answer<T>(path, body)).outcome;
+  return (await answer<T>(path, body)).outcome as Outcome<T>;
 }
 
 /** Whether a response streams its answer, a JSON document a line, by the media type the server names. */
@@ -212,16 +224,26 @@ export function take(address: string, name: string): void {
 /** One line of an event stream: the log's fold as it changes, or the stream lost before the run ended. */
 export type EventLine = { kind: "state"; state: LogState } | { kind: "lost"; why: "unreachable" | "unreadable" };
 
+/** A read-only operation's answer and the tag it carries, none where it carries none (web.md §§ 1, 9.1).
+ *  Sent with ``tag``, the tag of the answer held, it is a check, answered unchanged while all that answer
+ *  rested on still stands; sent with none, a whole read, which is never unchanged. */
+function readOperation(op: OperationInfo, request: unknown): Promise<{ outcome: Outcome<RunAnswer>; tag: string | null }>;
+function readOperation(op: OperationInfo, request: unknown, tag: string | null): Promise<Answered<RunAnswer>>;
+async function readOperation(op: OperationInfo, request: unknown, tag: string | null = null): Promise<Answered<RunAnswer>> {
+  const { outcome, headers } = await answer<RunAnswer>(op.routes.run, request, tag ?? undefined);
+  return { outcome, tag: outcome.kind === "unchanged" ? tag : headers?.get(said.tag.answer) ?? null };
+}
+
 export const server = {
   async page(): Promise<Outcome<Served>> {
     const { outcome, headers } = await answer<Page>(route("page"));
-    if (outcome.kind !== "ok") return outcome;
-    const tag = (headers?.get("ETag") ?? "").replace(/^W\//, "").replace(/"/g, "");
+    if (outcome.kind !== "ok") return outcome as Outcome<never>;
+    const tag = (headers?.get(said.tag.answer) ?? "").replace(/^W\//, "").replace(/"/g, "");
     return { kind: "ok", value: { page: outcome.value, digest: tag || null,
                                   restart: headers?.get(bundle.older.header) || null } };
   },
   operations: () => ask<OperationInfo[]>(route("operations")),
-  run: (op: OperationInfo, request: unknown) => ask<RunAnswer>(op.routes.run, request),
+  read: readOperation,
   plan: (op: OperationInfo, request: unknown) => ask<PlanAnswer>(op.routes.plan, request),
 
   /** An apply's answer: each run as it starts, then how it ended — or, before any run, a refusal; a

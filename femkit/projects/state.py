@@ -139,12 +139,13 @@ class JobsAnswer:
     which binds the run layer's readers to it — this design-layer package imports nothing of the run
     layer (framework.md § 7.1): each job still going under a folder, the one containment test, by its
     start records, however it was started; the jobs launched from this machine whose addresses lie
-    under a folder, by their IDs; and those addresses moved with the folder to its new place, or
-    forgotten for a folder moved to the trash (jobs.md § 5.4)."""
+    under a folder, by their IDs; and those addresses moved with the folder to where it now lies —
+    relocated, or forgotten for a folder moved to the trash, where the last value says so — by the IDs
+    of those it relocated or forgot (jobs.md § 5.4)."""
 
     going: Callable[[Context, Path], list[JobIn]]
     under: Callable[[Path], list[str]]
-    moved: Callable[[Path, Path | None], list[str]]
+    moved: Callable[[Context, Path, Path, bool], list[str]]
 
 
 #: What the run layer answers, as femkit's start handed it.

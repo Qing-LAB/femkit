@@ -7,8 +7,9 @@
 # femkit/jobs/layout.py, the one reader; `femkit schema docs` renders it into docs/reference/jobs.md.
 # A name in angle brackets stands for files the request or the workflow names — a stage's record,
 # as the workflow declares it; a name with `NNN` stands for each one numbered, from 1: a run, a
-# job's start. `study prep` writes each folder whole, through `jobs.folders.write`, or its prepared
-# files into a folder there, through `jobs.prepare.commit` (jobs.md § 3).
+# job's start; a job's end bears the number of the start it ends. `study prep` writes each folder
+# whole, through `jobs.folders.write`, or its prepared files into a folder there, through
+# `jobs.prepare.commit` (jobs.md § 3).
 
 # ------------------------------------------------------------------ a stage folder
 
@@ -95,6 +96,20 @@ lies = ["job"]
 writer = "job.sh"
 readers = ["job.sh", "job status", "job list", "job cancel", "study prep", "the run door"]
 says = "one start of the job, its address: when, the host, its process, its start time and the boot; with a scheduler, the job ID and the cluster (jobs.md § 4.2)"
+
+[files.end]
+name = "end-NNN.json"
+lies = ["job"]
+writer = "job.sh, as it ends, by its exit trap"
+readers = ["job status", "job list", "job cancel", "study prep", "the run door", "a person"]
+says = "how one start of the job ended, named by that start's number: when, the status it exited with, and the stop signal that ended it, or none (jobs.md § 4.2)"
+
+[files.job_gone]
+name = "gone-NNN.json"
+lies = ["job"]
+writer = "the one reader, on the job's own host, finding a start's process gone with no end record"
+readers = ["job status", "job list", "job cancel", "study prep", "the run door", "a person"]
+says = "the cut-off record of one start, which ended with no end record, named by that start's number, written once: when and where it was found gone (jobs.md §§ 4.2, 5.1)"
 
 [files.job_log]
 name = "job.log"

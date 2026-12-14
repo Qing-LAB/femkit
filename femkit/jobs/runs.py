@@ -1,8 +1,10 @@
-"""The reader of one run (jobs.md §§ 5.1–5.3, 5.6): a run's records, each read once by its one model —
-its own copy of its request and of `prepared.json` among them; the facts gathered from them; its
-state by the rules `femkit/data/states/run.toml` declares; whether it finished, by the one reader of
-"finished" over those records; a set's state by `set.toml`'s; and the job's word, asked once and
-written once.
+"""femkit's one reader of a run's and a job's records (jobs.md §§ 5.1–5.3, 5.6): a run's records, each
+read once by its one model — its own copy of its request and of `prepared.json` among them; the
+facts gathered from them; its state by the rules `femkit/data/states/run.toml` declares; whether it
+finished, by the one reader of "finished" over those records; a set's state by `set.toml`'s; and
+the job's word, asked once and written once. Beside it, the one test of a job going (`job_going`):
+a job folder's newest start record, and that start's end record or cut-off record — and, before a
+launch's start record is written, the address the launch wrote.
 
 Every reader of a run's state reads it here, through the opened run folder (`jobs/folder.py`), which
 holds each run once observed — `job status`, `job list`, a launch, and every reader above. A run
@@ -12,18 +14,25 @@ found over is written into as `gone.json`, under its stage folder's lock taken f
 so the run reads `failed` from then on wherever the folder is copied. A lock held, or a disk that
 refuses the write, is said on the run's words, never a crash. A run started on another host is not
 asked, and reads as its files say.
+
+A job is read so too. Its newest start with its end record, which `job.sh` writes as it ends, or its
+cut-off record has ended, on every host, and no process is asked. A start with neither, made on this
+host, is asked by its process; found gone, it is cut off, and its cut-off record is written once,
+`gone-NNN.json`, under the job folder's lock taken for that write alone. One made on another host
+cannot be asked from here, and may go. A run's word and a start's cut-off record are written by one
+function (`_gone`).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import clock, dirs, persist, process, states, text
+from femkit.core import clock, dirs, persist, process, reading, states
 from femkit.core.errors import Busy
 from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
@@ -95,9 +104,23 @@ class RunStarted(Model):
         return RunJob(host=self.host, pid=self.pid, start=self.start, boot=self.boot)
 
 
+class JobEnded(Model):
+    """`end-NNN.json`, a job's end record, written once by `job.sh`'s exit trap as one start of the job
+    ends, named by that start's number (jobs.md §§ 4.2, 5.1): when, the status it exited with, and the
+    stop signal that ended it. It names no stage. Read or not, it says the job ended."""
+
+    time: str = Field(description="when the job ended")
+    status: int = Field(description="the status job.sh exited with, or that of a line of its own that failed under "
+                                    "strict mode")
+    signal: str | None = Field(default=None, description="the stop signal that ended it, by its name, such as `TERM`; "
+                                                         "null where none did")
+
+
 class Gone(Model):
-    """`gone.json`, the job's word, written once by the first reader that finds the job over
-    with no `ended.json` (jobs.md § 5.1)."""
+    """A start found over with no end of its own, written once by the first reader that finds it so
+    (jobs.md §§ 4.2, 5.1): a run's `gone.json`, the job's word, with no `ended.json`; a job's
+    `gone-NNN.json`, its cut-off record, for a start with no end record, written on the job's own
+    host."""
 
     time: str = Field(description="when it was asked")
     where: str = Field(description="the machine it was asked on")
@@ -136,7 +159,9 @@ def request_of(ctx: Context, folder: Path) -> JobRequest:
 # ------------------------------------------------------------------ a stage folder's runs
 
 def runs(ctx: Context, folder: Path) -> list[Path]:
-    """Every run of the folder, oldest first."""
+    """Every run of the folder, oldest first; the folder, looked at for whether it is there, added to
+    what the read rests on (api.md § 2.4)."""
+    reading.looked(folder)
     if not folder.is_dir():
         return []
     files = layout.read_once(ctx)
@@ -154,6 +179,138 @@ def subject(folder: Path) -> str:
     """The lock of a stage folder or a job folder, wherever it lies (jobs.md § 5; core.md § 5):
     `job-` and the first 16 hexadecimal digits of the SHA-256 of its resolved path."""
     return "job-" + persist.digest(str(Path(folder).resolve()))[:16]
+
+
+# ------------------------------------------------------------------ a job going (jobs.md §§ 4.2, 5.1)
+
+@dataclass(frozen=True)
+class Going:
+    """A job's start, as the one test of a job going read it: its folder; its newest start record's
+    file, and the record where it reads — neither for a launch whose start record is not written yet;
+    whether the job still goes — True, False, or None where it was started on another host and has
+    no end record or cut-off record, which cannot be asked from here (jobs.md § 5.4); whether that
+    start has ended by its own end record or its cut-off record; what writing its cut-off record met,
+    where it could not be written, to be said; and the process it was asked by: its start record's
+    address, or, before that is written, the launch's."""
+
+    folder: Path
+    file: Path | None
+    started: RunStarted | None
+    going: bool | None
+    ended: bool = False
+    asked: str | None = None
+    job: RunJob | None = None
+
+    @property
+    def holds(self) -> bool:
+        """Whether the job holds its stages: it goes, or was started on another host and may."""
+        return self.going is not False
+
+    @property
+    def cold(self) -> bool:
+        """Whether the start going was launched with `--cold`, which runs its finished stages again."""
+        return self.started is not None and self.started.cold
+
+
+def starts(ctx: Context, folder: Path) -> list[Path]:
+    """Every start record of the job folder ``folder``, by its number, oldest first; none where it has
+    none — the folder listed, and, looked at for whether it is there, added to what the read rests on
+    (api.md § 2.4)."""
+    files = layout.read_once(ctx)
+    reading.looked(folder)
+    found = [(n, p) for p in (folder.iterdir() if folder.is_dir() else ())
+             if (n := files.number("start", p.name)) is not None]
+    return [p for _, p in sorted(found)]
+
+
+def newest_start(ctx: Context, folder: Path) -> Path | None:
+    """The newest start record of the job folder ``folder``, by its number; none where it has none."""
+    found = starts(ctx, folder)
+    return found[-1] if found else None
+
+
+def _ends(ctx: Context, start: Path) -> tuple[Path, Path]:
+    """The two records that end the job's start ``start``, beside it, NNN its number: its end record,
+    `end-NNN.json`, and its cut-off record, `gone-NNN.json` (jobs.md §§ 4.2, 5.1)."""
+    files = layout.read_once(ctx)
+    number = files.number("start", start.name)
+    return start.parent / files.numbered("end", number), start.parent / files.numbered("job_gone", number)
+
+
+def ended(ctx: Context, start: Path) -> bool:
+    """Whether the job's start ``start`` has ended by its own records (jobs.md § 5.1, rule 1): its end
+    record or its cut-off record — each opened by its name, there or not, so a read rests on it (api.md
+    § 2.4); read or not, either says so."""
+    end, cut = _ends(ctx, start)
+    return persist.read_record(end, JobEnded).there or persist.read_record(cut, Gone).there
+
+
+def job_going(ctx: Context, folder: Path, launch: RunJob | None = None) -> Going:
+    """The one test of a job going (jobs.md § 5.1), wherever one is asked — a stage `in_job`, a job
+    `running`, prep, `job cancel`, `job list`, and the jobs going under a folder: the job folder
+    ``folder``'s newest start record, by its number, and that start's end record or cut-off record;
+    and ``launch``, the process the address a launch wrote names, where one names this folder (§ 5.4).
+    Until a start record names that process, the job goes by the address: its process asked on its
+    host — gone, the start records answer — and one launched on another host may go. Past that, the
+    first rule that holds answers: (1) the start has its end record or its cut-off record, read or not
+    — the job has ended, and no process is asked; (2) no start record, or one that does not read —
+    none goes; (3) started on this host — its process asked by its address, and, found gone with no
+    end record, its cut-off record written once (`_gone`); (4) started on another host — it cannot be
+    asked from here, and may go."""
+    found = starts(ctx, folder)
+    file = found[-1] if found else None
+    held = persist.read_record(file, RunStarted) if file is not None else persist.Read(False)
+    started = held.value if held.reads else None
+    if launch is not None and not _names(found, started, launch):     # its start record not written yet
+        if launch.host != dirs.host():
+            return Going(folder, None, None, None, job=launch)
+        if launch.identity().alive():
+            return Going(folder, None, None, True, job=launch)
+    if file is None:
+        return Going(folder, None, None, False)
+    address = started.address() if started is not None else None
+    if ended(ctx, file):
+        return Going(folder, file, started, False, ended=True, job=address)
+    if address is None:
+        return Going(folder, file, started, False)
+    if address.host != dirs.host():
+        return Going(folder, file, started, None, job=address)
+    if address.identity().alive():
+        return Going(folder, file, started, True, job=address)
+    end, cut = _ends(ctx, file)
+    _, _, asked = _gone(folder, cut, (end,), address, ctx.now())
+    return Going(folder, file, started, False, ended=True, asked=asked, job=address)
+
+
+def _names(found: list[Path], newest: RunStarted | None, job: RunJob) -> bool:
+    """Whether a start record of ``found``, oldest first, names the process ``job``, as a launch's
+    address names it (jobs.md § 5.4): the newest, ``newest`` as read already, first."""
+    if newest is not None and newest.address() == job:
+        return True
+    return any((held := persist.read_record(s, RunStarted)).reads and held.value.address() == job
+               for s in reversed(found[:-1]))
+
+
+def _gone(lock: Path, file: Path, ends: tuple[Path, ...], job: RunJob, now: datetime) -> tuple[Gone, bool, str | None]:
+    """A start found over — its process ``job`` found gone on its own host, with no end of its own —
+    written once as ``file``: a run's `gone.json`, the job's word, or a job's start's `gone-NNN.json`,
+    its cut-off record (jobs.md §§ 4.2, 5.1). It is written under the lock of the folder ``lock``,
+    taken for that write alone, unless ``file`` or one of ``ends`` — the run's `ended.json`, the
+    start's end record — was written since, looked at again under the lock. The record; whether this
+    look wrote it; and what the write could not do, in the message renderer's words (core.md § 12), to
+    be said: the start has ended all the same."""
+    gone = Gone(time=clock.stamp(now), where=dirs.host(), found=f"its process {job.pid} on {job.host} has ended")
+    try:
+        with subject_lock(subject(lock)):
+            if any(p.exists() for p in (*ends, file)):
+                return gone, False, None
+            write(file, gone)
+            return gone, True, None
+    except Busy as exc:
+        why = exc.sentence
+    except OSError as exc:
+        why = Sentence.plain(exc.strerror or str(exc))
+    return gone, False, str(say("{file} is not written: {why}", file=file, why=why))
 
 
 # ------------------------------------------------------------------ facts and the state machine
@@ -216,14 +373,21 @@ class RunFacts:
         return self["started"].there and not self["ended"].there and not self["gone"].there and not self.wall_passed
 
     @property
-    def wall_passed(self) -> bool:
-        """Started with a wall, and its newest own write older than that wall (jobs.md § 5.2, rule
-        5): a job cannot run past it, so a run silent that long is over."""
+    def wall_at(self) -> datetime | None:
+        """The moment its wall passes: its newest own write, and the wall it was told after it (jobs.md
+        § 5.2, rule 5); none where it was told none, or wrote nothing of its own."""
         held = self.started
         seconds = int(held.wall) if held is not None and held.wall and held.wall.isdigit() else None
         if seconds is None or self.newest_write is None:
-            return False
-        return self.now.timestamp() - self.newest_write > seconds
+            return None
+        return datetime.fromtimestamp(self.newest_write + seconds, timezone.utc)
+
+    @property
+    def wall_passed(self) -> bool:
+        """Started with a wall, and its newest own write older than that wall (jobs.md § 5.2, rule
+        5): a job cannot run past it, so a run silent that long is over."""
+        at = self.wall_at
+        return at is not None and self.now > at
 
     @property
     def job(self) -> str | None:
@@ -275,8 +439,13 @@ def _closed(files: layout.RunCatalogue, run: Path) -> bool:
 
 def _newest_write(files: layout.RunCatalogue, run: Path) -> float | None:
     """The newest of the run's own writes, each by its name in the catalogue (jobs.md § 5.2, rule 5):
-    each file looked at where it lies, the run's folder never listed."""
-    times = [(run / name).stat().st_mtime for name in files.own() if (run / name).is_file()]
+    each file looked at where it lies, the run's folder never listed — and, looked at without being
+    opened, added to what the read rests on (api.md § 2.4)."""
+    times = []
+    for name in files.own():
+        reading.looked(run / name)
+        if (run / name).is_file():
+            times.append((run / name).stat().st_mtime)
     return max(times) if times else None
 
 
@@ -292,25 +461,16 @@ def ask(ctx: Context, f: RunFacts) -> RunFacts:
     """The job's word, asked once and written once (jobs.md § 5.1): for a run with no `ended.json`
     and no word yet, started on this host, whether it still goes, by its start record's address; a
     run found over is written into as `gone.json`, under its stage folder's lock taken for that
-    write alone. What the write could not do is kept, to be said; the word holds all the same."""
+    write alone (`_gone`). What the write could not do is kept, to be said; the word holds all the
+    same."""
     started_ = f.started
     job = started_.address() if started_ is not None else None
     if f["ended"].there or f["gone"].there or job is None or job.host != f.here:
         return f
     if job.identity().alive():
         return f
-    found = f"its process {job.pid} on {job.host} has ended"
-    gone = Gone(time=clock.stamp(f.now), where=f.here, found=found)
-    written = False
-    try:
-        with subject_lock(subject(f.run.parent)):
-            if not (f.run / f.files.name("ended")).exists():   # looked at again under the lock: written since?
-                write(f.run / f.files.name("gone"), gone)
-                written = True
-    except Busy as exc:
-        f.asked = f"the job's word is not written: {exc}"
-    except OSError as exc:
-        f.asked = f"the job's word is not written: {exc.strerror or exc}"
+    gone, written, f.asked = _gone(f.run.parent, f.run / f.files.name("gone"), (f.run / f.files.name("ended"),),
+                                   job, f.now)
     if f.asked is None and not written:
         return facts(ctx, f.run, f.here, f.now)                # it ended meanwhile: its records as they are now
     return _with_word(f, gone)
@@ -343,6 +503,8 @@ def observe(ctx: Context, run: Path) -> RunSeen:
     (jobs.md §§ 5.1, 5.2) — for a run of sets, its count among them (`count`, § 5.6). The opened run
     folder asks it once for each run, and holds what it saw."""
     f = ask(ctx, facts(ctx, run, dirs.host(), ctx.now()))
+    if f.going and f.wall_at is not None:
+        reading.until(f.wall_at)              # past it, rule 5 holds by the clock alone (api.md § 2.4)
     m = machine(ctx)
     state = m.observe(f)
     counted = count(ctx, f)
@@ -413,10 +575,11 @@ def counted_words(counted: dict[str, int]) -> str:
 
 
 def words(f: RunFacts, state: Enum, m: states.Machine) -> str:
-    """What a person reads beside a run's state (jobs.md § 5.2): for `running`, how long since it last
-    wrote; for `finished`, each warning its check recorded beside it — a solve that did not converge,
-    `not-converged` (§ 2); for `failed`, the evidence that says so — how it ended, its verdict, the
-    job's word, the monitor's closing record — with *cancelled* where its records say so."""
+    """What a person reads beside a run's state (jobs.md § 5.2): for `running`, the moment it last
+    wrote, never how long ago, so an answer held stays true until it writes again; for `finished`,
+    each warning its check recorded beside it — a solve that did not converge, `not-converged` (§ 2);
+    for `failed`, the evidence that says so — how it ended, its verdict, the job's word, the monitor's
+    closing record — with *cancelled* where its records say so."""
     out: list[str] = []
     if state is m.states.running:
         out.append(_running(f))
@@ -438,9 +601,12 @@ def held_sentence(held: Model) -> Sentence:
 
 
 def _running(f: RunFacts) -> str:
+    """A running run's words: the moment it last wrote, a moment to the second, as femkit writes one,
+    formed by the message renderer by its type (core.md §§ 1, 12)."""
     said = "running"
     if f.newest_write is not None:
-        said += f", last wrote {text.duration(max(0.0, f.now.timestamp() - f.newest_write))} ago"
+        wrote = datetime.fromtimestamp(f.newest_write, timezone.utc).replace(microsecond=0)
+        said = str(say("running, last wrote at {moment}", moment=wrote))
     started_ = f.started
     if started_ is not None and started_.host != f.here:
         said += f"; started on {started_.host}: ask on that machine"

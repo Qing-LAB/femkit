@@ -1,20 +1,21 @@
 """What tests share, written once (testing.md § 3): a context for one command — the test's own definitions
 in it, while it holds a copy — and the shipped definitions read where no test runs yet, an operation
-called through the registry as a surface calls it, a changing one planned again later, a refusal told
-apart by its code, a sentence read by its values, the files this process opens and the folders it lists
-counted, a lock held by another process, a process of the test's own that sleeps until it is ended, an
-environment left as an install leaves it, a machine record, part schemas and checks of a test's own
-registered as a package's are, a project opened as femkit's start leaves the door, a projects root
-stated, a copy of a project template — the Laplace square and the layered capacitor as fixtures — every
-command of the command line with its options, a contract or the plan cited as a text would cite it, a
-folder's files, a file of a test's own changed, what a writer is handed as an engine's parser's fixture
-states it, a condition waited for, the tripwires the basic and web tiers stand behind, a web server
-started on a free port and a headless browser's page, a web server a test started found by its own
-process and stopped, and for the engine tier a program run inside an environment as a check runs there,
-copied in as a run holds it, its reason read, a template's geometry built by its own script, a unit disk
-built by a script of the test's own, and Gmsh's meshing and the mesh's check run on them. Each test file
-takes these from here, never from another test file; a tier's conftest.py takes the tripwire fixtures it
-applies."""
+called through the registry as a surface calls it, a changing one planned again later and a read one run
+again later, a refusal told apart by its code, a sentence read by its values, the files this process
+opens and the folders it lists counted, a lock held by another process, a process of the test's own that
+sleeps until it is ended, an environment left as an install leaves it, a machine record, part schemas and
+checks of a test's own registered as a package's are, a project opened as femkit's start leaves the door,
+a projects root stated, a copy of a project template — the Laplace square and the layered capacitor as
+fixtures — every command of the command line with its options, a contract or the plan cited as a text
+would cite it, a folder's files, a file of a test's own changed, what a writer is handed as an engine's
+parser's fixture states it, a condition waited for, a tick of the clock files are stamped by waited past,
+the tripwires the basic and web tiers stand behind, a
+web server started on a free port and a headless browser's page, a web server a test started found by its
+own process and stopped, and for the engine tier a program run inside an environment as a check runs
+there, copied in as a run holds it, its reason read, a template's geometry built by its own script, a
+unit disk built by a script of the test's own, and Gmsh's meshing and the mesh's check run on them. Each
+test file takes these from here, never from another test file; a tier's conftest.py takes the tripwire
+fixtures it applies."""
 
 from __future__ import annotations
 
@@ -40,7 +41,7 @@ from pydantic import ConfigDict
 
 from femkit import registry
 from femkit.config.probe import GPU_QUERY, place
-from femkit.core import clock, dirs
+from femkit.core import clock, dirs, reading
 from femkit.core.errors import Refusal
 from femkit.core.operations import Context
 from femkit.core.persist import write_json, write_toml
@@ -144,22 +145,31 @@ def planned_later(name: str, /, **request):
     return op.plan(op.request_from(request, c), c)
 
 
+def run_later(name: str, /, **request):
+    """A read-only operation run again later, nothing written meanwhile: in a context made as `ctx`
+    makes one, whose clock reads `LATER` on — what a full read answers while the page holds an answer
+    an hour old, which must be the answer read now (api.md § 2.4: "an answer the page holds stays true
+    until the run writes again"; jobs.md § 5.2, rule 6)."""
+    op = registry.operations()[name]
+    c = dataclasses.replace(ctx(), now=lambda: clock.now() + LATER)
+    return op.run(op.request_from(request, c), c)
+
+
 #: What this process reads while a test counts it (`reads`): Python's own audit events — `open`, each
-#: file opened to read, and `os.scandir` and `os.listdir`, each folder listed — what the interpreter
-#: observes of each read, never a name of femkit's replaced (testing.md § 2.1).
+#: file opened to read, and `os.scandir` and `os.listdir`, each folder listed, and the flags of an
+#: `open` that writes, each named once, where femkit records what a read rests on by the same events
+#: (`reading`; api.md § 2.4) — what the interpreter observes of each read, never a name of femkit's
+#: replaced (testing.md § 2.1).
 _COUNTING: list["Reads"] = []
-#: The audit events by which a process lists a folder.
-FOLDER_LISTINGS = frozenset({"os.scandir", "os.listdir"})
 _HOOKED: list[bool] = []
 #: Each home this process watches (`writes_into`), with what it found this process doing there.
 _WATCHING: list[tuple[tuple[str, ...], list[str]]] = []
 
 #: The audit events by which a process changes a path, each with the positions of the paths it
 #: changes among its arguments: `open` only where its flags write; a rename and a link at both ends.
-CHANGES = {"open": (0,), "os.mkdir": (0,), "os.rename": (0, 1), "os.remove": (0,), "os.rmdir": (0,),
+CHANGES = {reading.OPENS: (0,), "os.mkdir": (0,), "os.rename": (0, 1), "os.remove": (0,), "os.rmdir": (0,),
            "os.symlink": (1,), "os.link": (1,), "os.truncate": (0,), "os.utime": (0,), "os.chmod": (0,),
            "os.chown": (0,), "os.mkfifo": (0,), "os.mknod": (0,)}
-WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 #: The audit events by which a process starts another, each with the position of the environment it
 #: gives it among its arguments; none: this process's own.
 STARTS = {"subprocess.Popen": 3, "os.posix_spawn": 2, "os.exec": 2, "os.spawn": 3, "os.system": None}
@@ -185,9 +195,9 @@ def home_of(env) -> Path | None:
 
 def _audited(event: str, args: tuple) -> None:
     if _COUNTING and args and isinstance(args[0], (str, bytes, os.PathLike)):
-        if event == "open" and not (isinstance(args[2], int) and args[2] & WRITES):
+        if event == reading.OPENS and not (isinstance(args[2], int) and args[2] & reading.WRITES):
             _COUNTING[-1].opened.append(Path(os.path.abspath(os.fsdecode(args[0]))))
-        elif event in FOLDER_LISTINGS:
+        elif event in reading.LISTINGS:
             _COUNTING[-1].listed.append(Path(os.path.abspath(os.fsdecode(args[0]))))
     if _WATCHING and (event in CHANGES or event in STARTS):
         try:
@@ -200,7 +210,7 @@ def _audited(event: str, args: tuple) -> None:
 def _watched(event: str, args: tuple) -> None:
     """What ``event`` does inside each home watched (`writes_into`), added to what that watch found."""
     if event in CHANGES:
-        if event == "open" and not (isinstance(args[2], int) and args[2] & WRITES):
+        if event == reading.OPENS and not (isinstance(args[2], int) and args[2] & reading.WRITES):
             return                         # a reading
         for homes, found in _WATCHING:
             found += [f"{event} {os.fsdecode(args[i])}" for i in CHANGES[event]
@@ -326,6 +336,19 @@ def wait_until(check, timeout: float = 15.0) -> bool:
             return True
         time.sleep(0.1)
     return False
+
+
+def a_tick() -> float:
+    """One tick of the kernel's coarse clock, in seconds: the tick a file system stamps a write by,
+    asked of the kernel as femkit asks it (api.md § 2.4)."""
+    return time.clock_getres(reading.COARSE)
+
+
+def past_a_tick() -> None:
+    """Until one tick of the kernel's coarse clock (`a_tick`) has passed since now, with room: a file
+    written before is then no longer within its tick when a read notes it, so a check of that read may
+    stand (api.md § 2.4)."""
+    time.sleep(2 * a_tick())
 
 
 def manager_root() -> Path:

@@ -10,14 +10,15 @@ import os
 import signal
 import socket
 import stat
+import sys
 import time
 from pathlib import Path
 
 import pytest
 
 from tests import kit
-from tests.kit import (activation_stated, apply, ctx, free_port, hold, planned, refused, run, server_started,
-                       wait_until)
+from tests.kit import (activation_stated, apply, ctx, free_port, hold, laplace, planned, refused, run,  # noqa: F401
+                       server_started, this_machine, wait_until)
 from femkit import registry
 from femkit.core import clock, dirs, locks
 from femkit.core.eventlog import EventLog
@@ -26,7 +27,7 @@ from femkit.core.operations import Context, OperationAddress, operations_root
 from femkit.core import view
 from femkit.core.operations import Outcome
 from femkit.core.view import Verb
-from femkit.core.process import GRACE, Identity, end, identify
+from femkit.core.process import GRACE, Identity, end, identify, start_detached
 from femkit.server import health, protocol
 from femkit.server.protocol import Listen, LogRoll, Pidfile
 from femkit.core.schema import Model
@@ -632,6 +633,61 @@ def test_a_reads_answer_carries_its_result_whole_its_report_and_findings_typed(c
     answer = client.post("/api/config/path", headers=headers, data="{}").get_json()
     result = registry.operations()["config.path"].result
     assert {"report", "issues"} <= set(answer["result"]) and set(result.model_fields) <= set(answer["result"])
+
+
+def test_a_reads_answer_carries_a_tag_and_that_tag_sent_back_is_answered_unchanged_while_nothing_changed(client,
+                                                                                                        laplace):
+    """Fails if a read's answer carries no tag, or the server, sent the tag back with nothing changed,
+    answers other than 304 with no body or opens a file to say so, or answers 304 after an edit or to a
+    tag it does not hold (web.md § 1)."""
+    tag = _grammar()["tag"]           # its headers, and the status that says it stands, as the page reads them
+    listed = {o["name"]: o for o in client.get("/api/operations", headers=AUTH).get_json()}
+    route, body = listed["project.graph"]["routes"]["run"], json.dumps({"project": "laplace_square"})
+
+    def read(sent: str | None = None):
+        return client.post(route, headers={**JSON, **({tag["check"]: sent} if sent else {})}, data=body)
+
+    kit.past_a_tick()                 # the project, written past its tick: the check may stand
+    first = read()
+    held = first.headers.get(tag["answer"])
+    with kit.reads() as seen:
+        again = read(held)
+    kit.rewrite(laplace / "mesh" / "uniform.toml", "# growth = 0.5", "growth = 0.5")
+    edited = read(held)
+    unknown = read('W/"' + "0" * 64 + '"')
+    assert (first.status_code, again.status_code, again.get_data(), seen.opened, seen.listed, edited.status_code,
+            edited.headers.get(tag["answer"]) not in (None, held), unknown.status_code) == \
+        (200, tag["unchanged"], b"", [], [], 200, True, 200)
+
+
+def test_a_check_of_a_read_resting_on_a_process_the_server_started_does_not_stand_once_it_ended(client, laplace,
+                                                                                                this_machine):
+    """Fails if, a job going by a process the server started, the tag of a read resting on that process,
+    sent back once the process was killed outright, is answered unchanged — ended and not yet reaped, its
+    file under `/proc` keeps its time and size — or, sent back while it runs, is not (api.md § 2.4: "the
+    server reaps each process it started once it ends, before every check")."""
+    tag = _grammar()["tag"]
+    outcome = apply("study.prep", project="laplace_square", study="potential_distribution", engine="elmer")
+    job = next(Path(j.job) for j in outcome.jobs if Path(j.job).name == "geometry")
+    child = start_detached([sys.executable, "-c", "import time; time.sleep(600)"])
+    try:
+        kit.job_going(job, process=child.pid)
+        listed = {o["name"]: o for o in client.get("/api/operations", headers=AUTH).get_json()}
+        route, body = listed["job.status"]["routes"]["run"], json.dumps({"dir": str(job)})
+
+        def read(sent: str | None = None):
+            return client.post(route, headers={**JSON, **({tag["check"]: sent} if sent else {})}, data=body)
+
+        kit.past_a_tick()             # what prep and the start record wrote, past its tick
+        held = read().headers.get(tag["answer"])
+        running = read(held).status_code
+        os.kill(child.pid, signal.SIGKILL)
+        assert wait_until(lambda: identify(child.pid) is None)    # ended, and not reaped: a zombie
+        ended = read(held).status_code
+    finally:
+        if identify(child.pid) is not None:
+            os.kill(child.pid, signal.SIGKILL)
+    assert (running, ended) == (tag["unchanged"], 200)
 
 
 # ------------------------------------------------------------------ stopping and streams

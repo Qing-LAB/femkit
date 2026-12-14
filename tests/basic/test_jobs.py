@@ -824,6 +824,102 @@ def test_a_killed_run_reads_failed_its_word_written_once_and_read_the_same_from_
     assert (copy / made.name / files().name("gone")).read_bytes() == gone.read_bytes()
 
 
+def elsewhere(start: Path) -> None:
+    """A job's start record as one written on another host that shares this home, `node-a`, would
+    be: its host that one."""
+    kit.rewrite(start, f'"host": "{dirs.host()}"', '"host": "node-a"')
+
+
+@pytest.mark.parametrize("ended", ["on its own", "by a signal", "killed outright", "started again after it ended"])
+def test_a_job_whose_newest_start_ended_reads_so_from_another_host_and_holds_nothing(laplace, here, ended):
+    """Fails if a job whose newest start has its end record (written by `job.sh` on its own end or a
+    stop signal), or its word (written by a read on its own host for a start killed outright), reads
+    `running` or holds its project read from another host; or a later start, with no end of its own,
+    reads ended by an earlier start's (jobs.md § 5.1, rule 1; § 4.2)."""
+    geometry = jobs_of(prepped())["geometry"]
+    start = geometry / files().numbered("start", 1)
+    if ended in ("on its own", "started again after it ended"):
+        assert bash_job(geometry).returncode == 1                  # the stand-in gmsh fails it
+    else:
+        stage = stage_folders(geometry)[0]
+        (stage / "hold").touch()
+        job = subprocess.Popen(["bash", files().name("job_script")], cwd=geometry, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            assert wait_until(lambda: (stage / "held.pid").exists(), 60)
+            if ended == "by a signal":                             # `job cancel` on its host, or a scheduler at its wall
+                os.killpg(job.pid, signal.SIGTERM)
+                assert job.wait(timeout=60) == 143
+            else:
+                started = persist.read_record(start, runs.RunStarted).value
+                os.killpg(job.pid, signal.SIGKILL)
+                job.wait()
+                assert wait_until(lambda: not started.address().identity().alive())
+                run("job.status", dir=str(geometry))               # read on its own host: its word written
+        finally:
+            if job.poll() is None:
+                job.kill()
+    if ended == "started again after it ended":
+        kit.job_going(geometry, host="node-a")
+    else:
+        elsewhere(start)
+    assert (run("job.status", dir=str(geometry)).state,
+            next(p.state for p in run("project.list").projects if p.name == "laplace_square")) == \
+        (("running", "in_job") if ended == "started again after it ended" else ("failed", "free"))
+
+
+def test_job_list_shows_a_job_launched_on_another_host_once_its_start_has_its_end_and_removes_its_address(
+        laplace, here):
+    """Fails if `job list` keeps, as one to ask on its host, the address of a job launched on another
+    host whose start has its end record, rather than showing it once and removing it (jobs.md
+    § 5.4)."""
+    geometry = jobs_of(prepped())["geometry"]
+    bash_job(geometry)
+    start = geometry / files().numbered("start", 1)
+    elsewhere(start)
+    named = persist.read_record(start, runs.RunStarted).value.address()
+    addresses.write(addresses.JobAddress(id=named.id, how="background", host=named.host, job=named,
+                                         folder=str(geometry), time="2026-01-01T00:00:00+00:00"))
+    assert ([j.folder for j in run("job.list").jobs], run("job.list").jobs) == ([str(geometry)], [])
+
+
+def test_job_status_of_a_job_started_on_another_host_names_that_host(laplace, here):
+    """Fails if `job status` of a job started on another host that shares this home, its start with no
+    end record, says the job may run there without naming that host, as the manual words it, *on
+    HOST: ask there* (jobs.md § 5.1, rule 4: "said *on HOST: ask there*"; manual chapter 7)."""
+    geometry = jobs_of(prepped())["geometry"]
+    kit.job_going(geometry, host="node-a")
+    status = run("job.status", dir=str(geometry))
+    assert status.state == "running" and "node-a" in status.describe
+
+
+def test_job_cancel_of_a_job_ended_with_its_stage_left_out_waiting_is_refused_not_allowed(laplace, here):
+    """Fails if `job cancel` of a job that has ended, its first stage left out waiting on the geometry
+    job's, is refused in the words and the code a launch of it is refused by, `waiting`, rather than
+    `not-allowed` in its state's words (jobs.md § 5.4: "a job whose state does not offer `job cancel`
+    … `Refused` · `not-allowed`, in its state's words"; core.md § 7)."""
+    case = jobs_of(prepped())["size-0.1m-elmer"]
+    assert bash_job(case).returncode == 1                       # each stage left out: the geometry has not run
+    assert (case / files().numbered("end", 1)).is_file() and run("job.status", dir=str(case)).state == "waiting"
+    with refused(Refused, "not-allowed"):
+        apply("job.cancel", job=str(case))
+
+
+def test_a_job_launched_whose_start_record_is_not_written_yet_goes_by_its_address(laplace, here, sleeper):
+    """Fails if a job `job launch` started, its address written and its start record not yet — the
+    moment after its launch — reads as no job going: `job status` other than `running`, its stage other
+    than `in_job`, or prep writing it again rather than leaving it (jobs.md § 5.1, rule 2: "A job `job
+    launch` started, before its start record is written, is going by the address the launch wrote";
+    §§ 1.2, 5.5)."""
+    geometry = jobs_of(prepped())["geometry"]
+    named = runs.RunJob.of(dirs.host(), sleeper.identity)
+    addresses.write(addresses.JobAddress(id=named.id, how="background", host=named.host, job=named,
+                                         folder=str(geometry), time="2026-01-01T00:00:00+00:00"))
+    status = run("job.status", dir=str(geometry))
+    assert (status.state, [s.state for s in status.stages]) == ("running", ["in_job"])
+    assert [j.written for j in prepped().jobs if Path(j.job) == geometry] == ["a job going: left as it is"]
+
+
 def test_an_outcomes_next_steps_are_what_its_operation_filled_from_its_subject(laplace, here):
     """Fails if a launch's or a cancel's next steps are not those `job status` of the job gives — its
     state table's — besides the launch's own following steps (api.md § 2.3: "Next steps come from the

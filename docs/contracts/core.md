@@ -4,7 +4,8 @@
 **Status:** current; what is not built yet is marked so
 **Authority:** the public API of `femkit/core/`: what each module
 offers, its exact signature, and the rules a caller follows. The operation
-types in `core/operations.py` are governed by [`api.md`](api.md).
+types in `core/operations.py`, and what a read rests on in
+`core/reading.py`, are governed by [`api.md`](api.md).
 
 ## The short version
 
@@ -39,7 +40,7 @@ Importing any core module reads no file, probes nothing and starts nothing.
 | `locks` | `subject_lock`, the grammar of a subject's name, and a lock file's name and place | 5 |
 | `eventlog` | `EventLog`, its file's name, the record kinds, the step outcomes, and its fold | 6 |
 | `states` | `StateTable`, a machine's table as data, with the model of each of its rows. `Binding`, what code gives the table. `load`. `Machine`, `Rule`, `Allowed` and `Refusing`. The grammar of a condition. The bindings femkit's start hands down, through `provide` and `bindings` | 7 |
-| `process` | `run`, `ProcessResult`, `tail` (a log's last lines), the `Child` block, `start_detached`, `end`, `signal`, a process's `Identity`, `identify` and the boot it runs in, `boot_id`, and the one grace a stop waits | 8 |
+| `process` | `run`, `ProcessResult`, `tail` (a log's last lines), the `Child` block, `start_detached`, `reap`, `end`, `signal`, a process's `Identity`, `identify` and the boot it runs in, `boot_id`, and the one grace a stop waits | 8 |
 | `errors` | `Refusal` and its seven kinds | 9 |
 | `issues` | `Issue` | 10 |
 | `units` | the unit table's schema, `Quantity` and `Units`. One grammar reads a quantity, a unit and an expression of named quantities, and converts between units. Beside it lies the grammar of a formula of a value varying in space, `Units.formula`, not built yet (§ 11.1) | 11, 11.1 |
@@ -49,6 +50,7 @@ Importing any core module reads no file, probes nothing and starts nothing.
 | `commandline` | the one mapping between a request's fields and a command's arguments, both ways. The command line parses by it, and an `Action` is written as a command by it. `contradicting` is the one sentence for two options that clash, each named as the person gave it, and `neither` the one for none given of two a request takes one of, each named as the person types it, with its value (§ 9). The module also reads the command line's own declaration, `commandline.toml`, which holds its own options and words, by its model, `CommandLine`, once (`declared()`) | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
 | `reports` | each result's own report lines and the headings its next steps stand under, `femkit/data/reports.toml`, keyed by operation, by its model, `Reports`, read once (`declared()`): a report is built from its fields alone, with no context ([`api.md`](api.md) § 2.4). `said` and `line` fill a line's values by the message renderer (§ 12) | [`web.md`](web.md) § 7.7 |
 | `operations` | `Context`, `Plan`, `Step`, `Result`, `Outcome`, `Observer`, `operation` and `run_steps`. The one refusal of a bad request, at its one door, `Operation.request_from`: `refused`, and `paired` for what its fields declare of each other (§ 2). Also an operation's address and its folder | [`api.md`](api.md), § 6 |
+| `reading` | what a read rests on, observed as it runs: `recorded()`, each file one request opens and each folder it lists, by the interpreter's audit events, with their times and sizes; `looked` and `until`, what no event shows, each added by the one place that does it; and `RestsOn.still()`, whether all of it still stands, by times and sizes alone, opening no file | [`api.md`](api.md) § 2.4 |
 
 ## 2. Schema — `core/schema.py`
 
@@ -460,7 +462,8 @@ read, is there and does not read. The reader then says the shape it reads
 (§ 2). It never converts the file into that shape. Not built yet
 (plan § 4, J): the environments' records (`manifest.json`, `checks.json`,
 `summary.json`, `spec.json`) and the jobs domain's records other than the
-machine record and the stage programs' documents state no shape.
+machine record and the stage programs' documents, a job's `end-NNN.json`
+and `gone-NNN.json` among them, state no shape.
 
 **A netCDF file of the one store** is read back by the same `read_record`.
 Such a file is a study's kept definitions, a case's observables, or what an
@@ -841,8 +844,9 @@ it: its states with the rules that give them, what each allows and does,
 its tasks and its refusals. Each table's contract names it where it states
 its subject's rules; no document lists them again.
 
-A stage is past its newest run. A job is past nothing: its facts are its
-stages' states and its own newest start record. Only `study prep` acts on a
+A stage is past its newest run. A job is past its first stage that has not
+finished: its facts are its stages' states, and its own newest start and
+that start's end record. Only `study prep` acts on a
 stage, so a stage's `[does]` names the states of both tables.
 
 Three machines lie outside this folder, each for its reason:
@@ -906,13 +910,19 @@ What code does in a state is never an action: it is a task.
   subject's lock (§ 9), else `refused`;
 - optionally `subject`: what the refusal is about, where it is not the
   subject's own name. It is one placeholder alone, a value the subject
-  gives, such as a changed file or a run.
+  gives, such as a changed file or a run;
+- optionally `answers`: the actions it answers, by their names in a state's
+  actions, of its table or of one down its `past` chain, such as a job's
+  `launch`. A row without it answers every action, and what its code does
+  not do in the state (`Machine.idle`).
 
 Every action the state does not allow is refused with these words
-(`Machine.require`), and the refusal's next steps are the state's. A state
-with no `[refuses]` row refuses with `not-allowed`, naming the state. No
-code writes a state's refusal by hand. A state down the `past` chain is
-refused in the words of the table it belongs to.
+(`Machine.require`), where the row answers it, and the refusal's next steps
+are the state's. A state with no `[refuses]` row, or whose row does not
+answer the action, refuses with `not-allowed`, naming the state: a job's
+cancel, where its state's row answers its launch alone. No code writes a
+state's refusal by hand. A state down the `past` chain is refused in the
+words of the table it belongs to.
 
 One kind of refusal is the check's, not the table's: a state that stands
 on findings, such as a part's `errors` and `uses_errors`
@@ -1003,7 +1013,9 @@ class Seen(Generic[F]):                    # one subject as a view shows it, by 
     other's binding, so no machine is found by its name in whatever happens
     to be imported;
   - a refusal is a state's. Its code is kebab-case, its sentence names only
-    values the subject gives, and its `subject` is one of them alone;
+    values the subject gives, its `subject` is one of them alone, and each
+    action it `answers` is one its table or a table down its `past` chain
+    declares;
   - a task's sentence names only values the subject gives;
   - a binding whose subject is drawn as a block says so (`Binding.drawn`),
     and its table's `[shows]` gives every state one word of the
@@ -1152,6 +1164,8 @@ STATE, GROUP, START, ENDED                       # the fields of /proc/<pid>/sta
   def boot_id() -> str                             # the kernel's ID for this boot, which an Identity holds
   def identify(pid: int) -> Identity | None        # None: no such process of this account
   def start_detached(argv, *, env=None, cwd=None, keep_fds=(), log=None) -> Identity
+  def reap() -> None                               # each process started detached that has ended, reaped, so its
+                                                   # entry under /proc is gone (api.md § 2.4)
   def end(identity: Identity, *, grace: float = GRACE, group: bool = False) -> bool
                                                    # a process this command did not start, which femkit stops
                                                    # itself, such as a web server started earlier: the same

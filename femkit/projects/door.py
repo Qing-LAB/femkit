@@ -817,44 +817,69 @@ def _named_step(step: str) -> str | None:
     return held[0].name if held else None
 
 
-def _subfolders(folder: Path, listed: dict[Path, list[str]]) -> list[str]:
-    """The folders ``folder`` holds, by name — never a link — listed once in one following."""
+#: Each folder one following listed, by its path: what it holds, by name.
+Listed = dict[Path, dict[str, os.DirEntry]]
+
+
+def _entries(folder: Path, listed: Listed) -> dict[str, os.DirEntry]:
+    """What ``folder`` holds, by name, listed once in one following; nothing where no folder is there —
+    looked at by listing it, never by asking whether it is there, so a read resting on its absence
+    notes it (api.md § 2.4)."""
     if folder not in listed:
-        if Path(folder).is_dir():
+        try:
             with os.scandir(folder) as entries:
-                listed[folder] = sorted(e.name for e in entries if e.is_dir(follow_symlinks=False))
-        else:
-            listed[folder] = []
+                listed[folder] = {e.name: e for e in entries}
+        except (FileNotFoundError, NotADirectoryError):
+            listed[folder] = {}
     return listed[folder]
 
 
+def _subfolders(folder: Path, listed: Listed) -> list[str]:
+    """The folders ``folder`` holds, by name — never a link — listed once in one following."""
+    return sorted(name for name, e in _entries(folder, listed).items() if e.is_dir(follow_symlinks=False))
+
+
+def _there(folder: Path, step: str, listed: Listed, file: bool = False) -> bool:
+    """Whether ``step`` — a step's name, or a study's holding `/` — lies in ``folder``: a folder, or with
+    ``file`` a file, a link followed; found by listing each folder on its way, never by asking whether
+    it is there (projects.md § 4; api.md § 2.4)."""
+    *way, last = step.split("/")
+    for part in way:
+        held = _entries(folder, listed).get(part)
+        if held is None or not held.is_dir():
+            return False
+        folder = folder / part
+    held = _entries(folder, listed).get(last)
+    return held is not None and (held.is_file() if file else held.is_dir())
+
+
 def _tail(folder: Path, steps: list[str], held: dict[str, str], fixed: Mapping[str, str],
-          listed: dict[Path, list[str]], ends: bool = True) -> Iterable[tuple[dict[str, str], Path, str | None]]:
+          listed: Listed, ends: bool = True) -> Iterable[tuple[dict[str, str], Path, str | None]]:
     """Each place under ``folder`` that ``steps`` of a form name, with the steps it is formed from and
     the first step taken there: a fixed step the form ends with names a file — where ``ends``, the
     form ends with these steps — any other a folder; a placeholder's folders, by its step's rule
-    (`STEPS`), or the one ``fixed`` gives — no folder below where the form ends is ever listed."""
+    (`STEPS`), or the one ``fixed`` gives — each found by listing its folder, and no folder below
+    where the form ends is ever listed."""
     if not steps:
         yield held, folder, None
         return
     step, rest = steps[0], steps[1:]
     name = _named_step(step)
     if name is None:
-        there = folder / step
-        if there.is_file() if ends and not rest else there.is_dir():
-            for got, path, _ in _tail(there, rest, held, fixed, listed, ends):
+        if _there(folder, step, listed, file=ends and not rest):
+            for got, path, _ in _tail(folder / step, rest, held, fixed, listed, ends):
                 yield got, path, step
         return
     pattern = re.compile(STEPS[name])
     for child in ([fixed[name]] if name in fixed else _subfolders(folder, listed)):
-        if (name in fixed and not (folder / child).is_dir()) or not pattern.fullmatch(child):
+        if (name in fixed and not _there(folder, child, listed)) or not pattern.fullmatch(child):
             continue
         for got, path, _ in _tail(folder / child, rest, {**held, name: child}, fixed, listed, ends):
             yield got, path, child
 
 
 def _studies(folder: Path, so_far: tuple[str, ...], tails: Mapping[str, list[str]], fixed: Mapping[str, str],
-             listed: dict[Path, list[str]]) -> Iterable[tuple[str, dict[str, str], Path]]:
+             listed: Listed) -> Iterable[tuple[str, dict[str, str], Path]]:
     """Each place under ``folder`` the forms ``tails`` name after a study's name, a study's name
     holding `/` among them (projects.md § 5): at each folder, the forms followed from there, each
     with the study the steps ``so_far`` name; each folder the forms did not take there, one more step
@@ -870,7 +895,7 @@ def _studies(folder: Path, so_far: tuple[str, ...], tails: Mapping[str, list[str
 
 
 def _follow(top: Path, forms: Mapping[str, str], fixed: Mapping[str, str],
-            listed: dict[Path, list[str]]) -> dict[str, list[tuple[dict[str, str], Path]]]:
+            listed: Listed) -> dict[str, list[tuple[dict[str, str], Path]]]:
     """Each place under ``top`` each of ``forms`` names, each form its path from ``top``, followed down
     to where it ends, known by what lies there (projects.md § 4)."""
     out: dict[str, list[tuple[dict[str, str], Path]]] = {what: [] for what in forms}
@@ -897,7 +922,7 @@ def found_by(top: Path, layout: Layout, *what: str, copies: bool = False,
     (projects.md § 4: "What the door forms, it finds by the same form"); each step ``fixed`` gives,
     as given. With ``copies``, in each old copy the layout declares too, its forms holding there as
     at the project's top (`copies`): what a job going under a folder is found in."""
-    listed: dict[Path, list[str]] = {}
+    listed: Listed = {}
     forms = {w: layout.formed(w) for w in what}
     out = _follow(top, forms, fixed, listed)
     for folder, held in layout.folders.items() if copies else ():

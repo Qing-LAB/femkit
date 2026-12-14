@@ -215,25 +215,27 @@ class Cancelling:
 
 
 def cancelling(ctx: Context, req: CancelRequest) -> Cancelling:
-    """The job the job folder ``req.job`` names, by its newest start record (jobs.md § 5.4): refused
-    for no job folder there; a job not going, in its state's words; one started on another host;
-    one waited on, stopped at its terminal; a start record that does not read; a process that is not
-    the one its start record names."""
+    """The job the job folder ``req.job`` names, by the one test of a job going (jobs.md §§ 5.1,
+    5.4): its newest start record, or, before that is written, the address its launch wrote. Refused
+    for no job folder there; a job not going, in its state's words — one whose newest start has its
+    end record or its cut-off record among them, wherever it was started; one started on another host,
+    whose newest start has neither; one waited on, stopped at its terminal; a start record that does
+    not read; a process that is not the one its start record names."""
     folder, request, rf = requested(ctx, req.job)
     g = run_folder.going(ctx, folder)
-    if g.file is not None and g.started is None:
+    if g.file is not None and g.started is None and not g.ended:
         raise Refused(say("{file} does not read", file=g.file), code="unreadable", subject=str(g.file))
     if g.going is None:
-        raise Refused(say("{job} was started on {host}: cancel it there", job=req.job, host=g.started.host),
-                      code="other-host", subject=g.started.host)
+        raise Refused(say("{job} was started on {host}: cancel it there", job=req.job, host=g.job.host),
+                      code="other-host", subject=g.job.host)
     seen = rf.job(folder)
     if not g.going:
         raise stages.job_machine(ctx).refusal(seen.state, seen.facts, req.job, "job cancel")
+    job = g.job
     held = addresses.of_folder(folder)
-    if held is not None and held.how is How.waited_on and held.job.identity() == g.started.address().identity():
+    if held is not None and held.how is How.waited_on and held.job.identity() == job.identity():
         raise Refused(say("{job} runs in the foreground of a terminal: stop it there with {keys}", job=req.job,
                           keys="Ctrl-C"), code="waited-on", subject=req.job)
-    job = g.started.address()
     now = process.identify(job.pid)
     if now is not None and now != job.identity():
         raise Refused(say("process {pid} is not the one {job} started: that job has ended", pid=job.pid, job=req.job),

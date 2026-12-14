@@ -637,21 +637,23 @@ class Computing:
 
     def run(self, sets: list[dict[str, Plain]]) -> Ran:
         """The values at each of ``sets`` (models.md § 3): from femkit's cache where a run of the
-        same request kept them, else from a run of the program in `model_prep`, through the one
-        door into it, within its declared time limit (envs.md § 5). Refused where `model_prep`'s
-        state does not allow its use, with that state's own next steps (envs.md § 2.2)."""
-        env_state.usable(self.ctx, environment(self.ctx), "the project's computed definitions")
+        same request kept them — `model_prep` never asked, as kept values are computed again only when
+        what they rest on changes — else from a run of the program in `model_prep`, through the one
+        door into it, within its declared time limit (envs.md § 5). Refused, to compute them, where
+        `model_prep`'s state does not allow its use, with that state's own next steps (envs.md § 2.2)."""
         document = self.document(sets)
         key = persist.canonical_sha256(document)
         kept = dirs.folder("definitions") / f"{key}.nc"
         return self.ctx.cached(f"definitions run {key}", lambda: self._ran(document, kept))
 
     def _ran(self, document: dict, kept: Path) -> Ran:
-        """A run's values: as femkit's cache keeps them by what they rest on, or computed, the file
-        handed the run's provenance beside what they rest on (`provenance`)."""
+        """A run's values: as femkit's cache keeps them by what they rest on, or computed where
+        `model_prep`'s state allows its use, the file handed the run's provenance beside what they rest
+        on (`provenance`)."""
         held = persist.read_record(kept, KeptValues)
         if held.reads:
             return Ran(values=held.value.entries(), file=kept, axes=held.value.axes())
+        env_state.usable(self.ctx, environment(self.ctx), "the project's computed definitions")
         work = kept.with_suffix(".work")
         persist.remove(work)
         handed = {**document, "attributes": {**document["attributes"], **provenance(self.ctx)}}

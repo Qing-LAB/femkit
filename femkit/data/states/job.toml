@@ -1,12 +1,16 @@
 # The states of a job (jobs.md § 5.5), observed from the facts femkit/jobs/stages.py gathers and names:
-# `going`, its newest start record names a job still going, asked through the job's word (§ 5.1);
+# `going`, it goes by the one test of a job going (§ 5.1): its launch's address, until its start
+# record is written; past that, its newest start has no end record and no cut-off record, and its
+# process, asked here, still goes, or it was started on another host, which cannot be asked, and may;
 # `all_finished`, every stage of it has a finished newest run. The first rule that holds gives the
-# state; where none holds, the job is in the state of its first stage, in its order, that has not
-# finished (`stage.toml`), with that table's actions, words and refusals.
+# state. Where none holds, as for a job that ended with a stage not finished, the job is in the
+# state of its first stage, in its order, that has not finished (`stage.toml`), with that table's
+# actions, words and refusals. No state of a job is stored: each read derives it anew from its start,
+# end and cut-off records, and its stages' runs.
 past = "stage"
 
 [states]
-running = "its newest start record names a job still going"
+running = "it runs now, or, started on another host, may still run"
 finished = "every stage of it finished"
 
 [[rules]]
@@ -34,12 +38,15 @@ cancel = { describe = "cancel it", operation = "job.cancel", request = { job = "
 next = { describe = "the line it ends with", subject = true }
 cold = { describe = "launched with --cold: every stage runs anew, finished ones included" }
 
-# What a state says to its launch (jobs.md § 5): a job going, `in-job`; one with nothing to run,
-# `not-allowed`.
+# What a state says to its launch (jobs.md § 5), the one action each row answers: a job going,
+# `in-job`; one with nothing to run, `not-allowed`. Any other action a state does not allow — a cancel
+# of a job that has ended — is refused `not-allowed`, naming the state (core.md § 7).
 [refuses.running]
 code = "in-job"
 describe = "{job} is going: it is one start, launched again once it ended"
+answers = ["launch"]
 
 [refuses.finished]
 code = "not-allowed"
 describe = "every stage of {job} finished: there is nothing to run"
+answers = ["launch"]

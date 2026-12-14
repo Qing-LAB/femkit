@@ -127,7 +127,7 @@ beside = true
 
 ["core/process.py"]
 describe = "the process runner every femkit program a stage's job runs starts a process through (framework.md § 1)"
-version = { serial = 1, date = 2026-12-04, sha256 = "9b3a1467870a303d9e67ae0b62c065b4dff38b4364030189d7a1db13d440c78f" }
+version = { serial = 2, date = 2026-12-13, sha256 = "3f15640d610d2acc512e31dce0ac1fe767b72c76a67f6cb35853be7e5c8205db" }
 beside = true
 
 ["core/clock.py"]

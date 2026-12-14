@@ -1,7 +1,7 @@
 # The states of a stage of a case, in one machine's run folder (jobs.md § 5.5), observed from the
 # facts femkit/jobs/stages.py gathers and names: `in_job`, a job still going holds it and has not
-# started its run — its job's newest start record names a job still going, asked through the job's
-# word (§ 5.1), its newest run did not finish or the job was launched `--cold`, and that run, if it
+# started its run — its job goes by the one test of a job going (§ 5.1), its newest start having no
+# end record, its newest run did not finish or the job was launched `--cold`, and that run, if it
 # has one, started before that start: a finished stage is kept, never held; `waits`, a stage it
 # takes from, in another job, has no finished newest run; `prepared`, its folder holds a
 # `prepared.json` that reads; `ran`, its folder holds a run; `refreshed`, its newest run finished,
@@ -123,16 +123,20 @@ subject = "source"
 subject = "ahead"
 
 # What a state says to what it does not allow (core.md § 7) — a launch of the job whose first stage
-# not finished it is (jobs.md § 5): one a job going holds; one waiting on another job's stage; one
-# not prepared.
+# not finished it is (jobs.md § 5), the one action each row answers: one a job going holds; one
+# waiting on another job's stage; one not prepared. Any other action is refused `not-allowed`, naming
+# the state: a cancel of a job that has ended, its first stage left out waiting (§ 5.4).
 [refuses.in_job]
 code = "in-job"
 describe = "{stage} is in a job going: it runs in job {job}, when the job reaches it"
+answers = ["launch"]
 
 [refuses.waiting]
 code = "waiting"
 describe = "{stage} waits for {source}, of another job, to finish"
+answers = ["launch"]
 
 [refuses.to_prep]
 code = "not-prepared"
 describe = "{stage} is not prepared for {machine}"
+answers = ["launch"]

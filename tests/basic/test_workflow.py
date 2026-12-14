@@ -19,6 +19,8 @@ import os
 import re
 import shlex
 import subprocess
+import threading
+import time
 import tomllib
 from pathlib import Path
 
@@ -28,7 +30,7 @@ from tests import kit
 from tests.kit import ctx, files, laplace, sleeper, slab, workstation  # noqa: F401 -- fixtures
 from femkit import registry
 from femkit.config import settings
-from femkit.core import dirs, persist, text, view
+from femkit.core import dirs, persist, reading, text, view
 from femkit.core.errors import PlanStale, Refusal, Refused, Unstated, UsageError
 from femkit.core.operations import SilentObserver
 from femkit.core.schema import described
@@ -2141,8 +2143,9 @@ def test_study_flow_says_it_is_live_while_a_job_or_a_run_of_its_drawing_goes(lap
     or a case's — or a stage's run started by hand goes, or still says so once that job's process
     ended, once that run went silent past its wall, or of a job started on another host — which cannot
     be asked from here — whose runs ended (api.md § 2.3: "a run of one of its stages has started, not
-    ended and not passed its wall"; "A job started on another host cannot be asked from here; its runs'
-    records say whether it is live"; jobs.md §§ 5.1, 5.2, rule 5)."""
+    ended and not passed its wall"; "A job started on another host whose start has no end record and no
+    word cannot be asked from here; its runs' records say whether it is live"; jobs.md §§ 5.1, 5.2, rule
+    5)."""
     outcome = prepped()
     geometry = Path(meshing(outcome))
     case = next(Path(j) for j in sequences(outcome) if Path(j) != geometry)
@@ -2722,30 +2725,224 @@ def test_one_read_opens_each_file_once_and_lists_no_folder_past_the_layouts_form
     cases run — a folder listed in `runs/`, `cases/`, `computed/`, `results/`, `.femkit/` or
     `replaced/` that is no stage folder, no job folder and on no form's path, anything below a stage
     folder among them (projects.md § 4: "What the door forms, it finds by the same form"; jobs.md
-    § 1: "Each record read once")."""
+    § 1: "Each record read once") — or a check of what one of these reads rested on opens a file,
+    lists a folder, or does not stand with nothing changed (api.md § 2.4)."""
     root = tmp_path / "projects"
     project, named, case, job = replaced_three_times(root)
     made = layout.read_once(kit.ctx()).made()
     text_ = changed(project, "mesh/uniform.toml", *GROWTH)
     sha = hashlib.sha256((project / "mesh" / "uniform.toml").read_bytes()).hexdigest()
+    kit.past_a_tick()                                   # what was written, past its tick: each check may stand
     calls = {"project.list": lambda: kit.run("project.list"),
              "project.graph": lambda: kit.run("project.graph", project=DEMO),
              "project.check": lambda: kit.run("project.check", project=DEMO),
              "case.list": lambda: kit.run("case.list", project=DEMO),
+             "study.list": lambda: kit.run("study.list", project=DEMO),
              "study.flow": lambda: kit.run("study.flow", project=DEMO, study=STUDY, engine="elmer"),
              "case.show": lambda: kit.run("case.show", project=DEMO, case=case),
              "job.status": lambda: kit.run("job.status", dir=str(job)),
+             "job.machines": lambda: kit.run("job.machines"),
              "project.save": lambda: kit.planned("project.save", project=DEMO, address="mesh:uniform", text=text_,
                                                  sha256=sha)}
     failures = []
     for name, call in calls.items():
+        rests = None
         with kit.reads() as seen:
-            call()
+            if name == "project.save":                   # a plan: no read the page checks
+                call()
+            else:
+                with reading.recorded() as rests:        # as the web adapter answers a read
+                    call()
         opened = [p for p in seen.opened if p.is_relative_to(root)]
         failures += [f"{name} opens {p} {opened.count(p)} times" for p in sorted(set(opened)) if opened.count(p) > 1]
         failures += [f"{name} lists {p}" for p in sorted(set(seen.listed)) if p.is_relative_to(project)
                      and p != project and p.relative_to(project).parts[0] in made and p not in named]
+        if rests is not None:
+            with kit.reads() as checking:
+                stands = rests.still()
+            failures += [f"{name}: the check opens or lists {p}" for p in [*checking.opened, *checking.listed]]
+            failures += [f"{name}: the check does not stand"] if not stands else []
     assert not failures, "\n".join(failures)
+
+
+# ------------------------------------------------------------------ what a read rests on, and its check (api.md § 2.4)
+
+#: A run's wall where a test waits for it to pass, in seconds: long enough for a read to be recorded
+#: and checked well within it.
+WALL = 3
+
+
+def a_run(folder: Path, host: str, wall: int | None = None, aged: bool = True) -> Path:
+    """A run started in the stage folder ``folder`` as its run script starts one — its start record on
+    ``host``, another machine's, so its run's word is not asked here; told ``wall`` seconds where
+    given — and its log written; each of its files last written an hour ago, where ``aged`` says so
+    (jobs.md §§ 4, 5.1, 5.2)."""
+    run = runs.next_run(ctx(), folder)
+    run.mkdir()
+    runs.write(run / files().name("started"), runs.RunStarted(time="2026-01-01T00:00:00+00:00", host=host,
+                                                              wall=None if wall is None else str(wall)))
+    (run / files().name("log")).write_text("a step\n")
+    if aged:
+        then = time.time() - 3600
+        for f in run.iterdir():
+            os.utime(f, (then, then))
+    return run
+
+
+@pytest.mark.parametrize("change, expected", [
+    ("a part edited", True),
+    ("a part's file added in its section's folder", True),
+    ("prep", True),
+    ("prep, another study prepped before", True),
+    ("a run started", True),
+    ("a run written", True),
+    ("a run ended", True),
+    ("a job's process gone", True),
+    ("a run's wall passed", True),
+    ("a machine record written", True),
+    ("a part edited, its read recorded beside another thread's recording", True),
+    ("a part rewritten whole by a rename, its size and times kept", True),
+    ("an hour passing with nothing written", False),
+])
+def test_the_check_stands_exactly_while_a_full_read_would_give_the_same_answer(laplace, here, sleeper, change,
+                                                                               expected):
+    """Fails if the check of what a page's read rested on stands after a change a full read would answer
+    differently — an edit, a prep, a prep where another study's runs are already there, a run's start,
+    write or end, its process gone, its wall passed, a machine recorded, a read beside another, a file
+    replaced whole by a rename with its size and times as they were — or fails with nothing written while
+    an hour passes (api.md § 2.4; jobs.md § 5.2, rule 6)."""
+
+    def graph(run=kit.run):
+        return run("project.graph", project="laplace_square")
+
+    def flowed(run=kit.run):
+        return run("study.flow", project="laplace_square", study="potential_distribution", engine="elmer")
+
+    def machines(run=kit.run):
+        return run("job.machines")
+
+    def status(run=kit.run):                   # the run's words, which `study flow` does not carry
+        return run("job.status", dir=str(folder))
+
+    read = machines if change == "a machine record written" else graph if change.startswith("a part") else \
+        status if change in ("a run written", "an hour passing with nothing written") else flowed
+    folder = run = None
+    if change == "prep":
+        prepped(engine="ngsolve")
+    elif change == "prep, another study prepped before":       # `runs/` there, this study's folder not
+        a_second_study(laplace)
+        prepped(study="second")
+    elif read in (flowed, status):
+        geometry = Path(meshing(prepped()))
+        (stage,) = by_kind(flow())["geometry"]
+        folder = folder_of(stage)
+        if change == "a job's process gone":
+            kit.job_going(geometry, process=sleeper.identity.pid)
+        elif change == "a run's wall passed":
+            run = a_run(folder, "elsewhere", wall=WALL, aged=False)
+        elif change != "a run started":
+            run = a_run(folder, "elsewhere")
+    held, release = threading.Event(), threading.Event()
+
+    def beside() -> None:                      # another request's read, recording its own as it goes
+        with reading.recorded():
+            held.set()
+            release.wait(60)
+
+    kit.past_a_tick()                          # what was written, past its tick: the check may stand
+    with reading.recorded() as rests:
+        if change.endswith("another thread's recording"):
+            threading.Thread(target=beside, daemon=True).start()
+            assert held.wait(60)
+        before = read().model_dump()
+    release.set()
+    stood = rests.still()
+    if change.startswith("a part edited"):
+        kit.rewrite(laplace / "mesh" / "uniform.toml", *GROWTH)
+    elif change == "a part's file added in its section's folder":
+        (laplace / "mesh" / "coarse.toml").write_text((laplace / "mesh" / "uniform.toml").read_text())
+    elif change.startswith("prep"):
+        prepped()
+    elif change.startswith("a part rewritten whole"):          # the edit above, its size kept
+        part = laplace / "mesh" / "uniform.toml"
+        times = [(p, p.stat()) for p in (part, part.parent)]
+        fresh = part.with_name("uniform.new")
+        fresh.write_text(part.read_text().replace(GROWTH[0], GROWTH[1].ljust(len(GROWTH[0]))))
+        os.replace(fresh, part)
+        for p, was in times:
+            os.utime(p, ns=(was.st_atime_ns, was.st_mtime_ns))
+    elif change == "a run started":
+        run, who = runs.next_run(ctx(), folder), sleeper.identity
+        run.mkdir()
+        runs.write(run / files().name("started"), runs.RunStarted(
+            time="2026-01-01T00:00:00+00:00", host=dirs.host(), pid=who.pid, start=who.start, boot=who.boot))
+    elif change == "a run written":
+        with open(run / files().name("log"), "a") as log:
+            log.write("another step\n")
+    elif change == "a run ended":
+        persist.write_json(run / files().name("ended"), runs.RunEnded.model_validate(
+            {"schema": documents.schema(documents.ENDED), "status": 0, "time": "2026-01-01T00:00:00+00:00",
+             "reason": None}).model_dump(mode="json", by_alias=True))
+    elif change == "a job's process gone":
+        sleeper.end()
+    elif change == "a run's wall passed":
+        written = max(f.stat().st_mtime for f in run.iterdir())
+        assert kit.wait_until(lambda: time.time() > written + WALL, timeout=3 * WALL)
+    elif change == "a machine record written":
+        write_record("cluster-a")
+    stands = rests.still()
+    after = read(kit.run_later if change.startswith("an hour") else kit.run).model_dump()
+    assert (stood, stands, after != before) == (True, not expected, expected)
+
+
+def test_a_check_does_not_stand_once_a_path_a_read_found_not_there_comes(laplace, here):
+    """Fails if the check of a read stands once a path the read found not there comes, at any depth:
+    a study's stage and job folders, found by the layout's forms with the study given, where `runs/`
+    holds another study's; a file femkit's reader took as absent (api.md § 2.4: "The door finds a fixed
+    step of a form by listing its folder, never by asking whether the step is there"; "`persist`'s
+    readers open a file and take its absence as their answer"; "Every path noted as not there carries
+    the time of its nearest folder that is there"; projects.md § 4). A read the page holds today rests
+    on more than these — the jobs going under the project list `runs/` — so these are read alone."""
+    a_second_study(laplace)
+    prepped(study="second")
+    request = laplace / "runs" / "potential_distribution" / "local" / "jobs" / "geometry" / files().name("request")
+    forms = kit.opened(laplace).layout
+    kit.past_a_tick()
+    with reading.recorded() as found:
+        door.found_by(laplace, forms, "stage", "job", study="potential_distribution")
+    with reading.recorded() as absent:
+        persist.read_text(request)
+    prepped()
+    assert (request.is_file(), found.still(), absent.still()) == (True, False, False)
+
+
+def test_a_check_of_a_file_noted_within_one_tick_of_its_time_never_stands(tmp_path):
+    """Fails if the check of a read stands where the read noted a file within one tick of its time — the
+    tick of the clock a file system stamps a write by, in which a write of the same size keeps that time —
+    or does not stand where the read noted it later than that (api.md § 2.4: "a check of it never
+    stands")."""
+    tick = kit.a_tick() * 1e9
+    part = tmp_path / "uniform.toml"
+    part.write_text("size = 1\n")
+    an_hour_ago = time.time_ns() - 3600 * 10 ** 9
+    os.utime(tmp_path, ns=(an_hour_ago, an_hour_ago))      # its folder long before: the file alone decides
+
+    def noted(at: int) -> tuple[bool, int]:
+        """The file's time set to ``at`` and a read of it recorded: whether the read's check stands, and
+        the moment the read ended."""
+        os.utime(part, ns=(at, at))
+        with reading.recorded() as rests:
+            part.read_text()
+        return rests.still(), time.time_ns()
+
+    within = []
+    for _ in range(100):                       # a read this process was paused in past the tick: once more
+        at = time.time_ns()
+        stood, ended = noted(at)
+        if ended - at <= tick:
+            within.append(stood)
+            break
+    assert (within, noted(an_hour_ago)[0]) == ([False], True)
 
 
 SWEPT = "sweeps/gap/potential"

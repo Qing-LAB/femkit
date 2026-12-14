@@ -25,7 +25,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Mapping
 
 from femkit.config import settings
-from femkit.core import persist, text, view
+from femkit.core import persist, reading, text, view
 from femkit.core.commandline import spelling
 from femkit.core.errors import Refusal, Refused, Unstated, UsageError
 from femkit.core.issues import Issue
@@ -183,10 +183,13 @@ def _found_record(ctx: Context, name: str, copy: Path, held: MachineRecord) -> P
     where it names the identity the run folder's copy names; else that copy itself — so a study
     prepared on a workstation for a cluster and copied there is that cluster's run folder, whatever
     its record is named there. The copy is never checked for drift: a prep that reads the copy asks
-    nothing more of the record (§ 3, step 2)."""
+    nothing more of the record (§ 3, step 2). Each record, looked at for whether it is there, is added
+    to what the read rests on (api.md § 2.4)."""
+    reading.looked(record.path(name))
     if record.path(name).is_file():
         return record.path(name)
     own = record.path(LOCAL)
+    reading.looked(own)
     try:
         if own.is_file() and record.read(own).identity == held.identity:
             return own
@@ -796,7 +799,7 @@ def changed(ctx: Context, w: Writing) -> bool:
 def commit(ctx: Context, w: Writing) -> None:
     """A prep written into its folder, there already (jobs.md § 3, step 7): the record's copy on a
     first prep, the request, femkit's zip, the scripts, then `prepared.json`, last — the commit
-    (core.md § 4). A job's start records and its log are kept."""
+    (core.md § 4). A job's start and end records, its words and its log are kept."""
     files = layout.read_once(ctx)
     held = files_of(ctx, w)
     prepared = held.pop(files.name("prepared"))

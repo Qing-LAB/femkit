@@ -18,7 +18,10 @@ import pytest
 
 from tests import kit
 from tests.kit import laplace  # noqa: F401 -- a fixture
+from femkit.core import clock, dirs, persist, reading
 from femkit.core.units import Quantity
+from femkit.engines.person import definitions as program
+from femkit.engines.person.values import SCHEMA
 from femkit.models import definitions
 from femkit.projects import checking
 
@@ -248,6 +251,36 @@ def test_a_definition_resting_on_a_fault_of_the_file_is_not_run(laplace, model_p
         f.write("\nimport os\n")
     check()
     assert not model_prep.exists() or "run --no-capture-output" not in model_prep.read_text()
+
+
+def test_a_read_resting_on_kept_values_starts_no_process_and_gives_a_tag(laplace, model_prep):
+    """Fails if `project graph` of a project with a computed definition whose values femkit's cache keeps
+    asks first whether `model_prep` may be used — through the manager, a process — rather than taking the
+    kept values, so the page never has a tag to check that read by (api.md § 2.4: only a read run before
+    femkit's cache holds the values starts a process; models.md § 3; the person, 2026-12-04: "kept values
+    recompute only when definitions change"). The values are kept where a run of femkit's program keeps
+    them, by what they rest on, written through netCDF4: the one store's writer, xarray, is not on this
+    Python."""
+    import netCDF4
+    define(laplace, *COMPUTED)
+    ctx, opened = kit.ctx(), kit.opened(laplace)
+    d = definitions.declared(opened, ctx)
+    document = definitions.Computing(ctx, opened, d).document([d.constants()])
+    kept = dirs.folder("definitions") / f"{persist.canonical_sha256(document)}.nc"
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    values = {**d.constants(), "half": d.constants()["side"] / 2}
+    with netCDF4.Dataset(str(kept), "w") as ds:
+        ds.createDimension(program.DIMENSION, 1)
+        for name, spec in document["definitions"].items():
+            v = ds.createVariable(name, "f8", (program.DIMENSION,))
+            v[:] = [values[name]]
+            v.setncatts({"units": spec["units"], "declared_unit": spec["declared_unit"],
+                         "long_name": spec["long_name"], "declared_type": spec["type"]})
+        ds.setncatts({SCHEMA: program.SHAPE, **document["attributes"], **definitions.provenance(ctx),
+                      program.CREATED: clock.stamp()})
+    with reading.recorded() as rests:
+        kit.run("project.graph", project="laplace_square")
+    assert rests.tag("project.graph", {"project": "laplace_square"}) is not None
 
 
 def test_an_axis_sweeps_a_definition_written_as_its_value_never_a_computed_one(laplace):

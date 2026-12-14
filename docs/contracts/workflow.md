@@ -1407,7 +1407,7 @@ is no longer used, and the jobs going — each through the opened run folder
 | a built geometry's promise | each finished geometry stage's `groups.json` ([`geometry.md`](geometry.md) § 7) | a group the contract now promises that a built geometry does not hold |
 | each study's cases | the cases rule that `study prep` follows ([`models.md`](models.md) § 5.3) | the cases no longer made, and the new ones |
 | each study's workflow | the graph on both (§ 3), for each engine whose stages the study has, with no machine | the stages whose record changes: they are made anew, and their finished runs are no longer used. The stages made impossible: an input that no stage writes (§ 2.2). The stages no longer needed. Where the stages cannot form on either side, why, by the one reason deriving gives (§ 3), and no stage compared |
-| the jobs going | each job's newest start record in its folder, asked once ([`jobs.md`](jobs.md) § 5.1, the job's word) | a job still going that runs a stage the change makes anew. It runs on with what it was given, and its result serves no case of the changed study |
+| the jobs going | each job folder, read once by the one test of a job going: its newest start and that start's end record or cut-off record ([`jobs.md`](jobs.md) § 5.1) | a job still going that runs a stage the change makes anew. It runs on with what it was given, and its result serves no case of the changed study |
 
 - **Explicit, never inferred.** Each comparison reads the declared inputs
   alone: a contract's `[inputs]`, `[groups]` and `[outputs]`, the parts'

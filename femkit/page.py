@@ -1138,12 +1138,15 @@ def spoken() -> dict:
     (web.md § 8.1): the token's key in the address's fragment, the header it is sent in and its
     scheme, `Authorization: Bearer <token>` (`protocol`); the fields of an apply's body (`Applying`);
     a streamed answer's media type, and the key each of its lines is told apart by — a run started, a
-    refusal, a defect, each a field of its model; what ends an address's form (projects.md § 5); and
-    the placeholder of a sentence's template, the renderer's own pattern (core.md §§ 2.1, 12)."""
+    refusal, a defect, each a field of its model; the headers a read's tag travels in, `ETag` and
+    `If-None-Match`, and the status that says it still stands, `304` (`protocol`; web.md § 1); what
+    ends an address's form (projects.md § 5); and the placeholder of a sentence's template, the
+    renderer's own pattern (core.md §§ 2.1, 12)."""
     return {"token": protocol.TOKEN, "header": protocol.AUTHORIZATION, "scheme": protocol.SCHEME,
             "apply": {name: name for name in Applying.model_fields}, "stream": protocol.STREAM,
             "lines": {"started": _keyed(Started, "operation"), "refused": _keyed(view.RefusalAnswer, "refused"),
                       "defect": _keyed(view.DefectAnswer, "defect")},
+            "tag": {"answer": protocol.TAG, "check": protocol.CHECK, "unchanged": protocol.UNCHANGED},
             "form": grammar.FORM_END, "placeholder": sentence.PLACEHOLDER}
 
 

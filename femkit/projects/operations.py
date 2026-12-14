@@ -532,7 +532,7 @@ class ProjectDemos:
                     aside[name] = str(demos.replace(project, layout, fresh,
                                                     demos.Aside(tuple(moved["folders"]), tuple(moved["files"])),
                                                     clock.moment_name(ctx.now()),      # its moment, as it runs
-                                                    state.jobs().moved))
+                                                    lambda folder, to: state.jobs().moved(ctx, folder, to, False)))
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
@@ -607,10 +607,13 @@ class _Move:
 
     def _outcome(self, plan: Plan, ctx: Context, status: str, log: str | None,
                  there: dict[str, Any] | None = None) -> MoveOutcome:
+        """The outcome: once moved, where it is, and each job whose address the move relocated or
+        forgot, as the run layer answered it — never one it kept (jobs.md § 5.4); until then, where it
+        goes."""
         held, done = plan.holds, status == "done"
         at = there if done and there else held          # where it is, once moved; where it goes, until then
         return MoveOutcome(plan=plan, status=status, log=log, project=held["project"], to=at["name"],
-                           path=at["to"], jobs=held["jobs"] if done else [], how=held["how"],
+                           path=at["to"], jobs=list((there or {}).get("jobs", ())) if done else [], how=held["how"],
                            next=self._then(at, ctx) if done else [])
 
     def apply(self, plan: Plan, ctx: Context, observer) -> MoveOutcome:
@@ -620,8 +623,8 @@ class _Move:
             if step.id == "move":
                 there.update(self._arriving(held, ctx))
                 persist.move(Path(held["from"]), Path(there["to"]), replace=False)
-            else:
-                state.jobs().moved(Path(held["from"]), None if held["forget"] else Path(there["to"]))
+            else:                                       # where it lies now — its trash entry among them
+                there["jobs"] = state.jobs().moved(ctx, Path(held["from"]), Path(there["to"]), held["forget"])
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)

@@ -1,9 +1,10 @@
 """The page's documents (web.md § 9.1): each read once for its request, held in the one store and shared
-by every part that shows it — the canvas, a panel, a chooser — and read again only when its request
-changes, after an action ended, at a press of the workspace's Refresh, and while its answer says it is
-live (api.md § 2.3). Checked on the page as `serve` serves it, in a headless chromium, by the reads it
-sends: each request to a document's read route, by its operation and its request, as the browser sends
-it."""
+by every part that shows it — the canvas, a panel, a chooser — read again whole only when its request
+changes, after an action ended and at a press of the workspace's Refresh, and checked by the tag its
+answer carries when the page is shown again and while its answer says it is live (api.md § 2.3; web.md
+§ 1). Checked on the page as `serve` serves it, in a headless chromium, by the reads it sends: each
+request to a document's read route, by its operation and its request, with the tag it is sent with, as
+the browser sends it, and each answer, with its status and its tag."""
 
 from __future__ import annotations
 
@@ -40,15 +41,18 @@ def interval(name: str) -> float:
 class Reads:
     """Every request the page sends to a document's read route, and each answer, in the order the browser
     sent and finished them: by its operation — each workspace's and panel's `document`, each context's
-    `choices`, as the declaration names them — and its request."""
+    `choices`, as the declaration names them — and its request; each request with the tag it was sent
+    with to be checked, none for a whole read, and each answer with its status and the tag it carries,
+    each in the header the bundle names to the page (web.md §§ 1, 8.1)."""
 
     def __init__(self, tab, p: page.Page):
         names = ({w.document for w in p.workspaces if w.document}
                  | {x.document for w in p.workspaces for x in w.panels if x.document}
                  | {c.choices for c in p.context if c.choices})
         self.routes = {p.addresses.served(n, False)["run"]: n for n in names}
+        self.said = page.spoken()["tag"]                        # the headers a tag travels in (web.md § 8.1)
         self.seen: list[tuple[str, str, str, object]] = []     # sent or answered, the operation, the request, its own
-        self.answers: dict[int, dict] = {}
+        self.answers: dict[int, tuple[int | None, str | None, dict]] = {}
         tab.on("request", lambda r: self._seen("sent", r))
         tab.on("requestfinished", lambda r: self._seen("answered", r))
         tab.on("requestfailed", lambda r: self._seen("answered", r))
@@ -58,23 +62,45 @@ class Reads:
         if op is not None:
             self.seen.append((what, op, json.dumps(json.loads(r.post_data or "{}"), sort_keys=True), r))
 
+    def tag(self, r) -> str | None:
+        """The tag a request was sent with, to be checked by; none for a whole read."""
+        return r.headers.get(self.said["check"].lower())
+
+    def answer(self, r) -> tuple[int | None, str | None, dict]:
+        """An answer's status, the tag it carries and, for a result, 200, its body; none for a request that
+        failed."""
+        if id(r) not in self.answers:
+            response = r.response()
+            self.answers[id(r)] = (None, None, {}) if response is None else (
+                response.status, response.headers.get(self.said["answer"].lower()),
+                response.json() if response.status == 200 else {})
+        return self.answers[id(r)]
+
     def sent(self, since: int = 0) -> Counter:
-        """Each read sent since the ``since``-th thing seen, by its operation and its request, counted."""
-        return Counter((op, req) for what, op, req, _ in self.seen[since:] if what == "sent")
+        """Each whole read sent since the ``since``-th thing seen — sent with no tag — by its operation and
+        its request, counted."""
+        return Counter((op, req) for what, op, req, r in self.seen[since:] if what == "sent" and self.tag(r) is None)
+
+    def checks(self, since: int = 0) -> Counter:
+        """Each check sent since the ``since``-th thing seen, by its operation, its request and the tag it
+        was sent with, counted."""
+        return Counter((op, req, self.tag(r)) for what, op, req, r in self.seen[since:]
+                       if what == "sent" and self.tag(r) is not None)
+
+    def held(self, op: str, req: str, before: int) -> str | None:
+        """The tag the last answer of ``op`` for ``req`` finished before the ``before``-th thing seen
+        carries: what the page holds for it."""
+        tags = [self.answer(r)[1] for what, o, q, r in self.seen[:before] if (what, o, q) == ("answered", op, req)]
+        return next((t for t in reversed(tags) if t is not None), None)
 
     def pending(self) -> int:
         return sum(1 if what == "sent" else -1 for what, *_ in self.seen)
 
     def live(self, op: str) -> list[tuple[int, bool | None]]:
-        """Each answer of ``op`` read, by where it finished among what was seen, with what its result says
-        of being live."""
-        out = []
-        for at, (what, name, _, r) in enumerate(self.seen):
-            if what == "answered" and name == op:
-                if id(r) not in self.answers:
-                    self.answers[id(r)] = r.response().json() if r.response() is not None else {}
-                out.append((at, self.answers[id(r)].get("result", {}).get("live")))
-        return out
+        """Each answer of ``op`` with a result, 200, by where it finished among what was seen, with what its
+        result says of being live."""
+        return [(at, self.answer(r)[2].get("result", {}).get("live")) for at, (what, name, _, r) in enumerate(self.seen)
+                if what == "answered" and name == op and self.answer(r)[0] == 200]
 
 
 def until(tab, check, within: float) -> bool:
@@ -114,7 +140,7 @@ def served(laplace, this_machine):
 
 
 def test_each_document_is_fetched_once_and_shared(tab, served):
-    """Fails if the page fetches one document more than once — Runs' job chooser and its drawing each, a
+    """Fails if the page reads one document whole more than once — Runs' job chooser and its drawing each, a
     workspace opened again, an engine chosen back — or shows another request's document unread (web.md
     § 9.1)."""
     p = declared()
@@ -135,8 +161,9 @@ def test_each_document_is_fetched_once_and_shared(tab, served):
 
 
 def test_runs_follows_a_live_document_and_stops_when_it_is_not(tab, laplace, this_machine, sleeper):
-    """Fails if, while a job of the study goes, Runs does not read `study flow` again by itself, or reads
-    it after an answer said it is not live (web.md § 9.1; api.md § 2.3)."""
+    """Fails if, while a job of the study goes, Runs does not check `study flow` again by itself, each time
+    sent with the tag of the answer it holds, or sends it after an answer said it is not live (web.md
+    § 9.1; api.md § 2.3)."""
     outcome = kit.apply("study.prep", project=PROJECT, study=STUDY, engine="elmer")
     geometry = next(Path(j.job) for j in outcome.jobs if Path(j.job).name == "geometry")
     kit.job_going(geometry, process=sleeper.identity.pid)
@@ -144,21 +171,25 @@ def test_runs_follows_a_live_document_and_stops_when_it_is_not(tab, laplace, thi
     p = declared()
     reads = Reads(tab, p)
     opened(tab, *server_started(), RUNS)
-    until(tab, lambda: [live for _, live in reads.live("study.flow")].count(True) >= 2, 4 * follow)
+    until(tab, lambda: sum(n for (op, *_), n in reads.checks().items() if op == "study.flow") >= 2, 4 * follow)
     sleeper.end()
     until(tab, lambda: any(live is False for _, live in reads.live("study.flow")), 4 * follow)
     tab.wait_for_timeout(2 * follow * 1000)
     said = reads.live("study.flow")
     lives = [live for _, live in said]
     k = lives.index(False) if False in lives else len(lives)
-    late = [what for what, op, *_ in reads.seen[said[k][0]:] if (what, op) == ("sent", "study.flow")] \
-        if k < len(said) else []
-    assert lives[:k + 1] == [True] * k + [False] and k >= 2 and not late, (lives, late)
+    ended = said[k][0] if k < len(said) else len(reads.seen)
+    sent = [(at, req, reads.tag(r)) for at, (what, op, req, r) in enumerate(reads.seen)
+            if (what, op) == ("sent", "study.flow")]
+    follows = [at for at, *_ in sent[1:] if at < ended]
+    unheld = [at for at, req, tag in sent[1:] if at < ended and tag != reads.held("study.flow", req, at)]
+    late = [at for at, *_ in sent if at > ended]
+    assert (lives[:k + 1], len(follows) >= 2, unheld, late) == ([True] * k + [False], True, [], []), (lives, sent)
 
 
 def test_held_documents_are_read_again_after_an_action(tab, served):
-    """Fails if, after an action ended, a document the page holds is not read again — at once where
-    shown, else when next shown — or is read more than once (web.md § 9.1)."""
+    """Fails if, after an action ended, a document the page holds is not read again whole — at once where
+    shown, else when next shown — or is read whole more than once (web.md § 9.1)."""
     p = declared()
     reads = Reads(tab, p)
     opened(tab, *served, RUNS)
@@ -188,8 +219,8 @@ def test_held_documents_are_read_again_after_an_action(tab, served):
 
 
 def test_refresh_reads_the_workspaces_document_and_its_panels_again(tab, served):
-    """Fails if a press of the workspace's Refresh does not read its document and each of its panels' again,
-    so an edit made in the person's own editor is never seen (web.md §§ 2.2, 9.1)."""
+    """Fails if a press of the workspace's Refresh does not read its document and each of its panels' again
+    whole, sent with no tag, so an edit whose time misleads is never seen (web.md §§ 2.2, 9.1)."""
     p = declared()
     reads = Reads(tab, p)
     opened(tab, *served, f"project={PROJECT}")
@@ -201,3 +232,35 @@ def test_refresh_reads_the_workspaces_document_and_its_panels_again(tab, served)
     own = {project.document, *(x.document for x in project.panels if x.document)}
     read = Counter(op for op, _ in reads.sent(pressed).elements())
     assert {op: read[op] for op in own} == {op: 1 for op in own}, read
+
+
+@pytest.mark.parametrize("event", ["visibilitychange", "focus"])
+def test_coming_back_to_the_page_checks_each_document_it_holds_and_draws_what_changed(tab, served, laplace, event):
+    """Fails if, when the person comes back to the page — its tab shown, or its window focused from an
+    editor beside it — the page does not check each document it holds by its tag, or does not draw what
+    changed meanwhile (web.md § 9.1)."""
+    p = declared()
+    reads = Reads(tab, p)
+    opened(tab, *served, RUNS)
+    settled(tab, reads)
+    in_runs = set(reads.sent())
+    workspace(tab, p, "project")
+    settled(tab, reads)
+    in_project = set(reads.sent()) - in_runs
+    cards = tab.locator(".react-flow__node").count()
+    workspace(tab, p, "runs")
+    settled(tab, reads)
+    (laplace / "mesh" / "coarse.toml").write_text((laplace / "mesh" / "uniform.toml").read_text())   # a part added
+    back = len(reads.seen)
+    tab.evaluate(f"() => {'document' if event == 'visibilitychange' else 'window'}.dispatchEvent(new Event('{event}'))")
+    settled(tab, reads)
+    at_once = reads.checks(back)
+    workspace(tab, p, "project")
+    settled(tab, reads)
+    when_shown = reads.checks(back) - at_once
+    added = tab.locator(".react-flow__node").count() - cards
+
+    def checked(documents: set) -> Counter:
+        return Counter({(op, req, reads.held(op, req, back)): 1 for op, req in documents})
+
+    assert (at_once, when_shown, added) == (checked(in_runs), checked(in_project), 1), (at_once, when_shown, added)

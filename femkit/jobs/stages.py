@@ -20,7 +20,9 @@ from its facts; a waiting stage's next steps are the stage it waits on's (`[next
 before it, that has not finished (`[next_from.not_run]`, `ahead`), and, where it is that first stage,
 its job's launch — so it never offers a launch its job refuses (§ 5.5, row 5).
 
-**A job**: going, by its newest start record (`going`); every stage of it finished (`all_finished`);
+**A job**: going, by the one test of a job going — its launch's address, until its start record is
+written; past that, its newest start, with no end record or cut-off record, still going, or started on
+another host and may (`runs.job_going`); every stage of it finished (`all_finished`);
 past them, the state of its first stage, in its order, that has not finished — `job.toml` is past
 `stage`, its facts that stage's. `job launch` asks its table what a launch does there (§ 5): a
 launch is allowed where the state allows it, and refused in the state's own words otherwise.
@@ -38,7 +40,7 @@ from femkit.jobs import runs
 from femkit.models import cases
 from femkit.projects import door
 from femkit.jobs.request import JobRequest
-from femkit.jobs.runs import RunStarted
+from femkit.jobs.runs import Going
 
 #: What `study prep` does to a stage that the code does by name, as the stage table's `[tasks]`
 #: names them (jobs.md § 5.5): write its folder, prepare it, use it, refresh its programs, leave it to
@@ -55,30 +57,6 @@ AHEAD = "ahead"
 #: of a job's state that allows it launched with `--cold` alone, every stage anew (§ 5); and a job's
 #: status, which `job list` gives a job waited on, stopped at its terminal (§ 5.4).
 LAUNCH, COLD, STATUS = "launch", "cold", "status"
-
-
-# ------------------------------------------------------------------ a job going (jobs.md §§ 4.2, 5.1)
-
-@dataclass(frozen=True)
-class Going:
-    """A job's newest start record, as read: its file, the record where it reads, and whether the job
-    still goes — True, False, or None where it was started on another host, which cannot be asked
-    from here (jobs.md § 5.4)."""
-
-    folder: Path
-    file: Path | None
-    started: RunStarted | None
-    going: bool | None
-
-    @property
-    def holds(self) -> bool:
-        """Whether the job holds its stages: it goes, or was started on another host and may."""
-        return self.going is not False
-
-    @property
-    def cold(self) -> bool:
-        """Whether the start going was launched with `--cold`, which runs its finished stages again."""
-        return self.started is not None and self.started.cold
 
 
 # ------------------------------------------------------------------ a stage (jobs.md § 5.5)
@@ -167,9 +145,10 @@ def label(ctx: Context, folder: Path) -> str:
 
 @dataclass(frozen=True)
 class JobFacts:
-    """What is observed of one job: its folder and its name; its request; its newest start record and
-    whether the job goes; each of its stages, in its order, observed; and the first of them that has
-    not finished, whose facts the stage table reads past the job's own states."""
+    """What is observed of one job: its folder and its name; its request; its newest start, with that
+    start's end record or cut-off record, and whether the job goes; each of its stages, in its order,
+    observed; and the first of them that has not finished, whose facts the stage table reads past the
+    job's own states."""
 
     folder: Path
     name: str

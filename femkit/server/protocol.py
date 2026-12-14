@@ -33,6 +33,9 @@ TOKEN = "token"               # the token's key in the address's fragment: `#tok
 AUTHORIZATION = "Authorization"   # the header every request carries the token in,
 SCHEME = "Bearer"             # as `Authorization: Bearer <token>`
 STREAM = "application/x-ndjson"   # the media type of a streamed answer, one JSON document a line (web.md § 1)
+TAG = "ETag"                  # the header a read's answer carries its tag in, the tag of what it rested on,
+CHECK = "If-None-Match"       # and the header a read sent to be checked carries it back in (web.md § 1);
+UNCHANGED = 304               # the status that says all it rested on still stands: the answer held stands, no body
 
 #: What a server's files' names begin with, each `serve-<name>` and its kind's suffix, and its log's
 #: sources, `[serve-<source>]` (web.md § 4): the one pattern of them, which each path below and `serve

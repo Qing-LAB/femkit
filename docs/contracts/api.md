@@ -3,7 +3,8 @@
 **Role:** contract
 **Status:** current; what is not built yet is marked so
 **Authority:** what an operation is and how it is declared
-(`femkit/core/operations.py`); the operation registry (`femkit/registry.py`,
+(`femkit/core/operations.py`); what a read rests on, and its check
+(`femkit/core/reading.py`); the operation registry (`femkit/registry.py`,
 with `femkit/reference.py` beside it); the list of femkit's surfaces; and the
 command line over the registry (`femkit/cli/`). The web surface over it is
 [`web.md`](web.md)'s.
@@ -20,6 +21,7 @@ command line over the registry (`femkit/cli/`). The web surface over it is
 | One result model gives the text a person reads, the JSON a program reads, and the exit code | 2.3, 4.3 |
 | An operation's next steps are the actions its subject's state allows, through one function. None is written by hand | 2.3 |
 | An operation reaches files, processes and configuration only through its **`Context`** | 2.4 |
+| A read on the page records **what it rests on** as it runs, observed by the interpreter's audit events, so an answer the page holds is checked later by times and sizes alone. **Every command reads anew** | 2.4 |
 | Adding a verb is one declared operation, and no surface file changes | 6 |
 
 ## 1. Why one layer
@@ -151,15 +153,16 @@ class Outcome(Result):                    # the result of apply
 - An operation whose answer is a verdict (`doctor`: ready or not) overrides
   `ok()`. The exit code follows it (§ 4.3).
 - **A result says whether it is live.** `live` is true where what the
-  result shows may change with no action of the page's, so the page reads
+  result shows may change with no action of the page's, so the page checks
   it again at an interval while it is ([`web.md`](web.md) § 9.1). Only
   `study flow` sets it, from its run facts, never by a state's name: while
-  a job of its drawing goes, asked here by the job's word, or a run of one
-  of its stages has started, not ended and not passed its wall, by the
-  run's own records, as a stage run by hand with `bash run.sh` does
-  ([`jobs.md`](jobs.md) §§ 5.1, 5.2). A job started on another host cannot
-  be asked from here; its runs' records say whether it is live. Every
-  other result is never live. The command line prints nothing of it.
+  a job of its drawing goes, asked here by the one test of a job going, or
+  a run of one of its stages has started, not ended and not passed its
+  wall, by the run's own records, as a stage run by hand with `bash run.sh`
+  does ([`jobs.md`](jobs.md) §§ 5.1, 5.2). A job started on another host
+  whose start has no end record and no cut-off record cannot be asked from
+  here; its runs' records say whether it is live. Every other result is
+  never live. The command line prints nothing of it.
 - **Next steps come from the subject's table.** Every next step an
   operation gives, in its outcome, its refusal or a finding, is an action
   its subject's state allows. One function builds it, the state machines'
@@ -274,7 +277,98 @@ class Context:
   - `fresh()` starts with neither. An apply observes again with it (§ 3),
     and so does what reads after its own writes or a wait: prep's next
     steps, a cancel's outcome, and a launch waited on once its job ended.
+- **Every command reads anew.** The command line keeps nothing from one
+  command to the next: no answer, and no record of what a read rested on
+  (below). So a command typed again reads everything again. Only the page
+  holds answers, and checks them ([`web.md`](web.md) § 9.1).
 - The context carries no domain types, so the core stays free of domains.
+
+**What a read rests on** (`core/reading.py`). The web adapter answers each
+read-only operation inside `reading.recorded()` ([`web.md`](web.md) § 1),
+which gives what the read rested on, a `RestsOn`. While the read runs, the
+recording notes each file the read opens and each folder it lists. It
+observes them; nothing lists them by hand. It takes the interpreter's own
+audit events, the ones a test counts reads by
+([`testing.md`](testing.md) § 2.1): `open`, where it opens to read, and
+`os.scandir` and `os.listdir`. It takes this request's events alone: a read
+answered at the same time in another thread records its own. At each
+event, before the read goes on, it notes:
+
+- a file opened: its time and its size, or that it is not there;
+- a folder listed: its time, which changes when an entry is added, removed
+  or renamed;
+- the folder that holds each file opened: its time. Python reports no look
+  at whether a file is there (`stat`). So a file that comes beside one
+  opened, as a run's `ended.json` does, is seen by its folder.
+
+Everything outside code is noted: the person's files, the run folders,
+femkit's home with its settings and machine records, femkit's shipped
+definitions, which each invocation reads through its context, and a
+process's own file under `/proc`, which is gone once the process ends. Code
+is left out: a module Python imports is loaded once and held, so its file
+changes no later answer.
+
+Every path noted as not there carries the time of its nearest folder that
+is there, so a path made later, at any depth, is seen as a change.
+
+Four things raise no audit event. Each is closed where it is made, never by
+a list of the places that meet it:
+
+- **A path looked at without opening it**, for its time or for whether it
+  is there. The core's readers look by opening: `persist`'s readers open a
+  file and take its absence as their answer, so the `open` event notes it
+  as not there. The door finds a fixed step of a form by listing its
+  folder, never by asking whether the step is there
+  ([`projects.md`](projects.md) § 4). Any other reader that decides by a
+  path's time, or by whether it is there, adds it by `reading.looked`: the
+  reader of one run adds each of a run's own files it looks at for the
+  run's newest write ([`jobs.md`](jobs.md) § 5.2, rule 5).
+- **A process the server started.** Its file under `/proc` keeps its time
+  and size while the process lies ended and not yet reaped. So the server
+  reaps each process it started once it ends, before every check
+  (`process.reap`), and an ended process's file is gone, a change.
+- **A lock asked whether it is held.** The kernel answers it, and no time
+  shows it. The one asking of a lock (`locks.is_held`) marks the read as
+  resting on what no event shows, so it gives no tag (below).
+- **The clock.** A reader that compares the time now with a moment adds
+  that moment, by `reading.until`. The reader of one run adds the moment a
+  going run's wall passes. A running run's words say the moment it last
+  wrote, never how long ago, so an answer the page holds stays true until
+  the run writes again ([`jobs.md`](jobs.md) § 5.2).
+
+A read that starts a process rests on what that process reads, which no
+event here shows. The definitions' program, run before femkit's cache holds
+its values, is one ([`models.md`](models.md) § 3). Such a read gives the
+page no tag to check it by ([`web.md`](web.md) § 1), so the page reads it
+whole each time.
+
+**A check opens nothing.** `RestsOn.still()` says whether what a read
+rested on still stands. It looks at each file's and each folder's time and
+size again, and compares the time now with the earliest moment added. It
+opens no file and lists no folder. A file or folder gone, or come where
+none was, is a change, and so is a file replaced whole by a rename: each
+is noted by its inode too. It judges by times and sizes, never by content.
+
+A file system stamps a write with its clock's tick, so a write of the same
+size in the tick a read noted keeps its time. As git does with an entry as
+new as its index, a file or folder whose time lies within one tick of the
+moment it was noted is noted as unsure: a check of it never stands, and the
+next full read notes it anew. The tick is the kernel's own coarse clock's,
+asked of the kernel (`time.clock_getres`), never a number of femkit's. A
+time that misleads beyond that, as on a file system shared between
+machines, is passed by a full read: the page's Refresh is one.
+
+```python
+@contextmanager
+def recorded() -> Iterator[RestsOn]    # what the block reads, for this request alone (above)
+class RestsOn:
+    def still(self) -> bool             # every file and folder as it was, and the clock short of each moment
+    def tag(self, operation: str, request: dict) -> str | None
+                                        # the answer's tag (web.md § 1); none where the read started a process
+def looked(path: Path) -> None          # a file a reader decided by its time or size alone
+def until(moment: datetime) -> None     # a moment past which an answer changes by the clock alone
+def unseen() -> None                    # the read rests on what no event shows, a lock's state: no tag
+```
 
 ## 3. Plan, then apply
 

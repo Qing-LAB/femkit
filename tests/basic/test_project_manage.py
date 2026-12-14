@@ -315,17 +315,20 @@ def test_a_folder_of_yours_in_a_demos_place_goes_to_the_trash_as_any_project(roo
 
 
 def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_moves(root):
-    """Fails if a job launched on another host that shares this home — which cannot be asked from
-    here whether it still runs — lets the project be renamed, or has its address relocated or
-    forgotten by a move here (jobs.md § 5.4; projects.md § 7: `held`)."""
+    """Fails if a job launched on another host that shares this home, whose start has no end record —
+    which cannot be asked from here whether it still runs, and is never asked here, though the process
+    its start names has ended here, so it gets no word — lets the project be renamed, or has its
+    address relocated or forgotten by a move here (jobs.md § 5.1, rules 3–4; § 5.4; projects.md § 7:
+    `held`)."""
     kit.apply("project.new", name="first", source="laplace_square")
     own = process.identify(os.getpid())
+    ended = process.Identity(own.pid, own.start + 1, own.boot)          # a process that has ended here
     job = job_folder(root / "first")
     persist.write_json(job / kit.files().numbered("start", 1), runs.RunStarted(
-        time="2026-01-01T00:00:00+00:00", host=f"{dirs.host()}-not", pid=own.pid, start=own.start,
-        boot=own.boot).model_dump(mode="json", exclude_none=True))
+        time="2026-01-01T00:00:00+00:00", host=f"{dirs.host()}-not", pid=ended.pid, start=ended.start,
+        boot=ended.boot).model_dump(mode="json", exclude_none=True))
     there = addresses.JobAddress(id="elsewhere-41822", how="background", host=f"{dirs.host()}-not",
-                                 job=runs.RunJob.of(f"{dirs.host()}-not", own), folder=str(job),
+                                 job=runs.RunJob.of(f"{dirs.host()}-not", ended), folder=str(job),
                                  time="2026-01-01T00:00:00+00:00")
     addresses.write(there)
     assert states()["first"] == (None, "in_job")
@@ -333,8 +336,29 @@ def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_
         kit.planned("project.rename", project="first", new="second")
     assert "job.cancel" not in {n.call.operation for n in caught.value.next if n.call}   # none here can stop it
     assert kit.apart(caught.value.sentence, "jobs") == [str(job), f"{dirs.host()}-not"]   # each its own value
-    assert addresses.moved(root / "first", root / "second") == [] and addresses.find(there.id).value == there
-    assert addresses.moved(root / "first", None) == [] and addresses.find(there.id).value == there
+    assert addresses.moved(kit.ctx(), root / "first", root / "second") == [] and \
+        addresses.find(there.id).value == there
+    assert addresses.moved(kit.ctx(), root / "first", root / ".trash" / "first", True) == [] and \
+        addresses.find(there.id).value == there
+
+
+def test_a_project_moved_to_the_trash_forgets_another_hosts_ended_job_and_its_outcome_names_it(root):
+    """Fails if `project remove` keeps the address of an ended job launched on another host that shares
+    this home — its start record naming that host, its end record written — or its outcome names as
+    forgotten a job whose address it kept (jobs.md § 5.4: "For a folder moved to the trash, it forgets
+    the address instead"; "Once its start has its end record … the job has ended, and reads so here as
+    there"; docs/README.md § 3.2, T7)."""
+    kit.apply("project.new", name="first", source="laplace_square")
+    job = job_folder(root / "first")
+    there = runs.RunJob(host="node-a", pid=41822, start=1, boot="node-a-boot")
+    runs.write(job / kit.files().numbered("start", 1), runs.RunStarted(
+        time="2026-01-01T00:00:00+00:00", host=there.host, pid=there.pid, start=there.start, boot=there.boot))
+    runs.write(job / kit.files().numbered("end", 1), runs.JobEnded(time="2026-01-01T01:00:00+00:00", status=0))
+    addresses.write(addresses.JobAddress(id=there.id, how="background", host=there.host, job=there, folder=str(job),
+                                         time="2026-01-01T00:00:00+00:00"))
+    outcome = kit.apply("project.remove", project="first")
+    assert outcome.ok() and addresses.listing() == []           # gone from what `job list` reads
+    assert outcome.jobs == [there.id]
 
 
 def test_a_job_going_in_a_demos_old_copy_of_its_runs_holds_the_demo(root):

@@ -240,10 +240,11 @@ def _job_boxes(ctx: Context, rf: RunFolder, drawn: view.Graph, planned: list[wri
 
 def _live(jobs: list[states.Seen], seen: Mapping[str, states.Seen]) -> bool:
     """Whether what `study flow` draws may change with no action of the page's (api.md § 2.3), from its
-    run facts, never by a state's name: a job of its drawing goes, asked here by the job's word — its
-    newest start record, as the opened run folder saw each box's job; one started on another host
-    cannot be asked — or a run of one of its stages has started, not ended and not passed its wall,
-    by the run's own records, as a stage run by hand does (`RunFacts.going`; jobs.md §§ 5.1, 5.2)."""
+    run facts, never by a state's name: a job of its drawing goes, asked here by the one test of a job
+    going — its newest start and that start's end record or cut-off record, as the opened run folder saw
+    each box's job; one started on another host whose start has neither cannot be asked — or a run of
+    one of its stages has started, not ended and not passed its wall, by the run's own records, as a
+    stage run by hand does (`RunFacts.going`; jobs.md §§ 5.1, 5.2)."""
     return any(j.facts.going.going is True for j in jobs) or \
         any(s.facts.newest is not None and s.facts.newest.facts.going for s in seen.values())
 
@@ -1349,9 +1350,9 @@ def _stage_line(subject: str, code: str, severity: str, sentence: Sentence, *nex
 
 def _jobs(ctx: Context, opened: Opened, dropped: list[tuple[str, graph.Made]]) -> list[Issue]:
     """Each job still going that holds a stage the change replaces or drops, its folder in any
-    machine's run folder of the study, by the job's word (jobs.md §§ 5.1, 5.5): it runs on with what it
-    was given, and its result serves no case of the study as changed — with what the job table's
-    `running` row allows, its `job cancel` (workflow.md § 10)."""
+    machine's run folder of the study, by the one test of a job going (jobs.md §§ 5.1, 5.5): it runs on
+    with what it was given, and its result serves no case of the study as changed — with what the job
+    table's `running` row allows, its `job cancel` (workflow.md § 10)."""
     out, said = [], set()
     held = {name: _held(ctx, opened, name) for name in {n for n, _ in dropped}}
     m = stage_state.job_machine(ctx)

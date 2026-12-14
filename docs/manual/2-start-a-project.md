@@ -453,8 +453,8 @@ next -- then:
 Neither moves a demo — `project demos` alone places and replaces one — nor a
 project a job still runs in. The refusal names what
 you can do instead — for a project a job runs in, its archive and the job's
-`job cancel`, or, for a job started on another machine that shares this home,
-where to ask:
+`job cancel`, or, for a job started on another machine that shares this home
+and not recorded as ended, where to ask:
 
 ```console
 $ femkit project rename mine --project demos/layered_capacitor --yes

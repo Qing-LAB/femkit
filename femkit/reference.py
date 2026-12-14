@@ -104,10 +104,10 @@ def pages() -> dict[str, ReferencePage]:
         "machines": ReferencePage("Machine records", "`<config>/machine.toml`, this machine's, and "
                          "`<config>/machines/<name>.toml`, another machine's", [MachineRecord]),
         "jobs": ReferencePage("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a stage folder, a "
-                     "job folder and a run; `job.toml`, `prepared.json`, each run's records and a job's start "
-                     "record, and a job's address",
+                     "job folder and a run; `job.toml`, `prepared.json`, each run's records, a job's start and "
+                     "end records, and a job's address",
                      [layout.RunCatalogue, JobRequest, folders.Prepared, *runs.RECORDS.values(), *runs.CHECKS.values(),
-                      addresses.JobAddress], render_files),
+                      runs.JobEnded, addresses.JobAddress], render_files),
         "cases": ReferencePage("Cases", "`<project>/cases/<study>/<id>/case.json`", [Case]),
         "parts": ReferencePage("A project's parts", "each part of a project, as the layout, "
                       "`femkit/data/project/layout.toml`, places it", parts, render_layout),

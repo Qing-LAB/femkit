@@ -350,7 +350,7 @@ runs/potential_distribution/local/
 ├── read/<id>/          one read — Elmer's parser reading the solve's files into nodes.nc
 ├── observe/<id>/       one observe stage — your observe.py, run on the read's form
 └── jobs/
-    ├── geometry/            the geometry job: its job.sh, its request, its start records and its log
+    ├── geometry/            the geometry job: its job.sh, its request, its start and end records and its log
     ├── size-0.1m-elmer/     a case's job: its mesh, conversion, solve, read and observe stages, in turn
     ├── size-0.05m-elmer/
     └── size-0.025m-elmer/
@@ -724,12 +724,26 @@ femkit job cancel ~/femkit-projects/square/runs/potential_distribution/local/job
   job.sh` started it; the run it was running ends as *failed*, *cancelled*,
   and the stages it never reached stay *not run*.
 
+A job writes a record in its folder as it ends, `end-001.json` beside
+`start-001.json`, whether it finished, failed or was cancelled. So on a
+cluster whose login nodes share your home, a job that ended reads so on
+every node, whichever node started it. A job killed outright, or whose node
+lost power under it, writes none. The first time femkit looks at it on the
+node that started it, it finds the job gone and writes that down in a
+cut-off record, `gone-001.json`; from then every node reads it over. Until
+then any other node says *on HOST: ask there*.
+
 On the page, these three are forms under Operations, and Runs shows each
 stage of the job chosen with its state as it goes: while a job or a stage of
-the study runs, Runs reads its stages again by itself, and stops once it
-ends.
-Refresh, at the end of a view's header, reads it again from your files
-whenever you want.
+the study runs, Runs looks every few seconds whether any file it read has
+changed, reads its stages again when one has, and stops once the job ends.
+When you come back to the page — to its tab, or to its window from your
+editor — it makes the same look for what it shows, so what you saved in
+your own editor appears. Refresh, at the end of a view's header, reads
+everything again from your files whenever you want: on a cluster, a file
+saved from another node can show its new time late, and Refresh reads past
+that. On the command line, every command reads everything anew, so `job
+status` typed again is always current.
 
 ## When you change a part
 

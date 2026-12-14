@@ -131,7 +131,7 @@ export function useAction(onDone?: (result: Shown, ok: boolean) => void) {
     request.current = { ...request.current, ...requestOf({ ...a, fills: [...a.fills, ...at.current.fills] }, given) };
     if (a.operation.effect === "reads") {
       send("reads");
-      return settle(await server.run(a.operation, request.current), (r) => ended(r.result, r.ok));
+      return settle((await server.read(a.operation, request.current)).outcome, (r) => ended(r.result, r.ok));
     }
     send("changes");
     settle(await server.plan(a.operation, request.current), (answer) => {

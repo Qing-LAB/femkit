@@ -16,7 +16,8 @@ tables down its `past` chain, every one named, none named by two of them — is 
 tasks its table gives that very state, each done where its guard holds, an empty list where it does
 none (`[does]`); a state whose next steps are another subject's, by the name the binding hands that
 subject, in place of its own actions (`[next_from.<state>]`); and a state's own words for what it does
-not allow — its refusal's code and sentence (`[refuses.<state>]`).
+not allow — its refusal's code and sentence, and the actions it answers where it names them
+(`[refuses.<state>]`).
 Code gives it only what code must: each named predicate over the facts its domain's one function
 gathers, the values a request takes from the subject, read from those facts — and, for a field a
 row asks of the person, the names it may take for the subject where they are narrower than its
@@ -108,12 +109,19 @@ class Allowed:
 @dataclass(frozen=True)
 class Refusing:
     """A state's own words for what it does not allow, as its table gives them (`[refuses.<state>]`):
-    its code, its sentence, its kind, and what it is about, where not the subject's name."""
+    its code, its sentence, its kind, what it is about, where not the subject's name, and the actions
+    it answers, where it names them — none: every one."""
 
     code: str
     describe: str
     kind: str = "refused"
     subject: str | None = None
+    answers: tuple[str, ...] | None = None
+
+    def says_to(self, action: str | None) -> bool:
+        """Whether it is what its state says to ``action``, by its name — none: what its code does not
+        do there: a row naming its actions, to those alone; any other, to every one (core.md § 7)."""
+        return self.answers is None or action in self.answers
 
 
 @dataclass(frozen=True)
@@ -237,12 +245,13 @@ class Machine(Generic[F, S]):
                 label: str | Sentence | None = None) -> Refused:
         """What ``state`` says to what it does not allow the subject of ``facts``, named ``name``: its
         table's own words, `[refuses.<state>]` — the table's whose state it is, down the `past` chain —
-        or `not-allowed`, naming the state and ``action``, ``label`` how it names the subject where
-        its name is not that; its next steps the state's (core.md § 7)."""
+        where that row answers ``action`` (`Refusing.says_to`), or `not-allowed`, naming the state and
+        ``action``, ``label`` how it names the subject where its name is not that; its next steps the
+        state's (core.md § 7)."""
         if not self.own(state):
             return self.past.refusal(state, self.hands(facts), name, action, label)
         steps = self.next(state, facts)
-        if state in self.refuses:
+        if state in self.refuses and self.refuses[state].says_to(action):
             row = self.refuses[state]
             about = self.filled(row.subject, facts) if row.subject is not None else name
             return (Busy if row.kind == "busy" else Refused)(self.says(row.describe, facts), steps, code=row.code,
@@ -415,6 +424,10 @@ class RefusalRow(Model):
                                              "subject's lock", json_schema_extra={"doc": "core.md § 9"})
     subject: str | None = Field(default=None, description="what it is about, as one placeholder alone, `{name}`, a "
                                                          "value the subject gives; none: the subject's own name")
+    answers: list[str] | None = Field(default=None, min_length=1,
+                                      description="the actions it answers, by name; any other is refused "
+                                                  "`not-allowed`. None: every action",
+                                      json_schema_extra={"doc": "core.md § 7"})
 
 
 class StateTable(Model):
@@ -708,7 +721,8 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
     every state of its own and of the tables down its `past` chain — or the chain holds a state's
     name twice — or a task its `[tasks]` lacks, `[next_from]` names a state it lacks, one with
     actions of its own or a subject the binding hands none by, `[refuses]` names a state it lacks, a
-    code that is no kebab-case or a value the subject does not give, or the machine it is past — its
+    code that is no kebab-case, a value the subject does not give or an action it answers that neither
+    it nor a table down its `past` chain declares, or the machine it is past — its
     file beside this one — is none the binding's `past` names, does not load bound to that binding,
     is past this one, or is handed no facts. No verb is looked up here: an action's, only as its
     next step is built (`Allowed.next`)."""
@@ -738,6 +752,13 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
                     for state in sorted(set(every) - set(table.does))]
         if lacking:
             raise DefinitionError(path, lacking)
+    acted = {name for row in table.actions.values() for name in row} | _chain_actions(past)
+    unanswered = [(key_path(("refuses", state, "answers")),
+                   say("{action} is no action of this table's states, nor of a table down its {past} chain (they "
+                       "have {actions})", action=action, past="past", actions=sorted(acted)))
+                  for state, row in (table.refuses or {}).items() for action in row.answers or () if action not in acted]
+    if unanswered:
+        raise DefinitionError(path, unanswered)
     states = Enum(binding.machine, {s: s for s in table.states}, type=str)
 
     def when(text: str) -> Callable[[F], bool]:
@@ -774,10 +795,20 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
                    {task: row.describe for task, row in (table.tasks or {}).items()},
                    {task: when(row.when) for task, row in (table.tasks or {}).items() if row.when is not None},
                    {states(s): held.subject for s, held in (table.next_from or {}).items()}, dict(binding.subjects),
-                   {states(s): Refusing(row.code, row.describe, row.kind, row.subject)
+                   {states(s): Refusing(row.code, row.describe, row.kind, row.subject,
+                                        tuple(row.answers) if row.answers is not None else None)
                     for s, row in (table.refuses or {}).items()},
                    table.label, table.heading, says, filled,
                    frozenset(task for task, row in (table.tasks or {}).items() if row.anew), dict(binding.predicates))
+
+
+def _chain_actions(m: Machine | None) -> set[str]:
+    """The names of the actions of the machine ``m`` and of each machine down its `past` chain."""
+    found: set[str] = set()
+    while m is not None:
+        found |= {name for row in m.actions.values() for name in row}
+        m = m.past
+    return found
 
 
 def _chain_states(m: Machine | None) -> list[list[str]]:

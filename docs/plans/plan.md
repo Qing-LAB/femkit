@@ -48,9 +48,9 @@ The whole chain was revised once, its contracts and then its code (R2,
 [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)):
 the design layer apart from the run layer, a stage's record holding nothing
 of where it runs, every check a registered program, and each test pinning a
-contract's rule. Next, in the checklist's order (§ 4): the run layer — one
-job per case, with a sweep that keeps the mesh a loop in its solve, each
-job's folder run on its own by `bash job.sh` (14b); the
+contract's rule. The run layer is built (14b, its remainder small), and
+the read path given one structure (14i). Next, in the order § 4's "Now, in
+order" lists: the work in flight, then the
 map, with one
 program package for every engine whose input is a program (14e); then T's
 slices 2–5 — a
@@ -62,9 +62,7 @@ layer under those jobs (§ 4, J).
 What is built is said in each contract, section by section; what is not
 built is said there too, pointing to the step of § 4 that builds it.
 
-**Not built**, in the road's order (§ 4): the run layer,
-one job per case and a job's folder run by `bash job.sh` with no femkit
-(14b); the map, and one program package for every engine whose input is a
+**Not built**, in the road's order (§ 4): the map, and one program package for every engine whose input is a
 program (14e); `result compare`;
 the person's own translators; a
 prepared case's input hashes and the build each run entered; the monitor reading an
@@ -88,7 +86,7 @@ chain behind it, each step with its layer and its owner, is
 | 3 | `project demos`, to see the examples work first; `project new bowtie --from laplace_square`, a template, or `--from` a project of theirs | places the demos under `demos/`, an out-of-date one replaced, the person's own files moved aside; copies a template or project whole, never over an existing project; on a new root, seeds the global material library | built |
 | 4 | writes each part as text — in their own editor, or the page's when the project is remote — the manual beside them: a study, naming no engine; an observables part — `observables.toml` and `observe.py` — naming the studies it reads; `material import` brings a refractiveindex.info file in as a new material | each key of a template carries its help as its schema states it, the file's head naming the manual's chapter once | built |
 | 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first error is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
-| 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study or a part it uses | built, but the loop (checklist item 14b) |
+| 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study or a part it uses | built |
 | 7 | `job launch` on what prep wrote, or `bash job.sh` in a job's folder, with no femkit installed (checklist item 14b); `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages — the geometry in the study's own job, each mesh in its case's (checklist item 14b) — with `--engine`, the engine's own route for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it | built on a workstation, Elmer's meshing route with it (T's slice 1) and NGSolve's (checklist item 14g); its review's fixes J; the page's workflow view, G |
 | 8 | `study match STUDY --engine E` | says for each element whether the chosen engine's translation of it is exact, approximated, left out or unsupported, and whether the engine is proven on this machine. An unsupported line holds back only the solves it concerns; every other line is said in the solve's preview | T |
 | 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each ability whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
@@ -172,16 +170,33 @@ flowchart LR
     B --> R7["M7's remainder:<br/>sign-in, TLS"]
 ```
 
+### Now, in order
+
+The one list of what comes next. Updated at every step:
+an item done is struck from it the moment it lands; an item that waits names
+what it waits for. Each item's design stands in its entry below.
+
+1. [ ] **14q, generated files built from source** (entry below): contract
+   first, then test design, builder, review. Until it lands, a fresh clone
+   holds no built page; the person's tree serves the copy on its disk.
+2. [ ] **A commit**, when the person asks: 14n and 14o, landed in the
+   person's tree; 14q once built.
+3. [ ] **14r, a job started where femkit never runs again** (entry below),
+   then **14p** beside it.
+4. [ ] **14l**: reproduce and fix `study prep` refusing itself for a
+   component that writes its own mesh in Elmer.
+5. [ ] **14b's remainder**, small (its entry below).
+6. [ ] **14e, the map**, then T's slices 2–5 (15–18), 18b, 18c.
+7. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
+   with 14m's drift.
+8. [ ] **22 M4**, M8, M9, R4, the bowtie.
+
 ### The checklist (the person, 2026-11-29: "a reasonable itemized checklist to finish in the logical priority and complexity and dependency")
 
 In order. An item starts once each item it rests on is done; items in one
 group with nothing between them run side by side. Size is relative
 complexity: S small, M medium, L large. "Waits" names an answer the person
 has not given yet; such an item is built only after it.
-
-**Finish what is in flight**
-
-1. [ ] A commit, when the person asks.
 
 **Left from F**
 
@@ -197,253 +212,23 @@ has not given yet; such an item is built only after it.
    refusal, chapter 2's demo-rename example): said as where it is on the
    page (`api.md` § 2). With G. S.
 
-**NGSolve on femkit's library** ([ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md))
-
-14g. [ ] Laplace, then the layered capacitor, in NGSolve on femkit's
-    library: § 4, T, "NGSolve on femkit's library". Built; its step review
-    is left. L.
-
 **The run layer: one job per case, and the sequence on its own**
 ([ADR 0032](../decisions/0032-one-job-per-case.md), the person, 2026-12-02;
 [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decisions 2–4, 6 and 8–10, the person, 2026-12-04)
 
-14b. [ ] Build the run layer whole, as `jobs.md` states it: one job per case,
-    with each case's loop, and each job run on its own.
-    - *Order of work* (the person, 2026-12-11: "yes, go with that order"). By
-      dependency: the design layer first, then the run layer built on it
-      from the bottom up. Each step removes breaks of `framework.md` § 7.1's
-      one rule, the run layer read by the design layer:
-      1. *Where each tool runs*: stage kinds and tools no longer name an
-         environment; one table does.
-      2. The run's own facts: the machine, a run folder found by its
-         machine's identity, the one reader of "finished" with rule 1, and
-         femkit's travelling zip. A run folder then describes itself, with no
-         femkit needed to read it.
-      3. *Cases and loops*, and every stage record free of run facts: a case
-         is its point and its loop; no record holds a case's ID, femkit's
-         time limit or a process count (Elmer's cut in the solve's own run).
-      4. *The jobs*, derived from the cases: the geometry job and one job for
-         each case, `job.sh`, the states, launch, list and cancel; the run
-         layer's code moved out of `workflow/` into `jobs/`.
-      5. *The person's text*: the manual and the help, and each step's own
-         lines in it as that step changes them.
-    - *Cases and loops*:
-      - An axis may name a `function` that returns its values. Prep and
-        `project check` run it.
-      - Prep forms the cases from the axes whose values change what the
-        geometry or the mesh is handed. Every other axis goes into each
-        case's loop. `case.json` holds the case's `point` and its `loop`.
-      - Each stage kind's documents are built from what it is handed. The
-        solve's record and its writer input hold every set of its loop,
-        and never the case's ID. The read's and the observe stage's
-        provenance name the case's point (`identity._provenance`).
-      - Every engine's route declares `[route.solve] loop`. Elmer's and
-        NGSolve's are `femkit`, with one input for each set.
-      - The solve's run is a run of sets, copied from the earlier tool's
-        run of points. The stage's request names the `sets`. Each set is
-        named by its values, and its input is in `sets/<name>/`. The loop
-        over the sets writes the run's own `ended.json` and `checked.json`.
-        The run shows its count. Launching again takes over the sets that
-        are done, and `--cold` runs every set.
-      - Each observable's function is called at each set, and the
-        observable is kept over the loop's dimensions.
-      - The pass-through takes the promised groups' dimensions from the
-        recipe document it is handed, and no longer takes `groups.json`
-        for them (14a's review).
-      - The preview shows its differences by set.
-      - The kept values' dimension `point` is renamed `set`.
-      - From 14h's review: what a read's or an observe stage's document
-        carries that its record holds elsewhere, or that only tunes its
-        run, leaves the documents its record holds. The provenance — the
-        study, the case's point and the engine — is held once, in one
-        document, and the run writes the environment it entered into its
-        own records; the observe program's
-        time limit,
-        `programs.toml`'s `timeout`, is handed with the run. So an edit to
-        femkit's time limit makes no observe stage anew, and no part is
-        held twice (ADR 0036 decision 2).
-    - *Where each tool runs* (`jobs.md` § 1.3):
-      - The one table, `femkit/data/jobs/tools.toml`: each tool's
-        environment, each engine's environment and GPU environment, the row
-        of the person's definitions run by prep's definitions program, and
-        each stage kind's resource table (`resources`) and `one_process`,
-        which leave `stages.toml`. `programs.toml` names no environment.
-        Today nine places say where a stage runs, and three branches
-        choose: a kind's literal, `provided_by`, `own`, `parser.read`, the
-        `-cuda` ending, `opened.environment`, the program list, the
-        translator rule and the packages tables.
-      - The tool machinery — `rule`, `slots`, `own`, `kinds`, `stage_parts`
-        and the `engine` flag — gives way to one declaration of a tool
-        (`definitions.md` § 1).
-      - Each version pin written once (`envs.md`): Gmsh's version is
-        written twice today.
-      - An engine's environment may also hold the other tools of its cases,
-        so the table may name `engine` for any of them, and a case then
-        runs in one environment.
-      - A project's packages: the one `[packages]` list, delivered where
-        `models.md` § 2 says, conda or pip entries alike. The
-        per-environment tables, `[gmsh] packages` and `[postprocess]
-        packages`, go, and the demos' project files are rewritten to the
-        one list.
-    - *The jobs* (`jobs.md`, whole):
-      - The geometry job and one job for each case, each a job folder
-        written by prep, named as § 1.2 says (`size-0.05m-elmer`). A job's
-        resources by § 1.2's one rule; `queue-differs` with M4. Each stage
-        kind's `job` and `batch`, `within`, `restate` and the `[jobs]`
-        table are withdrawn. A job folder that holds no stage the study
-        still makes is listed, and none is removed (§ 1.2).
-      - The lines a job ends with, `[next]` and `[closing]`, leave
-        `stages.toml` for the jobs' catalogue, `femkit/data/jobs/files.toml`,
-        beside `[stops]`, composed by § 1.2's one function. Every next step
-        femkit composes carries the run folder's `--machine` (§§ 1, 1.2).
-      - A save's impact offers `job cancel` for a job still running a stage
-        it replaces from the job's table, `job.toml`'s `running` row
-        (§ 5.5), never by hand (`api.md` § 2.3).
-      - The run script, the opener and `job.sh` (§§ 4–4.2, 4.4): the run
-        script making its `run-N`; the opener copying the prepared files
-        and checking each against `prepared.json` (`prepared-changed`), and
-        linking what the stage takes (`shares-changed`); `--from` and
-        `--dry-run` passed on by `job.sh`; `job.sh`'s exit, as
-        `job launch --foreground`'s.
-      - The one reader of "finished" (§ 5.2): standard library alone, in the
-        zip, its answer recorded as `finished.json` for `job.sh`, held to
-        `run.toml`'s rule 1 by a basic test. Today six places ask it
-        (`folders.made_with`, `unfinished_input`, `left_waiting`, the
-        binding's `newest_finished`, `launch._share`,
-        `workflow/state.finished`).
-      - A stage's state and a job's (§ 5.5), `states/stage.toml` and
-        `states/job.toml`. The calculation folder's fifteen states, `held`,
-        `regrouped`, `in_launch`, `unready`, the makers and their
-        `maker.json`, the batch, sequence and submission folders, and
-        `--in-sequence` and `--in-job` go. A prepared folder keeps one
-        record, `prepared.json`; `stage.json`'s `prepared` goes. A set of a
-        run of sets has its states in `set.toml` (§ 5.6).
-      - A job's start record and a run's (§§ 4, 4.2, 5.1): the newest start
-        record in a job's folder, asked once, is the one reader of a job
-        going and the one containment test, in place of
-        `jobs.addresses.inside`. `job cancel` names a job folder; `job list`
-        lists the jobs launched from this machine (§ 5.4).
-      - femkit's travelling programs, one zip (§ 1.1), each started by the
-        one command form, `{python} <zip> <entry> [arguments]`. `job
-        prepare` goes: `study prep` is the one command that prepares.
-      - A thin `submit.sh` around one unchanged `job.sh` (§ 4.4).
-      - Prep prints both ways to run each job (§ 1.2). Every outcome's next
-        steps (`PrepareOutcome`, `LaunchOutcome`, `CancelOutcome`) come from
-        the stages' tables.
-      - GPUs are used per stage (§ 1.3).
-      - A job is what is launched (§ 5.3). When the shared geometry job
-        ends, it offers every prepped engine's case jobs.
-      - `--target` becomes `--machine`, on every command that reads run
-        facts (`framework.md` § 7.2); `case list` shows cases alone. Each
-        step reads one machine's record (§ 3, step 2). `job launch` gains
-        `--wall` (§ 5).
-      - Elmer's cut in the solve's own run: `[route.solve] cut` in Elmer's
-        declaration, run by the run script (§ 4, block 12), and a taken
-        folder linked as a folder of the run's own (§ 4.1); the
-        conversion's record holds no count. Measured here: that ElmerGrid
-        writes the cut beside linked files, and that ElmerSolver reads it
-        there.
-      - A stage made anew says why, in prep's plan, naming each entry of
-        its record that differs.
-      - The page's words, `shown`, stay in `stages.toml`: the cards read
-        them there, as a state's words are read from its table, and both
-        surfaces print them as given (14b's review; `workflow.md` § 2.1).
-      - The jobs' drift, gone with the code it lies in or fixed in the new
-        code: `script.py` writes `$prefix/bin/femkit` beside
-        `envs/control.py`'s `LAUNCHER`; the refusal of a folder with no
-        request is written three times (`folders.py`, `launch.py`,
-        `operations.py`); an input's first folder is found five times by
-        hand; `prepare.sources` serves the tests alone; the monitor's time
-        limit is a literal; `prepare.py`'s `file_of(*watched)` assumes
-        exactly one `every_run` entry; the read stage carries `{solve}`,
-        which it never runs; `ranks.json` is written for every conversion;
-        a run's words have three homes (`run.toml`'s `[states]`,
-        `files.toml`'s `[stops]`, `jobs/runs.py`), and a run's actions two.
-    - *The person's text*:
-      - `study prep`'s help (`operations.py`), the study schema's
-        descriptions (`models/study.py`), both templates' head lines and
-        resource comments
-        (`femkit/data/templates/*/studies/potential_distribution.toml`), and
-        the jobs group's line in `femkit --help`, from `groups.toml`, which
-        names `prepare`.
-      - The manual. In its README's Words table, *case*, *job* and *prep*
-        change, *batch* goes, and *loop*, *set*, *geometry job* and
-        `job.sh` are added. Its lines on jobs change. Chapter 1's run and
-        its job boxes change. Chapter 3's axes and loop, "the meshing job",
-        and its resources bullets change. Chapter 4's line on the meshing
-        job changes. Chapter 5 changes. Chapter 6's study becomes one with
-        only loop axes. Chapter 7's case IDs are made to match `case list`,
-        and the docs README's chapter 7 line with them; its jobs are run by
-        `bash job.sh` and by `job launch`, and a second machine is a second
-        run folder. Chapter 7's way to run newer code by `job prepare`, its
-        "a job refuses `--from`" and its stage launched alone go. The
-        README's Words entry *launch* names a job alone, no longer "a job,
-        or one stage".
-      - `schema docs` is run again.
-      - The code's notes that still describe three jobs change:
-        `workflow/__init__.py`, `identity.py`, `operations.py`,
-        `models/observables.py` and `engines/elmer/convert.py`.
-    - *Tests*:
-      - The Laplace demo's three sizes run as one geometry job and three
-        case jobs. Each is launched and finishes.
-      - A study with no axis that makes cases has one case job.
-      - A loop over a definition that the physics names runs inside one
-        solve on one mesh, and its observable has the loop's dimension.
-      - A set that fails makes the run failed and is named. Launching
-        again takes over the sets that are done.
-      - An axis's values come from its `function`.
-      - An observable added after a case's job ran makes prep write the job
-        again. Launching it again runs only the new stage.
-      - The geometry job's end offers every prepped engine's case jobs.
-      - A case's job, copied with its study's run folder to a machine with
-        no femkit, runs by `bash job.sh`, and femkit reads its runs
-        afterwards.
-      - `job.sh` is the same byte for byte with a scheduler and without.
-      - A job killed part way leaves its unreached stages reading "not
-        run"; a requeued start writes its line and ends.
-      - A second engine's prep finds the geometry made.
-    - *A run folder found by its machine's identity* (`jobs.md` § 1; the
-      person, 2026-12-10: "go with your recommendation"): on the machine a
-      run folder was prepared for, prep and every reader take the run
-      folder whose copy of its machine's record names this machine's
-      identity, so a project copied to the cluster uses the folder
-      prepared for it there, never a second one under another record name.
-    - *Rule 1 of "finished"* (`jobs.md` § 5.2): a run's `outputs.json`
-      records exactly the outputs its request lists. Today `run.toml` and
-      `runs.py` do not check it, so a passed check with other outputs reads
-      `finished`. The one reader of "finished" holds it, with a test that
-      fails first.
-    - `result show` through its operation for a complex value and an array
-      (`models.md` § 11.1), in place of the test calling
-      `results._number` and `_array`.
-    - *The tests of what it replaces* (the test review, 2026-12-10) are
-      deleted in this item's change, never before, since today's
-      `job launch` runs that code: in `test_jobs.py`, the request's
-      `members` case, a batch prepared whole, a member stating its job's
-      fields, a launch folder's maker naming an operation, only its launch
-      starting a run, a run never launched, a launch refusing a member in a
-      sequence alone, a launch filling a run again, a maker stating
-      resources again, the observation rules' launched, alive and empty
-      cases, a member going whole with its launch folder (two),
-      `regrouped`, a maker's action by its row, a member with no launch
-      folder, a launch folder's job ending with its maker's steps, a
-      sequence whose geometry failed, a launch refusing a member prepared
-      apart; in `test_workflow.py`, a launch folder's maker, a meshing job
-      named by its study's last step, a sequence named by the kinds, a
-      stage with runs of its own in a job not launched, resources stated
-      again, a stage waiting on a source run apart, a member whose sequence
-      is missing, a member prepared apart; in `test_definitions.py`, the
-      meshing sequence's names and a kind declared before a kind it takes
-      from (two); `test_core`'s two `subject = true` cases; `test_api`'s
-      option femkit fills (`in_sequence`, `in_job`); `test_projects`'
-      `launch:` cases; `test_packages`' per-environment tables; and
-      `kit.own_maker`.
+14b. [ ] The run layer's remainder. The audit of 2026-12-14 found the rest
+    built, or moved to J, M4, slice 2 (15), 14e and 18c:
+    - `result show` tested through its operation, for a complex value and an
+      array: `test_results.py` calls its private helpers;
+    - `observe.json` naming the study and the engine twice, against "held
+      once";
+    - the monitor's GPU query's literal 30 s time limit (J's);
+    - a solve that loops by itself: `definitions.md` § 4 points to "after
+      14b", and no item holds it. Given an item, or the pointer dropped.
+    S.
 
-    Before 14e and slice 2, which build on these jobs. L.
-
-**The read path, one structure** (the person, 2026-12-12: "a systematic
-architecturally sound product, not a pile of rules")
+**Following the read path and a job's end** (14i, 14n, 14o: built and landed)
 
 14l. [ ] A defect found while building 14i, not yet reproduced by me: `study
     prep` in Elmer refused itself for a component whose script writes its own
@@ -476,63 +261,50 @@ architecturally sound product, not a pile of rules")
       `together` (framework.md § 6).
     S.
 
-14n. [ ] The page sees your edits when you come back to it, by a timestamp
-    check, never a full read (the person, 2026-12-13).
-    - *Why.* You edit a part in your own editor and come back to the
-      page's tab: today it shows what it read before, until you press
-      Refresh.
-    - *The design.* Each document carries the time and size of every file
-      it read and every folder it listed, recorded by the reader that read
-      them: the opened project and the opened run folder, never a list
-      written by hand. When the browser says the tab is shown again, the
-      page asks the server whether those still stand. The server compares
-      the times and sizes alone, reading no file. Only where one changed is
-      the document read again; else nothing is read and nothing is drawn
-      again.
-    - The same check replaces the full read every 5 s while a document is
-      live (`web.md` § 9.1): it is read again only once a run wrote
-      something.
-    - A full read can always be forced (the person, 2026-12-13: "you can
-      always enforce a refresh/reread - make the ui able to do that and/or
-      having cli provide this enforced update/refresh/reread"):
-      - on the page, Refresh reads everything, past the timestamp check: the
-        way past a time that misleads, as an edit saved from another node of
-        a cluster can show its new time late on the node that serves the
-        page;
-      - on the command line, every command reads anew, never from a stamp or
-        an answer held, so a command typed again is a full read. The
-        contract says so in words.
-    - The earlier tool's history panel compares size and time by default,
-      and content on request.
-    - Its contract first: `web.md` § 9.1, `api.md` § 2.4. M.
+14r. [ ] A job started where femkit never runs again (the person,
+    2026-12-14: "go with (a)"). A start with no end record, on a host femkit
+    never asks again — a job typed by hand inside an allocation on a compute
+    node, one a scheduler killed outright at its wall — holds its project on
+    every other node with no end. Its start record holds the job's wall; once
+    its start plus its wall has passed, it reads over on every node, as a
+    run's rule 5 ends a run. The earlier tool: "a job this machine cannot ask
+    about holds nothing". Contract first (`jobs.md` §§ 4.2, 5.1), then test
+    design, builder, review. S.
 
-14o. [ ] A job's end, a record written once, read by the one reader (the
-    person, 2026-12-13: "the status should be a persistent flag only
-    updated by the parser", that reader being femkit's one reader of a
-    run's and a job's records, `jobs/runs.py`).
-    - *Why.* `job.sh` writes a start record and no end record. So whether a
-      job still goes is asked of its process, which cannot be done from
-      another node of a cluster that shares the home. Launched on login
-      node A, a job reads `running` forever on login node B, even after
-      every stage of it finished, and its project stays held, "on A: ask
-      there".
-    - *The design*, as a run's end already is: its script writes
-      `ended.json`, the one reader of "finished" writes `finished.json`
-      once, and a run found over is written `gone.json` once. `job.sh`
-      writes the job's end record when it ends, beside its start record.
-      The one reader of a job's state reads its start and end records and
-      its stages' `finished.json`, and asks a process only where there is
-      no end record and the job started on this machine. So a job that
-      ended reads so on every node.
-    - A job cut off with no end (a node losing power) is still said as it
-      is today: on its host, the process asked; elsewhere, "on A: ask
-      there".
-    - A full read can always be forced (the person, 2026-12-13): the job's
-      state is never stored, only the records it rests on. The one reader
-      derives it from them each time it is asked, so `job status` typed
-      again, or the page's Refresh, reads them all anew.
-    - Its contract first: `jobs.md` §§ 4.2, 5.1, 5.4, 5.5 and `job.toml`.
-      M.
+14p. [ ] A run stopped with no end of its own, read from another node,
+    reads `running` until its wall, or for ever with no wall, and its job
+    shows that stage running though the job has ended. A run's
+    `started.json` names its job's start, so the run reads its job's end
+    record, or its cut-off record, as its own job's word (`jobs.md` § 5.2). After
+    14o. S.
+
+14q. [ ] Generated files built from source, never kept in git (the person,
+    2026-12-14: "we have one model: bootstrap with install script that will
+    have all env correct, and our source will build/run everything from
+    there. there is no point saving things that will always change and has
+    no reason for persistent storage"; and, of the reference pages, "they
+    should (1) be gone from git, and (2) renamed so that they do not mislead
+    me again").
+    - *What leaves git*, each written by a femkit command from our work:
+      the built page, `femkit/web/static/` (`web build`); the page's
+      generated inputs, `frontend/src/generated/`, and its mark,
+      `frontend/public/mark.svg` (`schema docs`); the pages of femkit's file
+      formats, `docs/reference/` (`schema docs`).
+    - *What stays, each with its reason*: `scripts/install-env-data.sh`,
+      which the install script reads before any femkit environment exists;
+      `frontend/package-lock.json`, the versions chosen, a decision; the
+      manual's chapters, whose prose is the person's; `programs.toml`'s
+      versions, each a recorded decision.
+    - *The rename*: `docs/reference/` becomes `docs/formats/`, each page's
+      first line saying it is generated by `femkit schema docs`; every link
+      to it follows.
+    - *Built where used*: `web build` runs `schema docs` first; `serve
+      start` and `serve restart` build the page as a step of their plan
+      where it is missing or older than its sources; `.gitignore` names the
+      four paths.
+    - *Contract first*: ADR 0009 decision 3 amended; `web.md` § 3;
+      `docs/README.md`'s folder table; `framework.md` § 1's map rows; the
+      tests that held these files against git. M.
 
 **The translation, the rest (T)**
 

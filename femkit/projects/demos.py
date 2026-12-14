@@ -195,7 +195,7 @@ def place(project: Project, fresh: Template) -> None:
 
 
 def replace(project: Project, layout: Layout, fresh: Template, moved: Aside, moment: str,
-            relocated: Callable[[Path, Path | None], list[str]]) -> Path:
+            relocated: Callable[[Path, Path], list[str]]) -> Path:
     """A demo replaced (module docstring): what ``moved`` names moved, as it stood, into
     `replaced/<moment>/`, ``moment`` the replacement's own, taken as it runs — never its plan's
     (api.md § 3) — each folder whole, each ended job's address under it relocated by the run layer's

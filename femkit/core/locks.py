@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable, Iterator
 
-from femkit.core import dirs
+from femkit.core import dirs, reading
 from femkit.core.errors import Busy
 from femkit.core.process import Identity, identify
 from femkit.core.sentence import say
@@ -37,9 +37,14 @@ def lock_path(subject: str) -> Path:
 def is_held(subject: str) -> bool:
     """Whether another live process holds the subject's lock alone — is changing it; observed,
     never decided from the file's text. A shared hold is a use, and leaves this False; this
-    process's own hold is no other's: what it observes under its own lock reads as free."""
+    process's own hold is no other's: what it observes under its own lock reads as free. The kernel
+    answers it, and no time shows it: a read that asks it rests on what no event shows, and gives
+    no tag (api.md § 2.4)."""
     path = lock_path(subject)
-    if subject in _held or not path.exists():
+    if subject in _held:
+        return False
+    reading.unseen()
+    if not path.exists():
         return False
     fd = os.open(path, os.O_RDONLY)
     try:

@@ -856,10 +856,11 @@ written, `machine-in-name`, naming the study and the machine.
     is observed by `femkit/data/states/project_folder.toml`
     ([`core.md`](core.md) § 7) over the folder's facts:
     - `in_job`, in a job: a job still runs in it, here or on another host
-      that shares this home, which cannot be asked from here: *on HOST: ask
-      there*. The one test of whether a job runs in a folder is the jobs
-      domain's: the newest start record of each job folder in it, asked
-      once ([`jobs.md`](jobs.md) § 5.1, the job's word). The job folders
+      that shares this home, which cannot be asked from here while its
+      start has no end record and no cut-off record: *on HOST: ask there*.
+      The one test of whether a job runs in a folder is the jobs domain's:
+      each job folder in it, read once by the one test of a job going
+      ([`jobs.md`](jobs.md) § 5.1). The job folders
       are found by the layout's job form, in its `runs/` and in each old
       copy under `replaced/` (`copies`, § 4), never by walking the folder.
       So a job of a study since renamed or removed is found too

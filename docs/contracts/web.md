@@ -13,6 +13,7 @@ styles and help
 | rule | § |
 |---|---|
 | Every route is derived from the operation registry. A request body is the request model and nothing else | 1 |
+| A read's answer carries a tag of what it rested on. The page checks an answer it holds by that tag, when the page is shown again and while the answer is live, and the server opens no file while all of it stands. Refresh reads everything again | 1, 9.1 |
 | The page is built from the registry, the schemas and the server's documents, never from a list of its own. It writes only through plan and apply | 2 |
 | `web build` builds the page in the `web` environment, `web test` runs its tests there, and the page is shipped with its hashes | 3 |
 | `serve` is a state machine observed from its lock and its pidfile. A supervisor runs the application | 4 |
@@ -55,7 +56,7 @@ reasons for the page's form.
 |---|---|
 | `GET /api/operations` | Every operation the page offers ([`api.md`](api.md) § 2, `surfaces`). It gives each operation's name, its routes, description, `effect`, group and command words (`core/commandline.py`). It gives its `fills` (`Fill.of`, the one builder), and its request and result JSON schemas. It gives `choices`: for each request field whose values are declared data, the names declared now (`schema.choices`) |
 | `GET /api/page` | The page declaration (§ 8.1), loaded against the operations the server serves. Its `ETag` is the digest of the declaration and the page's schemas, as this server's own code gives them. Its `Femkit-Restart` is the line that restarts this server (§ 9.1) |
-| `POST /api/<name>` | A read-only operation: request JSON in, result JSON out |
+| `POST /api/<name>` | A read-only operation: request JSON in, result JSON out. Its answer carries an `ETag`, the tag of what the read rested on ([`api.md`](api.md) § 2.4). To ask whether an answer it holds still stands, the page sends the same request with that tag in `If-None-Match`. The server then looks at the times and sizes the tag stands for, and at the clock, and opens no file. Where they all stand, it answers `304 Not Modified`, with no body. Otherwise it reads anew, and answers the new result with its new tag. A tag it does not hold for this operation and this request is answered by a full read too (below) |
 | `POST /api/<name>/plan` | A changing operation: request JSON in, plan JSON out |
 | `POST /api/<name>/apply` | It takes `{"request": …, "digest": …}`. It plans again, and refuses with `PlanStale` unless the new plan's digest equals the one the person saw. The digest stays the same while nothing the plan rests on changed, since a plan holds no moment ([`api.md`](api.md) § 3). Then it applies. A refusal before the run starts is answered as any other. Otherwise the answer is JSON lines. As each run starts, a line `{"operation": "<subject>/<time>", "steps": […]}` gives its operation directory, which is the address `GET /api/events/…` and `GET /api/tail/…` take. The line also gives the steps that run runs, as its own plan states them, by the IDs its event log names, each with the heading it stands under ([`api.md`](api.md) § 3). An operation over several subjects runs once per subject (core.md § 6). The last line is the outcome, or the defect. The apply runs to its end whether or not the page still reads. Two shapes of file exist, each the operation's own ([`api.md`](api.md) § 2.3). For an operation whose request declares an `upload`, the apply's body is the file itself, streamed, with its request and digest in the query. The apply is handed the stream beside its request. That is `project upload`. For an operation whose outcome is a file, the outcome's last line carries a one-time download address beside the file's name and size. That is `project archive`. An upload's apply is read whole in the request's own thread, before its answer begins, and is answered with the same lines |
 | `GET /api/download/<one-time token>` | The file a `FileOutcome` is. It is made as it is sent, by its operation's `stream(outcome)` ([`api.md`](api.md) § 2.3): a zip, made by `persist.zip_stream` as it reads the files. It is written nowhere on the server. It is sent under its name, with its exact length as `Content-Length`. The token is made for that outcome alone, and is good once and for a short while. So the session's token never stands in an address a browser may keep or log. A cut connection ends the response short of its length, and so does a file that is shorter when it is read than when it was measured. So the download reads as failed, and a short zip is never taken for whole. A file that is longer is sent cut at its measured size, and the operation's log names it. This is the one `/api` route besides the health route that takes no session token. Its own token is its credential, since a browser's download sends no header (§ 5) |
@@ -67,11 +68,35 @@ reasons for the page's form.
 | `GET /api/docs/<path>` | One of them, with its text and its headings, each heading with its link anchor. Or an image a document shows, as data. Any other path is 404 |
 | `GET /`, `GET /docs` and `/static/…` | The built front end. `/docs` opens it as the document viewer |
 
-HTTP status follows [`api.md`](api.md) § 4.3:
+HTTP status follows [`api.md`](api.md) § 4.3, and a read's check adds one:
 
 - 200 for a result, exit 0 or 1 (the body says `ok`);
+- 304 for a read whose tag still stands, with no body;
 - 409 for a refusal;
 - 500 for a defect, with the log path.
+
+**A read's tag.** A read-only route's answer carries one, a result's and a
+refusal's alike. Two carry none: a defect, and an answer whose read started
+a process, since nothing here sees what that process reads
+([`api.md`](api.md) § 2.4).
+
+- The tag is weak, `W/"<digest>"`: it promises the same files, not the
+  same bytes. Its digest is `persist.canonical_sha256` of the operation,
+  its request and what the read rested on. So two reads of an unchanged
+  world give one tag.
+- It travels in the headers alone, never in the body. The answer's `ETag`
+  gives it, and the request's `If-None-Match` sends it back.
+- The server keeps what each tag stands for in its memory, shared by its
+  threads: each file and folder with its time and size, and each moment.
+  It keeps no answer and nothing read, and it is never read in place of a
+  file: it only says whether to read again. The store is bounded, and the
+  oldest tag goes first. A tag no longer held, or one from before a
+  restart, costs one full read, never a wrong answer.
+- HTTP defines `304` for a GET or a HEAD. femkit's reads are POST only
+  because their request is a JSON body, and they change nothing. HTTP's
+  answer for any other method, `412 Precondition Failed`, would show as a
+  failure in the browser's console at every check. So a check is answered
+  `304`.
 
 A request body is the request model and nothing else. No field takes
 executable text, a shell fragment, an environment variable, or a path
@@ -394,7 +419,7 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
   - its next step, after the choosers it acts on, as the person's mockup of
     Runs shows it (2026-11-29);
   - at its end, Refresh (`controls.refresh`): its document and its panels
-    read again from the person's files (§ 9.1).
+    read again whole from the person's files, past the check of § 9.1.
 
   The canvas's own controls stand in a toolbar above it, over no node. The
   fit shows the whole graph, but never at a zoom below the readable minimum
@@ -1738,7 +1763,9 @@ derived is never written in the file (`page.Page`: the file's model
   `GET /api/operations` (§ 1); the token's key in the address's fragment,
   and the form of its header, `Authorization: Bearer <token>` (§ 5); the
   apply's field names, `request` and `digest`; the stream's media type and
-  the keys of its lines (§ 1); and the separator that ends an address's
+  the keys of its lines (§ 1); the headers a read's tag travels in, `ETag`
+  and `If-None-Match`, and the status that says it still stands, `304`
+  (§ 1); and the separator that ends an address's
   form ([`projects.md`](projects.md) § 5). Each has its one home in the
   server, and the bundle carries what the page needs before its token.
 - **The door's words** (`door`). They are what the web adapter and its door
@@ -1903,8 +1930,9 @@ holds this ([`testing.md`](testing.md) § 3).
   server. It reaches each route by the grammar it receives (§ 8.1, "The
   gate and the addresses"): the bundle's addresses, and each operation's
   routes as `GET /api/operations` gives them. It is the one reader of the
-  server's answers. Each answer comes back as ok, refused (with its next
-  steps), defect (with its log), token missing, unreachable or unreadable.
+  server's answers. Each answer comes back as ok, unchanged (to a read sent
+  with its tag, § 1), refused (with its next steps), defect (with its log),
+  token missing, unreachable or unreadable.
   Each is said one way, and never painted as data. One renderer draws the
   server's sentences (`Sentence`, § 9.2).
   - A refusal's and a finding's sentence comes as its template and its
@@ -1918,21 +1946,37 @@ holds this ([`testing.md`](testing.md) § 3).
   workspace's document, its panels' and its choosers' choices are each the
   answer of a read-only operation, its request taken from the context. Each
   is read once and held in the one store (below), by its operation and its
-  request. Every part that shows it takes the one held: the canvas, the
-  list beside it, the inspector, a panel, and a chooser that reads the same
-  operation. Where several ask at once, they take its one answer. A part
-  drawn again, or a workspace opened again, takes what is held, while
-  nothing below has made it old. A document is read again only:
+  request, with the tag its answer carries (§ 1). Every part that shows it
+  takes the one held: the canvas, the list beside it, the inspector, a
+  panel, and a chooser that reads the same operation. Where several ask at
+  once, they take its one answer. A part drawn again, or a workspace opened
+  again, takes what is held, while nothing below has made it old or asked
+  for its check.
+
+  A document is read again whole only:
   - when the context changes its request, which makes it another document;
   - after an action ended (§ 8.5): every document shown at once, and each
     other one held when it is next shown;
   - at a press of the workspace's Refresh (`controls.refresh`, § 2.2): its
-    document and its panels';
-  - while its answer says it is live (`live`, [`api.md`](api.md) § 2.3), at
-    the interval of the motion token `timing.follow`. It stops when an
-    answer says it is not.
+    document and its panels'. Refresh sends no tag. It is the way past a
+    time that misleads: an edit saved on another node of a cluster can show
+    its new time late on the node that serves the page.
 
-  No view asks the client for a document itself.
+  At two other moments, a document held is checked rather than read
+  whole. The page sends its request with its tag (§ 1). An answer
+  `unchanged` keeps what is held, and nothing is drawn again. A new answer
+  takes its place. The two moments are:
+  - when the page is shown again: the browser's `visibilitychange` to
+    `visible`, or the window's `focus`, since an editor in a window beside
+    the browser hides no tab. Every document shown is checked at once, and
+    each other one held when it is next shown;
+  - while its answer says it is live (`live`, [`api.md`](api.md) § 2.3), at
+    the interval of the motion token `timing.follow`, in place of a full
+    read. It stops when an answer says it is not.
+
+  A document held with no tag is read whole where it would be checked, and
+  so is one both made old and asked for its check. No view asks the client
+  for a document itself.
 - **Never a blank window.** When femkit is rebuilt under an open page, a
   piece of the old page is gone from the server. Asking for it fails, and
   the page reads itself again, once for each build of it (`main.tsx`,

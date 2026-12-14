@@ -73,6 +73,7 @@ to_follow = "to follow it"
 
 [lines."job.status"]
 allows = "what its state allows"
+elsewhere = "on {host}: ask there"
 
 [lines."job.list"]
 none = "no job launched from this machine"

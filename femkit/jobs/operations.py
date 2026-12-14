@@ -336,7 +336,7 @@ def _basis(ctx: Context, paths) -> dict:
     and runs."""
     out, files = {}, layout.read_once(ctx)
     for p in map(Path, paths):
-        newest = run_folder.newest_start(ctx, p)
+        newest = runs.newest_start(ctx, p)
         out[str(p)] = {"request": persist.sha256(p / files.name("request")),
                        "prepared": persist.sha256(p / files.name("prepared")),
                        "start": persist.sha256(newest) if newest is not None else None,
@@ -533,8 +533,11 @@ def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
         seen = rf.job(folder)
         f = seen.facts
         first = f.first.facts.newest.words if f.first is not None and f.first.facts.newest else ""
+        there = reports.line(JOB_STATUS, "elsewhere", host=f.going.job.host) if f.going.going is None else ""
+        words = "; ".join(filter(None, [first if not m.own(seen.state) else "", there,   # where to ask (§ 5.1, rule 4)
+                                        f.going.asked]))                                 # its cut-off record unwritten
         return JobStatusResult(folder=req.dir, shows=seen.word or "", state=seen.state.value,
-                               describe=_said(m, seen.state, first if not m.own(seen.state) else ""),
+                               describe=_said(m, seen.state, words),
                                stages=stage_rows(f), next=writing.job_steps(ctx, folder, seen, made_for(ctx, folder)))
     m = stages.machine(ctx)
     seen = rf.stage(folder)
@@ -589,7 +592,6 @@ class JobListResult(Result):
 def job_list(req: JobListRequest, ctx: Context) -> JobListResult:
     """List the jobs launched from this machine, their states and their stages'. A job that has ended
     is shown once, with its next steps, then dropped from the list."""
-    here = dirs.host()
     jobs, unreadable = [], []
     m = stages.job_machine(ctx)
     for file, held in addresses.listing():
@@ -597,7 +599,7 @@ def job_list(req: JobListRequest, ctx: Context) -> JobListResult:
             unreadable.append(str(file))
             continue
         a: addresses.JobAddress = held.value
-        going = addresses.going(a, here)        # the process it launched: its start record may not be written yet
+        going = addresses.going(ctx, a)         # the one test of a job going, handed its address (§§ 5.1, 5.4)
         if going is None:
             jobs.append(JobRow(id=a.id, how=f"{a.how}, {a.time}", folder=a.folder,
                                going=f"on {a.host}: run job list there"))
