@@ -19,7 +19,7 @@ import pytest
 from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.engines import form, parsing
-from femkit.engines.ngsolve.solve import tables
+from femkit.engines.program import tables
 from femkit.engines.stages import documents
 from femkit.models import inputs as solving
 from tests import kit

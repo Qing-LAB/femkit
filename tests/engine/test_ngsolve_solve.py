@@ -1,8 +1,9 @@
-"""femkit's main loop for NGSolve, its library and the electrostatics module (translation.md § 12),
-run inside the person's `ngsolve` environment as a run holds them: copied flat into the run's folder
-with every module they run with, on case tables written as the layout places them and a mesh Netgen
-saved. NGSolve's parser around them: its write's tables solved, its status run as the solve's check
-runs it, and its read as the read stage runs it, in `postprocess`.
+"""NGSolve's solve entry, running femkit's main loop with femkit's library for NGSolve and its
+electrostatics module (translation.md § 12), inside the person's `ngsolve` environment as a run
+holds them: started from femkit's zip with every module its chain reaches, on case tables written as
+the layout places them and a mesh Netgen saved. NGSolve's parser around them: its write's tables
+solved, the status of femkit's program package run as the solve's check runs it, and its read as the
+read stage runs it, in `postprocess`.
 
 The Laplace square: 0 V on its left side, 1 V on its right, its top and bottom insulated, its
 coordinates scaled by one half. Its potential is φ = 2x exactly, at every point, and linear elements
@@ -16,7 +17,7 @@ import tomllib
 from pathlib import Path
 
 from femkit.engines import reporting
-from femkit.engines.ngsolve.solve import tables
+from femkit.engines.program import tables
 from tests.kit import ctx, handed, inside, said, staged
 
 #: The unit square, meshed by Netgen and saved in its own format with every group's name: the body
@@ -80,11 +81,12 @@ relative_permittivity = 1.0
 ROUND_OFF = 1e-12
 
 def ran(tmp_path: Path, text: str):
-    """The main loop run on the tables ``text`` in a run's folder of its own, started from femkit's
-    zip as prep writes it (jobs.md § 1.1), beside the square's mesh: the folder and the result."""
+    """NGSolve's solve entry run on the tables ``text`` in a run's folder of its own, started from
+    femkit's zip as prep writes it (jobs.md § 1.1), beside the square's mesh: the folder and the
+    result."""
     work = tmp_path / "run"
     work.mkdir()
-    main = staged("ngsolve/solve/main.py", work)
+    main = staged("ngsolve/solve.py", work)
     (work / "square.py").write_text(SQUARE)
     assert inside("ngsolve", ["python", "square.py", "square.vol"], work).ok
     (work / "tables.toml").write_text(text)
@@ -181,7 +183,7 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
 
     work = tmp_path / "run"
     work.mkdir()
-    solve = staged(d.parser.solve, work, d.parser.path)          # the main loop and the parser, in one zip
+    solve = staged(d.parser.solve, work, d.parser.path)          # the solve entry and the parser, in one zip
     zip_, parser = solve[0], d.parser.path
     (work / "square.py").write_text(SQUARE)
     assert inside("ngsolve", ["python", "square.py", "mesh.vol"], work).ok

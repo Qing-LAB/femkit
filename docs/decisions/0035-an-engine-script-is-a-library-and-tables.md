@@ -23,8 +23,8 @@ M9). It is amended by
 - in decision 1 and its consequences' `solve/`, the main loop, the tables'
   layout, a run's status and its read are femkit's, one package shared by
   every engine whose input is a program, and such an engine brings its
-  library and one module for each formulation (decision 5 there; not built
-  yet: plan § 4, checklist item 14e);
+  library and one module for each formulation (decision 5 there; built
+  with plan § 4, checklist item 14e, step 3);
 - in decision 10, a block runs where the run layer's one table of where
   each tool runs says, never where its declaration names (decision 2
   there; not built yet: plan § 4, checklist item 14b);

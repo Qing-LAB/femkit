@@ -545,7 +545,7 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     """What the engine does not take of what the study asks, each a note on the solves it concerns,
     never a refusal (models.md § 7): each key of the mesh recipe the study's recipe states whose row
     on the route of the engine's plan says the route does not take it — from that declared row; and,
-    for an engine whose input is a program — its parser names femkit's main loop — a study whose
+    for an engine whose input is a program — its parser names its solve entry — a study whose
     solve asks more than one rank, the main loop running whole on each, so each rank solves the
     whole problem and writes the same files."""
     solves = [s for s in p.derived.stages.values() if s.handed is not None]

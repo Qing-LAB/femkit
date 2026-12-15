@@ -404,18 +404,21 @@ output. An observe stage computes each observable at each set. A case with
 no loop runs one set.
 
 **An engine's tool gives programs** that its stages' commands name by a
-placeholder: `{parser}`, its parser, and `{solve}`, its main loop, where
-its input is a program. One its declaration leaves out is given by none.
-So the solve's check, which the kind states, runs the parser's `status`,
-and the read's program runs its `read`. The solve's program is its form's
-command. For an engine whose input is a program, that command names the
-main loop as `{solve}`; Elmer's runs `ElmerSolver`, and names no program of
-femkit's. **A stage carries only the programs its own commands name**: a
-read carries the parser and never the main loop. An engine names its main
-loop in its declaration, `[parser] solve`, an entry of femkit's registry of
-programs, and loading refuses a parser or a main loop the registry does not
-hold, at its key ([`models.md`](models.md) § 9.1; [`jobs.md`](jobs.md)
-§ 1.1).
+placeholder: `{parser}`, its parser, and `{solve}`, its solve entry, which
+runs femkit's main loop, where its input is a program. One its declaration
+leaves out is given by none. So the solve's check, which the kind states,
+runs the parser's `status`, and the read's program runs its `read`: for an
+engine whose input is a program, the status and the read of femkit's program
+package, which its parser names as its own
+([`translation.md`](translation.md) § 12.5). The solve's program is its
+form's command. For an engine whose input is a program, that command names
+its solve entry as `{solve}`; Elmer's runs `ElmerSolver`, and names no
+program of femkit's. **A stage carries only the programs its own commands
+name**, each with the modules its chain reaches: a read carries the parser
+and never the main loop. An engine names its solve entry in its declaration,
+`[parser] solve`, an entry of femkit's registry of programs, and loading
+refuses a parser or a solve entry the registry does not hold, at its key
+([`models.md`](models.md) § 9.1; [`jobs.md`](jobs.md) § 1.1).
 
 An engine's declaration says nothing of how its environments are
 installed, nor where its tools run, and no stage is made from that
@@ -446,16 +449,23 @@ standard form, `form/nodes`. Translators come after it, and take standard
 forms alone (§ 2.4).
 
 The solve kind's `before` is femkit's names check,
-`stages/check_names.py`. It is handed two things:
+`stages/check_names.py`. It is handed three things:
 
 - the group names the input uses, as the `names` document, which folder
-  writing writes from the writer input;
-- the engine's mesh report, `mesh/report`, which the solve takes.
+  writing writes from the writer input, with the engine's `[groups]` row
+  keyed `shared` ([`translation.md`](translation.md) § 5);
+- the engine's mesh report, `mesh/report`, which the solve takes;
+- the built geometry's groups, `geometry/groups`, each with its pieces,
+  taken from the run the solve's mesh was made from. Not built yet (plan
+  § 4, checklist item 14e, step 6), nor the `shared` row in `names`.
 
 It passes when every name is among the report's. Otherwise it stops the run
 before the engine starts, naming each missing name. It is needed because
 both engines drop a section whose name their mesh lacks, without a word
-([`models.md`](models.md) § 9.1).
+([`models.md`](models.md) § 9.1). Where a group the input names shares a
+piece with another, it says the `shared` row's note in the run's log,
+naming both groups, and passes all the same
+([`translation.md`](translation.md) § 5).
 
 The observe kind's `brings = "observables"` is the one home of what runs
 every observables part's `observe.py`: femkit's observe program. Where it
@@ -530,12 +540,13 @@ where the run layer's table says that tool runs ([`jobs.md`](jobs.md)
 
 These are joined with what makes them
 ([ADR 0027](../decisions/0027-the-translation.md) decisions 1, 9),
-NGSolve's route's `mesh/netgen-vol` and `solve/ngsolve-npz` among them:
+NGSolve's route's `mesh/netgen-vol`, and `solve/nodes-npz`, the export of
+femkit's program package, among them:
 
 | type | file | format | opened with |
 |---|---|---|---|
 | `mesh/netgen-vol` | `mesh.vol` | Netgen's own mesh, with every group's name. Netgen's meshing stage writes it, on NGSolve's route from the geometry ([`geometry.md`](geometry.md) § 8) | — |
-| `solve/ngsolve-npz` | `nodes.npz` | NumPy's archive of each node's coordinates, each field and each node's groups, which femkit's library for NGSolve exports at the main loop's end, for the read ([`models.md`](models.md) § 9.1) | — |
+| `solve/nodes-npz` | `nodes.npz` | the export of femkit's program package, the one file of one form every engine whose input is a program writes: NumPy's archive of each node's values, which the engine's library writes at the main loop's end, for the package's read. Its form and its type are [`translation.md`](translation.md) § 12.5's | — |
 | `mesh/elmer` | `mesh/`, a folder | ElmerGrid's mesh: the folder ElmerSolver reads. It holds `mesh.nodes`, `mesh.elements`, `mesh.boundary`, `mesh.header`, `mesh.names` and `entities.sif`, as measured. It is the same whatever the solve's process count (§ 2.3; [`geometry.md`](geometry.md) § 8) | — |
 | `mesh/report` | `report.json` | each kept group's regions as the engine names them (Elmer's numbers, NGSolve's region names), and its elements there. The stage of the engine's route that makes the engine's mesh writes it. It is the one home of a group's regions there ([`geometry.md`](geometry.md) § 8) | — |
 | `form/nodes` | `nodes.nc` | the first standard form (§ 2.4), which every engine's parser's read gives: a solve's values at its mesh's nodes. It is a file of the one store. It holds the dimension `node`; the coordinates `x`, `y` and, in 3-D, `z`, each a length in metres; and a variable for each field the solve wrote, named by the formulation's declared name, such as `potential`, electrostatics' `unknown`, with its `units`. It also holds `group`, the coordinate of the names of the groups the solve's input names, and `in_group` over `node` and `group`, which says whether each node lies in each group | any netCDF reader |
@@ -1094,7 +1105,7 @@ recorded.** It rests on the match, and on what each solve's form says it
 writes. These run in prep's plan, and nowhere else. So prep records it, in
 `computed/<study>/held_back.json` ([`projects.md`](projects.md) § 2). The
 record holds each held-back stage by its ID, with the finding that holds it
-back: its code, its subject, its message and its steps. Each `study prep`
+back: its code, its subject and its message. Each `study prep`
 writes it for the stages it decided, in its engine, and keeps every other
 entry. `study flow`, `case show` and the page read the record, and run no
 engine's `write`. A stage whose ID is new since the record was
@@ -1319,7 +1330,7 @@ written: stages are made for a chosen engine (§ 1).
 | `model_prep` in a state that does not allow its use, for a project with a computed definition | `Refused` · `not-allowed` (or `Busy`, while a command holds it) | `model_prep`; next: that state's own steps ([`envs.md`](envs.md) § 2.2), `env install model_prep` where it is absent |
 | the cases cannot be made: the refusals of [`models.md`](models.md) § 5.3, passed through as they are, kind, code and subject. `study flow` passes them too | theirs | theirs |
 | prep or `study flow` naming no engine. Prep is the consolidation for an engine, and there is nothing to consolidate without one | `UsageError` · `engine-unchosen` | the study; next: the same command with `--engine E`, for each engine that can solve the study |
-| a line the engine cannot take, `unsupported`, with no customization covering it (§ 6). With plan § 4, checklist item 14e, it is not refused: the solves it concerns are held back, every other stage is written, and prep exits 0. Until then prep is refused ([`models.md`](models.md) § 7) | `match-open` (a warning of prep's plan and outcome, one per such line, 14e); until then `Refused` · `unsupported` | with 14e, the study's file, naming the line and each solve it holds back ([`models.md`](models.md) § 7); next: `study match STUDY --engine ENGINE`, a customization, or another engine. Until then, every line is in one refusal, the first line its subject, with no next step |
+| a line the engine cannot take, `unsupported`, with no customization covering it (§ 6). With plan § 4, checklist item 14e, it is not refused: the solves it concerns are held back, every other stage is written, and prep exits 0. Until then prep is refused ([`models.md`](models.md) § 7) | `match-open` (a warning of prep's plan and outcome, one per such line, 14e); until then `Refused` · `unsupported` | with 14e, the study's file, naming the line and each solve it holds back ([`models.md`](models.md) § 7); next: the held-back solve's next steps ([`jobs.md`](jobs.md) § 5.5). Until then, every line is in one refusal, the first line its subject, with no next step |
 | an observables part that reads the study has an error. It is not refused: its observe stages are held back, every other stage is written, and prep exits 0 | `part-errors` (a warning of prep's plan and outcome, one per part) | the part, naming the observe stages it holds back; next: `project check` |
 | a standard form that a part reading the study takes, which no chain of output translators reaches from what a solve's form says it writes (§ 2.4). It is not refused: that part's observe stages in the engine are held back, and prep exits 0 | `form-unreached` (a warning of prep's plan and outcome, at the part's `takes.forms`) | the part's `takes.forms`, naming the engine and the observe stages it holds back; next: `project check` |
 | on a machine with a scheduler, a job whose stages' tables name different queues, which one header cannot hold ([`jobs.md`](jobs.md) § 1.2). This is not built yet (plan § 4, M4) | `Refused` · `queue-differs` | the study's tables, each with its queue |

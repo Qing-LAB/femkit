@@ -9,9 +9,11 @@ holds it, and ρ each body's free charge, as its `source` section holds it. A fa
 or a `natural` one, carries Φ_F = 0. Integrating by parts over each body gives each face's term once
 (science § 3). In 2-D `per unit depth` and in 3-D `full`, the equation is as written (science § 6).
 
-It answers the one call of a formulation's module, `parts`, with femkit's library; it is the same
-text for every case. In a run it lies beside the library, the tables' layout and the message
-renderer, imported as `femkit_ngsolve`, `tables` and `sentence`.
+It answers the one call of a formulation's module, `parts` (translation.md § 12.3), with femkit's
+library for NGSolve; it is the same text for every case. NGSolve's solve entry hands it to femkit's
+main loop, which calls it by the formulation the tables name. In a run it lies beside the library,
+the tables' layout and the message renderer, imported as `femkit_ngsolve`, `tables` and
+`sentence`.
 """
 
 from __future__ import annotations
@@ -20,7 +22,8 @@ import ngsolve
 
 if __package__:                              # femkit's own tree: the modules as femkit holds them
     from femkit.core.sentence import one_of, say
-    from femkit.engines.ngsolve.solve import femkit_ngsolve as library, tables
+    from femkit.engines.ngsolve import femkit_ngsolve as library
+    from femkit.engines.program import tables
 else:                                        # in a run, beside it
     import femkit_ngsolve as library
     import tables

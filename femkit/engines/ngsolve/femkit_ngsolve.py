@@ -1,7 +1,8 @@
-"""femkit's library for NGSolve (models.md § 9.1; ADR 0035 decision 4): one API, through which
-femkit's main loop and every formulation's module build. Each function takes the case, then the step
-and the physics where it reads their tables, then the mesh, and builds one piece in NGSolve's own
-objects:
+"""femkit's library for NGSolve (models.md § 9.1; translation.md § 12.3; ADR 0035 decision 4): one
+API, through which femkit's main loop and every formulation's module build. The main loop calls
+five of its functions, `load`, `mesh`, `setting`, `solve` and `export`; NGSolve's solve entry hands
+it to the main loop. Each function takes the case, then the step and the physics where it reads
+their tables, then the mesh, and builds one piece in NGSolve's own objects:
 
     load(path)                                       the case: the tables, its schema checked
     mesh(case)                                       the mesh, with every group's name, scaled
@@ -13,7 +14,8 @@ objects:
     fluxes(case, step, physics, mesh, test)          the sum of each face's flux term
     sources(case, step, physics, mesh, test)         the sum of each body's source term
     solve(case, step, mesh, parts)                   the step's solve: its fields by name
-    export(case, mesh, fields)                       each node's values, `nodes.npz`
+    export(case, mesh, fields)                       each node's values, `nodes.npz`, the export of
+                                                     femkit's program package (translation.md § 12.5)
 
 Every value a function reads from the tables it reports through the reporting module, by its
 section and key, spelled as the tables spell it: read back from NGSolve's objects where they hold
@@ -21,10 +23,12 @@ it, once applied, and otherwise as it was handed to NGSolve. A section with no e
 nothing. The library applies no unit and no sign: each value is in its row's unit, its row's sign
 applied at prep. It never calls a formulation's module.
 
-Each group is NGSolve's region of its name, a body or a face; its name is matched whole, as written.
-A program module of the `ngsolve` environment: it imports what that environment provides, the
-reporting module, the tables' layout and the message renderer, `sentence`, by which it says what it
-refuses, beside it in a run (framework.md § 1).
+It solves inside NGSolve's task manager, which reads `NGS_NUM_THREADS`, the thread variable of the
+environment it runs in, which the run script exports (measured 2026-12-09); it sets no count of its
+own. Each group is NGSolve's region of its name, a body or a face; its name is matched whole, as
+written. A program module of the `ngsolve` environment: it imports what that environment provides,
+the reporting module, the tables' layout of femkit's program package and the message renderer,
+`sentence`, by which it says what it refuses, beside it in a run (framework.md § 1).
 """
 
 from __future__ import annotations
@@ -41,7 +45,7 @@ from netgen import meshing
 if __package__:                              # femkit's own tree: the modules as femkit holds them
     from femkit.core.sentence import say
     from femkit.engines import reporting
-    from femkit.engines.ngsolve.solve import tables
+    from femkit.engines.program import tables
 else:                                        # in a run, the modules beside it
     import reporting
     import tables
@@ -218,10 +222,10 @@ def sources(case: dict, step: str, physics: str, mesh, test):
 
 def solve(case: dict, step: str, mesh, parts: list[Part]) -> dict:
     """``step`` solved, as its kind says, with the solver its numerics name — NGSolve's own name of
-    its inverse, `sparsecholesky` or `umfpack` — from the parts its physics' modules gave: its
-    fields, by their names. A `stationary` step assembles its system and solves it once. Refused, a
-    ValueError: a kind it does not solve, and several unknowns in one step, which couplings join
-    (models.md § 4.5; not built)."""
+    its inverse, `sparsecholesky` or `umfpack` — from the parts its physics' modules gave, inside
+    NGSolve's task manager: its fields, by their names. A `stationary` step assembles its system and
+    solves it once. Refused, a ValueError: a kind it does not solve, and several unknowns in one
+    step, which couplings join (models.md § 4.5; not built)."""
     kind = setting(case, step, None, tables.KIND)
     if kind not in SOLVES:
         raise ValueError(say("the library solves no {kind} step: it solves {solves}", kind=kind, solves=list(SOLVES)))
@@ -234,7 +238,8 @@ def solve(case: dict, step: str, mesh, parts: list[Part]) -> dict:
                               key=tables.SOLVER))
     solver = numerics[tables.SOLVER]
     _used(tables.heading(tables.NUMERICS, step), tables.SOLVER, solver)   # an inverse keeps no name: as handed
-    return SOLVES[kind](step, parts[0], solver)
+    with ngsolve.TaskManager():
+        return SOLVES[kind](step, parts[0], solver)
 
 
 def _stationary(step: str, part: Part, solver: str) -> dict:
@@ -262,10 +267,11 @@ SOLVES = {STATIONARY: _stationary}
 # ------------------------------------------------------------------ the export
 
 def export(case: dict, mesh, fields: dict) -> None:
-    """Each node's values into the file `[case]` names, `nodes.npz` (models.md § 9.1, its one
-    home): `x`, `y` and, in 3-D, `z`, each node's coordinate in the engine's length unit; one array
-    for each field, by its name, its value at each node; and `in_<group>` for each region of the
-    mesh, whether each node lies in it. Written by NumPy to a name beside it, then renamed whole
+    """Each node's values into the file `[case]` names, `nodes.npz`, the export of femkit's program
+    package in its one form (translation.md § 12.5, its one home), which the package's read takes:
+    `x`, `y` and, in 3-D, `z`, each node's coordinate in the engine's length unit; one array for
+    each field, by its name, its value at each node; and `in_<region>` for each region of the mesh,
+    whether each node lies in it. Written by NumPy to a name beside it, then renamed whole
     into place. Refused, a ValueError: a field of more than one component, or named as a
     coordinate."""
     file = setting(case, None, None, tables.EXPORT)

@@ -515,7 +515,8 @@ class Agreement(Model):
     rtol: FiniteFloat = Field(gt=0, description="relative tolerance, element-wise for a list; finite")
 
 
-#: The folder beside an engine's main loop that holds one module for each formulation (models.md § 9.1).
+#: The folder beside an engine's solve entry that holds one module for each formulation (translation.md
+#: § 11).
 FORMULATIONS = "formulations"
 #: The levels a section of an engine's input lies at, which the grammar places it by (translation.md § 6.4).
 SectionLevel = Literal["case", "step", "physics", "group"]
@@ -523,25 +524,25 @@ SectionLevel = Literal["case", "step", "physics", "group"]
 
 class Parser(Model):
     """An engine's parser (models.md § 9.1): its path in `programs.toml`, and, for an engine whose
-    input is a program, femkit's main loop for it, `solve`. Where its read runs is the run layer's
-    one table's (jobs.md § 1.3)."""
+    input is a program, its solve entry, `solve`, which runs femkit's main loop (translation.md § 12).
+    Where its read runs is the run layer's one table's (jobs.md § 1.3)."""
 
     path: str = Field(description="its path from femkit/engines/, an entry of `programs.toml`")
-    solve: str | None = Field(default=None, description="for an engine whose input is a program, femkit's main loop "
-                                                        "for it, by its path, an entry of `programs.toml`; the form's "
-                                                        "command names it `{solve}`",
+    solve: str | None = Field(default=None, description="for an engine whose input is a program, its solve entry, "
+                                                        "which runs femkit's main loop, by its path, an entry of "
+                                                        "`programs.toml`; the form's command names it `{solve}`",
                               json_schema_extra={"doc": "workflow.md § 2.1"})
 
     def formulation(self, name: str) -> str | None:
-        """The path of the module of the formulation ``name`` beside the main loop, in its
-        `formulations/` folder, the module it finds by the formulation the tables name (models.md
-        § 9.1); None for an engine whose input is no program."""
+        """The path of the module of the formulation ``name`` beside the solve entry, in its
+        `formulations/` folder, the module the entry hands femkit's main loop by the formulation's
+        name (translation.md §§ 11, 12.3); None for an engine whose input is no program."""
         return None if self.solve is None else str(PurePosixPath(self.solve).parent / FORMULATIONS / f"{name}.py")
 
     def gives(self) -> dict[str, str]:
         """Each program the engine gives its stages' commands, by the placeholder that names it
-        (`stages.GIVES`, workflow.md § 2.1): `{parser}`, its parser; `{solve}`, its main loop, where its
-        input is a program — none it leaves out."""
+        (`stages.GIVES`, workflow.md § 2.1): `{parser}`, its parser; `{solve}`, its solve entry, where
+        its input is a program — none it leaves out."""
         found = dict(zip(GIVES, (self.path, self.solve)))
         return {name: path for name, path in found.items() if path is not None}
 
@@ -711,8 +712,8 @@ class EnvironmentDefinition(Model):
     plan: EngineRoute | None = Field(default=None, description="an engine's plan: how its routes realise the mesh and the "
                                                         "kind that realises its solve", json_schema_extra={
                                                             "doc": "definitions.md § 4"})
-    parser: Parser | None = Field(default=None, description="an engine's parser: its path, and its main loop where its "
-                                                            "input is a program",
+    parser: Parser | None = Field(default=None, description="an engine's parser: its path, and its solve entry where "
+                                                            "its input is a program",
                                   json_schema_extra={"doc": "models.md § 9.1"})
     inputs: EngineInputs | None = Field(default=None, description="how an engine's input is written: its units, "
                                                             "defaults, what each input states, and what a solve "
@@ -868,10 +869,10 @@ class EnvironmentDefinition(Model):
 
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where it
-        gives none (definitions.md § 2.2): against femkit's `programs`, its parser's path, its main loop,
-        each formulation's module among those its main loop runs with (workflow.md § 2.1; models.md
-        § 9.1), and each command check's program (envs.md § 5.2); against the `environments`' names,
-        the one its parser's read runs in."""
+        gives none (definitions.md § 2.2): against femkit's `programs`, its parser's path, its solve
+        entry, each formulation's module among those its solve entry's chain reaches (workflow.md
+        § 2.1; translation.md § 12.3), and each command check's program (envs.md § 5.2); against the
+        `environments`' names, the one its parser's read runs in."""
         programs = context.get("programs")
         problems: list[tuple[tuple, Sentence]] = []
         if programs is None:
@@ -888,9 +889,9 @@ class EnvironmentDefinition(Model):
         if self.parser.solve is None or self.parser.solve not in programs:
             return problems
         chain = reached(programs, [self.parser.solve])
-        return problems + [(("inputs", "writes", f), say("its module, {module}, is none of the modules its main loop, "
-                                                         "{loop}, runs with", module=self.parser.formulation(f),
-                                                         loop=self.parser.solve))
+        return problems + [(("inputs", "writes", f), say("its module, {module}, is none of the modules its solve "
+                                                         "entry, {entry}, runs with", module=self.parser.formulation(f),
+                                                         entry=self.parser.solve))
                            for f in (self.inputs.writes if self.inputs is not None else ())
                            if self.parser.formulation(f) not in chain]
 

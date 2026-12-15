@@ -269,7 +269,8 @@ of the files it gives you — uses these words, each for one thing alone.
 | run script | `run.sh`, one stage's script, which `study prep` writes in the stage folder and each run of the stage executes; a job's script is `job.sh` | 7 |
 | standard form | what every engine's read of a solve gives, the same whatever engine solved it: `form/nodes`, the solution at the mesh's nodes, which your `observe.py` reads | 3, 7 |
 | tables | `tables.toml`, your case as femkit writes it for an engine that solves by femkit's own program, today NGSolve: each value under the section that says how it applies, with where it comes from above it | 7 |
-| main loop | `main.py`, femkit's own program that solves a case in NGSolve from its tables, the same for every case | 7 |
+| main loop | `main.py`, femkit's own program that solves a case from its tables, the same for every case and for every engine that solves by it, today NGSolve | 7 |
+| solve entry | `solve.py`, the program such an engine's solve runs: it starts the main loop with the engine's own library and its module for each physics | 7 |
 | map | an engine's table: for each key of your files, the line of the engine's input it becomes | 7 |
 | outcome | what becomes of one value of your case in an engine's map: exact, approximated, left out, or unsupported; not shown yet (chapter 7) | 7 |
 | SHA-256 | a 64-character fingerprint of a file's bytes; it changes when any byte does | 3, 6 |

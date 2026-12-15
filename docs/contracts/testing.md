@@ -69,10 +69,11 @@ and the states it reports
     - the geometry stage's check; Gmsh's meshing, Netgen's meshing and the
       pass-through, each with the mesh's check; and Elmer's conversion
       of a mesh ([`geometry.md`](geometry.md) §§ 5, 7, 8);
-    - femkit's main loop for NGSolve, with its library and its
-      electrostatics module: the Laplace square solved to its exact field
-      at every node, and a run that an error ends recording it
-      ([`models.md`](models.md) § 9.1);
+    - NGSolve's solve entry, running femkit's main loop with femkit's
+      library for NGSolve and its electrostatics module: the Laplace square
+      solved to its exact field at every node, and a run that an error ends
+      recording it ([`translation.md`](translation.md) § 12;
+      [`models.md`](models.md) § 9.1);
     - the programs for the person's Python: the one store's writer in
       `model_prep`, the check of an array a function returns in
       `postprocess`, and a project's computed definitions as `project check`

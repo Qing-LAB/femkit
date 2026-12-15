@@ -14,11 +14,12 @@ changing". The decisions below are written as those answers left them.
 Built, as [`jobs.md`](../contracts/jobs.md) states them: decisions 1 to 4
 and 6 to 10, but what `jobs.md` marks not built yet, each with its plan
 item, such as the queue a job's stages share and a submission through a
-scheduler (plan § 4, M4). Not built yet:
+scheduler (plan § 4, M4). Decision 5 is built, as
+[`translation.md`](../contracts/translation.md) § 12 states it (plan § 4,
+checklist item 14e, step 3). Not built yet:
 
 - of decisions 1 and 9, the page's drawings and its words leaving
   `stages.toml` (plan § 4, checklist item 21);
-- decision 5, plan § 4, checklist item 14e;
 - decision 11, plan § 4, M8.
 
 It amends:

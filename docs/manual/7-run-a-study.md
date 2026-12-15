@@ -631,12 +631,14 @@ value = 1.0
 ```
 
 No code is written for your case. The program that reads the tables is
-femkit's own **main loop**, `main.py`, the same for every case, in femkit's
-zip in the folder with the modules it runs with; `case show`'s line gives each
-one's serial number, the solve's own the main loop's:
+femkit's own **main loop**, `main.py`, the same for every case and for every
+engine whose input is a program. NGSolve's **solve entry**, `solve.py`, starts
+it with NGSolve's own library and its module for your physics. Each lies in
+femkit's zip in the folder with the modules it runs with; `case show`'s line
+gives each one's serial number, the solve's own its solve entry's:
 
 ```text
-in ngsolve: geometry: check 3 → mesh: 2, check 3 → solve: 2, before 2, check 3 → read: 3, check 2 → observe: 5, check 2
+in ngsolve: geometry: check 4 → mesh: 3, check 4 → solve: 1, before 3, check 4 → read: 4, check 3 → observe: 8, check 3
 ```
 
 The main loop solves a case on one process. Asked for more, by `ranks` in
@@ -682,7 +684,7 @@ solve's folder, prints how its run enters `ngsolve`, your activation
 (chapter 1), and the command:
 
 ```text
-the command: /home/you/miniforge3/envs/femkit-ngsolve/bin/python femkit.zip ngsolve/solve/main.py tables.toml messages.jsonl
+the command: /home/you/miniforge3/envs/femkit-ngsolve/bin/python femkit.zip ngsolve/solve.py tables.toml messages.jsonl
 entered by: eval "$(/home/you/miniforge3/bin/conda shell.bash hook)"
 entered by: conda activate femkit-ngsolve
 ```
@@ -695,7 +697,7 @@ cp -rL ~/femkit-projects/square/runs/potential_distribution/local/solve/<id>/run
 cd ~/by-hand
 eval "$(/home/you/miniforge3/bin/conda shell.bash hook)"
 conda activate femkit-ngsolve
-python femkit.zip ngsolve/solve/main.py tables.toml messages.jsonl
+python femkit.zip ngsolve/solve.py tables.toml messages.jsonl
 ```
 
 It writes `nodes.npz` and `messages.jsonl` again. The run script itself,

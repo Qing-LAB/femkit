@@ -230,7 +230,7 @@ def _from_tool(tool: Tool, slot: str) -> Any:
 
 def _gives(kind: StageKind, tool: Tool | None) -> dict[str, str]:
     """Each program the engine gives a stage's argument lists, by the placeholder naming it —
-    `{parser}`, and `{solve}`, the main loop of an engine whose input is a program — with its path,
+    `{parser}`, and `{solve}`, the solve entry of an engine whose input is a program — with its path,
     as its declaration names it; none for a kind whose tool is not the engine (workflow.md § 2.1)."""
     return tool.declaration.parser.gives() if tool is not None and kind.tool == ENGINE else {}
 

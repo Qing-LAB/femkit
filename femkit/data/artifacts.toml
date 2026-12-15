@@ -64,10 +64,10 @@ format = "Elmer's VTU of a solve, the folder its input names for its results: on
 folder = true
 says = "Elmer's solution"
 
-["solve/ngsolve-npz"]
+["solve/nodes-npz"]
 file = "nodes.npz"
-format = "NumPy's archive of each node's coordinates, each field by its name and whether each node lies in each region, which femkit's main loop for NGSolve exports for its parser's read"
-says = "NGSolve's solution at each node"
+format = "NumPy's archive of each node's coordinates, each field by its name and whether each node lies in each region: the export of femkit's program package, which the engine's library writes at the main loop's end for the package's read, one form for every engine whose input is a program"
+says = "a solution at each node"
 
 ["form/nodes"]
 file = "nodes.nc"

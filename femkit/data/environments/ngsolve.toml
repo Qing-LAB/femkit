@@ -70,10 +70,11 @@ growth = { status = "unsupported", setting = "no growth: Netgen's grading is not
 kind = "solve"
 loop = "femkit"                       # each set of a case's loop its own input, run in turn (jobs.md § 5.6)
 
-# Its parser (models.md § 9.1), and femkit's main loop for it, whose modules are in programs.toml.
+# Its parser (models.md § 9.1), and its solve entry, which runs femkit's main loop with NGSolve's
+# library and modules, each an entry of programs.toml (translation.md § 12).
 [parser]
 path = "ngsolve/parser.py"
-solve = "ngsolve/solve/main.py"
+solve = "ngsolve/solve.py"
 
 # How its input, the case's tables, is written (models.md § 9.1; translation.md §§ 6.2–6.4): each
 # row names its section and the key femkit's library reads there. Every row named measured is held
@@ -81,14 +82,14 @@ solve = "ngsolve/solve/main.py"
 # wrote, 2026-12-09.
 [inputs]
 units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K", amount = "mol", luminous_intensity = "cd" }
-# Its sections, the closed list, each at its level: the tables' own (ngsolve/solve/tables.py, which
-# its parser places them by); each group section says how femkit's library applies a value there.
+# Its sections, the closed list, each at its level: the tables' own (program/tables.py, which its
+# parser places them by); each group section says how femkit's library applies a value there.
 sections = { case = "case", constants = "case", step = "step", numerics = "step", physics = "physics", fixed = "group", flux = "group", source = "group", coefficient = "group", natural = "group" }
 # What every input states, each the handed value an entry spells, by its handle: its mesh, and the
 # file its nodes are exported to (artifacts.toml, the one home of that name).
-states = ["mesh", "writes:solve/ngsolve-npz"]
+states = ["mesh", "writes:solve/nodes-npz"]
 forbids = []
-writes = { electrostatics = ["solve/ngsolve-npz"] }   # beside the run-status record every solve's check writes (stages.toml)
+writes = { electrostatics = ["solve/nodes-npz"] }   # beside the run-status record every solve's check writes (stages.toml)
 
 # How each condition kind of femkit's convention (formulations/electrostatics.toml, `defines`)
 # reaches the tables: its section, its key there, the sign femkit's value takes and the unit. The

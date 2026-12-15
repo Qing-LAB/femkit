@@ -54,14 +54,14 @@ def test_each_file_a_run_holds_carries_the_version_of_its_own_file():
     assert not stale, "raise each changed file's version in femkit/data/programs.toml:\n" + "\n".join(stale)
 
 
-def test_an_engines_parser_and_main_loop_are_programs_and_each_formulation_its_module_among_the_loops(
+def test_an_engines_parser_and_solve_entry_are_programs_and_each_formulation_its_module_among_the_entrys(
         definitions):
-    """Fails if an engine's definition loads whose parser, or main loop, is no entry of
-    `programs.toml`, or whose main loop runs with no module of a formulation it declares — each
-    refused at its own key (definitions.md § 2.2: "an engine's parser or main loop, `[parser] path`
-    or `solve`, is no path entry of `programs.toml`; or a formulation its `engine.toml` lists has a
-    module that is not among those its main loop's chain reaches"; workflow.md § 2.1: "loading
-    refuses a parser or a main loop the registry does not hold, at its key")."""
+    """Fails if an engine's definition loads whose parser, or solve entry, is no entry of
+    `programs.toml`, or whose solve entry's chain reaches no module of a formulation it declares —
+    each refused at its own key (definitions.md § 2.2: "an engine's parser or solve entry, `[parser]
+    path` or `solve`, is no path entry of `programs.toml`; or a formulation its `engine.toml` lists
+    has a module that is not among those its solve entry's chain reaches"; workflow.md § 2.1:
+    "loading refuses a parser or a solve entry the registry does not hold, at its key")."""
     elmer = definitions / "environments" / "elmer.toml"
     kit.rewrite(elmer, 'path = "elmer/parser.py"', 'path = "elmer/absent.py"\nsolve = "elmer/loop.py"')
     with pytest.raises(CatalogueError) as caught:

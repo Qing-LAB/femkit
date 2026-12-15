@@ -238,8 +238,9 @@ runs, so a run folder copied anywhere prints lines that work there
 - **Programs.** A request names femkit's own programs, `programs`, by their
   path in `femkit/engines/`. A program may be a stage program, the person's
   runner, the generic check of declared outputs, an engine's conversion,
-  femkit's main loop for an engine whose input is a program, or the
-  engine's reader of a solve's log or messages. Each is an entry of the one
+  an engine's solve entry, which runs femkit's main loop for an engine
+  whose input is a program, or the engine's reader of a solve's log or
+  messages. Each is an entry of the one
   registry of femkit's programs, `femkit/data/programs.toml`
   ([`envs.md`](envs.md) § 3.6).
   - **Keyed by its path only.** A program a stage runs is keyed by its path
@@ -1530,7 +1531,7 @@ not written yet is gathered from the stage as the design layer derives it
 | # | when | state | allows — each its next step | `study prep` | its block shows |
 |---|---|---|---|---|---|
 | 1 | a job still going holds it, its newest run did not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started its run: its job goes, by the one test of a job going (§ 5.1), or a scheduler holds its job queued. A finished stage is kept (§ 4.2), never held | `in_job` — *in a job: runs in job <job>, when the job reaches it*. This row is that sentence's one home | `job cancel <job folder>`; `job list`, only where the job has an address (§ 5.4) | `leave` | *waiting* |
-| 2 | the study's held-back record names it. Not built yet (plan § 4, checklist item 14e) | `held_back` | its own: `study match STUDY --engine ENGINE`, for a line its engine cannot take; `project check`, for a part's error or a form unreached | `hold` | *needs attention* |
+| 2 | the study's held-back record names it. Not built yet (plan § 4, checklist item 14e) | `held_back` | its own (below): for a line its engine cannot take, the study's prep in each other engine that can solve it, and, once each is built, `study match STUDY --engine ENGINE` and a customization; for a part's error or a form unreached, `project check` | `hold` | *needs attention* |
 | 3 | a stage it takes from, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
 | 4 | it has no folder, or no `prepared.json` that reads | `to_prep` | `study prep` | `write`, `prepare` | *needs update* |
 | 5 | prepared, with no run | `not_run` — *not run* | its job's: what the job's own state allows (`job.toml`), so a stage never offers a launch its job refuses | `prepare` | *needs update* |
@@ -1558,7 +1559,15 @@ Where the table gives prep no task, prep refuses in the state's words.
 A stage a killed job never reached reads its own state: `not_run` where it
 has no run, never *failed*. A waiting stage's next steps are those of the
 stage it waits on. A held-back stage's next steps are its own row's
-actions. The values in each action, such as `STUDY` and `ENGINE`, come from
+actions, and this row is their one statement: prep's warning that holds it
+back, its record and every other text point here
+([`workflow.md`](workflow.md) § 6; [`models.md`](models.md) § 7). It
+offers only steps that exist. For a line its engine cannot take, that is
+the study's prep in each other engine that can solve the study
+([`models.md`](models.md) § 5.1), where one can, with the line and its
+row's reason said, and where none can, the line and its reason alone.
+`study match` joins them with plan § 4, T, slice 5, and a customization
+with M8. The values in each action, such as `STUDY` and `ENGINE`, come from
 the stage itself, through the table's binding to femkit's code
 ([`core.md`](core.md) § 7). Each name is checked when the table loads.
 

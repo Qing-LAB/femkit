@@ -874,40 +874,43 @@ def test_study_prep_writes_each_stage_through_the_one_writer_from_its_templates(
     assert recipe["size"] == 10.0 and recipe["order"] == 1          # 0.1 m, in the frame's cm
 
 
-def test_ngsolves_prep_writes_its_tables_and_main_loop_into_the_solve_and_its_parser_alone_into_the_read(laplace,
-                                                                                                         here):
+def test_ngsolves_prep_writes_its_tables_and_solve_entry_into_the_solve_and_its_parser_alone_into_the_read(
+        laplace, here):
     """Fails if `study prep --engine ngsolve` does not write each solve's folder as its run needs it to
-    run on its own — the case's tables as femkit rendered them, its command femkit's main loop on them
-    and the run's messages, its check NGSolve's parser handed the run's log and messages, the main loop
-    with every module it runs with, its mesh Netgen's, shared by its fixed name — or writes the main
-    loop into the read's folder, whose program is the parser alone; or the main loop its command
-    names as `{solve}` is not copied in and recorded in `prepared.json` by its role, `command`, with
-    the serial its entry carries (workflow.md § 2.1: "that command names the main loop as
-    `{solve}`"; "A stage carries only the programs its own commands name"; jobs.md § 3: "A program
-    the request's command, `before` or check names carries that role"; framework.md § 1)."""
+    run on its own — the case's tables as femkit rendered them, its command NGSolve's solve entry on
+    them and the run's messages, its check NGSolve's parser handed the run's log and messages, the
+    solve entry with every module its chain reaches, femkit's main loop and NGSolve's library and
+    module among them, its mesh Netgen's, shared by its fixed name — or writes the main loop into the
+    read's folder, whose program is the parser alone; or the solve entry its command names as
+    `{solve}` is not copied in and recorded in `prepared.json` by its role, `command`, with the
+    serial its entry carries (workflow.md § 2.1: "that command names its solve entry as `{solve}`";
+    "A stage carries only the programs its own commands name"; translation.md § 12.5: "the solve's
+    chain, from its entry, reaches every module its run needs"; jobs.md § 3: "A program the request's
+    command, `before` or check names carries that role"; framework.md § 1)."""
     outcome = prepped(engine="ngsolve")
     assert outcome.ok()
     runs_ = laplace / "runs" / "potential_distribution" / "local"
     solve = sorted((runs_ / "solve").iterdir())[0]            # one case's: each solves the same tables
     req = tomllib.loads((solve / "job.toml").read_text())
     assert req["environment"] == "ngsolve"
-    assert req["command"] == ["{python}", "{zip}", "ngsolve/solve/main.py", "tables.toml", "messages.jsonl"]
+    assert req["command"] == ["{python}", "{zip}", "ngsolve/solve.py", "tables.toml", "messages.jsonl"]
     assert req["check"] == ["{python}", "{zip}", "ngsolve/parser.py", "status", "parameters.json", "run.log",
                             "messages.jsonl", "status.json", "checked.json", "outputs.json", "nodes.npz"]
-    assert {"ngsolve/solve/main.py", "ngsolve/parser.py"} <= set(req["programs"])
+    assert {"ngsolve/solve.py", "ngsolve/parser.py"} <= set(req["programs"])
     assert "tables.toml" in req["inputs"] and req["outputs"] == ["nodes.npz", "status.json"]
     assert [s_["file"] for s_ in req["shares"]] == ["mesh.vol", "report.json"]
     copied = kit.prepared_of(solve)["copied"]
-    main = "ngsolve/solve/main.py"
-    assert {main, "ngsolve/solve/femkit_ngsolve.py", "ngsolve/solve/tables.py",
-            "ngsolve/solve/formulations/electrostatics.py", "reporting.py", "ngsolve/parser.py"} <= set(copied)
-    assert (copied[main]["role"], copied[main]["serial"]) == ("command", catalogue.programs(ctx())[main].version.serial)
+    entry, main = "ngsolve/solve.py", "program/main.py"
+    assert {entry, main, "ngsolve/femkit_ngsolve.py", "program/tables.py", "ngsolve/formulations/electrostatics.py",
+            "reporting.py", "ngsolve/parser.py", "program/status.py", "program/read.py"} <= set(copied)
+    assert (copied[entry]["role"], copied[entry]["serial"]) == ("command",
+                                                                catalogue.programs(ctx())[entry].version.serial)
     tables_ = tomllib.loads((solve / "tables.toml").read_text())
     assert tables_["case"]["mesh"] == "mesh.vol" and tables_["steps"]["potential"]["electrostatics"]["unknown"] == "potential"
     read = sorted((runs_ / "read").iterdir())[0]
     rreq = tomllib.loads((read / "job.toml").read_text())
-    assert "ngsolve/parser.py" in rreq["programs"] and "ngsolve/solve/main.py" not in rreq["programs"]
-    assert main not in set(kit.prepared_of(read)["copied"])
+    assert "ngsolve/parser.py" in rreq["programs"] and entry not in rreq["programs"]
+    assert not {entry, main} & set(kit.prepared_of(read)["copied"])
 
 
 def test_a_stages_prepare_records_the_version_of_each_file_of_femkits_code_it_copies(laplace, here):

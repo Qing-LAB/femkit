@@ -73,14 +73,14 @@ commands that own them (§ 5; [`web.md`](web.md) § 3).
 | `femkit/engines/` | what engine programs and femkit's process share: the form of an engine's input, the parser's API, the engines' list, the readers of what a program reports back, the install's audit and toolchain programs | programs and readers | [`translation.md`](translation.md) § 1; [`models.md`](models.md) § 9.1; [`envs.md`](envs.md) § 6 |
 | `femkit/engines/stages/` | the stage programs femkit ships, the opener, the one reader of whether a run finished, the monitor, and the modules they share | programs and readers | [`jobs.md`](jobs.md) § 4; [`workflow.md`](workflow.md) § 2; [`geometry.md`](geometry.md) §§ 5, 7 |
 | `femkit/engines/person/` | the programs that run the person's Python, the definitions' and the observe stage's; the one static reader of a file of the person's functions; the one check of a typed value | programs and readers | [`models.md`](models.md) § 3; [`jobs.md`](jobs.md) § 1.3 |
+| `femkit/engines/program/` | femkit's one program package, shared by every engine whose input is a program: the tables' layout, the main loop and the one call a formulation's module answers, and on them the status and the read each such engine's parser names as its own | programs and readers | [`translation.md`](translation.md) § 12; [`models.md`](models.md) § 9.1 |
 | `femkit/engines/elmer/` | Elmer's parser, its readers and its conversion | programs and readers | [`translation.md`](translation.md) §§ 6, 7; [`geometry.md`](geometry.md) § 8 |
 | `femkit/engines/elmer/checks/` | Elmer's check programs | programs and readers | [`envs.md`](envs.md) § 6 |
 | `femkit/engines/elmer/fixtures/`, and below | what Elmer's runs wrote, read by the tests of its parser | programs and readers | [`testing.md`](testing.md) § 2 |
-| `femkit/engines/ngsolve/` | NGSolve's parser | programs and readers | [`translation.md`](translation.md) §§ 6, 7 |
+| `femkit/engines/ngsolve/` | NGSolve's parser; femkit's library for NGSolve; and its solve entry, which hands the library and its formulations' modules to femkit's main loop | programs and readers | [`translation.md`](translation.md) §§ 6, 7, 11, 12 |
 | `femkit/engines/ngsolve/checks/` | NGSolve's check programs | programs and readers | [`envs.md`](envs.md) § 6 |
 | `femkit/engines/ngsolve/fixtures/` | what NGSolve's runs wrote, read by the tests of its parser | programs and readers | [`testing.md`](testing.md) § 2 |
-| `femkit/engines/ngsolve/solve/` | femkit's main loop for NGSolve, its library and the tables' layout, where they lie until the program package is built | programs and readers | [`translation.md`](translation.md) § 12 |
-| `femkit/engines/ngsolve/solve/formulations/` | NGSolve's module for each formulation | programs and readers | [`translation.md`](translation.md) § 12 |
+| `femkit/engines/ngsolve/formulations/` | NGSolve's module for each formulation, answering the one call of the main loop | programs and readers | [`translation.md`](translation.md) § 12.3 |
 | `femkit/schedulers/` | the readers of each scheduler kind's answers | programs and readers | [`jobs.md`](jobs.md) § 7 |
 | `femkit/cli/` | the generic command-line adapter | surfaces | [`api.md`](api.md) § 4 |
 | `femkit/web/` | the generic flask adapter, run in the `web` environment | surfaces | [`web.md`](web.md) §§ 1, 4, 5 |
@@ -429,6 +429,8 @@ it is not.
 | the names offered while the person edits a script | one list of the names under `defs`, built in `engines/person/` | [`translation.md`](translation.md) § 10 |
 | what a stage folder was prepared with | `prepared.json`, the one record of a folder's preparation, written last by prep: each prepared file's SHA-256, each program's serial among them. The stage's record, `stage.json`, holds none of it | [`jobs.md`](jobs.md) § 3; [`models.md`](models.md) § 9.4 |
 | a run's result as the engine tells it | the run-status record, `status.json`, one shape for every engine, filled by the parser's `status` | [`models.md`](models.md) § 9.1; [`jobs.md`](jobs.md) |
+| how a parser's status ends: the run's outcome and its reason | `parsing.ended`, the one tail every parser's status ends by | [`models.md`](models.md) § 9.1 |
+| the standard form `form/nodes` built from what a read found | `parsing.nodes`, the one builder every parser's read gives it by, each name by the form's declaration in `artifacts.toml` | [`models.md`](models.md) § 9.1 |
 | an engine whose input is a program telling its parser what it did | `femkit/engines/reporting.py`, the one writer and reader of `messages.jsonl` | [`models.md`](models.md) § 9.1; [`core.md`](core.md) § 6 |
 | an engine whose input is a program: the case reaching it, and its program | the case's tables, `tables.toml`, a file of the form; femkit's program package, with the engine's library and one module for each formulation | [`translation.md`](translation.md) § 12; [`models.md`](models.md) § 9.1 |
 | the key a value is reported as used under | `parsing.used`, `section :: keyword`, and its inverse `parsing.section_and_keyword` | [`models.md`](models.md) § 9.1 |
@@ -675,17 +677,11 @@ never written by hand is said.
   in code.
 - **An engine, or a formulation, a key, a choice, a section, a mesher or a
   converter of one**: the files [`translation.md`](translation.md) § 11
-  lists, the one list of what each brings. An engine brings its folder,
-  its `engine.toml` with its map, its route, its parser and the levels it
-  keeps, and a map for each formulation; its package with its parser and
-  its fixtures; its environment's definition; and its row in the run
-  layer's table, naming its environment and its GPU environment. Its route
-  names its stages before the solve, each a kind with its tool, and how
-  its solve runs a case's loop. An engine whose input is a program brings
-  femkit's library for it and one module for each formulation; the main
-  loop, the tables' layout, the status and the read are femkit's already
+  lists, the one list of what each brings. For an engine whose input is a
+  program, the main loop, the tables' layout, the status and the read are
+  femkit's already
   ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-  decision 5).
+  decision 5; [`translation.md`](translation.md) § 12).
 
   No module outside the engine's package learns the engine's formats, no
   page file changes, and nothing branches on its name. A route adds no

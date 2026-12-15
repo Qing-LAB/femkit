@@ -21,7 +21,7 @@ from decimal import Decimal
 from typing import Any
 
 from femkit.core import process
-from femkit.core.schema import Measure, Number
+from femkit.core.schema import Measure
 from femkit.core.sentence import Sentence, command_words, say
 from femkit.core.units import MEMORY_LETTERS, Units
 from femkit.schedulers import unknown
@@ -105,7 +105,7 @@ def mib(text: str, units: Units) -> int:
     m = re.fullmatch(rf"(\d+(?:\.\d+)?)([{''.join(MEMORY_LETTERS)}]?)", text.strip().upper())
     if not m:
         raise ValueError(say("not a memory amount: {text}", text=text.strip()))
-    held = units.measure(Measure[Number](value=Decimal(m.group(1)), unit=MEMORY_LETTERS.get(m.group(2), BARE)))
+    held = units.measure(Measure[Decimal](value=Decimal(m.group(1)), unit=MEMORY_LETTERS.get(m.group(2), BARE)))
     return math.floor(units.convert(held, KEPT))
 
 

@@ -1,8 +1,9 @@
-"""The layout of the case's tables, `tables.toml` (models.md § 9.1; translation.md § 6.4): its
-schema number, its sections — the closed list, each at the level it lies at — the keys femkit's
-library reads in each, where each section's table lies, and how the tables spell a value. Its one
-home: NGSolve's parser's `write` places each section and spells each value by it, at prep, in
-femkit's own process; femkit's library and main loop find each section by it, in a run.
+"""The layout of the case's tables, `tables.toml` (translation.md § 12.1), a module of femkit's one
+program package: its schema number, its sections — the closed list, each with what it is written
+for — the keys an engine's library and the main loop read in each, where each section's table lies,
+and how the tables spell a value. Its one home: an engine's parser's `write` places each section
+and spells each value by it, at prep, in femkit's own process; the main loop and the engine's
+library find each section by it, in a run.
 
     [case]                                       the case: the schema, the mesh's file, the dimension,
                                                  the coordinates' scaling, the steps in the order to
@@ -13,18 +14,17 @@ femkit's own process; femkit's library and main loop find each section by it, in
     [steps.<step>.<physics>]                     a physics: its formulation, its unknown's name, and the
                                                  meaning of its dimension
     [steps.<step>.<physics>.<section>.<group>]   a group: each value applied on it, in the section that
-                                                 names how femkit's library applies it — `fixed`
-                                                 (`fixed`, and `space` holds the face), `flux`
-                                                 (`fluxes`), `source` (`sources`), `coefficient`
-                                                 (`coefficient`, each property by its name), or
-                                                 `natural`, which no function takes and holds no key
+                                                 names how the engine's library applies it — `fixed`,
+                                                 `flux`, `source`, `coefficient` (each property by its
+                                                 name), or `natural`, which no function takes and holds
+                                                 no key
 
 So a physics is never named as a key or a section of its step: `kind`, `physics`, `takes_from`,
 `numerics` (`taken`).
 
 Standard library only, and no import of femkit's but the message renderer, `sentence`, by which it
 says a section the tables lack: it lies beside the main loop in a run, imported as `tables`, with
-`sentence` beside it, and femkit's own process imports it as `femkit.engines.ngsolve.solve.tables`
+`sentence` beside it, and femkit's own process imports it as `femkit.engines.program.tables`
 (framework.md § 1). It imports no solver library.
 """
 
@@ -39,7 +39,7 @@ try:                                     # femkit's own process
 except ImportError:                      # in a run: beside it
     from sentence import say
 
-#: The tables' schema number, which `[case]` states and femkit's library checks.
+#: The tables' schema number, which `[case]` states and the engine's library checks.
 SCHEMA = 1
 
 #: The levels a section lies at (translation.md § 6.4).
@@ -54,8 +54,8 @@ SECTIONS = {CASE: "case", CONSTANTS: "case", STEP: "step", NUMERICS: "step", PHY
 #: The table that holds each step's sections, by the step's name.
 STEPS = "steps"
 
-#: The keys femkit's library and main loop read, by section. A `coefficient` section's keys are the
-#: properties, by their names in the property list, and `[constants]`' the constants, by the
+#: The keys the engine's library and the main loop read, by section. A `coefficient` section's keys
+#: are the properties, by their names in the property list, and `[constants]`' the constants, by the
 #: formulation's names; `natural` holds none.
 SCHEMA_KEY, MESH, DIMENSION, SCALING, ORDER, EXPORT = "schema", "mesh", "dimension", "scaling", "steps", "export"
 KIND, PHYSICS_KEY, TAKES_FROM = "kind", "physics", "takes_from"

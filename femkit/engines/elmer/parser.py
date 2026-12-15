@@ -20,14 +20,14 @@ formats, by the one API of `femkit/engines/parsing.py`.
   Level = 6` up); its `ALL DONE` and `ERROR::` lines and its exit — never the exit alone, since
   Elmer exits 0 when a solver module it names fails to load (measured 2026-11-25).
 - `read(source)` — the VTU its solve wrote, in its results folder — one file on one rank, a piece
-  for each rank on several, its nodes the pieces share taken once — to `form/nodes`: each node's
-  coordinates and the
-  formulation's field, by its declared name; each node's groups from each cell's `GeometryIds` —
-  a body's cell its Body section's number, a boundary's its Boundary Condition section's number
-  plus the offset (100, raised tenfold while not above the number of bodies) — the section's mesh
-  numbers as the run-status record says Elmer used them (`target bodies`, `target boundaries`),
-  and each group's regions in the engine's mesh report. meshio, numpy and xarray, which the
-  environment its read runs in provides (`postprocess`), are imported in it.
+  for each rank on several, its nodes the pieces share taken once — to `form/nodes`, by the one
+  builder of it, `parsing.nodes`: each node's coordinates and the formulation's field, by its
+  declared name; each node's groups from each cell's `GeometryIds` — a body's cell its Body
+  section's number, a boundary's its Boundary Condition section's number plus the offset (100,
+  raised tenfold while not above the number of bodies) — the section's mesh numbers as the
+  run-status record says Elmer used them (`target bodies`, `target boundaries`), and each group's
+  regions in the engine's mesh report. meshio and NumPy, which the environment its read runs in
+  provides (`postprocess`), are imported in it.
 
 Standard library only at import.
 """
@@ -350,13 +350,10 @@ def status(run: "parsing.Run") -> dict:
             done = True
         if line.startswith(ERROR):
             errors.append(line.strip())
-    if errors or not done or run.exit not in (0, None):
-        why = Sentence.plain(errors[0]) if errors else (say("ElmerSolver exited {status}", status=run.exit)
-                                                        if run.exit not in (0, None) else
-                                                        say("its log does not end {done}", done=DONE))
-        return parsing.record(parsing.FAILED, run.exit, why, steps, iterations, converged, used, norm)
-    outcome = parsing.NOT_CONVERGED if any(c is False for c in converged.values()) else parsing.FINISHED
-    return parsing.record(outcome, run.exit, None, steps, iterations, converged, used, norm)
+    exited = say("ElmerSolver exited {status}", status=run.exit)
+    stopped = None if done else exited if run.exit not in (0, None) else say("its log does not end {done}", done=DONE)
+    return parsing.ended(run, Sentence.plain(errors[0]) if errors else None, stopped, exited, steps, iterations,
+                         converged, used, norm)
 
 
 # ------------------------------------------------------------------ read
@@ -395,7 +392,6 @@ def read(source: "parsing.Source"):
     stages read a solve on one rank or many."""
     import meshio
     import numpy
-    import xarray
 
     doc = source.read
     bodies, boundaries = _sections(source.status["used"])
@@ -424,15 +420,7 @@ def read(source: "parsing.Source"):
     order = numpy.argsort(first)                             # each node where a piece first gives it
     member = numpy.zeros((len(xyz), len(names)), dtype="i1")
     numpy.maximum.at(member, numpy.asarray(which).reshape(-1), numpy.concatenate(members))
-    xyz, member, value = xyz[order], member[order], numpy.concatenate(values)[first][order]
-    data = {field: xarray.DataArray(value, dims=("node",), attrs={"units": doc["unit"]}),
-            "in_group": xarray.DataArray(member, dims=("node", "group"), attrs={"units": "1"})}
-    unit = {**doc["form"]["coordinates"], **doc["form"]["optional"]}   # each coordinate's, as the form declares it
-    coords = {"x": ("node", xyz[:, 0], {"units": unit["x"]}), "y": ("node", xyz[:, 1], {"units": unit["y"]}),
-              "group": ("group", numpy.array(names, dtype=object))}
-    if doc["dimension"] == 3:
-        coords["z"] = ("node", xyz[:, 2], {"units": unit["z"]})
-    return xarray.Dataset(data, coords=coords)
+    return parsing.nodes(doc, xyz[order], numpy.concatenate(values)[first][order], names, member[order])
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`

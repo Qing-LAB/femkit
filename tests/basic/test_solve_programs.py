@@ -1,19 +1,26 @@
 """The programs a solve of an engine whose input is a program runs with (translation.md § 12): the run's
-messages, written and read by the reporting module, and the layout of NGSolve's case tables, by
-which its parser's write places each section and spells each value and femkit's library finds
-them. Each driven through its own functions, with no solver."""
+messages, written and read by the reporting module; the layout of the case's tables, by which an
+engine's parser's write places each section and spells each value and its library finds them; and
+femkit's main loop, run with an engine of the test's own. Each driven through its own functions,
+with no solver."""
 
 from __future__ import annotations
 
 import math
+import os
+import subprocess
+import sys
 import tomllib
 from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from femkit.core import clock
 from femkit.engines import reporting
-from femkit.engines.ngsolve.solve import tables
+from femkit.engines.program import main, tables
+from tests import kit
 
 
 def test_each_message_is_one_line_with_its_kind_and_moment_as_the_event_logs_write_them(tmp_path):
@@ -102,3 +109,99 @@ def test_each_section_lies_at_its_level_and_each_value_reads_back_as_the_tables_
     assert math.isnan(tables.table(case, "constants")["nan"])
     with pytest.raises(ValueError, match="group"):
         tables.path("fixed", **NAMES)
+
+
+# ------------------------------------------------------------------ the main loop
+
+#: A case's tables, as the layout places them: one step, whose one physics, named `field` by the
+#: person, is of the formulation `electrostatics`.
+CASE = """\
+[case]
+steps = ["potential"]
+
+[steps.potential]
+kind = "stationary"
+physics = ["field"]
+
+[steps.potential.field]
+formulation = "electrostatics"
+"""
+
+
+class _Library:
+    """An engine's library of the test's own: the five functions the main loop calls, reading the
+    tables by their layout, each solve and export kept for the test to read."""
+
+    def __init__(self) -> None:
+        self.solved: list[tuple[str, list]] = []
+        self.exported: dict | None = None
+
+    def load(self, path: str) -> dict:
+        return tomllib.loads(Path(path).read_text(encoding="utf-8"))
+
+    def mesh(self, case: dict) -> str:
+        return "the mesh"
+
+    def setting(self, case: dict, step, physics, key: str):
+        level = tables.CASE if step is None else tables.STEP if physics is None else tables.PHYSICS
+        return tables.table(case, level, step, physics)[key]
+
+    def solve(self, case: dict, step: str, mesh, parts: list) -> dict:
+        self.solved.append((step, parts))
+        return {"potential": parts[0]}
+
+    def export(self, case: dict, mesh, fields: dict) -> None:
+        self.exported = fields
+
+
+def test_the_main_loop_runs_the_engine_handed_and_takes_each_physics_parts_from_its_formulations_module(tmp_path):
+    """Fails if femkit's main loop, handed an engine's name and what the engine brings, its library
+    and the finder of its modules, each by the name of its formulation, opens the run's messages
+    under another engine's name; takes a physics' parts from a module found by the physics' own name
+    rather than by the formulation the tables name for it; does not solve the step by the library's
+    one call with those parts and export the fields it returned, ending with `done`; or, where the
+    finder finds no module of that formulation, does not end the run with its error recorded, exit
+    1, nothing exported (translation.md § 12.2: "The entry hands it the engine's name, the engine's
+    library, and its modules, each by the name of its formulation"; "An exception that ends it is
+    recorded by `error()`, and the run fails"; § 12.3: "The main loop finds it by the formulation the
+    tables name for the physics, among the modules the engine's solve entry handed it, never by the
+    physics' own name")."""
+    (tmp_path / "tables.toml").write_text(CASE, encoding="utf-8")
+    module = SimpleNamespace(parts=lambda case, step, physics, mesh, fields: [f"{physics}'s part on {mesh}"])
+    library, messages = _Library(), str(tmp_path / "messages.jsonl")
+    assert main.main("an engine of the test's own", lambda: (library, {"electrostatics": module}.__getitem__),
+                     [str(tmp_path / "tables.toml"), messages]) == 0
+    held = reporting.records(messages)
+    assert (held[0]["engine"], held[-1]["kind"]) == ("an engine of the test's own", "done")
+    assert library.solved == [("potential", ["field's part on the mesh"])]
+    assert library.exported == {"potential": "field's part on the mesh"}
+
+    library = _Library()
+    assert main.main("an engine of the test's own", lambda: (library, {"field": module}.__getitem__),
+                     [str(tmp_path / "tables.toml"), messages]) == 1
+    held = reporting.records(messages)
+    assert held[-1]["kind"] == "error" and "electrostatics" in held[-1]["message"]
+    assert library.solved == [] and library.exported is None
+
+
+def test_a_solve_entry_whose_modules_fail_to_import_ends_its_run_with_that_error_recorded(tmp_path):
+    """Fails if NGSolve's solve entry, started from femkit's zip as a run starts it, where NGSolve's
+    own module fails to import — as on a machine whose libraries it cannot load, here a stand-in that
+    refuses to load — ends otherwise than with exit 1 and the run's messages, opened under the
+    engine's name, ending with an error record in the import error's own words (translation.md
+    § 12.2: "An exception that ends it is recorded by `error()`, and the run fails"; § 12.4:
+    `error(message)`, "The main loop records it when an exception ends the run")."""
+    refusing = tmp_path / "stand-in" / "ngsolve"
+    refusing.mkdir(parents=True)
+    (refusing / "__init__.py").write_text('raise ImportError("libngsolve.so: cannot open shared object file")\n',
+                                         encoding="utf-8")
+    work = tmp_path / "run"
+    work.mkdir()
+    (work / "tables.toml").write_text(CASE, encoding="utf-8")
+    path = os.pathsep.join(p for p in (str(tmp_path / "stand-in"), os.environ.get("PYTHONPATH")) if p)
+    ran = subprocess.run([sys.executable, *kit.staged("ngsolve/solve.py", work), "tables.toml", "messages.jsonl"],
+                         cwd=work, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": path})
+    held = reporting.records(str(work / "messages.jsonl"))
+    assert ran.returncode == 1, ran.stderr
+    assert [(r["kind"], r.get("engine")) for r in held[:1]] == [("start", "ngsolve")], ran.stderr
+    assert held[-1]["kind"] == "error" and "libngsolve.so: cannot open shared object file" in held[-1]["message"]

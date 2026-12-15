@@ -8,7 +8,13 @@ stage's job runs the two that run there.
 
 A parser is `femkit/engines/<engine>/parser.py`, standard library only at import — what its read
 needs of its environment imported inside it — and declares `FIXTURES`, what the one generic test of
-every parser runs it on (`Fixture`).
+every parser runs it on (`Fixture`). For an engine whose input is a program, its status and its read
+are femkit's one program package's, which it names as its own (translation.md § 12.5).
+
+**What every parser shares** lies here, beside the API: the one ending of every status, `ended`,
+which turns what a status found into the record's outcome and reason; and the one builder of the
+standard form `form/nodes` from a read's nodes, field and groups, `nodes`, by the form's declaration
+in `artifacts.toml`, which the read's document holds (models.md § 9.1).
 
 **Its command line**, in a stage's job, where it lies beside this module, `form.py`, the reporting
 module, the stage programs' `documents.py`, `values.py` and the message renderer, `sentence.py`, and
@@ -154,6 +160,53 @@ def record(outcome: str, exit: int | None, reason: Sentence | None = None, steps
                           reason=reason.data() if reason is not None else None, steps=list(steps),
                           iterations=list(iterations), converged=dict(converged or {}), used=dict(used or {}),
                           norm=dict(norm or {}))
+
+
+def ended(run: Run, error: Sentence | None, stopped: Sentence | None, exited: Sentence, steps=(), iterations=(),
+          converged=None, used=None, norm=None) -> dict:
+    """The run-status record of ``run`` from what a parser's status found in it (models.md § 9.1):
+    the one ending of every status, each reason in the parser's own words. The run failed where the
+    engine reported an error, ``error``, its first; else where the run did not reach its end,
+    ``stopped`` saying why — None where it did; else where its command exited otherwise than 0,
+    ``exited`` saying so. Otherwise it finished, or finished without converging where a solve said
+    it did not converge (`converged`, false)."""
+    why = error if error is not None else stopped if stopped is not None else \
+        exited if run.exit not in (0, None) else None
+    if why is not None:
+        return record(FAILED, run.exit, why, steps, iterations, converged, used, norm)
+    outcome = NOT_CONVERGED if any(c is False for c in (converged or {}).values()) else FINISHED
+    return record(outcome, run.exit, None, steps, iterations, converged, used, norm)
+
+
+def axes(read: dict) -> list[str]:
+    """The frame's axes, as the standard form names its coordinates: those it declares, in their
+    order, then those a 2-D solve leaves out, as many as the frame's dimension the read's document
+    ``read`` gives — `x`, `y` and, in 3-D, `z` (`artifacts.toml`, `form/nodes`)."""
+    form = read["form"]
+    return [*form["coordinates"], *form.get("optional", {})][:read["dimension"]]
+
+
+def nodes(read: dict, points, field, groups: list[str], member):
+    """The standard form `form/nodes` (models.md § 9.1; workflow.md § 2.4), as every parser's read
+    gives it, each name by the form's declaration the read's document ``read`` holds: each node's
+    coordinates, ``points``, a column for each of the frame's axes (`axes`), in its unit; the
+    formulation's field at each node, ``field``, by the name and in the unit the document gives;
+    the names of the groups, ``groups``, and whether each node lies in each, ``member``, a row for
+    each node and a column for each group. NumPy and xarray, which the environment a read runs in
+    provides, are imported here."""
+    import numpy
+    import xarray
+
+    form = read["form"]
+    over, named, inside = form["over"], form["groups"], form["membership"]
+    unit = {**form["coordinates"], **form.get("optional", {})}
+    points = numpy.asarray(points)
+    data = {read["field"]: xarray.DataArray(numpy.asarray(field).reshape(-1), dims=(over,),
+                                            attrs={"units": read["unit"]}),
+            inside: xarray.DataArray(numpy.asarray(member, dtype="i1"), dims=(over, named), attrs={"units": "1"})}
+    coords = {axis: (over, points[:, i], {"units": unit[axis]}) for i, axis in enumerate(axes(read))}
+    coords[named] = (named, numpy.array(groups, dtype=object))
+    return xarray.Dataset(data, coords=coords)
 
 
 def _status(parser, argv: list[str]) -> int:

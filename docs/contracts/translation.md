@@ -19,7 +19,7 @@ mechanism is extended.
 | **Only the map decides** what an engine is given. The **match**, in `models`, applies the chosen engine's rows to a case's values. The grammar spells what the match gives, decides nothing and refuses nothing | 1, 2, 7 |
 | The engine is chosen before prep. `study match` shows each line's outcome before prep, and prep applies the chosen engine's map. Nothing guesses what an engine would do | 2 |
 | Each layer of prep is declared data, applied by one generic program. Where data cannot say it, a named function of the engine's parser spells the line, and the row still gives the outcome | 1, 2 |
-| **One engine, one folder.** `femkit/data/engines/<engine>/` holds its `engine.toml` (its route, its parser, the groups it keeps and what holds for every formulation) and a map for each formulation. One loader returns one checked engine. Where an engine runs is the run layer's, never its folder's | 3, 6.4 |
+| **One engine, one folder.** `femkit/data/engines/<engine>/` holds its `engine.toml` (its route, its parser and what holds for every formulation) and a map for each formulation. The levels it keeps follow from its route. One loader returns one checked engine. Where an engine runs is the run layer's, never its folder's | 3, 6.4 |
 | A file or folder is named by what you type. A row of a map is named by its **map key**, which starts with the table you write the line in. The keys are declared once, as data | 3, 4 |
 | Each row, of an engine's map and of a mesher's, gives one of four outcomes: `exact`, `approximated`, `left_out` or `unsupported`. **What an engine does not take is a note on its line, never a refusal.** `unsupported` holds back that solve, and prep succeeds. A row no run has checked yet is written all the same, with a note. Each line's outcome is recorded in its stage's record | 5, 6 |
 | **The map is complete.** femkit checks each map when it loads it, and its tests hold every map complete. A missing row is femkit's defect, never a refusal you meet | 8 |
@@ -27,7 +27,7 @@ mechanism is extended.
 | What a script reads is read from its code, and its stage is handed those values alone | 9 |
 | femkit offers the names under `defs` while you edit: on the page, in your own editor, and on the command line | 10 |
 | **An engine's files are listed in one place.** A new engine, formulation or key is added as files. The tests list every row it still lacks | 11 |
-| **femkit's one program package** holds the main loop, the tables, the run's messages and the one call a formulation's module answers. An engine whose input is a program brings its library and one module per formulation | 12 |
+| **femkit's one program package** holds the main loop, the tables' layout, the one call a formulation's module answers, the status and the read. An engine whose input is a program brings its library, one module per formulation and a thin solve entry that hands them to the main loop | 12 |
 
 ## 1. The four parts
 
@@ -114,7 +114,8 @@ What `study prep --engine E` does for each case:
 
 - `study match` lists each line with its outcome, whether a run has
   checked its row, and whether it is proven on this machine
-  ([`models.md`](models.md) §§ 6.2–6.3).
+  ([`models.md`](models.md) §§ 6.2–6.3). It is not built yet (plan § 4, T,
+  slice 5).
 - The preview of each solve shows its input, with each value's origin
   above its line.
 - Prep's result lists every note, and every solve held back with its
@@ -182,9 +183,13 @@ files, which hold the mesh recipe's rows and the levels each keeps (§ 6.5).
   its `parser.py`. How the tables of an engine whose input is a program are
   laid out lies in femkit's one program package (§ 12).
 - **The shape of each file is its schema model's.** The fields of a row,
-  the tables of a map key, the levels and the outcomes are closed lists of
-  the one schema model of a map, which the definitions domain loads
-  ([`definitions.md`](definitions.md)). No other file lists them.
+  the tables of a map key and the outcomes are closed lists of the one
+  schema model of a map, which the definitions domain loads
+  ([`definitions.md`](definitions.md)). No other file lists them. Two
+  closed lists are shared with femkit's programs, which cannot read that
+  model: a group's levels (§ 4) and what a section is written for (§ 6.4).
+  Each is held once where its section says, and the schema model reads it
+  there.
 
 Not built yet (plan § 4, checklist item 14e): the engines' folders and
 their one loader. Today several modules read an engine's declarations from
@@ -248,7 +253,17 @@ component's frame:
 
 A level is read from the group's declared dimension. It says nothing about
 where the group lies. Meshers, converters and maps name levels by these
-words alone.
+words alone. "Level" names this list and nothing else: what a section of an
+engine's input is written for is another list (§ 6.4).
+
+The four words are held once, beside the one reader of a group's level
+from its dimension, in the stage programs' documents module,
+`femkit/engines/stages/documents.py`, which femkit's programs and its own
+process share ([`framework.md`](framework.md) § 5). The map's schema model,
+the meshers' and the converters' `keeps`, the match and the grammar read
+them there. Not built yet (plan § 4, checklist item 14e, step 4): today
+that reader gives `body` or `boundary` alone, and the parsers and Elmer's
+conversion write those words again.
 
 **Outcomes** are `exact`, `approximated`, `left_out` and `unsupported`
 (§ 5). They are the one vocabulary of every row: an engine's map's and a
@@ -316,9 +331,17 @@ repeats this.
 one name, and what ElmerGrid does with an element two groups share is not
 measured ([`models.md`](models.md) § 9.1). So the row for a line on a group
 that shares a piece with another group lies in `engine.toml`'s `[groups]`,
-keyed `shared`. That fact is known only once the geometry is built, so
-where the row is applied is settled with the map (plan § 4, checklist item
-14e).
+keyed `shared`. Until a run measures it, an engine's row is the row of a
+line written as you stated it, `exact`, with no `checked`, so its note is
+the one every row no run has checked carries (above). It is never
+`unsupported`: what is not measured is written all the same
+([`../process/conventions.md`](../process/conventions.md) § 2). That a
+group shares a piece is known only once the geometry is built, so the
+solve's names check applies the row, in the solve's run, before the engine
+([`workflow.md`](workflow.md) § 2.1). For each group the input names that
+shares a piece with another, it says the row's note, naming both groups,
+and the run goes on: it never stops the run. Not built yet (plan § 4,
+checklist item 14e, step 6).
 
 **Two lines on one keyword.** Two rows may name one keyword: Elmer's
 `normal_flux` and `surface_charge` both write `Surface Charge Density`. A
@@ -374,7 +397,7 @@ has a row for each choice. Any other key has one row, its own table.
 | `forms` | for a value you may write as a field's formula or as data ([`models.md`](models.md) § 3), and for a material's data given as a table or a model ([`materials.md`](materials.md) § 3): the outcome of each such form, with its own `hook`, `note` or `why` | where the key takes such forms |
 | `note` | what was done, in one plain sentence | for `approximated` and `left_out` |
 | `why` | why the engine's input cannot state the line, in one plain sentence | for `unsupported` |
-| `checked` | the measured run in the engine's fixtures that holds the row | where one does |
+| `checked` | the name of the measured run in the engine's fixtures that holds the row (§ 8) | where one does |
 | `hook` | the name of the parser's function that spells the line | where data cannot spell it |
 
 - A row's value is the value you wrote, converted into its `unit` and
@@ -401,21 +424,26 @@ has a row for each choice. Any other key has one row, its own table.
 `engine.toml` states what holds for every formulation of the engine:
 
 - `parser`: its path in `programs.toml`; for an engine whose input is a
-  program, also `solve`, the path in `programs.toml` of the program
-  package's main loop (§ 12). Where its read runs is the run layer's
-  table's, as every tool's is (§ 3);
+  program, also `solve`, the path in `programs.toml` of its solve entry,
+  which runs the program package's main loop (§ 12.2). Where its read runs
+  is the run layer's table's, as every tool's is (§ 3);
 - `units`: the engine's unit for each base dimension;
 - `syntax`: the engine's syntax table for a field's formula: its spelling
   of each operator, each function, `pi` and each coordinate, and the line
   that names the coordinates a formula reads. The one speller of a formula,
   `femkit/engines/form.py`, spells by it ([`core.md`](core.md) § 11.1);
 - `sections`: the closed list of its input's sections, in the order the
-  input holds them, each with the level it lies at: the case, a step, a
-  physics or a group. The grammar places each at its level. For an engine
-  whose input is a program, the sections and their levels have one home,
-  the tables' layout of femkit's program package, and no `engine.toml`
-  lists them (§ 12). The loader reads that layout to check each row's
-  section;
+  input holds them, each with what it is written for: the case, each step,
+  each physics or each group. The grammar writes a section once for each
+  of what it is written for: Elmer's `Simulation` once for the case, its
+  `Boundary Condition` once for each group that has one. These four words
+  are one closed list, held once with the form of an engine's input,
+  `femkit/engines/form.py` ([`models.md`](models.md) § 9.1), which the
+  map's schema model and the tables' layout read. It is never called a
+  level, which is a group's (§ 4). For an engine whose input is a program,
+  the sections, each with what it is written for, have one home, the
+  tables' layout of femkit's program package, and no `engine.toml` lists
+  them (§ 12). The loader reads that layout to check each row's section;
 - `states` and `forbids`: what every input states, and what no input
   states. femkit's check of the rendered input holds both
   ([`models.md`](models.md) § 9.1);
@@ -436,7 +464,9 @@ Not built yet (plan § 4, checklist item 14e). Until then each engine's
 definition is its environment's file: its route is `[plan]`, its parser
 `[parser]`, which also names the environment its read runs in, and its
 rows `[inputs]`. NGSolve's lists its tables' sections again, held to the
-layout by a test.
+layout by a test. The words of what a section is written for are written
+twice, as a section's "level", in the definitions' model and in the
+tables' layout.
 
 ### 6.5 The mesh recipe's rows
 
@@ -475,18 +505,18 @@ fixed = [
 ]
 
 [properties.relative_permittivity]
-body = { outcome = "exact", section = "material", keyword = "Relative Permittivity", sign = 1, unit = "1", checked = "measured.json#layers" }
+body = { outcome = "exact", section = "material", keyword = "Relative Permittivity", sign = 1, unit = "1", checked = "layered" }
 boundary = { outcome = "left_out", note = "Elmer reads a material on a body alone" }
 
 [conditions.surface_charge.value]
-boundary = { outcome = "exact", section = "boundary_condition", keyword = "Surface Charge Density", sign = 1, unit = "C/m^2", checked = "measured.json#surface_charge" }
+boundary = { outcome = "exact", section = "boundary_condition", keyword = "Surface Charge Density", sign = 1, unit = "C/m^2", checked = "surface_charge" }
 body = { outcome = "unsupported", why = "Elmer's input states a surface charge on a boundary alone" }
 
 [sources.charge_density.value]
 body = { outcome = "exact", section = "body_force", keyword = "Charge Density", sign = 1, unit = "C/m^3" }
 
 [meaning]
-"per unit depth" = { outcome = "exact", section = "simulation", keyword = "Coordinate System", word = "Cartesian", checked = "measured.json#square" }
+"per unit depth" = { outcome = "exact", section = "simulation", keyword = "Coordinate System", word = "Cartesian", checked = "potential" }
 
 [numerics.solver.kind]
 direct = { outcome = "exact", section = "solver", keyword = "Linear System Solver", word = "Direct" }
@@ -534,10 +564,10 @@ each value's origin above it, and it is checked as any file is
 `write` spells the tables: the steps in their order, and each value in the
 section its row names, placed for its step, its physics and its group,
 under its row's keyword. A `left_out` line's note goes into the tables
-above its key, where the preview shows it. Its `command` runs femkit's main
-loop on them. It writes no code. The tables, the main loop, the run's
-messages, the status and the read are femkit's one program package's
-(§ 12).
+above its key, where the preview shows it. Its `command` runs the engine's
+solve entry, which runs femkit's main loop on them. It writes no code. The
+tables' layout, the main loop, the status and the read are femkit's one
+program package's (§ 12).
 
 For an engine whose input is a file, such as Elmer, the parser's `status`
 and `read` are its own ([`models.md`](models.md) § 9.1).
@@ -561,9 +591,19 @@ file, and returns one checked engine. The load checks:
   tables' layout declares them (§ 6.4), and its `hook` is a function its
   parser has;
 - its `when`, on every row that has one, names a key and a choice that
-  exist, and its `checked` names a run its engine's fixtures hold;
+  exist;
 - its `unit` measures what the key's unit measures, and its `sign` is `1`
   or `-1`.
+
+**A measured run has a name.** An engine's measured runs lie in one file
+of its fixtures, `fixtures/measured.json` (§ 11), and each run there has a
+name of its own in that file. A row's `checked` is that name, such as
+`checked = "layered"`. One run may check several rows: the run that held
+1 V on the square's side also held the meaning, the step kind and the
+element its input wrote. The loader reads definition files alone
+([`definitions.md`](definitions.md) § 2.2), never a fixture: the basic
+test of the maps holds each `checked` to its engine's fixtures (test 4,
+below).
 
 A map that fails its load is femkit's defect. Every command that reads it
 stops with an error that names the file, the map key, the level and the
@@ -582,13 +622,16 @@ load every map first.
 3. **No key that no engine reads.** A key that every engine solving its
    formulation leaves out fails a test: femkit would be asking you for
    something no engine uses.
-4. **Each check is a run.** Each `checked` run is held, in the engine tier,
-   both to the line the grammar writes and to the exact answer femkit's
-   convention gives. So a wrong sign fails a test, never a run of yours
+4. **Each check is a run.** Each row's `checked` names a run its engine's
+   fixtures hold, as the engine wrote it. That run is held both to the line
+   the grammar writes and to the exact answer femkit's convention gives.
+   So a wrong sign fails a test, never a run of yours
    ([ADR 0027](../decisions/0027-the-translation.md) decision 24).
 
-Not built yet (plan § 4, checklist item 14e): the load check and the tests
-above.
+Not built yet (plan § 4, checklist item 14e): the load check, the runs'
+names and the tests above. Today a fixture's runs have no names: they are
+grouped by what each measured, and the parser's test finds each by its
+condition kind or its choice.
 
 ## 9. What your scripts read — `defs`
 
@@ -737,17 +780,18 @@ names what an engine declares points here.
 
 | file | holds |
 |---|---|
-| `femkit/data/engines/<engine>/engine.toml` | what holds for every formulation of the engine (§ 6.4): its parser and, for an engine whose input is a program, the main loop it runs; its units, its syntax, its sections, what every input states and none states, the formulations it solves, its route and so the levels it keeps, its fixed lines and defaults, the rows of femkit's own values, and its `[groups]` row |
+| `femkit/data/engines/<engine>/engine.toml` | what holds for every formulation of the engine (§ 6.4): its parser and, for an engine whose input is a program, its solve entry; its units, its syntax, its sections where its input is a file (for an engine whose input is a program they are the tables' layout's, § 12.1), what every input states and none states, the formulations it solves, its route and so the levels it keeps, its fixed lines and defaults, the rows of femkit's own values, and its `[groups]` row |
 | `femkit/data/engines/<engine>/formulations/<formulation>.toml` | its map of each formulation it solves (§ 6.1) |
 | its line in the run layer's one table ([`jobs.md`](jobs.md)) | the environment it runs in, and its GPU environment. How each is installed is its own file, `femkit/data/environments/<environment>.toml`, which names no engine ([`envs.md`](envs.md) § 3) |
-| `femkit/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its `status` and its `read` ([`models.md`](models.md) § 9.1) |
-| `femkit/engines/<engine>/fixtures/` | the measured runs that check its rows (§ 8), and those its parser declares for the one generic test of a parser |
+| `femkit/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its `status` and its `read` ([`models.md`](models.md) § 9.1); for an engine whose input is a program, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
+| `femkit/engines/<engine>/fixtures/` | the measured runs that check its rows, each named once in `measured.json` (§ 8), and those its parser declares for the one generic test of a parser |
 | its conversions, such as `femkit/engines/elmer/convert.py` | the programs of the converters its route names, which turn a mesh into the engine's own and write its report ([`geometry.md`](geometry.md) § 8) |
 | `femkit/engines/<engine>/checks/` | its environment's check programs: small numerical problems run inside the environment, each writing the common summary ([`envs.md`](envs.md) § 6.4) |
 | `femkit/engines/<engine>/__init__.py` | what it registers: its readers of its own output, such as a solver's log, each under an ID, and, where its version command prints its version too irregularly for the last line to be it, its version reader, `read_version`, as Elmer's does ([`envs.md`](envs.md) § 3.2) |
 | its finalizers, with M8 | each applies a kind of customization ([`models.md`](models.md) § 8) |
 | `femkit/engines/<engine>/femkit_<engine>.py`, for an engine whose input is a program | femkit's library for the engine, one API whose functions each take a table, among them those the main loop calls (§ 12; [`models.md`](models.md) § 9.1) |
-| `femkit/engines/<engine>/formulations/<formulation>.py`, for an engine whose input is a program | one module for each formulation it solves, answering the one `parts` call (§ 12) |
+| `femkit/engines/<engine>/formulations/<formulation>.py`, for an engine whose input is a program | one module for each formulation it solves, answering the one `parts` call (§ 12.3) |
+| `femkit/engines/<engine>/solve.py`, for an engine whose input is a program | its solve entry: the program its solve runs, which hands femkit's main loop the engine's name, its library and its modules (§ 12.2) |
 
 Each program and module among them is an entry of `programs.toml`, with its
 version ([`workflow.md`](workflow.md) § 2.1). An engine whose input is a
@@ -765,7 +809,9 @@ formulation or one key.
   - `engines/<engine>/formulations/<formulation>.toml` in each engine that
     solves it, and the formulation added to that engine's `engine.toml`.
   - For an engine whose input is a program, its module, answering the one
-    `parts` call, an entry of `programs.toml` with its own serial.
+    `parts` call, an entry of `programs.toml` with its own serial, which
+    the engine's solve entry hands the main loop and names in its entry's
+    `modules` (§ 12.5).
 - **A new key**, such as a condition kind: one entry where femkit declares
   keys of its kind, read through the one declaration of the keys (§ 4). The
   load check then asks for a row in every engine that solves its
@@ -773,10 +819,10 @@ formulation or one key.
 - **A new choice** of a key, such as a step kind: one entry where femkit
   declares the key's choices, and a row in each engine's map, or an engine's
   `"*"` row that covers it.
-- **A new section** of an engine's input: its name in `engine.toml`, and its
-  rendering in the grammar; for an engine whose input is a program, its
-  name and level in the tables' layout, and the library's function that
-  applies it.
+- **A new section** of an engine's input: its name and what it is written
+  for in `engine.toml`, and its rendering in the grammar; for an engine
+  whose input is a program, its name and what it is written for in the
+  tables' layout, and the library's function that applies it.
 - **A new mesher or converter**: `femkit/data/meshers/<mesher>.toml` or
   `femkit/data/converters/<converter>.toml`, as
   [`definitions.md`](definitions.md) § 4 says, with the levels it keeps
@@ -793,11 +839,30 @@ each one … and feed back their results which will be coupled at the main
 loop"). What every such engine runs the same way is femkit's, written once:
 one package, `femkit/engines/program/`, shared by every such engine
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-decision 5). It holds the tables' layout, the main loop, the run's messages
-and the one call a formulation's module answers; and on them, the status and
-the read. It is the same text for every case and every such engine. The
-engine brings its library and one module for each formulation it solves
-(§ 11).
+decision 5). It holds the tables' layout, the main loop and the one call a
+formulation's module answers; and on them, the status and the read. It is
+the same text for every case and every such engine. The run's messages are
+written and read through the reporting module, `femkit/engines/reporting.py`,
+which every parser shares too (§ 12.4). The engine brings its library, one
+module for each formulation it solves, and its solve entry, which joins
+them to the main loop (§ 11).
+
+**How an engine reaches the package.** The package is no engine. An
+engine's code imports it, as it imports `parsing.py`. The package imports
+no engine, and an engine never imports another engine
+([`framework.md`](framework.md) § 1). An engine reaches the package by two
+programs of its own:
+
+- **Its solve entry**, `femkit/engines/<engine>/solve.py`, is the program
+  its solve runs, which its `engine.toml` names, `[parser] solve`. It
+  imports the main loop, the engine's library and each formulation's
+  module, and hands the main loop the engine's name, its library and its
+  modules (§ 12.2). Its entry in `programs.toml` names each of them in its
+  `modules`, so each travels by its own entry's word, as every module does
+  (§ 12.5).
+- **Its parser** names the package's status and read as its own, so the
+  solve's check and the read stage run them as they run every engine's
+  (§ 12.5).
 
 ### 12.1 The tables
 
@@ -809,18 +874,18 @@ between its markers. So the preview and femkit's check of the text show
 and hold them as they do Elmer's `case.sif`.
 
 The tables' layout, a module of the package, is the one home of the tables'
-sections, the level each lies at, and the tables' schema number. The
-parser's `write` places each section at its level by it. The main loop, the
+sections, what each is written for (§ 6.4), and the tables' schema number.
+The parser's `write` places each section by it. The main loop, the
 engine's library and the loader of an engine (§ 6.4) read it too.
 
-| section | level | holds |
+| section | written for | holds |
 |---|---|---|
 | `[case]` | the case | the tables' schema number, the mesh's file, the dimension, the coordinates' scaling, the steps in the order to solve them (`steps`), and the file the solve exports to |
 | `[constants]` | the case | each constant the physics take |
-| `[steps.<step>]` | a step | the step's kind, its physics and, from M9, the steps it takes from (`takes_from`) |
-| `[steps.<step>.numerics]` | a step | its element and its solver, in the engine's words |
-| `[steps.<step>.<physics>]` | a physics | the physics' formulation and the meaning of its dimension |
-| `[steps.<step>.<physics>.<section>.<group>]` | a group | each value applied on a group, in the section that names how the engine's library applies it: `fixed`, `flux`, `source`, `coefficient` or `natural` |
+| `[steps.<step>]` | each step | the step's kind, its physics, a list, and, from M9, the steps it takes from (`takes_from`) |
+| `[steps.<step>.numerics]` | each step | its element and its solver, in the engine's words |
+| `[steps.<step>.<physics>]` | each physics | the physics' formulation and the meaning of its dimension |
+| `[steps.<step>.<physics>.<section>.<group>]` | each group | each value applied on a group, in the section that names how the engine's library applies it: `fixed`, `flux`, `source`, `coefficient` or `natural` |
 
 ```toml
 [steps.potential.electrostatics.fixed.right]
@@ -842,20 +907,30 @@ value = 1.0
   keyword (§ 6.2). A word's row, such as a dimension's meaning, a step kind
   or an element's family and degree, names its key in the tables and the
   engine's word.
-- **One step first.** The writer input holds one physics and one step, as
-  a study holds one step until several are built ([`models.md`](models.md)
-  § 4.5; plan § 4, M9). So the tables hold one step with one physics, and
-  the main loop runs once. The tables' sections already name the step and
-  the physics, so more steps, and a step of several physics, fill the same
-  file.
+- **Steps and physics are lists.** The writer input holds the case's
+  steps, in their order, and each step's physics, a list
+  ([`models.md`](models.md) §§ 5.1, 9.1). A study holds one step until
+  several are built (plan § 4, M9), and a step of one physics names it by
+  one name in your study. So the tables hold one step with one physics
+  today, and the main loop runs once. The tables' sections already name the
+  step and the physics, so more steps, and a step of several physics, fill
+  the same file. Not built yet (plan § 4, checklist item 14e, step 5):
+  today the writer input holds one step and one physics, each by its name.
 
 ### 12.2 The main loop
 
-`main.py` is an entry of `programs.toml`, which an engine's `engine.toml`
-names for its solve (`[parser] solve`, § 6.4). It:
+`main.py`, the main loop, is an entry of `programs.toml`. An engine's
+solve entry, which its `engine.toml` names (`[parser] solve`, § 6.4), runs
+it by one call. The entry hands it the engine's name and what the engine
+brings, its library and its modules, each found by the name of its
+formulation, as one call the main loop makes once it has opened the run's
+messages, so a module that fails to import ends the run with its error
+recorded; with the command's two arguments, the tables and the run's
+messages. The main loop:
 
-1. reads the tables, with the library's `load`, and the mesh, with its
-   `mesh`;
+1. opens the run's messages with the engine's name (§ 12.4), takes what
+   the engine brings, and reads the tables, with the library's `load`, and
+   the mesh, with its `mesh`;
 2. runs down the tables' steps, in their order. For each step, it takes each
    of its physics' parts from the module of the formulation the tables name
    for that physics (§ 12.3), and solves the step by the library's one call
@@ -891,11 +966,13 @@ item 15), and NGSolve's route says `femkit` until it is.
   values, built with the engine's library. It states only that
   formulation's weak form, in femkit's convention, as its science document
   writes it, and is never generated. The main loop finds it by the
-  formulation the tables name for the physics, never by the physics' own
-  name, which is yours. The library never calls a module.
+  formulation the tables name for the physics, through the finder the
+  engine's solve entry handed it, never by the physics' own name, which is
+  yours. The library never calls a module.
 - **What the main loop calls of the engine's library** is five functions of
-  its one API: `load`, `mesh`, `setting`, `solve` and `export`. The
-  library's `solve` assembles the parts it is given into one system, with
+  its one API: `load`, `mesh`, `setting`, `solve` and `export`, which
+  writes the export the read takes (§ 12.5). The library's `solve`
+  assembles the parts it is given into one system, with
   each coupling's terms once couplings are built
   ([`models.md`](models.md) § 4.5). It solves the system as the step's
   kind says, with the solver its tables name, and returns the step's fields
@@ -905,8 +982,10 @@ item 15), and NGSolve's route says `femkit` until it is.
   call, with the same library. The main loop runs it as one of its step's
   physics. A study naming one is a customization
   ([`models.md`](models.md) § 8), not built yet (plan § 4, M8).
-- The load checks that each formulation an engine's `engine.toml` lists has
-  its module among those the main loop runs with (§ 8).
+- Each formulation an engine's `engine.toml` lists has its module (§ 11)
+  among those its solve entry's chain reaches: the one agreement between
+  the map and the chain, checked when the definitions load
+  ([`definitions.md`](definitions.md) § 2.2).
 
 ### 12.4 The run's messages
 
@@ -953,27 +1032,54 @@ library call it:
   status reads them into the same run-status record as Elmer's parser reads
   Elmer's log into ([`models.md`](models.md) § 9.1). An `error` record is
   the run's reason. `done()` absent is a run stopped before its end.
-- **The read** is the package's, shared. It takes the file the library's
-  `export` wrote, and gives the standard form from it
-  ([`models.md`](models.md) § 9.1).
-- **The programs.** The main loop, the tables' layout, the reporting
-  module, the engine's library and each formulation's module are each an
-  entry of `programs.toml`, with its serial. Each travels in femkit's one
-  zip, at its path in the registry, and prep records the serial of each
-  file of femkit's the solve runs in the folder's `prepared.json`, never in
-  the stage's record
+- **The read** is the package's, shared. It takes the export the
+  library's `export` wrote, and gives the standard form from it
+  ([`models.md`](models.md) § 9.1). The export is one file of one form for
+  every such engine, and this is its one home. It is `nodes.npz`, NumPy's
+  archive of:
+  - `x`, `y` and, in 3-D, `z`, each node's coordinate in the engine's
+    length unit;
+  - one array for each field, by its name, its value at each node;
+  - `in_<region>` for each region of the engine's mesh, whether each node
+    lies in it.
+
+  The read gives each group the nodes of its regions, as the engine's mesh
+  report names them. The export's artifact type is the package's too,
+  `solve/nodes-npz`, which the map of each formulation of every such engine
+  declares its solves write (§ 6.1).
+- **How the solve's check and the read reach them.** The engine's parser
+  names the package's `status` and `read` as its own. So the solve's check
+  runs `{parser} status`, and the read stage runs `{parser} read`, through
+  `parsing.py`'s one command line, as for every engine
+  ([`workflow.md`](workflow.md) § 2.1).
+- **The programs.** The engine's solve entry, the main loop, the tables'
+  layout, the package's status and read, the reporting module, the
+  engine's library and each formulation's module are each an entry of
+  `programs.toml`, with its serial. Each entry names in `modules` the
+  modules its own file imports, as every entry does ([`jobs.md`](jobs.md)
+  § 1.1):
+  - the solve entry's names the main loop, the engine's library and each
+    formulation's module;
+  - the main loop's names the tables' layout and the reporting module, and
+    no engine's module;
+  - a parser's names the package's status and read, and the tables'
+    layout;
+  - the library's names the tables' layout and the reporting module;
+  - a formulation's module names the library and the tables' layout.
+
+  So the solve's chain, from its entry, reaches every module its run
+  needs, and prep follows it as it follows every program's.
+
+  Each file travels in femkit's one zip, at its path in the registry, and
+  prep records the serial of each file of femkit's the solve runs in the
+  folder's `prepared.json`, never in the stage's record
   ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md);
-  [`jobs.md`](jobs.md) §§ 1.1, 3). The form's `command` names the main loop
-  as `{solve}`, filled from `[parser] solve`, and the run's messages as
-  `{messages}`, whose file's name has one home, the catalogue of a run's
+  [`jobs.md`](jobs.md) §§ 1.1, 3). The form's `command` names the solve
+  entry as `{solve}`, filled from `[parser] solve`, and the run's messages
+  as `{messages}`, whose file's name has one home, the catalogue of a run's
   files ([`workflow.md`](workflow.md) § 2.1): `{python} {solve} tables.toml
   {messages}`. It is rendered by the one command form that starts a program
-  from the zip, `{python} {zip} <entry> [arguments]`, the entry the main
-  loop's path in the registry, and its arguments `tables.toml
+  from the zip, `{python} {zip} <entry> [arguments]`, the entry the solve
+  entry's path in the registry, and its arguments `tables.toml
   messages.jsonl` ([`jobs.md`](jobs.md) § 1.1). So the solve runs with
   nothing of femkit's own process ([`framework.md`](framework.md) § 1).
-
-Not built yet (plan § 4, checklist item 14e): the package. Today NGSolve's
-main loop, its tables' layout and its formulations' modules lie with its
-library in `femkit/engines/ngsolve/solve/`, and its status and its read in
-its parser, `femkit/engines/ngsolve/parser.py`.

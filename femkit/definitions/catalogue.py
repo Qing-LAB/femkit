@@ -563,7 +563,7 @@ def _meshers_after(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionErr
 
 
 def _engines_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-    """Each environment definition's parser, main loop, formulations' modules and checks' programs
+    """Each environment definition's parser, solve entry, formulations' modules and checks' programs
     held to `programs.toml`; and each check's reader one of the generic readers or of those the
     engine the run layer's table runs in it registers (definitions.md § 2.2; envs.md §§ 5.2, 6.4)."""
     context, tools, adapters = {"programs": loaded_["programs"]}, loaded_["tools"], registered()

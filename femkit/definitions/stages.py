@@ -142,7 +142,7 @@ SLOTS = tuple(TOOL_FIELDS)
 #: § 2.1).
 ENGINE = "engine"
 #: The programs the engine gives a stage's commands, by the placeholder that names each: its parser,
-#: and its main loop where its input is a program, which its declaration names (workflow.md § 2.1).
+#: and its solve entry where its input is a program, which its declaration names (workflow.md § 2.1).
 GIVES = ("parser", "solve")
 
 

@@ -2,9 +2,9 @@
 NGSolve's formats, by the one API of `femkit/engines/parsing.py`.
 
 - `write(handed)` — a case's structure to the form of its tables, `tables.toml`, which femkit's main
-  loop for NGSolve reads (`solve/main.py`): each section at the level NGSolve's definition declares
-  it, placed for the case's step, its physics and each group by the tables' layout
-  (`solve/tables.py`), each value spelled as the tables spell it. Each condition, source, material
+  loop reads (`program/main.py`): each section at the level NGSolve's definition declares it, placed
+  for the case's step, its physics and each group by the tables' layout of femkit's program package
+  (`program/tables.py`), each value spelled as the tables spell it. Each condition, source, material
   property and constant goes under its row's keyword in its row's section of NGSolve's definition's
   translation table, its row's sign applied; the dimension's meaning, the step's kind and the
   element under their rows' keywords, each in NGSolve's own word; the element's degree under the
@@ -15,17 +15,11 @@ NGSolve's formats, by the one API of `femkit/engines/parsing.py`.
   a body alone, as femkit's library applies them (`ON`); one elsewhere is refused by name, as is
   anything stated on a group the engine's mesh does not keep, one with no row, an iterative solve,
   which the library does not build, and a physics named as a key of its step. It converts nothing
-  and names no origin. Its command runs femkit's main loop on the tables, the run's messages its
-  last argument.
-- `status(run)` — the run's messages, which femkit's main loop and library wrote through the
-  reporting module, to the run-status record: each step with its seconds; each value used, by its
-  section and key; each solve's norm, iterations and convergence where they were reported; the
-  run's error as its reason. A run whose messages never reach their end failed, stopped before it.
-- `read(source)` — the nodes the main loop exported, `nodes.npz`, to `form/nodes`: each node's
-  coordinates and the formulation's field, by its declared name, and each handed group's nodes from
-  the export's `in_<region>` arrays, each group's regions as the engine's mesh report names them.
-  NumPy and xarray, which the environment its read runs in provides (`postprocess`), are imported in
-  it.
+  and names no origin. Its command runs NGSolve's solve entry, which runs femkit's main loop on the
+  tables, the run's messages its last argument.
+- `status(run)` and `read(source)` — femkit's one program package's, named here as its own
+  (translation.md § 12.5): the run's messages to the run-status record, `program/status.py`; the
+  export the main loop wrote, `nodes.npz`, to `form/nodes`, `program/read.py`.
 
 Standard library only at import.
 """
@@ -36,23 +30,25 @@ import sys
 
 if __package__:                              # femkit's own process
     from femkit.core.sentence import Sentence, one_of, say
-    from femkit.engines import form, parsing, reporting
-    from femkit.engines.ngsolve.solve import tables
+    from femkit.engines import form, parsing
+    from femkit.engines.program import tables
+    from femkit.engines.program.read import NODES, read            # the package's read, named as its own
+    from femkit.engines.program.status import status               # the package's status, likewise
     from femkit.engines.stages import documents
 else:                                        # in a stage's job, beside it
     import documents
     import form
     import parsing
-    import reporting
     import tables
+    from read import NODES, read                                   # the package's read, named as its own
     from sentence import Sentence, one_of, say
+    from status import status                                      # the package's status, likewise
 
 #: The tables' file, the one file of NGSolve's input, its comment marker and the indent of an entry.
 INPUT, COMMENT, INDENT = "tables.toml", "#", ""
-#: The artifact type of the nodes the main loop exports.
-NODES = "solve/ngsolve-npz"
-#: The command that runs the solve: femkit's main loop on the tables, its messages its last argument
-#: (models.md § 9.1), each placeholder filled when its folder is written.
+#: The command that runs the solve: NGSolve's solve entry, which runs femkit's main loop on the
+#: tables, its messages its last argument (translation.md § 12.5), each placeholder filled when its
+#: folder is written. Its export, `NODES`, is the type of femkit's program package's read.
 COMMAND = ("{python}", "{zip}", "{solve}", INPUT, "{messages}")
 #: Where femkit's library applies what each kind of statement on a group states — `fixed` and
 #: `fluxes` on a face, `coefficient` and `sources` over a body (models.md § 9.1) — by the handle's
@@ -128,12 +124,10 @@ class _Tables:
 
 def write(handed: form.Handed) -> form.Form:
     """The form of NGSolve's tables for ``handed`` (models.md § 9.1); a formulation NGSolve's
-    definition declares no solve of — none whose module femkit's main loop runs with — refused by
-    name."""
+    definition declares no solve of refused by name."""
     if NODES not in handed.writes:
         return form.Form(files={}, command=(), writes=(), refused=((handed.formulation, say(
-            "NGSolve's definition declares no solve of {formulation}: femkit's main loop for NGSolve has no module of "
-            "it", formulation=handed.formulation)),))
+            "NGSolve's definition declares no solve of {formulation}", formulation=handed.formulation)),))
     t = _Tables(handed)
     _case(t)
     _step(t)
@@ -279,74 +273,6 @@ def _groups(t: _Tables) -> None:
             t.put(row.section, row.keyword, _translated(row, v), (v.handle,), group=g, row=v)
 
 
-# ------------------------------------------------------------------ status
-
-def status(run: "parsing.Run") -> dict:
-    """The run-status record of an NGSolve run from its messages and its exit (models.md § 9.1)."""
-    held = run.messages
-    steps = reporting.steps(held)
-    used, iterations, converged, norm = {}, [], {}, {}
-    errors, done, running = [], False, None
-    for r in held:
-        kind = r.get("kind")
-        if kind == reporting.STEP:
-            running = r.get("name")
-        elif kind == reporting.VALUES:
-            used |= {parsing.used(e["section"], e["key"]): e["value"] for e in r.get("values", ())}
-        elif kind == reporting.ITERATION:
-            iterations.append({"solve": r.get("solve") or running, "n": r["n"], "residual": r["residual"]})
-        elif kind == reporting.CONVERGED:
-            converged[r.get("solve") or running] = r["converged"]
-        elif kind == reporting.NORM:
-            norm[r.get("solve") or running] = r["norm"]
-        elif kind == reporting.ERROR:
-            errors.append(Sentence.of(r["sentence"]))          # the error's own sentence, back whole
-        elif kind == reporting.DONE:
-            done = True
-    exited = say(", and it exited {status}", status=run.exit) if run.exit not in (0, None) else say("")
-    if errors:
-        why = errors[0]
-    elif not held:
-        why = say("the main loop wrote no messages{exited}", exited=exited)
-    elif not done:
-        why = say("the run stopped before its end, during {step}{exited}", step=running or say("its start"),
-                  exited=exited)
-    elif run.exit not in (0, None):
-        why = say("the main loop reached its end, but its command exited {status}", status=run.exit)
-    else:
-        why = None
-    if why is not None:
-        return parsing.record(parsing.FAILED, run.exit, why, steps, iterations, converged, used, norm)
-    outcome = parsing.NOT_CONVERGED if any(c is False for c in converged.values()) else parsing.FINISHED
-    return parsing.record(outcome, run.exit, None, steps, iterations, converged, used, norm)
-
-
-# ------------------------------------------------------------------ read
-
-def read(source: "parsing.Source"):
-    """`form/nodes` from the nodes the main loop exported (models.md § 9.1; workflow.md § 2.4)."""
-    import numpy
-    import xarray
-
-    doc = source.read
-    with numpy.load(str(source.files[parsing.shared(NODES)])) as held:
-        arrays = {name: numpy.asarray(held[name]) for name in held.files}
-    names = sorted(source.groups)
-    nodes = arrays["x"].size
-    member = numpy.zeros((nodes, len(names)), dtype="i1")
-    for j, name in enumerate(names):
-        for region in source.groups[name]:
-            member[arrays[f"in_{region}"].astype(bool), j] = 1
-    field = doc["field"]
-    data = {field: xarray.DataArray(arrays[field].reshape(-1), dims=("node",), attrs={"units": doc["unit"]}),
-            "in_group": xarray.DataArray(member, dims=("node", "group"), attrs={"units": "1"})}
-    unit = {**doc["form"]["coordinates"], **doc["form"]["optional"]}   # each coordinate's, as the form declares it
-    axes = ("x", "y", "z")[:doc["dimension"]]
-    coords = {axis: ("node", arrays[axis], {"units": unit[axis]}) for axis in axes}
-    coords["group"] = ("group", numpy.array(names, dtype=object))
-    return xarray.Dataset(data, coords=coords)
-
-
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
 #: beside it (models.md § 9.1): a handed case and the entries its form must hold, each section's by
 #: its heading; the runs that measured each row of its definition's translation table; and the
@@ -376,7 +302,7 @@ FIXTURES = (
                     {"outcome": "failed", "reason": say("the run stopped before its end, during {step}{exited}",
                                                         step="export",
                                                         exited=say(", and it exited {status}", status=143)).data()}),
-    parsing.Fixture("read", {"files": {"outputs.ngsolve_npz": "nodes.npz"}, "messages": "finished.jsonl", "exit": 0,
+    parsing.Fixture("read", {"files": {"outputs.nodes_npz": "nodes.npz"}, "messages": "finished.jsonl", "exit": 0,
                              "formulation": "electrostatics", "dimension": 2,
                              "groups": {"domain": ["domain"], "left": ["left"], "right": ["right"],
                                         "sides": ["sides"]}},

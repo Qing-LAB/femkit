@@ -41,7 +41,8 @@ and femkit's standard output translators, with T
 ([`workflow.md`](workflow.md) § 2.4;
 [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
 Each engine is one folder of data, `femkit/data/engines/<engine>/`, read by
-one loader ([`translation.md`](translation.md) § 3).
+one loader ([`translation.md`](translation.md) § 3); not built yet (plan
+§ 4, checklist item 14e, step 4).
 
 A definition changes only when femkit changes. It is reviewed, versioned with
 the code, and covered by the same tests. A person tunes their own machine
@@ -50,31 +51,19 @@ through configuration, never by editing these files.
 Generic code acts on declared fields, and on IDs that engine adapters
 register. Generic code is the planner, the builder, the check runner,
 doctor, prep and the command line. Adding an engine adds files
-alone, and changes no framework module. The one list of an engine's files,
-its data and its code, is [`translation.md`](translation.md) § 11.
+alone, and changes no framework module.
 
-Engine code lives in `femkit/engines/<engine>/`. It holds only what data
-cannot say:
-
-- its parser, whose `write` spells its writer input, what the match gives
-  it, and decides nothing ([`models.md`](models.md) § 9.1);
-- its conversions;
-- its environment's check programs;
-- the readers and the version reader it registers;
-- for an engine whose input is a program, its library and one module for
-  each formulation;
-- its finalizers, with M8.
-
-Each is listed, with what it holds, in [`translation.md`](translation.md)
-§ 11. The main loop, the tables' layout, the status and the read of every
-engine whose input is a program are femkit's one program package, shared
+Engine code lives in `femkit/engines/<engine>/`, and holds only what data
+cannot say. An engine's folder of data, `femkit/data/engines/<engine>/`,
+declares the rest: its route (§ 4), its parser's paths, and its map, how
+its input is written. Both are listed once, file by file, with
+what each holds, in [`translation.md`](translation.md) § 11. The main
+loop, the tables' layout, the status and the read of every engine whose
+input is a program are femkit's one program package, shared
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-decision 5).
+decision 5; [`translation.md`](translation.md) § 12).
 
-An engine's folder declares the rest as data: its route (§ 4), its
-parser's paths, and how its input is written, each row measured
-([`translation.md`](translation.md) §§ 6, 11; [`models.md`](models.md)
-§§ 6.1, 9.1). How each environment is installed is its own file
+How each environment is installed is its own file
 ([`envs.md`](envs.md) § 3), whose fields are the `EnvironmentDefinition`
 model's, on its format page
 ([`../formats/definitions.md`](../formats/definitions.md)).
@@ -191,7 +180,8 @@ A file fails on its own when:
     declares where it runs;
   - an agreement group has one member;
   - it names an engine, a route, a parser or a row (§ 1;
-    [`translation.md`](translation.md) § 11);
+    [`translation.md`](translation.md) § 11); not built yet (plan § 4,
+    checklist item 14e, step 4);
   - it writes again a package of a list it `includes`: a pin is written
     once ([`envs.md`](envs.md) § 3.2);
 - in the run layer's table, `jobs/tools.toml`: it gives the geometry
@@ -218,10 +208,10 @@ fails when a reference names nothing or two disagree:
   ([`translation.md`](translation.md) § 8);
 - `stages.toml`'s `status`, or any artifact type a file names, is one
   `artifacts.toml` does not declare;
-- an engine's parser or main loop, `[parser] path` or `solve`, is no path
-  entry of `programs.toml`; or a formulation its `engine.toml` lists has a
-  module that is not among those its main loop's chain reaches
-  ([`translation.md`](translation.md) § 12.3);
+- an engine's parser or solve entry, `[parser] path` or `solve`, is no
+  path entry of `programs.toml`; or a formulation its `engine.toml` lists
+  has a module that is not among those its solve entry's chain reaches
+  ([`translation.md`](translation.md) §§ 11, 12.3);
 - an engine's route (§ 4) does one of these
   ([`workflow.md`](workflow.md) § 2; [`geometry.md`](geometry.md) § 6):
   - it names a phase that `stages.toml` leaves to no route;
@@ -502,7 +492,7 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   `engine` is declared only where measured, and until a solve that loops by
   itself is built (plan § 4, item 15), a route declaring it does not load. Elmer's is `femkit`, and so is
   NGSolve's. Whether Elmer loops in one run of its own, and whether
-  NGSolve's main loop runs a case's sets, are not measured.
+  femkit's main loop runs a case's sets in NGSolve, are not measured.
 - **The cut**, `[route.solve] cut`, is for an engine that reads a mesh cut
   into one part per process. It is the command that cuts the solve's mesh
   for the process count prep fixed, rendered by the one closed list of what
