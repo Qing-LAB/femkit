@@ -378,6 +378,11 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
       dot stays on the side facing the cards its wires come from.
     - A refresh of the same graph keeps where the person put each card. ELK
       places only the cards the refresh adds.
+    - Each drawing keeps its own arrangement while the page is open: the
+      flowchart of each project and study, and, in Runs, each job's. A job
+      chosen that was not drawn before is a first draw, so every card of it
+      stands in view. Coming back to a drawing finds its cards, its copies
+      and its view where the person left them.
     - **Reset layout** returns to ELK's proposal.
     - The canvas's toolbar opens pan, zoom, a minimap and the legend. The
       legend shows each section's shape, colour and icon, each stage kind's

@@ -157,6 +157,10 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
   const boxed = ownContext(workspace, parts);
   const box = boxed && whole ? chosenOf(whole.boxes, boxed, state) : undefined;
   const graph = whole && box ? oneBox(whole, box) : whole;
+  // Where the person's arrangement of this drawing is kept while the page is open (web.md § 2.2): by
+  // its document's request and the box it draws — in Runs each job a drawing of its own, so a job not
+  // drawn before is a first draw, fitted in view, and one come back to stands as the person left it.
+  const place = `${workspace.key} ${JSON.stringify(op ? requestFor(op, state).request : {})}${box ? ` ${box.address}` : ""}`;
   // The next step as the server gives it (web.md § 8.4): the parts' next steps where it offers them,
   // else its first finding — the server orders them, the first the next step.
   const offered = [...blocks, ...reads.flatMap((r) => answerOf(r)?.report?.blocks ?? [])]
@@ -270,8 +274,8 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
         </header>
         <div className="workspace__body" ref={body}>
           <div className="workspace__canvas">
-            {graph ? <Graph graph={graph} selected={state[SELECTED]} marked={marked} select={select} sought={sought}
-                            place={`${workspace.key} ${JSON.stringify(op ? requestFor(op, state).request : {})}`} />
+            {graph ? <Graph key={place} graph={graph} selected={state[SELECTED]} marked={marked} select={select}
+                            sought={sought} place={place} />
                    : read.kind === "waiting" ? <Empty title={page.says.loading} /> : <div className="workspace__lost"><Lost read={read} /></div>}
           </div>
           {!narrow && (graph || workspace.panels.length > 0) && (

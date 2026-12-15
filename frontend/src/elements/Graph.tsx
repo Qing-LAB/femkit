@@ -63,7 +63,8 @@ import "./Graph.css";
 
 /** What the canvas is given beside its graph: the node selected, those related to it, and how a
  *  node is selected — the view's, from the page state — and, where the view shows the graph as a
- *  document it reads again, that document's request: where the person's arrangement is kept. */
+ *  document it reads again, that document's request and the box it draws: where the person's
+ *  arrangement of this drawing is kept (web.md § 2.2). */
 export interface Selecting {
   selected?: string;
   marked?: Set<string>;

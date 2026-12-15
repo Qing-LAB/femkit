@@ -394,3 +394,62 @@ def test_a_stage_card_has_one_connector_each_side_and_one_wire_joins_two_stages(
             wrong += [(pair, "said", said, sorted(types))] if len(each) < len(types) else []
             tab.mouse.click(*w["press"])                                  # a second click lets it go
     assert wrong == []
+
+
+#: The canvas's box, and each card's, by the card's id.
+VIEW = r"""() => {
+const box = (e) => { const r = e.getBoundingClientRect(); return {left: r.left, top: r.top, right: r.right, bottom: r.bottom}; };
+const cards = {};
+for (const n of document.querySelectorAll('.react-flow__node')) cards[n.dataset.id] = box(n);
+return {area: box(document.querySelector('.graph__area')), cards};
+}"""
+
+
+def test_each_job_is_a_drawing_of_its_own(tab, this_machine, tmp_path):
+    """Fails if a job chosen in Runs that was not drawn before stands with a card out of view — the last
+    job's view kept, not fitted; or, coming back to a job, a card the person moved stands elsewhere than
+    where they left it (web.md § 2.2: "A job chosen that was not drawn before is a first draw, so every
+    card of it stands in view. Coming back to a drawing finds its cards, its copies and its view where
+    the person left them"; the job chooser's choice drawn after the geometry's kept the geometry's view,
+    its cards past the canvas's edge)."""
+    project, study = "laplace_square", "potential_distribution"
+    copy_template(tmp_path / "projects", project)
+    kit.apply("study.prep", project=project, study=study, engine="elmer")
+    flow = kit.run("study.flow", project=project, study=study, engine="elmer").graph
+    shared = next(b for b in flow.boxes if b.kind == "shared")
+    case = next(b for b in flow.boxes if b.kind != "shared")
+    # A job's drawing: its stages, and once each stage of another job they read.
+    drawing = lambda box: sorted(set(box.members) | {w.source for w in flow.wires if w.target in box.members})  # noqa: E731
+    port, token = server_started()
+    tab.set_viewport_size(WIDE)
+    tab.goto(f"http://127.0.0.1:{port}/#token={token}")
+    runs = {"workspace": "runs", "project": project, "study": study, "engine": "elmer", "machine": "local"}
+    read(tab, port, {**runs, "job": shared.address}, "document.querySelectorAll('.react-flow__node').length > 0")
+    chooser = tab.locator("label.context", has=tab.locator(".context__label", has_text=re.compile(r"^job$", re.I)))
+
+    def chosen(box) -> dict:
+        """The job ``box`` chosen in the header: its drawing, its cards alone, once placed and still."""
+        chooser.locator("select").select_option(box.address)
+        tab.wait_for_function(
+            "ids => !!document.querySelector('.graph--placed') && "
+            "[...document.querySelectorAll('.react-flow__node')].map(n => n.dataset.id).sort().join('\\n') === ids.join('\\n')",
+            arg=drawing(box))
+        return settled(tab, VIEW, None)
+
+    view = chosen(case)
+    assert [c for c, b in view["cards"].items() if not (within([b["left"], b["top"]], view["area"])
+                                                     and within([b["right"], b["bottom"]], view["area"]))] == []
+
+    # One card moved down by its own height, the other job chosen, then this one again.
+    mesh = next(n.address for n in flow.nodes if n.address in case.members and n.kind == "mesh")
+    name = tab.locator(f'.react-flow__node[data-id="{mesh}"] .graph__name').bounding_box()
+    held = (name["x"] + name["width"] / 2, name["y"] + name["height"] / 2)
+    drop = view["cards"][mesh]["bottom"] - view["cards"][mesh]["top"]
+    tab.mouse.move(*held)
+    tab.mouse.down()
+    tab.mouse.move(held[0], held[1] + drop, steps=8)
+    tab.mouse.up()
+    left = settled(tab, VIEW, None)["cards"][mesh]
+    chosen(shared)
+    back = chosen(case)["cards"][mesh]
+    assert back == pytest.approx(left, abs=1)

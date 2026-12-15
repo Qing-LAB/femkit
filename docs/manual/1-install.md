@@ -769,7 +769,9 @@ chosen in Runs, beside the study; an observables part stands after the studies i
 reads, a wire running from each study into its `studies` port. The wires
 are coloured by what they carry. Drag any card anywhere: where it stands is the page's alone, kept
 while the page is open and never saved, and Reset layout puts every card
-back. A card's copy button, or its menu, puts a copy of it elsewhere — the
+back. In Runs each job is a drawing of its own: a job you choose for the
+first time opens with all its cards in view, and one you come back to
+stands as you left it. A card's copy button, or its menu, puts a copy of it elsewhere — the
 same file, so selecting either lights both — and the wires are shared out
 among the copies: each wire runs to one card at each end, a card takes more
 than one of its wires only when there are fewer cards than wires — and then
