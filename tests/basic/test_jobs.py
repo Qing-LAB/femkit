@@ -307,9 +307,9 @@ def test_job_sh_keeps_what_finished_runs_the_rest_and_leaves_out_what_takes_from
 def test_an_observable_added_after_a_cases_job_ran_is_written_into_its_job_and_runs_alone(laplace, here):
     """Fails if, an observables part added once a case's job finished, prep does not write that job
     again holding the part's new observe stage, or the job run again opens a run of any stage but that
-    one — every stage that finished kept (plan § 4, 14b: "An observable added after a case's job ran
-    makes prep write the job again. Launching it again runs only the new stage"; jobs.md § 1.2;
-    § 4.2: "kept")."""
+    one — every stage that finished kept (models.md § 10.1: "An observe stage that a later prep adds,
+    for an observable added, runs when its job is launched again: the job's finished stages are kept,
+    and the rest runs"; jobs.md § 1.2; § 4.2: "kept")."""
     jobs = jobs_of(prepped())
     case = jobs["size-0.1m-elmer"]
     before = stage_folders(case)
@@ -642,6 +642,57 @@ def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_r
     assert not (newest(mesh) / "mesh.msh").is_symlink()
     shared = persist.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
     assert [(s.file, s.placed) for s in shared.shares] == [("mesh.msh", "given/mesh.msh")]
+
+
+def observed(file: Path) -> None:
+    """A case's observables laid out as femkit's writer of the one store lays them (models.md § 10.1;
+    `engines/person/values.py`, `write`), in their place: a complex value, `amplitude`, 1.5 - 0.25i V,
+    and an array, `profile`, over its own dimensions `x` and `y`, each coordinate in SI as the writer
+    stamps it — 1, 2, 3 and 4 V at x = 0 and 0.0005 m, y = 0.001 and 0.002 m. The writer runs through
+    xarray, which the control environment does not hold (tests/basic/test_person.py)."""
+    import netCDF4
+    from femkit.models.observables import OBSERVED
+    file.unlink(missing_ok=True)
+    with netCDF4.Dataset(str(file), "w", auto_complex=True) as ds:
+        for key, value in {"schema": OBSERVED, "study": STUDY, "point": "mesh:uniform:size = 0.1 m",
+                           "engine": ENGINE, "part": "observables:midpoint_potential", "script_sha256": "a" * 64}.items():
+            ds.setncattr(key, value)
+        for name, values in (("x", [0.0, 0.0005]), ("y", [0.001, 0.002])):
+            ds.createDimension(name, len(values))
+            coordinate = ds.createVariable(name, "f8", (name,))
+            coordinate[:] = values
+            coordinate.units = "m"
+        amplitude = ds.createVariable("amplitude", "c16", ())
+        amplitude.assignValue(complex(1.5, -0.25))
+        profile = ds.createVariable("profile", "f8", ("x", "y"))
+        profile[:] = [[1.0, 2.0], [3.0, 4.0]]
+        for v, kind in ((amplitude, "complex"), (profile, "float")):
+            for key, value in {"units": "V", "declared_unit": "V", "long_name": v.name, "declared_type": kind}.items():
+                v.setncattr(key, value)
+
+
+def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whole(laplace, here):
+    """Fails if `result show`, asked as a person asks it, of a case whose observables hold a complex
+    value and an array over dimensions of its own, shows the complex value otherwise than its real
+    and imaginary parts in the study's one display unit; or, for every case, shows the array as a
+    value; or, for that one case, shows the array otherwise than a table of its own — a column for each
+    dimension's coordinate, in its unit, and one for its value, every point (models.md § 11.1: "A complex number
+    shows as its real and imaginary parts, in the one unit. An array over the case's own dimensions
+    shows as a table of its own under the row … It is the whole array, never a sample of it")."""
+    jobs = jobs_of(prepped())
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    observe = stage_folders(jobs["size-0.1m-elmer"])[-1]
+    made = kit.finished_run(observe)
+    (file,) = [o for o in runs.request_of(ctx(), observe).outputs if o.endswith(persist.NETCDF)]
+    observed(made / file)
+    every = run("result.show", project="laplace_square", study=STUDY, engine=ENGINE)
+    (row,) = [r for r in every.rows if r.observable == "amplitude"]
+    assert (row.value, [r.value for r in every.rows if r.observable == "profile"]) == \
+        ("1.5 - 0.25i V", ["an array over x, y"])
+    (array,) = run("result.show", project="laplace_square", study=STUDY, engine=ENGINE, case=row.case[:12]).arrays
+    assert (array.units, [tuple(p.values()) for p in array.points]) == ({"x": "m", "y": "m"}, [
+        ("0.0 m", "0.001 m", "1 V"), ("0.0 m", "0.002 m", "2 V"), ("0.0005 m", "0.001 m", "3 V"),
+        ("0.0005 m", "0.002 m", "4 V")])
 
 
 def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):

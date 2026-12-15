@@ -2175,7 +2175,7 @@ no row for (§ 7).
   its count and its launch again are [`jobs.md`](jobs.md)'s. The status is
   read for each set.
 - **Where it says `engine`**, the writer input holds the case with every
-  set.
+  set. Not built yet: plan § 4, item 15.
   Each set's values are its parameters, and each set's origin is its place.
   The write's one form loops over the sets, and writes each set's files in
   the folder femkit names for it. Its status gives a record for each set.

@@ -403,8 +403,10 @@ def _observe(s: Any, h: Handing) -> dict:
     function, type and units, its `long_name` the comment above its table, else its name; each set
     of the case's loop — one, unnamed, where it has none — with the values there of the definitions
     they take — the case's own, each by its declared type (`handed`), refused at prep where one
-    cannot be handed; the loop's dimensions, each coordinate on it in SI (`_loop`); the study, the
-    engine, the solve's folder, the part's script as the layout fixes it, and the file's provenance — the script's SHA-256 its program adds, from the
+    cannot be handed; the loop's dimensions, each coordinate on it in SI (`_loop`); the solve's
+    folder, the part's script as the layout fixes it, and the file's provenance — the study, the
+    case's point and the engine, held once (workflow.md § 4), and the part; the script's SHA-256 its
+    program adds, from the
     script it ran, which the stage holds once, in `brings`; never its program's time limit, which
     femkit's zip hands its run, nor the name of its run's record of what it took, a run fact its program
     is handed as a placeholder, `{shared}` (workflow.md § 4; framework.md § 7.1)."""
@@ -430,8 +432,7 @@ def _observe(s: Any, h: Handing) -> dict:
     solve = next(i.source for i in s.takes.values() if i.source.declared.sourced("outputs") == "form")
     script = h.opened.layout.script(part.address.kind)
     return documents.make(documents.OBSERVE, observables=observables, sets=sets, loop=_loop(made, h),
-                          study=s.study.address.name, engine=s.engine, solve=f"{solve.kind}/{solve.id}",
-                          script=script,
+                          solve=f"{solve.kind}/{solve.id}", script=script,
                           attributes={"schema": OBSERVED, **_provenance(s, h), "part": str(part.address)})
 
 

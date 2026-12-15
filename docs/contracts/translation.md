@@ -879,8 +879,8 @@ files. Prep says so as a note ([`models.md`](models.md) § 7).
 Where an engine's route declares the engine's own loop over a case's sets
 ([`definitions.md`](definitions.md) § 4;
 [ADR 0032](../decisions/0032-one-job-per-case.md) decision 3), the main
-loop also runs the steps for each set. That is not measured yet, and
-NGSolve's route says `femkit` until it is.
+loop also runs the steps for each set. That is not measured yet (plan § 4,
+item 15), and NGSolve's route says `femkit` until it is.
 
 ### 12.3 The module call
 

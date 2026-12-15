@@ -48,7 +48,7 @@ The whole chain was revised once, its contracts and then its code (R2,
 [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)):
 the design layer apart from the run layer, a stage's record holding nothing
 of where it runs, every check a registered program, and each test pinning a
-contract's rule. The run layer is built (14b, its remainder small), and
+contract's rule. The run layer is built (14b), and
 the read path given one structure (14i). Next, in the order § 4's "Now, in
 order" lists: the work in flight, then the
 map, with one
@@ -176,11 +176,10 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **14b's remainder**, small (its entry below).
-2. [ ] **14e, the map**, then T's slices 2–5 (15–18), 18b, 18c.
-3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
+1. [ ] **14e, the map**, then T's slices 2–5 (15–18), 18b, 18c.
+2. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
-4. [ ] **22 M4**, M8, M9, R4, the bowtie.
+3. [ ] **22 M4**, M8, M9, R4, the bowtie.
 
 ### The checklist (the person, 2026-11-29: "a reasonable itemized checklist to finish in the logical priority and complexity and dependency")
 
@@ -202,22 +201,6 @@ has not given yet; such an item is built only after it.
    command (`femkit project upload …` in a held folder's or a demo's
    refusal, chapter 2's demo-rename example): said as where it is on the
    page (`api.md` § 2). With G. S.
-
-**The run layer: one job per case, and the sequence on its own**
-([ADR 0032](../decisions/0032-one-job-per-case.md), the person, 2026-12-02;
-[ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-decisions 2–4, 6 and 8–10, the person, 2026-12-04)
-
-14b. [ ] The run layer's remainder. The audit of 2026-12-14 found the rest
-    built, or moved to J, M4, slice 2 (15), 14e and 18c:
-    - `result show` tested through its operation, for a complex value and an
-      array: `test_results.py` calls its private helpers;
-    - `observe.json` naming the study and the engine twice, against "held
-      once";
-    - the monitor's GPU query's literal 30 s time limit (J's);
-    - a solve that loops by itself: `definitions.md` § 4 points to "after
-      14b", and no item holds it. Given an item, or the pointer dropped.
-    S.
 
 **Following the read path and a job's end** (14i, 14l, 14n, 14o, 14p, 14q, 14r, 14s, 14t, 14u: built and landed)
 
@@ -254,6 +237,13 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
     - workflow.md § 2.3 saying the pass-through writes its region map from
       the mesh and `groups.json`, where geometry.md § 7, its mesher file
       and its program say from the recipe document, never `groups.json`.
+    - The ADRs' status lines still naming checklist item 14b as not built
+      (0016, 0022, 0025, 0027, 0032, 0035, 0036), each read against what
+      ADR 0037 says is built; ADR 0036's saying the observe document holds
+      its runner's time limit, which it does not.
+    - The manual's chapter 7 showing `result show` with numbers alone: an
+      example of a complex value and of one case's array, as models.md
+      § 11.1 promises.
     S.
 
 **The translation, the rest (T)**
@@ -305,12 +295,16 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
     - The tests of the interim writers go with them: `test_geometry_materials`'
       script-definitions test, `test_translation`'s word-or-constant and
       material-on-a-face tests, NGSolve's sections test.
-    After 14b; before slice 2. L.
+    Before slice 2. L.
 
 15. [ ] Slice 2: a component's own mesh in NGSolve, and `result compare`;
     with them, what slice 1 carried: a prepared case's input hashes, the
     build each run entered, and the monitor reading an engine's progress and
-    warning when the wall is near (`jobs.md` § 4.3). After 14e. L.
+    warning when the wall is near (`jobs.md` § 4.3). In NGSolve too: whether
+    its main loop runs a case's sets in one run, measured, and where it
+    does, a solve that loops by itself, `loop = "engine"`, built for it
+    (`definitions.md` § 4; `jobs.md` § 5.6; ADR 0032 decision 3). After
+    14e. L.
 16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
@@ -380,7 +374,7 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
       card gives its own section.
     - What every card says, its words and its state, is `web.md` § 7.6's.
     - Runs is checked in Chrome end to end.
-    After 14b. M.
+    M.
 **R3, the third systematic review** (§ 3): after 19 and 20, before M4. M.
 
 22. [ ] M4 SLURM, with a proof per machine read for `--machine` from that
@@ -519,7 +513,7 @@ engines. What is built is said in `models.md` § 9.1, `geometry.md` § 8,
 **The map** ([`translation.md`](../contracts/translation.md);
 [ADR 0034](../decisions/0034-the-translation-is-a-map.md); checklist item
 14e): the translation as the keys, each engine's map, a grammar that decides
-nothing and each line's outcome, after 14b and before slice 2. It takes
+nothing and each line's outcome, before slice 2. It takes
 14g's evaluation: what of femkit's engine-neutral layer had to bend or
 broke for NGSolve is answered in the map's shape (`translation.md` § 6.2).
 
@@ -1026,7 +1020,8 @@ and the build goes by it, each module's tests first.
 - **Left by the jobs layer**: the monitor inside a scheduler's job,
   tested; `Resources.wall`'s help and the templates' comment saying what
   `jobs.md` says of a wall; the GPU query of the probe, the run script and
-  the monitor written once; `{python}` and a run file's grammar each
+  the monitor written once, its time limit declared with it, where the
+  monitor holds a literal 30 s; `{python}` and a run file's grammar each
   declared once, in `definitions/stages.py`, read by the jobs domain's
   request; the field tier's small job run through `job.sh`, and its tiny
   environment, from a test definition, walked through its states — absent

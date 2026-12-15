@@ -1673,7 +1673,8 @@ Where it departs from the earlier tool:
 A solve whose engine loops by itself (`engine`) is one engine run, never a
 run of sets. Its status record's entry for each set is said in the same
 words, and launching it again runs every set. This comes once NGSolve's own
-loop over sets is measured, and NGSolve's route says `femkit` until then.
+loop over sets is measured (plan § 4, item 15), and NGSolve's route says
+`femkit` until then.
 
 ## 6. Rules
 

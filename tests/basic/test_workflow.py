@@ -552,8 +552,9 @@ def test_an_edit_to_the_observe_programs_entry_makes_no_stage_anew(laplace, here
     persist.write_json(work / "observe.json", documents.make(
         "observe", observables={"slow": {"function": "slow", "type": "float", "units": "V", "declared_unit": "V",
                                          "long_name": "slow", "dims": {}, "line": None}},
-        sets=[{"name": None, "defs": {}}], loop=[], study="potential_distribution", engine="elmer", solve="solve/x",
-        script="observe.py", attributes={"study": "potential_distribution"}))
+        sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x",
+        script="observe.py", attributes={"schema": 2, "study": "potential_distribution", "point": "",
+                                         "engine": "elmer", "part": "observables:midpoint_potential"}))
     ran = subprocess.run([sys.executable, *started, "observe.json", "values.nc", "returned.json", "shared.json"], cwd=work,
                          capture_output=True, text=True, timeout=60)
     assert ran.returncode == 0, ran.stderr
@@ -1633,6 +1634,19 @@ def test_an_observables_long_name_is_the_comment_above_its_table(laplace, here):
     held = json.loads((folder / "observe.json").read_text())["observables"]
     assert held["potential_centre"]["long_name"] == "the potential at the square's centre: half the bias, exactly, at " \
                                                     "any mesh"
+
+
+def test_an_observe_stages_document_holds_its_study_and_its_engine_once(laplace, here):
+    """Fails if an observe stage's `observe.json` names its study or its engine anywhere but once,
+    among the attributes the file it writes says it applies to (workflow.md § 4: "Each holds the
+    stage's provenance — the study, the case's point and the engine — once, in one document")."""
+    prepped()
+    (observe, *_) = by_kind(flow())["observe"]
+    folder = door.stage_folder(kit.opened(laplace), "potential_distribution", "local", "observe",
+                               observe.address.split("/")[-1])
+    doc = json.loads((folder / "observe.json").read_text())
+    assert ({"study", "engine"} & set(doc), doc["attributes"]["study"], doc["attributes"]["engine"]) == \
+        (set(), "potential_distribution", "elmer")
 
 
 @pytest.mark.parametrize("verb", sorted(NAMING_WHO_SOLVES))

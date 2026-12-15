@@ -47,11 +47,13 @@ the fields below:
 - `read` — `read.json`, what a parser's read is handed: the formulation's `field` and its
   `unit`, the frame's `dimension`, the standard `form` it gives and the file's `attributes`, the
   case's point, never its ID;
-- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 5:
+- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 6:
   among it `sets`, each set of the case's loop — one, unnamed, for a case with none — with `defs`,
   each definition its observables take there by its declared type — a whole number, a real number,
   a complex one as `[real, imaginary]` — and `loop`, each dimension of the loop in order, each
-  coordinate on it with its values in SI and its unit (models.md § 10.1); never its program's time
+  coordinate on it with its values in SI and its unit (models.md § 10.1); the `attributes` its file
+  says it applies to, its provenance — the study, the case's point and the engine, held once
+  (workflow.md § 4) — and its part; never its program's time
   limit, which its zip hands it, nor the name of its run's record of what it took, a run fact its
   program is handed as `{shared}` (workflow.md § 4; framework.md § 7.1);
 - `returned` — a run's `returned.json`, what a read's, a translator's or an observe program's
@@ -145,7 +147,7 @@ SETS = "sets"
 RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS)
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
 SCHEMAS: dict[str, int] = {INPUTS: 2, CONTRACT: 3, GROUPS: 4, RECIPE: 2, REGIONS: 2, REPORT: 3,
-                           CHECKED: 3, OBSERVE: 5, RETURNED: 2, STATUS: 2, ENDED: 2}
+                           CHECKED: 3, OBSERVE: 6, RETURNED: 2, STATUS: 2, ENDED: 2}
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
@@ -180,8 +182,8 @@ SHAPES = {
                                    "long_name": str, "dims": Each(str), "line": (int, None)}),
               "sets": [{"name": (str, None), "defs": Each((NUMBER, [NUMBER]))}],
               "loop": [{"dimension": str, "coordinates": Each({"values": [(NUMBER, str)], "units": str})}],
-              "study": str, "engine": str, "solve": str,
-              "script": str, "attributes": Each((int, str))},
+              "solve": str, "script": str,
+              "attributes": {"schema": int, "study": str, "point": str, "engine": str, "part": str}},
     RETURNED: {"refused": [{"what": str, "why": SENTENCE}]},
     SHARED: {"shares": [{"folder": str, "file": str, "run": str, "sha256": str, "named": bool,
                          "through": (str, None), "placed": (str, None)}]},

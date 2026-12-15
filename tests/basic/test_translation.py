@@ -561,7 +561,7 @@ def test_the_observe_program_hands_each_group_its_regions_and_its_dimension(tmp_
     _write(tmp_path / "groups.json", "groups", dimension=2, unpromised=[], groups={
         "domain": {"dimension": 2, "pieces": [piece | {"dimension": 2}]}, "left": {"dimension": 1, "pieces": [piece]}})
     told = subprocess.run([sys.executable, "-c", "import json, observing\n"
-                           "case = observing.case_of({'solve': 'solve', 'study': 's', 'engine': 'elmer'}, "
+                           "case = observing.case_of({'solve': 'solve', 'attributes': {'study': 's', 'engine': 'elmer'}}, "
                            "'shared.json', {'report': 'report.json', 'groups': 'groups.json'}, "
                            "{'name': None, 'defs': {}})\n"
                            "print(json.dumps({n: [g.regions, g.dimension] for n, g in vars(case.groups).items()}))"],
@@ -584,8 +584,8 @@ def test_the_observe_program_hands_a_standard_form_by_its_name_whose_name_holds_
     _write(work / "shared.json", documents.SHARED, shares=[])
     _write(work / "observe.json", "observe", observables={"seen": {
         "function": "seen", "type": "float", "units": "V", "declared_unit": "V", "long_name": "seen", "dims": {},
-        "line": None}}, sets=[{"name": None, "defs": {}}], loop=[], study="s", engine="elmer", solve="solve/x",
-        script="observe.py", attributes={"study": "s"})
+        "line": None}}, sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x",
+        script="observe.py", attributes={"schema": 2, "study": "s", "point": "", "engine": "elmer", "part": "observables:p"})
     ran = subprocess.run([sys.executable, *started, "observe.json", "values.nc", "returned.json", "shared.json",
                           "forms.form/nodes=nodes.nc"], cwd=work, capture_output=True, text=True, timeout=60)
     assert ran.returncode == 0, ran.stderr

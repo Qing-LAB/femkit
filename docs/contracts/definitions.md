@@ -500,7 +500,7 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
     decision 5).
 
   `engine` is declared only where measured, and until a solve that loops by
-  itself is built (plan § 4, after 14b), a route declaring it does not load. Elmer's is `femkit`, and so is
+  itself is built (plan § 4, item 15), a route declaring it does not load. Elmer's is `femkit`, and so is
   NGSolve's. Whether Elmer loops in one run of its own, and whether
   NGSolve's main loop runs a case's sets, are not measured.
 - **The cut**, `[route.solve] cut`, is for an engine that reads a mesh cut

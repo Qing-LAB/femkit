@@ -8,8 +8,9 @@ its function, its declared type, its SI unit (`units`), its declared unit, its d
 dimensions — each set of the case's loop — one, unnamed, where it has none — with what each
 function's `takes` names: each definition's value at that set, in SI, by its declared type — a
 complex one written `[real, imaginary]`, handed back as a complex number; the loop's dimensions,
-each coordinate on it with its values in SI; the study and the engine; the folder of the solve it reads, as its request names it; the part's
-script; and the file's provenance. SHARED is the run's record of what it took, `shared.json`, by the
+each coordinate on it with its values in SI; the folder of the solve it reads, as its request
+names it; the part's script; and the file's provenance, the study and the engine among it, held
+there once (workflow.md § 4). SHARED is the run's record of what it took, `shared.json`, by the
 name the run layer's catalogue gives it, a run fact handed as every run record is. Each
 ROLE=PATH is a file the run shares, by its role: `outputs.<role>`, the files the solve's form says
 it writes; `forms.<form>`, each standard form the part takes; `report`, the engine's mesh report
@@ -78,7 +79,7 @@ def case_of(doc: dict, took: str, shared: dict[str, str], one: dict) -> types.Si
         run=pathlib.Path(solve_run).resolve() if solve_run is not None else None,
         defs=types.SimpleNamespace(**{name: complex(*v) if isinstance(v, list) else v for name, v in one["defs"].items()}),
         groups=types.SimpleNamespace(**groups),
-        study=doc["study"], engine=doc["engine"],
+        study=doc["attributes"]["study"], engine=doc["attributes"]["engine"],     # held once (workflow.md § 4)
         forms={role.partition(".")[2]: pathlib.Path(path) for role, path in shared.items() if role.startswith("forms.")})
 
 
