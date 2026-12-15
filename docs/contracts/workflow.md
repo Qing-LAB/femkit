@@ -382,7 +382,7 @@ A kind also states:
   from, whose colour and shape its card wears. Its node gives it, so the
   page holds no table of stage kinds ([`web.md`](web.md) § 7.6).
 - `by_role`, where its program is handed each file it takes by its role,
-  `ROLE={share:FILE}`, after its arguments. A read and an observe stage are
+  `ROLE={share:NAME}`, after its arguments. A read and an observe stage are
   so, since the files they take are as many as the files their solve
   writes. This is the one statement of it, never read from an input's
   source.

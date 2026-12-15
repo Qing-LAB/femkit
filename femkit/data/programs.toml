@@ -122,7 +122,7 @@ module = "femkit.web"
 
 ["stages/documents.py"]
 describe = "the documents every femkit program a stage's job runs reads and writes (framework.md § 1)"
-version = { serial = 8, date = 2026-12-12, sha256 = "b4ae80a09f10e78d044c25972acf7a9e4dfd2dd2ef0f9d6d3ba61804da20a2e8" }
+version = { serial = 9, date = 2026-12-14, sha256 = "695ab9d6fddbe268b17ce9f6fc4b23757530846e7fd8685ea2467fc49d03b169" }
 beside = true
 
 ["core/process.py"]
@@ -166,7 +166,7 @@ version = { serial = 2, date = 2026-12-13, sha256 = "d0189cd0e8b70623cf269f5fd63
 
 ["stages/opener.py"]
 describe = "the opener: copies a run's prepared files in, checked, and links what its stage takes from earlier stages (jobs.md § 4.1)"
-version = { serial = 2, date = 2026-12-12, sha256 = "da17bffd227e6b21feaa87362d63e09ade9e24299db2a96bd4eb84a58dde85c3" }
+version = { serial = 3, date = 2026-12-14, sha256 = "d9b14d62e6011811bc9f1477641dd26ed0a2550e1e469757f89b144f3cfc2f53" }
 modules = ["stages/finished.py"]
 
 ["stages/sets.py"]

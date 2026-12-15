@@ -211,7 +211,7 @@ Script = StageScript | JobScript
 
 def words(argv: tuple[str, ...] | list[str]) -> str:
     """A command as the script runs it: each word quoted, `{python}` the environment's own python,
-    `{zip}` the run's copy of femkit's zip, and `{share:FILE}` the name of the file's link in the run
+    `{zip}` the run's copy of femkit's zip, and `{share:NAME}` the name of the file's link in the run
     (jobs.md §§ 1.1, 2, 4)."""
     out = []
     for word in argv:
@@ -652,7 +652,7 @@ def each_set(s: StageScript) -> list[str]:
     then its `ended.json`. A set that fails leaves the rest to run: sets take nothing from each other."""
     f = s.files
     to = f" >> {q(f.name('log'))} 2>&1"
-    taken = [sh.file.split("/")[0] for sh in s.shares]
+    taken = [sh.in_run.split("/")[0] for sh in s.shares]
     named = [w for w in (*(s.before or ()), *(s.check or ()), *s.command) if w in s.inputs and "/" not in w]
     body = [*before(s, to), *the_command(s, to), *(the_check(s) if s.check else [])]
     return ['doing=""', 'reason=""', 'reason_said=""', "status=0", *cut(s),
@@ -812,7 +812,8 @@ def dry_run(s: StageScript) -> list[str]:
             '"its python" "$python"',
             *(f"said {q(f'its preamble: {line}')}" for line in env.entry.preamble),
             *(f"said {q(f'entered by: {line}')}" for line in env.entry.activation),
-            *(f"said {q(f'it takes {sh.file}, from {sh.folder}')}" for sh in s.shares),
+            *(f"said {q(f'it takes {sh.file}, from {sh.folder}' + (f', as {sh.in_run}' if sh.linked else ''))}"
+              for sh in s.shares),
             *provenance(s)]
 
 

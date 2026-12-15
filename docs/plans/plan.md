@@ -176,13 +176,11 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **14l**: reproduce and fix `study prep` refusing itself for a
-   component that writes its own mesh in Elmer.
-2. [ ] **14b's remainder**, small (its entry below).
-3. [ ] **14e, the map**, then T's slices 2–5 (15–18), 18b, 18c.
-4. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
+1. [ ] **14b's remainder**, small (its entry below).
+2. [ ] **14e, the map**, then T's slices 2–5 (15–18), 18b, 18c.
+3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
-5. [ ] **22 M4**, M8, M9, R4, the bowtie.
+4. [ ] **22 M4**, M8, M9, R4, the bowtie.
 
 ### The checklist (the person, 2026-11-29: "a reasonable itemized checklist to finish in the logical priority and complexity and dependency")
 
@@ -221,14 +219,7 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
       14b", and no item holds it. Given an item, or the pointer dropped.
     S.
 
-**Following the read path and a job's end** (14i, 14n, 14o, 14p, 14q, 14r, 14s, 14t, 14u: built and landed)
-
-14l. [ ] A defect found while building 14i, not yet reproduced by me: `study
-    prep` in Elmer refused itself for a component whose script writes its own
-    mesh. The job's request named `mesh.msh` among its `outputs` twice
-    (`JobRequest`'s check, "is named by `outputs` too"). Reproduce it on a
-    fixture of the tests, then fix it where the request lists a stage's
-    outputs, with a test seen failing first. S.
+**Following the read path and a job's end** (14i, 14l, 14n, 14o, 14p, 14q, 14r, 14s, 14t, 14u: built and landed)
 
 14m. [ ] The drift 14i's review found, cleared in one batch at the next
     milestone review. Each breaks a written rule's letter, and none changes
@@ -256,6 +247,13 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
       rules, the first that holds answering, coded by hand where a declared
       table belongs (framework.md § 1, rule 7; core.md § 7); 14r added to
       its rule 4.
+    - The words design.md replaced still in the code and the request's
+      keys — `shares`, `placed`, `through` for "takes from, linked" — with
+      no contract saying so with its plan item (design.md, "Where the code
+      still uses a replaced name").
+    - workflow.md § 2.3 saying the pass-through writes its region map from
+      the mesh and `groups.json`, where geometry.md § 7, its mesher file
+      and its program say from the recipe document, never `groups.json`.
     S.
 
 **The translation, the rest (T)**

@@ -50,8 +50,8 @@ FOLDER = re.compile(rf"{_STEP}(?:/{_STEP})*")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
 #: The placeholders a command and a check take (core.md § 2.1): `{python}`, the environment's own
-#: python (jobs.md § 2; § 4, block 9); `{zip}`, the run's copy of femkit's zip (§ 1.1); `{share:FILE}`,
-#: the path from the run of a file it shares.
+#: python (jobs.md § 2; § 4, block 9); `{zip}`, the run's copy of femkit's zip (§ 1.1); `{share:NAME}`,
+#: a file it shares, by the name it stands under in the run (`documents.in_run`).
 PYTHON = "python"
 SHARE = "share"
 PLACEHOLDERS = frozenset({PYTHON, ZIP, SHARE})
@@ -93,12 +93,21 @@ class Share(Model):
 
     folder: Folder = Field(description="the stage's folder that made it, by its path from this one")
     file: File = Field(description="the file, an output of that folder's newest finished run, by its path from the "
-                                   "run; `{share:FILE}` names it")
+                                   "run; the name it stands under in this run, where it has no `name`")
+    linked: File | None = Field(default=None, description="the name it is linked under in the run, where the run holds "
+                                                          "another file of its own name: its role in its stage, then "
+                                                          "its own name; `{share:NAME}` names it by this",
+                                json_schema_extra={"doc": "jobs.md § 2"})
     placed: bool = Field(default=False, description="its program reads it by the fixed name its program reads it "
                                                     "by, as ElmerSolver reads its mesh as `mesh`", json_schema_extra={
                                                         "doc": "jobs.md § 2"})
     takes_from: list[Folder] = Field(default_factory=list, description="the folders of the stages whose runs lead to "
                                      "the run it is taken from: it takes the run they read, never the newest", json_schema_extra={"doc": "jobs.md § 2"})
+
+    @property
+    def in_run(self) -> str:
+        """The name it stands under in the run, by the one rule (`documents.in_run`; jobs.md § 2)."""
+        return documents.in_run(self.file, self.linked)
 
     @property
     def first(self) -> str:
@@ -199,11 +208,11 @@ class JobRequest(Model):
         twice is refused (jobs.md § 2, `placed-twice`)."""
         problems: list[tuple[tuple, Sentence]] = []
         for group in ((("inputs", self.inputs), ("outputs", self.outputs),
-                       ("shares", [s.file for s in self.shares])),):
+                       ("shares", [s.in_run for s in self.shares])),):
             named: dict[str, str] = {}
             for key, values in group:
                 for i, value in enumerate(values):
-                    where = (key, i, "file") if key == "shares" else (key, i)
+                    where = (key, i, "linked" if self.shares[i].linked else "file") if key == "shares" else (key, i)
                     top = PurePosixPath(value).parts[0]
                     if top in reserved:
                         problems.append((where, say("{value} takes a name femkit keeps for itself: {reserved}",
@@ -216,8 +225,9 @@ class JobRequest(Model):
         return problems
 
     def _placeholders(self) -> list[tuple[tuple, Sentence]]:
-        """Each `{share:FILE}` names a file the request shares; `{share}` names one."""
-        shared = {s.file for s in self.shares}
+        """Each `{share:NAME}` names a file the request shares, by the name it stands under in the run;
+        `{share}` names one."""
+        shared = {s.in_run for s in self.shares}
         problems: list[tuple[tuple, Sentence]] = []
         for key in ("command", "before", "check", "cut"):
             for i, word in enumerate(getattr(self, key) or []):

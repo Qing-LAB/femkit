@@ -60,7 +60,7 @@ the fields below:
 - `shared` — a run's `shared.json`, written by the opener as the run opens (jobs.md § 4.1):
   each share's `folder`, the `run` it was read in by its path from this run, its `file` and its
   `sha256`, whether `--from` named it (`named`), the run whose record it was read `through`, and
-  its link's name where it is `placed`;
+  the name it was `placed` under in the run, its link's name (`in_run`);
 - `checked` — a run's `checked.json`, a stage's check's verdict (jobs.md §§ 2, 5.1), schema 3:
   `passed`, its `reason`, a sentence (`SENTENCE`), null when passed, and the `warnings` a passed run
   carries, each its `code` and its `sentence`;
@@ -412,6 +412,13 @@ def by_set(shared: dict, names: list) -> dict:
     common = {role: path for role, path in shared.items() if not any(role.startswith(f"{n}/") for n in below)}
     return {name: {**common, **{role[len(name) + 1:]: path for role, path in shared.items()
                                 if name is not None and role.startswith(f"{name}/")}} for name in names}
+
+
+def in_run(file, linked):
+    """The name a taken file stands under in its run (jobs.md § 2): ``linked``, the name prep gave it
+    where its run holds another file of its own name — its role in its stage, then its own name — else
+    its own ``file``. The one rule, which the opener, the request and the run script share."""
+    return linked or file
 
 
 def first_taken(source, takes_from):

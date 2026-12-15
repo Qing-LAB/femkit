@@ -555,8 +555,9 @@ machine.
   fixed, and the cut is written there, never into the mesh it links:
   Elmer's, by its cut (§ 4, block 12). The conversion is the same whatever
   the count.
-- **`{share:FILE}` names a file the stage takes** in a `command`, `before`
-  or `check`. It is a placeholder of the core's one grammar
+- **`{share:NAME}` names a file the stage takes** in a `command`, `before`
+  or `check`, by the name it stands under in the run: its own, or its
+  share's `linked` (below). It is a placeholder of the core's one grammar
   ([`core.md`](core.md) § 2.1), and names the file's link in the run (§ 4.1).
 - **`{python}` is the environment's own `python`**, the one block 9
   verifies (§ 4). It is a placeholder of the core's one grammar. Its name
@@ -584,10 +585,22 @@ machine.
     SHA-256 is checked against its run's `outputs.json`, which made it
     read-only when that run finished (ADR 0016 decision 10: what the
     workflow made is read where it was made). Its name in the run is fixed
-    by prep and written into the run script: the name its program reads it
-    by, as ElmerSolver reads its mesh as the folder `mesh`, or otherwise a
-    name no other file of the run takes. A name the run would hold twice is
-    refused at prep, `placed-twice`.
+    by prep and written into the request: the name its program reads it by,
+    where it is `placed`, as ElmerSolver reads its mesh as the folder
+    `mesh`, or otherwise a name no other file of the run takes. That is its
+    own name, but where the run holds another file of that name — what the
+    stage gives, an input, or another file it takes — then its role in its
+    stage stands before it, as a folder: the share's `linked`. So the
+    pass-through, which gives the `mesh.msh` it passes on, takes the
+    script's `mesh.msh` as `given/mesh.msh`, and its program is handed that
+    name ([`workflow.md`](workflow.md) § 2.3). One rule says the name,
+    `documents.in_run`, which the request, the opener and the run script
+    share, and the run's `shared.json` records it (§ 5.1). A placed name the
+    run holds already is refused at prep, `placed-twice`. This departs from
+    the earlier tool, which copies a carried file in under its own name for
+    its engine to write over: a link read in place is never written over
+    (ADR 0016 decision 10), so a file its stage gives under the same name
+    stands apart from it instead.
   - Measured 2026-11-28, with ElmerSolver of Elmer 26.2, run from a folder
     holding a link `mesh` to a mesh folder, relative or absolute, serially
     and on two ranks. It reads the mesh through the link. Unless its input
@@ -812,7 +825,7 @@ every other fingerprint.
 | the record's activation command has no form in its manager's kind | `UsageError` · `activation-unusable` ([`envs.md`](envs.md) § 3.8) | `activation.command`. Next: each of the kind's forms, by `config set` on that machine, then `job probe --write` |
 | `one_process` with `ranks` other than 1 | `Refused` · `one-process` | `resources.ranks` |
 | an input whose hash differs | `Refused` · `input-changed` | the input; next: `study prep`. This holds for a prepared case (plan § 4, T) |
-| a file taken under a name the run would already hold: an input, a program or another taken file of that name (§ 2) | `UsageError` · `placed-twice` | the taken file |
+| a file taken under a fixed name its program reads it by, `placed`, that the run holds already: what the stage gives, an input or another taken file (§ 2) | `UsageError` · `placed-twice` | the taken file |
 | no environment, program or scheduler kind of that name | `UsageError` · `no-such-environment`, `no-such-program`, `no-such-kind` | the key |
 | a lock held | `Busy` | the folder's lock (§ 5) |
 
@@ -902,7 +915,7 @@ runs on the environment's own `python`, after the environment is entered
 3. checks its SHA-256 against that run's `outputs.json`. A file changed
    since that run finished refuses the run, `shares-changed`, naming the
    stage and the file;
-4. links it into the run, under the name prep wrote into the run script
+4. links it into the run, under the name prep wrote into the request
    (§ 2). A folder the stage takes, such as Elmer's mesh folder, becomes a
    folder of the run's own, holding a link to each of its files. So a cut
    writes its `partitioning.<N>/` beside the linked files, never into the

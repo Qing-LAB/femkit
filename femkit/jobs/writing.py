@@ -23,7 +23,7 @@ check handed each it does not name after its arguments; a share for each input, 
 before it, `placed` and what it `takes_from` as its kind declares, each linked into the run by its
 name; for a solve whose engine's route names a cut, the cut, its `{ranks}` the process count prep
 fixed (jobs.md § 4, block 12) — a program of a kind declared `by_role` handed each as
-`ROLE={share:FILE}`; and the stage's own counts, from the study's table its kind asks, one process
+`ROLE={share:NAME}`; and the stage's own counts, from the study's table its kind asks, one process
 where the table says so (`counts`, jobs.md § 1.2). Beside the request, the documents and `stage.json`,
 its record (workflow.md § 4).
 
@@ -186,7 +186,25 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     values: dict[str, str | None] = {**fixed, **docs, **s.programs}
     values |= {role: artifacts[ty].file for role, ty in s.gives.items()}
     values |= {role: None for role, asked in s.asked.items() if not asked}
-    share_of = {role: "{" + f"{SHARE}:{artifacts[i.type].file}" + "}" for role, i in s.takes.items()}
+    # Every other name the run holds — what it gives, its documents and what its part brings — and each
+    # name two of its takes share.
+    occupied = {*(artifacts[ty].file for ty in s.gives.values()), *docs.values(), *s.brings}
+    twice = [artifacts[i.type].file for i in s.takes.values()]
+    occupied |= {f for f in twice if twice.count(f) > 1}
+
+    def linked(role: str, file: str, placed: bool = False) -> str:
+        """The name a file taken for ``role`` stands under in the run (jobs.md § 2): the name its program
+        reads it by where it is placed; else its own, but where the run holds another file of that
+        name, as the pass-through gives the `mesh.msh` it takes — then its role before it, as a
+        folder."""
+        return f"{role}/{file}" if file in occupied and not placed else file
+
+    for role, i in s.takes.items():
+        if i.placed and artifacts[i.type].file in occupied:
+            raise UsageError(say("{file}, which {role} is read by, is a name its run holds already",
+                                 file=artifacts[i.type].file, role=role), code="placed-twice", subject=role)
+    share_of = {role: "{" + f"{SHARE}:{linked(role, artifacts[i.type].file, i.placed)}" + "}"
+                for role, i in s.takes.items()}
     values |= share_of
     reading = s.sets if s.sets and given is None else None     # a stage that reads each set's files
 
@@ -207,7 +225,8 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     else:
         command = rendered(s.program)
         if kind.by_role:
-            command += [f"{role}={{{SHARE}:{file}}}" for r, i in s.takes.items() for role, file in taken(r, i)]
+            command += [f"{role}={{{SHARE}:{linked(role, file, i.placed)}}}" for r, i in s.takes.items()
+                        for role, file in taken(r, i)]
     check = rendered(s.check)
     named_roles = {p for a in s.check for p in _names_in(a)}     # a check is handed each output it does not name
 
@@ -233,9 +252,10 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
         outputs=outputs if reading else [artifacts[ty].file for ty in s.gives.values()],
         before=rendered(s.before), check=check, cut=rendered(s.cut), sets=s.sets if given is not None else None,
         shares=[{"folder": folders.from_here(placed.folder, on[i.source.address].folder), "file": file,
+                 **({"linked": linked(role, file, i.placed)} if linked(role, file, i.placed) != file else {}),
                  "placed": i.placed,
                  "takes_from": [folders.from_here(placed.folder, on[x.address].folder) for x in i.takes_from]}
-                for r, i in s.takes.items() for _, file in taken(r, i)])
+                for r, i in s.takes.items() for role, file in taken(r, i)])
     return request, {**files, **identity.kept(ctx, s.record)}
 
 

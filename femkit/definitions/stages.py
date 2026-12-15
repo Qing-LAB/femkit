@@ -300,7 +300,7 @@ class StageKind(Model):
                                                                "pass for the program to run: the solve's names check",
                                      json_schema_extra={"doc": "jobs.md § 2"})
     by_role: bool = Field(default=False, description="whether its program is handed each share by its role, "
-                          "`ROLE={share:FILE}`, after its arguments: a read's and an observe stage's, whose shares "
+                          "`ROLE={share:NAME}`, after its arguments: a read's and an observe stage's, whose shares "
                           "are as many as their solve writes", json_schema_extra={"doc": "workflow.md § 2.1"})
 
     def sourced(self, slot: str) -> str | None:

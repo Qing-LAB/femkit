@@ -619,6 +619,31 @@ def test_shares_are_read_where_they_were_made_checked_and_their_path_written_in(
     assert persist.read_record(third / files().name("ended"), runs.RunEnded).value.reason.code == "shares-changed"
 
 
+def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_role(laplace, here):
+    """Fails if `study prep` in Elmer refuses, or fails on, a study whose component writes its own
+    mesh — the pass-through takes the script's `mesh.msh` and gives its own `mesh.msh` — or the mesh it
+    takes stands in its run under any name but `given/mesh.msh`, the name its program is handed,
+    leaving `mesh.msh` to the file it writes; or its `shared.json` does not record that name (jobs.md
+    § 2: "That is its own name, but where the run holds another file of that name … then its role in
+    its stage stands before it, as a folder"; "the run's `shared.json` records it";
+    geometry.md § 8; prep had failed, `mesh.msh` "is named by `outputs` too")."""
+    kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
+                "[outputs]\nmesh = { order = 1 }\n\n[groups]")
+    jobs = jobs_of(prepped())
+    geometry, mesh = stage_folders(jobs["geometry"])[0], stage_folders(jobs["size-0.1m-elmer"])[0]
+    req = runs.request_of(ctx(), mesh)
+    assert ([s.in_run for s in req.shares], "mesh.msh" in req.outputs,
+            any("{share:given/mesh.msh}" in w for w in req.command)) == (["given/mesh.msh"], True, True)
+    made = kit.finished_run(geometry)
+    with kit.inside_folder(mesh):
+        subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
+    link = newest(mesh) / "given" / "mesh.msh"
+    assert link.is_symlink() and link.resolve() == (made / "mesh.msh").resolve()
+    assert not (newest(mesh) / "mesh.msh").is_symlink()
+    shared = persist.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
+    assert [(s.file, s.placed) for s in shared.shares] == [("mesh.msh", "given/mesh.msh")]
+
+
 def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):
     """Fails if a run starts whose stage folder's input changed since prep, rather than stopping
     before its command, `prepared-changed`, naming the file (jobs.md § 4.1: "A file changed since prep

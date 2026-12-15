@@ -197,7 +197,8 @@ class Opener:
             if not os.path.isfile(path) or sha256(path) != recorded[f]:
                 raise Refusal(SHARES_CHANGED, say("{file} in {stage}'s {run} changed since that run finished",
                                                   file=f, stage=stage, run=os.path.basename(run)))
-        links = {f: f for f in under}
+        stands = documents.in_run(file, share.get("linked"))    # the name it stands under in the run (jobs.md § 2)
+        links = {stands + f[len(file):]: f for f in under}
         for name, f in links.items():
             link = os.path.join(self.run, name)
             if self.dry:
@@ -209,7 +210,7 @@ class Opener:
             {f: recorded[f] for f in under}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         return {"folder": share["folder"], "file": file, "run": os.path.relpath(run, self.run), "sha256": digest,
                 "named": named, "through": os.path.relpath(led, self.stage) if led else None,
-                "placed": file if share.get("placed") else None}
+                "placed": stands}
 
     def open(self) -> int:
         self.copy_in()
