@@ -731,7 +731,14 @@ every node, whichever node started it. A job killed outright, or whose node
 lost power under it, writes none. The first time femkit looks at it on the
 node that started it, it finds the job gone and writes that down in a
 cut-off record, `gone-001.json`; from then every node reads it over. Until
-then any other node says *on HOST: ask there*.
+then any other node says *on HOST: ask there* — but only until its time
+limit has passed: the job records its wall in its start record, and once
+its start plus its wall is behind it, every node reads the job over and
+your project free again. femkit trusts the wall the job states: a job you
+started by hand inside an allocation that runs longer than that wall reads
+over all the same. A job with no wall stays *on HOST: ask there* until
+that node looks. The stage it was running may still read *running* on
+another node until that run's own wall has passed since it last wrote.
 
 On the page, these three are forms under Operations, and Runs shows each
 stage of the job chosen with its state as it goes: while a job or a stage of

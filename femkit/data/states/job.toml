@@ -1,7 +1,8 @@
 # The states of a job (jobs.md § 5.5), observed from the facts femkit/jobs/stages.py gathers and names:
 # `going`, it goes by the one test of a job going (§ 5.1): its launch's address, until its start
 # record is written; past that, its newest start has no end record and no cut-off record, and its
-# process, asked here, still goes, or it was started on another host, which cannot be asked, and may;
+# process, asked here, still goes, or it was started on another host, which cannot be asked, and may,
+# its wall not passed;
 # `all_finished`, every stage of it has a finished newest run. The first rule that holds gives the
 # state. Where none holds, as for a job that ended with a stage not finished, the job is in the
 # state of its first stage, in its order, that has not finished (`stage.toml`), with that table's

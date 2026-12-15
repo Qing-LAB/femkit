@@ -70,7 +70,8 @@ def going(ctx: Context, folder: Path) -> Going:
 def under(ctx: Context, top: Path) -> list[Going]:
     """Each job going under the folder ``top`` — a project, a demo — started by `job launch` or by
     hand, one started on another host among them, whose newest start has no end record or cut-off
-    record, which cannot be asked from here: each job folder the layout's job form finds there, in its
+    record, its wall not passed, which cannot be asked from here: each job folder the layout's job
+    form finds there, in its
     `runs/` and in each old copy under `replaced/` (`copies`), whatever study it names, by the one test
     of a job going (`going`) — one whose newest start has its end record holds nothing, on any host.
     The one containment test (jobs.md § 5.4): what a project folder's `in_job`, a rename and a save's

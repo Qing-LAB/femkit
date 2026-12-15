@@ -19,14 +19,15 @@ A job is read so too. Its newest start with its end record, which `job.sh` write
 cut-off record has ended, on every host, and no process is asked. A start with neither, made on this
 host, is asked by its process; found gone, it is cut off, and its cut-off record is written once,
 `gone-NNN.json`, under the job folder's lock taken for that write alone. One made on another host
-cannot be asked from here, and may go. A run's word and a start's cut-off record are written by one
+cannot be asked from here, and may go until its start plus its wall has passed: past it, it has
+ended, and nothing is written of it. A run's word and a start's cut-off record are written by one
 function (`_gone`).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 
@@ -102,6 +103,19 @@ class RunStarted(Model):
         if self.pid is None or self.start is None or self.boot is None:
             return None
         return RunJob(host=self.host, pid=self.pid, start=self.start, boot=self.boot)
+
+    @property
+    def told(self) -> int | None:
+        """The wall it was told, in seconds; none where it names none."""
+        return int(self.wall) if self.wall and self.wall.isdigit() else None
+
+    @property
+    def walled(self) -> datetime | None:
+        """The moment its wall passes, counted from its start: its time and the wall it was told — a
+        job's start, read where its process cannot be asked (jobs.md § 5.1, rule 4); none where it was
+        told none, or its time is no moment."""
+        began = clock.from_stamp(self.time)
+        return began + timedelta(seconds=self.told) if began is not None and self.told is not None else None
 
 
 class JobEnded(Model):
@@ -188,7 +202,8 @@ class Going:
     """A job's start, as the one test of a job going read it: its folder; its newest start record's
     file, and the record where it reads — neither for a launch whose start record is not written yet;
     whether the job still goes — True, False, or None where it was started on another host and has
-    no end record or cut-off record, which cannot be asked from here (jobs.md § 5.4); whether that
+    no end record or cut-off record, its wall not passed, which cannot be asked from here (jobs.md
+    §§ 5.1, 5.4); whether that
     start has ended by its own end record or its cut-off record; what writing its cut-off record met,
     where it could not be written, to be said; and the process it was asked by: its start record's
     address, or, before that is written, the launch's."""
@@ -256,7 +271,8 @@ def job_going(ctx: Context, folder: Path, launch: RunJob | None = None) -> Going
     — the job has ended, and no process is asked; (2) no start record, or one that does not read —
     none goes; (3) started on this host — its process asked by its address, and, found gone with no
     end record, its cut-off record written once (`_gone`); (4) started on another host — it cannot be
-    asked from here, and may go."""
+    asked from here, and may go until its start plus its wall has passed: past it, it has ended, and
+    nothing is written of it; before it, the read rests on that moment (api.md § 2.4)."""
     found = starts(ctx, folder)
     file = found[-1] if found else None
     held = persist.read_record(file, RunStarted) if file is not None else persist.Read(False)
@@ -274,6 +290,11 @@ def job_going(ctx: Context, folder: Path, launch: RunJob | None = None) -> Going
     if address is None:
         return Going(folder, file, started, False)
     if address.host != dirs.host():
+        over = started.walled
+        if over is not None and ctx.now() > over:          # no job outlives its wall (rule 4)
+            return Going(folder, file, started, False, job=address)
+        if over is not None:
+            reading.until(over)
         return Going(folder, file, started, None, job=address)
     if address.identity().alive():
         return Going(folder, file, started, True, job=address)
@@ -377,7 +398,7 @@ class RunFacts:
         """The moment its wall passes: its newest own write, and the wall it was told after it (jobs.md
         § 5.2, rule 5); none where it was told none, or wrote nothing of its own."""
         held = self.started
-        seconds = int(held.wall) if held is not None and held.wall and held.wall.isdigit() else None
+        seconds = held.told if held is not None else None
         if seconds is None or self.newest_write is None:
             return None
         return datetime.fromtimestamp(self.newest_write + seconds, timezone.utc)

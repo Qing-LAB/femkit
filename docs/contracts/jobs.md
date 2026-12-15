@@ -865,7 +865,7 @@ contract:
 | 1 | Strict mode (`set -euo pipefail`). It runs in its stage folder, which is checked, and stops elsewhere. `-h` prints its usage. `--from RUN` is passed on to the opener (§ 4.1). **The one dry-run grammar** is `--dry-run`. A dry run makes no run: blocks 2 to 6 pass, writing nothing, and it asks for what the script would run, printed at the end of block 9. It exits 0. The earlier tool's dry run likewise passes its start's records and stops after its environment is entered ([ADR 0027](../decisions/0027-the-translation.md) decision 11). Any other argument is refused, exit 1 |
 | 2 | **Make the run.** It makes `run-N`, the next number no folder holds, by one make that fails where the folder is there already, and takes the next number then. So two starts never share one run: **a run is one start**. It changes into the run, the script's one change of folder |
 | 3 | *Withdrawn:* the launch-door gate, which refused a start that `job launch` did not make. A run writes its own records, so a start by `bash job.sh` is placed as one by `job launch` is (§ 4.4). The number is kept, so the blocks keep theirs |
-| 4 | Write `started.json` (§ 5.1), the run's first record. It is **the run's address**: the time; the host; the run script's process ID, its start time and the kernel's boot ID; with a scheduler, the job ID, the cluster, where the scheduler writes the job's error file, and the wall. From the kind's job variables, it holds the ranks, cores per rank, cores on the node, GPUs and nodes granted. `FEMKIT_JOB_STARTED`, the job's start in epoch seconds, is the one `job.sh` set, or now where none was set |
+| 4 | Write `started.json` (§ 5.1), the run's first record. It is **the run's address**: the time; the host; the run script's process ID, its start time and the kernel's boot ID; the wall it was told, where it has one; with a scheduler, the job ID, the cluster and where the scheduler writes the job's error file. From the kind's job variables, it holds the ranks, cores per rank, cores on the node, GPUs and nodes granted. `FEMKIT_JOB_STARTED`, the job's start in epoch seconds, is the one `job.sh` set, or now where none was set |
 | 5 | **The run's log.** The script's standard output and error are teed into `run.log`, so a scheduler's output file holds them too. A `PIPE` from the tee is handled: its line is appended to `run.log` directly, and `PIPE` is ignored from then on. The lines a stop writes are appended to `run.log` directly too. Otherwise a stop that kills the tee would kill the script by a broken pipe (measured with the earlier tool). `PIPE` is handled, not ignored from the start. An ignored signal is inherited by every child, the command included, where a handled one is reset to its default (the earlier tool's rule). Not built yet (plan § 4, J): today `PIPE` is ignored from the start |
 | 6 | Traps. One EXIT trap runs however the script ends. When the script stopped on its own before writing `ended.json`, the trap writes it, with that status and its reason, *stopped before its end*. The script stops on its own when a block failed under `set -e`, or stopped with a reason, a failed activation or a failed opener among them. So a failure is always written in the run. The trap then stops the monitor, and waits up to 10 seconds for its closing lines. Within the same 10 seconds, it first waits for the monitor to have opened its log, so a run that ends at once still leaves a closing record. One handler serves every signal that stops a run: HUP, INT, QUIT, ALRM, TERM, XCPU, XFSZ, VTALRM, PROF. It logs the signal and exits 128 + its number, **without** `ended.json`. A forced stop is told by the scheduler, by the job found gone, or by the monitor's closing record (§ 5.2), never by a record the script writes. USR1 and USR2 are logged, and the run goes on |
 | 7 | With `gpus > 0`, add the GPU model the driver reports to `started.json` (no count). With no device visible, stop with that reason. What is visible is read from the scheduler's GPU grant, else `CUDA_VISIBLE_DEVICES`, else the driver's own list. **It applies to a dry run.** The model is printed rather than recorded. A dry run where no device is visible stops as a start would, saying why, exit 1 |
@@ -947,7 +947,10 @@ step 6). It is one script, the same with or without a scheduler (§ 4.4).
   scripts. `--cold` runs every stage anew, finished ones included, and
   every set of a run of sets (§ 5.6).
 - **One start.** It writes a start record of the job in its folder: when,
-  the host, its process ID, its start time and the kernel's boot ID; with a
+  the host, its process ID, its start time and the kernel's boot ID; the
+  wall it runs under, in seconds, where it has one: the one a launch
+  restated (§ 5), else its request's (§ 2), so a host that cannot ask its
+  process reads when it must have ended (§ 5.1, rule 4); with a
   scheduler, the job ID and the cluster, the run folder's machine's
   identity from its record's copy; and, for a start with `--cold`, that it
   was, so a reader knows the job runs its finished stages again (§ 5.5). A
@@ -1029,7 +1032,8 @@ step 6). It is one script, the same with or without a scheduler (§ 4.4).
   one reader writes that start's cut-off record once, `gone-NNN.json`
   beside its start record, as it writes a run's `gone.json` (§ 5.1). From
   then every host reads the job ended. Until its host asks, another says it
-  may go.
+  may go; once its start plus its wall has passed, every host reads it
+  ended (§ 5.1, rule 4).
 - **Unlike a run's end.** A run's `ended.json` is never written on a stop
   signal (§ 4, block 6), as the earlier tool's mark of a run's end is not.
   A run's end says how its command ended, which a signal cuts short, and
@@ -1213,11 +1217,11 @@ rendered in [`../formats/jobs.md`](../formats/jobs.md).
 
 | fact | from |
 |---|---|
-| started | `started.json`, written by the run script as the run opens (§ 4, block 4). It is the run's address: `time`, `host`, the run script's process ID, its start time and the kernel's boot ID; with a scheduler, the job ID, the cluster, where the job's error file is, and the wall. It holds each job role of § 7's `job_variables` that the kind declares and the job's variables hold. With `gpus > 0`, it holds `gpu_model`, where the driver names one. It holds the build of the environment the run entered, `environment`: its install fingerprint, lock hash and engine version (§ 4, block 9; not built yet, plan § 4, T) |
+| started | `started.json`, written by the run script as the run opens (§ 4, block 4). It is the run's address: `time`, `host`, the run script's process ID, its start time and the kernel's boot ID; the wall it was told, where it has one; with a scheduler, the job ID, the cluster and where the job's error file is. It holds each job role of § 7's `job_variables` that the kind declares and the job's variables hold. With `gpus > 0`, it holds `gpu_model`, where the driver names one. It holds the build of the environment the run entered, `environment`: its install fingerprint, lock hash and engine version (§ 4, block 9; not built yet, plan § 4, T) |
 | ended | `ended.json`. It holds `status`: the command's exit status; or the script's own, when it stopped before its end; or `before`'s, when that stopped the command (§ 2). It holds `time`, and `reason`: null when there is none, else a code and its sentence, as `checked.json`'s warnings are, such as the opener's refusals, `prepared-changed` and `shares-changed` (§ 4.1) |
 | checked | `checked.json`, written by the check. It holds `passed`; `reason`, null when passed; and `warnings`, each a code and its sentence, a passed run's alone. Its schema is the stage programs' documents' (`documents.py`, `checked`) |
 | outputs | `outputs.json`, written by the check once it passed. It holds `files`: each output the request lists, with its SHA-256 (`documents.py`, `outputs`). There is none without a check, so a request with outputs and no check is taken from by none |
-| a job's start | `start-NNN.json`, in the job's folder, written by `job.sh` at each start (§ 4.2): when, the host, its process ID, its start time and the boot; with a scheduler, the job ID and the cluster. The newest is the job's address |
+| a job's start | `start-NNN.json`, in the job's folder, written by `job.sh` at each start (§ 4.2): when, the host, its process ID, its start time and the boot; the wall it runs under, in seconds, where it has one; with a scheduler, the job ID and the cluster. The newest is the job's address |
 | a job's end | `end-NNN.json`, in the job's folder, written once by `job.sh`'s exit trap as that start ends, NNN its start's number (§ 4.2): `time`, `status` and `signal`. A start cut off with no trap has none. Read or not, it says the job ended (below) |
 | a start cut off | its cut-off record, `gone-NNN.json`, in the job's folder, written once by the one reader on the job's own host, for a start whose process it found gone with no end record (rule 3 below): when and where it was found. Read or not, it says the job ended |
 | taken | `shared.json`, written as the run opens, before its command, where its stage takes a file: by the opener (§ 4.1). For each file taken, it holds the stage's folder; the run taken, and whether `--from` named it or which run's record led to it; its file and its SHA-256 there; and its link's name (`documents.py`, `shared`). A program in the run reads it: the observe program reads its solve run's folder from it. `study flow` and `case show` show it in words ([`workflow.md`](workflow.md) § 7) |
@@ -1267,9 +1271,26 @@ its answer:
    a run's `gone.json`. A lock held, or a disk that refuses the write, is
    said as for a run's word, naming the file, and the job reads ended in
    that read all the same: never a crash.
-4. **Started on another host**: it cannot be asked from here, and may go.
-   It holds what a job going holds, said *on HOST: ask there* (§ 5.4), the
-   host its start record names; `job status` says so.
+4. **Started on another host**: it cannot be asked from here, and may go
+   until its start plus the wall its start record holds has passed. Until
+   then it holds what a job going holds, said *on HOST: ask there* (§ 5.4),
+   the host its start record names; `job status` says so. Once that moment
+   has passed, the job has ended, on every host: a start killed outright,
+   by a scheduler at its wall or with its node, writes no end of its own
+   (§ 4.2), and no host may ask it again (the person, 2026-12-14, choosing,
+   of the ways such a start could read, the one that ends it with its
+   wall: "go with (a)"). The wall trusted is the one its start record
+   states, as a run's rule 5 trusts a run's (§ 5.2). A scheduler holds a
+   job sent to it to its wall; nothing holds a job started by hand to its
+   wall, one inside an allocation with a longer limit among them, so such
+   a job running past its stated wall reads ended here all the same.
+   Nothing is written of it: the moment is read from the start record each
+   time. A start with no wall may go for as long as its host does not ask.
+   On its own host, its process answers (rule 3), whatever its wall. This
+   departs from the earlier tool, whose prep lets a job it cannot ask hold
+   nothing: here such a job holds what it holds until its stated wall, so
+   a prep or a rename on another node waits for it as long as it may run
+   by that wall.
 
 With a scheduler, a job sent and not ended is asked of the scheduler's
 query in place of its process (plan § 4, M4).
@@ -1278,7 +1299,8 @@ The reader writes one thing: the cut-off record of a start, once, on the
 job's own host (rule 3). Every other record of a job is its script's, and
 its state is never stored (§ 5.5). It opens the end record by its name, there
 or not. So a read rests on it, and the page's check sees it once it is
-written ([`api.md`](api.md) § 2.4).
+written ([`api.md`](api.md) § 2.4). A read that says a job may go by rule 4
+rests on the clock too: it adds the moment that job's wall passes.
 
 ### 5.2 A run's state — the first rule that matches
 
@@ -1404,11 +1426,12 @@ started by hand has no address, and is read by `job status` of its folder
   cannot be asked from here whether it still goes: its start record names
   that host. That happens with a home on a file system every login node
   shares ([`config.md`](config.md) § 2). Such a job holds the folder,
-  *on HOST: ask there*. It may still go, or may have been cut off with no
-  end (§ 4.2). Its address is never relocated or forgotten here, as
-  `job list` never removes it. Once its start has its end record, or its
-  cut-off record written on its own host, the job has ended, and reads so
-  here as there.
+  *on HOST: ask there*, until its wall has passed (§ 5.1, rule 4). It may
+  still go, or may have been cut off with no end (§ 4.2). While it may go,
+  its address is never relocated or forgotten here, as `job list` never
+  removes it. Once its start has its end record, or its cut-off record
+  written on its own host, or its wall has passed, the job has ended, and
+  reads so here as there.
 - **`job list`** shows every address: its ID, how and when it went, its
   folder, the job's state, and each of its stages with its state. Whether
   each job still goes, it asks the one test of a job going, handed the
@@ -1425,8 +1448,9 @@ started by hand has no address, and is read by `job status` of its folder
     job's next line (§ 1.2). Then the job's address is removed. This is the
     one other write a read makes ([`api.md`](api.md) § 2).
   - A job launched on another host is read by the same test. Where its
-    newest start has its end record or its cut-off record, the job has
-    ended: it is shown once, and its address removed, as here. Otherwise it
+    newest start has its end record or its cut-off record, or its wall has
+    passed (§ 5.1, rule 4), the job has ended: it is shown once, and its
+    address removed, as here. Otherwise it
     is said so, *on HOST: run job list there*, and it is never removed or
     signalled here.
   - An address that does not read is said, with its path, and kept.
@@ -1454,7 +1478,7 @@ started by hand has no address, and is read by `job status` of its folder
 |---|---|---|
 | no job folder there | `UsageError` · `no-request` | the folder; next: `job list` |
 | a job whose state does not offer `job cancel` (§ 5.5): one not going. One whose newest start has its end record is among them, wherever it was started. A refusal row of its state's table answers a launch alone (core.md § 7) | `Refused` · `not-allowed`, in its state's words | the job |
-| a job started on another host whose newest start has no end record | `Refused` · `other-host` | the host |
+| a job started on another host whose newest start has no end record, its wall not passed (§ 5.1, rule 4) | `Refused` · `other-host` | the host |
 | a job waited on | `Refused` · `waited-on` | the job: stop it at its terminal |
 | the process is not the one its start record names | `Refused` · `not-the-job` | the job; next: `job status` of its folder |
 | its newest start record does not read | `Refused` · `unreadable` | the file |
@@ -1533,7 +1557,7 @@ typed again, or the page's Refresh, reads them all anew
 | # | when | state | allows — each its next step | `job launch` | its block shows |
 |---|---|---|---|---|---|
 | 1 | a scheduler holds it, not started: its address names a job sent, the one test of a job going says it goes, and it has no start record of that launch. Not built yet (plan § 4, M4) | `queued` | `job status`, `job cancel <job folder>` | refused, `in-job` | *waiting* |
-| 2 | it goes, by the one test of a job going (§ 5.1): launched, its start record not written yet; or its newest start has no end record or cut-off record, and still goes, or, started on another host, may | `running` | `job status`, `job cancel <job folder>` | refused, `in-job` | *running* |
+| 2 | it goes, by the one test of a job going (§ 5.1): launched, its start record not written yet; or its newest start has no end record or cut-off record, and still goes, or, started on another host, may, its wall not passed | `running` | `job status`, `job cancel <job folder>` | refused, `in-job` | *running* |
 | 3 | every stage of it finished | `finished` | its next line (§ 1.2) | refused, `not-allowed`: nothing to run; `start` with `--cold` | *up to date* |
 | — | otherwise | the state of its first stage, in its order, that has not finished | that stage's | `start` where that state is `not_run` or `failed`; otherwise refused in its words: `waiting`, `held-back`, `not-prepared` | that stage's |
 

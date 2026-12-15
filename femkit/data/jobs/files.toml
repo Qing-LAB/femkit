@@ -95,7 +95,7 @@ name = "start-NNN.json"
 lies = ["job"]
 writer = "job.sh"
 readers = ["job.sh", "job status", "job list", "job cancel", "study prep", "the run door"]
-says = "one start of the job, its address: when, the host, its process, its start time and the boot; with a scheduler, the job ID and the cluster (jobs.md § 4.2)"
+says = "one start of the job, its address: when, the host, its process, its start time and the boot; the wall it runs under, in seconds, where it has one; with a scheduler, the job ID and the cluster (jobs.md §§ 4.2, 5.1)"
 
 [files.end]
 name = "end-NNN.json"

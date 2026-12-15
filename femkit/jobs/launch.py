@@ -218,8 +218,9 @@ def cancelling(ctx: Context, req: CancelRequest) -> Cancelling:
     """The job the job folder ``req.job`` names, by the one test of a job going (jobs.md §§ 5.1,
     5.4): its newest start record, or, before that is written, the address its launch wrote. Refused
     for no job folder there; a job not going, in its state's words — one whose newest start has its
-    end record or its cut-off record among them, wherever it was started; one started on another host,
-    whose newest start has neither; one waited on, stopped at its terminal; a start record that does
+    end record or its cut-off record among them, wherever it was started, or, started on another host,
+    whose wall has passed; one started on another host, whose newest start has neither, its wall not
+    passed; one waited on, stopped at its terminal; a start record that does
     not read; a process that is not the one its start record names."""
     folder, request, rf = requested(ctx, req.job)
     g = run_folder.going(ctx, folder)

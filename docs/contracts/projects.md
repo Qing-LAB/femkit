@@ -857,7 +857,8 @@ written, `machine-in-name`, naming the study and the machine.
     ([`core.md`](core.md) § 7) over the folder's facts:
     - `in_job`, in a job: a job still runs in it, here or on another host
       that shares this home, which cannot be asked from here while its
-      start has no end record and no cut-off record: *on HOST: ask there*.
+      start has no end record and no cut-off record, and its wall has not
+      passed: *on HOST: ask there*.
       The one test of whether a job runs in a folder is the jobs domain's:
       each job folder in it, read once by the one test of a job going
       ([`jobs.md`](jobs.md) § 5.1). The job folders

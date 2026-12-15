@@ -342,7 +342,9 @@ a list of the places that meet it:
   resting on what no event shows, so it gives no tag (below).
 - **The clock.** A reader that compares the time now with a moment adds
   that moment, by `reading.until`. The reader of one run adds the moment a
-  going run's wall passes. A running run's words say the moment it last
+  going run's wall passes, and the one test of a job going the moment the
+  wall of a job started on another host passes ([`jobs.md`](jobs.md)
+  § 5.1, rule 4). A running run's words say the moment it last
   wrote, never how long ago, so an answer the page holds stays true until
   the run writes again ([`jobs.md`](jobs.md) § 5.2).
 

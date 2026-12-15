@@ -330,6 +330,16 @@ def process_lines() -> list[str]:
 #: script's process ID, its start time and the boot (jobs.md §§ 4, 4.2, 5.1).
 ADDRESS = ('started="\\"time\\": \\"$(now)\\", \\"host\\": $(json_text "$HOSTNAME"), \\"pid\\": $$, '
            '\\"start\\": $(process_start $$), \\"boot\\": $(json_text "$boot_id")"')
+#: The shell text that adds to a start record the wall it was told, in seconds, where it was told
+#: one: a run's, and a job's, which a host that cannot ask its process reads (jobs.md §§ 4, 4.2, 5.1).
+WALL_HELD = f'[ -z "${{{WALL}:-}}" ] || started+=", \\"wall\\": $(json_text "${{{WALL}}}")"'
+
+
+def wall_told(resources: Resources) -> list[str]:
+    """The wall a request states, exported in seconds as `FEMKIT_WALL_S` — an outer one kept, as a
+    launch restating it sets it — or nothing where it states none (jobs.md §§ 4, block 10; 4.2; 5)."""
+    seconds = wall_seconds(resources.wall) if resources.wall else None
+    return [f'export {WALL}="${{{WALL}:-{seconds}}}"'] if seconds is not None else []
 
 
 def tee(s: Script) -> list[str]:
@@ -379,7 +389,7 @@ def started(s: StageScript) -> list[str]:
              f'[ -z "${{{GRANTED["id"]}:-}}" ] || started+=", \\"cluster\\": $(json_text {q(s.target.identity)})"']
     lines += [f'[ -z "${{{GRANTED[r]}:-}}" ] || started+=", \\"{r}\\": $(json_text "${{{GRANTED[r]}}}")"'
               for r in JOB_ROLES]
-    lines += [f'[ -z "${{{WALL}:-}}" ] || started+=", \\"wall\\": $(json_text "${{{WALL}}}")"',
+    lines += [WALL_HELD,
               f'[ -n "$dry" ] || record {q(s.files.name("started"))} "{{$started}}"', clock()]
     return lines
 
@@ -547,10 +557,7 @@ def variables(s: StageScript) -> list[str]:
     request's, where the request states one (jobs.md § 4, block 10)."""
     d = s.definition
     set_to = {**{v: str(s.resources.threads) for v in d.thread_variables}, **d.fixed_variables}
-    lines = [f"export {k}={q(v)}" for k, v in set_to.items()]
-    seconds = wall_seconds(s.resources.wall) if s.resources.wall else None
-    if seconds is not None:
-        lines.append(f'export {WALL}="${{{WALL}:-{seconds}}}"')
+    lines = [f"export {k}={q(v)}" for k, v in set_to.items()] + wall_told(s.resources)
     return lines or ["# the environment sets no variable, and the request states no wall"]
 
 
@@ -811,16 +818,19 @@ def job_one_start(s: JobScript) -> list[str]:
     writes nothing, and exits 2; a start with no `FEMKIT_JOB_ID`, or another one, is a new start,
     which writes its start record: when, the host, its process, its start time and the boot; with a
     scheduler, the job ID and the cluster, the run folder's machine's identity; with `--cold`, that it
-    was. Then, at once, the exit trap that writes that start's end record, `end-NNN.json`, NNN its
-    number, as the job ends however it ends — its own end, a line of its own failing under strict
-    mode, a stop signal (`job_traps`): when, the status it exits with, and the stop signal that ended
-    it, by its name, or null; then it closes the job's log and waits for it. A dry run passes it,
-    writing nothing and setting no trap; a requeue and a start refused before its record write no
-    end."""
+    was; and the wall it runs under, in seconds, where it has one — one set outside kept, as a launch
+    restating it sets it, else its request's — exported first as `FEMKIT_WALL_S`, which every stage
+    is told (jobs.md §§ 4.2, 5). Then, at once, the exit trap that writes that start's end record,
+    `end-NNN.json`, NNN its number, as the job ends however it ends — its own end, a line of its own
+    failing under strict mode, a stop signal (`job_traps`): when, the status it exits with, and the
+    stop signal that ended it, by its name, or null; then it closes the job's log and waits for it. A
+    dry run passes it, writing nothing and setting no trap; a requeue and a start refused before its
+    record write no end."""
     f, job_id = s.files, GRANTED["id"]
     before_, _, after = f._numbered("start")
     end_before, end_digits, end_after = f._numbered("end")
     return [*process_lines(),
+            *wall_told(s.resources),
             'signalled=""                    # the stop signal that ends the job, by its name (job_traps)',
             "on_exit() {",
             "  local status=$?",
@@ -853,6 +863,7 @@ def job_one_start(s: JobScript) -> list[str]:
             f'  [ -z "${{{job_id}:-}}" ] || started+=", \\"id\\": $(json_text "${{{job_id}}}"), '
             f'\\"cluster\\": $(json_text {q(s.target.identity)})"',
             '  [ -z "$cold" ] || started+=\', \\"cold\\": true\'',
+            f"  {WALL_HELD}",
             '  record "$start" "{$started}"',
             f'  end=$(printf {q(f"{end_before}%0{end_digits}d{end_after}")} "$n")   # its end bears its number',
             "  trap on_exit EXIT",
@@ -879,17 +890,14 @@ def job_traps(s: JobScript) -> list[str]:
 def job_said(s: JobScript) -> list[str]:
     """Its process ID and the line that stops it, `femkit job cancel <its folder>`, its folder named
     where it runs (`at`), with the plain `kill -TERM -<pgid>` beside it for a machine with no femkit;
-    `FEMKIT_JOB_STARTED` set once, for every stage; the job's wall, `FEMKIT_WALL_S`, told each stage —
-    one set outside kept, as a launch restating it sets it (jobs.md §§ 1, 4.2, 5)."""
-    seconds = wall_seconds(s.resources.wall) if s.resources.wall else None
+    `FEMKIT_JOB_STARTED` set once, for every stage (jobs.md §§ 1, 4.2)."""
     return ['at() { local p; p=$(cd -- "$here/$1" 2>/dev/null && pwd -P) || p=$here/$1; printf \'%q\' "$p"; }',
             'pgid=$(ps -o pgid= -p "$$" | tr -d " ")',
             'if [ -z "$dry" ]; then',
             '  echo "femkit: job ' + _literal(s.name) + ', process $$; to stop it: femkit job cancel $(at .) -- or, '
             'with no femkit: kill -TERM -$pgid"',
             "fi",
-            clock(),
-            *([f'export {WALL}="${{{WALL}:-{seconds}}}"'] if seconds is not None else [])]
+            clock()]
 
 
 def job_stages(s: JobScript) -> list[str]:
@@ -1005,7 +1013,7 @@ JOB: tuple[Block, ...] = ((None, "arguments, strict mode, in its own folder", ar
                           (None, "one start", job_one_start),
                           (None, "the job's log", tee),
                           (None, "traps", job_traps),
-                          (None, "its process, the line that stops it, its clock and its wall", job_said),
+                          (None, "its process, the line that stops it, and its clock", job_said),
                           (None, "each stage in its order", job_stages),
                           (None, "its end", job_end))
 

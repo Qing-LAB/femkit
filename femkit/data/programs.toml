@@ -132,7 +132,7 @@ beside = true
 
 ["core/clock.py"]
 describe = "how femkit writes a moment, which every femkit program a stage's job runs writes its moments by (core.md § 1)"
-version = { serial = 1, date = 2026-12-10, sha256 = "92d973ed6eeb30a15ee40c1c851623d86fe6660be26b79fd2527727baf58355a" }
+version = { serial = 2, date = 2026-12-14, sha256 = "009566fa59a64a3a4cd8a5a1d1372ae222787b2adba602f7b3f2968e1d4b81e4" }
 beside = true
 
 ["core/sentence.py"]

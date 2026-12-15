@@ -22,6 +22,7 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -29,7 +30,7 @@ import pytest
 from tests import kit
 from tests.kit import a_record, apply, ctx, files, laplace, refused, run, sleeper, wait_until  # noqa: F401 -- fixtures
 from femkit.config import settings
-from femkit.core import dirs, persist, process
+from femkit.core import dirs, persist, process, reading
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
 from femkit.engines.stages import documents
@@ -722,8 +723,10 @@ def test_a_stage_not_run_offers_what_its_job_offers_never_a_launch_its_job_refus
 
 def test_a_wall_restated_at_launch_is_its_runs_wall_alone(laplace, here):
     """Fails if `--wall` reaches the runs otherwise than as `FEMKIT_WALL_S` in `job.sh`'s environment,
-    each run telling it in its start record, or changes the job's request (jobs.md § 5: "It reaches the
-    runs as `FEMKIT_WALL_S`, set by the launch in `job.sh`'s environment")."""
+    each run telling it in its start record, or changes the job's request; or the job's own start record
+    holds other than the wall it runs under — the one the launch restated, else its request's (jobs.md
+    § 5: "It reaches the runs as `FEMKIT_WALL_S`, set by the launch in `job.sh`'s environment"; § 4.2:
+    its start record holds "the wall it runs under, in seconds")."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     written = (geometry / files().name("request")).read_bytes()
@@ -735,6 +738,8 @@ def test_a_wall_restated_at_launch_is_its_runs_wall_alone(laplace, here):
     assert bash_job(geometry).returncode == 1
     told = persist.read_record(newest(stage_folders(geometry)[0]) / files().name("started"), runs.RunStarted).value
     assert told.wall == "300"
+    starts = [persist.read_record(geometry / files().numbered("start", n), runs.RunStarted).value for n in (1, 2)]
+    assert [s.wall for s in starts] == ["3600", "300"]
 
 
 def test_a_launch_waited_on_exits_by_how_its_stages_ended_and_removes_its_address(laplace, here):
@@ -891,6 +896,32 @@ def test_job_status_of_a_job_started_on_another_host_names_that_host(laplace, he
     kit.job_going(geometry, host="node-a")
     status = run("job.status", dir=str(geometry))
     assert status.state == "running" and "node-a" in status.describe
+
+
+@pytest.mark.parametrize("wall", ["passed", "not passed", "none"])
+def test_a_job_started_on_another_host_holds_its_project_until_its_wall_has_passed(laplace, here, wall):
+    """Fails if a job started on another host, its newest start with no end record and no cut-off
+    record, reads other than `running`, holding its project, while its start plus its wall has not
+    passed, or while it has no wall; or reads `running`, or holds its project, once that moment has
+    passed; or a record is written of it from here; or a read saying it may go does not rest on the
+    moment its wall passes, so an answer the page holds would never be read again (jobs.md § 5.1, rule
+    4: "may go until its start plus the wall its start record holds has passed"; "Nothing is written
+    of it"; "A start with no wall may go"; api.md § 2.4; the person, 2026-12-14: "go with (a)")."""
+    geometry = jobs_of(prepped())["geometry"]
+    hour = timedelta(hours=1)
+    start = kit.job_going(geometry, host="node-a", wall=None if wall == "none" else 3600,
+                          ago=hour / 2 if wall == "not passed" else 2 * hour)
+    before = sorted(os.listdir(geometry))
+    with reading.recorded() as rests:
+        status = run("job.status", dir=str(geometry))
+    held = next(p.state for p in run("project.list").projects if p.name == "laplace_square")
+    if wall == "passed":
+        assert (status.state != "running", held) == (True, "free")
+    else:
+        assert (status.state, held) == ("running", "in_job")
+    assert sorted(os.listdir(geometry)) == before
+    began = datetime.fromisoformat(persist.read_record(start, runs.RunStarted).value.time)
+    assert (began + hour in rests.moments) == (wall == "not passed")
 
 
 def test_job_cancel_of_a_job_ended_with_its_stage_left_out_waiting_is_refused_not_allowed(laplace, here):

@@ -8,7 +8,8 @@ Whether the job an address names still goes is asked of the one test of a job go
 address (`runs.job_going`; jobs.md § 5.1): until a start record names the process it names, the job
 goes by the address; past that, its newest start with its end record or its cut-off record has
 ended, on every host, and only a start with neither is asked by its process, here; one launched on
-another host cannot be asked from here (`going`).
+another host cannot be asked from here, and has ended once its start plus its wall has passed
+(`going`).
 
 When a folder that holds job folders moves — a project, a demo — each ended job's address under it
 is relocated, or forgotten for a folder moved to the trash (`moved`). Whether a job still goes under
@@ -82,7 +83,8 @@ def find(job_id: str) -> persist.Read:
 def going(ctx: Context, a: JobAddress) -> bool | None:
     """Whether the job a launch started still goes, by the one test of a job going, handed its address
     (`runs.job_going`; jobs.md §§ 5.1, 5.4): True, False, or None for one started on another host whose
-    start has no end record or cut-off record, which cannot be asked from here. What `job list` and a
+    start has no end record or cut-off record, its wall not passed, which cannot be asked from here.
+    What `job list` and a
     move ask of a job launched from this home."""
     return runs.job_going(ctx, Path(a.folder), a.job).going
 
@@ -110,9 +112,9 @@ def moved(ctx: Context, folder: Path, to: Path, forget: bool = False) -> list[st
     forgotten, its address removed, where ``forget`` says so (jobs.md § 5.4) — a step of each move's
     plan, made once the folder is moved. Whether a job ended is read where its folder lies once moved
     (`going`), so one launched on another host whose start has its end record or its cut-off record is
-    relocated or forgotten too. A job still going is never touched — a move of a folder one runs in is
-    refused before — nor one launched on another host whose start has neither, which cannot be asked
-    from here. The IDs of the addresses relocated or forgotten."""
+    relocated or forgotten too, and so is one whose wall has passed. A job still going is never
+    touched — a move of a folder one runs in is refused before — nor one launched on another host
+    whose start has neither, its wall not passed, which cannot be asked from here. The IDs of the addresses relocated or forgotten."""
     folder = Path(folder)
 
     def place(path: str) -> str:

@@ -176,8 +176,8 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **14r, a job started where femkit never runs again** (entry below),
-   then **14p** beside it.
+1. [ ] **14p**, a run read from another node by its job's end (entry
+   below).
 2. [ ] **14l**: reproduce and fix `study prep` refusing itself for a
    component that writes its own mesh in Elmer.
 3. [ ] **14b's remainder**, small (its entry below).
@@ -223,7 +223,7 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
       14b", and no item holds it. Given an item, or the pointer dropped.
     S.
 
-**Following the read path and a job's end** (14i, 14n, 14o, 14q, 14s, 14t, 14u: built and landed)
+**Following the read path and a job's end** (14i, 14n, 14o, 14q, 14r, 14s, 14t, 14u: built and landed)
 
 14l. [ ] A defect found while building 14i, not yet reproduced by me: `study
     prep` in Elmer refused itself for a component whose script writes its own
@@ -254,24 +254,18 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
       an object's set apart by the message renderer.
     - `models/graph.py` `_varied` naming the object types `axis` and
       `together` (framework.md § 6).
+    - The one test of a job going, `runs.job_going`, an ordered list of
+      rules, the first that holds answering, coded by hand where a declared
+      table belongs (framework.md § 1, rule 7; core.md § 7); 14r added to
+      its rule 4.
     S.
-
-14r. [ ] A job started where femkit never runs again (the person,
-    2026-12-14: "go with (a)"). A start with no end record, on a host femkit
-    never asks again — a job typed by hand inside an allocation on a compute
-    node, one a scheduler killed outright at its wall — holds its project on
-    every other node with no end. Its start record holds the job's wall; once
-    its start plus its wall has passed, it reads over on every node, as a
-    run's rule 5 ends a run. The earlier tool: "a job this machine cannot ask
-    about holds nothing". Contract first (`jobs.md` §§ 4.2, 5.1), then test
-    design, builder, review. S.
 
 14p. [ ] A run stopped with no end of its own, read from another node,
     reads `running` until its wall, or for ever with no wall, and its job
     shows that stage running though the job has ended. A run's
     `started.json` names its job's start, so the run reads its job's end
-    record, or its cut-off record, as its own job's word (`jobs.md` § 5.2). After
-    14o. S.
+    record, or its cut-off record, or that start's wall passed (14r, `jobs.md`
+    § 5.1, rule 4), as its own job's word (§ 5.2). After 14o. S.
 
 **The translation, the rest (T)**
 

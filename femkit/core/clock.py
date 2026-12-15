@@ -1,8 +1,8 @@
 """How femkit writes a moment (core.md § 1): UTC, ISO 8601, to the second — in every record,
-event log and server log line; and the one moment for a name, `moment_name`: UTC to the
-microsecond, safe in any file system — an operation's folder, a trash entry, a demo's
-`replaced/<moment>/` — each taken when its step runs, never held by a plan (api.md § 3). Standard
-library only, as core.md § 1 says why."""
+event log and server log line — and reads one back from a record (`from_stamp`); and the one moment
+for a name, `moment_name`: UTC to the microsecond, safe in any file system — an operation's folder,
+a trash entry, a demo's `replaced/<moment>/` — each taken when its step runs, never held by a plan
+(api.md § 3). Standard library only, as core.md § 1 says why."""
 
 from __future__ import annotations
 
@@ -23,6 +23,16 @@ def now() -> datetime:
 def stamp(moment: datetime | None = None) -> str:
     """``moment`` — now, when none is given — as femkit writes it: `2026-11-24T09:30:00+00:00`."""
     return (moment or now()).astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def from_stamp(text: str) -> datetime | None:
+    """The moment a record's stamp holds, `stamp`'s, or the same written by a script's `date -u`;
+    None for a text that is no moment with its offset."""
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else None
 
 
 def moment_name(moment: datetime | None = None) -> str:

@@ -1288,17 +1288,20 @@ def serial_raised(programs: Path, path: str) -> int:
     return serial
 
 
-def job_going(job: Path, process: int | None = None, cold: bool = False, host: str | None = None) -> Path:
+def job_going(job: Path, process: int | None = None, cold: bool = False, host: str | None = None,
+              wall: int | None = None, ago: timedelta = timedelta(0)) -> Path:
     """A start record of the job in ``job``'s folder naming a live process on this host — the test's
     own, or ``process`` — as `job.sh` writes its start record (jobs.md § 4.2), launched with `--cold`
-    where ``cold`` says so: the job goes; on ``host``, another, it cannot be asked from here (§ 5.4)."""
-    from femkit.core import persist, process as processes
+    where ``cold`` says so, ``ago`` before now, under ``wall`` seconds where one is given: the job
+    goes; on ``host``, another, it cannot be asked from here (§ 5.4)."""
+    from femkit.core import clock, persist, process as processes
     from femkit.jobs import runs
     held = processes.identify(process or os.getpid())
     taken = [n for p in (job.iterdir() if job.is_dir() else ()) if (n := files().number("start", p.name)) is not None]
     file = job / files().numbered("start", max(taken, default=0) + 1)
-    persist.write_json(file, runs.RunStarted(time=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00"),
+    persist.write_json(file, runs.RunStarted(time=clock.stamp(datetime.now(timezone.utc) - ago),
                                              host=host or dirs.host(), pid=held.pid, start=held.start,
-                                             boot=held.boot, cold=cold).model_dump(mode="json", exclude_none=True,
-                                                                                    exclude_defaults=True))
+                                             boot=held.boot, wall=None if wall is None else str(wall),
+                                             cold=cold).model_dump(mode="json", exclude_none=True,
+                                                                   exclude_defaults=True))
     return file
