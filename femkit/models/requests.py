@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 #: The code of the refusal of a command that names who solves and names no engine: every such
 #: command refuses it one way, the field's (models.md § 11.1).
 ENGINE_UNCHOSEN = "engine-unchosen"
-#: The code of the refusal of a name no engine environment declares (models.md § 11.1).
+#: The code of the refusal of a name no engine's folder declares (models.md § 11.1).
 NO_SUCH_ENGINE = "no-such-engine"
 
 
@@ -35,7 +35,7 @@ def engine(description: str = "the engine that solves the study", **extra) -> An
     decision 14): its help, its choices — the catalogue's engines — and what its absence means,
     declared with it once. Required, and unset in the model, so a command naming none is refused
     one way, `engine-unchosen`, with each engine that can solve the study as a next step
-    (`unchosen`), never as any missing field is; a name no engine environment declares is refused by
+    (`unchosen`), never as any missing field is; a name no engine's folder declares is refused by
     `unknown`, `no-such-engine`. Its place in the manual: the section on the engine."""
     extras = {"doc": "models.md § 11.1", "choices": "engines", "manual": ENGINE_SECTION, **extra}
     return Field(default=None, description=f"{description} (required)", json_schema_extra=extras)
@@ -51,7 +51,7 @@ def unchosen(study: str, request: type[BaseModel], steps: tuple) -> UsageError:
 
 
 def unknown(name: str, request: type[BaseModel], steps: tuple, ctx: "Context") -> UsageError:
-    """The refusal of `--engine` naming an engine no engine environment declares (models.md § 11.1):
+    """The refusal of `--engine` naming an engine no engine's folder declares (models.md § 11.1):
     the one sentence for a name none of the engine field's choices (`schema.none_of`), of the
     ``request`` that holds it, with the one closest it may mean among the engines ``ctx``'s
     definitions declare; ``steps``, the command again with each engine that can solve the study —

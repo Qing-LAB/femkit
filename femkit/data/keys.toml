@@ -1,0 +1,79 @@
+# femkit's keys (translation.md § 4): each table of map keys, what you write there, where its keys
+# are declared, and how a key of it stands. A map key is `<table>.<name>[.<parameter>]`. The load
+# check, the writer input and the names under `defs` read this one declaration, and no module writes
+# a key's name, so a new key is data alone (translation.md § 11). Its fields are `KeyTable`'s, and its
+# tables the closed list the map's schema model holds (translation.md § 3).
+
+[constants]
+rows = "map"
+describe = "nothing: a formulation's constants, which femkit gives every engine"
+declared = "formulation"
+field = "constants"
+unit = "value"
+
+[properties]
+rows = "map"
+describe = "a property of a material, by its name in the property list"
+declared = "formulation"
+field = "properties"
+group = true
+unit = "property"
+
+[conditions]
+rows = "map"
+describe = "a condition's kind and its parameters, in a physics"
+declared = "formulation"
+field = "conditions"
+parameters = true
+group = true
+
+[sources]
+rows = "map"
+describe = "a source's kind and its parameters, in a physics"
+declared = "formulation"
+field = "sources"
+parameters = true
+group = true
+
+[meaning]
+rows = "map"
+describe = "what a dimension means, in a physics"
+declared = "formulation"
+field = "meanings"
+choices = true
+
+[conventions]
+rows = "map"
+describe = "a convention the formulation asks for, in a physics"
+declared = "formulation"
+field = "conventions"
+
+[steps]
+rows = "map"
+describe = "a step's kind, in a study"
+declared = "formulation"
+field = "kinds"
+key = "kind"
+choices = true
+
+[numerics]
+rows = "map"
+describe = "the element and the solver, in a study"
+declared = "schema"
+part = "models.study"
+field = "numerics"
+joined = ["element"]          # its choice the family and the degree, `lagrange/1`
+
+[mesh]
+rows = "mesher"
+describe = "a setting of a mesh recipe, which each mesher's `[recipe]` holds a row for"
+declared = "schema"
+part = "geometry.recipe"
+
+[femkit]
+rows = "engine"
+describe = "nothing: a value femkit hands the engine itself"
+declared = "femkit"
+# The mesh's name as the solve's run reads it, the coordinates' scaling from the frame's unit, and
+# the results' file or folder, as `artifacts.toml` declares it: each a value of no unit.
+keys = { mesh = "1", scaling = "1", results = "1" }

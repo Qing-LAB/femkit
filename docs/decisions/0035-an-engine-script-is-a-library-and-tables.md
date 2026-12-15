@@ -31,7 +31,12 @@ M9). It is amended by
 - in decision 12, `study prep` prepares, and femkit's programs that travel
   into a run are one zip, built from `programs.toml` and recorded by its
   serial; a run asks once whether it loads (decision 6 there; not built
-  yet: plan § 4, checklist item 14b).
+  yet: plan § 4, checklist item 14b);
+- in decision 6, NGSolve's closed list of sections is the tables' layout's,
+  femkit's program package's, and no definition of NGSolve's declares it;
+  each section with what it is written for, never a level, which is a
+  group's (decision 5 there; [`translation.md`](../contracts/translation.md)
+  § 6.4; built with plan § 4, checklist item 14e, step 4).
 
 It amends:
 

@@ -1,0 +1,921 @@
+"""An engine's folder, `femkit/data/engines/<engine>/`, and femkit's keys, `femkit/data/keys.toml`
+(translation.md §§ 3–8, 11; definitions.md §§ 2.2, 4): their schema models, the engine the catalogue
+assembles from an engine's files, and the load check of an engine.
+
+**femkit's keys** (`KeyTable`, translation.md § 4) are declared once, as data: for each table of map
+keys — the closed list of this model, `TABLES` — where its keys are declared, a field of a formulation,
+a part's schema, or femkit's own values; how a key of it stands; and where its rows lie, each
+formulation's map, `engine.toml` or each mesher's `[recipe]`. The load check reads them, so a new key
+is data alone: no module here writes a key's name.
+
+**An engine's files** are its `engine.toml` (`EngineFile`, § 6.4) — its parser, its units, its
+sections where its input is a file, what every input states and none states, the formulations it
+solves, its route (definitions.md § 4), its fixed lines and defaults, the rows of femkit's own values
+and its `[groups]` row — and its map of each formulation it solves (`FormulationMap`, § 6.1), two
+types of the catalogue, each by its model, read where the catalogue's one list says they lie. The
+shape of each file is its model's: the fields of a row (`Row`), the tables of a map key (`TABLES`) and
+the outcomes (`Outcome`) are closed lists here, and no other file lists them; a mesher's rows take
+the same outcomes. Two closed lists are shared with femkit's programs, which cannot read these
+models: a group's levels, held by the stage programs' documents module, and what a section is written
+for, held by the form of an engine's input. Each model reads them there.
+
+**One checked engine** (`Engine`) is assembled from its `engine.toml` and its maps (`assembled`), what
+lies in its own files checked there: each formulation it lists with its map, and each map's
+formulation listed; its sections — `engine.toml`'s where its input is a file, the tables' layout's
+where it is a program, never both — and each row's section among them. What its files name of other
+files is checked between files, once every type of definition loaded (definitions.md § 2.2): the run
+layer's table gives it an environment (`used`); its parser and solve entry are programs, each
+formulation's module in its solve entry's chain, each hook a function of its parser (`programmed`);
+its route (`routed`); and its rows held to femkit's keys at every level its routes keep (`kept`,
+`complete`). Every reader takes an engine from the catalogue's `engines`, its parser from it
+(`Engine.parser_module`), imported here alone.
+
+Keys a part's schema declares — the study's numerics, a mesh recipe's settings — are the models' and
+the geometry's, above this domain in the layers' order: `schema check` holds the rows of those keys to
+the schemas the registry hands it (definitions.md § 2.3; translation.md § 8). At load, such a table's
+rows are held to their own shape, and a `when` naming one of its keys to a choice the map itself has
+a row for.
+"""
+
+from __future__ import annotations
+
+import importlib
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from types import ModuleType
+from typing import Annotated, Any, Callable, Iterable, Literal, Mapping, Union
+
+from pydantic import Discriminator, Field, RootModel, Tag, field_validator, model_validator
+
+from femkit.core.schema import Model, allowed, classes, key_path, placeholders, refuse
+from femkit.core.sentence import Sentence, say
+from femkit.core.units import UnitError, Units
+from femkit.definitions.programs import is_path, module_of, reached
+from femkit.definitions.stages import ENGINE, GIVES, RANKS
+from femkit.engines import form
+from femkit.engines.program import tables
+from femkit.engines.stages import documents
+
+# ------------------------------------------------------------------ the closed lists
+
+#: What becomes of a line (translation.md § 5): the one vocabulary of every row, an engine's map's
+#: and a mesher's. "Result" is kept for how a run ended.
+Outcome = Literal["exact", "approximated", "left_out", "unsupported"]
+#: The outcomes whose line is written: in its row's section, where the row names one.
+WRITTEN = ("exact", "approximated")
+#: A group's level, the stage programs' documents module's closed list (translation.md § 4).
+Level = Literal[documents.LEVELS]
+#: What a section of an engine's input is written for, the form's closed list (translation.md § 6.4).
+WrittenFor = Literal[form.WRITTEN_FOR]
+#: The choice that stands for every choice no other row of the key names (translation.md § 4).
+EVERY = "*"
+#: What joins the values of a choice made of two keys, in the order the key's table states them.
+JOINED = "/"
+#: The tables of a map key (translation.md § 4), in the order a message lists them: the closed list.
+TABLES = ("constants", "properties", "conditions", "sources", "meaning", "conventions", "steps", "numerics", "mesh",
+          "femkit")
+Table = Literal[TABLES]
+
+
+def outcome_problems(outcome: str, section: str | None, note: str | None, why: str | None,
+                     sectioned: bool = True) -> list[tuple[tuple, Sentence]]:
+    """What a row of ``outcome`` lacks of what its outcome asks (translation.md §§ 5, 6.2, 6.5): the
+    section its line goes in, where the line is written and ``sectioned`` — a row that writes into an
+    engine's input; a note, where it is approximated or left out; a reason, where it is unsupported."""
+    problems: list[tuple[tuple, Sentence]] = []
+    if sectioned and outcome in WRITTEN and section is None:
+        problems.append((("section",), say("an {outcome} row names the section its line goes in", outcome=outcome)))
+    if outcome in ("approximated", "left_out") and note is None:
+        problems.append((("note",), say("an {outcome} row says what was done, in its {note}", outcome=outcome,
+                                        note="note")))
+    if outcome == "unsupported" and why is None:
+        problems.append((("why",), say("an {outcome} row says why the engine's input cannot state the line, in its "
+                                       "{why}", outcome=outcome, why="why")))
+    return problems
+
+
+# ------------------------------------------------------------------ femkit's keys, `keys.toml`
+
+class KeyTable(Model):
+    """One table of map keys (translation.md § 4): what you write there, where its keys are
+    declared, and how a key of it stands — the one declaration the load check, the writer input and
+    the names under `defs` read."""
+
+    describe: str = Field(description="what you write there, in one plain line")
+    declared: Literal["formulation", "schema", "femkit"] = Field(
+        description="where its keys are declared: a field of each formulation, a part's schema, or here, femkit's "
+                    "own values")
+    field: str | None = Field(default=None, description="the field of the formulation, or of the part's schema, that "
+                                                        "declares them; none for the schema's own fields")
+    part: str | None = Field(default=None, description="for a part's schema, its key, as the layout names it: "
+                                                       "`models.study`")
+    key: str | None = Field(default=None, description="the name of the table's one key, where the declared list holds "
+                                                      "its choices; none where the table itself is the key")
+    choices: bool = Field(default=False, description="the declared list holds the choices of one key: the table's "
+                                                     "`key`, or the table itself")
+    parameters: bool = Field(default=False, description="each declared entry's parameters add a last part to its "
+                                                        "keys: `conditions.potential.value`; an entry with none is "
+                                                        "its key alone")
+    group: bool = Field(default=False, description="a key of it stands on a group: a row for each level")
+    unit: Literal["value", "property"] | None = Field(
+        default=None, description="where the unit of a key with no parameter is declared: the entry's `value`'s "
+                                  "unit, or the property list's, by the key's name; none for a key with no value. A "
+                                  "parameter's is its own `unit`")
+    joined: list[str] = Field(default_factory=list, description="for a part's schema: each key whose choice joins "
+                                                                "its fields' values with `/`, in their order")
+    keys: dict[str, str] = Field(default_factory=dict, description="for femkit's own values: each key, with its unit")
+    rows: Literal["map", "engine", "mesher"] = Field(description="where its rows lie: each formulation's map, under the "
+                                                                 "table's name; `engine.toml`, under it; or each "
+                                                                 "mesher's `[recipe]`")
+
+    @model_validator(mode="after")
+    def _declared(self) -> "KeyTable":
+        problems: list[tuple[tuple, Sentence]] = []
+        if self.declared == "femkit" and not self.keys:
+            problems.append((("keys",), say("femkit's own values are declared here: each key, with its unit")))
+        if self.declared != "femkit" and self.keys:
+            problems.append((("keys",), say("keys declared elsewhere are never listed here")))
+        if self.declared == "formulation" and self.field is None:
+            problems.append((("field",), say("names the formulation's field that declares the keys")))
+        if self.declared == "schema" and self.part is None:
+            problems.append((("part",), say("names the part's schema that declares the keys")))
+        refuse("KeyTable", problems)
+        return self
+
+
+class KeyList(RootModel[dict[Table, KeyTable]]):
+    """`femkit/data/keys.toml`: each table of map keys, by its name (translation.md § 4)."""
+
+    model_config = {"frozen": True}
+
+    @model_validator(mode="after")
+    def _every_table(self) -> "KeyList":
+        """Each table of a map key declared once, none left out, and its rows where its file's model
+        holds a table of rows of its name (translation.md § 4)."""
+        held = {"map": FormulationMap, "engine": EngineFile}
+        problems = [((), say("{table} is declared nowhere: each table of a map key is declared here", table=t))
+                    for t in TABLES if t not in self.root]
+        problems += [((t, "rows"), say("{file} holds no table of rows {table}", file=k.rows, table=t))
+                     for t, k in self.root.items() if k.rows in held and t not in held[k.rows].model_fields]
+        refuse("KeyList", problems)
+        return self
+
+
+@dataclass(frozen=True)
+class Key:
+    """One map key as femkit declares it (translation.md § 4): its name, whether it stands on a group,
+    its choices — none for a key with none — and the unit of its value, none for a key with no value.
+    A key whose choice joins two keys' values holds each part's words, `parts`, none for a part of an
+    open list, and its choices are those words with `*` in an open part's place."""
+
+    name: str
+    group: bool = False
+    choices: frozenset[str] | None = None
+    unit: str | None = None
+    parts: tuple[frozenset[str] | None, ...] | None = None
+
+    @property
+    def valued(self) -> bool:
+        return self.unit is not None
+
+    def chooses(self, choice: str) -> bool:
+        """Whether ``choice`` names a choice of it, or stands for every choice no other row names:
+        one of its choices, `*`, or, where it joins parts, a word of each closed part and any of an
+        open one."""
+        if choice == EVERY or choice in (self.choices or ()):
+            return True
+        held = choice.split(JOINED)
+        return self.parts is not None and len(held) == len(self.parts) and all(
+            word == EVERY or (word != "" if words is None else word in words) for word, words in zip(held, self.parts))
+
+
+def schema_keys(table: str, model: Any, field: str | None, joined: Iterable[str],
+                exclude: Iterable[str] = ()) -> dict[str, Key]:
+    """Each map key of ``table`` that a part's schema declares (translation.md § 4): the model of its
+    field ``field`` — or the schema ``model`` itself, its fields but ``exclude``, those every part's
+    file has — each field a key, `<table>.<field>`; a field holding a model a key for each of its own
+    fields in turn, or, where ``joined`` names it, one key whose choice joins its fields' values with
+    `/`, in their order; a field of a closed list of values a key with those choices; any other a key
+    with a value, a plain number. What `schema check` holds the rows of such a table to (definitions.md
+    § 2.3)."""
+    joined, exclude = set(joined), set(exclude)
+    out: dict[str, Key] = {}
+
+    def walk(m: Any, prefix: str, top: bool) -> None:
+        for name, f in m.model_fields.items():
+            if top and name in exclude:
+                continue
+            key, inner = f"{prefix}.{name}", classes(f.annotation)
+            if inner and name in joined:
+                parts = tuple(frozenset(map(str, allowed(g.annotation))) or None
+                              for g in inner[0].model_fields.values())
+                out[key] = Key(key, choices=frozenset(_joined(parts)), parts=parts)
+            elif inner:
+                walk(inner[0], key, False)
+            elif words := allowed(f.annotation):
+                out[key] = Key(key, choices=frozenset(map(str, words)))
+            else:
+                out[key] = Key(key, unit="1")
+
+    walk(classes(model.model_fields[field].annotation)[0] if field else model, table, True)
+    return out
+
+
+def _joined(parts: tuple[frozenset[str] | None, ...]) -> list[str]:
+    """Each choice of a key that joins ``parts``: each closed part's words, `*` in an open part's
+    place, joined by `/`, in the parts' order."""
+    combos: list[tuple[str, ...]] = [()]
+    for words in parts:
+        combos = [(*c, w) for c in combos for w in (sorted(words) if words is not None else [EVERY])]
+    return [JOINED.join(c) for c in combos]
+
+
+def declared(keys: Mapping[str, KeyTable], formulation: Any, properties: Mapping[str, Any]) -> dict[str, Key]:
+    """Each map key of the tables ``keys`` holds that ``formulation`` declares, and femkit's own
+    values', by its name (translation.md § 4): read from the formulation's field each table names —
+    its entries' names, each entry's parameters, or the words of one key's choices — with the unit of
+    each value where the table says it is declared; a table a part's schema declares gives none here
+    (`schema check`'s, definitions.md § 2.3)."""
+    out: dict[str, Key] = {}
+    for table, t in keys.items():
+        if t.declared == "femkit":
+            out |= {f"{table}.{name}": Key(f"{table}.{name}", unit=unit) for name, unit in t.keys.items()}
+        elif t.declared == "formulation" and t.choices:
+            held = getattr(formulation, t.field)
+            words = [w for ws in held.values() for w in ws] if isinstance(held, Mapping) else list(held)
+            name = f"{table}.{t.key}" if t.key else table
+            out[name] = Key(name, t.group, frozenset(words))
+        elif t.declared == "formulation":
+            held = getattr(formulation, t.field)
+            for entry, spec in (held.items() if isinstance(held, Mapping) else ((e, None) for e in held)):
+                given = getattr(spec, "parameters", {}) if t.parameters else {}
+                out |= {f"{table}.{entry}.{p}": Key(f"{table}.{entry}.{p}", t.group, unit=ps.unit)
+                        for p, ps in given.items()}
+                if not given:
+                    out[f"{table}.{entry}"] = Key(f"{table}.{entry}", t.group, unit=_unit(t, entry, spec, properties))
+    return out
+
+
+def _unit(t: KeyTable, entry: str, spec: Any, properties: Mapping[str, Any]) -> str | None:
+    """The unit of the value of a key with no parameter, where its table says it is declared: its
+    entry's `value`'s, or the property list's, by the entry's name; none for a key with no value."""
+    if t.unit == "value":
+        return spec.value.unit
+    if t.unit == "property":
+        return properties[entry].unit if entry in properties else None
+    return None
+
+
+# ------------------------------------------------------------------ a row
+
+class Row(Model):
+    """One row of a map (translation.md § 6.2): what one engine does with one key, at one level of
+    group or for one choice — its outcome, and, where its line is written, where and how."""
+
+    outcome: Outcome = Field(description="what becomes of the line: `exact`, `approximated`, `left_out` or "
+                                         "`unsupported`")
+    section: str | None = Field(default=None, description="the section of the engine's input its line goes in, one of "
+                                                          "its input's sections; for `exact` and `approximated`")
+    keyword: str | None = Field(default=None, min_length=1, description="the engine's keyword, the key in its section, "
+                                                                        "where the line spells a value or a word")
+    word: str | None = Field(default=None, min_length=1, description="the engine's own word for a choice, as the engine "
+                                                                     "writes its words")
+    sign: Literal[1, -1] | None = Field(default=None, description="`1`, or `-1` where the engine's keyword takes "
+                                                                  "femkit's value negated; with `keyword` and a value")
+    unit: str | None = Field(default=None, min_length=1, description="the unit the keyword takes, which femkit converts "
+                                                                     "the value into; with `keyword` and a value")
+    when: dict[str, str] = Field(default_factory=dict, description="the choice of another key this row needs, by that "
+                                                                   "key's map key: `{ \"numerics.solver.kind\" = "
+                                                                   "\"iterative\" }`")
+    note: str | None = Field(default=None, min_length=1, description="what was done, in one plain sentence; for "
+                                                                     "`approximated` and `left_out`")
+    why: str | None = Field(default=None, min_length=1, description="why the engine's input cannot state the line, in "
+                                                                    "one plain sentence; for `unsupported`")
+    checked: str | None = Field(default=None, min_length=1, description="the name of the measured run in the engine's "
+                                                                        "fixtures that holds the row, where one does")
+    hook: str | None = Field(default=None, min_length=1, description="the name of the parser's function that spells "
+                                                                     "the line, where data cannot spell it")
+
+    @model_validator(mode="after")
+    def _outcome(self) -> "Row":
+        problems = outcome_problems(self.outcome, self.section, self.note, self.why)
+        if (self.sign is None) != (self.unit is None):
+            problems.append((("sign" if self.sign is None else "unit",), say("{sign} and {unit} come together, with a "
+                                                                             "keyword that takes a value",
+                                                                             sign="sign", unit="unit")))
+        elif self.sign is not None and self.keyword is None:
+            problems.append((("keyword",), say("a row with a {sign} and a {unit} names the keyword that takes its value",
+                                               sign="sign", unit="unit")))
+        refuse("Row", problems)
+        return self
+
+    @property
+    def written(self) -> bool:
+        """Whether its line is written: `exact` or `approximated`."""
+        return self.outcome in WRITTEN
+
+
+def _which(held: Any) -> str:
+    """Whether a value of a table of rows is one row — a row, or a table holding its `outcome` or a
+    value no table of rows holds — or a table of rows, by level, choice or key part."""
+    if isinstance(held, Row) or (isinstance(held, Mapping) and ("outcome" in held or any(
+            not isinstance(v, (Mapping, Row, Rows)) for v in held.values()))):
+        return "row"
+    return "rows"
+
+
+class Rows(RootModel[dict[str, Annotated[Union[Annotated[Row, Tag("row")], Annotated["Rows", Tag("rows")]],
+                                         Discriminator(_which)]]]):
+    """A table of a map's rows: each part of a map key after its table, then each level of group or
+    choice, down to its rows (translation.md §§ 4, 6.1)."""
+
+    model_config = {"frozen": True}
+
+    def flat(self, at: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], Row]]:
+        """Each row, with its place under the table: its key's parts, then its level or its choice."""
+        out: list[tuple[tuple[str, ...], Row]] = []
+        for name, held in self.root.items():
+            out += [((*at, name), held)] if isinstance(held, Row) else held.flat((*at, name))
+        return out
+
+
+Rows.model_rebuild()
+
+
+def _rows(description: str) -> Any:
+    return Field(default_factory=lambda: Rows({}), description=description)
+
+
+Value = Union[bool, int, float, str]
+
+
+class Fixed(Model):
+    """A line every input of the formulation, or of the engine, states, whatever you wrote
+    (translation.md § 6.3): its section, its keyword, and its value or the engine's own word; `when`
+    where it holds for one choice alone."""
+
+    section: str = Field(description="the section of the engine's input it goes in")
+    keyword: str = Field(min_length=1, description="the engine's keyword")
+    value: Value | list[str] | None = Field(default=None, description="its value, as the grammar spells every value")
+    word: str | None = Field(default=None, min_length=1, description="or the engine's own word, as it writes its words")
+    when: dict[str, str] = Field(default_factory=dict, description="the choice of a key it holds for, by the key's map "
+                                                                   "key; none: it always holds")
+
+    @model_validator(mode="after")
+    def _one(self) -> "Fixed":
+        refuse(type(self).__name__, [] if (self.value is None) != (self.word is None) else [
+            ((), say("states its {value} or its {word}, one of them", value="value", word="word"))])
+        return self
+
+    @property
+    def stated(self) -> Any:
+        """What its line spells: its value, or the engine's word."""
+        return self.value if self.value is not None else self.word
+
+
+class Default(Fixed):
+    """A value the engine reads that no file of yours states, with why it holds (translation.md
+    § 6.3): a fixed line with its reason, which the preview shows as a default."""
+
+    value: Value | None = Field(default=None, description="its value, in the engine's units")
+    why: str = Field(min_length=1, description="why it holds, in words")
+
+
+class FactRow(Model):
+    """The row of a fact of a group beyond its level (translation.md § 5): its outcome, with its note
+    or its reason, and the run that checked it — no section of its own, since a line on such a group
+    goes where its own row says."""
+
+    outcome: Outcome = Field(description="what becomes of a line on such a group")
+    note: str | None = Field(default=None, min_length=1, description="what was done, in one plain sentence")
+    why: str | None = Field(default=None, min_length=1, description="why the engine's input cannot state the line")
+    checked: str | None = Field(default=None, min_length=1, description="the measured run in the engine's fixtures "
+                                                                        "that holds it, where one does")
+
+    @model_validator(mode="after")
+    def _outcome(self) -> "FactRow":
+        refuse(type(self).__name__, outcome_problems(self.outcome, None, self.note, self.why, sectioned=False))
+        return self
+
+
+class GroupRows(Model):
+    """`[groups]`: the row of each fact of a group beyond its level (translation.md § 5)."""
+
+    shared: FactRow = Field(description="a line on a group that shares a piece with another group")
+
+
+# ------------------------------------------------------------------ its route
+
+class RouteStage(Model):
+    """One stage of a route: a stage kind with its tool (definitions.md § 4)."""
+
+    kind: str = Field(description="the stage kind, one the route composes, as `stages.toml` declares it")
+    tool: str = Field(description="its tool, by its name among the declarations of its kind's tools: a mesher or a "
+                                  "converter")
+
+
+class MeshRoute(Model):
+    """A route to the mesh: its stages in order, at least one (definitions.md § 4)."""
+
+    stages: list[RouteStage] = Field(description="the stages that realise the mesh, in order: at least one")
+
+    @model_validator(mode="after")
+    def _one_stage(self) -> "MeshRoute":
+        refuse("MeshRoute", [(("stages",), say("a route has at least one stage: each stage is its own, and no route "
+                                               "places the mesh inside another"))] if not self.stages else [])
+        return self
+
+
+class MeshRoutes(Model):
+    geometry: MeshRoute = Field(description="its route to a mesh from the geometry")
+    given: MeshRoute | None = Field(default=None, description="its route to a mesh the component's script writes; "
+                                                              "absent: a study whose component writes its own mesh is "
+                                                              "refused in this engine")
+
+
+class Solving(Model):
+    """The solve of an engine's route (definitions.md § 4): the kind that realises it, how it runs its
+    case's loop, and, for an engine that reads a mesh cut into one part per process, the cut."""
+
+    kind: str = Field(description="the stage kind that realises the solve, one `stages.toml` declares")
+    loop: Literal["femkit", "engine"] = Field(description="how it runs its case's loop: `femkit`, the engine run on "
+                                              "each set in turn, a run of sets; `engine`, its own solve looping",
+                                              json_schema_extra={"doc": "definitions.md § 4"})
+    cut: list[str] | None = Field(default=None, min_length=1, description="the command that cuts the solve's mesh for "
+                                  "the process count prep fixed, run in the solve's own run where it runs on more than "
+                                  "one process; none: its mesh is read whole", json_schema_extra={"doc": "jobs.md § 4"})
+
+    @field_validator("loop")
+    @classmethod
+    def _loop(cls, value: str) -> str:
+        """`engine` is declared only where measured: until a solve that loops by itself is built, a
+        route declaring it does not load (definitions.md § 4)."""
+        if value == "engine":
+            raise ValueError(say("{engine}: a solve that loops by itself is not built yet; declare {femkit}, the "
+                                 "engine run on each set in turn", engine="engine", femkit="femkit"))
+        return value
+
+
+class Route(Model):
+    """An engine's route (definitions.md § 4): its routes to the mesh, and its solve."""
+
+    mesh: MeshRoutes = Field(description="how the engine realises the mesh")
+    solve: Solving = Field(description="the solve: the kind that realises it")
+
+
+def mesh_route(r: Route, given: bool) -> MeshRoute | None:
+    """The route to the mesh a case takes: to a mesh the component's script writes where ``given``,
+    else from the geometry (geometry.md §§ 3, 8); None where the engine has no route to a mesh the
+    script writes — the one reader of a route (definitions.md § 4)."""
+    return r.mesh.given if given else r.mesh.geometry
+
+
+def composed(r: Route, phase: str, given: bool) -> tuple[list[tuple[str, str | None]], bool]:
+    """The stages ``r`` composes for the phase ``phase`` — the route's table of that name
+    (definitions.md § 4) — and whether they realise the study's mesh recipe: for the mesh, the route
+    the case's mesh takes, each stage a kind with its tool, which realises the recipe, none where the
+    engine has no such route; for the solve, its kind, its tool the engine the request names."""
+    held = getattr(r, phase)
+    if isinstance(held, MeshRoutes):
+        taken = mesh_route(r, given)
+        return [(s.kind, s.tool) for s in (taken.stages if taken is not None else [])], True
+    return [(held.kind, None)], False
+
+
+# ------------------------------------------------------------------ engine.toml and a formulation's map
+
+class EngineParser(Model):
+    """An engine's parser (models.md § 9.1): its path in `programs.toml`, and, for an engine whose
+    input is a program, its solve entry, `solve`, which runs femkit's main loop (translation.md § 12).
+    Where its read runs is the run layer's one table's (jobs.md § 1.3)."""
+
+    path: str = Field(description="its path from femkit/engines/, an entry of `programs.toml`")
+    solve: str | None = Field(default=None, description="for an engine whose input is a program, its solve entry, "
+                                                        "which runs femkit's main loop, by its path, an entry of "
+                                                        "`programs.toml`; the form's command names it `{solve}`",
+                              json_schema_extra={"doc": "workflow.md § 2.1"})
+
+    def formulation(self, name: str) -> str | None:
+        """The path of the module of the formulation ``name`` beside the solve entry, in its
+        `formulations/` folder, the module the entry hands femkit's main loop by the formulation's
+        name (translation.md §§ 11, 12.3); None for an engine whose input is no program."""
+        return None if self.solve is None else str(PurePosixPath(self.solve).parent / FORMULATIONS / f"{name}.py")
+
+    def gives(self) -> dict[str, str]:
+        """Each program the engine gives its stages' commands, by the placeholder that names it
+        (`stages.GIVES`, workflow.md § 2.1): `{parser}`, its parser; `{solve}`, its solve entry, where
+        its input is a program — none it leaves out."""
+        found = dict(zip(GIVES, (self.path, self.solve)))
+        return {name: path for name, path in found.items() if path is not None}
+
+
+#: The folder beside an engine's solve entry that holds one module for each formulation (translation.md
+#: § 11).
+FORMULATIONS = "formulations"
+
+
+class EngineFile(Model):
+    """`femkit/data/engines/<engine>/engine.toml`: what holds for every formulation of the engine
+    (translation.md § 6.4). Its map of each formulation lies beside it, `formulations/<name>.toml`."""
+
+    parser: EngineParser = Field(description="its parser, and its solve entry where its input is a program",
+                                 json_schema_extra={"doc": "models.md § 9.1"})
+    units: dict[str, str] = Field(description="the engine's unit for each base dimension")
+    sections: dict[str, WrittenFor] = Field(default_factory=dict, description="where its input is a file, the closed "
+                                            "list of its input's sections, in the order the input holds them, each "
+                                            "with what it is written for: the case, each step, each physics or each "
+                                            "group; none where its input is a program, whose sections are the tables' "
+                                            "layout's", json_schema_extra={"doc": "translation.md § 6.4"})
+    states: list[str] = Field(default_factory=list, description="what every input states: each value femkit hands, by "
+                                                                "its handle (`mesh`, `default:<name>`), with its line")
+    forbids: list[str] = Field(default_factory=list, description="the keywords no input of it states")
+    formulations: list[str] = Field(min_length=1, description="the formulations it solves, each with its map beside "
+                                                              "this file")
+    route: Route = Field(description="its route: how the phases become its stages",
+                         json_schema_extra={"doc": "definitions.md § 4"})
+    fixed: list[Fixed] = Field(default_factory=list, description="the lines every input of every formulation states")
+    defaults: dict[str, Default] = Field(default_factory=dict, description="the defaults of every formulation, each by "
+                                                                           "its name")
+    femkit: Rows = _rows("the row of each of femkit's own values, by its key's name in `keys.toml`")
+    groups: GroupRows = Field(description="the row of each fact of a group beyond its level")
+
+    @property
+    def program(self) -> bool:
+        """Whether its input is a program: its parser names a solve entry (translation.md § 12)."""
+        return self.parser.solve is not None
+
+
+class FormulationMap(Model):
+    """`femkit/data/engines/<engine>/formulations/<formulation>.toml`: the engine's map of one
+    formulation (translation.md § 6.1) — a row for every key of the formulation, and of `meaning`,
+    `conventions`, `steps` and `numerics`, at every level and choice the key has; its fixed lines and
+    defaults; and the files a solve of it writes. A key that stands on a group has a row for each
+    level, a key with choices a row for each choice, and any other key one row, its own table."""
+
+    schema_: Literal[1] = Field(alias="schema", description="the shape of this file",
+                                json_schema_extra={"doc": "models.md § 2"})
+    writes: list[str] = Field(min_length=1, description="the files a solve of it writes, by their artifact types")
+    fixed: list[Fixed] = Field(default_factory=list, description="each line every input of this formulation states")
+    defaults: dict[str, Default] = Field(default_factory=dict, description="each value the engine reads that no file of "
+                                                                           "yours states, with why it holds")
+    constants: Rows = _rows("a row for each of the formulation's constants")
+    properties: Rows = _rows("a row for each material property it reads, at each level")
+    conditions: Rows = _rows("a row for each condition kind's parameter, or kind with none, at each level")
+    sources: Rows = _rows("a row for each source kind's parameter, at each level")
+    meaning: Rows = _rows("a row for each meaning of a dimension")
+    conventions: Rows = _rows("a row for each convention the formulation asks for")
+    steps: Rows = _rows("a row for each step kind")
+    numerics: Rows = _rows("a row for each choice of the element and the solver, and for the solver's tolerance")
+
+    def rows(self) -> list[tuple[tuple[str, ...], Row]]:
+        """Each row, with its place in the file: its table, its key's parts, then its level or choice."""
+        return [((table, *at), row) for table in TABLES if table in type(self).model_fields
+                for at, row in getattr(self, table).flat()]
+
+
+# ------------------------------------------------------------------ one engine, loaded
+
+@dataclass(frozen=True)
+class Engine:
+    """One engine, as its one loader returns it, checked (translation.md §§ 3, 8): its name, its
+    `engine.toml`, its map of each formulation it solves, and its input's sections, each with what it
+    is written for — `engine.toml`'s where its input is a file, the tables' layout's where it is a
+    program."""
+
+    name: str
+    declared: EngineFile
+    maps: Mapping[str, FormulationMap]
+    sections: Mapping[str, str]
+
+    @property
+    def route(self) -> Route:
+        return self.declared.route
+
+    @property
+    def parser(self) -> EngineParser:
+        return self.declared.parser
+
+    @property
+    def units(self) -> dict[str, str]:
+        return self.declared.units
+
+    @property
+    def parser_module(self) -> ModuleType:
+        """Its parser, the module its `[parser] path` names — imported here alone (models.md § 9.1)."""
+        return importlib.import_module(module_of(self.parser.path))
+
+
+#: A file's problems, each at its key: those of an engine's `engine.toml`, by None, and of its map of a
+#: formulation, by the formulation's name.
+Problems = dict[str | None, list[tuple[str, Sentence]]]
+
+
+def assembled(name: str, declared_: EngineFile, maps: Mapping[str, FormulationMap]) -> tuple[Engine, Problems]:
+    """The engine ``name`` from its `engine.toml` and its maps, each by its formulation (translation.md
+    § 3), and what is wrong within its own files: a formulation it lists with no map, or a map of a
+    formulation it does not list; its sections — `engine.toml`'s where its input is a file, the
+    tables' layout's where it is a program, never both; and each row's, fixed line's and default's
+    section one of them (translation.md §§ 6.4, 8)."""
+    found: Problems = {}
+    own = [(f"formulations[{n}]", say("{formulation} has no map beside its {file}", formulation=f, file="engine.toml"))
+           for n, f in enumerate(declared_.formulations) if f not in maps]
+    for f in maps:
+        if f not in declared_.formulations:
+            found[f] = [("", say("its formulation, {formulation}, is none the engine's {file} lists", formulation=f,
+                                 file="engine.toml"))]
+    if declared_.program:
+        sections: Mapping[str, str] = tables.SECTIONS
+        if declared_.sections:
+            own.append(("sections", say("an engine whose input is a program takes its sections from the tables' "
+                                        "layout, and lists none")))
+    else:
+        sections = declared_.sections
+        if not sections:
+            own.append(("sections", say("an engine whose input is a file lists its sections, each with what it is "
+                                        "written for")))
+    if sections:
+        own += _sectioned(declared_.fixed, declared_.defaults, [(("femkit", *at), r) for at, r in declared_.femkit.flat()],
+                          sections)
+        for f, m in maps.items():
+            problems = _sectioned(m.fixed, m.defaults, m.rows(), sections)
+            if problems:
+                found.setdefault(f, []).extend(problems)
+    if own:
+        found[None] = own
+    return Engine(name=name, declared=declared_, maps=dict(maps), sections=dict(sections)), found
+
+
+def _sectioned(fixed: list[Fixed], defaults: Mapping[str, Default], rows: Iterable[tuple[tuple[str, ...], Row]],
+               sections: Mapping[str, str]) -> list[tuple[str, Sentence]]:
+    """Each section a file's fixed lines, defaults and rows name that is none of the engine's
+    ``sections``, at its key (translation.md § 8: "its `section` is one of its input's sections")."""
+    named = [(("fixed", n), f.section) for n, f in enumerate(fixed)]
+    named += [(("defaults", name), d.section) for name, d in defaults.items()]
+    named += [(place, r.section) for place, r in rows]
+    return [(key_path((*place, "section")), say("{section} is none of its input's sections (they are: {sections})",
+                                                section=section, sections=list(sections)))
+            for place, section in named if section is not None and section not in sections]
+
+
+# ------------------------------------------------------------------ what its files name of other files
+
+def used(name: str, tools: Any) -> Problems:
+    """The run layer's table gives the engine ``name`` an environment: a map no environment uses is
+    refused, at its `engine.toml` (translation.md § 8)."""
+    return {} if name in tools.engines else {None: [("", say(
+        "no environment runs {engine}: the run layer's table, {file}, gives it none, so its map is one no "
+        "environment uses", engine=name, file="jobs/tools.toml"))]}
+
+
+def programmed(engine: Engine, programs: Mapping[str, Any]) -> Problems:
+    """What the engine names of femkit's programs, by the file it is said in (definitions.md § 2.2;
+    translation.md §§ 8, 11, 12.3): its parser and its solve entry each a path entry of
+    `programs.toml`; the module of each formulation it lists among those its solve entry's chain
+    reaches; each hook a row names a function its parser has."""
+    p = engine.parser
+    out: Problems = {}
+    own = [(f"parser.{key}", say("{program} is none of femkit's programs in `programs.toml`", program=path))
+           for key, path in (("path", p.path), ("solve", p.solve))
+           if path is not None and not (is_path(path) and path in programs)]
+    if p.solve is not None and p.solve in programs:
+        chain = reached(programs, [p.solve])
+        own += [(f"formulations[{n}]", say("its module, {module}, is none of the modules its solve entry, {entry}, "
+                                           "runs with", module=p.formulation(f), entry=p.solve))
+                for n, f in enumerate(engine.declared.formulations) if p.formulation(f) not in chain]
+    hooked = [(None, ("femkit", *at), r.hook) for at, r in engine.declared.femkit.flat() if r.hook]
+    hooked += [(f, at, r.hook) for f, m in engine.maps.items() for at, r in m.rows() if r.hook]
+    if hooked and not any(k == "parser.path" for k, _ in own):
+        parser = engine.parser_module
+        for file, at, hook in hooked:
+            if not callable(getattr(parser, hook, None)):
+                out.setdefault(file, []).append((key_path((*at, "hook")), say("{hook} is no function of its parser, "
+                                                                           "{parser}", hook=hook, parser=p.path)))
+    if own:
+        out.setdefault(None, [])[:0] = own
+    return out
+
+
+def routed(engine: Engine, stages: Any, tools: Callable[[str], Mapping[str, Any]]) -> Problems:
+    """What is wrong with the engine's route (definitions.md §§ 2.2, 4), at its keys in
+    `engine.toml`: each stage a kind the route composes, its tool among the declarations of its
+    kind's tools, whose inputs the geometry or a stage before it gives by type, no kind twice in one
+    route; the solve's kind one its phase can hold — one the route composes, its tool the engine —
+    its cut naming the process count and the solve's inputs alone. ``tools`` gives the declarations
+    of a kind's tools, by the type its kind names."""
+    r = engine.route
+    before: list[str] = []                       # the kinds every engine's stages begin with, before its route's
+    for step in stages.steps.values():
+        if step.plan:
+            break
+        before += step.kinds or []
+    stated = {t for k in before for t in stages.kinds[k].stated_outputs().values()}
+    asked = {t for k in before for t in stages.kinds[k].asked.values()}
+    problems: list[tuple[str, Sentence]] = []
+    solve = stages.kinds.get(r.solve.kind)
+    if solve is None:
+        problems.append(("route.solve.kind", say("{kind} is no kind `stages.toml` declares", kind=r.solve.kind)))
+    elif r.solve.kind not in stages.planned() or solve.tool != ENGINE:
+        problems.append(("route.solve.kind", say("{kind} is no kind the solve can hold: one the engine's route "
+                                                 "composes, whose tool is the engine", kind=r.solve.kind)))
+    elif r.solve.cut is not None:                # the cut names the process count and the solve's inputs alone
+        named = {n for a in r.solve.cut for n, _ in placeholders(a)} - {RANKS} - set(solve.stated_inputs())
+        if named:
+            problems.append(("route.solve.cut", say("{names}: neither {ranks} nor an input of the solve",
+                                                    names=sorted("{%s}" % n for n in named), ranks="{ranks}")))
+    # What the geometry gives only when asked — the script's own mesh — counts as given on the route a
+    # case takes where the script writes its own mesh alone (`mesh_route`).
+    for route_name in type(r.mesh).model_fields:
+        taken = getattr(r.mesh, route_name)
+        if taken is None:                        # no route to a mesh the script writes
+            continue
+        given = stated | (asked if taken is mesh_route(r, True) else set())
+        seen: set[str] = set()
+        for i, s in enumerate(taken.stages):
+            at = f"route.mesh.{route_name}.stages[{i}]"
+            kind = stages.kinds.get(s.kind)
+            if kind is None or s.kind not in stages.planned():
+                problems.append((at, say("{kind} is no kind the engine's route composes", kind=s.kind)))
+                continue
+            if s.kind in seen:
+                problems.append((at, say("the kind {kind} twice in one route", kind=s.kind)))
+            seen.add(s.kind)
+            decl = tools(kind.tool).get(s.tool)
+            if decl is None:
+                problems.append((at, say("{tool} is none of the {tools}", tool=s.tool, tools=kind.tool)))
+                continue
+            lacking = sorted(set(decl.reads.values()) - given)
+            if lacking:
+                problems.append((at, say("{tool} reads {types}, which neither the geometry nor a stage before it "
+                                         "gives", tool=s.tool, types=lacking)))
+            given |= set(decl.writes.values()) | set(getattr(decl, "gives", {}).values())
+    return {None: problems} if problems else {}
+
+
+def kept(taken: MeshRoute | None, stages: Any, tools: Callable[[str], Mapping[str, Any]], frame: int) -> list[str]:
+    """The levels a route to the mesh, ``taken``, keeps in a frame of dimension ``frame``: those every
+    stage of it keeps there — each tool's `keeps` for that frame — in the levels' order; none for no
+    route, or a stage whose tool is none of its kind's (translation.md § 5; definitions.md § 4). The
+    one answer the load check and prep read."""
+    if taken is None:
+        return []
+    held = set(documents.LEVELS)
+    for s in taken.stages:
+        kind = stages.kinds.get(s.kind)
+        decl = tools(kind.tool).get(s.tool) if kind is not None and kind.tool is not None else None
+        held &= set(decl.kept(frame)) if decl is not None else set()
+    return [level for level in documents.LEVELS if level in held]
+
+
+def keeps(engine: Engine, stages: Any, tools: Callable[[str], Mapping[str, Any]]) -> list[str]:
+    """The levels some route of the engine keeps, in some frame — those its map has a row at for each
+    key that stands on a group (translation.md § 8)."""
+    routes = [r for name in type(engine.route.mesh).model_fields if (r := getattr(engine.route.mesh, name)) is not None]
+    frames = {int(f) for r in routes for s in r.stages if (k := stages.kinds.get(s.kind)) is not None
+              and (decl := tools(k.tool).get(s.tool) if k.tool is not None else None) is not None for f in decl.keeps}
+    held = {level for r in routes for frame in frames for level in kept(r, stages, tools, frame)}
+    return [level for level in documents.LEVELS if level in held]
+
+
+def complete(engine: Engine, keys: Mapping[str, KeyTable], formulations: Mapping[str, Any],
+             properties: Mapping[str, Any], units: Units, artifacts: Mapping[str, Any],
+             levels: list[str]) -> Problems:
+    """The engine's rows held to femkit's keys (translation.md § 8), by the file each problem is in:
+    every key a formulation it solves declares, and each of femkit's own values, at every level
+    ``levels`` holds — those some route of it keeps — and at every choice, has a row; every row names
+    a key, a level and a choice that exist; each `when`, on every row, fixed line and default that has
+    one, names a key and a choice that exist; a row's `unit` measures what its key's unit measures,
+    and a written row of a key with a value names its keyword, its sign and its unit; each formulation
+    it lists is one femkit declares; each artifact type its maps say a solve writes is one
+    `artifacts.toml` declares. A table a part's schema declares is held to its own shape here, and its
+    keys to the schema by `schema check` (definitions.md § 2.3)."""
+    out: Problems = {}
+    tables_of = {kind: {t: kt for t, kt in keys.items() if kt.declared == kind} for kind in ("femkit", "formulation")}
+    own = [(f"formulations[{n}]", say("{formulation} is no formulation femkit declares", formulation=f))
+           for n, f in enumerate(engine.declared.formulations) if f not in formulations]
+    own += held_to(declared(tables_of["femkit"], None, properties),
+                 [((table, *at), r) for table, k in keys.items() if k.rows == "engine"
+                  for at, r in getattr(engine.declared, table).flat()], levels, units)
+    whens = [(("fixed", n), f.when) for n, f in enumerate(engine.declared.fixed)]
+    whens += [(("defaults", name), d.when) for name, d in engine.declared.defaults.items()]
+    every: dict[str, frozenset[str] | None] = {}       # the choices of every map, which engine.toml's `when` may name
+    for name, m in engine.maps.items():
+        problems = [(f"writes[{n}]", say("{type} is no artifact type `artifacts.toml` declares", type=t))
+                    for n, t in enumerate(m.writes) if t not in artifacts]
+        f = formulations.get(name)
+        if f is not None:
+            held = declared(tables_of["formulation"], f, properties)
+            problems += held_to(held, [(place, r) for place, r in m.rows() if place[0] in tables_of["formulation"]],
+                                levels, units)
+            choices = _choices(held, m, keys)
+            for key, words in choices.items():
+                every[key] = frozenset({*(every.get(key) or ()), *(words or ())})
+            mine = [(("fixed", n), x.when) for n, x in enumerate(m.fixed)]
+            mine += [(("defaults", d), x.when) for d, x in m.defaults.items()]
+            mine += [(place, r.when) for place, r in m.rows()]
+            problems += _whens(mine, choices)
+        if problems:
+            out[name] = problems
+    own += _whens(whens, every)
+    if own:
+        out[None] = own
+    return out
+
+
+def _choices(held: Mapping[str, Key], m: FormulationMap, keys: Mapping[str, KeyTable]
+             ) -> dict[str, frozenset[str] | None]:
+    """Each key a `when` may name, with the choices it may name: each key the formulation declares
+    with choices; and each key of a table a part's schema declares, with the choices the map's own
+    rows name for it — a row's last part a choice of the key its other parts name — which `schema
+    check` holds to the schema (definitions.md § 2.3)."""
+    out: dict[str, frozenset[str] | None] = {name: k.choices for name, k in held.items() if k.choices is not None}
+    for place, _ in m.rows():
+        if keys.get(place[0]) is not None and keys[place[0]].declared == "schema" and len(place) > 2:
+            key = ".".join(place[:-1])
+            out[key] = frozenset({*(out.get(key) or ()), place[-1]})
+    return out
+
+
+def _whens(whens: Iterable[tuple[tuple, dict[str, str]]], choices: Mapping[str, frozenset[str] | None]
+           ) -> list[tuple[str, Sentence]]:
+    """Each `when` that names a key no row or declaration gives choices to, or a choice it has not,
+    at its key (translation.md § 8)."""
+    out: list[tuple[str, Sentence]] = []
+    for place, when in whens:
+        for key, choice in when.items():
+            at = key_path((*place, "when", key))
+            if key not in choices:
+                out.append((at, say("{key} is no key with choices (they are: {keys})", key=key, keys=sorted(choices))))
+            elif choice not in (choices[key] or ()):
+                out.append((at, say("{choice} is no choice of {key} (they are: {choices})", choice=choice, key=key,
+                                    choices=sorted(choices[key] or ()))))
+    return out
+
+
+def held_to(held: Mapping[str, Key], rows: list[tuple[tuple[str, ...], Row]], levels: list[str], units: Units
+          ) -> list[tuple[str, Sentence]]:
+    """The rows of ``rows`` held to the keys ``held`` declares (translation.md § 8): every key at
+    every level of ``levels``, where it stands on a group, and at every choice, has a row, a choice
+    standing for every choice no other row names (`*`); every row names a key, a level and a choice
+    that exist; a written row of a key with a value names its keyword, its sign and its unit, which
+    measures what the key's unit measures."""
+    problems: list[tuple[str, Sentence]] = []
+    found: dict[str, set[str | None]] = {}
+    for place, row in rows:
+        key, rest = _key(held, place)
+        if key is None:
+            problems.append((key_path(place), say("{key} is no key femkit declares here", key=".".join(place))))
+            continue
+        if len(rest) > 1:
+            problems.append((key_path(place), say("{key} names no level or choice of {name}", key=".".join(place),
+                                               name=key.name)))
+            continue
+        at = rest[0] if rest else None
+        if key.group and at not in documents.LEVELS:
+            problems.append((key_path(place), say("{key} stands on a group: a row for each level, {levels}, not {at}",
+                                               key=key.name, levels=list(documents.LEVELS), at=at or key.name)))
+            continue
+        if key.choices is not None and (at is None or not key.chooses(at)):
+            problems.append((key_path(place), say("{at} is no choice of {key} (they are: {choices})", at=at or key.name,
+                                               key=key.name, choices=sorted(key.choices))))
+            continue
+        if not key.group and key.choices is None and at is not None:
+            problems.append((key_path(place), say("{key} has one row, its own table", key=key.name)))
+            continue
+        found.setdefault(key.name, set()).add(at)
+        if row.written and key.valued and row.hook is None:
+            if row.keyword is None or row.unit is None:
+                problems.append((key_path(place), say("a row written for a value names its {keyword}, {sign} and {unit}",
+                                                   keyword="keyword", sign="sign", unit="unit")))
+            else:
+                try:
+                    same = units.unit(row.unit).dimension == units.unit(key.unit).dimension
+                except UnitError as exc:
+                    problems.append((key_path((*place, "unit")), exc.sentence))
+                    continue
+                if not same:
+                    problems.append((key_path((*place, "unit")), say("{unit} does not measure what {key}'s unit, {its}, "
+                                                                  "measures", unit=row.unit, key=key.name,
+                                                                  its=key.unit)))
+    for name, key in held.items():
+        have = found.get(name, set())
+        if key.group:
+            missing = [level for level in levels if level not in have]
+            problems += [(key_path((*name.split("."), level)), say("{key} has no row at the level {level}", key=name,
+                                                                 level=level)) for level in missing]
+        elif key.choices is not None:
+            missing = [] if EVERY in have else sorted(c for c in key.choices if c not in have)
+            problems += [(key_path((*name.split("."), c)), say("{key} has no row for the choice {choice}", key=name,
+                                                             choice=c)) for c in missing]
+        elif None not in have:
+            problems.append((key_path(tuple(name.split("."))), say("{key} has no row", key=name)))
+    return problems
+
+
+def _key(held: Mapping[str, Key], place: tuple[str, ...]) -> tuple[Key | None, tuple[str, ...]]:
+    """The declared key a row's place names — the longest of its leading parts that is a key — and
+    what follows it."""
+    for n in range(len(place), 0, -1):
+        key = held.get(".".join(place[:n]))
+        if key is not None:
+            return key, place[n:]
+    return None, place

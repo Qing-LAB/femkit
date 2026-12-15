@@ -43,6 +43,12 @@ SCHEMA = 5
 ORIGIN = "from"
 #: The fences of the parameters block femkit renders at a file's end.
 PARAMETERS = ("femkit parameters: each one's default, and what the case asks", "end of femkit parameters")
+#: What a section of an engine's input is written for (translation.md § 6.4): the case, each step,
+#: each physics or each group — the one closed list, held here with the form of an engine's input,
+#: which the map's schema model and the tables' layout read. It is never called a level, which is a
+#: group's.
+CASE, STEP, PHYSICS, GROUP = "case", "step", "physics", "group"
+WRITTEN_FOR = (CASE, STEP, PHYSICS, GROUP)
 
 Number = Union[int, float, complex, bool, str]
 
@@ -149,7 +155,7 @@ class Handed:
     default_rows: dict[str, Place] = field(default_factory=dict)   # each default, by its name: where its line
     #   goes, where the definition says it
     sections: dict[str, str] = field(default_factory=dict)   # its input's sections, the closed list, in their
-    #   order, each with the level it lies at: the case, a step, a physics or a group (translation.md § 6.4)
+    #   order, each with what it is written for, one of `WRITTEN_FOR` (translation.md § 6.4)
     schema: int = SCHEMA
 
     def values(self) -> list[Value]:

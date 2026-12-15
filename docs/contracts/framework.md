@@ -46,6 +46,7 @@ commands that own them (§ 5; [`web.md`](web.md) § 3).
 | `femkit/core/operations.py` | the operation types: an operation's declaration, its request, its answer and its context | core | [`api.md`](api.md) § 2 |
 | `femkit/data/` | the shipped definitions, each type's files listed once by the catalogue | data | [`definitions.md`](definitions.md) §§ 1, 2 |
 | `femkit/data/converters/` | each converter, a tool of a route | data | [`geometry.md`](geometry.md) § 8 |
+| `femkit/data/engines/`, and below | each engine's folder: its `engine.toml` and its map of each formulation it solves | data | [`translation.md`](translation.md) §§ 3, 6, 11 |
 | `femkit/data/environments/` | each environment's definition | data | [`envs.md`](envs.md) § 3 |
 | `femkit/data/formulations/` | each formulation family, with femkit's convention | data | [`models.md`](models.md) § 4 |
 | `femkit/data/importers/` | each importer of another library's format | data | [`materials.md`](materials.md) § 7 |
@@ -403,7 +404,8 @@ it is not.
 | a built geometry's groups carried onto a mesher's shapes | `stages/carry.py` | [`geometry.md`](geometry.md) § 8 |
 | whether a mesh holds what its component promises | `stages/check_mesh.py`, every mesher's | [`geometry.md`](geometry.md) § 5 |
 | the levels a conversion keeps, and whether its report holds them | the converter's declared levels, applied by `geometry.steps.handed`; `stages/report.py`'s `held` | [`geometry.md`](geometry.md) §§ 5, 8; [`models.md`](models.md) § 9.1 |
-| where an engine's input puts a group | by its dimension: `documents.placed`, and `documents.codimension` | [`models.md`](models.md) § 9.1; [`geometry.md`](geometry.md) § 7 |
+| a group's level, from its dimension | `documents.placed`, by `documents.codimension`, of the four levels `documents.LEVELS` | [`translation.md`](translation.md) § 4; [`geometry.md`](geometry.md) § 7 |
+| the keys an engine's map has a row for | their one declaration, `femkit/data/keys.toml`: for each table of the map's schema model's closed list, where its keys are declared, how a key stands and where its rows lie, read by the load check of an engine (`definitions/engines.py`) | [`translation.md`](translation.md) §§ 4, 8 |
 | a line an engine cannot take | its map row's outcome, `unsupported`, with its reason; prep holds back the solves it concerns | [`models.md`](models.md) §§ 7, 9.1 |
 | a file saved as typed, and the change's impact | `project save` (`jobs/study.py`), which says each line with the run facts it reads; the comparisons that read no run, `workflow/impact.py`; `door.unchanged` | [`workflow.md`](workflow.md) § 10 |
 | a template placed as a demo, and replaced | `project demos`, the projects domain's one placer, over `demo.toml` | [`projects.md`](projects.md) §§ 1, 4, 7; [`envs.md`](envs.md) § 7.3 |

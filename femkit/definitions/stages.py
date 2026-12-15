@@ -380,12 +380,12 @@ class Stages(Model):
                                                     "not among them", python=PYTHON)))
         problems += [(("placeholders",), say("{name} is named twice", name=p)) for p in sorted(set(self.placeholders))
                      if self.placeholders.count(p) > 1]
-        plans = context.get("plans")                  # the parts of an engine's plan, each a step it is left
-        problems += [(("steps", name), say("{name} is left to the engine's plan, which has no part of that name (its "
-                                           "parts are: {parts})", name=name, parts=sorted(plans)))
-                     for name, step in self.steps.items() if plans is not None and step.plan and name not in plans]
-        problems += [(("steps",), say("an engine's plan holds {name}, which no step leaves to it", name=name))
-                     for name in sorted(plans or ()) if not (name in self.steps and self.steps[name].plan)]
+        routes = context.get("routes")                # the parts of an engine's route, each a phase left to it
+        problems += [(("steps", name), say("{name} is left to the engine's route, which has no part of that name (its "
+                                           "parts are: {parts})", name=name, parts=sorted(routes)))
+                     for name, step in self.steps.items() if routes is not None and step.plan and name not in routes]
+        problems += [(("steps",), say("an engine's route holds {name}, which no step leaves to it", name=name))
+                     for name in sorted(routes or ()) if not (name in self.steps and self.steps[name].plan)]
         for name, step in self.steps.items():
             problems += [(("steps", name, "kinds"), say("{kind} is no kind `stages.toml` declares", kind=k))
                          for k in step.kinds or () if k not in self.kinds]

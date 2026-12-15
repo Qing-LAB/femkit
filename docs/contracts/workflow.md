@@ -201,11 +201,9 @@ They are their authority. The tables of §§ 2.1–2.4 summarize them, and give
 way to the format pages once those render each file's rows
 ([`definitions.md`](definitions.md) § 2.3; plan § 4, T).
 
-Not built yet (plan § 4, checklist item 14e): these names in the shipped
-data. Today the phases are `stages.toml`'s `[steps]`, a phase left to the
-route says `plan = true`, and an engine's route is the `[plan]` of its
-environment's file, read by `definitions/meshers.py`'s `plan`; it moves
-into the engine's `engine.toml` with that item.
+Not built yet (plan § 4, checklist item 14e): these names in
+`stages.toml`. Today its phases are its `[steps]`, and a phase left to the
+route says `plan = true`.
 
 ### 2.1 Stage kinds — `femkit/data/stages.toml`
 
@@ -644,8 +642,8 @@ converter's, `femkit/data/converters/<name>.toml`
 - where the geometry order of its mesh comes from, `order`: `recipe`, or,
   for the pass-through, `contract`, the order the component's contract
   declares;
-- the levels of group it **keeps**, `keeps`, in the level names of
-  [`translation.md`](translation.md) § 4.
+- the levels of group it **keeps**, `keeps`, for each frame's dimension, in
+  the level names of [`translation.md`](translation.md) §§ 4, 5.
 
 A mesher also holds a row for each setting of the mesh recipe, which says
 what it does with that setting ([`translation.md`](translation.md) § 6.5).
@@ -655,10 +653,6 @@ mesh of its own.
 A converter's conversion is the same whatever the solve's process count.
 Elmer's mesh is cut for that count in the solve's own run, never by its
 conversion ([`jobs.md`](jobs.md) § 2; [`geometry.md`](geometry.md) § 8).
-
-Not built yet (plan § 4, checklist item 14e): `keeps` and the recipe's rows
-on each mesher. Today a converter states the dimensions of the groups it
-keeps as `hands`, and each engine's route holds the recipe's rows.
 
 Neither a mesher nor a converter names an engine, and none is a default.
 The engine's route names which of them realise its mesh, in order. A

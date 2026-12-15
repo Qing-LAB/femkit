@@ -122,7 +122,7 @@ def size_fields(recipe: dict, located: dict) -> None:
         if small >= size or not located.get(name, (0, []))[1]:  # never finer than everywhere: nothing to refine
             continue
         d, entities = located[name]
-        if documents.placed(d, recipe["dimension"]) == "body":  # its size inside, grown from its boundary outward
+        if documents.placed(d, recipe["dimension"]) == documents.BODY:  # its size inside, grown from its boundary outward
             made.append(field("Constant", VIn=small, VOut=size, IncludeBoundary=1, **{LISTS[d]: entities}))
             d, entities = d - 1, sorted({abs(int(t)) for _, t in gmsh.model.getBoundary(
                 [(d, e) for e in entities], combined=True, oriented=False)})

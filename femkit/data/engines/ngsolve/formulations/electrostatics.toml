@@ -1,0 +1,106 @@
+# NGSolve's map of electrostatics (translation.md § 6.1): a row for every key of the formulation, and
+# of its meaning, step kind and numerics, at each level of group NGSolve's route keeps in some frame —
+# every level, Netgen keeping a group of edges and of points in 3-D (geometry.md § 8) — and each
+# choice. Each row names its section of the tables and the key femkit's library reads there.
+#
+# Each row a run checked names it, `checked`, a run of fixtures/measured.json beside NGSolve's parser:
+# NGSolve 6.2.2606 run by femkit's main loop on tables femkit's renderer wrote, 2026-12-09, on the unit
+# square, eps_r = 1, its left side at 0 V, its top and bottom insulating, the kind under test on its
+# right side. The library's weak form is the science's, ∫ ε0 εr ∇φ·∇v + Σ ∫ Φ v ds = ∫ ρ v, Φ = n · D
+# outward as a face's `flux` section holds it (formulations/electrostatics.py): so surface_charge,
+# n · D = -σ, takes -σ, and normal_flux, n · D = q, takes q. A kind with no parameter is its group's
+# `natural` section alone. `fixed` with 1 V holds 1 V there; `flux` with -ε0 holds 1 V, with ε0 -1 V;
+# the face x = 0.5 m between εr 1 and 4, natural, holds 0.8 V, the layers in series; εr 1 with the
+# charge ε0 gives 1 V. A row no run has checked yet is written all the same, with a note.
+schema = 1
+writes = ["solve/nodes-npz"]    # beside the run-status record every solve's check writes (stages.toml)
+
+# Each value NGSolve reads that no file of yours states, with why it holds.
+[defaults]
+direct_method = { section = "numerics", keyword = "solver", value = "sparsecholesky", when = { "numerics.solver.kind" = "direct" }, why = "NGSolve's own sparse Cholesky factorisation, for the symmetric positive system electrostatics gives: a direct solve names its inverse, since NGSolve's Inverse() names none on one process without MPI started" }
+
+# Each constant under its own name in `[constants]`, the name the formulation's module asks the
+# library for.
+[constants.vacuum_permittivity]
+outcome = "exact"
+section = "constants"
+keyword = "vacuum_permittivity"
+sign = 1
+unit = "F/m"
+checked = "surface_charge"
+
+# Each material property under its own name in a body's `coefficient` section.
+[properties.relative_permittivity]
+body = { outcome = "exact", section = "coefficient", keyword = "relative_permittivity", sign = 1, unit = "1", checked = "layered" }
+boundary = { outcome = "left_out", note = "femkit's library for NGSolve applies a material over a body alone" }
+two_below = { outcome = "left_out", note = "femkit's library for NGSolve applies a material over a body alone" }
+three_below = { outcome = "left_out", note = "femkit's library for NGSolve applies a material over a body alone" }
+
+[conditions.potential.value]
+boundary = { outcome = "exact", section = "fixed", keyword = "value", sign = 1, unit = "V", checked = "potential" }
+body = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+two_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+three_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+
+[conditions.insulating]
+boundary = { outcome = "exact", section = "natural", checked = "potential" }
+body = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+two_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+three_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+
+[conditions.surface_charge.value]
+boundary = { outcome = "exact", section = "flux", keyword = "value", sign = -1, unit = "C/m^2", checked = "surface_charge" }
+body = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+two_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+three_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+
+[conditions.normal_flux.value]
+boundary = { outcome = "exact", section = "flux", keyword = "value", sign = 1, unit = "C/m^2", checked = "normal_flux" }
+body = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+two_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+three_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+
+[conditions.interface]
+boundary = { outcome = "exact", section = "natural", checked = "layered" }
+body = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+two_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+three_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a condition on a face alone" }
+
+# Each body's free charge in its `source` section, the load's ∫ ρ v: no run has checked it yet.
+[sources.charge_density.value]
+body = { outcome = "exact", section = "source", keyword = "value", sign = 1, unit = "C/m^3" }
+boundary = { outcome = "unsupported", why = "femkit's library for NGSolve applies a source over a body alone" }
+two_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a source over a body alone" }
+three_below = { outcome = "unsupported", why = "femkit's library for NGSolve applies a source over a body alone" }
+
+# Each word as the library and the formulation's module take it. `per unit depth` held by the runs
+# above; `full` on the unit cube, its face x = 0 at 0 V and x = 1 m at 1 V, the others insulating,
+# φ = x at every node within 9e-16 V.
+[meaning]
+"per unit depth" = { outcome = "exact", section = "physics", keyword = "meaning", word = "per unit depth", checked = "potential" }
+full = { outcome = "exact", section = "physics", keyword = "meaning", word = "full", checked = "cube" }
+axisymmetric = { outcome = "unsupported", why = "the electrostatics module states its weak form for per unit depth and full alone" }
+
+[steps.kind]
+stationary = { outcome = "exact", section = "step", keyword = "kind", word = "stationary", checked = "potential" }
+
+# The first-degree Lagrange element as NGSolve's own name of its H1 space, `h1ho`, which the space
+# reads back, its degree under the layout's key. A higher degree is the same space at that order, which
+# no run has checked yet.
+[numerics.element]
+"lagrange/1" = { outcome = "exact", section = "numerics", keyword = "element", word = "h1ho", checked = "potential" }
+"lagrange/*" = { outcome = "exact", section = "numerics", keyword = "element", word = "h1ho" }
+"nedelec/*" = { outcome = "unsupported", why = "the electrostatics module builds its potential in H1 alone" }
+
+# A direct solve is said by the line of its solver, the default `direct_method`, which holds for it
+# alone (`when`), with why: the tables hold no line of the kind's own, so its row names no keyword,
+# and one keyword is written by one line (translation.md § 5). femkit's library builds no iterative
+# solve.
+[numerics.solver.kind]
+direct = { outcome = "exact", section = "numerics" }
+iterative = { outcome = "unsupported", why = "femkit's library for NGSolve solves a step directly alone: an iterative solve is not built" }
+
+[numerics.solver.tolerance]
+outcome = "unsupported"
+why = "femkit's library for NGSolve solves a step directly alone: an iterative solve is not built"
+when = { "numerics.solver.kind" = "iterative" }

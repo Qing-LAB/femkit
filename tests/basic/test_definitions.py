@@ -56,51 +56,52 @@ def test_each_file_a_run_holds_carries_the_version_of_its_own_file():
 
 def test_an_engines_parser_and_solve_entry_are_programs_and_each_formulation_its_module_among_the_entrys(
         definitions):
-    """Fails if an engine's definition loads whose parser, or solve entry, is no entry of
+    """Fails if an engine's folder loads whose parser, or solve entry, is no entry of
     `programs.toml`, or whose solve entry's chain reaches no module of a formulation it declares —
-    each refused at its own key (definitions.md § 2.2: "an engine's parser or solve entry, `[parser]
-    path` or `solve`, is no path entry of `programs.toml`; or a formulation its `engine.toml` lists
-    has a module that is not among those its solve entry's chain reaches"; workflow.md § 2.1:
-    "loading refuses a parser or a solve entry the registry does not hold, at its key")."""
-    elmer = definitions / "environments" / "elmer.toml"
-    kit.rewrite(elmer, 'path = "elmer/parser.py"', 'path = "elmer/absent.py"\nsolve = "elmer/loop.py"')
+    each refused at its own key of its `engine.toml` (definitions.md § 2.2: "an engine's parser or
+    solve entry, `[parser] path` or `solve`, is no path entry of `programs.toml`; or a formulation its
+    `engine.toml` lists has a module that is not among those its solve entry's chain reaches";
+    workflow.md § 2.1: "loading refuses a parser or a solve entry the registry does not hold, at its
+    key")."""
+    ngsolve = definitions / "engines" / "ngsolve" / "engine.toml"
+    kit.rewrite(ngsolve, 'path = "ngsolve/parser.py"\nsolve = "ngsolve/solve.py"',
+                'path = "ngsolve/absent.py"\nsolve = "ngsolve/loop.py"')
+    assert _refused_in(definitions, catalogue.engines) == {"engines/ngsolve/engine.toml": ["parser.path",
+                                                                                          "parser.solve"]}
+    kit.rewrite(ngsolve, 'path = "ngsolve/absent.py"\nsolve = "ngsolve/loop.py"',
+                'path = "ngsolve/parser.py"\nsolve = "stages/check_report.py"')
     with pytest.raises(CatalogueError) as caught:
-        catalogue.environments(kit_ctx())
-    assert [p.where for e in caught.value.errors for p in e.problems] == ["parser.path", "parser.solve"]
-    kit.rewrite(elmer, 'path = "elmer/absent.py"\nsolve = "elmer/loop.py"',
-                'path = "elmer/parser.py"\nsolve = "stages/check_report.py"')
-    with pytest.raises(CatalogueError) as caught:
-        catalogue.environments(kit_ctx())
+        catalogue.engines(kit_ctx())
     ((where, reason),) = [(p.where, p.reason) for e in caught.value.errors for p in e.problems]
-    assert where == "inputs.writes.electrostatics"
+    assert where == "formulations[0]"
     assert reason.values["module"] == (Piece("stages/formulations/electrostatics.py", True),)
 
 
-def test_where_an_engine_declares_its_inputs_sections_each_row_names_one_of_them():
-    """Fails if a row of an engine's tables names a section its definition's closed list does not
-    declare, or names none where the list is declared, or a default names no keyword to spell its
-    line under, and loads — the grammar places each line in its row's section (translation.md § 6.2,
-    `section`: "the section of the engine's input the line goes in: one of its input's sections";
-    § 6.3: "A default is a row with a value and a reason: `{ section, keyword, value, why }`"; § 6.4:
-    `sections`, "the closed list of its input's sections"; § 8: "its `section` is one of its input's
-    sections")."""
-    data = tomllib.loads(_shipped("elmer"))
-    assert validate(EnvironmentDefinition, data, "elmer.toml", {}).inputs.sections == {}
-    data["inputs"]["sections"] = {"Material": "group", "Solver": "step"}
-    data["inputs"]["properties"]["relative_permittivity"]["section"] = "Material"
-    data["inputs"]["meanings"]["per unit depth"]["section"] = "Body Force"
-    with pytest.raises(DefinitionError) as caught:
-        validate(EnvironmentDefinition, data, "elmer.toml", {})
-    problems = dict((p.where, p.reason) for p in caught.value.problems)
-    assert 'inputs.meanings."per unit depth".section' in problems
-    assert "inputs.properties.relative_permittivity" not in problems
-    assert "inputs.defaults.output_level" in problems
-    data = tomllib.loads(_shipped("ngsolve"))
-    assert validate(EnvironmentDefinition, data, "ngsolve.toml", {}).inputs.defaults["direct_method"].keyword == "solver"
-    del data["inputs"]["defaults"]["direct_method"]["keyword"]
-    with pytest.raises(DefinitionError) as caught:
-        validate(EnvironmentDefinition, data, "ngsolve.toml", {})
-    assert [p.where for p in caught.value.problems] == ["inputs.defaults.direct_method"]
+def test_where_an_engines_input_is_a_file_each_row_names_one_of_its_sections_and_a_programs_are_the_layouts(
+        definitions):
+    """Fails if a row of an engine's map, or a default, names a section its input's closed list does
+    not hold, and loads; or an engine whose input is a program loads listing sections of its own, a
+    second home of the tables' layout's; or one whose input is a file loads listing none — the grammar
+    places each line in its row's section (translation.md § 6.2, `section`: "one of its input's
+    sections"; § 6.4: "For an engine whose input is a program, the sections, each with what it is
+    written for, have one home, the tables' layout of femkit's program package, and no `engine.toml`
+    lists them"; § 8: "its `section` is one of its input's sections")."""
+    elmer = definitions / "engines" / "elmer"
+    kit.rewrite(elmer / "formulations" / "electrostatics.toml", 'boundary = { outcome = "exact", section = '
+                '"boundary_condition", keyword = "Potential"', 'boundary = { outcome = "exact", section = "Boundary", '
+                'keyword = "Potential"')
+    kit.rewrite(elmer / "formulations" / "electrostatics.toml", 'steady_iterations = { section = "simulation"',
+                'steady_iterations = { section = "Simulation"')
+    kit.rewrite(definitions / "engines" / "ngsolve" / "engine.toml", '[parser]', '[sections]\ncase = "case"\n\n[parser]')
+    assert _refused_in(definitions, catalogue.engines) == {
+        "engines/elmer/formulations/electrostatics.toml": ["defaults.steady_iterations.section",
+                                                           "conditions.potential.value.boundary.section"],
+        "engines/ngsolve/engine.toml": ["sections"]}
+    kit.rewrite(definitions / "engines" / "ngsolve" / "engine.toml", '[sections]\ncase = "case"\n\n[parser]', '[parser]')
+    _declared(definitions, "engines/elmer/engine.toml", lambda d: d.pop("sections"))
+    kit.rewrite(elmer / "formulations" / "electrostatics.toml", 'section = "Boundary"', 'section = "boundary_condition"')
+    kit.rewrite(elmer / "formulations" / "electrostatics.toml", 'section = "Simulation"', 'section = "simulation"')
+    assert _refused_in(definitions, catalogue.engines) == {"engines/elmer/engine.toml": ["sections"]}
 
 
 def test_two_manager_kinds_of_one_order_do_not_load(definitions):
@@ -434,41 +435,44 @@ TOOL = {"description": "a tool", "version": "v1", "version_command": ["tool", "-
         "packages": {"conda": ["tool=1"]}, "provides": {"executables": ["tool"]}}
 
 
+def _tool(definitions: Path, data: dict) -> None:
+    """The copy's definitions holding a tool environment of its own, `tool`, ``data``: one the run
+    layer's table runs no engine in (envs.md § 3.6)."""
+    write_toml(definitions / "environments" / "tool.toml", data)
+
+
 @pytest.mark.parametrize("change, at", [
     ({"fixed_variables": {"OMP_NUM_THREADS": "1"}}, "fixed_variables"),
     ({"thread_variables": ["X"]}, "thread_variables"),
 ])
-def test_a_tool_environment_runs_no_engine(change, at):
-    """Fails if a tool environment carries variables for an engine's runs, which it has none of
-    (envs.md § 3.6)."""
-    from femkit.core.schema import validate
-    data = {**TOOL, **change}
-    with pytest.raises(DefinitionError) as caught:
-        validate(EnvironmentDefinition, data, "tool.toml")
-    assert any(path == at or at in kit.apart(reason) for path, reason in caught.value.problems), caught.value.problems
+def test_a_tool_environment_runs_no_engine(definitions, change, at):
+    """Fails if a tool environment — one the run layer's table runs no engine in — carries variables
+    for an engine's runs, which it has none of, and loads (envs.md § 3.6: "A tool environment has no
+    `toolchain`, `sources`, `builds`, `agreements`, `cuda`, thread or fixed variables")."""
+    _tool(definitions, {**TOOL, **change})
+    assert _refused_in(definitions, catalogue.environments) == {"environments/tool.toml": [at]}
 
 
-TOOL_CHECK = {"id": "c", "kind": "command", "run": ["python", "a/check.py", "{work}"], "read": "summary", "timeout": 60}
+TOOL_CHECK = {"id": "c", "kind": "command", "run": ["python", "stages/environment_check.py", "{work}"],
+              "read": "summary", "timeout": 60}
 
 
 @pytest.mark.parametrize("change, at", [
     ({}, None),                                                       # a default with a command check: loads
     ({"read": "elmer-solver-log"}, "checks[0].read"),                 # an engine's reader: it has no engine
-    ({"kind": "ctest", "build": "b", "test": "t", "run": None}, "checks[0].kind"),   # nothing built to test
+    ({"kind": "ctest", "build": "b", "test": "t", "run": None}, "checks[0].build"),   # nothing built to test
 ])
-def test_a_tool_environment_may_be_a_default_checked_by_commands_the_generic_readers_read(change, at):
+def test_a_tool_environment_may_be_a_default_checked_by_commands_the_generic_readers_read(definitions, change, at):
     """Fails if a tool environment every project needs cannot be installed by default with a
     check of its own — the mesh step's `gmsh` — or loads with a check no generic reader reads, or
     of a kind that tests a build it does not have (envs.md § 3.6)."""
-    from femkit.core.schema import validate
-    data = {**TOOL, "default": True, "checks": [{**TOOL_CHECK, **change}]}
+    _tool(definitions, {**TOOL, "default": True,
+                        "checks": [{k: v for k, v in {**TOOL_CHECK, **change}.items() if v is not None}]})
     if at is None:
-        env = validate(EnvironmentDefinition, data, "tool.toml")
-        assert env.default and env.tool and [c.id for c in env.checks] == ["c"]
+        env = catalogue.environments(kit_ctx())["tool"]
+        assert env.default and [c.id for c in env.checks] == ["c"]
         return
-    with pytest.raises(DefinitionError) as caught:
-        validate(EnvironmentDefinition, data, "tool.toml")
-    assert at in [path for path, _ in caught.value.problems], caught.value.problems
+    assert at in _refused_in(definitions, catalogue.environments)["environments/tool.toml"]
 
 
 def test_the_web_environment_takes_the_control_environments_packages_by_reference(manager):
@@ -691,11 +695,11 @@ def test_a_mesher_that_misstates_itself_does_not_load(definitions, file, changes
     assert at in _refused_in(definitions, catalogue.load)[file]
 
 
-def test_a_converter_hands_the_groups_of_the_dimensions_it_declares():
-    """Fails if a converter hands its engine other groups than those whose dimension lies below the
-    frame's by a step its `hands` lists — ElmerGrid's a 2-D geometry's bodies and faces, never its
-    points; a 3-D one's bodies and faces, never its edges or points (geometry.md § 8: "A conversion
-    is handed the promised groups of the dimensions it hands")."""
+def test_a_converter_hands_the_groups_of_the_levels_it_keeps():
+    """Fails if a converter hands its engine other groups than those of a level its `keeps` names —
+    ElmerGrid's a 2-D geometry's bodies and boundaries, never its points; a 3-D one's bodies and
+    boundaries, never its edges or points (geometry.md § 8: "A conversion is handed the promised
+    groups of the levels it keeps")."""
     from femkit.geometry.steps import handed
     elmergrid = catalogue.converters(kit.ctx())["elmergrid"]
     assert handed(elmergrid, 2, {"square": 2, "left": 1, "corner": 0}) == {"square": 2, "left": 1}
@@ -813,35 +817,34 @@ def _refused_in(definitions: Path, load) -> dict[str, list[str]]:
     return {Path(e.file).relative_to(definitions).as_posix(): [where for where, _ in e.problems] for e in errors}
 
 
-ELMER_GEOMETRY_ROUTE = 'blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]'
+ELMER_GEOMETRY_ROUTE = 'stages = [{ kind = "mesh", tool = "gmsh" }, { kind = "convert", tool = "elmergrid" }]'
+ELMER = "engines/elmer/engine.toml"
 
 
-@pytest.mark.parametrize("blocks, at, named", [
-    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "nosuch" }]', 1, ("filler", "nosuch")),
-    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "gmsh" }]', 1, ("filler", "gmsh")),
-    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "mesh", filler = "gmsh" }]', 1, ("kind", "mesh")),
-    ('blocks = [{ kind = "convert", filler = "elmergrid" }, { kind = "mesh", filler = "gmsh" }]', 0,
-     ("filler", "elmergrid")),
-    ('blocks = [{ kind = "observe", filler = "gmsh" }]', 0, ("kind", "observe")),
-], ids=["a filler no declaration holds", "a filler of another type than its kind's", "a kind twice",
-        "a block before the one whose output it reads", "a kind its step leaves to no plan"])
-def test_an_engines_plan_that_misstates_its_route_does_not_load(definitions, blocks, at, named):
-    """Fails if an engine's plan may name, in a route for the mesh, a filler no declaration holds or
-    one of another filler type than its kind's, a kind twice, a block whose inputs neither the
-    geometry nor a block before it gives by type, or a kind no conceptual step leaves to the plan —
-    or the catalogue refuses it elsewhere than at that block of the engine's definition
-    (definitions.md § 2.2, an engine's route: "it names a tool that no declaration holds, or one that
-    is no tool of its kind"; "it has a stage whose inputs neither the geometry nor a stage before it
-    gives, by type"; "it names a phase that `stages.toml` leaves to no route"; § 4: a route "names no
-    kind twice in one route"; today the environment's `[plan]`, until plan item 14e)."""
-    kit.rewrite(definitions / "environments" / "elmer.toml", ELMER_GEOMETRY_ROUTE, blocks)
+@pytest.mark.parametrize("stages, at, named", [
+    ('stages = [{ kind = "mesh", tool = "gmsh" }, { kind = "convert", tool = "nosuch" }]', 1, ("tool", "nosuch")),
+    ('stages = [{ kind = "mesh", tool = "gmsh" }, { kind = "convert", tool = "gmsh" }]', 1, ("tool", "gmsh")),
+    ('stages = [{ kind = "mesh", tool = "gmsh" }, { kind = "mesh", tool = "gmsh" }]', 1, ("kind", "mesh")),
+    ('stages = [{ kind = "convert", tool = "elmergrid" }, { kind = "mesh", tool = "gmsh" }]', 0,
+     ("tool", "elmergrid")),
+    ('stages = [{ kind = "observe", tool = "gmsh" }]', 0, ("kind", "observe")),
+], ids=["a tool no declaration holds", "a tool of another kind's", "a kind twice",
+        "a stage before the one whose output it reads", "a kind its phase leaves to no route"])
+def test_an_engines_route_that_misstates_itself_does_not_load(definitions, stages, at, named):
+    """Fails if an engine's route may name, in a route to the mesh, a tool no declaration holds or
+    one of another kind's tools, a kind twice, a stage whose inputs neither the geometry nor a stage
+    before it gives by type, or a kind no phase leaves to the route — or the catalogue refuses it
+    elsewhere than at that stage of the engine's `engine.toml` (definitions.md § 2.2, an engine's
+    route: "it names a tool that no declaration holds, or one that is no tool of its kind"; "it has a
+    stage whose inputs neither the geometry nor a stage before it gives, by type"; "it names a phase
+    that `stages.toml` leaves to no route"; § 4: a route "names no kind twice in one route")."""
+    kit.rewrite(definitions / ELMER, ELMER_GEOMETRY_ROUTE, stages)
     with pytest.raises(CatalogueError) as caught:
-        catalogue.environments(kit.ctx())
+        catalogue.engines(kit.ctx())
     found = {Path(e.file).relative_to(definitions).as_posix(): e.problems for e in caught.value.errors}
-    assert list(found) == ["environments/elmer.toml"], found
-    (where, reason), *_ = found["environments/elmer.toml"]
+    (where, reason), *_ = found[ELMER]
     name, value = named
-    assert where == f"plan.mesh.geometry.blocks.{at}" and reason.values[name] == (Piece(value, True),), found
+    assert where == f"route.mesh.geometry.stages[{at}]" and reason.values[name] == (Piece(value, True),), found
 
 
 GIVEN_ARGUMENTS = 'arguments = ["{given}", "{recipe}", "{mesh}", "{regions}"]'
@@ -1020,26 +1023,24 @@ def test_each_shipped_file_is_read_once_by_a_command_whatever_types_it_asks_for(
 
 def test_a_check_between_two_files_is_never_skipped_because_another_file_failed(definitions):
     """Fails if a check between two types' files is left out because a third file failed: an engine's
-    plan naming a converter that is none, held to the meshing declarations, while `stages.toml` names
-    a program `programs.toml` does not hold — the plan said only once the stage kinds are mended
+    route naming a converter that is none, held to the meshing declarations, while `stages.toml` names
+    a program `programs.toml` does not hold — the route said only once the stage kinds are mended
     (definitions.md § 2.2: "Then every check between files runs once, over the types that loaded")."""
-    kit.rewrite(definitions / "environments" / "elmer.toml", ELMER_GEOMETRY_ROUTE,
-                ELMER_GEOMETRY_ROUTE.replace('filler = "elmergrid"', 'filler = "nosuch"'))
+    kit.rewrite(definitions / ELMER, ELMER_GEOMETRY_ROUTE,
+                ELMER_GEOMETRY_ROUTE.replace('tool = "elmergrid"', 'tool = "nosuch"'))
     kit.rewrite(definitions / "stages.toml", '"stages/check_geometry.py"', '"stages/nowhere.py"')
     refused = _refused_in(definitions, catalogue.load)
     assert refused["stages.toml"] == ["kinds.geometry.check"]
-    assert refused["environments/elmer.toml"] == ["plan.mesh.geometry.blocks.1"]
+    assert refused[ELMER] == ["route.mesh.geometry.stages[1]"]
 
 
 def test_an_engines_solve_is_a_kind_its_step_can_hold(definitions):
-    """Fails if an engine's plan loads whose solve names a kind `stages.toml` declares but the solve
+    """Fails if an engine's route loads whose solve names a kind `stages.toml` declares but the solve
     cannot hold — the mesh, which a mesher fills — so its stages would form a second mesh where the
     solve belongs (definitions.md § 2.2: "it names a kind that no `stages.toml` declares, or one that
     the phase it realises cannot hold")."""
-    elmer = definitions / "environments" / "elmer.toml"
-    assert '[plan.solve]\nkind = "solve"' in elmer.read_text()
-    kit.rewrite(elmer, '[plan.solve]\nkind = "solve"', '[plan.solve]\nkind = "mesh"')
-    assert _refused_in(definitions, catalogue.environments) == {"environments/elmer.toml": ["plan.solve.kind"]}
+    kit.rewrite(definitions / ELMER, '[route.solve]\nkind = "solve"', '[route.solve]\nkind = "mesh"')
+    assert _refused_in(definitions, catalogue.engines) == {ELMER: ["route.solve.kind"]}
 
 
 def test_a_command_check_names_its_program_by_its_key_in_the_registry(definitions):
@@ -1056,10 +1057,10 @@ def test_a_command_check_names_its_program_by_its_key_in_the_registry(definition
     assert _refused_in(definitions, catalogue.environments) == {"environments/gmsh.toml": ["checks[0].run"]}
 
 
-def test_a_step_stages_toml_leaves_to_the_plan_is_a_part_of_an_engines_plan(definitions):
-    """Fails if `stages.toml` loads leaving a step to the engine's plan that the plan holds no part
-    of — the plan's parts read by the step's name, one would be met first where a case's stages are
-    formed — or the plan holds a part no step leaves to it (definitions.md § 4; workflow.md § 2.1)."""
+def test_a_phase_stages_toml_leaves_to_the_route_is_a_part_of_an_engines_route(definitions):
+    """Fails if `stages.toml` loads leaving a phase to the engine's route that the route holds no part
+    of — the route's parts read by the phase's name, one would be met first where a case's stages are
+    formed — or the route holds a part no phase leaves to it (definitions.md § 4; workflow.md § 2.1)."""
     stages = definitions / "stages.toml"
     kit.rewrite(stages, "[steps.solve]\nplan = true\n", "[steps.solve]\nplan = true\n\n[steps.adapt]\nplan = true\n")
     assert _refused_in(definitions, catalogue.stages) == {"stages.toml": ["steps.adapt"]}

@@ -1,24 +1,24 @@
 """A study's workflow graph (workflow.md § 3): derived for one engine, with no machine, from the
 opened project, the cases the study makes now — written by `study prep` or not, so a change shows at
-once — the declared stage kinds, the engine's plan, its meshers, converters and parser; never
+once — the declared stage kinds, the engine's route, its meshers, converters and parser; never
 stored. It is the design layer's view (workflow.md § 1), drawn only for an engine. Deriving it
 gives one of two answers: the stages, or why they cannot form — a `Refusal`, the one reason every
 reader says (`formed`). No machine enters here: the run layer lays a machine's run facts over the
 stages (`femkit/jobs/flow.py`; framework.md § 7.1).
 
 For each case, `stages.toml`'s conceptual steps in their order (workflow.md § 2): each realised by
-the kinds it names for every engine, or by the blocks the engine's plan composes for it — the route
-of blocks for the case's mesh, from the geometry or from the mesh the component's script writes,
-and the kind its solve names (`meshers.blocks`). Each kind's stages are as many as its `per` makes
-(`case`; `engine`; `reader`, one for each part of the kind it brings whose reading relation, as the
-layout declares it, names the study). A kind's tool is found as the kind states (`Context_.tool`): the
-engine the request names, its declaration the definition of the environment that declares it; one
-the block of the engine's plan names, among the declarations of the type the kind names; or none,
-the kind its own tool. Each slot is filled from its declared source, each by one generic function,
-never a kind's, tool's or engine's name — `_inputs`, `_outputs`, `_program`, `_check`: stated by
-the kind; `tool`, the tool's declaration, by the field it declares the slot in (`TOOL_FIELDS`);
-`plan`, the stage before it, the last block of the route, by the role's name;
-`form`, its engine's — the files its engine's definition declares a solve of its formulation
+the kinds it names for every engine, or by the stages the engine's route composes for it — its route
+to the case's mesh, from the geometry or from the mesh the component's script writes, and the kind
+its solve names (`engines.composed`). Each kind's stages are as many as its `per` makes (`case`;
+`engine`; `reader`, one for each part of the kind it brings whose reading relation, as the layout
+declares it, names the study). A kind's tool is found as the kind states (`Context_.tool`): the engine
+the request names, its declaration its `engine.toml`, from the engine the catalogue's `engines` gives
+by its name; one the stage of the engine's route names, among the declarations of the type the kind
+names; or none, the kind its own tool. Each slot is filled from its declared source, each by one
+generic function, never a kind's, tool's or engine's name — `_inputs`, `_outputs`, `_program`,
+`_check`: stated by the kind; `tool`, the tool's declaration, by the field it declares the slot in
+(`TOOL_FIELDS`); `plan`, `stages.toml`'s word for the stage before it, the last stage of the route, by
+the role's name; `form`, its engine's — the files its engine's map declares a solve of its formulation
 writes, and the run-status record its check writes, never its parser's write, which prep alone runs
 (workflow.md § 4); `solve`, the files the solve it takes from gives; `brings`, the standard forms
 the part it brings declares it takes (`forms`). An input that `takes_from` another takes from the
@@ -45,13 +45,14 @@ feeds. Where each stage lies is one rule (`boxed`): the study's geometries in it
 study's jobs (jobs.md § 1.2). Its run part — state, word, actions and its run's facts — is the run
 layer's to lay over it.
 
-Whether the engine's plan realises the study's mesh at each geometry order of its cases is asked
+Whether the engine's route realises the study's mesh at each geometry order of its cases is asked
 when an engine is chosen (`taking`, the models' one rule `study.takes`; workflow.md § 2.2).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from fractions import Fraction
 from typing import Any, Callable, Mapping
 
 from femkit.core import text
@@ -62,7 +63,7 @@ from femkit.core.schema import field_extras
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Named, Wire
 from femkit.definitions import catalogue
-from femkit.definitions.meshers import EngineRoute, blocks, route
+from femkit.definitions.engines import Engine, Route, composed, kept as route_keeps, mesh_route
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, ConceptualStep, StageKind, Stages, is_placeholder
 from femkit.engines import form, parsing
 from femkit.engines.stages import documents
@@ -74,7 +75,7 @@ from femkit.projects.checking import Checking
 from femkit.projects.door import Opened, ProjectPart
 from femkit.workflow import identity
 
-NO_INPUT = "no-input"   # the study's mesh no block of the engine's plan makes (workflow.md § 2.2)
+NO_INPUT = "no-input"   # the study's mesh no stage of the engine's route makes (workflow.md § 2.2)
 #: The study's shared box's name, its geometries', shared by every case and every engine: its job's
 #: name too, the geometry job (web.md § 7.6; jobs.md § 1.2).
 GEOMETRY = "geometry"
@@ -83,21 +84,21 @@ GEOMETRY = "geometry"
 NOT_MATCHED = "not matched"
 
 
-# ------------------------------------------------------------------ the engine's plan for the mesh
+# ------------------------------------------------------------------ the engine's route to the mesh
 
 def taking(c: Checking, study: ProjectPart, engine: str) -> Sentence:
-    """Why ``engine`` cannot take the mesh the study's recipe asks for, in the words its refusal at
-    the study's `mesh` says it (workflow.md § 2.2)."""
-    if engine not in c.plans:
-        return say("the engine {engine} declares no plan for the mesh yet", engine=engine)
+    """Why ``engine`` — one the catalogue's `engines` holds, as every command checks first — cannot
+    take the mesh the study's recipe asks for, in the words its refusal at the study's `mesh` says it
+    (workflow.md § 2.2)."""
     holder = studies.cites(c, "component", study.data.component)
     recipe = studies.cites(c, "mesh", study.data.mesh)
     if holder is None or recipe is None:
         return say("the engine {engine} cannot take this recipe's mesh", engine=engine)
-    if route(c.plans[engine], studies.given(holder.data)) is None:
-        return say("the plan of {engine} has no route for a mesh the component's script writes", engine=engine)
-    missing = [o for o in studies.orders(c, study, recipe) if not studies.takes(c, c.plans[engine], holder.data, o)]
-    return (say("the plan of {engine} makes no mesh at geometry order {orders}", engine=engine, orders=missing)
+    if mesh_route(c.engines[engine].route, studies.given(holder.data)) is None:
+        return say("the engine {engine} has no route to a mesh the component's script writes", engine=engine)
+    missing = [o for o in studies.orders(c, study, recipe) if not studies.takes(c, c.engines[engine].route,
+                                                                                    holder.data, o)]
+    return (say("the route of {engine} makes no mesh at geometry order {orders}", engine=engine, orders=missing)
             if missing else say("the engine {engine} cannot take this recipe's mesh", engine=engine))
 
 
@@ -199,26 +200,29 @@ class Tool:
 @dataclass
 class Context_:
     """What deriving a study's stages reads beside the project: the stage declarations; the engine,
-    its definition and its plan; the artifact types; the programs; and each type of shipped
-    definition a kind's tools lie in, by its name (definitions.md § 2.2)."""
+    as its one loader returns it, with its route; the artifact types; the programs; and each type of
+    shipped definition a kind's tools lie in, by its name (definitions.md § 2.2)."""
 
     stages: Stages
     engine: str
-    definition: Any
-    plan: EngineRoute
+    definition: Engine
     artifacts: Mapping[str, Any]
     programs: Mapping[str, Any]
     declared: Callable[[str], Mapping[str, Any]]
 
+    @property
+    def route(self) -> Route:
+        """The engine's route (definitions.md § 4)."""
+        return self.definition.route
+
     def tool(self, kind: StageKind, block: str | None) -> Tool | None:
         """A stage of ``kind``'s tool, found as the kind states it (workflow.md § 2.1): the engine the
-        request names, its declaration its environment's definition; one the block of the engine's
-        plan names, among the declarations of the type the kind names; none, where the kind is its
-        own tool."""
+        request names, its declaration its `engine.toml`; one the stage of the engine's route names,
+        among the declarations of the type the kind names; none, where the kind is its own tool."""
         if kind.tool is None:
             return None
         if kind.tool == ENGINE:
-            return Tool(name=self.engine, declaration=self.definition)
+            return Tool(name=self.engine, declaration=self.definition.declared)
         return Tool(name=block, declaration=self.declared(kind.tool)[block])
 
 
@@ -265,13 +269,13 @@ def _check(kind: StageKind, tool: Tool | None) -> list[str]:
 def _blocks(k: Context_, name: str, step: ConceptualStep,
             given: bool) -> tuple[list[tuple[str, str | None]], bool]:
     """The blocks that realise the conceptual step ``name``, each a kind with the block's name of
-    its tool: its own kinds for every engine; or those the engine's plan composes for it — and
-    whether they realise the study's mesh recipe (`meshers.blocks`; definitions.md § 4)."""
-    return blocks(k.plan, name, given) if step.plan else ([(kind, None) for kind in step.kinds], False)
+    its tool: its own kinds for every engine; or those the engine's route composes for it — and
+    whether they realise the study's mesh recipe (`engines.composed`; definitions.md § 4)."""
+    return composed(k.route, name, given) if step.plan else ([(kind, None) for kind in step.kinds], False)
 
 
 def _read_after(k: Context_, given: bool) -> set[str]:
-    """The artifact types the blocks of the engine's plan read through their tool: what a stage
+    """The artifact types the stages of the engine's route read through their tool: what a stage
     before them gives only when asked is asked where one of them does."""
     out: set[str] = set()
     for name, step in k.stages.steps.items():
@@ -367,14 +371,12 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     """The stages the cases ``study`` makes now need — written by `study prep` or not — for the
     engine ``engine`` alone, with no machine (workflow.md §§ 3, 4): for each case, `stages.toml`'s
     conceptual steps in order, each by the kinds that realise it for every engine or the blocks the
-    engine's plan composes for it, each kind's stages as its `per` makes them, each slot from its
+    engine's route composes for it, each kind's stages as its `per` makes them, each slot from its
     declared source — no engine's input written, which prep alone writes (workflow.md § 4); refused,
     the one reason why they cannot form, where a part of them cannot be made. A part reading the
     study with an error among ``found``, every finding of the one check, brings no stage: its own
     are held back, a warning `part-errors` each (`_held_back`; workflow.md § 6)."""
-    env_name = c.engines[engine]
-    k = Context_(stages=catalogue.stages(ctx), engine=engine,
-                 definition=catalogue.environments(ctx)[env_name], plan=c.plans[engine],
+    k = Context_(stages=catalogue.stages(ctx), engine=engine, definition=c.engines[engine],
                  artifacts=catalogue.artifacts(ctx), programs=catalogue.programs(ctx),
                  declared=lambda kind: catalogue.declared(ctx, kind))
     units = catalogue.units(ctx)
@@ -402,8 +404,10 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         handed = None
         if kind.sourced("outputs") == "form":     # its tool the engine: what its parser's write is handed, unwritten,
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # at each set of its case's loop
+            kept = kept_levels(k.definition, given, int(Fraction(m.case.component.frame.dimension)), k.declared,
+                               k.stages)
             handed = [solving.handed(one.case, origins, formulation, k.definition, engine, units, k.artifacts,
-                                     mesh=(k.artifacts[mesh.type].file, role), kept=identity.mesh_keeps(mesh.source))
+                                     mesh=(k.artifacts[mesh.type].file, role), kept=kept)
                       for one in m.sets]
         sets = [one.name for one in m.sets] if m.case.loop and (
             handed is not None or any(i.source.sets for i in takes.values())) else None
@@ -421,7 +425,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                      parts=list(dict.fromkeys(parts)), engine=engine if "engine" in kind.per else None,
                      tool=tool.name if tool is not None else None, handed=handed, part=part,
                      study=study, declaration=tool.declaration if tool is not None else None,
-                     programs=_gives(kind, tool), cut=k.plan.solve.cut if kind_name == k.plan.solve.kind else None,
+                     programs=_gives(kind, tool), cut=k.route.solve.cut if kind_name == k.route.solve.kind else None,
                      sets=sets, made_case=m)
         probe.documents = identity.built(probe, handing)
         took = {r: identity.Took(kind=i.source.kind, id=i.source.id) for r, i in takes.items()}
@@ -484,10 +488,10 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
             return None
         first = record.documents.writer_input[0].model_dump(mode="json")
         placed = next(r for r, i in catalogue.stages(ctx).kinds[record.kind].stated_inputs().items() if i.placed)
-        kept = {g["name"]: g["dimension"] for g in first["groups"] if g["kept"]}
-        kept = None if len(kept) == len(first["groups"]) else kept
+        definition = engines[record.engine]
+        kept = kept_levels(definition, studies.given(parts[1].data), int(Fraction(case.component.frame.dimension)),
+                           lambda declarations: catalogue.declared(ctx, declarations), catalogue.stages(ctx))
         origins = solving.Origins(study=study, component=parts[1], physics=parts[2])
-        definition = catalogue.environments(ctx)[engines[record.engine]]
         try:
             held = [form.recorded(solving.handed(
                 cases.at_set(case, n), origins, catalogue.formulations(ctx)[first["formulation"]], definition,
@@ -498,6 +502,14 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
         return identity.Documents(writer_input=held).model_dump(mode="json")[identity.WRITER_INPUT]
 
     return writer
+
+
+def kept_levels(engine: Engine, given: bool, frame: int, declared: Callable[[str], Mapping[str, Any]],
+                stages: Stages) -> list[str]:
+    """The levels of group the engine's mesh keeps for a case: those every stage of the route its
+    mesh takes keeps in the case's frame (`engines.kept`; translation.md § 5) — the one answer the
+    load check holds its map to, and what a solve's writer is handed of each group (models.md § 9.1)."""
+    return route_keeps(mesh_route(engine.route, given), stages, lambda t: declared(t) if t is not None else {}, frame)
 
 
 def formed(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, found: list[Issue], source: Any,

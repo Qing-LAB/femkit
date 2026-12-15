@@ -40,7 +40,7 @@ from femkit.core.view import Action, Field
 from femkit.definitions import catalogue
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
-from femkit.definitions.meshers import EngineRoute, plan as plan_of
+from femkit.definitions.engines import Engine
 from femkit.envs.state import DeclaredPackages
 from femkit.definitions import stages as stage_kinds
 from femkit.definitions.stages import ENGINE
@@ -192,12 +192,12 @@ class Checking:
     properties: Mapping[str, Property]
     dispersion: Dispersion               # the variables and the dispersion models (materials.md § 2)
     step_kinds: Mapping[str, StepKind]   # what each kind of calculation supplies (models.md § 4.2)
-    engines: Mapping[str, str]            # each engine `study prep --engine` may name, with the environment it
-                                          # resolves to (models.md § 5.1; framework.md § 5)
+    engines: Mapping[str, Engine]         # each engine `study prep --engine` may name, by its name, as its one
+                                          # loader returns it: its route, its parser and its maps (translation.md
+                                          # § 3; models.md § 5.1; framework.md § 7.1)
     tools: Mapping[str, Mapping[str, Any]]   # the declarations of each type of shipped definition an engine's
-                                          # route names a kind's tool among, by the type's name — a mesh block's
-                                          # meshers, a convert block's converters (workflow.md § 2.1)
-    plans: Mapping[str, EngineRoute]             # each engine's plan, by the engine (definitions.md § 4)
+                                          # route names a kind's tool among, by the type's name — a mesh stage's
+                                          # meshers, a convert stage's converters (workflow.md § 2.1)
     running: Mapping[str, Running]       # for each part kind a stage kind brings, where the run layer's table runs
                                          # that kind and the modules it may import there, beside its project's
                                          # packages — `observe.py`'s — as the run layer answers it (`scripts`;
@@ -234,7 +234,7 @@ class Checking:
                    formulations=catalogue.formulations(ctx),
                    properties=catalogue.properties(ctx), dispersion=catalogue.dispersion(ctx),
                    step_kinds=catalogue.step_kinds(ctx),
-                   engines=catalogue.engines(ctx), plans=_plans(ctx),
+                   engines=catalogue.engines(ctx),
                    tools={name: catalogue.declared(ctx, name) for name in sorted(
                        {k.tool for k in catalogue.stages(ctx).kinds.values() if k.tool not in (None, ENGINE)})},
                    running=answer.running(ctx), stages=catalogue.stages(ctx).kinds,
@@ -310,14 +310,6 @@ class Checking:
                             sentence=sentence, severity=severity, label=label, next=next,
                             right=None if right is None else toml_line(right),
                             choices=[toml_line(c) for c in choices])
-
-
-def _plans(ctx: Context) -> dict[str, EngineRoute]:
-    """Each engine's plan, by the engine, as its environment's definition declares it — one with no
-    plan yet left out (definitions.md § 4)."""
-    environments = catalogue.environments(ctx)
-    planned = {engine: plan_of(environments[env]) for engine, env in catalogue.engines(ctx).items()}
-    return {engine: p for engine, p in planned.items() if p is not None}
 
 
 def _leaves(found: Any) -> list[Quantity]:

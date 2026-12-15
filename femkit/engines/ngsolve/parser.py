@@ -53,7 +53,7 @@ COMMAND = ("{python}", "{zip}", "{solve}", INPUT, "{messages}")
 #: Where femkit's library applies what each kind of statement on a group states — `fixed` and
 #: `fluxes` on a face, `coefficient` and `sources` over a body (models.md § 9.1) — by the handle's
 #: first word.
-ON = {"condition": "boundary", "material": "body", "source": "body"}
+ON = {"condition": documents.BOUNDARY, "material": documents.BODY, "source": documents.BODY}
 #: The default that names a direct solve's solver, NGSolve's own name of its inverse.
 DIRECT = "direct_method"
 
@@ -78,7 +78,7 @@ class _Tables:
 
     def at(self, section: str, group: form.Group | None) -> tuple[str, str | None]:
         """Where a line of ``section`` goes: of ``group`` where the section lies at a group."""
-        return section, group.name if group is not None and self.handed.sections.get(section) == "group" else None
+        return section, group.name if group is not None and self.handed.sections.get(section) == form.GROUP else None
 
     def section(self, section: str, group: form.Group | None = None) -> None:
         """The section ``section`` held, of ``group`` where it lies at a group, its name in the
@@ -249,10 +249,11 @@ def _groups(t: _Tables) -> None:
                                                   group=g.name, dimension=g.dimension)))
             t.refused += [(hd, say("it stands on {group}", group=g.name)) for hd in handles if hd != g.value.handle]
             continue
-        if documents.placed(g.dimension, h.dimension) != ON[what]:
+        if (documents.BODY if documents.placed(g.dimension, h.dimension) == documents.BODY else documents.BOUNDARY) \
+                != ON[what]:
             t.refused += [(hd, say("femkit's library for NGSolve applies a {what} {where} alone, and {group} is of "
                                    "dimension {dimension} in a {frame}-D frame", what=say(what),
-                                   where=say("on a face" if ON[what] == "boundary" else "over a body"), group=g.name,
+                                   where=say("on a face" if ON[what] == documents.BOUNDARY else "over a body"), group=g.name,
                                    dimension=g.dimension, frame=say(str(h.dimension))))
                           for hd in handles]
             continue

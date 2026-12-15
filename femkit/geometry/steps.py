@@ -48,6 +48,6 @@ def unheld(promised: Mapping[str, int], observed: dict) -> list[str]:
 
 def handed(converter: ConverterDefinition, frame: int, groups: Mapping[str, int]) -> dict[str, int]:
     """The promised ``groups`` — each by name with its dimension — that a ``converter`` hands its
-    engine (geometry.md § 8): those whose dimension lies below ``frame``'s, the geometry's, by one of
-    the numbers in its `hands` (`documents.codimension`) — 0 a body, 1 a face."""
-    return {name: d for name, d in groups.items() if documents.codimension(d, frame) in converter.hands}
+    engine (geometry.md § 8): those of a level it `keeps` in a frame of ``frame``'s dimension, the
+    geometry's, each read from its dimension (`documents.placed`)."""
+    return {name: d for name, d in groups.items() if documents.placed(d, frame) in converter.kept(frame)}

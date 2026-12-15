@@ -4,7 +4,7 @@ Gmsh's, and writes its report, inside Elmer's environment:
     python convert.py MESH HANDED OUT REPORT
 
 MESH is the mesh stage's mesh, Gmsh's MSH 2.2 text format; HANDED a `handed` document, the groups
-the conversion hands Elmer, by the dimensions its converter's `hands` declares. It writes MESH with
+the conversion hands Elmer, of the levels its converter `keeps`. It writes MESH with
 those groups alone, `elmer.msh`, beside OUT, and runs `ElmerGrid 14 2 elmer.msh -out OUT`: the same
 whatever the solve's process count, since the solve's own run cuts its mesh for it (geometry.md § 8;
 jobs.md § 4, block 12). Then femkit's report step reads each handed
@@ -42,7 +42,7 @@ from sentence import command_words, say
 PARTS = {"names for bodies": "bodies", "names for boundaries": "boundaries"}
 #: Where a group's number and its elements lie in Elmer's mesh, by where its input puts the group
 #: (`documents.placed`): its part of `mesh.names`, and the file that lists its elements.
-HELD = {"body": ("bodies", "mesh.elements"), "boundary": ("boundaries", "mesh.boundary")}
+HELD = {documents.BODY: ("bodies", "mesh.elements"), documents.BOUNDARY: ("boundaries", "mesh.boundary")}
 NAME = re.compile(r"^\$\s*(.+?)\s*=\s*(\d+)\s*$")
 #: The mesh ElmerGrid is given, beside OUT: MESH with the handed groups alone.
 HANDED = "elmer.msh"

@@ -36,7 +36,7 @@ def again(req: Any, opened: Opened, verb: view.Verb, **more: Any) -> view.Action
 def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPart, verb: view.Verb) -> None:
     """The engine the request names, before anything else (workflow.md §§ 2.2, 7), for the command
     ``verb``: refused where it names none, one way in every command that names who solves
-    (`requests.unchosen`) — and where no engine environment declares it, with the one
+    (`requests.unchosen`) — and where no engine's folder declares it, with the one
     closest it may mean among those ``ctx``'s definitions declare (`requests.unknown`), each refusal
     written once, with the field; `Refused` ·
     `has-findings`, carrying the error `no-input` at the study's `mesh`, where its plan makes no mesh

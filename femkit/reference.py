@@ -35,7 +35,9 @@ from femkit.core.persist import atomic_write_text, json_text, read_text
 from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alternatives, classes, described,
                                 field_extras, items_of, keys_of, optional, values_of)
 from femkit.core.sentence import Sentence, say, toml_line
+from femkit.core.units import Units
 from femkit.definitions import catalogue
+from femkit.definitions import engines as engine_files
 from femkit.definitions import theme as themes
 from femkit.envs import control
 from femkit.jobs import addresses, folders, layout, runs
@@ -155,7 +157,7 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
     except catalogue.CatalogueError as exc:
         return SchemaCheckResult(issues=[i for err in exc.errors for i in _issues(err)])
     ops = _registered().operations
-    issues = _benchmark_issues(cat, ctx) + _template_issues(cat) + _resource_issues(cat, root)
+    issues = _benchmark_issues(cat, ctx) + _template_issues(cat) + _resource_issues(cat, root) + _schema_key_issues(cat, root)
     beside = [(lambda: catalogue.load_states(root, {"operations": {n: op.request for n, op in ops.items()}})),
               lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
               lambda: reports.load(root, {"operations": frozenset(ops)}),
@@ -207,7 +209,7 @@ def _machine_issues(root: Path) -> list[Issue]:
     machine has no table, refused."""
     out: list[Issue] = []
     bound = {b.machine: b for b in states.bindings()}
-    tables = {path.stem: path for path in catalogue.each(root, "states")}
+    tables = catalogue.each(root, "states")
     out += [_definition_invalid(path, say("no code of femkit's is bound to the machine {name}: its facts are gathered "
                                           "by none", name=name))
             for name, path in tables.items() if name not in bound]
@@ -239,6 +241,39 @@ def _resource_issues(cat, root: Path) -> list[Issue]:
             out += _issues(DefinitionError(catalogue.located(root, "tools"), [(
                 f"kinds.{kind}.resources", say("{table} is no table of a study's that holds a job's resources",
                                                table=row.resources))]))
+    return out
+
+
+def _schema_key_issues(cat, root: Path) -> list[Issue]:
+    """The rows of each key a part's schema declares held to that schema, as `keys.toml` names it
+    (definitions.md § 2.3; translation.md §§ 6.5, 8): each mesher's `[recipe]` rows to the mesh
+    recipe's settings — none of a setting the schema does not hold, none of its settings left without
+    a row — and each engine's map's rows of such a table, the study's numerics, to the keys and
+    choices the schema declares, every key and choice with its row; a table naming a part's schema the
+    registry holds none of, refused at its key. Here, above both layers, as the definitions may not
+    import the schemas, which the registry hands."""
+    from femkit.projects.schemas import PartFile
+    parts, out, units = _registered().parts, [], Units(cat.units)
+    for table, t in cat.keys.items():
+        if t.declared != "schema":
+            continue
+        if t.part not in parts:
+            out += _issues(DefinitionError(catalogue.located(root, "keys"), [(f"{table}.part", say(
+                "{part} is no part's schema (they are: {parts})", part=t.part, parts=sorted(parts)))]))
+            continue
+        if t.rows == "mesher":                  # a mesher's rows, by each setting's name alone
+            settings = {n for n in parts[t.part].model_fields if n not in PartFile.model_fields}
+            for name, mesher in cat.meshers.items():
+                problems = [(f"recipe.{key}", say("{key} is no setting of a mesh recipe (they are: {settings})", key=key,
+                                                  settings=sorted(settings))) for key in mesher.recipe if key not in settings]
+                problems += [("recipe", say("{key} has no row: what the mesher does with it", key=key))
+                             for key in sorted(settings - set(mesher.recipe))]
+                out += _issues(DefinitionError(catalogue.located(root, "meshers", name), problems)) if problems else []
+            continue
+        keys = engine_files.schema_keys(table, parts[t.part], t.field, t.joined, PartFile.model_fields)
+        for name, m in cat.maps.items():
+            problems = engine_files.held_to(keys, [(place, r) for place, r in m.rows() if place[0] == table], [], units)
+            out += _issues(DefinitionError(catalogue.located(root, "maps", name), problems)) if problems else []
     return out
 
 

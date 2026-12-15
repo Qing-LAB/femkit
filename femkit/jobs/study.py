@@ -47,7 +47,7 @@ from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, S
 from femkit.core.schema import DefinitionError, Model, render
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions import catalogue
-from femkit.definitions.meshers import route
+from femkit.definitions.engines import mesh_route
 from femkit.definitions.stages import file_of
 from femkit.geometry import steps as geometry_steps
 from femkit.jobs import flow, folder as run_folder, folders, launch, layout, prepare, record, runs, writing
@@ -256,8 +256,9 @@ def _live(jobs: list[states.Seen], seen: Mapping[str, states.Seen]) -> bool:
 MACHINE_IN_NAME = "machine-in-name"
 #: The codes of the notes prep says of what an engine does not take of what a study asks, on each
 #: solve they concern, never a refusal (models.md § 7): a key of the mesh recipe the route's mesh
-#: does not take; several ranks for an engine whose input is a program, each rank solving it whole.
-RECIPE_NOT_TAKEN, WHOLE_ON_EACH_RANK = "recipe-not-taken", "whole-on-each-rank"
+#: does not take; several ranks for an engine whose input is a program, each rank solving it whole;
+#: a line the engine writes by a row no run has checked (translation.md § 5).
+RECIPE_NOT_TAKEN, WHOLE_ON_EACH_RANK, NOT_CHECKED = "recipe-not-taken", "whole-on-each-rank", "not-checked"
 
 
 class PrepCase(Model):
@@ -544,10 +545,13 @@ def _step_stages(p: Prep, ctx: Context) -> None:
 def _notes(p: Prep, ctx: Context) -> list[Issue]:
     """What the engine does not take of what the study asks, each a note on the solves it concerns,
     never a refusal (models.md § 7): each key of the mesh recipe the study's recipe states whose row
-    on the route of the engine's plan says the route does not take it — from that declared row; and,
+    on a mesher of the engine's route to the case's mesh leaves it out, `left_out`, with that row's
+    note (translation.md § 6.5); and,
     for an engine whose input is a program — its parser names its solve entry — a study whose
     solve asks more than one rank, the main loop running whole on each, so each rank solves the
-    whole problem and writes the same files."""
+    whole problem and writes the same files; and each line a solve writes by a row of the engine's
+    map no run has checked, by the row's map key and its level or choice, written all the same
+    (translation.md § 5: "not checked by a run on `<engine>` yet")."""
     solves = [s for s in p.derived.stages.values() if s.handed is not None]
     if not solves:
         return []
@@ -557,17 +561,18 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     out: list[Issue] = []
     recipe = study.cites(p.c, "mesh", p.part.data.mesh)
     component = study.cites(p.c, "component", p.part.data.component)
-    taken = route(p.c.plans[engine], study.given(component.data))
-    for key, row in (taken.recipe.items() if taken is not None and recipe is not None else ()):
-        stated = getattr(recipe.data, key, None)
-        if row.status == "unsupported" and stated not in (None, {}, []):
-            out.append(door.finding(p.opened, Address(recipe.address.kind, recipe.address.name, (key,)),
-                                    code=RECIPE_NOT_TAKEN, severity="info",
-                                    sentence=say("{engine} meshes without this recipe's {key}: {setting}. It concerns "
-                                                 "{concerns}", engine=engine, key=key,
-                                                 setting=Sentence.plain(row.setting), concerns=concerns)))
-    definition = catalogue.environments(ctx)[p.c.engines[engine]]
-    kind = p.c.plans[engine].solve.kind
+    definition = p.c.engines[engine]
+    taken = mesh_route(definition.route, study.given(component.data))
+    for one in (taken.stages if taken is not None and recipe is not None else ()):
+        for key, row in getattr(p.c.tools.get(p.c.stages[one.kind].tool, {}).get(one.tool), "recipe", {}).items():
+            stated = getattr(recipe.data, key, None)
+            if row.outcome == "left_out" and stated not in (None, {}, []):
+                out.append(door.finding(p.opened, Address(recipe.address.kind, recipe.address.name, (key,)),
+                                        code=RECIPE_NOT_TAKEN, severity="info",
+                                        sentence=say("{engine} meshes without this recipe's {key}: {note}. It concerns "
+                                                     "{concerns}", engine=engine, key=key,
+                                                     note=Sentence.plain(row.note), concerns=concerns)))
+    kind = definition.route.solve.kind
     ranks = writing.table(ctx, p.opened, p.part, kind).ranks
     if definition.parser.solve is not None and ranks > 1:
         table = catalogue.tools(ctx).kinds[kind].resources
@@ -577,6 +582,21 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
                                              "each rank solves the whole problem and writes the same files. It "
                                              "concerns {concerns}", engine=engine, ranks=say(text.count(ranks, "rank")),
                                              concerns=concerns)))
+    lines: dict[tuple[str, str | None], list[str]] = {}
+    for s in solves:
+        for handed in s.handed:
+            for line in solving.unchecked(definition, handed):
+                lines.setdefault(line, [])
+                if s.id not in lines[line]:
+                    lines[line].append(s.id)
+    for (key, at), ids in lines.items():
+        said = say("{count} of {study} ({solves})", count=say(text.count(len(ids), "solve")), study=study_name,
+                   solves=[cases.short(i) for i in ids])
+        out.append(door.finding(p.opened, Address(p.part.address.kind, study_name), code=NOT_CHECKED, severity="info",
+                                sentence=say("{key}, {at}: not checked by a run on {engine} yet. It concerns {concerns}",
+                                             key=key, at=at, engine=engine, concerns=said) if at is not None else
+                                say("{key}: not checked by a run on {engine} yet. It concerns {concerns}", key=key,
+                                    engine=engine, concerns=said)))
     return out
 
 
@@ -586,10 +606,10 @@ def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput] | N
     that set — run here once for each, and nowhere else (workflow.md § 4) — its form rendered by
     femkit and checked against femkit's own list; none, its refused elements kept for the one
     refusal the inputs step ends with, where its writer refuses any (§ 7)."""
-    definition = catalogue.environments(ctx)[p.c.engines[p.req.engine]]
+    definition = p.c.engines[p.req.engine]
     out = []
     for handed in s.handed:
-        f = solving.parser(definition).write(handed)
+        f = definition.parser_module.write(handed)
         if f.refused:
             p.unwritable[s.address] = f.refused
             return None
@@ -1256,7 +1276,7 @@ def _engines(ctx: Context, after: impact.Side, held: list[tuple[RunFolder, str, 
     for rf, _, _, folder in held:
         record_ = rf.record(folder)
         engine = record_.value.record.engine if record_.reads else None
-        if engine is not None and engine not in found and engine in after.c.plans:
+        if engine is not None and engine not in found and engine in after.c.engines:
             found.append(engine)
     return found
 

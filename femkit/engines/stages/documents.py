@@ -84,9 +84,12 @@ and the one read (models.md § 2). A sentence a program says — a stop, a verdi
 value's why — is made by the message renderer and written as its `data`: its template and each
 value by its name, which femkit reads back whole (`Sentence.of`, core.md § 12).
 
-Beside the documents lies the one rule of where an engine's input puts a group, read from the
-group's dimension and the frame's (`placed`, geometry.md § 7), and how far below the frame's it
-lies (`codimension`), for every writer, conversion and mesher, in a job or in femkit's process.
+Beside the documents lie a group's levels, the one closed list of how many dimensions a group lies
+below its component's frame — `body`, `boundary`, `two_below`, `three_below` (`LEVELS`,
+translation.md § 4) — and their one reader, a group's level from its dimension and the frame's
+(`placed`, geometry.md § 7), by how far below the frame's it lies (`codimension`): for every writer,
+conversion and mesher, in a job or in femkit's process, and for the map's schema model, the meshers'
+and the converters' `keeps`, which read the words here.
 """
 
 from __future__ import annotations
@@ -332,15 +335,24 @@ def sha256(path: str) -> str | None:
     return digest.hexdigest()
 
 
+#: A group's level: how many dimensions it lies below its component's frame (translation.md § 4) —
+#: in 3-D a volume, a surface, a curve, a point; in 2-D a surface, a curve, a point. The one closed
+#: list, by codimension, read by every reader of a level: here, the map's schema model, and the
+#: meshers' and the converters' `keeps`.
+BODY, BOUNDARY, TWO_BELOW, THREE_BELOW = "body", "boundary", "two_below", "three_below"
+LEVELS = (BODY, BOUNDARY, TWO_BELOW, THREE_BELOW)
+
+
 def placed(dimension: int, frame: int) -> str:
-    """Where an engine's input puts a group of ``dimension`` in a geometry of ``frame``'s dimension:
-    a body, of the frame's own dimension, else a boundary (geometry.md § 7)."""
-    return "body" if dimension == frame else "boundary"
+    """The level of a group of ``dimension`` in a geometry of ``frame``'s dimension, by how far below
+    it lies (geometry.md § 7; translation.md § 4): a body, of the frame's own dimension; a boundary,
+    one below; then two and three below — what an engine's input puts the group by."""
+    return LEVELS[codimension(dimension, frame)]
 
 
 def codimension(dimension: int, frame: int) -> int:
-    """How far a group of ``dimension`` lies below ``frame``'s dimension: 0 a body, 1 a face — what
-    a converter's `hands` counts by (geometry.md § 8)."""
+    """How far a group of ``dimension`` lies below ``frame``'s dimension: 0 a body, 1 a face, the
+    index of its level (`LEVELS`)."""
     return frame - dimension
 
 

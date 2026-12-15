@@ -444,15 +444,17 @@ each group's dimension to the person's script
 the script reads it as `defs.groups.<group>.dimension`
 ([`translation.md`](translation.md) § 9).
 
-**Where an engine's input puts a group is read from its dimension.** A
-group of the frame's dimension is a body. Any other group is a boundary. In
-Elmer, that is a `Body` section or a `Boundary Condition` section. What the
-writer input holds of each group is stated once, in
-[`models.md`](models.md) § 9.1. What prep does with each line's outcome is
-stated in § 7 there. What the engine does not take of what is written is that
-solve's error, in the engine's words. With the map (plan § 4, checklist item
-14e), the map's row for each level of group decides what is written on a
-body or a boundary ([`translation.md`](translation.md) §§ 4, 6.2).
+**A group's level is read from its dimension.** A group of the frame's
+dimension is a body; one a dimension below it, a boundary; then two below
+and three below ([`translation.md`](translation.md) § 4). What the writer
+input holds of each group is stated once, in [`models.md`](models.md)
+§ 9.1. What prep does with each line's outcome is stated in § 7 there.
+What the engine does not take of what is written is that solve's error, in
+the engine's words. The map's row for each level of group decides what is
+written on it ([`translation.md`](translation.md) §§ 4, 6.2). Not built
+yet (plan § 4, checklist item 14e, step 5): each engine's writer places a
+body's line in a body's section, Elmer's `Body`, and any other group's in
+a boundary's, Elmer's `Boundary Condition`.
 
 ## 8. Each engine's route to the mesh
 
@@ -491,7 +493,8 @@ declares:
 
 - what it `reads`: a mesh;
 - the geometry orders it converts;
-- the levels it `keeps`, by their names, `body` and `boundary`
+- the levels it `keeps` in each frame's dimension, by their names:
+  `elmergrid` keeps `body` and `boundary` in both
   ([`translation.md`](translation.md) §§ 4, 5);
 - its conversion, in words;
 - its program and its check, each an entry of `programs.toml` by its path,
@@ -503,9 +506,8 @@ declares:
   ([`jobs.md`](jobs.md)).
 
 It names no environment and no process count. Not built yet (plan § 4,
-checklist item 14e): today a converter states the levels it keeps as
-numbers, `hands = [0, 1]`, and its document of the groups it keeps is
-named `handed`.
+checklist item 14e): its document of the groups it keeps is named
+`handed`.
 
 **The report.** The stage that makes the engine's mesh writes its
 **report**, `mesh/report`, beside it. That stage is a conversion, or a
@@ -678,7 +680,8 @@ the linked files, and that ElmerSolver reads it there, is measured
     does not read the mesh Netgen then saves ("co dim 3 elements not
     implemented for dimension < 3"; measured 2026-12-09, Netgen 6.2.2606).
     So such a group is left unnamed, the program's log says so, and the
-    mesh check names it.
+    mesh check names it. Its `keeps` says so for each frame: every level in
+    3-D, `body` and `boundary` in 2-D.
   - Its program is the `netgen` mesher's, `stages/netgen_mesh.py`, a fixed
     program as Gmsh's meshing program is. It reads the recipe and the
     groups through the documents module, as Gmsh's does, and writes its

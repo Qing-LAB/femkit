@@ -175,7 +175,7 @@ an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
 1. [ ] **14e, the map**, then **14v**, an array's coordinates in their
-   declared units; then T's slices 2–5 (15–18), 18b, 18c.
+   declared units; then T's slices 2–5 (15–18), 18b, 18c, 18d.
 2. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
 3. [ ] **22 M4**, M8, M9, R4, the bowtie.
@@ -265,30 +265,13 @@ has not given yet; such an item is built only after it.
       syntax, its status reader and its result reader alone. What the two
       parsers write twice today goes: the element's and the word's lookups,
       the constant, and a group not kept and its placement.
-    - An engine's sections, each with what it is written for, are read by
-      the loader from the tables' layout of femkit's program package, and
-      declared nowhere else. The words of each closed list, a group's
-      levels and what a section is written for, are written once
-      (`translation.md` §§ 4, 6.4).
     - An engine's formulations come from its map alone, never from a list in
       its parser.
     - What an engine does not take is said at prep as a note, never a
       refusal, its row's reason carried as data for the message renderer.
-    - One engine, one folder: its `engine.toml` holds its route, its parser
-      and what holds for every formulation, and its map of each formulation
-      lies beside it; the levels it keeps are its route's, each tool's
-      `keeps`. One loader returns one checked engine. A map no environment
-      uses is refused.
-    - The design layer finds an engine's declaration through that loader,
-      by the engine's name: `catalogue.engines`, each engine with the
-      environment the run layer's table runs it in, which the check frame
-      and the graph read today to find its declaration, goes
-      (`framework.md` § 7.1).
-    - The list of keys is declared once, as data; today it is written in
-      code four times, so a new key needs code in three modules.
-    - One outcome vocabulary for maps and meshers' routes: exact,
-      approximated, left out, unsupported. "Result" is kept for how a run
-      ended.
+    - The writer input's tables, built in code from each map table by
+      table until the match (`translation.md` § 4), go with it: no module
+      writes a key's name.
     - An `unsupported` line holds back the solves it concerns, and prep
       succeeds (ADR 0034); today the code refuses the whole prep. With it
       come the held-back record, the stage's `held_back` and prep's task
@@ -309,13 +292,11 @@ has not given yet; such an item is built only after it.
     - `defs`, what a geometry or an observables script reads
       (`translation.md` §§ 9–10), as § 4, T, "The map" says; the
       script-definitions test goes with it.
-    - The load check does what `translation.md` § 8 says, `when` checked
-      on every row; and a row's `checked` held to its engine's fixtures by
-      the basic test of the maps.
-    - A bug: the parser module is imported in two places.
+    - `translation.md` § 8's test 2, a changed value changes the input,
+      with the grammar the match hands its lines.
     - The tests of the interim writers go with them: `test_geometry_materials`'
       script-definitions test, `test_translation`'s word-or-constant and
-      material-on-a-face tests, NGSolve's sections test.
+      material-on-a-face tests.
 
     Settled by the documents (2026-12-14), each with step 6:
     - The `[groups] shared` row is applied in the solve's names check, in
@@ -328,9 +309,35 @@ has not given yet; such an item is built only after it.
       customization with M8.
 
     Its steps, in series, each landed alone:
-    4. One engine, one folder, one loader: `engine.toml`, the keys as data,
-       the outcome vocabulary, the load check of § 8, the meshers' `keeps`;
-       the design layer finding an engine through the loader. L.
+    4b. Where a kind stands (the person, 2026-12-15: "those keywords are not
+       applicable to volume at all and therefore should be an error rather
+       than unsupported"). A line femkit's own science gives no meaning is a
+       mistake in the files, never an engine's `unsupported`. Each
+       formulation declares, once, where each of its condition and source
+       kinds stands, as its science document says it (electrostatics: a
+       condition on a face, `charge_density` in a body), and the element
+       families its unknown takes (electrostatics: a scalar in H1, never
+       Nédélec). Where a study pairs a physics with a component, a kind on a
+       group of another level is an error of `project check` at the
+       physics' key, naming where the kind stands, the component's groups
+       of that level its choices, as `not-promised` is; an element family
+       its unknown cannot take is an error at the study's
+       `numerics.element`. Each map keeps rows only where a kind can stand,
+       and the completeness rule says so (`translation.md` § 8). Contracts
+       first (`models.md` § 3, `translation.md` §§ 5 and 8, the
+       formulation's declaration), shown to the person before building.
+       `potential` stands on a face or on a body (the person, 2026-12-15:
+       an imported conductor, or one geometry serving an optical and an
+       electrostatic study, is held as a body, never cut out and its faces
+       named): the potential holds throughout the body and on its surface,
+       and electrostatics reads no property of a held body, so a metal
+       whose data is optical fills it in both studies; each engine's row
+       written (Elmer's Body Force `Potential`, ElmerSolver Manual § 8.1;
+       NGSolve's region held in femkit's library) and measured on the unit
+       square, its left side at 0 V and its right half held at 1 V, φ = 2x
+       in its left half. On an edge or a point it stays an error. ADR 0033
+       decision 3 and `geometry.md` § 7, "a condition may stand on any
+       group", rewritten to say so. M.
     5. The match and a grammar that spells: formulations from the map, a
        note never a refusal, steps and physics as lists; the interim
        writers and their tests go. L.
@@ -384,6 +391,29 @@ has not given yet; such an item is built only after it.
     A row's `checked` stays with 14e: it names the measured run that showed
     the row is written as declared, a fact about the map, not an accuracy
     tolerance. After 18 and 18b. M.
+18d. [ ] Axisymmetric electrostatics in both engines (the person,
+    2026-12-15: "the geometry is a 2d presentation of a 3d problem and it
+    needs that information. elmer is already designed to do this
+    translation while ngsolve needs explicit handling … for now I am ok to
+    handle this within the ngsolve script, such that when this information
+    is provided the ngsolve card/module/script handle it with correct
+    process"). The drawing and its mesh are a flat 2-D one's; what differs
+    is the equation solved on it, each integral weighted by the radius
+    (science § 6). Elmer states it by one line, `Coordinate System = Axi
+    Symmetric`, its own code doing the rest: which coordinate it takes as
+    the radius measured (Left by R1, below). NGSolve has no such line:
+    its electrostatics module, `formulations/electrostatics.py`, given the
+    physics' meaning `axisymmetric` and the frame's axis, weights each of
+    its integrals by the radius, the frame's other coordinate; its row
+    becomes `exact`. Both held on a coaxial cable's exact potential, its
+    inner face at 1 V and r = 1 mm, its outer at 0 V and r = 2 mm, φ(1.5
+    mm) = ln(2/1.5)/ln 2 ≈ 0.415 V, where the flat reading gives 0.5 V; and
+    against each other. Settled with it: what the person's observables are
+    told of the meaning, an integral over the drawing standing for one
+    radian of the solid. Until then NGSolve's row stays `unsupported`, its
+    reason naming both ways that work today: the drawing revolved into 3-D
+    in the geometry script, `full`, or the study solved in Elmer. After
+    18c. M.
 
 **After T**
 
@@ -527,9 +557,9 @@ layer from the bottom, each module's tests first.
 the next starts, each with its own acceptance and the manual's chapters it
 reaches. The match, a solve held back by a line its engine cannot take, and
 each line's outcome in a solve's record come with "The map" (checklist item
-14e), built before slice 2. Since it changes every solve's record, "The
-map" makes each solve written before it anew once; no released femkit
-holds them. `study match`, `case match` and the proof are slice 5's.
+14e), built before slice 2. Each of its steps that changes what a solve's
+writer is handed makes each solve written before it anew; no released
+femkit holds them. `study match`, `case match` and the proof are slice 5's.
 
 **Slice 1**, `laplace_square` in Elmer end to end, is built. Carried into
 slice 2: a prepared case's input hashes, and the build each run entered
@@ -590,14 +620,15 @@ broke for NGSolve is answered in the map's shape (`translation.md` § 6.2).
   - `femkit/data/engines/elmer/engine.toml` and
     `formulations/electrostatics.toml`, made from Elmer's environment file's
     `[plan]`, `[parser]` and `[inputs.*]`, which leave it; the environment
-    file keeps `engine` and how it is installed;
+    file keeps how it is installed alone, and which engine runs in it is the
+    run layer's one table's (`translation.md` § 3; `definitions.md` § 2.2);
   - a row for every key at every level Elmer's routes keep, and for every
     choice, `sources.charge_density` among them, written with the note "not
     checked by a run on elmer yet" until slice 4 measures it;
   - `[defaults]` and `fixed` as data with their section and keyword, with
     `when` where they hold for one choice; the element's compound choices;
-    the `femkit.*` rows — the mesh's folder, the coordinates' scaling, the
-    results' folder and the output's name — with their hooks;
+    the `femkit.*` rows — the mesh's folder, the coordinates' scaling and the
+    results' folder — with their hooks;
   - the meaning's choice carrying the frame's axis of revolution
     (`axisymmetric` about `x` or `y`), Elmer's rows for each written with
     the note until its axisymmetric frame is measured (Left by R1, below);
@@ -893,7 +924,12 @@ reaches read against its code by the review with nothing left differing.
   several ranks measured, and whether the outputs check still finds a
   solve's declared `<name>_t0001.vtu` there; whether `Element = "n:1"` on a
   second-order mesh solves at degree 2, one unknown per mesh node, rather
-  than the degree stated, measured; and what is not measured said so where
+  than the degree stated, measured — Elmer's degree is its mesh's (its
+  quadratic elements, ElmerSolver Manual appendix D; ElmerGrid keeping
+  Gmsh's second order), so where it does, Elmer's `lagrange/2` row is
+  written for a recipe of order 2 and a study of degree 1 on such a mesh
+  carries its note, map rows alone, Elmer doing the work (2026-12-15);
+  and what is not measured said so where
   the person reads it — the preview, `case show` — not only in a
   definition's comment (`conventions.md` § 2, "What is not measured keeps
   working").
@@ -1473,8 +1509,8 @@ under H; V's, under V.
 ## 6. Decisions not yet in a contract
 
 The register of decisions in force is [`../design.md`](../design.md)'s
-settled choices, each line naming the ADR or contract that states it. One
-is waiting:
+settled choices, each line naming the ADR or contract that states it. Two
+are waiting:
 
 - **Seeing a case's fields** (the person, 2026-11-28): the person's own
   figures, drawn by their `observe.py` with matplotlib in `postprocess`,
@@ -1484,6 +1520,27 @@ is waiting:
   vtk.js a new dependency the person approves when it is added. It amends
   [ADR 0002](../decisions/0002-paraview-visualization-boundary.md), whose
   status says so; its record is written with its step (§ 4, V).
+- **NGSolve's modules, well rounded** (the person, 2026-12-15: "this is
+  actually the next part of the project: modularize ngsolve so that we
+  provide well rounded and flexible ngsolve modules that can be fed with
+  the information and combined to solve a problem. this is a later
+  development"). Elmer is an application whose own solvers turn a line
+  into the work, such as its axisymmetric coordinates; NGSolve is a
+  toolkit, and what its solvers do is femkit's library and modules
+  ([ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)).
+  How those modules are made flexible and combined, taking the frame's
+  meaning and the like as information, is designed as a whole when that
+  development starts; until then each need is handled in its formulation's
+  module (§ 4, 18d). Its ADR is written with it. An iterative solve the
+  same (the person, 2026-12-15: "eventually ngsolve card/module can
+  provide such options to switch automatically from made-api/modules but
+  for now, we can leave this as manual switch"): until a model first needs
+  it, NGSolve's row stays `unsupported`; then it is built as the person's
+  switch, `numerics.solver.kind = "iterative"` with the preconditioner
+  named by NGSolve's own name, never femkit's guess, and femkit's library
+  adds only the check that the solve converged, since NGSolve's own
+  `CGSolver` prints a warning at its step limit and goes on
+  (`krylovspace.py`, 6.2.2606).
 
 ## 7. Framework debts, not yet scheduled
 

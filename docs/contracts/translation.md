@@ -161,7 +161,10 @@ files, which hold the mesh recipe's rows and the levels each keeps (§ 6.5).
 - **One engine, one folder, one loader.** Everything femkit declares of an
   engine lies in its folder, `femkit/data/engines/<engine>/`: its
   `engine.toml` (§ 6.4) and its map of each formulation it solves (§ 6.1).
-  One loader reads the folder and returns one checked engine (§ 8). Every
+  One loader, the catalogue's, reads the folder — its `engine.toml` and its
+  maps, each a type of the catalogue's one list with its own model
+  ([`definitions.md`](definitions.md) § 2.1) — and returns one checked
+  engine (§ 8). Every
   reader of an engine, the match, the grammar, prep's stages step and
   `study match` among them, takes it from that loader, and none reads the
   folder's files on its own.
@@ -185,15 +188,15 @@ files, which hold the mesh recipe's rows and the levels each keeps (§ 6.5).
 - **The shape of each file is its schema model's.** The fields of a row,
   the tables of a map key and the outcomes are closed lists of the one
   schema model of a map, which the definitions domain loads
-  ([`definitions.md`](definitions.md)). No other file lists them. Two
+  ([`definitions.md`](definitions.md)). No other file lists them: the
+  declaration of the keys (§ 4) holds an entry for each of those tables,
+  refused at load where it leaves one out or names another
+  ([ADR 0034](../decisions/0034-the-translation-is-a-map.md) decision 8:
+  "the closed lists are the map's schema model's"). Two
   closed lists are shared with femkit's programs, which cannot read that
   model: a group's levels (§ 4) and what a section is written for (§ 6.4).
   Each is held once where its section says, and the schema model reads it
   there.
-
-Not built yet (plan § 4, checklist item 14e): the engines' folders and
-their one loader. Today several modules read an engine's declarations from
-its environment's file (§ 6.4).
 
 ## 4. Naming rules
 
@@ -213,14 +216,18 @@ first part says where you write the line:
 | `mesh` | a setting of a mesh recipe | `mesh.size`, `mesh.growth` |
 | `femkit` | nothing: a value femkit hands the engine itself | `femkit.mesh`, `femkit.scaling`, `femkit.results` |
 
-**The keys are declared once, as data**, in `femkit/data/keys.toml`: each
-table of map keys, where the keys of each are declared (a formulation, the
-property list, a part's schema), and the keys of femkit's own values. The
-reference renders it. The match, the writer input, the load check (§ 8) and
+**The keys are declared once, as data**, in `femkit/data/keys.toml`: for
+each table of map keys, the closed list the map's schema model holds
+(§ 3), where its keys are declared (a formulation, the property list, a
+part's schema), how a key of it stands (on a group, with choices, with
+parameters), and where its rows lie (each formulation's map,
+`engine.toml`, or each mesher's `[recipe]`); and the keys of femkit's own
+values. The reference renders it. The match, the writer input, the load check (§ 8) and
 the names under `defs` (§ 10) all read it. No module writes a key's name,
 so a new key is data alone (§ 11). Not built yet (plan § 4, checklist item
-14e): today the list is written in code, four times, and the table above
-stands for it.
+14e, steps 5 and 7): the match and the names under `defs`. Until the match,
+the writer input is handed each map's rows as the tables its writer reads,
+which code builds table by table.
 
 - A name is lowercase ASCII in `snake_case`: the name femkit declares the
   key by.
@@ -261,9 +268,7 @@ from its dimension, in the stage programs' documents module,
 `femkit/engines/stages/documents.py`, which femkit's programs and its own
 process share ([`framework.md`](framework.md) § 5). The map's schema model,
 the meshers' and the converters' `keeps`, the match and the grammar read
-them there. Not built yet (plan § 4, checklist item 14e, step 4): today
-that reader gives `body` or `boundary` alone, and the parsers and Elmer's
-conversion write those words again.
+them there.
 
 **Outcomes** are `exact`, `approximated`, `left_out` and `unsupported`
 (§ 5). They are the one vocabulary of every row: an engine's map's and a
@@ -322,10 +327,14 @@ each line that is `approximated` or `left_out`, and each line whose row is
 not checked, beside its proof ([`models.md`](models.md) § 10.1).
 
 **A level the route does not keep.** Each mesher and each converter
-declares the levels it keeps, `keeps`. An engine's route keeps the levels
-that every stage of it keeps. A line on a group of any other level is
-`unsupported`, and its reason names the stage that drops the level. No row
-repeats this.
+declares the levels it keeps, `keeps`, for each frame's dimension: a level
+names how far below its frame a group lies, and a tool may keep a level in
+one frame and not the other, as Netgen keeps a group of points in 3-D and
+none in 2-D ([`geometry.md`](geometry.md) § 8). An engine's route keeps,
+in a frame, the levels that every stage of it keeps there. A line on a
+group of any other level is `unsupported`, and its reason names the stage
+that drops the level. No row repeats this. A map has a row at each level
+some route of its engine keeps in some frame (§ 8).
 
 **A fact of a group beyond its level.** NGSolve's input gives each element
 one name, and what ElmerGrid does with an element two groups share is not
@@ -394,7 +403,7 @@ has a row for each choice. Any other key has one row, its own table.
 | `sign` | `1`, or `-1` where the engine's keyword takes femkit's value negated | with `keyword` and a value |
 | `unit` | the unit the keyword takes. femkit converts the value into it | with `keyword` and a value |
 | `when` | the choice of another key that this row needs: `{ "numerics.solver.kind" = "iterative" }` | optional |
-| `forms` | for a value you may write as a field's formula or as data ([`models.md`](models.md) § 3), and for a material's data given as a table or a model ([`materials.md`](materials.md) § 3): the outcome of each such form, with its own `hook`, `note` or `why` | where the key takes such forms |
+| `forms` | for a value you may write as a field's formula or as data ([`models.md`](models.md) § 3), and for a material's data given as a table or a model ([`materials.md`](materials.md) § 3): the outcome of each such form, with its own `hook`, `note` or `why`. Not built yet (plan § 4, T, slice 4) | where the key takes such forms |
 | `note` | what was done, in one plain sentence | for `approximated` and `left_out` |
 | `why` | why the engine's input cannot state the line, in one plain sentence | for `unsupported` |
 | `checked` | the name of the measured run in the engine's fixtures that holds the row (§ 8) | where one does |
@@ -456,17 +465,13 @@ has a row for each choice. Any other key has one row, its own table.
 - `fixed` and `[defaults]`: the fixed lines and defaults of every
   formulation;
 - the rows of femkit's own values, `femkit.*`: the mesh's folder, the
-  coordinates' scaling from the frame's unit, the results' folder and the
-  output's name;
+  coordinates' scaling from the frame's unit and the results' folder;
 - `[groups]`: the row for a fact of a group beyond its level (§ 5).
 
-Not built yet (plan § 4, checklist item 14e). Until then each engine's
-definition is its environment's file: its route is `[plan]`, its parser
-`[parser]`, which also names the environment its read runs in, and its
-rows `[inputs]`. NGSolve's lists its tables' sections again, held to the
-layout by a test. The words of what a section is written for are written
-twice, as a section's "level", in the definitions' model and in the
-tables' layout.
+Not built yet: its `syntax`, with a field's formula (plan § 4, T, slice
+4); and its fixed lines and its rows' hooks, with a grammar that spells
+(plan § 4, checklist item 14e, step 5). Until then each parser writes those
+lines in its own code.
 
 ### 6.5 The mesh recipe's rows
 
@@ -486,10 +491,6 @@ mesh made without it still answers the problem you wrote. Netgen's rows
 for `sizes` and `growth` are so. Their note says that Netgen meshes at the
 recipe's `size`, with no local size and its own grading, and prep says it
 on each solve whose recipe states them ([`models.md`](models.md) § 7).
-
-Not built yet (plan § 4, checklist item 14e): the rows on each mesher.
-Today each route of an engine's `[plan]` holds its own map of the recipe's
-keys, each with a `status` of `exact`, `approximated` or `unsupported`.
 
 ### 6.6 An example
 
@@ -530,7 +531,9 @@ iterative_method = { section = "solver", keyword = "Linear System Iterative Meth
 The source's row has no `checked`: no run has checked it yet, so prep
 writes it with the note "not checked by a run on elmer yet".
 
-Not built yet (plan § 4, checklist item 14e).
+Not built yet (plan § 4, checklist item 14e, step 5): the fixed lines, which
+Elmer's parser writes in its own code until then; and the source's line,
+which its parser still refuses.
 
 ## 7. The grammar
 
@@ -595,6 +598,16 @@ file, and returns one checked engine. The load checks:
 - its `unit` measures what the key's unit measures, and its `sign` is `1`
   or `-1`.
 
+The keys a part's schema declares, the study's numerics and the mesh
+recipe's settings, are the models' and the geometry's, which lie above
+the definitions domain in the layers' order
+([`framework.md`](framework.md) § 1): the loader cannot read them. So
+`schema check`, which the registry hands the part schemas, holds each
+map's rows of such a key, and each mesher's rows of the recipe, to its
+schema, last ([`definitions.md`](definitions.md) § 2.3). At load, a
+`when` naming such a key is held to the choices the map's own rows name
+for it.
+
 **A measured run has a name.** An engine's measured runs lie in one file
 of its fixtures, `fixtures/measured.json` (§ 11), and each run there has a
 name of its own in that file. A row's `checked` is that name, such as
@@ -628,10 +641,8 @@ load every map first.
    So a wrong sign fails a test, never a run of yours
    ([ADR 0027](../decisions/0027-the-translation.md) decision 24).
 
-Not built yet (plan § 4, checklist item 14e): the load check, the runs'
-names and the tests above. Today a fixture's runs have no names: they are
-grouped by what each measured, and the parser's test finds each by its
-condition kind or its choice.
+Not built yet (plan § 4, checklist item 14e, step 5): test 2, which holds
+the grammar the match hands its lines.
 
 ## 9. What your scripts read — `defs`
 
@@ -1064,6 +1075,8 @@ library call it:
     no engine's module;
   - a parser's names the package's status and read, and the tables'
     layout;
+  - the tables' layout's names the form of an engine's input, `form.py`,
+    whose words of what a section is written for it reads (§ 6.4);
   - the library's names the tables' layout and the reporting module;
   - a formulation's module names the library and the tables' layout.
 

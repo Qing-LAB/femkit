@@ -3,7 +3,9 @@
 # carries each promised group onto them by its pieces' centre and measure before Netgen's geometry is
 # built, meshes them at the recipe's size as Netgen's largest element size, maxh, and writes
 # Netgen's own mesh with every name, the region map and the report of the engine's mesh, since it
-# makes NGSolve's mesh at once. An engine's plan names it — NGSolve's, from the geometry.
+# makes NGSolve's mesh at once. An engine's route names it — NGSolve's, from the geometry. It keeps
+# a group of faces, of edges and of points in 3-D, and in 2-D no group of points (geometry.md § 8;
+# measured 2026-12-09, below).
 description = "Netgen with its OpenCASCADE kernel"
 dimensions = [2, 3]
 # Order 1 alone: Netgen's mesh as it is made. Order 2 is the solve's curving of that mesh from the
@@ -24,6 +26,7 @@ arguments = ["{recipe}", "{geometry}", "{groups}", "{mesh}", "{regions}", "{repo
 check = ["{python}", "{zip}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}", "{report}"]
 reads = { geometry = "geometry/brep", groups = "geometry/groups" }
 writes = { mesh = "mesh/netgen-vol", regions = "mesh/regions", report = "mesh/report" }
+keeps = { 2 = ["body", "boundary"], 3 = ["body", "boundary", "two_below", "three_below"] }
 basis = """measured 2026-12-03 on NGSolve and Netgen 6.2.2606 with OpenCASCADE 7.9.3, on the Laplace geometry \
 femkit's geometry stage wrote: every group carried by its pieces' centre and measure before Netgen's geometry \
 was built reached the mesh by name, and names set on a geometry already built were lost; meshes at maxh 0.1, \
@@ -33,3 +36,11 @@ two boxes fragmented with a sphere in 3-D, a group of faces, of edges and of poi
 lists a piece several shapes share once for each, and a sphere's degenerate edges at its poles share their \
 centre and their measure, 0, so a group holding them is not carried. Not measured: Netgen's grading against a \
 recipe's growth, and a local maxh on a group against its sizes, so neither is taken"""
+
+# What Netgen does with each setting of the mesh recipe (translation.md § 6.5): a setting it does not
+# take is left out, the mesh made without it answering the same problem.
+[recipe]
+size = { outcome = "exact", setting = "Netgen's largest element size, maxh" }
+order = { outcome = "exact", setting = "Netgen's mesh as it is made, at order 1" }
+sizes = { outcome = "left_out", setting = "no local size: a local maxh on a group is not measured against the recipe's sizes", note = "Netgen meshes at the recipe's size, with no local size" }
+growth = { outcome = "left_out", setting = "no growth: Netgen's grading is not measured against the recipe's growth", note = "Netgen meshes at the recipe's size, with its own grading" }

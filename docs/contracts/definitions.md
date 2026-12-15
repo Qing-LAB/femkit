@@ -41,8 +41,7 @@ and femkit's standard output translators, with T
 ([`workflow.md`](workflow.md) § 2.4;
 [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
 Each engine is one folder of data, `femkit/data/engines/<engine>/`, read by
-one loader ([`translation.md`](translation.md) § 3); not built yet (plan
-§ 4, checklist item 14e, step 4).
+one loader ([`translation.md`](translation.md) § 3).
 
 A definition changes only when femkit changes. It is reviewed, versioned with
 the code, and covered by the same tests. A person tunes their own machine
@@ -99,7 +98,10 @@ other module keeps one. A definition's name is its file stem:
 `environments/ngsolve.toml` defines the environment `ngsolve`. The stem is
 not repeated inside the file.
 
-Each definition type has one schema model. The model owns every field's
+Each definition type has one schema model. An engine's folder holds two
+types: its `engine.toml`, the type `engines`, and its map of each
+formulation, the type `maps`, which the engines' loader is handed as they
+loaded ([`translation.md`](translation.md) § 3). The model owns every field's
 type, default, allowed values and description. No other module, document or
 command keeps a list of those fields. A model lives in `femkit/definitions/`,
 beside the catalogue. Among those models are a mesher's and a converter's
@@ -180,8 +182,7 @@ A file fails on its own when:
     declares where it runs;
   - an agreement group has one member;
   - it names an engine, a route, a parser or a row (§ 1;
-    [`translation.md`](translation.md) § 11); not built yet (plan § 4,
-    checklist item 14e, step 4);
+    [`translation.md`](translation.md) § 11);
   - it writes again a package of a list it `includes`: a pin is written
     once ([`envs.md`](envs.md) § 3.2);
 - in the run layer's table, `jobs/tools.toml`: it gives the geometry
@@ -225,9 +226,6 @@ fails when a reference names nothing or two disagree:
   one artifact type. The person's own translators are parts of a project,
   and `project check` holds them to the same rule with femkit's
   ([`workflow.md`](workflow.md) § 2.4). Translators come with plan § 4, T.
-
-The checks of an engine's folder are not built yet, plan § 4, checklist
-item 14e (§ 4).
 
 Loading reads only definition files, and the science documents that a
 formulation names (`models.md` § 4.3). It probes nothing, starts no process
@@ -356,15 +354,19 @@ files (§ 2.2), it checks what only the registry can:
   ([`geometry.md`](geometry.md) § 6;
   [`translation.md`](translation.md) § 6.5): they name no key the schema
   does not hold, and leave none without a row, so no setting of the recipe
-  is dropped without its outcome. This is not built yet (plan § 4,
-  checklist item 14e).
+  is dropped without its outcome;
+- each engine's map's rows of a key a part's schema declares, the study's
+  numerics, against that schema ([`translation.md`](translation.md) § 8):
+  every key and choice it declares has a row, and no row names one it does
+  not, so no choice of the study's is left without its outcome.
 
 It checks the stage kinds against the layout because the layout's model and
 reader are the projects domain's, above the catalogue. It checks the
 `resources` and `closing` because the study's schema and the registry lie
 above the catalogue too,
 and the meshers' rows because the recipe's schema is the geometry
-domain's.
+domain's, and the maps' numerics rows because the study's schema is the
+models domain's.
 
 ## 3. `channels.txt` and `control.txt`
 
@@ -441,8 +443,9 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   ([ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)
   decision 10).
   - The geometry orders a route makes are those that all its stages make.
-  - The levels a route keeps are those that all its stages keep, each
-    tool's `keeps` ([`translation.md`](translation.md) § 5).
+  - The levels a route keeps in a frame are those that all its stages keep
+    there, each tool's `keeps` for that frame's dimension
+    ([`translation.md`](translation.md) § 5).
   - Each stage's tool is found among the declarations of its kind's tools:
     a mesh stage's among the meshers, and a conversion's among the
     converters. It is never found by its name alone.
@@ -514,12 +517,6 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   stage, Netgen's meshing, `netgen`. Its route to a component's own mesh,
   `given` then `readgmsh` ([`geometry.md`](geometry.md) § 8), is not built
   yet (plan § 4, T, slice 2).
-
-Not built yet (plan § 4, checklist item 14e): the route in `engine.toml`.
-Today it is the environment's file's `[plan]`, each of its stages a block
-`{ kind, filler }`, read by `definitions/meshers.py`'s `plan`; each route
-holds its own map of the recipe's keys, each with a `status`; and a
-converter states the levels it keeps as numbers, `hands`.
 
 ## 5. Checks
 

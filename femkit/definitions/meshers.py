@@ -1,37 +1,33 @@
-"""`femkit/data/meshers/<id>.toml`, `femkit/data/converters/<id>.toml` and an engine's `[plan]`
-(workflow.md § 2.3; geometry.md § 8; definitions.md § 4): the fillers of the meshing blocks, and
-the plan that composes them.
+"""`femkit/data/meshers/<id>.toml` and `femkit/data/converters/<id>.toml` (workflow.md § 2.3;
+geometry.md § 8): the tools of an engine's route to the mesh.
 
-A mesher is the tool of a mesh block and a converter of a convert block, each declared once (definitions.md
-§ 1): its program and arguments, its check, the artifacts it reads and writes — each by the name its
-program calls it — and where its mesh's geometry order comes from, never where it runs, which is
-the run layer's one table's (jobs.md § 1.3); a converter states besides the
-groups it hands, by how far each one's dimension lies below the frame's (`hands`); a conversion is
-the same whatever the solve's process count, since the solve's own run cuts the mesh where the
-engine's plan names a cut (`Solving.cut`; geometry.md § 8). Neither names an engine, and none is a
-default: an engine's plan names them.
+A mesher is the tool of a mesh stage and a converter of a convert stage, each declared once
+(definitions.md § 1): its program and arguments, its check, the artifacts it reads and writes — each
+by the name its program calls it — the geometry orders it makes, where its mesh's geometry order
+comes from, and the levels of group it keeps in each frame's dimension (`keeps`, by the level words of
+the stage programs' documents module, translation.md §§ 4, 5): a level names how far below its frame a
+group lies, so what a tool keeps is said for each frame — never where it runs, which is the run layer's one table's
+(jobs.md § 1.3). A mesher holds a row for each setting of the mesh recipe (`[recipe]`, translation.md
+§ 6.5): its outcome, by the one vocabulary of a map's rows, and what the mesher does with the setting,
+in words; every engine whose route uses the mesher shares them. A converter says how it converts, and
+what it gives through its run where it writes no mesh of its own; a conversion is the same whatever
+the solve's process count, since the solve's own run cuts the mesh where the engine's route names a
+cut (geometry.md § 8). Neither names an engine, and none is a default: an engine's route names them
+(`definitions/engines.py`).
 
-An engine's plan (`EngineRoute`) is its routes for the mesh — one from the geometry, and one from a mesh
-the component's script writes where it has one — each its blocks in order, at least one, each a
-kind with its filler, and its recipe map: each key of the mesh recipe with its status and the
-setting it becomes; and its solve: the kind that realises it, how it runs a case's loop, and, where
-its engine reads a mesh cut into one part per process, the cut (definitions.md § 4). One function
-reads it, `plan`, and
-one chooses a case's route, `route`, for the graph, a stage's identity and folder writing
-(workflow.md §§ 2–5). No code compares an engine's name.
-
-A mesher, a converter and a plan state only what is measured or cited, in `basis`; what is not
-known is left out.
+A mesher and a converter state only what is measured or cited, in `basis`; what is not known is left
+out.
 """
 
 from __future__ import annotations
 
 from typing import Any, Literal, Mapping
 
-from pydantic import Field, ValidationInfo, field_validator, model_validator
+from pydantic import Field, ValidationInfo, model_validator
 
 from femkit.core.schema import Model, placeholders, refuse
 from femkit.core.sentence import Sentence, one_of, parsed, say
+from femkit.definitions.engines import Level, Outcome, outcome_problems
 from femkit.definitions.stages import ArtifactType, Role, arguments_problem, ran, reserved
 
 Order = Literal[1, 2]   # a geometry order (geometry.md § 6)
@@ -39,8 +35,9 @@ FRAMES = (2, 3)         # a geometry's dimensions: 2, drawn in the x-y plane, or
 
 
 class ToolDefinition(Model):
-    """A tool of a meshing block, declared once (definitions.md § 1): its program and check, what it
-    reads and writes, and the geometry orders it makes — never where it runs. What it names of other
+    """A tool of a route's stage to the mesh, declared once (definitions.md § 1): its program and
+    check, what it reads and writes, the geometry orders it makes and the levels it keeps — never
+    where it runs. What it names of other
     files is checked between files (`references`), which its validation context may give:
     `artifacts`, `programs` — femkit's programs a stage runs, by their paths — and `documents`, those
     the stage whose tool it is is handed."""
@@ -53,15 +50,24 @@ class ToolDefinition(Model):
                                              "declares, such as a tolerance")
     check: list[str] = Field(description="its check: `{python}`, a femkit program and its arguments; it writes "
                                          "the verdict, `{checked}`, and `{outputs}`")
-    reads: dict[Role, ArtifactType] = Field(description="the artifacts it reads from the block before it, each by the "
+    reads: dict[Role, ArtifactType] = Field(description="the artifacts it reads from the stage before it, each by the "
                                                         "name its program calls it")
     writes: dict[Role, ArtifactType] = Field(min_length=1, description="the artifacts it writes, each by the name its "
                                                                        "program and its check call it")
+    keeps: dict[Literal["2", "3"], list[Level]] = Field(
+        description="the levels of group it keeps in a frame of each dimension, by their names: those whose name the "
+                    "mesh it gives holds there; a frame of both dimensions", json_schema_extra={"doc": "translation.md § 5"})
     basis: str = Field(description="where these facts come from: what was measured, on which version, or a citation")
+
+    def kept(self, frame: int) -> list[str]:
+        """The levels it keeps in a frame of dimension ``frame``."""
+        return self.keeps.get(str(frame), [])
 
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "ToolDefinition":
         problems: list[tuple[tuple, Sentence]] = []
+        problems += [(("keeps",), say("names the levels it keeps in a frame of dimension {frame}", frame=str(f)))
+                     for f in FRAMES if str(f) not in self.keeps]
         problems += [(("reads", role), say("{role} names a file it writes too: one name, one file", role=role))
                      for role in sorted(set(self.reads) & set(self.writes))]
         why = self._arguments_problem()
@@ -123,113 +129,42 @@ class ToolDefinition(Model):
         return problems
 
 
+class RecipeRow(Model):
+    """A mesher's row for one setting of the mesh recipe (translation.md § 6.5): its outcome, by the
+    one vocabulary of a map's rows, what the mesher does with the setting, in words, and its note or
+    its reason where its outcome asks for one. A setting a mesher does not take is `left_out`: a mesh
+    made without it still answers the problem written."""
+
+    outcome: Outcome = Field(description="what becomes of the setting: `exact`, `approximated`, `left_out` or "
+                                         "`unsupported`")
+    setting: str = Field(min_length=1, description="what the mesher does with the setting, in words")
+    note: str | None = Field(default=None, min_length=1, description="what was done, in one plain sentence; for "
+                                                                     "`approximated` and `left_out`")
+    why: str | None = Field(default=None, min_length=1, description="why the mesher cannot take it, in one plain "
+                                                                    "sentence; for `unsupported`")
+
+    @model_validator(mode="after")
+    def _outcome(self) -> "RecipeRow":
+        refuse(type(self).__name__, outcome_problems(self.outcome, None, self.note, self.why, sectioned=False))
+        return self
+
+
 class MesherDefinition(ToolDefinition):
-    """One mesher, the tool of a mesh block (workflow.md § 2.3)."""
+    """One mesher, the tool of a mesh stage (workflow.md § 2.3)."""
 
     dimensions: list[Literal[FRAMES]] = Field(min_length=1, description="the dimensions it meshes")
     order: Literal["recipe", "contract"] = Field(description="where its mesh's geometry order comes from: the "
                                                              "recipe's `order`, or for a script's own mesh, the "
                                                              "component's")
+    recipe: dict[str, RecipeRow] = Field(description="a row for each setting of the mesh recipe, by its key there: "
+                                                     "what the mesher does with it",
+                                         json_schema_extra={"doc": "translation.md § 6.5"})
 
 
 class ConverterDefinition(ToolDefinition):
-    """One converter, the tool of a convert block (geometry.md § 8): it turns a mesh into the
+    """One converter, the tool of a convert stage (geometry.md § 8): it turns a mesh into the
     engine's own, or reads it as it is, and writes its report."""
 
-    hands: list[Literal[0, 1, 2, 3]] = Field(min_length=1, description="the groups it hands the engine, by how far "
-                                             "each one's dimension lies below the frame's: 0 for a body, 1 for a face",
-                                             json_schema_extra={"doc": "geometry.md § 8"})
     conversion: str = Field(description="how the mesh becomes the engine's, in words")
     gives: dict[Role, ArtifactType] = Field(default_factory=dict, description="what it gives through its run where "
                                             "it writes no mesh of its own: the mesh it read")
-
-
-class Status(Model):
-    """A recipe key's status on a route (definitions.md § 4): how exactly the route honours it."""
-
-    status: Literal["exact", "approximated", "unsupported"] = Field(description="how the route honours the key")
-    setting: str = Field(description="the setting it becomes, in words")
-    basis: str | None = Field(default=None, description="for an approximated key, the approximation's basis")
-
-
-class PlannedBlock(Model):
-    """One block of a route: a kind with its filler."""
-
-    kind: str = Field(description="the stage kind, one `stages.toml` declares the plan composes")
-    filler: str = Field(description="its filler, by name")
-
-
-class Route(Model):
-    """A route for the mesh: its blocks in order, at least one, and its recipe map."""
-
-    blocks: list[PlannedBlock] = Field(description="the blocks that realise the mesh, in order: at least one")
-    recipe: dict[str, Status] = Field(description="each key of the mesh recipe, with its status and the setting it "
-                                                  "becomes on this route")
-
-    @model_validator(mode="after")
-    def _one_block(self) -> "Route":
-        refuse("Route", [(("blocks",), say("a route has at least one block: each block is its own stage, and no plan "
-                                           "places the mesh inside another"))] if not self.blocks else [])
-        return self
-
-
-class Routes(Model):
-    geometry: Route = Field(description="the route for a mesh from the geometry")
-    given: Route | None = Field(default=None, description="the route for a mesh the component's script writes; "
-                                                          "absent: a study whose component writes its own mesh is "
-                                                          "refused in this engine")
-
-
-class Solving(Model):
-    """The solve of an engine's route (definitions.md § 4): the kind that realises it, how it runs its
-    case's loop, and, for an engine that reads a mesh cut into one part per process, the cut."""
-
-    kind: str = Field(description="the stage kind that realises the solve, one `stages.toml` declares")
-    loop: Literal["femkit", "engine"] = Field(description="how it runs its case's loop: `femkit`, the engine run on "
-                                              "each set in turn, a run of sets; `engine`, its own solve looping",
-                                              json_schema_extra={"doc": "definitions.md § 4"})
-    cut: list[str] | None = Field(default=None, min_length=1, description="the command that cuts the solve's mesh for "
-                                  "the process count prep fixed, run in the solve's own run where it runs on more than "
-                                  "one process; none: its mesh is read whole", json_schema_extra={"doc": "jobs.md § 4"})
-
-    @field_validator("loop")
-    @classmethod
-    def _loop(cls, value: str) -> str:
-        """`engine` is declared only where measured: until a solve that loops by itself is built, a
-        route declaring it does not load (definitions.md § 4)."""
-        if value == "engine":
-            raise ValueError(say("{engine}: a solve that loops by itself is not built yet; declare {femkit}, the "
-                                 "engine run on each set in turn", engine="engine", femkit="femkit"))
-        return value
-
-
-class EngineRoute(Model):
-    """An engine's plan (definitions.md § 4): its routes for the mesh, and its solve."""
-
-    mesh: Routes = Field(description="how this engine realises the mesh")
-    solve: Solving = Field(description="the solve: the kind that realises it")
-
-
-def plan(definition) -> EngineRoute | None:
-    """The plan an engine's environment definition declares — the one reader of a plan
-    (definitions.md § 4); None for a definition that declares none, an engine with no plan yet."""
-    return getattr(definition, "plan", None)
-
-
-def route(p: EngineRoute, given: bool) -> Route | None:
-    """The route of ``p`` a case's mesh takes: for a mesh the component's script writes where
-    ``given``, else from the geometry (geometry.md §§ 3, 8); None where the plan has no route for
-    a mesh the component's script writes (definitions.md § 4)."""
-    return p.mesh.given if given else p.mesh.geometry
-
-
-def blocks(p: EngineRoute, step: str, given: bool) -> tuple[list[tuple[str, str | None]], bool]:
-    """The blocks ``p`` composes for the conceptual step ``step`` — the plan's table of that name
-    (definitions.md § 4) — and whether they realise the study's mesh recipe: for the mesh, the
-    route the case's mesh takes, each block a kind with its filler, which realises the recipe, none
-    where the plan has no such route; for the solve, its kind, filled by the request."""
-    held = getattr(p, step)
-    if isinstance(held, Routes):
-        taken = route(p, given)
-        return [(b.kind, b.filler) for b in (taken.blocks if taken is not None else [])], True
-    return [(held.kind, None)], False

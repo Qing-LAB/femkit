@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -29,9 +30,9 @@ from tests.kit import laplace  # noqa: F401 -- fixture
 # ------------------------------------------------------------------ every parser, by the one API
 
 def _parsers() -> list[tuple[str, object]]:
-    """Each engine's parser, as its definition names it, by the engine the run layer's table gives the
-    environment of (models.md § 9.1; jobs.md § 1.3)."""
-    return sorted((engine, solving.parser(_definition(engine))) for engine in kit.shipped("tools").engines)
+    """Each engine's parser, as its `engine.toml` names it and its one loader imports it, by the
+    engine (models.md § 9.1; translation.md § 3)."""
+    return sorted((engine, e.parser_module) for engine, e in kit.shipped("engines").items())
 
 
 def _status_fixtures():
@@ -43,8 +44,8 @@ def _write_fixtures(given: str = "handed"):
 
 
 def _definition(engine: str):
-    """The definition of ``engine``'s environment, as the run layer's table names it (jobs.md § 1.3)."""
-    return kit.shipped("environments")[kit.shipped("tools").engines[engine].environment]
+    """The engine ``engine``, as its one loader returns it (translation.md § 3)."""
+    return kit.shipped("engines")[engine]
 
 
 def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[str, float]], engine,
@@ -103,63 +104,96 @@ def _bodies(held: dict) -> dict[str, dict[str, float]]:
     return {b: {p: m["value"] for p, m in props.items()} for b, props in held.items()}
 
 
-@pytest.mark.parametrize("engine,fixture", _write_fixtures("measured"), ids=lambda v: v if isinstance(v, str) else "")
-def test_every_row_of_an_engines_translation_is_held_by_a_measurement(engine, fixture):
-    """Fails if a condition kind or a material property an engine's definition takes has no run
-    measuring its row; if the engine's writer, handed a measured run's case, writes another line
-    than the one measured — a condition's or a body's property's; or if what was measured differs
-    from the exact solution femkit's own convention gives — the formulation's `defines`, each
-    relative permittivity as femkit states it — so a wrong sign or scale, in the formulation or in
-    the engine's table, fails here and never in a run (models.md §§ 6.1, 9.1: the writer is handed
-    femkit's convention, and the engine's table translates it; materials.md § 8)."""
-    p, d = dict(_parsers())[engine], _definition(engine)
-    held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["measured"]).read_text(encoding="utf-8"))
+def _measured(engine: str) -> dict:
+    """The measured runs of ``engine``'s fixtures, each named once (translation.md § 8)."""
+    p = dict(_parsers())[engine]
+    return json.loads((Path(p.__file__).parent / "fixtures" / "measured.json").read_text(encoding="utf-8"))
+
+
+def _checked(engine: str) -> list[tuple[tuple[str, ...], object]]:
+    """Each row of ``engine`` that names the run checking it, by its place: its `engine.toml`'s rows
+    of femkit's own values and its `[groups]` row, and its maps' rows."""
+    e = _definition(engine)
+    rows = [(("femkit", *at), r) for at, r in e.declared.femkit.flat()]
+    rows += [(("groups", name), getattr(e.declared.groups, name)) for name in type(e.declared.groups).model_fields]
+    rows += [place for m in e.maps.values() for place in m.rows()]
+    return [(place, r) for place, r in rows if r.checked is not None]
+
+
+@pytest.mark.parametrize("engine", [engine for engine, _ in _parsers()])
+def test_each_rows_check_names_a_run_of_its_engines_fixtures(engine):
+    """Fails if a row of an engine's map names in its `checked` a run its engine's fixtures do not
+    hold by that name — a run named twice, or none — so a row would say it was checked by a run no one
+    can read (translation.md § 8: "A row's `checked` is that name … the basic test of the maps holds
+    each `checked` to its engine's fixtures"; § 6.2, `checked`: "the name of the measured run in the
+    engine's fixtures that holds the row")."""
+    runs = _measured(engine)["runs"]
+    assert [(place, r.checked) for place, r in _checked(engine) if r.checked not in runs] == []
+
+
+@pytest.mark.parametrize("engine", [engine for engine, _ in _parsers()])
+def test_each_check_is_a_run_held_to_its_line_and_to_the_exact_answer(engine):
+    """Fails if a row a run checked writes, for that run's case, another line than the one the run's
+    input held — a condition's, a body's property's, the meaning's, the step kind's, the element's or
+    a constant's — or names its group otherwise than its section alone for a kind with no parameter;
+    or if what the run measured differs from the exact answer femkit's own convention gives — the
+    formulation's `defines`, each relative permittivity as femkit states it — so a wrong sign or scale,
+    in the formulation or in the engine's map, fails here and never in a run (translation.md § 8,
+    test 4: "That run is held both to the line the grammar writes and to the exact answer femkit's
+    convention gives. So a wrong sign fails a test, never a run of yours"; models.md § 6.1)."""
+    p, d, held = dict(_parsers())[engine], _definition(engine), _measured(engine)
     defines = {k: s.defines for k, s in catalogue.formulations(kit.ctx())["electrostatics"].conditions.items()}
-    covered = {r["kind"] for r in held["runs"]} | {r["kind"] for r in held["faces"]} | set(held["natural"])
-    assert set(d.inputs.conditions) <= covered, set(d.inputs.conditions) - covered
-    measured = {p for bodies in (held["bodies"], held["layered_bodies"]) for props in bodies.values() for p in props}
-    assert set(d.inputs.properties) <= measured, set(d.inputs.properties) - measured
-    for run in held["runs"]:
-        h = _square({"left": ("potential", 0.0), "right": (run["kind"], run["value"]), "bottom": ("insulating", None),
-                     "top": ("insulating", None)}, _bodies(held["bodies"]), engine)
-        f = p.write(h)
-        solving.check(h, f, solving.render(f, h), d)
-        assert run["line"] in _on(f, "right"), (run["kind"], _on(f, "right"))
-        for body, props in held["bodies"].items():
-            assert {m["line"] for m in props.values()} <= set(_on(f, body)), (body, _on(f, body))
-        fixes, eps_r = defines[run["kind"]], held["bodies"]["square"]["relative_permittivity"]["value"]
-        exact = fixes.sign * run["value"] if fixes.quantity == "phi" else -fixes.sign * run["value"] / (EPS0 * eps_r)
-        assert run["potential"] == pytest.approx(exact, rel=1e-12), run["kind"]   # phi = a x; n . D = -eps0 eps_r a
-    for face in held["faces"]:
-        h = _square({"left": ("potential", 0.0), "right": ("potential", 1.0), "bottom": ("insulating", None),
-                     "top": ("insulating", None), face["kind"]: (face["kind"], None)},
-                    _bodies(held["layered_bodies"]), engine)
-        f = p.write(h)
-        solving.check(h, f, solving.render(f, h), d)
-        assert _named(f, face["kind"]) and _on(f, face["kind"]) == [], _on(f, face["kind"])   # its section alone
-        for body, props in held["layered_bodies"].items():
-            assert {m["line"] for m in props.values()} <= set(_on(f, body)), (body, _on(f, body))
-        assert defines[face["kind"]].quantity == "[n.D]"
-        low, high = (held["layered_bodies"][b]["relative_permittivity"]["value"] for b in ("low", "high"))
-        assert face["potential"] == pytest.approx((0.5 / low) / (0.5 / low + 0.5 / high), rel=1e-12)  # in series
+    sides = {"bottom": ("insulating", None), "top": ("insulating", None)}
     assert held["constants"]["vacuum_permittivity"]["value"] == EPS0      # the eps0 the charge runs were handed
-    square = {"left": ("potential", 0.0), "right": ("potential", 1.0), "bottom": ("insulating", None),
-              "top": ("insulating", None)}
-    measured_elements = {(f, int(k)): line for f, degrees in held["elements"].items() for k, line in degrees.items()}
-    rows = [*({"meaning": m} for m in d.inputs.meanings), *({"step": s} for s in d.inputs.steps),
-            *({"element": (f, k)} for f, degrees in d.inputs.elements.items() for k in degrees),
-            *({"constants": {name: held["constants"].get(name, {}).get("value")}} for name in d.inputs.constants)]
-    for row in rows:              # each row of the rest of its vocabulary a run measured, by the line it held
-        (key, value), = row.items()
-        line = {"meaning": lambda: held["meanings"].get(value), "step": lambda: held["steps"].get(value),
-                "element": lambda: measured_elements.get(value),
-                "constants": lambda: held["constants"].get(next(iter(value)), {}).get("line")}[key]()
-        if line is None:          # declared not measured: nothing to hold it to, and nothing refused for it
-            continue
-        h = _square(square, _bodies(held["bodies"]), engine, **row)
-        f = p.write(h)
-        solving.check(h, f, solving.render(f, h), d)
-        assert line in {e.line for e in _entries(f)}, row
+
+    def case(run: dict, **row) -> form.Handed:
+        """What the writer is handed for the run's case, with the choice of ``row`` where it names one."""
+        if run["on"] == "layered":
+            groups = {"left": ("potential", 0.0), "right": ("potential", 1.0), **sides, run["kind"]: (run["kind"], None)}
+            return _square(groups, _bodies(held["layered_bodies"]), engine, **row)
+        right = (run["kind"], run["value"]) if run["on"] == "square" else ("potential", 1.0)
+        return _square({"left": ("potential", 0.0), "right": right, **sides}, _bodies(held["bodies"]), engine, **row)
+
+    for name, run in held["runs"].items():         # each run held to the exact answer femkit's convention gives
+        if run["on"] == "square":
+            fixes, eps_r = defines[run["kind"]], held["bodies"]["square"]["relative_permittivity"]["value"]
+            exact = fixes.sign * run["value"] if fixes.quantity == "phi" else -fixes.sign * run["value"] / (EPS0 * eps_r)
+            assert run["potential"] == pytest.approx(exact, rel=1e-12), name   # phi = a x; n . D = -eps0 eps_r a
+        elif run["on"] == "layered":
+            assert defines[run["kind"]].quantity == "[n.D]"
+            low, high = (held["layered_bodies"][b]["relative_permittivity"]["value"] for b in ("low", "high"))
+            assert run["potential"] == pytest.approx((0.5 / low) / (0.5 / low + 0.5 / high), rel=1e-12), name
+        else:                                       # the cube: phi = x at every node, within round-off
+            assert run["deviation"] <= 1e-12, name
+    elements = {f"{f}/{k}": line for f, degrees in held["elements"].items() for k, line in degrees.items()}
+    for place, row in _checked(engine):             # each checked row held to the line its run's input held
+        run = held["runs"][row.checked]
+        table, key = place[0], place[1:]
+        if table in ("conditions",):
+            kind = key[0]
+            f = p.write(h := case(run))
+            solving.check(h, f, solving.render(f, h), d)
+            if len(key) > 2:                       # a kind's parameter: the line the run held, on its right side
+                assert run["kind"] == kind and run["line"] in _on(f, "right"), (place, _on(f, "right"))
+            else:                                  # a kind with no parameter: its section alone, naming its group
+                group = "top" if kind in held["natural"] else kind
+                assert _named(f, group) and _on(f, group) == [], (place, _on(f, group))
+        elif table == "properties":
+            bodies = held["layered_bodies"] if run["on"] == "layered" else held["bodies"]
+            f = p.write(h := case(run))
+            for body, props in bodies.items():
+                assert props[key[0]]["line"] in _on(f, body), (place, body, _on(f, body))
+        else:                                      # a word or a constant: the line the run's input held
+            choice = {"meaning": ("meaning", key[-1]), "steps": ("step", key[-1]),
+                      "numerics": ("element", tuple(key[-1].split("/")))}.get(table)
+            row_ = {} if choice is None else {choice[0]: (choice[1][0], int(choice[1][1])) if table == "numerics"
+                                              else choice[1]}
+            f = p.write(h := case(run, **row_))
+            solving.check(h, f, solving.render(f, h), d)
+            line = {"meaning": lambda: held["meanings"][key[-1]], "steps": lambda: held["steps"][key[-1]],
+                    "numerics": lambda: elements[key[-1]],
+                    "constants": lambda: held["constants"][key[0]]["line"]}[table]()
+            assert line in {e.line for e in _entries(f)}, place
 
 
 @pytest.mark.parametrize("engine", [engine for engine, _ in _parsers()])
@@ -216,9 +250,9 @@ def test_a_writer_names_a_material_on_a_face_and_a_condition_on_a_body_not_raise
         return form.Value(handle=handle, value=value, unit=unit, origin=f"the test's {handle}")
 
     faced = dataclasses.replace(base, materials={**base.materials, "left": {"relative_permittivity": v(
-        "material:left:relative_permittivity", 2.0, solving.properties(d)["relative_permittivity"].unit)}})
+        "material:left:relative_permittivity", 2.0, base.properties["relative_permittivity"].unit)}})
     held = dataclasses.replace(base, conditions=(*base.conditions, form.Condition("square", "potential", {"value": v(
-        "condition:square:value", 0.5, solving.translation(d)["potential"]["value"].unit)})))
+        "condition:square:value", 0.5, base.translation["potential"]["value"].unit)})))
     lost = dataclasses.replace(base, groups=tuple(dataclasses.replace(g, kept=g.name != "left") for g in base.groups))
     for h, handle in ((faced, "material:left:relative_permittivity"), (held, "condition:square:value"),
                       (lost, "condition:left:value")):
@@ -308,12 +342,12 @@ def test_every_parser_declares_fixtures_of_each_of_its_functions():
 
 # ------------------------------------------------------------------ the engines whose plan makes a study's mesh
 
-def test_a_plan_takes_a_mesh_only_where_each_block_s_own_declaration_makes_it(laplace, definitions):
-    """Fails if an engine whose route for the study's mesh makes no mesh at its order is among the
-    engines that can solve it: a mesh block whose mesher makes order 1 alone, found instead among the
-    converters by a converter of the same name that makes order 2 (definitions.md § 4: "Each block's
-    filler is found among the declarations of its kind's filler type … It is never found by its
-    name alone")."""
+def test_a_route_takes_a_mesh_only_where_each_stage_s_own_declaration_makes_it(laplace, definitions):
+    """Fails if an engine whose route to the study's mesh makes no mesh at its order is among the
+    engines that can solve it: a mesh stage whose mesher makes order 1 alone, found instead among the
+    converters by a converter of the same name that makes order 2 (definitions.md § 4: "Each stage's
+    tool is found among the declarations of its kind's tools … It is never found by its name
+    alone")."""
     kit.rewrite(definitions / "meshers" / "gmsh.toml", "orders = [1, 2]", "orders = [1]")
     (definitions / "converters" / "gmsh.toml").write_text(
         (definitions / "converters" / "elmergrid.toml").read_text(encoding="utf-8"), encoding="utf-8")
@@ -322,17 +356,17 @@ def test_a_plan_takes_a_mesh_only_where_each_block_s_own_declaration_makes_it(la
     assert row.engines == []
 
 
-def test_a_plan_with_an_empty_route_is_refused_when_it_loads_at_its_key(definitions):
-    """Fails if an engine's plan whose route holds no block loads, or its refusal names another key
-    than the route's: each block is its own stage, and no plan places the mesh inside another
-    (definitions.md § 4: "A route has at least one block. A plan with an empty route is refused
-    when it loads, at its key")."""
-    kit.rewrite(definitions / "environments" / "elmer.toml",
-                'blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]',
-                "blocks = []")
+def test_an_empty_route_is_refused_when_it_loads_at_its_key(definitions):
+    """Fails if an engine's route to the mesh that holds no stage loads, or its refusal names another
+    key than the route's: each stage is its own, and no route places the mesh inside another
+    (definitions.md § 4: "A route has at least one stage. A route that is empty is refused when it
+    loads, at its key")."""
+    kit.rewrite(definitions / "engines" / "elmer" / "engine.toml",
+                'stages = [{ kind = "mesh", tool = "gmsh" }, { kind = "convert", tool = "elmergrid" }]',
+                "stages = []")
     with pytest.raises(catalogue.CatalogueError) as caught:
-        catalogue.environments(kit.ctx())
-    assert [p.where for e in caught.value.errors for p in e.problems] == ["plan.mesh.geometry.blocks"]
+        catalogue.engines(kit.ctx())
+    assert [p.where for e in caught.value.errors for p in e.problems] == ["route.mesh.geometry.stages"]
 
 
 # ------------------------------------------------------------------ femkit's renderer and its check
@@ -355,7 +389,7 @@ def test_a_solves_record_keeps_every_key_of_the_case_whatever_the_person_named_i
 def _handed() -> form.Handed:
     def v(handle, value):
         return form.Value(handle=handle, value=value, unit="1", origin=f"the test's {handle}")
-    elmer = catalogue.environments(kit.ctx())["elmer"]
+    filled = solving.tables(catalogue.engine(kit.ctx(), "elmer"), "electrostatics", catalogue.artifacts(kit.ctx()))
     return form.Handed(
         formulation="electrostatics", unknown="potential", step_name="potential", physics_name="electrostatics",
         step=v("step", "stationary"), dimension=2,
@@ -368,16 +402,13 @@ def _handed() -> form.Handed:
                               "element.degree": v("numerics:element.degree", 1),
                               "solver.kind": v("numerics:solver.kind", "direct")},
         constants={"vacuum_permittivity": v("constant:vacuum_permittivity", 8.8541878188e-12)},
-        defaults={name: v(f"default:{name}", d.value) for name, d in elmer.inputs.defaults.items()},
-        statements={}, writes=solving.writes(elmer, "electrostatics", catalogue.artifacts(kit.ctx())),
-        translation=solving.translation(elmer), properties=solving.properties(elmer),
-        constant_rows=solving.constants(elmer), meanings=solving.meanings(elmer), steps=solving.steps(elmer),
-        elements=solving.elements(elmer))
+        statements={}, **{**filled, "defaults": {name: v(f"default:{name}", d.value)
+                                                 for name, d in filled["defaults"].items()}})
 
 
 def _elmer():
-    d = catalogue.environments(kit.ctx())["elmer"]
-    return d, solving.parser(d)
+    d = catalogue.engine(kit.ctx(), "elmer")
+    return d, d.parser_module
 
 
 def test_the_rendered_input_writes_each_origin_directly_above_its_line_and_passes_the_check():
@@ -452,18 +483,10 @@ def test_a_form_leaving_out_a_file_its_engine_declares_a_solve_writes_is_femkits
 def _ngsolve(fixture: str = "handed.json"):
     """NGSolve's definition and parser, what its write fixture hands it, and the form it writes."""
     d = _definition("ngsolve")
-    p = solving.parser(d)
+    p = d.parser_module
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture).read_text(encoding="utf-8"))
     h = kit.handed(held, **solving.tables(d, held["formulation"], catalogue.artifacts(kit.ctx())))
     return d, p, h, p.write(h)
-
-
-def test_ngsolves_definition_declares_the_sections_of_its_tables_layout_each_at_its_level():
-    """Fails if NGSolve's definition declares other sections than its tables' layout lays out, or one
-    at another level, or in another order: its parser places each by the layout and its library
-    reads each there (models.md § 9.1: "The sections themselves are the closed list its definition
-    declares"; translation.md § 6.4: "NGSolve's are its tables'")."""
-    assert list(_definition("ngsolve").inputs.sections.items()) == list(tables.SECTIONS.items())
 
 
 def test_ngsolves_rendered_tables_parse_and_hold_each_value_where_its_parameters_row_names_it():
@@ -605,3 +628,143 @@ def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):
     returned = _write(tmp_path / "returned.json", "returned", refused=[])
     assert _run("check_outputs.py", returned, "checked.json", "outputs.json", "nodes.nc", cwd=tmp_path,
                 env={documents.COMMAND_STATUS: "0"}).returncode == 0
+
+
+# ------------------------------------------------------------------ an engine's folder, loaded and checked (translation.md § 8)
+
+def _refused(definitions: Path, load=catalogue.engines) -> dict[str, set[str]]:
+    """The catalogue's refusal of what ``load`` loads under the test's own copy of the definitions,
+    ``definitions``: each file by its path from them, with the key paths at fault."""
+    with pytest.raises(catalogue.CatalogueError) as caught:
+        load(kit.ctx())
+    return {Path(e.file).relative_to(definitions).as_posix(): {where for where, _ in e.problems}
+            for e in caught.value.errors}
+
+
+ELMER_MAP, NGSOLVE_MAP = "engines/elmer/formulations/electrostatics.toml", "engines/ngsolve/formulations/electrostatics.toml"
+
+
+def test_a_map_no_environment_uses_is_refused_when_it_loads(definitions):
+    """Fails if an engine's folder loads that the run layer's table gives no environment — an engine
+    whose map nothing would run — or its refusal names another file than its `engine.toml`
+    (translation.md § 8: "the run layer's table gives the engine an environment: a map no environment
+    uses is refused"; § 3: "An engine the table gives no environment is a map no environment uses, and
+    it is refused when it loads")."""
+    shutil.copytree(definitions / "engines" / "ngsolve", definitions / "engines" / "spare")
+    assert _refused(definitions) == {"engines/spare/engine.toml": {""}}
+    (error,) = _errors(definitions)
+    assert kit.apart(error.problems[0].reason, "engine") == ["spare"]
+
+
+def _errors(definitions: Path) -> list:
+    with pytest.raises(catalogue.CatalogueError) as caught:
+        catalogue.engines(kit.ctx())
+    return caught.value.errors
+
+
+FLOATING = '''
+[conditions.floating]
+description = "the face is held at a potential it floats to"
+section = "3-conditions-on-a-face"
+defines = { quantity = "phi", normal = "none", sign = 1 }
+parameters.value = { unit = "V", description = "the potential the face floats at" }
+'''
+
+
+def test_a_condition_kind_added_as_data_alone_is_asked_its_row_in_every_engine_by_the_load_check(definitions):
+    """Fails if a condition kind added to a formulation as data alone loads while an engine solving
+    the formulation has no row of it, at each level its route keeps — so a key femkit asks for would
+    reach no engine's input — or if, its rows added as data alone, it does not reach the writer of
+    each engine's input: a new key needs data alone, and the load check names each missing row by its
+    file, its map key and its level (translation.md § 4: "No module writes a key's name, so a new key
+    is data alone"; § 8: "every key femkit declares, at every level some route of the engine keeps
+    and at every choice, has a row in every engine that solves the key's formulation"; § 11: "The
+    load check then asks for a row in every engine that solves its formulation")."""
+    formulation = definitions / "formulations" / "electrostatics.toml"
+    formulation.write_text(formulation.read_text(encoding="utf-8") + FLOATING, encoding="utf-8")
+    # Elmer's routes keep a body and a boundary; NGSolve's, in 3-D, every level (geometry.md § 8).
+    levels = {ELMER_MAP: ("body", "boundary"), NGSOLVE_MAP: ("body", "boundary", "two_below", "three_below")}
+    assert _refused(definitions) == {file: {f"conditions.floating.value.{level}" for level in held}
+                                     for file, held in levels.items()}
+    for file, section in ((ELMER_MAP, "boundary_condition"), (NGSOLVE_MAP, "fixed")):
+        keyword = "Potential" if file == ELMER_MAP else "value"
+        below = "".join(f'{level} = {{ outcome = "unsupported", why = "on a face alone" }}\n'
+                        for level in levels[file] if level != "boundary")
+        with open(definitions / file, "a", encoding="utf-8") as f:
+            f.write(f'\n[conditions.floating.value]\nboundary = {{ outcome = "exact", section = "{section}", '
+                    f'keyword = "{keyword}", sign = 1, unit = "V" }}\n{below}')
+    for engine in ("elmer", "ngsolve"):
+        e = catalogue.engine(kit.ctx(), engine)
+        row = solving.tables(e, "electrostatics", catalogue.artifacts(kit.ctx()))["translation"]["floating"]["value"]
+        assert (row.section, row.keyword, row.unit) == ("boundary_condition" if engine == "elmer" else "fixed",
+                                                        "Potential" if engine == "elmer" else "value", "V")
+
+
+def test_a_when_names_a_key_and_a_choice_that_exist_on_every_row(definitions):
+    """Fails if a `when` naming a key femkit does not declare, or a choice its key has not, loads on
+    any row that may carry one — a map's row, a formulation's default, an engine's default — or is
+    refused elsewhere than at its key, so a row could hold for a choice no case ever makes
+    (translation.md § 8: "its `when`, on every row that has one, names a key and a choice that
+    exist"; § 6.3: a fixed line and a default "may carry `when`")."""
+    elmer = definitions / ELMER_MAP
+    kit.rewrite(elmer, 'when = { "numerics.solver.kind" = "iterative" }\n',
+                'when = { "numerics.solver.kind" = "iterativ" }\n')                     # the tolerance's row
+    kit.rewrite(elmer, 'word = "MUMPS", when = { "numerics.solver.kind" = "direct" }',
+                'word = "MUMPS", when = { "numerics.solver.knd" = "direct" }')        # a default
+    kit.rewrite(elmer, 'unit = "1", checked = "layered" }', 'unit = "1", checked = "layered", when = { meaning = "flat" } }')
+    kit.rewrite(definitions / "engines" / "elmer" / "engine.toml", 'value = 6, why',
+                'value = 6, when = { "steps.kind" = "transient" }, why')             # an engine's default
+    assert _refused(definitions) == {
+        ELMER_MAP: {'numerics.solver.tolerance.when."numerics.solver.kind"', 'defaults.direct_method.when."numerics.solver.knd"',
+                    "properties.relative_permittivity.body.when.meaning"},
+        "engines/elmer/engine.toml": {'defaults.output_level.when."steps.kind"'}}
+
+
+@pytest.mark.parametrize("file, old, new, at", [
+    (ELMER_MAP, 'boundary = { outcome = "left_out", note = "Elmer reads a material on a body alone" }',
+     'boundary = { outcome = "result", note = "Elmer reads a material on a body alone" }',
+     "properties.relative_permittivity.boundary.outcome"),
+    ("meshers/netgen.toml", 'sizes = { outcome = "left_out"', 'sizes = { outcome = "unsupportd"', "recipe.sizes.outcome"),
+], ids=["a map's row", "a mesher's row"])
+def test_an_outcome_is_one_of_the_four_on_every_row(definitions, file, old, new, at):
+    """Fails if a map's row or a mesher's row loads whose outcome is none of the four — a run's word,
+    `result`, a misspelled one — or is refused elsewhere than at its key (translation.md § 4:
+    "Outcomes are `exact`, `approximated`, `left_out` and `unsupported`. They are the one vocabulary
+    of every row: an engine's map's and a mesher's. "Result" is kept for how a run ended"; § 3: "the
+    outcomes are closed lists of the one schema model of a map")."""
+    kit.rewrite(definitions / file, old, new)
+    assert at in _refused(definitions, catalogue.load)[file]
+
+
+def test_schema_check_holds_each_meshers_rows_and_each_maps_numerics_to_their_schemas(definitions):
+    """Fails if `schema check` passes a mesher with a row for a setting the mesh recipe does not hold,
+    or with a setting of it left without a row, or a map whose numerics name a choice the study's
+    schema does not declare or leave one of its choices without a row — a setting dropped, or a
+    choice no engine says what it does with (definitions.md § 2.3: "each mesher's rows against the
+    mesh recipe's schema … they name no key the schema does not hold, and leave none without a row";
+    translation.md § 8: "every key femkit declares … at every choice, has a row")."""
+    kit.rewrite(definitions / "meshers" / "netgen.toml", 'growth = { outcome = "left_out"', 'grading = { outcome = "left_out"')
+    kit.rewrite(definitions / ELMER_MAP, '"nedelec/*" = { outcome = "unsupported"', '"quadratic/*" = { outcome = "unsupported"')
+    result = kit.run("schema.check")
+    found = {(i.subject, kit.apart(i.sentence, "at")[0]) for i in result.issues}
+    netgen, elmer = (str(definitions / f) for f in ("meshers/netgen.toml", ELMER_MAP))
+    assert found == {(netgen, "recipe.grading"), (netgen, "recipe"), (elmer, 'numerics.element."quadratic/*"'),
+                     (elmer, 'numerics.element."nedelec/*"')}, found
+
+
+def test_no_key_a_formulation_declares_is_one_every_engine_solving_it_leaves_unwritten():
+    """Fails if a key a formulation declares — a constant, a property, a condition's or a source's
+    parameter, a meaning, a step kind — has no row that writes its line, at any level or choice, in
+    any engine that solves the formulation: femkit would be asking you for something no engine uses
+    (translation.md § 8, test 3: "A key that every engine solving its formulation leaves out fails a
+    test")."""
+    from femkit.definitions.engines import declared
+    engines, keys = kit.shipped("engines"), kit.shipped("keys")
+    formulations, properties = kit.shipped("formulations"), kit.shipped("properties")
+    unread = []
+    for name, f in formulations.items():
+        rows = [row_ for e in engines.values() if name in e.maps for row_ in e.maps[name].rows()]
+        for key in declared({t: k for t, k in keys.items() if k.declared == "formulation"}, f, properties):
+            if not any(r.written for place, r in rows if f"{'.'.join(place)}.".startswith(f"{key}.")):
+                unread.append((name, key))
+    assert unread == []

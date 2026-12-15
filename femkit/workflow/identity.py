@@ -362,14 +362,6 @@ def _handed(s: Any, h: Handing) -> dict:
                           groups=geometry_steps.handed(s.declaration, dimension, groups))
 
 
-def mesh_keeps(maker: Any) -> dict[str, int] | None:
-    """The groups the engine's mesh keeps, by the stage ``maker`` that made it: those its conversion
-    hands the engine, by their dimensions — its `handed` document's — or None, every group kept, where
-    a stage that converts nothing made the mesh (models.md § 9.1)."""
-    held = maker.documents.get(documents.HANDED)
-    return None if held is None else held["groups"]
-
-
 def _names(s: Any, h: Handing) -> dict:
     """Each group name the solve's input uses (models.md § 9.1), from what its write is handed."""
     return documents.make(documents.NAMES, names=sorted({g.name for h in s.handed for g in h.groups}))

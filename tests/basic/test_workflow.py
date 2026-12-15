@@ -511,16 +511,17 @@ def test_no_projects_package_makes_a_stage_anew(laplace, here):
     assert ids() == first
 
 
-def test_an_edit_to_another_route_of_the_plan_makes_no_stage_anew(laplace, here, definitions):
-    """Fails if an edit to the route of Elmer's plan the study does not take — the mesh a
-    component's script writes — or to a part of a mesher's declaration no stage reads — Gmsh's
-    `description` — changes any stage's ID (workflow.md § 4: "A route is never among them"; "a
-    change on another route makes no stage anew"; the parts of its tool's declaration it reads:
-    "never its description, its basis or the programs it runs"; ADR 0036 decision 2)."""
+def test_an_edit_to_another_route_makes_no_stage_anew(laplace, here, definitions):
+    """Fails if an edit to the route of Elmer's the study does not take — the mesh a component's
+    script writes, its pass-through's row of the recipe's `size` — or to a part of a mesher's
+    declaration no stage reads — Gmsh's `description` — changes any stage's ID (workflow.md § 4: "A
+    route is never among them"; "a change on another route makes no stage anew"; the parts of its
+    tool's declaration it reads: "never its description, its basis or the programs it runs"; ADR 0036
+    decision 2)."""
     first = ids()
-    kit.rewrite(definitions / "environments" / "elmer.toml",
-                'size = { status = "unsupported", setting = "the script\'s own mesh: no size is applied" }',
-                'size = { status = "unsupported", setting = "the script\'s own mesh, its size its own" }')
+    kit.rewrite(definitions / "meshers" / "given.toml",
+                'size = { outcome = "left_out", setting = "the script\'s own mesh: no size is applied"',
+                'size = { outcome = "left_out", setting = "the script\'s own mesh, its size its own"')
     assert ids() == first
     kit.rewrite(definitions / "meshers" / "gmsh.toml", 'description = "Gmsh with its OpenCASCADE kernel"',
                 'description = "Gmsh, with OpenCASCADE"')
@@ -613,7 +614,7 @@ def test_moving_a_tool_is_one_name_in_the_table_and_changes_no_stage(laplace, he
 def test_a_row_the_solve_is_handed_makes_it_anew_and_a_package_of_its_environment_does_not(laplace, here,
                                                                                             definitions):
     """Fails if a package added to the engine's environment's `[packages]` makes any stage anew; or
-    if a changed row of its `[inputs]` — the length unit every value is handed in — leaves the solve
+    if a changed fact of its `engine.toml` — the length unit every value is handed in — leaves the solve
     as it was, or is said otherwise than as what its engine's writer is handed (workflow.md § 4: the
     solve's writer input, "every value its engine's `write` is handed that can change"; "The units
     and the syntax the engine takes reach the solve in these values"; "Why a stage is made anew is
@@ -630,7 +631,7 @@ def test_a_row_the_solve_is_handed_makes_it_anew_and_a_package_of_its_environmen
 
     prepped()
     before = solves()
-    kit.rewrite(elmer, 'units = { length = "m",', 'units = { length = "mm",')
+    kit.rewrite(definitions / "engines" / "elmer" / "engine.toml", 'units = { length = "m",', 'units = { length = "mm",')
     prepped()
     after = {k: v for k, v in solves().items() if k not in before}
     paired = [(o, n) for o in before.values() for n in after.values() if o.takes_from == n.takes_from]
@@ -765,14 +766,14 @@ def test_a_component_that_writes_its_own_mesh_takes_the_pass_through_its_engines
     assert not no_input(result)
 
 
-def test_a_plan_with_no_route_for_a_scripts_own_mesh_refuses_such_a_study_at_its_mesh(laplace, here):
+def test_an_engine_with_no_route_to_a_scripts_own_mesh_refuses_such_a_study_at_its_mesh(laplace, here):
     """Fails if a study whose component writes its own mesh is not refused at prep in an engine whose
     plan leaves out the route for such a mesh — NGSolve's, which declares none — `no-input` at the
     study's `mesh`, while the study's geometry route preps in it as before (definitions.md § 4: "An
     engine may leave out its route to a mesh the component's script writes. No stage then makes
     that mesh, so a study whose components write their own is refused at prep in that engine,
     `no-input` at the study's `mesh`")."""
-    assert catalogue.environments(ctx())["ngsolve"].plan.mesh.given is None       # the shipped plan
+    assert catalogue.engine(ctx(), "ngsolve").route.mesh.given is None       # the shipped route
     assert prepped(engine="ngsolve").ok()
     kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
                 "[outputs]\nmesh = { order = 1 }\n\n[groups]")
@@ -2292,10 +2293,10 @@ def test_the_writer_is_handed_femkits_convention_with_the_engines_row_and_the_so
     (flux,) = [c["values"]["value"] for c in given["conditions"] if c["kind"] == "normal_flux"]
     assert (flux["value"], flux["unit"]) == (1e-09, "C/m^2")
     assert given["translation"]["normal_flux"]["value"] == {"keyword": "Surface Charge Density", "sign": -1,
-                                                            "unit": "C/m^2", "section": None}
+                                                            "unit": "C/m^2", "section": "boundary_condition"}
     permittivity = given["materials"]["domain"]["relative_permittivity"]
     assert given["properties"]["relative_permittivity"] == {"keyword": "Relative Permittivity", "sign": 1, "unit": "1",
-                                                            "section": None}
+                                                            "section": "material"}
     rows = {r["handle"]: r for r in json.loads((solve / "parameters.json").read_text())["rows"]}
     assert (rows[flux["handle"]]["keyword"], rows[flux["handle"]]["asked"]) == (
         "Surface Charge Density", parser.NEGATED.format("1e-09"))
@@ -2316,6 +2317,16 @@ def test_an_element_family_its_engine_cannot_write_is_refused_at_prep_by_name(la
     assert not (laplace / "runs").exists()
 
 
+def _charged(laplace: Path) -> None:
+    """The Laplace physics with the free charge its file holds commented out: a charge density
+    spread through the square's body."""
+    physics = laplace / "physics" / "electrostatics.toml"
+    kit.rewrite(physics, "# [sources]\n# [sources.charge]\n", "[sources]\n[sources.charge]\n")
+    kit.rewrite(physics, '# kind = "charge_density"\n', 'kind = "charge_density"\n')
+    kit.rewrite(physics, '# on = "domain"\n', 'on = "domain"\n')
+    kit.rewrite(physics, '# value = {value = 1e-12, unit = "C/m^3"}', 'value = {value = 1e-12, unit = "C/m^3"}')
+
+
 def test_a_physics_source_the_engines_input_cannot_hold_refuses_the_case_naming_it(laplace, here):
     """Fails if `study prep` of a study whose physics states a source its engine's input writer
     refuses writes the solve without it, or stops otherwise than `Refused` · `unsupported` naming the
@@ -2323,34 +2334,32 @@ def test_a_physics_source_the_engines_input_cannot_hold_refuses_the_case_naming_
     item 14e, "the code refuses the whole `study prep` for a line that an engine's writer names as
     one it cannot write, `Refused` · `unsupported`"). With 14e, Elmer's source row is written with
     its note."""
-    kit.rewrite(laplace / "physics" / "electrostatics.toml", "# [sources]\n# [sources.charge]\n",
-                "[sources]\n[sources.charge]\n")
-    kit.rewrite(laplace / "physics" / "electrostatics.toml", '# kind = "charge_density"\n',
-                'kind = "charge_density"\n')
-    kit.rewrite(laplace / "physics" / "electrostatics.toml", '# on = "domain"\n', 'on = "domain"\n')
-    kit.rewrite(laplace / "physics" / "electrostatics.toml", '# value = {value = 1e-12, unit = "C/m^3"}',
-                'value = {value = 1e-12, unit = "C/m^3"}')
+    _charged(laplace)
     with kit.refused(Refused, "unsupported", "source:charge:value"):
         prepped()
     assert not (laplace / "runs").exists()
 
 
-def test_a_condition_on_a_group_the_engines_mesh_keeps_none_of_refuses_prep_naming_it(laplace, here):
-    """Fails if `study prep` with Elmer writes a solve whose condition stands on a point — a group its
-    conversion hands Elmer none of, ElmerGrid keeping the names of bodies and faces alone — or stops
-    otherwise than `Refused` · `unsupported` naming that group, when `project check` finds
-    nothing in it; or if that refusal stops `study flow` showing the study (models.md § 9.1: "A line
-    on a level the route does not keep, such as a condition on a point in Elmer, is `unsupported`";
-    § 7: a line the engine cannot take refuses `study prep` until plan § 4 item 14e)."""
+@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
+def test_a_condition_on_a_group_the_engines_mesh_keeps_none_of_refuses_prep_naming_it(laplace, here, engine):
+    """Fails if `study prep` writes a solve whose condition stands on a point of the square — a level
+    the engine's route keeps no group of in a 2-D frame: ElmerGrid keeping the names of bodies and
+    faces alone, Netgen keeping no group of points in 2-D — or stops otherwise than `Refused` ·
+    `unsupported` naming that group, when `project check` finds nothing in it; or if that refusal
+    stops `study flow` showing the study (models.md § 9.1: "A line on a level the route does not
+    keep, such as a condition on a point in Elmer, is `unsupported`"; translation.md § 5: "An
+    engine's route keeps the levels that every stage of it keeps"; geometry.md § 8: Netgen "In 2-D …
+    keeps no group of points"; models.md § 7: a line the engine cannot take refuses `study prep`
+    until plan § 4 item 14e)."""
     kit.rewrite(laplace / "components" / "square" / "component.toml", "sides = 1\n", "sides = 1\ncorner = 0\n")
     kit.rewrite(laplace / "physics" / "electrostatics.toml", "[conditions.sides]\n",
                 '[conditions.corner]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n\n[conditions.sides]\n')
     assert kit.run("project.check", project="laplace_square").issues == []
     with kit.refused(Refused, "unsupported", "group:corner") as caught:
-        prepped()
+        prepped(engine=engine)
     assert "condition:corner:value" in kit.apart(caught.value.sentence)   # every line in the one refusal
     assert not (laplace / "runs").exists()
-    assert flow().graph.nodes
+    assert flow(engine=engine).graph.nodes
 
 
 # ------------------------------------------------------------------ the record holds nothing of how a stage runs (R2)
@@ -2389,7 +2398,8 @@ def test_femkit_rewording_a_sentence_it_writes_beside_a_value_makes_no_solve_ane
     new sentence above the line (workflow.md § 4: "the sentences femkit writes beside the values … so
     femkit rewording a sentence makes no solve anew"; models.md § 9.1)."""
     first = ids()
-    kit.rewrite(definitions / "environments" / "elmer.toml", 'why = "the direct solver that runs on one rank and on several"',
+    kit.rewrite(definitions / "engines" / "elmer" / "formulations" / "electrostatics.toml",
+                'why = "the direct solver that runs on one rank and on several"',
                 'why = "the direct solver, which runs on one rank and on several"')
     assert ids() == first
     prepped()
@@ -2525,6 +2535,26 @@ def test_prep_notes_what_an_engine_does_not_take_and_writes_the_solve_all_the_sa
     kit.rewrite(laplace / "mesh" / "uniform.toml", GROWTH[1], GROWTH[0])
     _, plan, _ = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     assert not [i for i in plan.issues if i.code in ("recipe-not-taken", "whole-on-each-rank")]
+
+
+def test_prep_notes_each_line_its_engine_writes_by_a_row_no_run_has_checked(laplace, here):
+    """Fails if `study prep` in NGSolve writes the square's charge density, whose row in NGSolve's map
+    no run has checked, without saying so as a note naming the row and the engine; or says so of a
+    line whose row a run checked, the potential on a side; or says it as other than a note, or
+    refuses for it, rather than writing the solve all the same (translation.md § 5: "A row that is not
+    checked yet is written all the same, and prep adds the note "not checked by a run on `<engine>`
+    yet""; conventions.md § 2: what is not measured "is said to be not measured, where the person
+    reads it, and is prepared all the same")."""
+    _charged(laplace)
+    _, plan, _ = kit.planned("study.prep", engine="ngsolve", project="laplace_square", study="potential_distribution")
+    notes = [i for i in plan.issues if i.code == "not-checked"]
+    said = {(kit.apart(i.sentence, "key")[0], *kit.apart(i.sentence, "at")) for i in notes}
+    assert ("sources.charge_density.value", "body") in said, said
+    assert not {k for k, _ in said if k.startswith("conditions.")}, said
+    assert {(i.severity, i.file) for i in notes} == {("info", "studies/potential_distribution.toml")}
+    assert all(kit.apart(i.sentence, "engine") == ["ngsolve"] for i in notes)
+    outcome = prepped(engine="ngsolve")
+    assert outcome.ok() and len(list((run_folder(laplace) / "solve").iterdir())) == 3
 
 
 # ------------------------------------------------------------------ cases and loops (models.md § 5; jobs.md § 5.6)

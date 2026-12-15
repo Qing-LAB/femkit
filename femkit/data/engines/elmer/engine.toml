@@ -1,0 +1,65 @@
+# Elmer (translation.md § 6.4): what holds for every formulation it solves. Its map of each lies
+# beside this file, `formulations/<formulation>.toml`; where it runs is the run layer's table's
+# (`jobs/tools.toml`), and how its environment is installed `environments/elmer.toml`'s. Each fact of
+# its input measured 2026-11-28 with Elmer 26.2.
+
+formulations = ["electrostatics"]
+units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K", amount = "mol", luminous_intensity = "cd" }
+# What every input states, each the handed value an entry spells, by its handle: its line rendered
+# from the value femkit hands, never restated here. Its VTU's file (artifacts.toml, the one home of
+# that path) gives its results folder. And the keywords no input states.
+states = ["mesh", "writes:solve/elmer-vtu", "default:names", "default:output_level", "default:echo"]
+forbids = ["Output File", "Restart File", "Post File"]
+
+# Its parser (models.md § 9.1).
+[parser]
+path = "elmer/parser.py"
+
+# Its input's sections, in the order its input holds them, each with what it is written for: its
+# Header, Simulation and Constants once for the case; a Body, its Material and its Body Force for each
+# body; its Equation and its Solver for each physics; the solver that writes its VTU, `output`, once for
+# the case; a Boundary Condition for each boundary that has one.
+[sections]
+header = "case"
+simulation = "case"
+constants = "case"
+body = "group"
+material = "group"
+body_force = "group"
+equation = "physics"
+solver = "physics"
+output = "case"
+boundary_condition = "group"
+
+# Its route (definitions.md § 4): Gmsh's meshing, then ElmerGrid's conversion, then the solve — for a
+# mesh from the geometry, and, with the pass-through, for one the component's script writes.
+[route.mesh.geometry]
+stages = [{ kind = "mesh", tool = "gmsh" }, { kind = "convert", tool = "elmergrid" }]
+
+[route.mesh.given]
+stages = [{ kind = "mesh", tool = "given" }, { kind = "convert", tool = "elmergrid" }]
+
+[route.solve]
+kind = "solve"
+loop = "femkit"                       # each set of a case's loop its own input, run in turn (jobs.md § 5.6)
+cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut in the solve's own run (geometry.md § 8)
+
+[defaults]
+output_level = { section = "simulation", keyword = "Max Output Level", value = 6, why = "from level 6 up, Elmer's log names a linear solve that stopped at its iteration limit, the marker of a solve that did not converge" }
+names = { section = "simulation", keyword = "Use Mesh Names", value = true, why = "Elmer maps each Body and Boundary Condition section to the mesh's group of its name through mesh.names, whatever their numbers" }
+echo = { section = "simulation", keyword = "Echo Keywords at End", value = true, why = "Elmer prints every value it resolved after the solve, which its parser reads as the values it used" }
+output_name = { section = "output", keyword = "Output File Name", value = "case", why = "the name Elmer gives its VTU in the results folder, whatever the process count: <name>_t0001.vtu on one rank, <name>_t0001.pvtu and a piece for each rank on several (measured 2026-12-11)" }
+
+# The rows of femkit's own values (translation.md § 6.4): the mesh's folder, the coordinates'
+# scaling from the frame's unit, and the results' folder its VTU's file names, which `artifacts.toml`
+# declares. Elmer writes its default outputs into its mesh folder, the link's target, unless its input
+# names a results folder.
+[femkit]
+mesh = { outcome = "exact", section = "header", keyword = "Mesh DB", sign = 1, unit = "1" }
+scaling = { outcome = "exact", section = "simulation", keyword = "Coordinate Scaling", sign = 1, unit = "1" }
+results = { outcome = "exact", section = "header", keyword = "Results Directory", sign = 1, unit = "1" }
+
+# A line on a group that shares a piece with another (translation.md § 5): what ElmerGrid does with an
+# element two groups share is not measured, so the line is written as stated, and no run checks it.
+[groups]
+shared = { outcome = "exact" }

@@ -13,7 +13,12 @@ plan § 4, T, "The map". Decisions 1 and 2 are amended by
 the person's): for an engine whose input is a program, the grammar spells
 the case's tables, which femkit's main loop reads, and a line the engine
 builds as an object is built by femkit's library from the section its row
-names, never by a hook that writes code. It amends:
+names, never by a hook that writes code. In its consequences, an engine's
+environment file keeps how the environment is installed alone, never
+`engine`: which engine runs in an environment is the run layer's one
+table's ([ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 2; [`translation.md`](../contracts/translation.md) § 3). It
+amends:
 
 - [ADR 0027](0027-the-translation.md) decision 4: the input writer becomes
   the engine's grammar, which decides nothing, and the map decides;

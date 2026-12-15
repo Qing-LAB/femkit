@@ -1,0 +1,95 @@
+# Elmer's map of electrostatics (translation.md § 6.1): a row for every key of the formulation, and of
+# its meaning, step kind and numerics, at each level of group Elmer's routes keep — a body and a
+# boundary, ElmerGrid keeping no other (geometry.md § 8) — and each choice.
+#
+# Each row a run checked names it, `checked`, a run of fixtures/measured.json beside Elmer's parser:
+# the unit square, eps_r = 1, its left side at 0 V, its top and bottom insulating, the kind under test
+# on its right side, each input written by femkit's renderer (models.md § 6.1). Elmer 26.2's
+# `Potential = v` holds phi = v (2026-11-28, again 2026-11-29); its `Surface Charge Density = s` holds
+# n . D = -s, n outward (2026-11-29), so surface_charge, n . D = -sigma, takes sigma as femkit states
+# it, and normal_flux, n . D = q, takes -q; a section naming an interface alone leaves phi and n . D
+# continuous across it (2026-11-29, two materials in series). `Relative Permittivity = e` with e = 1
+# and the charge s = eps0 gives 1 V on the right side, s / (eps0 e), so Elmer takes the value as femkit
+# states it, neither scaled by eps0 nor negated; with e = 1 and 4, the two layers give 0.8 V along
+# their face. A row no run has checked yet is written all the same, with a note.
+schema = 1
+writes = ["solve/elmer-vtu"]    # beside the run-status record every solve's check writes (stages.toml)
+
+# Each value Elmer reads that no file of yours states, with why it holds.
+[defaults]
+direct_method = { section = "solver", keyword = "Linear System Direct Method", word = "MUMPS", when = { "numerics.solver.kind" = "direct" }, why = "the direct solver that runs on one rank and on several" }
+iterative_method = { section = "solver", keyword = "Linear System Iterative Method", word = "CG", when = { "numerics.solver.kind" = "iterative" }, why = "conjugate gradients, for the symmetric positive system electrostatics gives" }
+preconditioning = { section = "solver", keyword = "Linear System Preconditioning", word = "ILU0", when = { "numerics.solver.kind" = "iterative" }, why = "the incomplete factorisation Elmer's own examples pair with CG" }
+max_iterations = { section = "solver", keyword = "Linear System Max Iterations", value = 500, when = { "numerics.solver.kind" = "iterative" }, why = "the iteration limit at which Elmer's linear solve stops, aborting the run, as Elmer does by default" }
+steady_iterations = { section = "simulation", keyword = "Steady State Max Iterations", value = 1, why = "a stationary step of a linear formulation is solved in one pass: one steady-state iteration" }
+nonlinear_iterations = { section = "solver", keyword = "Nonlinear System Max Iterations", value = 1, why = "electrostatics is linear: one nonlinear iteration solves it" }
+steady_tolerance = { section = "solver", keyword = "Steady State Convergence Tolerance", value = 1.0e-8, why = "stated so that no default of Elmer's applies unseen; one steady-state iteration is taken whatever it is" }
+
+# The vacuum permittivity: the charge s = eps0 gives 1 V, s / (eps0 eps_r), with the eps0 femkit handed.
+[constants.vacuum_permittivity]
+outcome = "exact"
+section = "constants"
+keyword = "Permittivity Of Vacuum"
+sign = 1
+unit = "F/m"
+checked = "surface_charge"
+
+[properties.relative_permittivity]
+body = { outcome = "exact", section = "material", keyword = "Relative Permittivity", sign = 1, unit = "1", checked = "layered" }
+boundary = { outcome = "left_out", note = "Elmer reads a material on a body alone" }
+
+[conditions.potential.value]
+boundary = { outcome = "exact", section = "boundary_condition", keyword = "Potential", sign = 1, unit = "V", checked = "potential" }
+body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
+
+# A kind with no parameter: its Boundary Condition section names its group alone.
+[conditions.insulating]
+boundary = { outcome = "exact", section = "boundary_condition", checked = "potential" }
+body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
+
+[conditions.surface_charge.value]
+boundary = { outcome = "exact", section = "boundary_condition", keyword = "Surface Charge Density", sign = 1, unit = "C/m^2", checked = "surface_charge" }
+body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
+
+[conditions.normal_flux.value]
+boundary = { outcome = "exact", section = "boundary_condition", keyword = "Surface Charge Density", sign = -1, unit = "C/m^2", checked = "normal_flux" }
+body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
+
+[conditions.interface]
+boundary = { outcome = "exact", section = "boundary_condition", checked = "layered" }
+body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
+
+# No run has checked a source yet: written all the same, with the note.
+[sources.charge_density.value]
+body = { outcome = "exact", section = "body_force", keyword = "Charge Density", sign = 1, unit = "C/m^3" }
+boundary = { outcome = "unsupported", why = "femkit writes a source in Elmer's Body Force sections alone; how Elmer's input states one on a boundary is not measured" }
+
+# The meaning of the square, per unit depth, held by the runs above, the potential linear across it,
+# 0.5 V at x = 0.5 m. `full`, a 3-D frame, and `axisymmetric` — which coordinate Elmer's Axi Symmetric
+# takes as the radius — are not measured.
+[meaning]
+"per unit depth" = { outcome = "exact", section = "simulation", keyword = "Coordinate System", word = "Cartesian", checked = "potential" }
+full = { outcome = "exact", section = "simulation", keyword = "Coordinate System", word = "Cartesian" }
+axisymmetric = { outcome = "exact", section = "simulation", keyword = "Coordinate System", word = "Axi Symmetric" }
+
+[steps.kind]
+stationary = { outcome = "exact", section = "simulation", keyword = "Simulation Type", word = "Steady state", checked = "potential" }
+
+# The element: on 2026-11-28 `Element = "n:1"` gave the Result Norm no line gives, and `"p:1"` stopped
+# StatElecSolver at once. No word of Elmer's for a higher degree is measured.
+[numerics.element]
+"lagrange/1" = { outcome = "exact", section = "solver", keyword = "Element", word = '"n:1"', checked = "potential" }
+"lagrange/*" = { outcome = "unsupported", why = "femkit writes Elmer's Lagrange element of degree 1 alone, `n:1`; Elmer's word for a higher degree is not measured" }
+"nedelec/*" = { outcome = "unsupported", why = "femkit writes no element of Elmer's of the Nedelec family for electrostatics" }
+
+[numerics.solver.kind]
+direct = { outcome = "exact", section = "solver", keyword = "Linear System Solver", word = "Direct" }
+iterative = { outcome = "exact", section = "solver", keyword = "Linear System Solver", word = "Iterative" }
+
+[numerics.solver.tolerance]
+outcome = "exact"
+section = "solver"
+keyword = "Linear System Convergence Tolerance"
+sign = 1
+unit = "1"
+when = { "numerics.solver.kind" = "iterative" }

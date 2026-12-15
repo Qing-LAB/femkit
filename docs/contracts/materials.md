@@ -515,9 +515,7 @@ Every field is written out. A measured run holds each row it checks, and a
 row no run has checked yet is written with its note
 ([`translation.md`](translation.md) § 5; [`models.md`](models.md) § 6.1;
 [ADR 0027](../decisions/0027-the-translation.md) decision 25). The keyword
-never comes from a material file or a library. Not built yet: until the
-map, the rows lie in `[inputs.properties]` of the engine's definition, one
-for each property, with no level (plan § 4, checklist item 14e).
+never comes from a material file or a library.
 
 The match applies the row, as it applies a condition's row, and the
 engine's parser spells the line from its writer input

@@ -122,7 +122,7 @@ module = "femkit.web"
 
 ["stages/documents.py"]
 describe = "the documents every femkit program a stage's job runs reads and writes (framework.md § 1)"
-version = { serial = 10, date = 2026-12-14, sha256 = "3afda65799a923d655ed95c77a4721e9d566e81426db80b06b9811912e975958" }
+version = { serial = 11, date = 2026-12-15, sha256 = "543bd2715c104cdaf0b5bb3e43ceb3074c6f0d62795883f8a2bb94f922ef90f3" }
 beside = true
 
 ["core/process.py"]
@@ -145,7 +145,7 @@ beside = true
 
 ["form.py"]
 describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders (models.md § 9.1)"
-version = { serial = 6, date = 2026-12-10, sha256 = "f062d22b28e288cb469452ff115e00a51d02c559f87aae96455769e8de3c19a0" }
+version = { serial = 7, date = 2026-12-15, sha256 = "b88dfb7294967350701411fa6bd989055d25b428c305bb30d333b25e8beb36d6" }
 
 ["parsing.py"]
 describe = "the one API every engine's parser implements: what each of its functions takes and gives, how a job runs them, and what every parser shares, the one ending of a status and the one builder of form/nodes (models.md § 9.1)"
@@ -185,7 +185,7 @@ modules = ["stages/report.py"]
 
 ["stages/gmsh_mesh.py"]
 describe = "Gmsh's meshing of the geometry, as the recipe says (geometry.md § 6)"
-version = { serial = 4, date = 2026-12-12, sha256 = "60761ef228977bfba6c1bb2cda28d227f30b77e80deade863e2110ae8e20f1fd" }
+version = { serial = 5, date = 2026-12-15, sha256 = "ea6fbbeabf719f02c9391754b2addd7e56f92edc8075abe0c2bfa72c5a659f54" }
 
 ["stages/pass_mesh.py"]
 describe = "the pass-through: the mesh the component's script wrote, passed on unchanged (workflow.md § 2.3)"
@@ -211,12 +211,12 @@ version = { serial = 3, date = 2026-12-12, sha256 = "2135ea63c6cabb1c11deb9cc6d3
 
 ["elmer/convert.py"]
 describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its report (geometry.md § 8)"
-version = { serial = 5, date = 2026-12-12, sha256 = "a871afc256098d75202e97dd0300b7db8bcd9f87ae310803326b9602a7b078fd" }
+version = { serial = 6, date = 2026-12-15, sha256 = "a10ede7ef1c82bd5999f10014e185c84aff5c1098b5b0ea61c923f3b74f5a7e8" }
 modules = ["stages/report.py"]
 
 ["elmer/parser.py"]
 describe = "Elmer's parser: the status of a solve from its log, and the read of its VTU (models.md § 9.1)"
-version = { serial = 5, date = 2026-12-14, sha256 = "2f0204937c2939b5bb58860dd58aa2199f040c5cc3fd320a8eb2a52c11a1a763" }
+version = { serial = 6, date = 2026-12-15, sha256 = "8f12f96fa0c18154dd3d6b3c08b8e68cc3c7b7c5fdde411a7e7c8995e36988dc" }
 modules = ["form.py", "parsing.py"]
 
 ["person/observing.py"]
@@ -247,7 +247,8 @@ version = { serial = 3, date = 2026-12-10, sha256 = "2249e3f1a82041edaacfcd6c665
 
 ["program/tables.py"]
 describe = "the layout of the case's tables of an engine whose input is a program: their schema, each section with what it is written for, the keys the main loop and the engine's library read, and how the tables spell a value (translation.md § 12.1)"
-version = { serial = 3, date = 2026-12-14, sha256 = "0291e65fa9f5d38dc223466227230c56964ae4db91ece68a5e62aeab3cd532de" }
+version = { serial = 4, date = 2026-12-15, sha256 = "db80e224432e10b4c7c9bab4f431d2599458204344db6e2c320aa5c341c6e7e7" }
+modules = ["form.py"]
 
 ["program/main.py"]
 describe = "femkit's main loop: reads the case's tables, solves its steps in order, each by one call with the parts of the formulations' modules its solve entry hands it, and exports each node's values (translation.md § 12.2)"
@@ -284,7 +285,7 @@ modules = ["program/main.py", "ngsolve/femkit_ngsolve.py", "ngsolve/formulations
 
 ["ngsolve/parser.py"]
 describe = "NGSolve's parser: the case's tables written, and the status and the read of femkit's program package named as its own (models.md § 9.1)"
-version = { serial = 4, date = 2026-12-15, sha256 = "20427730dfec3491345c27e98ad31756aba2b569fd1172a414e88b2bef5cd2bf" }
+version = { serial = 5, date = 2026-12-15, sha256 = "0ae3d22165b3b03ee64cf0373771786524e2c69f02c7af1db8520316e166d3c6" }
 modules = ["form.py", "parsing.py", "program/status.py", "program/read.py", "program/tables.py"]
 
 # ------------------------------------------------------------------ the programs an environment's check runs

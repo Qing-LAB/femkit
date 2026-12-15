@@ -173,8 +173,8 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     from femkit.models import inputs as solving
 
     c = ctx()
-    d = catalogue.environments(c)[catalogue.engines(c)["ngsolve"]]
-    p, artifacts = solving.parser(d), catalogue.artifacts(c)
+    d = catalogue.engine(c, "ngsolve")
+    p, artifacts = d.parser_module, catalogue.artifacts(c)
     h = handed({**HANDED, "schema": form.SCHEMA}, **solving.tables(d, "electrostatics", artifacts))
     f = p.write(h)
     assert f.refused == () and f.command == ("{python}", "{zip}", "{solve}", "tables.toml", "{messages}")

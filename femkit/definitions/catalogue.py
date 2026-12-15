@@ -19,6 +19,7 @@ type again against what only the registry holds, for `schema check` (definitions
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -31,7 +32,7 @@ from femkit.core.operations import Context
 from femkit.core import commandline, homerule, reports, states
 from femkit.core.commandline import CommandLine
 from femkit.core.reports import Reports
-from femkit.core.schema import DefinitionError, load_toml, placeholders, problem_path, render, validate
+from femkit.core.schema import DefinitionError, load_toml, problem_path, render, validate
 from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.core.states import StateTable
 from femkit.core.units import UnitTable, Units
@@ -40,10 +41,12 @@ from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind, StepKindList
 from femkit.definitions.groups import CommandGroup, Groups
 from femkit.definitions.importers import MAPS, Importer, TableRecord, property_of
-from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, EngineRoute, plan as plan_of, route
+from femkit.definitions import engines as engine_files
+from femkit.definitions.engines import Engine, EngineFile, FormulationMap, KeyList, KeyTable
+from femkit.definitions.meshers import ConverterDefinition, MesherDefinition
 from femkit.definitions.programs import OUTSIDE, Program, ProgramList, is_path, paths, placed
 from femkit.definitions.properties import Property, PropertyList
-from femkit.definitions.stages import ENGINE, RANKS, Artifact, ArtifactList, Stages, opened, tool_types
+from femkit.definitions.stages import ENGINE, Artifact, ArtifactList, Stages, opened, tool_types
 from femkit.definitions.tools import ToolsTable
 from femkit.engines.stages import documents
 from femkit.schedulers import readers as scheduler_readers
@@ -175,31 +178,43 @@ def _files(kind: str) -> str:
     return next(f.metadata["files"] for f in fields(Catalogue) if f.name == kind)
 
 
+#: A part of a type's files a definition's name fills: `<name>` in `environments/<name>.toml`.
+_NAMED = re.compile(r"<[^>]+>")
+
+
 def located(root: Path, kind: str, name: str | None = None) -> Path:
     """Where one type of shipped definition lies under ``root``, by its name in the catalogue, as
     the catalogue's one list says (`Catalogue`, its `files`): its file, or its folder for a type
-    held one to a file — or, given ``name``, that definition's file in its folder (definitions.md
-    § 2.1). Every loader finds its files here, holding no path of its own."""
+    held one to a file — or, given ``name``, that definition's file in its folder, each `<…>` of
+    its form filled by the next part of the name, `/` between them — `engines/<engine>/formulations/
+    <formulation>.toml` named `elmer/electrostatics` (definitions.md § 2.1). Every loader finds its
+    files here, holding no path of its own."""
     files = _files(kind)
     if name is None:
         return root / (files.split("/<", 1)[0] if "/<" in files else files)
     folder, _, pattern = files.partition("/<")
-    return root / folder / (name + pattern.partition(">")[2])
+    parts = iter(name.split("/"))
+    return root / folder / _NAMED.sub(lambda _: next(parts), "<" + pattern)
 
 
-def each(root: Path, kind: str) -> list[Path]:
+def each(root: Path, kind: str) -> dict[str, Path]:
     """Each file of one type of shipped definition held one to a file in its folder under ``root``,
-    by its name in the catalogue — `environments/<name>.toml` — in order of its name."""
-    return sorted(located(root, kind).glob(located(root, kind, "*").name))
+    by its name in the catalogue — `environments/<name>.toml` — by the definition's name, the parts
+    its form's `<…>` match joined by `/`, in order of its name."""
+    folder, form = located(root, kind), "<" + _files(kind).partition("/<")[2]
+    match = re.compile("([^/]+)".join(re.escape(literal) for literal in _NAMED.split(form)))
+    found = {"/".join(m.groups()): p for p in folder.glob(_NAMED.sub("*", form))
+             if (m := match.fullmatch(p.relative_to(folder).as_posix()))}
+    return dict(sorted(found.items()))
 
 
 def _load_dir(root: Path, kind: str, model, context: dict | None = None) -> dict:
     """Every definition of one type held one to a file in its folder, by its name in the catalogue,
-    each by its file's stem — or every problem of each that does not load."""
+    each by its name (`each`) — or every problem of each that does not load."""
     out, errors = {}, []
-    for path in each(root, kind):
+    for name, path in each(root, kind).items():
         try:
-            out[path.stem] = load_toml(path, model, context)
+            out[name] = load_toml(path, model, context)
         except DefinitionError as exc:
             errors.append(exc)
     if errors:
@@ -394,9 +409,9 @@ def _stages(root: Path, loaded_: Mapping[str, Any]) -> Stages:
     """The stage kinds, the conceptual steps, the filler types, the jobs and the closing step
     (workflow.md §§ 2.1, 5), each by its own rules, and against what femkit's code declares: each
     document a kind names one a stage is handed, each filler type's declarations a type of this
-    list, each step left to the plan a part of an engine's plan (`EngineRoute`)."""
+    list, each step left to the route a part of an engine's route (`engines.Route`)."""
     return load_toml(located(root, "stages"), Stages,
-                     {"documents": frozenset(documents.SHAPES), "plans": frozenset(EngineRoute.model_fields),
+                     {"documents": frozenset(documents.SHAPES), "routes": frozenset(engine_files.Route.model_fields),
                       "types": {f.name: f.metadata["model"] for f in fields(Catalogue)}})
 
 
@@ -429,6 +444,39 @@ def _importers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Importer]:
     """Every importer, by its source's ID — its file's stem — its units read by the unit table
     (materials.md § 7)."""
     return _load_dir(root, "importers", Importer, _units(loaded_))
+
+
+def _keys(root: Path, loaded_: Mapping[str, Any]) -> dict[str, KeyTable]:
+    """femkit's keys: each table of map keys, where its keys are declared (translation.md § 4)."""
+    return dict(load_toml(located(root, "keys"), KeyList).root)
+
+
+def _maps(root: Path, loaded_: Mapping[str, Any]) -> dict[str, FormulationMap]:
+    """Each engine's map of each formulation it solves, by `<engine>/<formulation>` (translation.md
+    § 6.1)."""
+    return _load_dir(root, "maps", FormulationMap)
+
+
+def _engines(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Engine]:
+    """Every engine, by its folder's name, each assembled from its `engine.toml` and its maps as they
+    loaded, and what lies in its own files checked (`engines.assembled`; translation.md §§ 3, 8) — or
+    every problem of every file of each that does not; one whose maps did not load refused too, their
+    own failure said already."""
+    if "maps" not in loaded_:
+        raise DefinitionError(located(root, "engines"), [("", say("its maps do not load"))])
+    found = _load_dir(root, "engines", EngineFile)
+    out, errors = {}, []
+    for name, declared_ in found.items():
+        maps = {key.partition("/")[2]: m for key, m in loaded_["maps"].items() if key.partition("/")[0] == name}
+        out[name], problems = engine_files.assembled(name, declared_, maps)
+        errors += _engine_errors(root, name, problems)
+    errors += [DefinitionError(located(root, "maps", key), [("", say("no engine's folder holds it: {file} is missing",
+                                                                     file=located(root, "engines", key.partition("/")[0])
+                                                                     .relative_to(root)))])
+               for key in loaded_["maps"] if key.partition("/")[0] not in found]
+    if errors:
+        raise CatalogueError(errors, root)
+    return out
 
 
 def state_file(root: Path, machine: str) -> Path:
@@ -562,78 +610,62 @@ def _meshers_after(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionErr
     return []
 
 
-def _engines_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-    """Each environment definition's parser, solve entry, formulations' modules and checks' programs
-    held to `programs.toml`; and each check's reader one of the generic readers or of those the
-    engine the run layer's table runs in it registers (definitions.md § 2.2; envs.md §§ 5.2, 6.4)."""
+def _environments_run(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each environment definition held to the engine the run layer's table runs in it (definitions.md
+    § 2.2; envs.md §§ 3.6, 6.4): its command checks' programs to `programs.toml`; each check's reader
+    one of the generic readers or of those that engine's adapter registers; and, where no engine runs
+    in it, what a tool environment holds; where one does, no control environment's packages."""
     context, tools, adapters = {"programs": loaded_["programs"]}, loaded_["tools"], registered()
     out = []
     for name, d in _definitions(loaded_).items():
         engine = tools.engine_of(name)
-        readers = d.readers_problems(engine, adapters[engine]) if engine in adapters else []
-        out += _at(located(root, "environments", name), EnvironmentDefinition, d.references(context) + readers)
+        run = d.run_problems(engine, adapters.get(engine, ())) if engine is None or engine in adapters else []
+        out += _at(located(root, "environments", name), EnvironmentDefinition, d.references(context) + run)
     return out
 
 
-def _plans(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-    """What is wrong with each engine's plan (definitions.md §§ 2.2, 4): each block a kind the plan
-    composes, filled by a declaration of its kind's filler type, whose inputs the geometry or a block
-    before it gives by type, no kind twice in one route; and the solve's kind one its step can hold —
-    one the plan composes, filled by the engine."""
-    held = loaded_["stages"]
-    before: list[str] = []                       # the kinds every engine's stages begin with, before its plan's
-    for step in held.steps.values():
-        if step.plan:
-            break
-        before += step.kinds or []
-    stated = {t for k in before for t in held.kinds[k].stated_outputs().values()}
-    asked = {t for k in before for t in held.kinds[k].asked.values()}
-    errors = []
-    for name, d in _definitions(loaded_).items():
-        p = plan_of(d)
-        if p is None:
-            continue
-        problems = []
-        solve = held.kinds.get(p.solve.kind)
-        if solve is None:
-            problems.append(("plan.solve.kind", say("{kind} is no kind `stages.toml` declares", kind=p.solve.kind)))
-        elif p.solve.kind not in held.planned() or solve.tool != ENGINE:
-            problems.append(("plan.solve.kind", say("{kind} is no kind the solve can hold: one the engine's plan "
-                                                    "composes, whose tool is the engine", kind=p.solve.kind)))
-        elif p.solve.cut is not None:            # the cut names the process count and the solve's inputs alone
-            named = {n for a in p.solve.cut for n, _ in placeholders(a)} - {RANKS} - set(solve.stated_inputs())
-            if named:
-                problems.append(("plan.solve.cut", say("{names}: neither {ranks} nor an input of the solve",
-                                                       names=sorted("{%s}" % n for n in named), ranks="{ranks}")))
-        # What the geometry gives only when asked — the script's own mesh — counts as given on the
-        # route a case takes where the script writes its own mesh alone (`meshers.route`).
-        for route_name in type(p.mesh).model_fields:
-            taken = getattr(p.mesh, route_name)
-            if taken is None:                    # a plan with no route for the script's own mesh
-                continue
-            given = stated | (asked if taken is route(p, True) else set())
-            seen = set()
-            for i, b in enumerate(taken.blocks):
-                at = f"plan.mesh.{route_name}.blocks.{i}"
-                kind = held.kinds.get(b.kind)
-                if kind is None or b.kind not in held.planned():
-                    problems.append((at, say("{kind} is no kind the engine's plan composes", kind=b.kind)))
-                    continue
-                if b.kind in seen:
-                    problems.append((at, say("the kind {kind} twice in one route", kind=b.kind)))
-                seen.add(b.kind)
-                decl = loaded_[kind.tool].get(b.filler) if kind.tool in loaded_ else None
-                if decl is None:
-                    problems.append((at, say("{filler} is none of the {type}", filler=b.filler, type=kind.tool)))
-                    continue
-                lacking = sorted(set(decl.reads.values()) - given)
-                if lacking:
-                    problems.append((at, say("{filler} reads {types}, which neither the geometry nor a block before it "
-                                             "gives", filler=b.filler, types=lacking)))
-                given |= set(decl.writes.values()) | set(getattr(decl, "gives", {}).values())
-        if problems:
-            errors.append(DefinitionError(located(root, "environments", name), problems))
-    return errors
+def _engine_errors(root: Path, name: str, found: engine_files.Problems) -> list[DefinitionError]:
+    """The problems of the engine ``name``'s files, each at its file: its `engine.toml`'s, by None,
+    and its map's of a formulation, by the formulation's name."""
+    return [DefinitionError(located(root, "engines", name) if f is None else located(root, "maps", f"{name}/{f}"),
+                            problems) for f, problems in found.items() if problems]
+
+
+def _engines_used(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each engine one the run layer's table gives an environment: a map no environment uses is
+    refused when it loads (translation.md § 8)."""
+    return [e for name in loaded_["engines"] for e in _engine_errors(root, name, engine_files.used(name, loaded_["tools"]))]
+
+
+def _engines_programmed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each engine's parser and solve entry programs of `programs.toml`, each formulation's module in
+    its solve entry's chain, and each hook a function of its parser (definitions.md § 2.2; translation.md
+    § 8)."""
+    return [e for name, engine in loaded_["engines"].items()
+            for e in _engine_errors(root, name, engine_files.programmed(engine, loaded_["programs"]))]
+
+
+def _engines_routed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """What is wrong with each engine's route (definitions.md §§ 2.2, 4), at its keys in its
+    `engine.toml` (`engines.routed`)."""
+    return [e for name, engine in loaded_["engines"].items()
+            for e in _engine_errors(root, name, engine_files.routed(engine, loaded_["stages"], _tools_of(loaded_)))]
+
+
+def _engines_complete(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each engine's rows held to femkit's keys, at every level its routes keep and every choice
+    (translation.md § 8; `engines.complete`)."""
+    units = Units(loaded_["units"])
+    return [e for name, engine in loaded_["engines"].items()
+            for e in _engine_errors(root, name, engine_files.complete(
+                engine, loaded_["keys"], loaded_["formulations"], loaded_["properties"], units, loaded_["artifacts"],
+                engine_files.keeps(engine, loaded_["stages"], _tools_of(loaded_))))]
+
+
+def _tools_of(loaded_: Mapping[str, Any]) -> Callable[[str], Mapping[str, Any]]:
+    """The declarations of a kind's tools, by the type its kind names, as they loaded: none for a type
+    that did not load, or no type."""
+    return lambda declarations: loaded_.get(declarations) or {} if declarations else {}
 
 
 def _formulations_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
@@ -739,12 +771,6 @@ def _tools_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError
                      for name in rows if name not in loaded_[declarations]]
         for name, place in rows.items():
             place_of((declarations, name), place)
-    routed = {(held.kinds[b.kind].tool, b.filler) for d in _definitions(loaded_).values() if (p := plan_of(d)) is not None
-              for r in type(p.mesh).model_fields if (taken := getattr(p.mesh, r)) is not None for b in taken.blocks
-              if b.kind in held.kinds and held.kinds[b.kind].tool not in (None, ENGINE)}
-    problems += [((declarations,), say("{name}, which an engine's route names, has no row: where it runs is this "
-                                       "table's", name=name))
-                 for declarations, name in sorted(routed) if name not in tools.routed(declarations)]
     adapters, gpus = registered(), tools.gpus()
     for engine, row in tools.engines.items():
         if engine not in adapters:
@@ -765,6 +791,24 @@ def _tools_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError
     return _at(located(root, "tools"), ToolsTable, problems)
 
 
+def _tools_routed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each engine the run layer's table names one with a folder of its own, and each tool an
+    engine's route names a tool of the table's: where it runs is the table's (definitions.md § 2.2;
+    jobs.md § 1.3)."""
+    tools, held, engines_ = loaded_["tools"], loaded_["stages"], loaded_["engines"]
+    problems: list[tuple[tuple, Sentence]] = [
+        (("engines", engine), say("{engine} has no folder of its own, {folder}: no declaration holds it",
+                                  engine=engine, folder=f"engines/{engine}/"))
+        for engine in tools.engines if engine not in engines_]
+    routed = {(held.kinds[s.kind].tool, s.tool) for e in engines_.values()
+              for r in type(e.route.mesh).model_fields if (taken := getattr(e.route.mesh, r)) is not None
+              for s in taken.stages if s.kind in held.kinds and held.kinds[s.kind].tool not in (None, ENGINE)}
+    problems += [((declarations,), say("{name}, which an engine's route names, has no row: where it runs is this "
+                                       "table's", name=name))
+                 for declarations, name in sorted(routed) if name not in tools.routed(declarations)]
+    return _at(located(root, "tools"), ToolsTable, problems)
+
+
 #: Every check between two types' files, each run once after every type loaded (definitions.md § 2.2).
 BETWEEN = (
     Between("programs", ("environments",), _programs_placed),
@@ -774,8 +818,13 @@ BETWEEN = (
     Between("meshers", ("artifacts", "programs", "stages"), _blocks_named("meshers", MesherDefinition)),
     Between("converters", ("artifacts", "programs", "stages"), _blocks_named("converters", ConverterDefinition)),
     Between("tools", ("environments", "stages", "meshers", "converters"), _tools_named),
-    Between("environments", ("programs", "tools"), _engines_named),
-    Between("environments", ("stages", "meshers", "converters", "tools"), _plans),
+    Between("tools", ("engines", "stages"), _tools_routed),
+    Between("environments", ("programs", "tools"), _environments_run),
+    Between("engines", ("tools",), _engines_used),
+    Between("engines", ("programs",), _engines_programmed),
+    Between("engines", ("stages", "meshers", "converters"), _engines_routed),
+    Between("engines", ("keys", "formulations", "properties", "units", "artifacts", "stages", "meshers", "converters"),
+            _engines_complete),
     Between("formulations", ("step_kinds", "properties", "templates"), _formulations_named),
     Between("step_kinds", ("dispersion",), _step_kinds_named),
     Between("properties", ("dispersion", "importers"), _properties_named),
@@ -814,15 +863,18 @@ def environments(ctx: Context) -> dict[str, EnvironmentDefinition]:
     return _cached(ctx, "environments")
 
 
-def _engines(table: ToolsTable) -> dict[str, str]:
-    """Each engine the run layer's table names, by its name, with its environment (jobs.md § 1.3)."""
-    return dict(sorted((engine, row.environment) for engine, row in table.engines.items()))
+def engines(ctx: Context) -> dict[str, Engine]:
+    """Every engine, each checked by its one loader, by its name: the engines `study prep --engine`
+    may name, loaded once per invocation (translation.md §§ 3, 8)."""
+    return _cached(ctx, "engines")
 
 
-def engines(ctx: Context) -> dict[str, str]:
-    """Each engine `study prep --engine` may name, with the environment it resolves to: its row of the
-    run layer's table, the one home of that link (jobs.md § 1.3; framework.md § 5)."""
-    return _engines(tools(ctx))
+def engine(ctx: Context, name: str) -> Engine:
+    """The engine ``name``, checked by its one loader (translation.md § 3): its route, its parser and
+    its maps — where the design layer finds an engine's declaration, by the engine's name
+    (framework.md § 7.1). A name no engine's folder holds is a KeyError: each command refuses it first,
+    by the engines' names (`engines`)."""
+    return engines(ctx)[name]
 
 
 def tools(ctx: Context) -> ToolsTable:
@@ -1025,6 +1077,9 @@ class Catalogue:
     dispersion: Dispersion = _type("dispersion.toml", Dispersion, _dispersion)
     step_kinds: dict[str, StepKind] = _type("step_kinds.toml", StepKind, _step_kinds)
     importers: dict[str, Importer] = _type("importers/<source>.toml", Importer, _importers)
+    keys: dict[str, KeyTable] = _type("keys.toml", KeyTable, _keys)
+    maps: dict[str, FormulationMap] = _type("engines/<engine>/formulations/<formulation>.toml", FormulationMap, _maps)
+    engines: dict[str, Engine] = _type("engines/<engine>/engine.toml", EngineFile, _engines)
     states: dict[str, StateTable] = _type("states/<machine>.toml", StateTable, _states)
     templates: dict[str, Path] = _type("templates/<name>/", None, _templates)
     groups: Groups = _type("groups.toml", Groups, _groups)

@@ -450,9 +450,7 @@ USE_CUDA = true
 - **An engine environment's file holds how the environment is installed**,
   and nothing of its engine's: no engine, route, parser or row. Those are
   the engine's folder's ([`translation.md`](translation.md) § 11, the one
-  list of an engine's files). Not built yet: today the file holds its
-  engine's `[plan]`, `[parser]` and input tables (plan § 4, checklist item
-  14e).
+  list of an engine's files).
 - **A pin is written once.** A tool's packages and their versions are one
   list, in that tool's environment's file. A recipe that holds another
   tool too, as an engine's environment may hold Gmsh so that one activation

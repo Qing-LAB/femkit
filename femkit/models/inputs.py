@@ -7,14 +7,14 @@ engine's statements name — the groups by name with their dimensions, each assi
 properties taken at the case, each condition's parameters, the study's numerics, the formulation's
 constants, the dimension's meaning, the engine's declared defaults, the file of each artifact type a
 solve may write — each in the unit the engine takes it in, by the one rule of models.md § 9.1
-(`_translated`): a value a row of the engine's translation table holds in the unit its row says its
-keyword takes, any other in the engine's declared base units (`Units.in_base`); each with its
-origin: the address of the field that states it and, where that field names a definition, the
-definition's, and where the engine has a row for it, the engine's translation; or the engine's
-default and why it holds. The coordinates' scaling is one converted value among them, from the
-component's frame unit to the engine's length unit. Beside them, each row of the engine's
-translation table, which its writer applies generically. The writer converts nothing and names no
-origin.
+(`_translated`): a value a row of the engine's map holds in the unit its row says its keyword
+takes, any other in the engine's declared base units (`Units.in_base`); each with its origin: the
+address of the field that states it and, where that field names a definition, the definition's, and
+where the engine has a row for it, the engine's translation; or the engine's default and why it
+holds. The coordinates' scaling is one converted value among them, from the component's frame unit
+to the engine's length unit. Beside them, each row of the engine's map that writes its line, as the
+tables its writer reads (`tables`), which its writer applies generically, until the match applies
+the rows (plan § 4, checklist item 14e, step 5). The writer converts nothing and names no origin.
 
 **The renderer** (`render`) turns a form into text: each file's members in order — a section's
 heading, with the origin of each value it spells above it, each entry's line as the engine spelled
@@ -34,7 +34,6 @@ code, each file with its own serial beside the stage (workflow.md § 4; ADR 0036
 
 from __future__ import annotations
 
-import importlib
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
@@ -42,7 +41,9 @@ from typing import Any
 from femkit.core.errors import Refused
 from femkit.core.sentence import Sentence, lines, say
 from femkit.core.units import Quantity, UnitError, Units
+from femkit.definitions.engines import Engine, FormulationMap, Row
 from femkit.engines import form, parsing
+from femkit.engines.stages import documents
 from femkit.models import cases
 from femkit.projects.addresses import Address
 
@@ -69,21 +70,21 @@ def _said(address: Address, written: Any) -> str:
     return f"{address}" + (f", from project:definitions.{written}" if isinstance(written, str) else "")
 
 
-def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any, engine: str, units: Units,
-           artifacts: Any, mesh: tuple[str, str], kept: dict[str, int] | None) -> form.Handed:
+def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Engine, engine: str, units: Units,
+           artifacts: Any, mesh: tuple[str, str], kept: list[str]) -> form.Handed:
     """What the engine's parser's write is handed for ``case`` (models.md § 9.1), ``engine`` the
-    engine whose environment's ``definition`` declares how its input is written: ``mesh``, the name
+    engine whose ``definition``, as its one loader returns it, says how its input is written: ``mesh``, the name
     its run reads its mesh by — its share's placed name — with the role of that share; each group it
     names with its dimension, as the component promises it, and whether the engine's mesh keeps it —
-    ``kept`` the groups the conversion that makes that mesh hands the engine, none where every group
-    is kept — so its writer refuses by name what is stated on one it does not (§ 9.1); each condition
+    ``kept`` the levels of group the route that makes that mesh keeps in the case's frame — so its
+    writer refuses by name what is stated on one it does not (§ 9.1); each condition
     and each source the
     physics states; each assigned group's properties by their names in the property list, each in
     the unit the engine's row for it says — a property whose dataset is no single value refused by
     name, `unsupported`, never dropped; one the engine has no row for handed for its writer to
     refuse by name; the element's family and its degree, each; and the file of each artifact type a
     solve of the formulation may write, as ``artifacts`` — the artifact types — declare it."""
-    eu = definition.inputs.units
+    eu = definition.units
     (step_name, step), = case.steps.items()
     physics = step.physics
     frame = int(Fraction(case.component.frame.dimension))
@@ -133,9 +134,10 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
     groups = []
     for name in sorted(values_named):
         where = (Address(component_address.kind, component_address.name, ("groups", name)))
-        groups.append(form.Group(name=name, dimension=int(Fraction(case.component.groups[name])),
+        dimension = int(Fraction(case.component.groups[name]))
+        groups.append(form.Group(name=name, dimension=dimension,
                                  value=form.Value(handle=f"group:{name}", value=name, unit="1", origin=str(where)),
-                                 kept=kept is None or name in kept))
+                                 kept=documents.placed(dimension, frame) in kept))
     numerics = {
         "element.family": form.Value(handle="numerics:element.family", value=case.numerics.element.family,
                                      unit="1", origin=str(Address(study_address.kind, study_address.name,
@@ -173,65 +175,137 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
         numerics=numerics, constants=stated, statements={}, **filled)
 
 
-def _row(t: Any) -> form.Translation:
+# ------------------------------------------------------------------ the engine's tables, from its map
+#
+# Until the match applies a map's rows to a case (plan § 4, checklist item 14e, step 5), the writer is
+# handed its engine's rows as the tables it reads: each key's row that writes its line, in its own
+# table — the condition and source kinds' parameters, the properties, the constants, the meanings, the
+# step kinds and the elements — and the defaults with where each one's line goes.
+
+
+def _row(t: Row) -> form.Translation:
     return form.Translation(keyword=t.keyword, sign=t.sign, unit=t.unit, section=t.section)
 
 
-def _word(w: Any) -> form.Word:
+def _word(w: Row) -> form.Word:
     return form.Word(keyword=w.keyword, word=w.word, section=w.section)
 
 
-def translation(definition: Any) -> dict[str, dict[str, form.Translation]]:
-    """Each condition and source kind the engine takes, by its name: each parameter's keyword, sign
-    and unit, as its definition's table declares them (`[inputs.conditions]`, `[inputs.sources]`;
-    models.md § 9.1) — what its writer spells femkit's convention by."""
-    return {kind: {param: _row(t) for param, t in held.items()}
-            for table in (definition.inputs.conditions, definition.inputs.sources) for kind, held in table.items()}
-
-
-def properties(definition: Any) -> dict[str, form.Translation]:
-    """Each material property the engine takes, by its name in the property list: its keyword, sign
-    and unit, as its definition's table declares them (`[inputs.properties]`; materials.md § 8) — the
-    one home of the engine's name for it."""
-    return {prop: _row(t) for prop, t in definition.inputs.properties.items()}
-
-
-def constants(definition: Any) -> dict[str, form.Translation]:
-    """Each constant of a formulation the engine takes, by its name there: its keyword, sign and
-    unit, as its definition's table declares them (`[inputs.constants]`; models.md § 6.1)."""
-    return {name: _row(t) for name, t in definition.inputs.constants.items()}
-
-
-def meanings(definition: Any) -> dict[str, form.Word]:
-    """Each dimension's meaning the engine takes: its keyword and its own word (`[inputs.meanings]`;
-    models.md § 6.1)."""
-    return {name: _word(w) for name, w in definition.inputs.meanings.items()}
-
-
-def steps(definition: Any) -> dict[str, form.Word]:
-    """Each step kind the engine takes: its keyword and its own word (`[inputs.steps]`)."""
-    return {name: _word(w) for name, w in definition.inputs.steps.items()}
-
-
-def elements(definition: Any) -> dict[str, dict[int, form.Word]]:
-    """Each element family the engine writes, by each degree: its keyword and its own word
-    (`[inputs.elements]`)."""
-    return {family: {degree: _word(w) for degree, w in held.items()}
-            for family, held in definition.inputs.elements.items()}
-
-
-def writes(definition: Any, formulation: str, artifacts: Any) -> dict[str, form.Value]:
-    """The file of each artifact type the engine's definition says a solve of ``formulation`` may
-    write, by its type, as ``artifacts`` declare it — the one home of its path (workflow.md § 2.2) —
-    which its writer names its outputs by (models.md § 9.1)."""
-    out = {}
-    for t in definition.inputs.writes.get(formulation, ()):
-        if t not in artifacts:
-            raise Defect(f"the engine's definition says a solve of {formulation} may write {t}, which no artifact "
-                         "type declares — femkit's defect")
-        out[t] = form.Value(handle=f"writes:{t}", value=artifacts[t].file, unit="1",
-                            origin=f"the file of {t}, {artifacts[t].file}, as artifacts.toml declares it")
+def _written(rows: list[tuple[tuple[str, ...], Row]], table: str) -> dict[tuple[str, ...], Row]:
+    """Each row of ``table`` that writes its line, by its place under the table: its key's parts, then
+    its level or choice, the level dropped — the one level a key's line is written at. Two levels of
+    one key that both write their line are more than the tables hold: femkit's defect, raised."""
+    out: dict[tuple[str, ...], Row] = {}
+    for place, row in rows:
+        if place[0] != table or not row.written:
+            continue
+        at = place[1:-1] if place[-1] in documents.LEVELS else place[1:]
+        if at in out:
+            raise Defect(f"two levels of {'.'.join(place[:-1])} write its line, which the tables an engine's writer "
+                         "reads hold once — femkit's defect")
+        out[at] = row
     return out
+
+
+def _map(definition: Engine, formulation: str) -> FormulationMap | None:
+    return definition.maps.get(formulation)
+
+
+def translation(definition: Engine, formulation: str) -> dict[str, dict[str, form.Translation]]:
+    """Each condition and source kind the engine writes, by its name: each parameter's row, as its map
+    of ``formulation`` holds it at the level its line is written — a kind with no parameter, its kind
+    alone (translation.md § 6.2; models.md § 9.1) — what its writer spells femkit's convention by."""
+    m, out = _map(definition, formulation), {}
+    for table in ("conditions", "sources"):
+        for at, row in _written(m.rows() if m else [], table).items():
+            kind = out.setdefault(at[0], {})
+            if len(at) > 1:
+                kind[at[1]] = _row(row)
+    return out
+
+
+def properties(definition: Engine, formulation: str) -> dict[str, form.Translation]:
+    """Each material property the engine writes, by its name in the property list: its row, at the
+    level its line is written (materials.md § 8) — the one home of the engine's name for it."""
+    m = _map(definition, formulation)
+    return {at[0]: _row(row) for at, row in _written(m.rows() if m else [], "properties").items()}
+
+
+def constants(definition: Engine, formulation: str) -> dict[str, form.Translation]:
+    """Each constant of ``formulation`` the engine writes, by its name there: its row."""
+    m = _map(definition, formulation)
+    return {at[0]: _row(row) for at, row in _written(m.rows() if m else [], "constants").items()}
+
+
+def meanings(definition: Engine, formulation: str) -> dict[str, form.Word]:
+    """Each meaning of a dimension the engine writes: its keyword and its own word."""
+    m = _map(definition, formulation)
+    return {at[0]: _word(row) for at, row in _written(m.rows() if m else [], "meaning").items()}
+
+
+def steps(definition: Engine, formulation: str) -> dict[str, form.Word]:
+    """Each step kind the engine writes: its keyword and its own word."""
+    m = _map(definition, formulation)
+    return {at[-1]: _word(row) for at, row in _written(m.rows() if m else [], "steps").items()}
+
+
+def elements(definition: Engine, formulation: str) -> dict[str, dict[int, form.Word]]:
+    """Each element family the engine writes, by each degree a row names: its keyword and its own
+    word — a row standing for every degree (`*`) names none."""
+    m, out = _map(definition, formulation), {}
+    for at, row in _written(m.rows() if m else [], "numerics").items():
+        family, _, degree = at[-1].partition("/")
+        if at[:-1] == ("element",) and degree.isdigit():
+            out.setdefault(family, {})[int(degree)] = _word(row)
+    return out
+
+
+def writes(definition: Engine, formulation: str, artifacts: Any) -> dict[str, form.Value]:
+    """The file of each artifact type the engine's map says a solve of ``formulation`` writes, by its
+    type, as ``artifacts`` declare it — the one home of its path (workflow.md § 2.2) — which its writer
+    names its outputs by (models.md § 9.1)."""
+    m = _map(definition, formulation)
+    return {t: form.Value(handle=f"writes:{t}", value=artifacts[t].file, unit="1",
+                          origin=f"the file of {t}, {artifacts[t].file}, as artifacts.toml declares it")
+            for t in (m.writes if m else ())}
+
+
+def unchecked(definition: Engine, given: form.Handed) -> list[tuple[str, str | None]]:
+    """Each line of ``given`` its engine writes by a row of its map no run has checked (translation.md
+    § 5): the row's map key, and its level or its choice — none for a key of one row — each once. Read
+    from the lines of the writer input, each by its row as the map holds it, until the match records
+    each line's row (plan § 4, checklist item 14e, step 5)."""
+    m = definition.maps.get(given.formulation)
+    if m is None:
+        return []
+    rows, groups = dict(m.rows()), {g.name: g for g in given.groups}
+    lines: list[tuple[tuple[str, ...], str | None]] = []
+    for table, held in (("conditions", given.conditions), ("sources", given.sources)):
+        for c in held:
+            level = documents.placed(groups[c.group].dimension, given.dimension)
+            lines += [((table, c.kind, p), level) for p in c.values] or [((table, c.kind), level)]
+    for group, props in given.materials.items():
+        lines += [(("properties", p), documents.placed(groups[group].dimension, given.dimension)) for p in props]
+    lines += [(("constants", name), None) for name in given.constants]
+    lines += [(("meaning",), given.meaning.value), (("steps", "kind"), given.step.value)]
+    n = given.numerics
+    lines += [(("numerics", "element"), f"{n['element.family'].value}/{n['element.degree'].value}"),
+              (("numerics", "solver", "kind"), n["solver.kind"].value)]
+    lines += [(("numerics", "solver", "tolerance"), None)] if "solver.tolerance" in n else []
+    out = []
+    for key, at in lines:
+        row = rows.get(key) if at is None else next(
+            (rows[(*key, c)] for c in (at, f"{at.partition('/')[0]}/*", "*") if (*key, c) in rows), None)
+        if row is not None and row.written and row.checked is None:
+            out.append((".".join(key), at))
+    return list(dict.fromkeys(out))
+
+
+def _defaults(definition: Engine, formulation: str) -> dict[str, Any]:
+    """Each default of the engine's: those every formulation of it has, then its map of
+    ``formulation``'s (translation.md § 6.3)."""
+    m = _map(definition, formulation)
+    return {**definition.declared.defaults, **(m.defaults if m else {})}
 
 
 def _convention(kind: str, defines: Any) -> str:
@@ -261,26 +335,26 @@ def _translated(handle: str, q: Quantity, units: Units, engine_units: dict[str, 
                       origin=f"{said}: {fixes}; {row.keyword} = {'-' if row.sign < 0 else ''}value ({engine})")
 
 
-def tables(definition: Any, formulation: str, artifacts: Any) -> dict[str, Any]:
-    """The fields of what a writer is handed that the engine's definition fills, by their names in
+def tables(definition: Engine, formulation: str, artifacts: Any) -> dict[str, Any]:
+    """The fields of what a writer is handed that the engine's map fills, by their names in
     `form.Handed`: its defaults and where each one's line goes, the files a solve of ``formulation``
-    may write, its translation's tables, each row with its section, and its input's sections with
-    their levels (models.md § 9.1; translation.md § 6.4) — the one builder of them, for prep and for a
-    parser's fixtures."""
-    return {"defaults": defaults(definition), "writes": writes(definition, formulation, artifacts),
-            "translation": translation(definition), "properties": properties(definition),
-            "constant_rows": constants(definition), "meanings": meanings(definition), "steps": steps(definition),
-            "elements": elements(definition),
-            "default_rows": {name: form.Place(section=d.section, keyword=d.keyword)
-                             for name, d in definition.inputs.defaults.items()},
-            "sections": dict(definition.inputs.sections)}
+    writes, the rows of its map that write their lines, each with its section, and its input's
+    sections, each with what it is written for (models.md § 9.1; translation.md § 6.4) — the one
+    builder of them, for prep and for a parser's fixtures."""
+    held = _defaults(definition, formulation)
+    return {"defaults": defaults(definition, formulation), "writes": writes(definition, formulation, artifacts),
+            "translation": translation(definition, formulation), "properties": properties(definition, formulation),
+            "constant_rows": constants(definition, formulation), "meanings": meanings(definition, formulation),
+            "steps": steps(definition, formulation), "elements": elements(definition, formulation),
+            "default_rows": {name: form.Place(section=d.section, keyword=d.keyword) for name, d in held.items()},
+            "sections": dict(definition.sections)}
 
 
-def defaults(definition: Any) -> dict[str, form.Value]:
+def defaults(definition: Engine, formulation: str) -> dict[str, form.Value]:
     """Each parameter of the engine's input no field states, handed with the default its definition
     declares and why it holds (models.md §§ 6.1, 9.1)."""
-    return {name: form.Value(handle=f"default:{name}", value=d.value, unit="1", origin=f"the engine's default: {d.why}")
-            for name, d in definition.inputs.defaults.items()}
+    return {name: form.Value(handle=f"default:{name}", value=d.stated, unit="1", origin=f"the engine's default: {d.why}")
+            for name, d in _defaults(definition, formulation).items()}
 
 
 #: The code of a case femkit cannot write an element of in its engine's input — the element by its
@@ -350,7 +424,7 @@ def render(f: form.Form, given: form.Handed) -> dict[str, Rendered]:
     return out
 
 
-def check(given: form.Handed, f: form.Form, rendered: dict[str, Rendered], definition: Any) -> None:
+def check(given: form.Handed, f: form.Form, rendered: dict[str, Rendered], definition: Engine) -> None:
     """femkit's check of the rendered input (models.md § 9.1): raised, `Defect`, naming each miss."""
     problems: list[str] = []
     handles = {v.handle for v in given.values()}
@@ -365,22 +439,15 @@ def check(given: form.Handed, f: form.Form, rendered: dict[str, Rendered], defin
         problems += [f"{name} lacks the line it was rendered with: {line!r}" for line in r.lines if line not in held]
     every = [line.strip() for r in rendered.values() for line in r.text.splitlines()]
     problems += [f"no entry spells {h}, which every input of the engine states"
-                 for h in definition.inputs.states if h not in spelled]
+                 for h in definition.declared.states if h not in spelled]
     for line in every:
         keyword = line.split("=", 1)[0].strip().lower()
-        problems += [f"{line!r} states {k}, which no input of the engine states" for k in definition.inputs.forbids
+        problems += [f"{line!r} states {k}, which no input of the engine states" for k in definition.declared.forbids
                      if keyword == k.lower()]
-    may = set(definition.inputs.writes.get(given.formulation, ()))
+    may = set(definition.maps[given.formulation].writes if given.formulation in definition.maps else ())
     problems += [f"the form says the solve writes {t}, which the engine's definition does not declare"
                  for t in f.writes if t not in may]
     problems += [f"the form does not say the solve writes {t}, which the engine's definition declares a solve of "
                  f"{given.formulation} writes" for t in sorted(may - set(f.writes))]
     if problems:
         raise Defect("femkit's check of the input it rendered failed — femkit's defect: " + "; ".join(problems))
-
-
-def parser(definition: Any):
-    """The engine's parser module, by the path its definition names (models.md § 9.1)."""
-    path = definition.parser.path
-    return importlib.import_module("femkit.engines." + path[:-3].replace("/", "."))
-

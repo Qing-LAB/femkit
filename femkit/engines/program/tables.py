@@ -22,10 +22,14 @@ library find each section by it, in a run.
 So a physics is never named as a key or a section of its step: `kind`, `physics`, `takes_from`,
 `numerics` (`taken`).
 
+What each section is written for is a word of the one closed list the form of an engine's input
+holds (`form.WRITTEN_FOR`, translation.md § 6.4), read there.
+
 Standard library only, and no import of femkit's but the message renderer, `sentence`, by which it
-says a section the tables lack: it lies beside the main loop in a run, imported as `tables`, with
-`sentence` beside it, and femkit's own process imports it as `femkit.engines.program.tables`
-(framework.md § 1). It imports no solver library.
+says a section the tables lack, and the form, `form`, whose words of what a section is written for
+it reads: it lies beside the main loop in a run, imported as `tables`, with `sentence` and `form`
+beside it, and femkit's own process imports it as `femkit.engines.program.tables` (framework.md
+§ 1). It imports no solver library.
 """
 
 from __future__ import annotations
@@ -36,20 +40,20 @@ import re
 
 try:                                     # femkit's own process
     from femkit.core.sentence import say
+    from femkit.engines import form
 except ImportError:                      # in a run: beside it
+    import form
     from sentence import say
 
 #: The tables' schema number, which `[case]` states and the engine's library checks.
 SCHEMA = 1
 
-#: The levels a section lies at (translation.md § 6.4).
-LEVELS = ("case", "step", "physics", "group")
-
-#: The sections, the closed list, each with its level, in the order the tables hold them.
+#: The sections, the closed list, each with what it is written for, in the order the tables hold
+#: them (translation.md §§ 6.4, 12.1): the one home of an engine's sections whose input is a program.
 CASE, CONSTANTS, STEP, NUMERICS, PHYSICS = "case", "constants", "step", "numerics", "physics"
 FIXED, FLUX, SOURCE, COEFFICIENT, NATURAL = "fixed", "flux", "source", "coefficient", "natural"
-SECTIONS = {CASE: "case", CONSTANTS: "case", STEP: "step", NUMERICS: "step", PHYSICS: "physics",
-            FIXED: "group", FLUX: "group", SOURCE: "group", COEFFICIENT: "group", NATURAL: "group"}
+SECTIONS = {CASE: form.CASE, CONSTANTS: form.CASE, STEP: form.STEP, NUMERICS: form.STEP, PHYSICS: form.PHYSICS,
+            FIXED: form.GROUP, FLUX: form.GROUP, SOURCE: form.GROUP, COEFFICIENT: form.GROUP, NATURAL: form.GROUP}
 
 #: The table that holds each step's sections, by the step's name.
 STEPS = "steps"
@@ -75,22 +79,23 @@ BARE = re.compile(r"[A-Za-z0-9_-]+")
 
 def path(section: str, step: str | None = None, physics: str | None = None, group: str | None = None
          ) -> tuple[str, ...]:
-    """Where ``section``'s table lies, at its level: the names of the tables down to it. Refused, a
-    ValueError: a section of no level, or one its level's names do not reach."""
-    level = SECTIONS.get(section)
-    if level is None:
+    """Where ``section``'s table lies, by what it is written for: the names of the tables down to it.
+    Refused, a ValueError: a section the tables do not hold, or one the names given do not reach."""
+    written = SECTIONS.get(section)
+    if written is None:
         raise ValueError(f"{section!r} is no section of the tables (they are: {', '.join(SECTIONS)})")
-    needs = {"case": (), "step": (step,), "physics": (step, physics), "group": (step, physics, group)}[level]
+    needs = {form.CASE: (), form.STEP: (step,), form.PHYSICS: (step, physics),
+             form.GROUP: (step, physics, group)}[written]
     if any(n is None for n in needs):
-        raise ValueError(f"the section {section!r} lies at a {level}: name its "
-                         + ", ".join(w for w, n in zip(("step", "physics", "group"), needs) if n is None))
-    if level == "case":
+        raise ValueError(f"the section {section!r} is written for each {written}: name its "
+                         + ", ".join(w for w, n in zip((form.STEP, form.PHYSICS, form.GROUP), needs) if n is None))
+    if written == form.CASE:
         return (section,)
     if section == STEP:
         return (STEPS, step)
     if section == PHYSICS:
         return (STEPS, step, physics)
-    if level == "step":
+    if written == form.STEP:
         return (STEPS, step, section)
     return (STEPS, step, physics, section, group)
 
@@ -120,7 +125,7 @@ def table(case: dict, section: str, step: str | None = None, physics: str | None
 def groups(case: dict, section: str, step: str, physics: str) -> dict[str, dict]:
     """Each group's table of the group section ``section`` of ``physics`` in ``step``, by the
     group's name; none where the tables hold no such section."""
-    if SECTIONS.get(section) != "group":
+    if SECTIONS.get(section) != form.GROUP:
         raise ValueError(f"{section!r} is no section of a group")
     return _at(case, path(PHYSICS, step, physics) + (section,)) or {}
 

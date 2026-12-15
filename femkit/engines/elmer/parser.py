@@ -194,10 +194,8 @@ def _electrostatics(handed: form.Handed) -> form.Form:
                                             "dimension {dimension}, so nothing can be written on it; state it on a "
                                             "group the mesh keeps", group=g.name, dimension=g.dimension)))
         refused += [(h, say("it stands on {group}", group=g.name)) for h in _stated(handed, g)]
-    put: dict[str, list] = {"body": [], "boundary": []}
-    for g in (g for g in handed.groups if g.kept):
-        put[documents.placed(g.dimension, handed.dimension)].append(g)
-    bodies, boundaries = put["body"], put["boundary"]
+    bodies = [g for g in handed.groups if g.kept and documents.placed(g.dimension, handed.dimension) == documents.BODY]
+    boundaries = [g for g in handed.groups if g.kept and g not in bodies]
     for g in boundaries:
         refused += [(v.handle, say("femkit writes a material for Elmer on a body alone, and {group} is of dimension "
                                    "{dimension}, below the frame's {frame}: give the material to a body", group=g.name,

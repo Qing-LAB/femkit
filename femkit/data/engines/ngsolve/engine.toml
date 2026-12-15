@@ -1,0 +1,39 @@
+# NGSolve (translation.md § 6.4): what holds for every formulation it solves. Its map of each lies
+# beside this file, `formulations/<formulation>.toml`; where it runs is the run layer's table's
+# (`jobs/tools.toml`), and how its environment is installed `environments/ngsolve.toml`'s. Its input
+# is a program: the case's tables, which femkit's main loop reads, their sections the tables' layout's
+# (`femkit/engines/program/tables.py`, translation.md § 12.1), listed nowhere here.
+
+formulations = ["electrostatics"]
+units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K", amount = "mol", luminous_intensity = "cd" }
+# What every input states, each the handed value an entry spells, by its handle: its mesh, and the
+# file its nodes are exported to (artifacts.toml, the one home of that name).
+states = ["mesh", "writes:solve/nodes-npz"]
+
+# Its parser (models.md § 9.1), and its solve entry, which runs femkit's main loop with NGSolve's
+# library and modules, each an entry of programs.toml (translation.md § 12).
+[parser]
+path = "ngsolve/parser.py"
+solve = "ngsolve/solve.py"
+
+# Its route (definitions.md § 4): Netgen's meshing of the geometry, whose mesh NGSolve reads as it is,
+# then the solve. No route for a mesh the component's script writes until slice 2.
+[route.mesh.geometry]
+stages = [{ kind = "mesh", tool = "netgen" }]
+
+[route.solve]
+kind = "solve"
+loop = "femkit"                       # each set of a case's loop its own input, run in turn (jobs.md § 5.6)
+
+# The rows of femkit's own values (translation.md § 6.4): the mesh's file, the coordinates' scaling
+# from the frame's unit, and the file its nodes are exported to, each under its key in `[case]`.
+[femkit]
+mesh = { outcome = "exact", section = "case", keyword = "mesh", sign = 1, unit = "1" }
+scaling = { outcome = "exact", section = "case", keyword = "scaling", sign = 1, unit = "1" }
+results = { outcome = "exact", section = "case", keyword = "export", sign = 1, unit = "1" }
+
+# A line on a group that shares a piece with another (translation.md § 5): NGSolve's input gives each
+# element one name, and how it would select such a group is not measured, so the line is written as
+# stated, and no run checks it.
+[groups]
+shared = { outcome = "exact" }

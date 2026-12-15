@@ -1414,9 +1414,8 @@ of group and each choice, one row each, with the row's outcome
 [ADR 0034](../decisions/0034-the-translation-is-a-map.md)). The **match**
 applies the chosen engine's rows to a case (§ 6.2). A **proof** records
 that a machine's install of the engine reproduced the benchmarks that
-exercise its rows (§ 6.3). Not built yet: the map and the match, with
-each line's outcome recorded and said at prep (plan § 4, checklist item
-14e); the match report of `case match` and `study match`, and the proof
+exercise its rows (§ 6.3). Not built yet: the match, with each line's
+outcome recorded and said at prep (plan § 4, checklist item 14e); the match report of `case match` and `study match`, and the proof
 (plan § 4, T, slice 5).
 
 ### 6.1 An engine's map, and what its rows rest on
@@ -1545,6 +1544,8 @@ relative permittivity, neither scaled by ε₀ nor negated. The two layers
 give 0.8 V, the ratio of their permittivities as femkit states them. No
 source is measured, so Elmer's source rows are written with the note "not
 checked by a run on elmer yet" ([`translation.md`](translation.md) § 6.6).
+Not built yet (plan § 4, checklist item 14e, step 5): Elmer's parser still
+refuses a source, whatever its row says.
 
 The runs above, their inputs written by femkit's writer of that day, hold
 Elmer's measured rows:
@@ -1798,9 +1799,9 @@ person's. Each line's outcome is its row's, as the match gives it (§ 6.2):
   - The warning's next steps are the held-back solve's, stated once by
     the run layer's stage table ([`jobs.md`](jobs.md) § 5.5).
 
-**Two notes come before the match.** Two things an engine does not take
-are said at prep as notes on each solve they concern, and the solve is
-written all the same:
+**Three notes come before the match.** Three things are said at prep as
+notes on each solve they concern, and the solve is written all the same.
+Two are what an engine does not take:
 
 - a mesh recipe's `sizes` or `growth`, where the route's mesher does not
   take it. NGSolve's Netgen meshes at the recipe's `size`, with no local
@@ -1811,8 +1812,14 @@ written all the same:
   it is started on, so each solves the whole problem and writes the same
   files ([`translation.md`](translation.md) § 12.2).
 
-Their codes are `recipe-not-taken`, at the recipe's key, and
-`whole-on-each-rank`, at the study's `ranks`. Not built yet: the match, and
+The third is each line a solve writes by a row of its engine's map that no
+run has checked: "not checked by a run on `<engine>` yet", naming the row
+by its map key and its level or its choice
+([`translation.md`](translation.md) § 5).
+
+Their codes are `recipe-not-taken`, at the recipe's key,
+`whole-on-each-rank`, at the study's `ranks`, and `not-checked`, at the
+study. Not built yet: the match, and
 prep's lines by their outcomes (plan § 4, checklist item 14e). Until then the code
 refuses the whole `study prep` for a line that an engine's writer names as
 one it cannot write, `Refused` · `unsupported`, where the rule above holds
@@ -2173,9 +2180,9 @@ framework:
 | the engine's syntax | Its syntax table for a field's formula, from its definition (§ 6.1). The one speller of a formula, in `femkit/engines/form.py`, writes a tree by it. The writer calls that speller, and never spells an operator in code |
 
 Not built yet: each value with its row, as the match applies it (plan § 4,
-checklist item 14e). Until then each engine's `write` reads its
-definition's tables itself, and names in its form's `refused` what it has
-no row for (§ 7).
+checklist item 14e). Until then each engine's `write` reads its map's rows
+itself, as tables built from its map, and names in its form's `refused`
+what it has no row for (§ 7).
 
 **A case's loop is run as the engine's route says**
 ([`definitions.md`](definitions.md) § 4, `[route.solve] loop`;
