@@ -333,6 +333,9 @@ ADDRESS = ('started="\\"time\\": \\"$(now)\\", \\"host\\": $(json_text "$HOSTNAM
 #: The shell text that adds to a start record the wall it was told, in seconds, where it was told
 #: one: a run's, and a job's, which a host that cannot ask its process reads (jobs.md §§ 4, 4.2, 5.1).
 WALL_HELD = f'[ -z "${{{WALL}:-}}" ] || started+=", \\"wall\\": $(json_text "${{{WALL}}}")"'
+#: The number of the job's start a run runs in, which `job.sh` exports once its start record is
+#: written, so each run names it in its own start record (jobs.md §§ 4, block 4; 4.2; 5.1).
+JOB_START_NUMBER = "FEMKIT_JOB_START_NUMBER"
 
 
 def wall_told(resources: Resources) -> list[str]:
@@ -383,13 +386,16 @@ def withdrawn(s: StageScript) -> list[str]:
 def started(s: StageScript) -> list[str]:
     """4 — started.json, the run's first record and its address: the time, the host, this script's
     process, its start time and the boot; with a scheduler, the job ID and the cluster; the wall it
-    is told, `FEMKIT_WALL_S`; and each role the scheduler granted, in femkit's names. The job's start,
+    is told, `FEMKIT_WALL_S`; with a job, the number of the job's start it runs in,
+    `FEMKIT_JOB_START_NUMBER`; and each role the scheduler granted, in femkit's names. The job's start,
     `FEMKIT_JOB_STARTED`, the one its job set, or now where none was set. A dry run records nothing."""
     lines = [*process_lines(), ADDRESS,
              f'[ -z "${{{GRANTED["id"]}:-}}" ] || started+=", \\"cluster\\": $(json_text {q(s.target.identity)})"']
     lines += [f'[ -z "${{{GRANTED[r]}:-}}" ] || started+=", \\"{r}\\": $(json_text "${{{GRANTED[r]}}}")"'
               for r in JOB_ROLES]
     lines += [WALL_HELD,
+              f'case "${{{JOB_START_NUMBER}:-}}" in ""|*[!0-9]*) ;; '
+              f'*) started+=", \\"job_start\\": $((10#${JOB_START_NUMBER}))" ;; esac',
               f'[ -n "$dry" ] || record {q(s.files.name("started"))} "{{$started}}"', clock()]
     return lines
 
@@ -820,7 +826,8 @@ def job_one_start(s: JobScript) -> list[str]:
     scheduler, the job ID and the cluster, the run folder's machine's identity; with `--cold`, that it
     was; and the wall it runs under, in seconds, where it has one — one set outside kept, as a launch
     restating it sets it, else its request's — exported first as `FEMKIT_WALL_S`, which every stage
-    is told (jobs.md §§ 4.2, 5). Then, at once, the exit trap that writes that start's end record,
+    is told (jobs.md §§ 4.2, 5); its number then exported, `FEMKIT_JOB_START_NUMBER`, so each run names
+    the start it runs in (§ 5.1). Then, at once, the exit trap that writes that start's end record,
     `end-NNN.json`, NNN its number, as the job ends however it ends — its own end, a line of its own
     failing under strict mode, a stop signal (`job_traps`): when, the status it exits with, and the
     stop signal that ended it, by its name, or null; then it closes the job's log and waits for it. A
@@ -865,6 +872,7 @@ def job_one_start(s: JobScript) -> list[str]:
             '  [ -z "$cold" ] || started+=\', \\"cold\\": true\'',
             f"  {WALL_HELD}",
             '  record "$start" "{$started}"',
+            f'  export {JOB_START_NUMBER}="$n"',
             f'  end=$(printf {q(f"{end_before}%0{end_digits}d{end_after}")} "$n")   # its end bears its number',
             "  trap on_exit EXIT",
             "fi"]

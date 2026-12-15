@@ -158,7 +158,7 @@ lies = ["run"]
 writer = "the run script"
 readers = ["the run door", "job.sh"]
 own = true
-says = "its start, the run's address: the time, the host, the run script's process, its start time and the boot; what the scheduler granted; the GPU model (jobs.md § 4, block 4)"
+says = "its start, the run's address: the time, the host, the run script's process, its start time and the boot; the wall it was told; the number of its job's start it runs in; what the scheduler granted; the GPU model (jobs.md § 4, block 4)"
 
 [files.ended]
 name = "ended.json"

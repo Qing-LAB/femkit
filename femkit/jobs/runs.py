@@ -88,6 +88,9 @@ class RunStarted(Model):
     id: str | None = Field(default=None, description="the scheduler's job ID")
     cluster: str | None = Field(default=None, description="the scheduler's cluster, its machine's identity")
     wall: str | None = Field(default=None, description="the wall it was told, in seconds")
+    job_start: int | None = Field(default=None, description="a run's alone, started by a job: the number of the job's "
+                                                            "start it runs in",
+                                  json_schema_extra={"doc": "jobs.md §§ 4.2, 5.1"})
     ranks: str | None = Field(default=None, description="the ranks granted")
     cores_per_rank: str | None = Field(default=None, description="the cores per rank granted")
     cores_on_node: str | None = Field(default=None, description="the cores on the node granted")
@@ -285,17 +288,13 @@ def job_going(ctx: Context, folder: Path, launch: RunJob | None = None) -> Going
     if file is None:
         return Going(folder, None, None, False)
     address = started.address() if started is not None else None
-    if ended(ctx, file):
+    how = start_ended(ctx, file, started)
+    if how is StartEnd.RECORD:
         return Going(folder, file, started, False, ended=True, job=address)
     if address is None:
         return Going(folder, file, started, False)
     if address.host != dirs.host():
-        over = started.walled
-        if over is not None and ctx.now() > over:          # no job outlives its wall (rule 4)
-            return Going(folder, file, started, False, job=address)
-        if over is not None:
-            reading.until(over)
-        return Going(folder, file, started, None, job=address)
+        return Going(folder, file, started, False if how is StartEnd.WALL else None, job=address)
     if address.identity().alive():
         return Going(folder, file, started, True, job=address)
     end, cut = _ends(ctx, file)
@@ -310,6 +309,41 @@ def _names(found: list[Path], newest: RunStarted | None, job: RunJob) -> bool:
         return True
     return any((held := persist.read_record(s, RunStarted)).reads and held.value.address() == job
                for s in reversed(found[:-1]))
+
+
+def past_wall(ctx: Context, started: RunStarted) -> bool:
+    """Whether a job's start, read where its process cannot be asked, has passed its stated wall
+    (jobs.md § 5.1, rule 4): its start plus the wall its record holds is behind now. Before that
+    moment the read rests on it (api.md § 2.4); a start with no wall never passes one."""
+    at = started.walled
+    if at is not None and ctx.now() > at:
+        return True
+    if at is not None:
+        reading.until(at)
+    return False
+
+
+class StartEnd(Enum):
+    """How a job's start has ended by what any host can read (jobs.md § 5.1, rules 1 and 4)."""
+
+    RECORD = "its end record or its cut-off record"
+    WALL = "started on another host, its stated wall passed"
+
+
+def start_ended(ctx: Context, start: Path, started: RunStarted | None) -> StartEnd | None:
+    """How the job's start ``start`` — ``started``, its record as read — has ended by what any host
+    can read, the one test of a job going's rules 1 and 4 over one start (jobs.md § 5.1): by its end
+    record or its cut-off record, read or not; or, started on another host, by its stated wall passed
+    (`past_wall`). None while it may go, or must be asked on its own host. The test of a job going
+    asks it of the job's newest start; a run read from another host, of the start it ran in (§ 5.2,
+    rule 3). Read once in an invocation for each start."""
+    def read() -> StartEnd | None:
+        if ended(ctx, start):
+            return StartEnd.RECORD
+        if started is not None and started.host != dirs.host() and past_wall(ctx, started):
+            return StartEnd.WALL
+        return None
+    return ctx.cached(f"job start ended {start.resolve()}", read)
 
 
 def _gone(lock: Path, file: Path, ends: tuple[Path, ...], job: RunJob, now: datetime) -> tuple[Gone, bool, str | None]:
@@ -352,6 +386,8 @@ class RunFacts:
     closed: bool = False                      # the monitor's closing record is in monitor.log
     newest_write: float | None = None         # its newest own write, in seconds since the epoch
     asked: str | None = None                  # what asking for the job's word met that could not be written
+    stage_job: str | None = None              # its job folder as its stage folder names it, where its own copy names none
+    job_ended: StartEnd | None = None         # started on another host, how the start of its job it ran in ended
 
     def __getitem__(self, role: str) -> persist.Read:
         return self.records[role]
@@ -389,9 +425,11 @@ class RunFacts:
     @property
     def going(self) -> bool:
         """Whether the run has started and not ended, by its own records: `started.json` there, neither
-        `ended.json` nor the job's word, `gone.json`, and its wall not passed (`wall_passed`) — a run
-        started by hand with `bash run.sh` among them (api.md § 2.3; jobs.md §§ 5.1, 5.2, rule 5)."""
-        return self["started"].there and not self["ended"].there and not self["gone"].there and not self.wall_passed
+        `ended.json` nor the job's word — its `gone.json`, or, read from another host, the start of its
+        job it ran in ended (`job_ended`) — and its wall not passed (`wall_passed`): a run started by
+        hand with `bash run.sh` among them (api.md § 2.3; jobs.md §§ 5.1, 5.2, rules 3 and 5)."""
+        return (self["started"].there and not self["ended"].there and not self["gone"].there
+                and self.job_ended is None and not self.wall_passed)
 
     @property
     def wall_at(self) -> datetime | None:
@@ -413,10 +451,11 @@ class RunFacts:
     @property
     def job(self) -> str | None:
         """The job folder that holds the run's stage, by its full path, as the run's own copy of
-        `prepared.json` names it, from the stage folder; none where it names none (jobs.md § 3, step
-        7)."""
+        `prepared.json` names it, from the stage folder — or, for a run stopped before its opener
+        copied that record, as its stage folder's names it (`stage_job`); none where neither names one
+        (jobs.md §§ 3, step 7; 4.1)."""
         held = self.prepared
-        return str((self.run.parent / held.value.job).resolve()) if held.reads and held.value.job else None
+        return str((self.run.parent / held.value.job).resolve()) if held.reads and held.value.job else self.stage_job
 
 
 BINDING = states.Binding("run", {
@@ -427,7 +466,7 @@ BINDING = states.Binding("run", {
     "checked": lambda f: f[CHECKED].there,
     "check_stated": lambda f: f.check_stated,
     "outputs_exact": lambda f: f.outputs_exact,
-    "job_over": lambda f: f["gone"].there,
+    "job_over": lambda f: f["gone"].there or f.job_ended is not None,
     "monitor_closed": lambda f: f.closed,
     "wall_passed": lambda f: f.wall_passed,
 }, values={"dir": lambda f: str(f.run.parent), "job": lambda f: f.job},   # its stage folder; the job holding it
@@ -473,9 +512,17 @@ def _newest_write(files: layout.RunCatalogue, run: Path) -> float | None:
 def facts(ctx: Context, run: Path, here: str, now: datetime) -> RunFacts:
     """What is observed of ``run`` from its files alone, each read once."""
     files = layout.read_once(ctx)
-    return RunFacts(run=run, here=here, now=now, files=files, records=_records(files, run), request=_request(ctx, run),
-                    prepared=persist.read_record(run / files.name("prepared"), folders.Prepared),
-                    closed=_closed(files, run), newest_write=_newest_write(files, run))
+    f = RunFacts(run=run, here=here, now=now, files=files, records=_records(files, run), request=_request(ctx, run),
+                 prepared=persist.read_record(run / files.name("prepared"), folders.Prepared),
+                 closed=_closed(files, run), newest_write=_newest_write(files, run))
+    if not (f.prepared.reads and f.prepared.value.job):       # stopped before its opener copied it (§ 4.1)
+        stage = persist.read_record(run.parent / files.name("prepared"), folders.Prepared)
+        f.stage_job = str((run.parent / stage.value.job).resolve()) if stage.reads and stage.value.job else None
+    held, job = f.started, f.job
+    if held is not None and held.host != here and held.job_start is not None and job is not None:
+        start = Path(job) / files.numbered("start", held.job_start)                       # § 5.2, rule 3
+        f.job_ended = start_ended(ctx, start, persist.read_record(start, RunStarted).value)
+    return f
 
 
 def ask(ctx: Context, f: RunFacts) -> RunFacts:
@@ -665,6 +712,9 @@ def _failed(f: RunFacts) -> list[str]:
             out.append("never started" + (f": {gone.found}" if gone else ""))
         else:
             out.append(early + (f": {gone.found}" if gone else ""))
+    elif f.job_ended is not None:
+        said = {StartEnd.RECORD: "its job ended", StartEnd.WALL: "its job's time limit passed"}
+        out.append(f"{early}: {said[f.job_ended]}")
     elif f.closed:
         out.append(f"{early}: no exit recorded")
     else:

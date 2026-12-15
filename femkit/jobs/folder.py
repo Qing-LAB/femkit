@@ -286,14 +286,19 @@ class RunFolder:
         """Whether a job going holds the stage and has not started its run (jobs.md § 5.5, row 1): the
         job goes — or was started on another host and may — its newest run did not finish, or the job
         was launched `--cold`, which runs it again, and that run, if there is one, started before the
-        job's newest start. A finished stage is kept, never held (§ 4.2)."""
+        job's newest start: it names an earlier start of the job (`job_start`), or, a run that names
+        none, it started before it. A finished stage is kept, never held (§ 4.2)."""
         if job is None:
             return False
         g = going(self.ctx, job)
         if not g.holds or (newest is not None and not g.cold and newest.finished):
             return False
         started = newest.facts.started if newest is not None else None
-        return started is None or g.started is None or started.time < g.started.time
+        if started is None or g.started is None:
+            return True
+        if started.job_start is not None and g.file is not None:
+            return started.job_start < layout.read_once(self.ctx).number("start", g.file.name)
+        return started.time < g.started.time
 
     @staticmethod
     def _refreshed(prepared: persist.Read, newest: runs.RunSeen | None) -> bool:

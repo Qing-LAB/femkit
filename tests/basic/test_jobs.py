@@ -22,7 +22,7 @@ import signal
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -30,7 +30,7 @@ import pytest
 from tests import kit
 from tests.kit import a_record, apply, ctx, files, laplace, refused, run, sleeper, wait_until  # noqa: F401 -- fixtures
 from femkit.config import settings
-from femkit.core import dirs, persist, process, reading
+from femkit.core import clock, dirs, persist, process, reading
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
 from femkit.engines.stages import documents
@@ -922,6 +922,56 @@ def test_a_job_started_on_another_host_holds_its_project_until_its_wall_has_pass
     assert sorted(os.listdir(geometry)) == before
     began = datetime.fromisoformat(persist.read_record(start, runs.RunStarted).value.time)
     assert (began + hour in rests.moments) == (wall == "not passed")
+
+
+@pytest.mark.parametrize("ended", ["cut off", "past its wall", "not yet"])
+def test_a_run_read_from_another_host_is_over_once_the_start_of_its_job_has_ended(laplace, here, ended):
+    """Fails if a run killed outright with its job, read from another host — no `ended.json`, no word of
+    its own, no monitor's closing record — does not name the start of its job it ran in; reads other
+    than `failed`, *stopped before its end*, once that start has its cut-off record or its wall has
+    passed, or its job then reads other than `failed`; or reads other than `running`, its job too,
+    while that start may still go; or reads as going once it reads over, so a view holding it would
+    keep reading it again; or a record is written into it from here (jobs.md § 5.2, rule 3: "or,
+    for a run started on another host, the start of its job it ran in has ended"; § 5.1, the job's
+    word; § 4.2: `FEMKIT_JOB_START_NUMBER`)."""
+    geometry = jobs_of(prepped())["geometry"]
+    stage = stage_folders(geometry)[0]
+    start = geometry / files().numbered("start", 1)
+    (stage / "hold").touch()
+    job = subprocess.Popen(["bash", files().name("job_script")], cwd=geometry, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        assert wait_until(lambda: (stage / "held.pid").exists(), 60)
+        made = newest(stage)
+        started = persist.read_record(start, runs.RunStarted).value
+        os.killpg(job.pid, signal.SIGKILL)
+        job.wait()
+        assert wait_until(lambda: not started.address().identity().alive())
+    finally:
+        if job.poll() is None:
+            job.kill()
+    told = made / files().name("started")
+    assert persist.read_record(told, runs.RunStarted).value.job_start == 1
+    if ended == "cut off":
+        runs.job_going(ctx(), geometry)        # its own host asks the job alone: its cut-off record, the run unasked
+    elsewhere(start)
+    elsewhere(told)
+    if ended == "past its wall":
+        held = persist.read_record(start, runs.RunStarted).value
+        persist.write_json(start, held.model_copy(update={
+            "time": clock.stamp(datetime.now(timezone.utc) - timedelta(hours=2)), "wall": "3600",
+        }).model_dump(mode="json", exclude_none=True, exclude_defaults=True))
+    before = sorted(os.listdir(made))
+    read = seen(made)
+    status = run("job.status", dir=str(geometry))
+    said = {"cut off": "stopped before its end: its job ended",
+            "past its wall": "stopped before its end: its job's time limit passed"}
+    if ended == "not yet":
+        assert (read.state.value, status.state, read.facts.going) == ("running", "running", True)
+    else:
+        assert (read.state.value, status.state, said[ended] in read.words, read.facts.going) == \
+            ("failed", "failed", True, False)
+    assert sorted(os.listdir(made)) == before
 
 
 def test_job_cancel_of_a_job_ended_with_its_stage_left_out_waiting_is_refused_not_allowed(laplace, here):

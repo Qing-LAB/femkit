@@ -5,8 +5,9 @@
 # `checked`, checked.json there; `check_stated`, the run's own job.toml states a check (or does not
 # read); `outputs_exact`, outputs.json reading and recording exactly the outputs the run's own
 # job.toml lists, a folder by the files under it, one at least; `job_over`, the job's word says it is
-# over — gone.json, read or not; `monitor_closed`, the monitor's closing record in monitor.log;
-# `wall_passed`, started with a wall, and its newest own write older than it. Silence is not death:
+# over — gone.json, read or not; or, for a run started on another host, the start of its job it ran
+# in has ended: its end record or cut-off record, read or not, or its wall passed; `monitor_closed`,
+# the monitor's closing record in monitor.log; `wall_passed`, started with a wall, and its newest own write older than it. Silence is not death:
 # a run no rule above says is over is running. The first rule that holds gives the state. The rule of
 # `finished` is rule 1 of jobs.md § 5.2, whose one reader, the stage program
 # femkit/engines/stages/finished.py, codes it again for a run on its own; a basic test holds the two

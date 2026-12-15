@@ -344,7 +344,9 @@ a list of the places that meet it:
   that moment, by `reading.until`. The reader of one run adds the moment a
   going run's wall passes, and the one test of a job going the moment the
   wall of a job started on another host passes ([`jobs.md`](jobs.md)
-  § 5.1, rule 4). A running run's words say the moment it last
+  § 5.1, rule 4), as the reader of one run does for the start of its job
+  a run read from another host ran in ([`jobs.md`](jobs.md) § 5.2, rule
+  3). A running run's words say the moment it last
   wrote, never how long ago, so an answer the page holds stays true until
   the run writes again ([`jobs.md`](jobs.md) § 5.2).
 
