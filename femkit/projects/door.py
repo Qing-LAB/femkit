@@ -752,6 +752,15 @@ def definitions_file(opened: Opened, study: str) -> str:
     return _formed(opened, "definitions", study=study)
 
 
+def held_back_file(layout: Layout, study: str) -> str:
+    """A study's held-back record, from the project's folder (projects.md § 2; workflow.md § 6), by its
+    study, as the layout declares the folder that holds it: `computed/<study>/held_back.json` — what
+    `write_output` takes, and what a project's `path` reads it at, from a run folder opened with no
+    project opened too (jobs.md § 1)."""
+    names.check(study, what="a study's name")
+    return render(layout.formed("held_back"), {"study": study})
+
+
 def comment(opened: Opened, part: ProjectPart, keys: tuple[str, ...]) -> str | None:
     """The comment the person wrote directly above ``keys`` in ``part``'s file, as its text reads
     (`persist.key_comments`): what a definition or an observable is, in their words — the

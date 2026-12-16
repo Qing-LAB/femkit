@@ -70,7 +70,7 @@ from femkit.projects.checking import Checking
 from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.project import Library, Project
 from femkit.projects.requests import PROJECT_SAVE, SaveRequest
-from femkit.workflow import chosen, graph, identity, impact
+from femkit.workflow import chosen, graph, held_back as held_record, identity, impact
 from femkit.workflow.requests import CASE_LIST
 
 #: The code of a stage that cannot be read: its `stage.json` (workflow.md §§ 4, 7).
@@ -202,7 +202,7 @@ def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
         rf = flow.opened(ctx, derived, t)
         made_now, unopened = flow.outputs(ctx, derived, t, seen)
         found = flow.unused(ctx, derived, placed, t, [j.folder for j in planned])
-        issues += [*_unread(ctx, rf, placed).values(), *unopened]
+        issues += [*_unread(ctx, rf, placed).values(), *unopened, *[i for i in (rf.held_unread(),) if i is not None]]
         drawn, jobs = _job_boxes(ctx, rf, flow.drawn(ctx, c, derived, placed, t, seen, made_now), planned,
                                  flow.other(opened, t))
         live = _live(jobs, seen)
@@ -260,6 +260,9 @@ MACHINE_IN_NAME = "machine-in-name"
 #: another way, and one its row leaves out.
 RECIPE_NOT_TAKEN, WHOLE_ON_EACH_RANK, NOT_CHECKED = "recipe-not-taken", "whole-on-each-rank", "not-checked"
 APPROXIMATED, LEFT_OUT = "approximated", "left-out"
+#: The warning of a line the engine cannot take, which holds back the solves it concerns (models.md
+#: § 7; workflow.md § 6): one for each such line, its subject the line's origin.
+MATCH_OPEN = "match-open"
 
 
 class PrepCase(Model):
@@ -452,6 +455,9 @@ class Prep:
     jobs: dict[str, JobPlan] = field(default_factory=dict)
     unused: flow.Unused = field(default_factory=flow.Unused)
     issues: list[Issue] = field(default_factory=list)
+    holding: dict[str, Issue] = field(default_factory=dict)        # each line held back, by its origin: its warning
+    held_back: dict[str, tuple[list[str], list[str]]] = field(default_factory=dict)   # each solve held back, by its
+                                                                   # address: the lines, by origin; the other engines
 
     def folders(self) -> list[Path]:
         """Every folder it writes or prepares: each stage's, each finished stage's whose programs it
@@ -536,10 +542,76 @@ def _step_cases(p: Prep, ctx: Context) -> None:
 
 def _step_stages(p: Prep, ctx: Context) -> None:
     """Its third: the study's stages for the engine alone, with no machine, every case as the cases
-    step fixed it (`graph.derive`; workflow.md §§ 3, 4); and the notes on its solves of what the
-    engine does not take of what the study asks (`_notes`)."""
+    step fixed it (`graph.derive`; workflow.md §§ 3, 4); each solve a line of whose case the match gives
+    `unsupported` held back, with the other engines that can solve its case (`graph.elsewhere`), and
+    one warning, `match-open`, for each such line (`_holding`); and the notes on the other solves of
+    what the engine does not take of what the study asks (`_notes`)."""
     p.derived = graph.derive(ctx, p.opened, p.c, p.part, p.made, p.req.engine, p.found)
-    p.issues += [*p.derived.issues, *_notes(p, ctx)]
+    for s in p.derived.stages.values():
+        lines = list(dict.fromkeys(m.line.origin for one in s.matched or () for m in one.unsupported))
+        if lines:
+            p.held_back[s.address] = (lines, graph.elsewhere(ctx, p.c, p.derived, s))
+    p.holding = _holding(p)
+    rel = door.held_back_file(p.opened.layout, p.req.study)
+    unread = held_record.unreadable(p.opened.project.path(rel), held_record.read(p.opened.project.path(rel)))
+    p.issues += [*p.derived.issues, *_notes(p, ctx), *([unread.model_copy(update={"sentence": say(
+        "{said}; this prep writes it anew", said=unread.sentence)})] if unread is not None else [])]
+
+
+def _holding(p: Prep) -> dict[str, Issue]:
+    """One warning, `match-open`, for each line the match gives `unsupported`, by its origin (models.md
+    § 7): its subject the line's origin, its message the line, its row's reason and each solve it holds
+    back; its next steps the held-back solves', laid on at the jobs step (`_step_jobs`)."""
+    why: dict[str, Sentence] = {}
+    ids: dict[str, list[str]] = {}
+    for address, (lines, _) in p.held_back.items():
+        s = p.derived.stages[address]
+        for one in s.matched:
+            for m in one.unsupported:
+                why.setdefault(m.line.origin, m.why)
+        for origin in lines:
+            ids.setdefault(origin, []).append(s.id)
+    study_name = p.req.study
+    return {origin: door.finding(p.opened, p.opened.layout.address(origin), code=MATCH_OPEN, severity="warning",
+                                 sentence=say("{engine} cannot take {line}: {why}. It holds back {concerns}",
+                                              engine=p.req.engine, line=origin, why=why[origin], concerns=say(
+                                                  "{count} of {study} ({solves})", count=say(text.count(len(found),
+                                                                                                         "solve")),
+                                                  study=study_name, solves=[cases.short(i) for i in found])))
+            for origin, found in ids.items()}
+
+
+def _decided(p: Prep) -> dict[str, held_record.HeldStage]:
+    """What prep holds back in its engine, by each stage's ID (workflow.md § 6): its record, the
+    warnings that hold it back, and the other engines that can solve its case."""
+    return {p.derived.stages[a].id: held_record.HeldStage(record=p.derived.stages[a].record,
+                                                       findings=[p.holding[o] for o in lines], solvers=others)
+            for a, (lines, others) in p.held_back.items()}
+
+
+def _held_record(p: Prep) -> tuple[str, dict, bool]:
+    """The study's held-back record as prep writes it (workflow.md § 6), from the project's folder:
+    its file, its data — every other engine's entry kept, this engine's as prep decided them — and
+    whether that differs from what is there."""
+    rel = door.held_back_file(p.opened.layout, p.req.study)
+    held = held_record.read(p.opened.project.path(rel))
+    was = held_record.stages_of(held)
+    now = held_record.data(held_record.kept(was, p.req.engine, _decided(p)))
+    return rel, now, now != held_record.data(was) or (held.there and not held.reads)
+
+
+def _held_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
+    """One step where the held-back record differs from what prep would write (workflow.md § 7, step
+    3): its file written whole."""
+    rel, now, differs = _held_record(p)
+    return [("held_back", f"write {rel}: {text.count(len(p.held_back), 'stage')} held back in {p.req.engine}, "
+                          f"{text.count(len(now['stages']), 'stage')} in all")] if differs else []
+
+
+def _write_held(p: Prep, ctx: Context, key: str) -> None:
+    """The study's held-back record, written whole (workflow.md § 6)."""
+    rel, now, _ = _held_record(p)
+    door.write_output(p.opened, rel, now)
 
 
 def _notes(p: Prep, ctx: Context) -> list[Issue]:
@@ -553,8 +625,8 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     map no run has checked, by the row's map key and its level or choice, written all the same
     (translation.md § 5: "not checked by a run on `<engine>` yet"); and each line the match gives a
     row `approximated` or `left_out`, by its origin, with its row's note — each as the match found it
-    (`inputs.unchecked`, `inputs.noted`)."""
-    solves = [s for s in p.derived.stages.values() if s.handed is not None]
+    (`identity.outcomes`, `inputs.noted`)."""
+    solves = [s for s in p.derived.stages.values() if s.handed is not None and s.address not in p.held_back]
     if not solves:
         return []
     engine, study_name = p.req.engine, p.req.study
@@ -588,28 +660,28 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
         return {line: say("{count} of {study} ({solves})", count=say(text.count(len(ids), "solve")), study=study_name,
                           solves=[cases.short(i) for i in ids]) for line, ids in found.items()}
 
-    def gathered(find: Callable[[solving.Matched], list]) -> dict[Any, list[str]]:
+    def gathered(find: Callable[[graph.Made], list]) -> dict[Any, list[str]]:
         found: dict[Any, list[str]] = {}
         for s in solves:
-            for m in s.matched:
-                for line in find(m):
-                    found.setdefault(line, [])
-                    if s.id not in found[line]:
-                        found[line].append(s.id)
+            for line in find(s):
+                found.setdefault(line, [])
+                if s.id not in found[line]:
+                    found[line].append(s.id)
         return found
 
     at_study = Address(p.part.address.kind, study_name)
-    for (key, at), said in solves_of(gathered(solving.unchecked)).items():
+    for (key, at), said in solves_of(gathered(lambda s: identity.outcomes(s.record, definition).unchecked)).items():
         out.append(door.finding(p.opened, at_study, code=NOT_CHECKED, severity="info",
-                                sentence=say("{key}, {at}: not checked by a run on {engine} yet. It concerns {concerns}",
-                                             key=key, at=at, engine=engine, concerns=said) if at is not None else
-                                say("{key}: not checked by a run on {engine} yet. It concerns {concerns}", key=key,
-                                    engine=engine, concerns=said)))
+                                sentence=say("{key}, {at}: {note}. It concerns {concerns}", key=key, at=at,
+                                             note=solving.not_checked(engine), concerns=said) if at is not None else
+                                say("{key}: {note}. It concerns {concerns}", key=key, note=solving.not_checked(engine),
+                                    concerns=said)))
     for code, outcome, words in ((APPROXIMATED, form.APPROXIMATED, "{origin} is written another way in {engine}: "
                                                                    "{note}. It concerns {concerns}"),
                                  (LEFT_OUT, form.LEFT_OUT, "{origin} is not written in {engine}: {note}. It concerns "
                                                            "{concerns}")):
-        for (origin, note), said in solves_of(gathered(lambda m, o=outcome: solving.noted(m, o))).items():
+        for (origin, note), said in solves_of(gathered(
+                lambda s, o=outcome: [n for m in s.matched for n in solving.noted(m, o)])).items():
             out.append(door.finding(p.opened, at_study, code=code, severity="info",
                                     sentence=say(words, origin=origin, engine=engine, note=Sentence.plain(note),
                                                  concerns=said)))
@@ -633,13 +705,9 @@ def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput]:
 
 def _step_inputs(p: Prep, ctx: Context) -> None:
     """Its fourth: each solve's input, made in the plan (`_input`), with no machine (workflow.md
-    § 7); refused first, in one refusal, where the match gave a line of a solve `unsupported`, its
-    reason the row's (models.md § 7: until a solve is held back alone, plan § 4, checklist item 14e,
-    step 6)."""
-    solving.writable({s.address: s.matched for s in p.derived.stages.values() if s.matched is not None},
-                     p.req.engine)
+    § 7) — none for a solve held back, whose grammar never runs (models.md § 7)."""
     for s in p.derived.stages.values():
-        if s.handed is not None:
+        if s.handed is not None and s.address not in p.held_back:
             p.inputs[s.address] = _input(p, ctx, s)
 
 
@@ -689,7 +757,9 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
     `job.sh` — but one going, which prep leaves and names (§ 1.2). So every refusal of a folder's
     preparation comes before anything is written."""
     derived = p.derived
-    p.placed, p.planned, seen = flow.on_machine(ctx, p.c, derived, p.machine)
+    held_back = {a: (tuple(p.holding[o] for o in lines), tuple(others))
+                 for a, (lines, others) in p.held_back.items()}
+    p.placed, p.planned, seen = flow.on_machine(ctx, p.c, derived, p.machine, held_back)
     rf = flow.opened(ctx, derived, p.machine)
     kind = prepare.kind_of(ctx, p.machine)
     if kind.commands:
@@ -724,6 +794,10 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
                 p.refreshes[folder] = r
         p.rows.append((s, now, does))
     p.issues += unread.values()
+    for origin, issue in p.holding.items():          # each line's warning, its next steps the held solves'
+        steps = {a.command: a for address, (lines, _) in p.held_back.items() if origin in lines
+                 for a in (flow.there(p.opened, p.machine, n) for n in seen[address].next)}
+        p.issues.append(issue.model_copy(update={"next": tuple(steps.values())}))
     p.unused = flow.unused(ctx, derived, p.placed, p.machine, [j.folder for j in p.planned])
     p.issues += made_anew(ctx, derived, rf, p.made, cases.written(p.opened).get(p.req.study, {}),
                           p.unused.stages, [s for s, _, does in p.rows if stage_state.WRITE in does])
@@ -735,7 +809,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
         resources = writing.holds(ctx, p.opened, p.part, j)
         steps = writing.next_of(ctx, p.opened, p.req.study, p.machine.name, j, case_jobs)
         req = writing.job_request(ctx, j, resources, steps)
-        w, issues = prepare.job(ctx, p.machine, kind, j.folder, j.name, req, _job_stages(j, p.placed),
+        w, issues = prepare.job(ctx, p.machine, kind, j.folder, j.name, req, _job_stages(j, p.placed, p.held_back),
                                 writing.lines(ctx, steps))
         p.issues += issues
         new = not j.folder.is_dir()
@@ -764,15 +838,17 @@ def _case_jobs(p: Prep, ctx: Context, rf: RunFolder) -> list[Path]:
     return sorted(found)
 
 
-def _job_stages(j: writing.PlannedJob, placed: Mapping[str, writing.Placed]) -> list[JobStage]:
+def _job_stages(j: writing.PlannedJob, placed: Mapping[str, writing.Placed], held: Mapping[str, Any]
+                ) -> list[JobStage]:
     """The stages of a job as its script runs them (jobs.md § 4.2): each stage's folder, its label,
-    and the folder of each stage it takes from, each from the job's folder."""
+    the folder of each stage it takes from, each from the job's folder, and whether prep holds it
+    back, ``held``, so it has no folder and is not run."""
     out = []
     for pl in j.stages:
         s = pl.stage
         took = dict.fromkeys(folders.from_here(j.folder, placed[i.first.address].folder) for i in s.takes.values())
         out.append(JobStage(folder=folders.from_here(j.folder, pl.folder), label=f"{s.kind} {cases.short(s.id)}",
-                            takes=tuple(took)))
+                            takes=tuple(took), held_back=s.address in held))
     return out
 
 
@@ -903,7 +979,7 @@ class PrepStep:
 PREP = (
     PrepStep("definitions", decides=_step_definitions, steps=_definitions_steps, writes=_write_definitions),
     PrepStep("cases", decides=_step_cases, steps=_case_steps, writes=_write_case),
-    PrepStep("stages", decides=_step_stages),
+    PrepStep("stages", decides=_step_stages, steps=_held_steps, writes=_write_held),
     PrepStep("inputs", decides=_step_inputs),
     PrepStep("machine", decides=_step_machine),
     PrepStep("jobs", decides=_step_jobs, steps=_folder_steps, writes=_write_folder),
@@ -983,6 +1059,7 @@ def _texts(p: Prep, ctx: Context) -> str:
     each folder it writes or states again, and every file each prepare it plans writes."""
     texts = {f"case {m.id}": cases.case_id(m.case) for m in p.made if m.id not in p.written}
     texts |= {"definitions": _kept_digest(p, ctx)} if _definitions_steps(p, ctx) else {}
+    texts |= {"held back": persist.canonical_sha256(_held_record(p)[1])} if _held_steps(p, ctx) else {}
     writings = {**p.writings, **{j.job.folder: j.writing for j in p.jobs.values() if j.writing is not None}}
     texts |= {f"{f} request": persist.digest(w.request) for f, w in writings.items()}
     texts |= {f"{f}/{name}": persist.digest(data) for f, held in p.files.items() for name, data in held.items()}
@@ -1433,8 +1510,17 @@ class ShownStage(Model):
                        json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
     prepared: str = Field(description="what it was prepared with: its environment, and for a solve, "
-                                      "its input's files and fidelity", json_schema_extra={"doc": "workflow.md § 7"})
-    folder: str = Field(description="its folder")
+                                      "its input's files", json_schema_extra={"doc": "workflow.md § 7"})
+    outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="for a solve or a mesh stage, "
+                                        "what its lines became, from its record", json_schema_extra={"doc": "models.md § 10.1"})
+    said: str = Field(default="", title="outcomes", description="its outcomes, in words",
+                      json_schema_extra={"doc": "translation.md § 5"})
+    folder: str = Field(default="", description="its folder; none for a stage held back, which has none")
+
+
+#: The columns of `case show`'s table of stages: each stage's outcomes said in words, the fields that
+#: hold them apart left to `--json` and the page.
+SHOWN = ("stage", "engine", "shows", "state", "said", "prepared", "folder")
 
 
 class CaseShow(Result):
@@ -1455,8 +1541,9 @@ class CaseShow(Result):
             view.Text(text=reports.line(CASE_SHOW, "case", case=self.case, study=self.study,
                                         point=Sentence.plain(self.point),
                                         stages=say(text.count(len(self.stages), "stage")))),
-            view.Table.of(ShownStage, [{**s.model_dump(), "folder": text.path(s.folder)} for s in self.stages],
-                          "stage", "engine", "shows", "state", "prepared", "folder"),
+            view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN)),
+                                        "folder": text.path(s.folder) if s.folder else ""}
+                                       for s in self.stages], *SHOWN),
             *([view.Table.of(ShownRun, [r.model_dump() for r in self.runs], "stage", "run", "shows", "state", "words",
                              "read", "outcome")] if self.runs else []),
             *([view.Next(label=self.heading, actions=self.next)] if self.next else [])])
@@ -1507,8 +1594,18 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
     held = written[study_name][case_id]
     part = opened.parts.get(str(Address(opened.layout.kind_of(study.KEY), study_name)))
     writer = graph.writer_of(ctx, opened, part) if part is not None and part.data is not None else None
-    chain = sorted(_case_stages(ctx, _stages(ctx, rf, unread), held, writer)
+    found_ = _stages(ctx, rf, unread)
+    unread += [i for i in (rf.held_unread(),) if i is not None]
+    there = {f.id for f in found_}
+    for sid, h in sorted(rf.held_back().items()):      # a stage held back has no folder: its record is kept there
+        if sid not in there:
+            folder = door.stage_folder(opened, study_name, t.name, h.record.kind, sid)
+            found_.append(FoundStage(rf.machine, h.record.kind, sid, folder=folder,
+                                     held=identity.StageFile(schema=identity.SHAPE, record=h.record),
+                                     seen=rf.stage(folder)))
+    chain = sorted(_case_stages(ctx, found_, held, writer)
                    if not isinstance(held, str) else [], key=lambda f: (f.machine, order.index(f.kind)))
+    engines = catalogue.engines(ctx)
     for f in chain:
         made = f.held
         held = rf.made_with(f.folder) if f.seen.facts.there else None
@@ -1516,12 +1613,14 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
         if held is not None and made.record.documents.writer_input:
             inputs = {n: h for n, h in held.files.items() if n not in _prepared_files(ctx)}
             prepared.append("its input " + ", ".join(f"{n} {h[:12]}…" for n, h in inputs.items()))
-            prepared.append(f"its fidelity {graph.NOT_MATCHED}")
+        o = identity.outcomes(made.record, engines.get(made.record.engine))
         stages.append(ShownStage(stage=_short(made.kind, f.id), engine=made.record.engine or "",
                                  shows=f.seen.word or "", state=f.seen.state.value,
-                                 prepared="; ".join(prepared), folder=str(f.folder)))
-        steps |= {a.command: a for a in (flow.there(opened, t, n) for n in f.seen.next)
-                  if a.command not in steps}                  # as the machine takes each (jobs.md § 1)
+                                 prepared="; ".join(prepared), outcomes=o, said=flow.outcomes_said(o, made.record.engine),
+                                 folder=str(f.folder) if f.seen.facts.there else ""))
+        mine = [flow.there(opened, t, n) for n in f.seen.next]
+        steps |= {a.command: a for a in mine if a.command not in steps}   # as the machine takes each (jobs.md § 1)
+        unread += flow.held_findings(f.seen, mine)                     # what holds it back (workflow.md § 6)
         for r in rf.runs(f.folder) if f.seen.facts.there else []:   # each run, seen once by the run folder
             observed_ = rf.run(r)
             runs_.append(ShownRun(stage=_short(made.kind, f.id), run=r.name, shows=observed_.shows,

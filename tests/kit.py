@@ -652,6 +652,21 @@ def rewrite(path: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
+#: The Laplace template's mesh recipe's grading, which its file holds commented out, written in
+#: (geometry.md § 6).
+GROWTH = ("# growth = 0.5", "growth = 0.5")
+
+
+def charged(laplace: Path) -> None:
+    """The Laplace physics with the free charge its file holds commented out: a charge density
+    spread through the square's body."""
+    physics = laplace / "physics" / "electrostatics.toml"
+    rewrite(physics, "# [sources]\n# [sources.charge]\n", "[sources]\n[sources.charge]\n")
+    rewrite(physics, '# kind = "charge_density"\n', 'kind = "charge_density"\n')
+    rewrite(physics, '# on = "domain"\n', 'on = "domain"\n')
+    rewrite(physics, '# value = {value = 1e-12, unit = "C/m^3"}', 'value = {value = 1e-12, unit = "C/m^3"}')
+
+
 #: A colour of the page changed in a test's own definitions, one no contrast pair holds — its file in
 #: the definitions, then the text there and what it becomes (`rewrite`): what `schema docs` gives of
 #: the page's tokens then differs from what the checkout holds, and from what any page was built from
@@ -1276,7 +1291,8 @@ def inside_folder(folder: Path):
 
 def finished_run(folder: Path) -> Path:
     """A stage's run that finished, its next run in its stage folder ``folder``: the request and
-    `prepared.json` copied in as the opener copies them, each output its request lists left there, its
+    `prepared.json` copied in as the opener copies them, what it took recorded as the opener records it —
+    each share's source's newest run — each output its request lists left there, its
     start record, its end, its check's verdict and outputs written through femkit's own models as the
     run script and its check write them — started on another host, so its run's word is not asked —
     and its `finished.json` written by the one reader of "finished" itself, as a run's last act
@@ -1300,6 +1316,14 @@ def finished_run(folder: Path) -> Path:
                                                                 "status": 0, "time": now, "reason": None}))):
         persist.write_json(run / names.name(role), model.model_dump(mode="json", by_alias=True,
                                                                     exclude_none=role == "started"))
+    took = []                      # what it took, as the opener records it: each share's newest run (jobs.md § 2)
+    for share in req.shares:
+        source = runs.runs(ctx(), (folder / share.folder).resolve())
+        if source:
+            took.append({"folder": share.folder, "file": share.file, "run": os.path.relpath(source[-1], run),
+                         "sha256": persist.sha256(source[-1] / share.file) or "", "named": False, "through": None,
+                         "placed": None})
+    documents.write(str(run / names.record("shared")), documents.SHARED, documents.make(documents.SHARED, shares=took))
     if req.check:
         documents.write(str(run / names.record("checked")), documents.CHECKED, documents.make(
             documents.CHECKED, passed=True, reason=None, warnings=[]))

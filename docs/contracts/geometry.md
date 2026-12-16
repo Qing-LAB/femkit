@@ -656,11 +656,12 @@ the linked files, and that ElmerSolver reads it there, is measured
     NGSolve gives each element one name. What `ReadGmsh` does with an
     element in two groups is not measured. How NGSolve's input would select
     such a group, by names the engine resolves when it runs, is not
-    measured either. Until they are, a statement on such a group is an
-    `unsupported` line in the engine's input, as
-    [`models.md`](models.md) § 9.1 states it (plan § 4, T). With the map
-    (plan § 4, checklist item 14e), that line's row lies in `engine.toml`'s
-    `[groups]` ([`translation.md`](translation.md) § 5).
+    measured either. Until they are, a statement on such a group is written
+    as you stated it, by `engine.toml`'s `[groups]` row keyed `shared`,
+    `exact` with no `checked`: the solve's names check says so in its run,
+    naming both groups, and the run goes on
+    ([`translation.md`](translation.md) § 5; [`models.md`](models.md)
+    § 9.1).
 - **NGSolve, from the geometry: Netgen**
   ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md);
   [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)

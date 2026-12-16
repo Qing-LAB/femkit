@@ -89,7 +89,7 @@ class Allowed:
         subject leaves unset a value its operation's request requires — a key it leaves unset is left
         out (core.md § 7), and such a step is none the subject can take. Each value it asks is its
         field's whole fill, its choices the names the subject's facts give where the binding narrows
-        them (`Binding.choices`)."""
+        them (`Binding.choices`) — no step where they give none, there being nothing to choose."""
         if self.shell is not None:
             return view.shell(render(self.shell, {k: str(v) for k, v in self.given(facts).items()}))
         if self.operation is None:
@@ -101,8 +101,10 @@ class Allowed:
         if any(f.is_required() and n not in values and n not in self.fills
                for n, f in verb.request.model_fields.items()):
             return None
-        fills = [view.Fill.of(verb.request, f, choices=self.choices[f](facts) if f in self.choices else None)
-                 for f in self.fills]
+        narrowed = {f: self.choices[f](facts) for f in self.fills if f in self.choices}
+        if any(held is not None and not held for held in narrowed.values()):
+            return None                     # a value it asks its subject gives no choice of: nothing to choose
+        fills = [view.Fill.of(verb.request, f, choices=narrowed.get(f)) for f in self.fills]
         return view.command(verb, label=self.describe, fills=fills, **values)
 
 

@@ -889,7 +889,10 @@ An action in `[actions.<state>]` has `describe`, and one of four forms:
     require may be left unset at will. Its choices are the field's
     declaration's. Where the binding narrows them for the subject
     (`Binding.choices`), they are the names its facts give: `study prep`'s
-    `engine` offers the engines that can solve the study.
+    `engine` offers the engines that can solve the study, and a held-back
+    solve's prep the other engines that can solve its case
+    ([`jobs.md`](jobs.md) § 5.5). Where the names its facts give are none,
+    there is nothing to choose, and the action offers no step.
 - `shell`: a line that is no operation, such as the control environment's
   install script. Each `{name}` in it is the value the subject gives under
   that name (`Binding.values`), such as an orphan environment's folder.

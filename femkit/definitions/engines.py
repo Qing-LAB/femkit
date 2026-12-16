@@ -429,8 +429,8 @@ Value = Union[bool, int, float, str]
 
 class Fixed(Model):
     """A line every input of the formulation, or of the engine, states, whatever you wrote
-    (translation.md § 6.3): its section, its keyword, and its value or the engine's own word; `when`
-    where it holds for one choice alone."""
+    (translation.md § 6.3): its section, its keyword, and its value or the engine's own word; why it
+    holds, written above its line; `when` where it holds for one choice alone."""
 
     section: str = Field(description="the section of the engine's input it goes in")
     keyword: str = Field(min_length=1, description="the engine's keyword")
@@ -438,6 +438,7 @@ class Fixed(Model):
     word: str | None = Field(default=None, min_length=1, description="or the engine's own word, as it writes its words")
     when: dict[str, str] = Field(default_factory=dict, description="the choice of a key it holds for, by the key's map "
                                                                    "key; none: it always holds")
+    why: str = Field(min_length=1, description="why it holds, in words, written above its line")
 
     @model_validator(mode="after")
     def _one(self) -> "Fixed":
@@ -456,7 +457,6 @@ class Default(Fixed):
     § 6.3): a fixed line with its reason, which the preview shows as a default."""
 
     value: Value | None = Field(default=None, description="its value, in the engine's units")
-    why: str = Field(min_length=1, description="why it holds, in words")
 
 
 class FactRow(Model):
@@ -683,6 +683,16 @@ class Engine:
         """Its parser, the module its `[parser] path` names — imported here alone (models.md § 9.1)."""
         return importlib.import_module(module_of(self.parser.path))
 
+    def row(self, formulations: Iterable[str], key: str, at: str | None) -> "Row | None":
+        """The row a line is written by, as a solve's record names it — its map key, and its level or
+        its choice as the map keys the row (translation.md § 5): femkit's own value's in `engine.toml`;
+        else the first of ``formulations``' maps holding it; none where none does."""
+        place = (*key.split("."), *([at] if at is not None else []))
+        if place[0] == "femkit":
+            return dict(self.declared.femkit.flat()).get(place[1:])
+        return next((r for f in formulations if f in self.maps
+                     for r in [dict(self.maps[f].rows()).get(place)] if r is not None), None)
+
 
 #: A file's problems, each at its key: those of an engine's `engine.toml`, by None, and of its map of a
 #: formulation, by the formulation's name.
@@ -908,11 +918,37 @@ def complete(engine: Engine, keys: Mapping[str, KeyTable], formulations: Mapping
             mine += [(("defaults", d), x.when) for d, x in m.defaults.items()]
             mine += [(place, r.when) for place, r in m.rows()]
             problems += _whens(mine, choices)
+            problems += _collisions(m.rows(), [*m.fixed, *m.defaults.values(), *engine.declared.fixed,
+                                               *engine.declared.defaults.values()], choices)
         if problems:
             out[name] = problems
     own += _whens(whens, every)
+    own += _collisions([(("femkit", *at), r) for at, r in engine.declared.femkit.flat()],
+                       [*engine.declared.fixed, *engine.declared.defaults.values()], {})
     if own:
         out[None] = own
+    return out
+
+
+def _collisions(rows: Iterable[tuple[tuple[str, ...], "Row"]], lines: list[Fixed],
+                choices: Mapping[str, frozenset[str] | None]) -> list[tuple[str, Sentence]]:
+    """Each row writing the keyword a fixed line or a default of ``lines`` writes in the same section,
+    at the row (translation.md § 8): two values for one keyword, the engine taking one without a word
+    — unless the two can never hold for one input, a choice of one key each holds for differing: the
+    row's own choice, by ``choices``, or a `when`."""
+    out = []
+    for place, r in rows:
+        if r.section is None or r.keyword is None:
+            continue
+        key, last = ".".join(place[:-1]), place[-1]
+        holds = {**({key: last} if last != EVERY and last in (choices.get(key) or ()) else {}), **r.when}
+        for f in lines:
+            apart = any(k in holds and holds[k] != v for k, v in f.when.items())
+            if f.section == r.section and f.keyword.lower() == r.keyword.lower() and not apart:
+                out.append((key_path(place), say("writes {keyword} in {section}, which a fixed line or a default "
+                                                 "writes there too: the input would hold two values for one keyword",
+                                                 keyword=r.keyword, section=r.section)))
+                break
     return out
 
 

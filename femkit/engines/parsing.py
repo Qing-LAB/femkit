@@ -99,10 +99,12 @@ def section_and_keyword(key: str) -> tuple[str, str]:
 
 def asked(row: dict) -> str:
     """One parameter as asked, the line of the earlier tool's effective parameters (models.md § 9.1):
-    its section and keyword, its default and what the case asks — the one form of it, which the
-    rendered input's parameters block and the solve's check, which adds what the engine used, both
-    write."""
-    return f"{row['section']}: {row['keyword']} — default {row['default'] or 'none'}, asked {row['asked']}"
+    its section and keyword — a line left out, which has none, by its handle — its default, what the
+    case asks, and, for a line left out, that it is not written — the one form of it, which the rendered
+    input's parameters block and the solve's check, which adds what the engine used, both write."""
+    said = f"{row['section']}: {row['keyword'] or row['handle']} — default {row['default'] or 'none'}, " \
+           f"asked {row['asked'] if row['asked'] is not None else 'nothing'}"
+    return said if row["written"] else f"{said}, not written"
 
 
 #: The outcomes of a run, as the run-status record names them (models.md § 9.1).
@@ -233,6 +235,9 @@ def _status(parser, argv: list[str]) -> int:
     documents.write(status_file, documents.STATUS, found)
     print("the parameters, each with its default, what the case asked and what the engine used:")
     for row in rows:
+        if not row["written"]:
+            print(f"  {asked(row)}")
+            continue
         value = found["used"].get(used(row["section"], row["keyword"]), "not reported")
         print(f"  {asked(row)}, used {value}")
     said = Sentence.of(found["reason"]) if found["reason"] else None      # the record's reason, back whole

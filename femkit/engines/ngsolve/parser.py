@@ -100,10 +100,11 @@ def write(handed: form.Handed) -> form.Form:
             continue
         section = line.row.section
         at = form.placed(line, handed.sections[section])
-        if line.row.outcome == form.LEFT_OUT:
+        if line.row.outcome == form.LEFT_OUT:      # its note where the line would stand, and what was asked
             held(section, at)
-            put(section, at, line.row.keyword or "", form.Entry(note=line.row.note,
-                                                                 handles=tuple(v.handle for v in line.spelled)))
+            entry, row = form.left_out(line, heading(section, at), _spelled)
+            put(section, at, line.row.keyword or "", entry)
+            rows.setdefault(index, []).extend([row] if row is not None else [])
             continue
         if line.row.keyword is None:              # a row with no keyword: its section alone, in a group's
             if handed.sections[section] == form.GROUP:
@@ -128,7 +129,8 @@ def write(handed: form.Handed) -> form.Form:
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
-#: beside it (models.md § 9.1): a case's lines, before any engine, which the match gives the write,
+#: beside it (models.md § 9.1): the case's lines, before any engine — the one case every parser's
+#: write fixture names, `engines/fixtures/` — which the match gives the write,
 #: and the entries its form must hold, each section's by its heading; the runs that measured each row
 #: of its map; and the messages and nodes runs of femkit's main loop wrote, 2026-12-09 with NGSolve 6.2.2606 — the
 #: Laplace demo's solve at 0.1 m through femkit, finished; one whose tables name a face its mesh

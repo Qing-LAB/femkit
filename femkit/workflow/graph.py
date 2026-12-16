@@ -79,9 +79,6 @@ NO_INPUT = "no-input"   # the study's mesh no stage of the engine's route makes 
 #: The study's shared box's name, its geometries', shared by every case and every engine: its job's
 #: name too, the geometry job (web.md § 7.6; jobs.md § 1.2).
 GEOMETRY = "geometry"
-#: A solve's fidelity while no match exists for it (models.md § 10.1): the one home of its words,
-#: `case show`'s and `result show`'s.
-NOT_MATCHED = "not matched"
 
 
 # ------------------------------------------------------------------ the engine's route to the mesh
@@ -407,11 +404,9 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         handed = matched = None
         if kind.sourced("outputs") == "form":     # its tool the engine: each set of its case's loop matched against
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # its map, and what its write is handed
-            route = route_of(k.definition, given, int(Fraction(m.case.component.frame.dimension)), k.declared,
-                             k.stages)
-            matched = [solving.matched(solving.stated(one.case, origins, c.formulations, units), k.definition, engine,
-                                       units, k.artifacts, mesh=(k.artifacts[mesh.type].file, role), route=route)
-                       for one in m.sets]
+            matched = [solving.matched(lines, k.definition, engine, units, k.artifacts,
+                                       mesh=(k.artifacts[mesh.type].file, role), route=route)
+                       for one in m.sets for lines, route in [stated_in(ctx, origins, one.case, k.definition, given)]]
             handed = [one.handed for one in matched]
         sets = [one.name for one in m.sets] if m.case.loop and (
             handed is not None or any(i.source.sets for i in takes.values())) else None
@@ -494,19 +489,43 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
         mesh = solving.mesh_of(record.documents.writer_input[0].model_dump(mode="json"))
         placed = next(r for r, i in catalogue.stages(ctx).kinds[record.kind].stated_inputs().items() if i.placed)
         definition = engines[record.engine]
-        route = route_of(definition, studies.given(component.data), int(Fraction(case.component.frame.dimension)),
-                         lambda declarations: catalogue.declared(ctx, declarations), catalogue.stages(ctx))
         origins = solving.Origins(study=study, component=component, physics=physics)
         try:
-            held = [form.recorded(solving.matched(
-                solving.stated(cases.at_set(case, n), origins, catalogue.formulations(ctx), units), definition,
-                record.engine, units, artifacts, mesh=(mesh, placed), route=route).handed)
-                for n in range(max(1, len(case.loop)))]
+            held = [form.recorded(solving.matched(lines, definition, record.engine, units, artifacts,
+                                                  mesh=(mesh, placed), route=route).handed)
+                    for n in range(max(1, len(case.loop)))
+                    for lines, route in [stated_in(ctx, origins, cases.at_set(case, n), definition,
+                                                   studies.given(component.data))]]
         except (Refusal, KeyError, StopIteration):
             return None
         return identity.Documents(writer_input=held).model_dump(mode="json")[identity.WRITER_INPUT]
 
     return writer
+
+
+def stated_in(ctx: Context, origins: solving.Origins, case: cases.Case, definition: Engine, given: bool
+              ) -> tuple[solving.Lines, list[tuple[str, str, list[str]]]]:
+    """A case's lines, before any engine (`inputs.stated`), and the route its mesh takes in the engine
+    of ``definition``, each stage with the levels it keeps in the case's frame (`route_of`) — what
+    matching the case in an engine starts from, the one way `derive`, `writer_of` and `elsewhere`
+    each start it (models.md § 6.2)."""
+    lines = solving.stated(case, origins, catalogue.formulations(ctx), catalogue.units(ctx))
+    return lines, route_of(definition, given, lines.dimension, lambda kind: catalogue.declared(ctx, kind),
+                           catalogue.stages(ctx))
+
+
+def elsewhere(ctx: Context, c: Checking, derived: Derived, s: Made) -> list[str]:
+    """The other engines that can solve the case of the solve ``s`` (jobs.md § 5.5, row 1): each of
+    the study's `solvers` but its own engine whose map takes every line of the case, at each set of its
+    loop — the match of the case in that engine holding nothing back (`inputs.takes_every_line`), the
+    maps alone, no engine's `write` run."""
+    study = derived.study
+    component = studies.cites(c, "component", study.data.component)
+    origins = solving.Origins(study=study, component=component, physics=_physics(c, study))
+    given = studies.given(component.data)
+    return [e for e in derived.engines or () if e != derived.engine and all(
+        solving.takes_every_line(lines, c.engines[e], e, route) for one in s.made_case.sets
+        for lines, route in [stated_in(ctx, origins, one.case, c.engines[e], given)])]
 
 
 def route_of(engine: Engine, given: bool, frame: int, declared: Callable[[str], Mapping[str, Any]],

@@ -44,7 +44,7 @@ from dataclasses import asdict, dataclass, fields, is_dataclass
 from typing import Any, Union
 
 #: The shape of what a writer is handed and returns (models.md § 2).
-SCHEMA = 7
+SCHEMA = 8
 #: The word femkit writes before each value's origin, in the comment directly above the line that
 #: spells it (models.md § 9.1).
 ORIGIN = "from"
@@ -59,9 +59,10 @@ PARAMETERS = ("femkit parameters: each one's default, and what the case asks", "
 #: group's.
 CASE, STEP, PHYSICS, GROUP = "case", "step", "physics", "group"
 WRITTEN_FOR = (CASE, STEP, PHYSICS, GROUP)
-#: What makes a line (models.md § 9.1): a row of the engine's map, one of its defaults, or one of its
-#: fixed lines (translation.md §§ 6.2, 6.3).
-ROW, DEFAULT, FIXED = "row", "default", "fixed"
+#: What makes a line (models.md § 9.1): a row of the engine's map, one of its defaults, one of its
+#: fixed lines (translation.md §§ 6.2, 6.3), or the placeholder a property's `body` row states for a
+#: body the physics holds, where the property is unspecified (translation.md § 6.2, `unspecified`).
+ROW, DEFAULT, FIXED, PLACEHOLDER = "row", "default", "fixed", "placeholder"
 #: What becomes of a line (translation.md § 5): the one closed list of the outcomes of every row, an
 #: engine's map's and a mesher's, held here with the form of an engine's input, whose grammar writes a
 #: line or its note by them, and read by the map's schema model; and those whose line is written.
@@ -119,9 +120,12 @@ class MapRow:
     default (translation.md §§ 6.2, 6.3): its outcome; the section of the engine's input its line goes
     in, or where its note stands; the engine's keyword; the engine's own word; the sign femkit's value
     takes there (`1` or `-1`) and the unit it is converted into; the parser's function that spells it,
-    where data cannot; and its note, a sentence of femkit's, which no solve's record holds."""
+    where data cannot; its note, a sentence of femkit's, which no solve's record holds; and its level
+    or its choice, as the map keys the row — none for a key of one row, a fixed line or a default — so
+    a record names the row it was written by (translation.md § 5)."""
 
     outcome: str
+    at: str | None = None
     section: str | None = None
     keyword: str | None = None
     word: str | None = None
@@ -137,8 +141,9 @@ class Line:
     a fixed line's `fixed` — what makes it (`ROW`, `DEFAULT` or `FIXED`), its row, the values it
     spells, each by its handle, and the values of lines whose row writes nothing of its own that it
     says for them, since it holds for their choice — each origin written in turn above it, those
-    first; and where it is written: its step, its physics and its group, each none where its section
-    is written for none."""
+    first; where it is written: its step, its physics and its group, each none where its section
+    is written for none; and, for a line of yours, its origin by its address, the field that states it,
+    never words — what a message and a solve's outcomes name it by (translation.md § 4)."""
 
     key: str
     made: str
@@ -148,6 +153,7 @@ class Line:
     group: str | None = None
     step: str | None = None
     physics: str | None = None
+    address: str | None = None
 
     @property
     def spelled(self) -> tuple[Value, ...]:
@@ -157,7 +163,9 @@ class Line:
 
 @dataclass(frozen=True)
 class Handed:
-    """What an engine's parser's write is handed (models.md § 9.1)."""
+    """What an engine's parser's write is handed (models.md § 9.1). Its lines hold an `unsupported`
+    line too, so a held-back solve's record holds it (translation.md § 5); the grammar is never
+    handed one, since its solve is held back (§ 7)."""
 
     steps: tuple[Step, ...]
     dimension: int
@@ -220,13 +228,16 @@ class File:
 @dataclass(frozen=True)
 class Row:
     """One parameter as asked (the earlier tool's effective parameters): its handle, the section
-    and keyword the engine names it by, its default and what the case asks."""
+    and keyword the engine names it by — none for a line left out, which has no keyword — its
+    default, what the case asks — nothing for a held body's placeholder — and whether its line is
+    written (models.md § 9.1)."""
 
     handle: str
     section: str
-    keyword: str
+    keyword: str | None
     default: str | None
-    asked: str
+    asked: str | None
+    written: bool = True
 
 
 @dataclass(frozen=True)
@@ -260,15 +271,26 @@ def spelled(line: Line, hooks: Any, spell: Any) -> list[tuple[str, str, tuple[st
     return [(line.row.keyword, spell(line), tuple(v.handle for v in line.spelled))]
 
 
-def parameter(line: Line, handles: tuple[str, ...], section: str, keyword: str, text: str) -> Row | None:
-    """The parameters row of an entry ``line`` makes (translation.md § 7; models.md § 9.1): one for each
-    entry of a line of yours, of femkit's own values or of a default, by the first of its line's own
-    values it spells, its default where the line is one; none for a fixed line."""
-    if line.made == FIXED:
-        return None
+def parameter(line: Line, handles: tuple[str, ...], section: str, keyword: str | None, text: str) -> Row:
+    """The parameters row of an entry ``line`` makes, or of a line left out where its note stands
+    (translation.md § 7; models.md § 9.1), by the first of its line's own values it spells: a default's
+    and a fixed line's value its default and what the case asks; a held body's placeholder its
+    default, and nothing asked; a line left out what was asked, and not written."""
     own = {v.handle for v in line.values}
+    given = line.made in (DEFAULT, FIXED, PLACEHOLDER)
     return Row(handle=next((h for h in handles if h in own), handles[0]), section=section, keyword=keyword,
-               default=text if line.made == DEFAULT else None, asked=text)
+               default=text if given else None, asked=None if line.made == PLACEHOLDER else text,
+               written=line.row.outcome != LEFT_OUT)
+
+
+def left_out(line: Line, section: str, spell: Any) -> tuple[Entry, Row | None]:
+    """What a `left_out` line makes (translation.md § 7): its note where its line would stand, its values'
+    origins above it, and the parameters row of what was asked, not written — ``spell`` the grammar's
+    spelling of its value, ``section`` how its parameters row names its section; none for a line that
+    spells no value. Every engine's grammar's one way."""
+    handles = tuple(v.handle for v in line.spelled)
+    return Entry(note=line.row.note, handles=handles), \
+        parameter(line, handles, section, None, spell(line)) if line.values else None
 
 
 def placed(line: Line, written_for: str) -> tuple[str | None, ...]:

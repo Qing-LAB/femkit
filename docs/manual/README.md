@@ -272,7 +272,8 @@ of the files it gives you — uses these words, each for one thing alone.
 | main loop | `main.py`, femkit's own program that solves a case from its tables, the same for every case and for every engine that solves by it, today NGSolve | 7 |
 | solve entry | `solve.py`, the program such an engine's solve runs: it starts the main loop with the engine's own library and its module for each physics | 7 |
 | map | an engine's table: for each key of your files, the line of the engine's input it becomes | 7 |
-| outcome | what becomes of one value of your case in an engine's map: exact, approximated, left out, or unsupported; not shown yet (chapter 7) | 7 |
+| outcome | what becomes of one value of your case in an engine's map: exact, approximated, left out, or unsupported; said beside each solve and mesh stage by `case show` and `result show` | 7 |
+| held back | a solve prep writes no folder for, since a line of its case is one its engine cannot take; every other stage is written, and prep offers the study in each other engine that takes every line | 7 |
 | SHA-256 | a 64-character fingerprint of a file's bytes; it changes when any byte does | 3, 6 |
 
 **What the commands do**

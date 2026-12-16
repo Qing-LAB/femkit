@@ -1,7 +1,7 @@
 """`result show` (models.md §§ 10.1, 11.1): a study's observables in one engine, read back from each
 case's observe stage's newest finished run by the one reader of the one store
-(`persist.read_record`), each with its value in the study's display units, its fidelity and whether
-its solve converged — a column of its own: a number as itself, a complex one as its real and
+(`persist.read_record`), each with its value in the study's display units, its solve's outcomes, read
+from its record (`identity.outcomes`; models.md § 10.1), and whether its solve converged — a column of its own: a number as itself, a complex one as its real and
 imaginary parts in the one unit, and, for one case, an array as a table of its own, a column for
 each dimension's coordinate and one for its value, the whole array; for every case, a row for each
 case, its point and each observable a column, an array named with the case that shows it. Its
@@ -13,9 +13,6 @@ and the solve each reads, the stage it takes from that gives the run-status reco
 declares. A case the engine
 has not solved, or whose observe stage has not run, is named with its stage's state, never shown
 empty.
-
-Before the match is built (plan § 4, T, slice 5) every solve's fidelity is `not matched`
-(`graph.NOT_MATCHED`).
 """
 
 from __future__ import annotations
@@ -38,7 +35,7 @@ from femkit.models.observables import OBSERVED
 from femkit.results.requests import RESULT_SHOW, ResultShowRequest
 from femkit.jobs import flow, prepare, stages as stage_state
 from femkit.jobs.requests import STUDY_FLOW
-from femkit.workflow import chosen, graph
+from femkit.workflow import chosen, identity
 
 
 class ObservedAttributes(Model):
@@ -81,7 +78,10 @@ class ResultRow(Model):
     value: str = Field(default="", description="its value, in the study's display units; for an array, the dimensions "
                                                "it lies over",
                        json_schema_extra={"doc": "models.md § 11.1"})
-    fidelity: str = Field(default="", description="how faithful its solve is: `not matched` for now", json_schema_extra={"doc": "models.md § 10.1"})
+    outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="what its solve's lines became, "
+                                        "from its record", json_schema_extra={"doc": "models.md § 10.1"})
+    said: str = Field(default="", title="outcomes", description="its solve's outcomes, in words",
+                      json_schema_extra={"doc": "translation.md § 5"})
     converged: str = Field(default="", description="whether its solve converged, as the engine says",
                            json_schema_extra={"doc": "models.md § 9.1"})
     shows: str = Field(default="", description="for a case with no result yet, its observe stage's word, as its "
@@ -128,9 +128,9 @@ class ResultShow(Result):
         blocks: list[Any] = [view.Text(text=reports.line(RESULT_SHOW, "results", study=self.study, engine=self.engine,
                                                          cases=say(text.count(len({r.case for r in shown}), "case"))))]
         if shown and self.case is not None:
-            blocks.append(view.Table.of(ResultRow, [{**r.model_dump(exclude={"shows", "state"}),
-                                                     "case": cases.short(r.case)} for r in shown],
-                                        "case", "point", "observable", "value", "fidelity", "converged"))
+            columns = ("case", "point", "observable", "value", "said", "converged")
+            blocks.append(view.Table.of(ResultRow, [{**r.model_dump(include=set(columns)), "case": cases.short(r.case)}
+                                                    for r in shown], *columns))
         elif shown:
             blocks.append(_by_case(shown))
         for a in self.arrays:
@@ -158,17 +158,17 @@ OBSERVABLE = "observable:"
 def _by_case(rows: list[ResultRow]) -> view.Table:
     """Every case's observables (models.md § 11.1): a row for each case — its ID, its point, each
     observable's value in a column of its own, in the reading order, an array said by the dimensions
-    it lies over, and its solve's fidelity and whether it converged."""
+    it lies over, and its solve's outcomes and whether it converged."""
     names = list(dict.fromkeys(r.observable for r in rows))
     held: dict[str, dict[str, str]] = {}
     for r in rows:
-        row = held.setdefault(r.case, {"case": cases.short(r.case), "point": r.point, "fidelity": r.fidelity,
+        row = held.setdefault(r.case, {"case": cases.short(r.case), "point": r.point, "said": r.said,
                                        "converged": r.converged})
         row[OBSERVABLE + r.observable] = r.value
     columns = [view.column(ResultRow, "case"), view.column(ResultRow, "point"),
                *(view.Column(key=OBSERVABLE + n, label=n, help=view.Help.of(
                    f"the observable {n}, in the study's display units")) for n in names),
-               view.column(ResultRow, "fidelity"), view.column(ResultRow, "converged")]
+               view.column(ResultRow, "said"), view.column(ResultRow, "converged")]
     return view.Table.over(columns, held.values())
 
 
@@ -242,6 +242,8 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
             run = now.facts.newest.run
             solve = next((i.source for i in s.takes.values() if status in i.source.gives.values()), None)
             converged = _converged(ctx, seen[solve.address]) if solve is not None else flow.NOT_REPORTED
+            o = identity.outcomes(solve.record, c.engines[req.engine]) if solve is not None else identity.Outcomes()
+            said = dict(outcomes=o, said=flow.outcomes_said(o, req.engine))
             for ty in s.gives.values():
                 held = persist.read_record(run / artifacts[ty].file, Observed)
                 if not held.reads:
@@ -262,8 +264,8 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
                     else:
                         dimension = c.units.unit(variable.attributes[DECLARED]).dimension
                         value = _number(c, variable.values, dimension, display)
-                    rows.append(ResultRow(case=m.id, point=point, observable=name, value=value,
-                                          fidelity=graph.NOT_MATCHED, converged=converged))
+                    rows.append(ResultRow(case=m.id, point=point, observable=name, value=value, converged=converged,
+                                          **said))
     return ResultShow(project=opened.project.name, study=req.study, engine=req.engine, case=req.case, rows=rows,
                       arrays=arrays,
                       next=[*alone.values(), view.command(STUDY_FLOW, project=opened.project.name, study=req.study,

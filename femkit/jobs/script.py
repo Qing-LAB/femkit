@@ -169,11 +169,13 @@ class StageScript:
 @dataclass(frozen=True)
 class JobStage:
     """One stage of a job, as its script runs it: its folder from the job's, how its log names it,
-    and the folder, from the job's, of each stage it takes from (jobs.md § 4.2)."""
+    the folder, from the job's, of each stage it takes from, and whether prep held it back, so it has
+    no folder and is not run (jobs.md § 4.2)."""
 
     folder: str
     label: str
     takes: tuple[str, ...] = ()
+    held_back: bool = False
 
 
 #: Where a line a job's script ends with names a folder (jobs.md §§ 1, 4.2): the script names it from
@@ -913,7 +915,8 @@ def job_stages(s: JobScript) -> list[str]:
     """Each stage in its order (jobs.md § 4.2): kept, where its newest run finished — what it made is
     taken, and it does not run again — but with `--cold`, which runs every stage; left out, where a
     stage it takes from has no finished newest run — but the stage of the run `--from` names — named
-    with what it waits on; run otherwise, its run script in its stage folder, making its next run.
+    with what it waits on; held back, where prep held it back and wrote no folder for it, named so and
+    not run; run otherwise, its run script in its stage folder, making its next run.
     Whether a run finished is the answer the one reader of "finished" recorded at its end,
     `finished.json` in the stage's newest run: a run stopped before its end recorded none. Each is
     written on the job's log, with why. A dry run asks each run script's own dry run what it would run;
@@ -968,9 +971,11 @@ def job_stages(s: JobScript) -> list[str]:
              '  echo "femkit: $label: did not finish, exit $status"',
              "  every=1",
              f'  failed+="  $label: $(newest_run "$folder")/"{q(f.name("log"))}$\'\\n\'',
-             "}"]
+             "}",
+             'held_back() { echo "femkit: $2: held back at prep: it has no folder, and is not run"; every=1; }']
     for st in s.stages:
-        lines.append(" ".join(["stage", q(st.folder), q(st.label), *(q(t) for t in st.takes)]))
+        lines.append(" ".join(["held_back" if st.held_back else "stage", q(st.folder), q(st.label),
+                               *(q(t) for t in st.takes)]))
     return lines
 
 

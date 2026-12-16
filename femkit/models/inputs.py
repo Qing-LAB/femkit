@@ -18,10 +18,14 @@ two lines writing one keyword in one section each `unsupported`, the reason nami
 values — the mesh's name, the coordinates' scaling from the frame's unit, the file each artifact type
 the solve writes lies in — are lines too, by the engine's rows of them; and so are its fixed lines and
 its defaults, each where its `when` holds. What it gives is each line with its row and its outcome,
-and the writer input (`form.Handed`): every line but those `unsupported`, in the one order a section's
-lines are written in. Two lines are refused while the stages are derived, `Refused` ·
-`unsupported`: a material's dataset that is no single value, and a value whose unit the engine's
-keyword cannot take (models.md § 7, a row's `forms`, plan § 4, T, slice 4).
+and the writer input (`form.Handed`): every line, those `unsupported` too — so a held-back solve's
+record holds them (translation.md § 5) — in the one order a section's lines are written in, each
+with its origin and its row's level or choice; the grammar is handed it only where no line is
+`unsupported`, since such a solve is held back (models.md § 7). Whether an engine's map takes every
+line of a case is the same match (`takes_every_line`), reading the maps alone. Two lines are refused while the
+stages are derived, `Refused` · `unsupported`: a material's dataset that is no single value, and a
+value whose unit the engine's keyword cannot take (models.md § 7, a row's `forms`, plan § 4, T, slice
+4).
 
 **The renderer** (`render`) turns a form into text: each file's members in order — a section's
 heading, with the origin of each value it spells above it, each entry's line as the engine spelled
@@ -48,7 +52,7 @@ from fractions import Fraction
 from typing import Any, Mapping
 
 from femkit.core.errors import Refused
-from femkit.core.sentence import Sentence, lines as one_to_a_line, say
+from femkit.core.sentence import Sentence, say
 from femkit.core.units import Quantity, UnitError, Units
 from femkit.definitions.engines import EVERY, JOINED, Default, Engine, Row, common
 from femkit.engines import form, parsing
@@ -63,8 +67,8 @@ class Defect(RuntimeError):
     (models.md § 13) — never the person's to resolve."""
 
 
-#: The code of prep's refusal of a line femkit cannot write in its engine's input, its outcome's word
-#: (models.md § 7).
+#: The code of prep's refusal of a line femkit cannot write in its engine's input while the stages are
+#: derived, its outcome's word (models.md § 7).
 UNSUPPORTED = form.UNSUPPORTED
 
 
@@ -270,8 +274,8 @@ class Matching:
 @dataclass(frozen=True)
 class Matched:
     """A case matched against an engine's map (models.md § 6.2): each line with its row and its outcome
-    — femkit's own values' among them — and the writer input its grammar is handed, every line but
-    those `unsupported` (translation.md § 7)."""
+    — femkit's own values' among them — and the writer input, every line, those `unsupported` too,
+    which its grammar is handed only where none is (translation.md § 7)."""
 
     lines: tuple[Matching, ...]
     handed: form.Handed
@@ -296,8 +300,6 @@ def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifac
     eu = definition.units
     formulations = list(dict.fromkeys(p.formulation for s in lines.steps for p in s.physics))
     maps = {f: definition.maps[f] for f in formulations}
-    rows: dict[str | None, dict[tuple[str, ...], Row]] = {f: dict(m.rows()) for f, m in maps.items()}
-    rows[None] = {("femkit", *at): r for at, r in definition.declared.femkit.flat()}
     writes = tuple(dict.fromkeys(t for m in maps.values() for t in m.writes))
     scaling = float(units.in_base(units.unit(lines.unit), eu))
     femkit = {MESH: [Given(MESH, mesh[0], str(say("the name the solve's run reads its mesh by: its share {share}, "
@@ -309,8 +311,28 @@ def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifac
     own = [Stated(f"femkit.{name}", g.said, (g,)) for (name,), _ in definition.declared.femkit.flat()
            for g in femkit.get(name) or _missing(name)]
     choices = {s.key: s.choice for s in lines.lines if s.choice is not None}
-    kept = set(common(route))
+    found = matching(lines, definition, engine, route, own)
+    placed = [line for m in found for line in _line(m, definition, engine, units, lines)]
+    handed = form.Handed(steps=lines.steps, dimension=lines.dimension, groups=_groups(lines, placed),
+                         lines=tuple(_ordered(placed, _fixed(definition, maps, lines, choices),
+                                              _defaults(definition, maps, lines, choices), definition)),
+                         writes=writes, sections=dict(definition.sections))
+    return Matched(lines=tuple(found), handed=handed)
 
+
+def matching(lines: Lines, definition: Engine, engine: str, route: list[tuple[str, str, list[str]]],
+             own: tuple[Stated, ...] | list[Stated] = ()) -> list[Matching]:
+    """Each of ``own`` — femkit's own values — and of ``lines`` with its row of the engine's map and its
+    outcome (models.md § 6.2; translation.md § 5): a line on a group of a level the route keeps no group
+    of `unsupported`, its reason naming the stage that drops it; a row whose `when` does not hold no line
+    at all; a property unspecified where the engine needs no placeholder none; two lines writing one
+    keyword in one section each `unsupported`, the reason naming both — the maps alone, no value
+    converted and no engine's `write` run."""
+    formulations = list(dict.fromkeys(p.formulation for s in lines.steps for p in s.physics))
+    rows: dict[str | None, dict[tuple[str, ...], Row]] = {f: dict(definition.maps[f].rows()) for f in formulations}
+    rows[None] = {("femkit", *at): r for at, r in definition.declared.femkit.flat()}
+    choices = {s.key: s.choice for s in lines.lines if s.choice is not None}
+    kept = set(common(route))
     found: list[Matching] = []
     for s in (*own, *lines.lines):
         if s.level is not None and s.level not in kept:
@@ -324,14 +346,13 @@ def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifac
         if s.unspecified and (row.unspecified is None or row.unspecified.value is None):
             continue                     # a property unspecified where the engine needs no placeholder
         found.append(Matching(s, at, row, row.outcome, Sentence.plain(row.why) if row.outcome == UNSUPPORTED else None))
-    found = _one_keyword(found, definition, engine)
+    return _one_keyword(found, definition, engine)
 
-    placed = [line for m in found if m.outcome != UNSUPPORTED for line in _line(m, definition, engine, units, lines)]
-    handed = form.Handed(steps=lines.steps, dimension=lines.dimension, groups=_groups(lines, placed),
-                         lines=tuple(_ordered(placed, _fixed(definition, maps, lines, choices),
-                                              _defaults(definition, maps, lines, choices), definition)),
-                         writes=writes, sections=dict(definition.sections))
-    return Matched(lines=tuple(found), handed=handed)
+
+def takes_every_line(lines: Lines, definition: Engine, engine: str, route: list[tuple[str, str, list[str]]]) -> bool:
+    """Whether the engine's map takes every line of ``lines``: their match holds nothing back (jobs.md
+    § 5.5, row 1: an engine that can solve a held-back solve's case)."""
+    return not any(m.outcome == UNSUPPORTED for m in matching(lines, definition, engine, route))
 
 
 def _missing(name: str) -> list:
@@ -409,13 +430,22 @@ def _value(g: Given, row: Row, units: Units, eu: Mapping[str, str], s: Stated, e
 
 
 def _line(m: Matching, definition: Engine, engine: str, units: Units, lines: Lines) -> list[form.Line]:
-    """The lines of the writer input from a matched line: its row, and each value converted, its origin
-    naming the field, femkit's convention for it and, where its row has a keyword, the engine's
-    translation of it; in a body the physics holds, the placeholder its row states. A line of a step
-    whose row's section is written for each physics is placed for each physics of its step."""
+    """The lines of the writer input from a matched line: its row — its level or its choice, as the map
+    keys it, its outcome where it is `unsupported` — and each value converted, its origin naming the
+    field, femkit's convention for it and, where its row has a keyword, the engine's translation of it;
+    in a body the physics holds, the placeholder its row states; for a line of yours, its origin by its
+    address. A line on a level the route drops has no row: its values in the engine's base units. A line
+    of a step whose row's section is written for each physics is placed for each physics of its step."""
     s, row = m.line, m.row
-    maprow = form.MapRow(outcome=row.outcome, section=row.section, keyword=row.keyword, word=row.word, sign=row.sign,
-                         unit=row.unit, hook=row.hook, note=row.note)
+    if row is None:                       # a level the route drops: no row, its values in the engine's base units
+        values = tuple(form.Value(handle=g.handle, value=float(units.in_base(g.value, definition.units)),
+                                  unit=units.si(g.value.dimension), origin=g.said) if isinstance(g.value, Quantity)
+                       else form.Value(handle=g.handle, value=g.value, unit="1", origin=g.said)
+                       for g in s.values if g.value is not None)
+        return [form.Line(key=s.key, made=form.ROW, row=form.MapRow(outcome=m.outcome, at=m.at), values=values,
+                          group=s.group, step=s.step, physics=s.physics, address=s.origin)]
+    maprow = form.MapRow(outcome=m.outcome, at=m.at, section=row.section, keyword=row.keyword, word=row.word,
+                         sign=row.sign, unit=row.unit, hook=row.hook, note=row.note)
     values = []
     if s.unspecified:
         u, prop = row.unspecified, s.key.split(".", 1)[1]
@@ -428,8 +458,9 @@ def _line(m: Matching, definition: Engine, engine: str, units: Units, lines: Lin
             f"; {row.keyword} = {'-' if row.sign is not None and row.sign < 0 else ''}value ({engine})"
             if row.keyword is not None else "")
         values.append(form.Value(handle=g.handle, value=value, unit=unit, origin=origin))
-    line = form.Line(key=s.key, made=form.ROW, row=maprow, values=tuple(values), group=s.group, step=s.step,
-                     physics=s.physics)
+    line = form.Line(key=s.key, made=form.PLACEHOLDER if s.unspecified else form.ROW, row=maprow,
+                     values=tuple(values), group=s.group, step=s.step, physics=s.physics,
+                     address=None if s.key.startswith("femkit.") else s.origin)
     if s.physics is None and s.step is not None and row.section is not None \
             and definition.sections[row.section] == form.PHYSICS:
         return [replace(line, physics=p.name) for step in lines.steps if step.name == s.step for p in step.physics]
@@ -460,7 +491,7 @@ def _placements(definition: Engine, section: str, lines: Lines, formulation: str
 
 def _fixed(definition: Engine, maps: Mapping[str, Any], lines: Lines, choices: Mapping[str, str]) -> list[form.Line]:
     """Each fixed line of the engine's, then of each formulation's map, where its `when` holds
-    (translation.md § 6.3): it states nothing of the case, so its origin is empty."""
+    (translation.md § 6.3): it states nothing of the case, so its origin is why it holds."""
     out = []
     for formulation, held in [(None, definition.declared.fixed), *((f, m.fixed) for f, m in maps.items())]:
         for f in held:
@@ -470,7 +501,8 @@ def _fixed(definition: Engine, maps: Mapping[str, Any], lines: Lines, choices: M
             out += [form.Line(key="fixed", made=form.FIXED,
                               row=form.MapRow(outcome="exact", section=f.section, keyword=f.keyword, word=f.word),
                               values=(form.Value(handle=f"fixed:{f.section}.{f.keyword}", value=stated_, unit="1",
-                                                 origin=""),), step=step, physics=physics)
+                                                 origin=f"the engine's fixed line: {f.why}"),), step=step,
+                              physics=physics)
                     for step, physics in _placements(definition, f.section, lines, formulation)]
     return out
 
@@ -519,29 +551,16 @@ def _ordered(placed: list[form.Line], fixed: list[form.Line], defaults: list[tup
     return out + [line for d, line in defaults if not d.when]
 
 
-def unchecked(m: Matched) -> list[tuple[str, str | None]]:
-    """Each line of ``m`` written by a row of its engine's map no run has checked (translation.md
-    § 5): the row's map key, and its level or its choice — none for a key of one row — each once."""
-    return list(dict.fromkeys((s.line.key, s.at) for s in m.lines
-                              if s.row is not None and s.outcome in form.WRITTEN and s.row.checked is None))
+def not_checked(engine: str) -> Sentence:
+    """The note of a line its engine's map writes by a row no run has checked (translation.md § 5): the
+    one home of its words, which prep's notes, a solve's names check and a stage's outcomes say."""
+    return say("not checked by a run on {engine} yet", engine=engine)
 
 
 def noted(m: Matched, outcome: str) -> list[tuple[str, str]]:
     """Each line of ``m`` whose row is ``outcome`` — `approximated` or `left_out` — by its origin, with
     its row's note, each once (models.md § 7)."""
     return list(dict.fromkeys((s.line.origin, s.row.note) for s in m.lines if s.outcome == outcome))
-
-
-def writable(matched_: Mapping[str, list[Matched]], engine: str) -> None:
-    """Nothing, where no line of any solve is `unsupported`; else prep refused before it writes
-    anything, `Refused` · `unsupported`, in one refusal listing each such line by its origin with its
-    reason — each its own sentence, one to a line (core.md § 12) — once however many solves it stands
-    in: until a solve is held back alone (models.md § 7; plan § 4, checklist item 14e, step 6)."""
-    held = list(dict.fromkeys((s.line.origin, s.why) for ms in matched_.values() for m in ms for s in m.unsupported))
-    if held:
-        head = say("femkit cannot write these for {engine}, so nothing of the study was written:", engine=engine)
-        raise Refused(one_to_a_line([head, *(say("{origin}: {why}", origin=o, why=why) for o, why in held)], "\n  - "),
-                      code=UNSUPPORTED, subject=held[0][0])
 
 
 def mesh_of(writer_input: Mapping[str, Any]) -> str | None:
@@ -562,7 +581,7 @@ class Rendered:
 
 
 def _origins(origins: Mapping[str, str], handles: tuple[str, ...]) -> list[str]:
-    """The origin of each handle in turn, a fixed line's — empty — left out."""
+    """The origin of each handle in turn."""
     return [o for o in (origins.get(h, "nowhere") for h in handles) if o]
 
 

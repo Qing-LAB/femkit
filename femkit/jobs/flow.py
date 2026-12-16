@@ -27,7 +27,7 @@ from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import render_arguments
-from femkit.core.sentence import lines, say
+from femkit.core.sentence import Sentence, lines, say
 from femkit.core.view import Fact, Graph
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
@@ -42,6 +42,7 @@ from femkit.projects.door import Opened
 from femkit.workflow import graph as designed
 from femkit.workflow.graph import Derived
 from femkit.jobs.writing import Placed
+from femkit.models import inputs as solving
 
 
 def on(ctx: Context, derived: Derived, t: ChosenMachine) -> dict[str, Placed]:
@@ -67,11 +68,15 @@ def opened(ctx: Context, derived: Derived, t: ChosenMachine) -> RunFolder:
 
 
 def observed(ctx: Context, derived: Derived, placed: Mapping[str, Placed], planned: list[writing.PlannedJob],
-             t: ChosenMachine) -> dict[str, states.Seen]:
+             t: ChosenMachine, held_back: Mapping[str, tuple[tuple, tuple[str, ...]]] | None = None
+             ) -> dict[str, states.Seen]:
     """Each stage seen through the machine's opened run folder (jobs.md §§ 1, 5.5), by its address, in
     the order derived — a stage after every stage it takes from — in its folder, as ``placed`` places
     it, each read from the run folder itself; a stage prep has not written yet placed where prep
-    would write it: its job the one that holds it, and each stage it takes from in another job."""
+    would write it: its job the one that holds it, and each stage it takes from in another job. At
+    prep, ``held_back``: what prep's own match holds each stage back by, with the other engines that can
+    solve its case, by its address, in place of the held-back record it writes (workflow.md § 6);
+    for every other reader, none: that record."""
     holder, rf = job_of(planned), opened(ctx, derived, t)
     out: dict[str, states.Seen] = {}
     for s in derived.stages.values():
@@ -79,20 +84,23 @@ def observed(ctx: Context, derived: Derived, placed: Mapping[str, Placed], plann
         mine = holder.get(s.address)
         others = tuple(placed[x.address].folder for x in sources if holder.get(x.address) is not mine)
         placement = Placement(address=s.address, engine=s.record.engine, job=mine.folder if mine is not None else None,
-                              sources=others)
+                              sources=others, takes=tuple(placed[x.address].folder for x in sources),
+                              **({} if held_back is None else dict(zip(("held_back", "solvers"),
+                                                                   held_back.get(s.address, ((), ()))))))
         out[s.address] = rf.stage(placed[s.address].folder, placement)
     return out
 
 
-def on_machine(ctx: Context, c: Checking, derived: Derived, t: ChosenMachine
+def on_machine(ctx: Context, c: Checking, derived: Derived, t: ChosenMachine,
+               held_back: Mapping[str, tuple[tuple, tuple[str, ...]]] | None = None
                ) -> tuple[dict[str, Placed], list[writing.PlannedJob], dict[str, states.Seen]]:
     """The study's stages on the machine ``t`` (jobs.md §§ 1, 1.2, 5.5), in their one order: each
     placed (`on`); the study's jobs in its run folder, each holding its stages (`writing.jobs_of`);
     and each stage seen, its job the one that holds it (`observed`) — what `study flow`, `study prep`
-    and `result show` each read."""
+    and `result show` each read — at prep, ``held_back``, what prep holds back (`observed`)."""
     placed = on(ctx, derived, t)
     planned = writing.jobs_of(ctx, derived.opened, c, derived, placed, t.name)
-    return placed, planned, observed(ctx, derived, placed, planned, t)
+    return placed, planned, observed(ctx, derived, placed, planned, t, held_back)
 
 
 # ------------------------------------------------------------------ a step on the machine's own
@@ -300,10 +308,34 @@ def converged(held: persist.Read) -> Converged:
     return NO if False in found else YES if found and all(found) else NOT_REPORTED
 
 
+def outcomes_said(o: Any, engine: str | None) -> str:
+    """A stage's outcomes as a person reads them in a table's cell (translation.md § 5; models.md
+    § 10.1), each sentence formed by the message renderer: its worst, with each line `unsupported`; each
+    line left out; each written another way; and each written by a row no run has checked, with the
+    note of such a row; nothing for a stage of no line."""
+    if o.worst is None:
+        return ""
+    said = [say("{worst}: {lines}", worst=Sentence.plain(o.worst), lines=o.unsupported) if o.unsupported
+            else Sentence.plain(o.worst)]
+    said += [say("left out: {lines}", lines=o.left_out)] if o.left_out else []
+    said += [say("written another way: {lines}", lines=o.approximated)] if o.approximated else []
+    said += [say("{rows}: {note}", rows=[f"{key} at {at}" if at else key for key, at in o.unchecked],
+                 note=solving.not_checked(engine))] if o.unchecked else []
+    return str(lines(said, "; "))
+
+
+def held_findings(seen: states.Seen, actions: list[view.Action]) -> list[Issue]:
+    """The findings that hold a stage back, as the held-back record keeps them, each with the stage's
+    next steps, ``actions`` (workflow.md § 6; jobs.md § 5.5, row 1): what a card and `case show` carry
+    of it, the line and its row's reason; none for a stage not held back."""
+    return [f.model_copy(update={"next": tuple(actions)}) for f in seen.facts.held_back]
+
+
 def drawn(ctx: Context, c: Checking, derived: Derived, placed: Mapping[str, Placed], t: ChosenMachine,
           seen: Mapping[str, states.Seen], made: Mapping[tuple[str, str], StageOutput]) -> Graph:
     """The design layer's graph document (`workflow.graph.graph`), each card's run part laid over it
-    from the machine's run facts (web.md § 7.6): its state, its word and its actions; its run's facts,
+    from the machine's run facts (web.md § 7.6): its state, its word and its actions; for a stage held
+    back, the findings that hold it back, each with its next steps (workflow.md § 6); its run's facts,
     in `run`, never mixed with the design facts its card holds — a stage it read as any text but its
     card calls it (`workflow.graph.named`), one the study no longer makes by its kind — and, where its folder
     is there, the line that opens it, `opens`, written for the machine (`other`) — each stage as
@@ -323,9 +355,10 @@ def drawn(ctx: Context, c: Checking, derived: Derived, placed: Mapping[str, Plac
         now = seen[node.address]
         ports = [p.model_copy(update={"file": str(o.file), "actions": o.actions})
                  if p.side == "out" and (o := made.get((node.address, p.name))) is not None else p for p in node.ports]
+        actions = [there(derived.opened, t, a) for a in now.next]
         nodes.append(node.model_copy(update={
-            "state": now.state.value, "shows": now.word, "ports": ports,
-            "actions": [there(derived.opened, t, a) for a in now.next],
+            "state": now.state.value, "shows": now.word, "ports": ports, "actions": actions,
+            "issues": [*node.issues, *held_findings(now, actions)],
             "run": facts(ctx, placed[node.address], shown, now, named),
             "opens": view.entering(located(derived.opened, t, placed[node.address].folder), other(derived.opened, t))
             if now.facts.there else None}))

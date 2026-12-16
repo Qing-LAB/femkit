@@ -43,7 +43,7 @@ from femkit.core import persist, states, text, view
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import render, render_arguments
-from femkit.core.sentence import parsed, say
+from femkit.core.sentence import Sentence, parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
 from femkit.definitions.stages import ENGINE, RANKS, ZIP
@@ -172,6 +172,8 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     registry, files_ = catalogue.programs(ctx), layout.read_once(ctx)
     docs = dict(kind.documents)
     built = {d: persist.json_text(s.documents[d]).encode("utf-8") for d in docs if d in s.documents}
+    if documents.NAMES in docs and s.handed is not None:
+        built[documents.NAMES] = persist.json_text(names_of(ctx, s, engine)).encode("utf-8")
     by_set: dict[str, bytes] = {}
     if given is not None and documents.PARAMETERS in docs:
         held = {n: persist.json_text(documents.make(documents.PARAMETERS, rows=forms.rows(g.form))).encode()
@@ -257,6 +259,17 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
                  "takes_from": [folders.from_here(placed.folder, on[x.address].folder) for x in i.takes_from]}
                 for r, i in s.takes.items() for role, file in taken(r, i)])
     return request, {**files, **identity.kept(ctx, s.record)}
+
+
+def names_of(ctx: Context, s: Made, engine: str) -> dict:
+    """A solve's `names` document (workflow.md §§ 2.1, 4), derived from its writer input as its
+    `parameters` is: each group name its input uses, and the note of its engine's `[groups]` row keyed
+    `shared` — the note of a row no run has checked where it has none of its own, none where a run
+    checked it (translation.md § 5) — which its names check says of a group sharing a piece."""
+    row = catalogue.engines(ctx)[engine].declared.groups.shared
+    note = Sentence.plain(row.note) if row.note else solving.not_checked(engine) if row.checked is None else None
+    return documents.make(documents.NAMES, names=sorted({g.name for h in s.handed for g in h.groups}),
+                          shared={"note": note.data() if note is not None else None})
 
 
 def _names_in(argument: str) -> set[str]:

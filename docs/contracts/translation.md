@@ -21,7 +21,7 @@ mechanism is extended.
 | Each layer of prep is declared data, applied by one generic program. Where data cannot say it, a named function of the engine's parser spells the line, and the row still gives the outcome | 1, 2 |
 | **One engine, one folder.** `femkit/data/engines/<engine>/` holds its `engine.toml` (its route, its parser and what holds for every formulation) and a map for each formulation. The levels it keeps follow from its route. One loader returns one checked engine. Where an engine runs is the run layer's, never its folder's | 3, 6.4 |
 | A file or folder is named by what you type. A row of a map is named by its **map key**, which starts with the table you write the line in. The keys are declared once, as data | 3, 4 |
-| Each row, of an engine's map and of a mesher's, gives one of four outcomes: `exact`, `approximated`, `left_out` or `unsupported`. **What an engine does not take is a note on its line, never a refusal.** `unsupported` holds back that solve, and prep succeeds (not built yet: today it refuses prep, § 2). A row no run has checked yet is written all the same, with a note. Each line's outcome is recorded in its stage's record | 5, 6 |
+| Each row, of an engine's map and of a mesher's, gives one of four outcomes: `exact`, `approximated`, `left_out` or `unsupported`. **What an engine does not take is a note on its line, never a refusal.** `unsupported` holds back that solve, and prep succeeds. A row no run has checked yet is written all the same, with a note. Each line's outcome is recorded in its stage's record | 5, 6 |
 | **The map is complete.** femkit checks each map when it loads it, and its tests hold every map complete. A missing row is femkit's defect, never a refusal you meet | 8 |
 | Every script of yours reads values one way: `import project.definitions as defs` | 9 |
 | What a script reads is read from its code, and its stage is handed those values alone | 9 |
@@ -127,10 +127,7 @@ What `study prep --engine E` does for each case:
 stage is written. The solve is held back, prep carries one warning,
 `match-open`, for the line, and prep exits 0
 ([ADR 0034](../decisions/0034-the-translation-is-a-map.md);
-[`models.md`](models.md) § 7). Not built yet (plan § 4, checklist item
-14e, step 6): until then the match's refusal of such a line refuses the
-whole prep, naming each such line by its origin with its reason, and
-nothing of the study is written.
+[`models.md`](models.md) § 7).
 
 **A check after prep is plan § 4, H's.** H reads a study once it is prepped
 and its geometry is built, and it gives hints, never findings. The
@@ -313,10 +310,9 @@ mesher's. "Result" is kept for how a run ended.
 6). A line the engine's input has no place for, while the rest of the solve
 stands, is `left_out`, with its note. A row no run has checked is written,
 with its note. Even an `unsupported` line refuses nothing: it holds back its
-solve, and prep writes every other stage and exits 0 (not built yet: today
-it refuses prep, § 2). Whether to change a file, choose another engine or
-run as it is stays yours. What prep does with
-each outcome is [`models.md`](models.md) § 7's.
+solve, and prep writes every other stage and exits 0. Whether to change a
+file, choose another engine or run as it is stays yours. What prep does
+with each outcome is [`models.md`](models.md) § 7's.
 
 **A line femkit's own science gives no meaning is no row.** Each
 condition and source kind stands on the levels its formulation declares,
@@ -332,13 +328,15 @@ the space of the formulation's unknown is the same, `wrong-element`
 ([`models.md`](models.md) § 6.4).
 
 **Each line's outcome is in its stage's record.** A solve's record holds
-each line of its writer input with its row, and so with its outcome
-([`models.md`](models.md) § 9.4). A mesh stage's record holds each key of
-its recipe with its mesher's row (§ 6.5), and so with its outcome. `case
-show`, `result show` and the page read the outcomes there, and say them
-beside the stage. Not built yet (plan § 4, checklist item 14e, step 6): an
-`unsupported` line in its record, and the outcomes said beside the stage;
-today they say "not matched".
+each line of its writer input, its `unsupported` lines too, with its
+origin and its row: the row's map key, its level or its choice, and its
+outcome ([`models.md`](models.md) § 9.4). A held-back solve has no folder,
+so the held-back record keeps its record ([`workflow.md`](workflow.md)
+§ 6). A mesh stage's record holds each key of its recipe with its
+mesher's row's outcome, in its tool (§ 6.5). `case show`, `result show`
+and the page read the outcomes there, and say them beside the stage
+([`models.md`](models.md) § 10.1). Whether a row is checked is read from
+the engine's map, never from the record.
 
 **Checked or not.** A row is checked when a measured run on a small exact
 problem holds it: its line, and the exact answer femkit's convention gives
@@ -384,8 +382,7 @@ group shares a piece is known only once the geometry is built, so the
 solve's names check applies the row, in the solve's run, before the engine
 ([`workflow.md`](workflow.md) § 2.1). For each group the input names that
 shares a piece with another, it says the row's note, naming both groups,
-and the run goes on: it never stops the run. Not built yet (plan § 4,
-checklist item 14e, step 6).
+and the run goes on: it never stops the run.
 
 **Two lines on one keyword.** Two rows may name one keyword: Elmer's
 `normal_flux` and `surface_charge` both write `Surface Charge Density`. A
@@ -456,10 +453,11 @@ which levels and choices these are.
 
 ### 6.3 Fixed lines and defaults
 
-- **A fixed line** is data: `{ section, keyword, value }`, or `word` in
-  place of `value` for the engine's own word. It may carry `when`, where it
-  holds for one choice alone. The grammar spells its value as it spells
-  every value.
+- **A fixed line** is data with its reason: `{ section, keyword, value,
+  why }`, or `word` in place of `value` for the engine's own word. It may
+  carry `when`, where it holds for one choice alone. The grammar spells its
+  value as it spells every value. Its reason is written above its line, as
+  a default's is.
 - **A default** is a row with a value and a reason:
   `{ section, keyword, value, why }`, or `word` in place of `value`. It may
   carry `when`. The preview shows it as a default, with its reason.
@@ -537,9 +535,9 @@ Elmer's map of electrostatics, in part:
 schema = 1
 writes = ["solve/elmer-vtu"]
 fixed = [
-  { section = "solver", keyword = "Equation", value = "Electrostatics" },
-  { section = "solver", keyword = "Procedure", value = ["StatElecSolve", "StatElecSolver"] },
-  { section = "solver", keyword = "Variable", value = "Potential" },
+  { section = "solver", keyword = "Equation", value = "Electrostatics", why = "Elmer's electrostatics solver" },
+  { section = "solver", keyword = "Procedure", value = ["StatElecSolve", "StatElecSolver"], why = "the module and routine of that solver" },
+  { section = "solver", keyword = "Variable", value = "Potential", why = "the field it solves for, the potential" },
 ]
 
 [properties.relative_permittivity]
@@ -605,8 +603,7 @@ and checks.
 - **It decides nothing, and refuses nothing.** It writes each line in its
   row's section. It writes a `left_out` line's note as a comment where the
   line would stand. It never sees an `unsupported` line: the match holds
-  that solve back before the grammar runs (§ 5; until step 6, its refusal
-  stops prep first, § 2). Two lines that the match
+  that solve back before the grammar runs (§ 5). Two lines that the match
   finds writing one keyword in one section never reach it either (§ 5).
 - **A line that no row explains is femkit's defect.** femkit's check of the
   rendered input finds every line made by a row, a fixed line, a default,
@@ -650,8 +647,9 @@ direct solve, is said by the first line that holds for its choice, its
 origin written first above it. Where an input holds a declared order of
 keys, as the tables' layout holds one for each section of NGSolve's tables,
 a section's keys follow it. A parameters row is made for each entry of a
-line of yours, of femkit's own values or of a default, in the order the
-match gives the lines ([`models.md`](models.md) § 9.1).
+line of yours, of femkit's own values, of a default or of a fixed line,
+and for each line left out, in the order the match gives the lines
+([`models.md`](models.md) § 9.1).
 
 ## 8. Completeness
 
@@ -682,7 +680,11 @@ file, and returns one checked engine. The load checks:
 - its `when`, on every row that has one, names a key and a choice that
   exist;
 - its `unit` measures what the key's unit measures, and its `sign` is `1`
-  or `-1`.
+  or `-1`;
+- no row writes the keyword a fixed line or a default writes in the same
+  section, unless the two can never hold for one input: a choice of one
+  key each holds for, the row's own choice or a `when`, differs between
+  them. The load refuses it at the row.
 
 The keys a part's schema declares, the study's numerics and the mesh
 recipe's settings, are the models' and the geometry's, which lie above
@@ -717,7 +719,8 @@ load every map first.
    `approximated`, a test changes its key's value, under each `when` that
    enables the row. It holds that the engine's input changes in that row's
    line, and nowhere else. For a `left_out` row, the input holds its
-   comment, and changing the value changes nothing else.
+   comment, and changing the value changes nothing else but what its
+   parameters row says was asked.
 3. **No key that no engine reads.** A key that every engine solving its
    formulation leaves out fails a test: femkit would be asking you for
    something no engine uses.
@@ -887,8 +890,8 @@ names what an engine declares points here.
 | `femkit/engines/<engine>/formulations/<formulation>.py`, for an engine whose input is a program | one module for each formulation it solves, answering the one `parts` call (§ 12.3) |
 | `femkit/engines/<engine>/solve.py`, for an engine whose input is a program | its solve entry: the program its solve runs, which hands femkit's main loop the engine's name, its library and its modules (§ 12.2) |
 
-Each program and module among them is an entry of `programs.toml`, with its
-version ([`workflow.md`](workflow.md) § 2.1). An engine whose input is a
+Each program and module among them is an entry of `programs.toml`
+([`workflow.md`](workflow.md) § 2.1). An engine whose input is a
 program takes its main loop, its tables' layout, its status and its read
 from femkit's one program package, `femkit/engines/program/` (§ 12).
 

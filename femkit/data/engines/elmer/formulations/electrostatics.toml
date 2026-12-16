@@ -22,11 +22,11 @@ writes = ["solve/elmer-vtu"]    # beside the run-status record every solve's che
 # The lines every input of electrostatics states (translation.md § 6.3): Elmer's electrostatics solver,
 # its variable, and neither its field nor its energy computed (measured 2026-11-28).
 fixed = [
-  { section = "solver", keyword = "Equation", value = "Electrostatics" },
-  { section = "solver", keyword = "Procedure", value = ["StatElecSolve", "StatElecSolver"] },
-  { section = "solver", keyword = "Variable", value = "Potential" },
-  { section = "solver", keyword = "Calculate Electric Field", value = false },
-  { section = "solver", keyword = "Calculate Electric Energy", value = false },
+  { section = "solver", keyword = "Equation", value = "Electrostatics", why = "Elmer's electrostatics solver" },
+  { section = "solver", keyword = "Procedure", value = ["StatElecSolve", "StatElecSolver"], why = "the module and routine of that solver" },
+  { section = "solver", keyword = "Variable", value = "Potential", why = "the field it solves for, the potential" },
+  { section = "solver", keyword = "Calculate Electric Field", value = false, why = "the field is your observables' to compute, from the potential" },
+  { section = "solver", keyword = "Calculate Electric Energy", value = false, why = "the energy is your observables' to compute, from the potential" },
 ]
 
 # Each value Elmer reads that no file of yours states, with why it holds.

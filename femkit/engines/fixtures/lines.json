@@ -1,5 +1,5 @@
 {
- "schema": 7,
+ "schema": 8,
  "dimension": 2,
  "unit": "m",
  "component": "component:square",
@@ -22,7 +22,6 @@
   "square": 2,
   "top": 1
  },
- "mesh": "mesh.vol",
  "lines": [
   {
    "key": "steps.kind",

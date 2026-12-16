@@ -152,7 +152,7 @@ CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED = "checked", "outputs", "ret
 SETS = "sets"
 RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS)
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
-SCHEMAS: dict[str, int] = {INPUTS: 2, CONTRACT: 3, GROUPS: 4, RECIPE: 2, REGIONS: 2, REPORT: 3,
+SCHEMAS: dict[str, int] = {INPUTS: 2, CONTRACT: 3, GROUPS: 4, RECIPE: 2, REGIONS: 2, REPORT: 3, NAMES: 2, PARAMETERS: 2,
                            CHECKED: 3, OBSERVE: 6, RETURNED: 2, STATUS: 2, ENDED: 2}
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
@@ -176,8 +176,9 @@ SHAPES = {
     REGIONS: {"groups": Each({"dimension": int, "elements": int})},
     HANDED: {"dimension": int, "groups": DIMENSIONS},
     REPORT: {"groups": Each({"regions": [(int, str)], "elements": int})},
-    NAMES: {"names": [str]},
-    PARAMETERS: {"rows": [{"handle": str, "section": str, "keyword": str, "default": (str, None), "asked": str}]},
+    NAMES: {"names": [str], "shared": {"note": (SENTENCE, None)}},
+    PARAMETERS: {"rows": [{"handle": str, "section": str, "keyword": (str, None), "default": (str, None),
+                           "asked": (str, None), "written": bool}]},
     STATUS: {"outcome": str, "exit": (int, None), "reason": (SENTENCE, None),
              "steps": [{"name": str, "time": (NUMBER, None)}],
              "iterations": [{"solve": str, "n": int, "residual": NUMBER}],

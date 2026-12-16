@@ -3,9 +3,11 @@
 (`jobs/folder.py`) gathers these facts, each read once, and holds each state once observed; nothing
 here reads a file.
 
-**A stage** in one machine's run folder: its own states first — a job going holds it, its newest
-run did not finish or the job was launched `--cold`, and it has not started its run (`in_job`); a
-stage it takes from, in another job, has no finished newest run (`waits`); no `prepared.json` that
+**A stage** in one machine's run folder: its own states first — the study's held-back record names
+it, or, at prep, prep holds it back (`held_back`, workflow.md § 6), its next step the study's prep,
+its engine asked among the other engines that can solve its case (`Binding.choices`, `engine`); a job
+going holds it, its newest run did not finish or the job was launched `--cold`, and it has not started
+its run (`in_job`); a stage it takes from is held back, or, in another job, has no finished newest run (`waits`); no `prepared.json` that
 reads (`prepared`); no run (`ran`); its newest run finished, and prep refreshed its programs since
 (`refreshed`, jobs.md § 3) — and past them its newest run's state, as the reader of one run observes
 it (`runs.observe`, § 5.2), with that table's actions and words: `stage.toml` is past `run` (core.md
@@ -13,7 +15,7 @@ it (`runs.observe`, § 5.2), with that table's actions and words: `stage.toml` i
 
 What `study prep` does to a stage is the stage table's own `[tasks]`, each with its sentence
 (`said`): `WRITE` its folder, `PREPARE` it, `USE` it, `REFRESH` its programs, `LEAVE` it to the job
-going that holds it — the tasks `[does]` gives its state, each where its guard holds over its facts,
+going that holds it, `HOLD` it back, writing no folder for it — the tasks `[does]` gives its state, each where its guard holds over its facts,
 prep's `changed` among them. A stage's values — its project, study, machine and engine — are read
 from its facts; a waiting stage's next steps are the stage it waits on's (`[next_from.waiting]`,
 `source`); a stage prepared and not run, its job's — the next steps of the first stage of its job,
@@ -45,7 +47,7 @@ from femkit.jobs.runs import Going
 #: What `study prep` does to a stage that the code does by name, as the stage table's `[tasks]`
 #: names them (jobs.md § 5.5): write its folder, prepare it, use it, refresh its programs, leave it to
 #: its job — each checked when the table loads.
-WRITE, PREPARE, USE, REFRESH, LEAVE = "write", "prepare", "use", "refresh", "leave"
+WRITE, PREPARE, USE, REFRESH, LEAVE, HOLD = "write", "prepare", "use", "refresh", "leave", "hold"
 #: The subject a waiting stage's next steps are read from, as the stage table names it
 #: (`[next_from.waiting]`): the stage it waits on.
 SOURCE = "source"
@@ -71,7 +73,10 @@ class StageFacts:
     takes from, in another job, that has no finished newest run; the first stage of its job, before
     it, that has not finished (`ahead`); whether a job going holds it and has not started its run;
     whether prep refreshed its programs since its newest run finished; and, as `study prep` observes
-    it, whether its prepared files differ from those prep writes."""
+    it, whether its prepared files differ from those prep writes; the findings that hold it back,
+    from the held-back record or, at prep, from prep's own match (workflow.md § 6), and the other
+    engines that can solve its case (jobs.md § 5.5, row 1). Each stage it takes from that is held back
+    comes first among those it waits on (row 3)."""
 
     project: str | None
     study: str | None
@@ -88,10 +93,13 @@ class StageFacts:
     refreshed: bool = False
     changed: bool = True
     engine: str | None = None
+    held_back: tuple = ()
+    solvers: tuple[str, ...] = ()
 
 
 BINDING = states.Binding("stage", {
     "in_job": lambda f: f.in_job,
+    "held_back": lambda f: bool(f.held_back),
     "waits": lambda f: bool(f.waits_on),
     "prepared": lambda f: f.prepared,
     "ran": lambda f: f.newest is not None,
@@ -101,8 +109,9 @@ BINDING = states.Binding("stage", {
 }, values={"project": lambda f: f.project, "study": lambda f: f.study, "machine": lambda f: f.machine,
            "engine": lambda f: f.engine, "job": lambda f: str(f.job) if f.job is not None else None,
            "stage": lambda f: f.stage, "source": lambda f: f.waits_on[0].address if f.waits_on else None},
-   reads=frozenset({"in_job", "waiting", "to_prep", "not_run"}),
-   acts=frozenset({LAUNCH}), tasks=frozenset({WRITE, PREPARE, USE, REFRESH, LEAVE}), drawn=True,
+   choices={"engine": lambda f: list(f.solvers)},
+   reads=frozenset({"in_job", "held_back", "waiting", "to_prep", "not_run"}),
+   acts=frozenset({LAUNCH}), tasks=frozenset({WRITE, PREPARE, USE, REFRESH, LEAVE, HOLD}), drawn=True,
    past=runs.BINDING, hands=lambda f: f.newest.facts,
    subjects={SOURCE: lambda f: f.waits_on[0].facts if f.waits_on else None,
              AHEAD: lambda f: f.ahead.facts if f.ahead is not None else None})

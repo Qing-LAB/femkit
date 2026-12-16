@@ -193,7 +193,7 @@ runs, so a run folder copied anywhere prints lines that work there
   | geometry | the part's files it brings: the component's contract, its script and its declared files. It also reads the values of the definitions its contract declares, in the frame's unit, computed ones included, once they are built. The case records them, and is their one source ([`geometry.md`](geometry.md) § 2) |
   | mesh | the geometry stage's outputs its mesher reads, the recipe resolved, and the mesher's declaration |
   | convert | the outputs of the stage before it on the route that its converter reads, taken, and the converter's declaration. It reads the groups the conversion keeps, as the `handed` document, which its check holds the report to ([`geometry.md`](geometry.md) § 8) |
-  | solve | the engine's mesh and its report, taken from the stage of the route that makes them. Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `names` document, each group name the input uses, which the names check reads; the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`models.md`](models.md) § 9.1). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc`. A field's data comes with T |
+  | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `names` document, each group name the input uses with the engine's `[groups]` row, which the names check reads; the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`models.md`](models.md) § 9.1). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc`. A field's data comes with T |
   | translate | the output of the stage it takes from, taken; and the output translator's declaration and script, copied, as what the person brings is (T) |
   | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read or a translate stage. Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read, and the `groups.json` of the geometry its mesh was made from (§ 2). It reads what each function's `takes` lists: the case's values of its definitions, its groups by name, the study and its engine. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1). The translate stages' outputs come with T |
   | every kind | the stage's kind, the environment its tool runs in (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2) |
@@ -498,7 +498,7 @@ outputs = ["mesh.msh", "regions.json"]           # what its tool promises; made 
 check = ["{python}", "{zip}", "stages/check_mesh.py", "recipe.json", "regions.json"]   # the tool's check of them
 shares = [{ folder = "../../geometry/3f2a…", file = "geometry.xao" }] # what it takes from an earlier stage
 sets = ["wavelength-500nm", "wavelength-600nm"]  # a run of sets, each set's input in sets/<name>/ (§ 5.6)
-before = ["{python}", "{zip}", "stages/check_names.py", "names.json", "{share:report.json}"]   # run before the command; must pass
+before = ["{python}", "{zip}", "stages/check_names.py", "names.json", "{share:report.json}", "{share:groups.json}"]   # run before the command; must pass
 ```
 
 A job's request, in its job folder, lists its stages, in order, by their
@@ -973,6 +973,9 @@ step 6). It is one script, the same with or without a scheduler (§ 4.4).
     and it does not run again — but with `--cold`, under which it runs;
   - a stage that takes from a stage whose newest run did not finish is
     **left out**, named with what it waits on;
+  - a stage prep held back, which has no folder, is **held back**: named
+    so, and not run ([`workflow.md`](workflow.md) § 6). The stages that
+    take from it are left out;
   - every other stage **runs**: its run script runs in its stage folder,
     and makes its next run.
 
@@ -1512,9 +1515,9 @@ not written yet is gathered from the stage as the design layer derives it
 
 | # | when | state | allows — each its next step | `study prep` | its block shows |
 |---|---|---|---|---|---|
-| 1 | a job still going holds it, its newest run did not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started its run: its job goes, by the one test of a job going (§ 5.1), or a scheduler holds its job queued. A finished stage is kept (§ 4.2), never held | `in_job` — *in a job: runs in job <job>, when the job reaches it*. This row is that sentence's one home | `job cancel <job folder>`; `job list`, only where the job has an address (§ 5.4) | `leave` | *waiting* |
-| 2 | the study's held-back record names it. Not built yet (plan § 4, checklist item 14e) | `held_back` | its own (below): for a line its engine cannot take, the study's prep in each other engine that can solve it, and, once each is built, `study match STUDY --engine ENGINE` and a customization; for a part's error or a form unreached, `project check` | `hold` | *needs attention* |
-| 3 | a stage it takes from, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
+| 1 | the study's held-back record names it; at prep, prep holds it back. It comes first: a held-back stage never runs, so no job going runs it, though its job lists it | `held_back` | its own (below): for a line its engine cannot take, the study's prep, its engine asked among the other engines that can solve it, and, once each is built, `study match STUDY --engine ENGINE` and a customization; for a part's error or a form unreached, `project check` | `hold` | *needs attention* |
+| 2 | a job still going holds it, its newest run did not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started its run: its job goes, by the one test of a job going (§ 5.1), or a scheduler holds its job queued. A finished stage is kept (§ 4.2), never held | `in_job` — *in a job: runs in job <job>, when the job reaches it*. This row is that sentence's one home | `job cancel <job folder>`; `job list`, only where the job has an address (§ 5.4) | `leave` | *waiting* |
+| 3 | a stage it takes from is held back, or, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
 | 4 | it has no folder, or no `prepared.json` that reads | `to_prep` | `study prep` | `write`, `prepare` | *needs update* |
 | 5 | prepared, with no run | `not_run` — *not run* | its job's: what the job's own state allows (`job.toml`), so a stage never offers a launch its job refuses | `prepare` | *needs update* |
 | 6 | its newest run finished, and its folder's `prepared.json` records another SHA-256 of femkit's zip than that run's copy of it: prep refreshed its programs since (§ 3) | `refreshed` — *finished; femkit's newer programs run once its job is launched with `--cold`* | `job launch --cold <its job>` | `use`, `refresh` | *up to date* |
@@ -1540,14 +1543,22 @@ Where the table gives prep no task, prep refuses in the state's words.
 
 A stage a killed job never reached reads its own state: `not_run` where it
 has no run, never *failed*. A waiting stage's next steps are those of the
-stage it waits on. A held-back stage's next steps are its own row's
+stage it waits on: one held back first, else the first of another job's not
+finished. So a read and an observe stage that take from a held-back solve
+read `waiting`, and offer the held-back solve's steps. A held-back stage's next steps are its own row's
 actions, and this row is their one statement: prep's warning that holds it
 back, its record and every other text point here
 ([`workflow.md`](workflow.md) § 6; [`models.md`](models.md) § 7). It
 offers only steps that exist. For a line its engine cannot take, that is
-the study's prep in each other engine that can solve the study
-([`models.md`](models.md) § 5.1), where one can, with the line and its
-row's reason said, and where none can, the line and its reason alone.
+the study's prep, its engine asked of the person among the other engines
+that can solve the study (`fills`, [`core.md`](core.md) § 7), where one
+can, with the line and its row's reason said, and where none can, the
+line and its reason alone: no step. An engine can solve it here where it is one of
+the study's `solvers` ([`models.md`](models.md) § 5.1) and its map takes
+every line of the stage's case: the match of the case in that engine holds
+nothing back. That match reads the maps alone, and runs no engine's
+`write`. Prep finds those engines and keeps them in the held-back record,
+which every reader reads.
 `study match` joins them with plan § 4, T, slice 5, and a customization
 with M8. The values in each action, such as `STUDY` and `ENGINE`, come from
 the stage itself, through the table's binding to femkit's code

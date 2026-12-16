@@ -677,6 +677,41 @@ def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whol
         ("0.0005 m", "0.002 m", "4 V")])
 
 
+@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
+def test_case_show_and_result_show_say_each_stages_outcomes_from_its_record(laplace, here, engine):
+    """Fails if `case show` or `result show` says a solve's outcomes otherwise than from its record —
+    its worst line's, `unproven` before any proof, naming each line left out and each line whose row
+    no run has checked — or a mesh stage's left-out recipe key (translation.md § 5; models.md § 10.1:
+    "They are said by its worst line's … It also names each `left_out` line, and each line whose row
+    no run has checked yet"). Each expectation is read from the shipped map and mesher: which rows
+    leave a line out, and which no run has checked, which no record holds."""
+    kit.charged(laplace)
+    component = laplace / "components" / "square" / "component.toml"
+    component.write_text(component.read_text() + '\n[assign.left]\nmaterial = "vacuum"\n')
+    kit.rewrite(laplace / "mesh" / "uniform.toml", *kit.GROWTH)
+    jobs = jobs_of(prepped(engine=engine))
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    observe = stage_folders(jobs[f"size-0.1m-{engine}"])[-1]
+    (file,) = [o for o in runs.request_of(ctx(), observe).outputs if o.endswith(persist.NETCDF)]
+    observed(kit.finished_run(observe) / file)
+    declared = kit.shipped("engines")[engine]
+    rows = {**dict(declared.maps["electrostatics"].rows()), **{("femkit", *at): r for at, r in declared.declared.femkit.flat()}}
+    left_out = ["component:square:assign.left"] \
+        if rows[("properties", "relative_permittivity", "boundary")].outcome == "left_out" else []
+    charge = ("sources.charge_density.value", "body")
+    result = [r for r in run("result.show", project="laplace_square", study=STUDY, engine=engine).rows if r.observable]
+    shown = run("case.show", project="laplace_square", case=result[0].case)
+    (solve,) = [s for s in shown.stages if s.stage.split()[0] == "solve"]
+    (mesh,) = [s for s in shown.stages if s.stage.split()[0] == "mesh"]
+    for said in (solve.outcomes, *(r.outcomes for r in result)):
+        assert (said.worst, said.left_out) == ("unproven", left_out)
+        assert all(rows[(*key.split("."), *([at] if at else []))].checked is None for key, at in said.unchecked)
+        assert (charge in said.unchecked) == (rows[(*charge[0].split("."), charge[1])].checked is None)
+    mesher = "netgen" if engine == "ngsolve" else "gmsh"
+    assert mesh.outcomes.left_out == (["growth"] if kit.shipped("meshers")[mesher].recipe["growth"].outcome == "left_out"
+                             else [])
+
+
 def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):
     """Fails if a run starts whose stage folder's input changed since prep, rather than stopping
     before its command, `prepared-changed`, naming the file (jobs.md § 4.1: "A file changed since prep
@@ -771,7 +806,7 @@ def test_a_stage_not_run_offers_what_its_job_offers_never_a_launch_its_job_refus
         return [(a.call.operation, a.call.request) for a in run("job.status", dir=str(folder)).next if a.call]
 
     not_run = [s for s in stage_folders(case) if state_of(s) == "not_run"]
-    assert {s.parent.name for s in not_run} >= {"convert", "solve", "read"}
+    assert {s.parent.name for s in not_run} >= {"convert", "read"}
     with refused(Refused, "waiting"):
         apply("job.launch", job=str(case))
     assert [(op, Path(r["job"]).name) for op, r in offered(case)] == [("job.launch", "geometry")]

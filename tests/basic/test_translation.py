@@ -265,14 +265,15 @@ def test_each_check_is_a_run_held_to_its_line_and_to_the_exact_answer(engine):
 @pytest.mark.parametrize("engine,fixture", _write_fixtures(),
                          ids=lambda v: v if isinstance(v, str) else v.given["lines"])
 def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
-    """Fails if a parser's `write`, handed what the match gives for the case its fixture states —
+    """Fails if a parser's `write`, handed what the match gives for the case its fixture states — the
+    one case every parser's write fixture names, held once, its mesh by the name the engine's route
+    gives it —
     beside it the engine's fixed lines and declared defaults — returns a form femkit's check refuses,
     or one whose sections lack an entry its fixture says they hold: for Elmer, `surface_charge`
     written with the charge it is handed and `normal_flux` negated, as measured 2026-11-29 — Elmer's
     `Surface Charge Density = s` holding n . D = -s (models.md § 9.1: "for `write`, a case's lines,
     which the match gives the write, and the entries its form must hold"; § 6.1)."""
-    p = dict(_parsers())[engine]
-    held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["lines"]).read_text(encoding="utf-8"))
+    held = json.loads((Path(parsing.__file__).parent / "fixtures" / fixture.given["lines"]).read_text(encoding="utf-8"))
     _, f, _ = _written(engine, held)
     lines = {m.heading: [e.line for e in m.entries] for file in f.files.values() for m in file.members
              if isinstance(m, form.Section)}
@@ -320,7 +321,8 @@ def test_the_solves_check_finds_each_value_the_engine_used_by_the_one_key_its_ro
     reports in the run's messages: each side spells the one key by `parsing.used`, which alone
     lower-cases (models.md § 9.1: "the one `used` key … holds for both engines")."""
     p = dict(_parsers())[engine]
-    row = {"handle": "condition:right:value", "section": section, "keyword": keyword, "default": None, "asked": "1.0"}
+    row = {"handle": "condition:right:value", "section": section, "keyword": keyword, "default": None, "asked": "1.0",
+           "written": True}
     documents.write(str(tmp_path / "parameters.json"), "parameters", documents.make("parameters", rows=[row]))
     held = Path(p.__file__).parent / "fixtures"
     log, messages = (str(held / f) if f else str(tmp_path / absent) for f, absent in zip(run, ("run.log", "messages.jsonl")))
@@ -476,12 +478,12 @@ def test_a_form_leaving_out_a_file_its_engine_declares_a_solve_writes_is_femkits
 # ------------------------------------------------------------------ NGSolve's tables
 
 def _ngsolve(fixture: str = "lines.json"):
-    """NGSolve's definition and parser, what the match gives its write for its write fixture's case,
-    and the form it writes."""
+    """NGSolve's definition and parser, what the match gives its write for the case every parser's write
+    fixture names, its mesh by the name its route gives it, and the form it writes."""
     d = _definition("ngsolve")
     p = d.parser_module
-    held = json.loads((Path(p.__file__).parent / "fixtures" / fixture).read_text(encoding="utf-8"))
-    h = kit.matched("ngsolve", held).handed
+    held = json.loads((Path(parsing.__file__).parent / "fixtures" / fixture).read_text(encoding="utf-8"))
+    h = kit.matched("ngsolve", held, mesh=MESHES["ngsolve"]).handed
     return d, p, h, p.write(h)
 
 
@@ -540,14 +542,21 @@ def _report(groups: dict) -> dict:
 
 def test_the_names_check_stops_a_run_whose_input_names_a_group_the_mesh_lacks(tmp_path):
     """Fails if the solve's names check passes an input naming a group its mesh's report lacks, or
-    stops one naming only groups the report holds (models.md § 9.1: "its refusal naming each name
-    missing"; workflow.md § 2.1)."""
-    names = _write(tmp_path / "names.json", "names", names=["domain", "left", "lefft"])
-    report = _write(tmp_path / "report.json", "report", groups=_report({"domain": 2, "left": 1}))
-    done = _run("check_names.py", names, report, cwd=tmp_path)
+    stops one naming only groups the report holds — two of its faces sharing a piece among them, which
+    the `[groups] shared` row says as a note, never a stop (models.md § 9.1: "its refusal naming each
+    name missing"; workflow.md § 2.1: "It is handed three things"; translation.md § 5: "it says the
+    row's note, naming both groups, and the run goes on: it never stops the run")."""
+    shared = {"note": None}
+    names = _write(tmp_path / "names.json", "names", names=["domain", "left", "lefft"], shared=shared)
+    report = _write(tmp_path / "report.json", "report", groups=_report({"domain": 2, "left": 1, "edge": 1}))
+    piece = {"dimension": 1, "tag": 4, "centre": [0.0, 0.5, 0.0], "measure": 1.0}
+    groups = _write(tmp_path / "groups.json", "groups", dimension=2, unpromised=[], groups={
+        "domain": {"dimension": 2, "pieces": [{**piece, "dimension": 2, "tag": 1}]},
+        "left": {"dimension": 1, "pieces": [piece]}, "edge": {"dimension": 1, "pieces": [piece]}})
+    done = _run("check_names.py", names, report, groups, cwd=tmp_path)
     assert done.returncode == 1, done.stderr
-    names = _write(tmp_path / "names.json", "names", names=["domain", "left"])
-    assert _run("check_names.py", names, report, cwd=tmp_path).returncode == 0
+    names = _write(tmp_path / "names.json", "names", names=["domain", "left", "edge"], shared=shared)
+    assert _run("check_names.py", names, report, groups, cwd=tmp_path).returncode == 0
 
 
 def test_a_report_missing_a_handed_group_fails_the_conversion(tmp_path):
@@ -736,6 +745,24 @@ def test_a_when_names_a_key_and_a_choice_that_exist_on_every_row(definitions):
 
 
 @pytest.mark.parametrize("file, old, new, at", [
+    (ELMER_MAP, 'keyword = "Linear System Convergence Tolerance"', 'keyword = "Linear System Max Iterations"',
+     "numerics.solver.tolerance"),
+    ("engines/elmer/engine.toml", '{ section = "header", keyword = "CHECK KEYWORDS", word = "Warn", ',
+     '{ section = "simulation", keyword = "Coordinate System", word = "Cartesian", ',
+     'meaning."per unit depth"'),
+], ids=["a row on a default's keyword", "a fixed line on a row's keyword"])
+def test_a_row_writing_the_keyword_a_fixed_line_or_a_default_writes_in_one_section_is_refused_when_it_loads(
+        definitions, file, old, new, at):
+    """Fails if a map loads with a row writing the keyword a fixed line or a default writes in the same
+    section — two values for one keyword, the engine taking one without a word — or is refused elsewhere
+    than at the row (translation.md § 8: "no row writes the keyword a fixed line or a default writes in
+    the same section, unless the two can never hold for one input … The load refuses it at the
+    row")."""
+    kit.rewrite(definitions / file, old, new)
+    assert at in _refused(definitions).get(ELMER_MAP, set())
+
+
+@pytest.mark.parametrize("file, old, new, at", [
     (ELMER_MAP, 'boundary = { outcome = "left_out", section = "boundary_condition", note = "Elmer reads a material on '
                 'a body alone" }',
      'boundary = { outcome = "result", section = "boundary_condition", note = "Elmer reads a material on a body '
@@ -772,22 +799,40 @@ def test_schema_check_holds_each_meshers_rows_and_each_maps_numerics_to_their_sc
 
 # ------------------------------------------------------------------ a changed value changes the input (§ 8, test 2)
 
-#: Each key with two choices one frame writes, by its engine, with the two: Elmer's solver's kind and its
-#: meaning in 2-D, NGSolve's element at two degrees.
-SWITCHED = {"elmer": [("numerics.solver.kind", ("direct", "iterative")), ("meaning", ("per unit depth", "axisymmetric"))],
-            "ngsolve": [("numerics.element", ("lagrange/1", "lagrange/2"))]}
 #: The frame a group of a level below a face is drawn in, a cube: none lies there in a square.
 FRAME = {"two_below": 3, "three_below": 3}
 #: The value each kind of key is stated at, then doubled; a charge's in coulombs, the rest as a unit.
 VALUE = {"surface_charge": 1e-9, "normal_flux": 1e-9, "charge_density": 1e-9, "vacuum_permittivity": EPS0,
          "tolerance": 1e-10}
 TOLERANCE = ("numerics", "solver", "tolerance")
+#: The row of femkit's own value a value of yours changes: the coordinates' scaling, from the frame's
+#: unit (translation.md § 4, `femkit`).
+SCALING = ("femkit", "scaling")
+
+
+def _switched(e) -> list[tuple[str, tuple[str, str]]]:
+    """Each key with choices of the engine's map that writes two of them in one frame, read from its
+    rows: its first written choice and the first after it written another way, a `"*"` in a choice
+    given one — a frame holds one choice of each key at once."""
+    by: dict[tuple[str, ...], list] = {}
+    for place, row in e.maps["electrostatics"].rows():
+        if place[-1] not in documents.LEVELS and len(place) > 1:
+            by.setdefault(place[:-1], []).append((place[-1], row))
+    out = []
+    for parent, held in by.items():
+        written = [(c, (r.keyword, r.word, r.hook)) for c, r in held if r.written]
+        pair = next(((a, b) for (a, sa), (b, sb) in zip(written, written[1:]) if sa != sb), None) \
+            if len(written) > 1 else None
+        if pair is not None:
+            out.append((".".join(parent), tuple(c.replace("*", "2") for c in pair)))
+    return out
 
 
 def _changed() -> list:
     """Each row of each engine's maps whose line a value of yours writes or leaves out, by its engine
-    and its place; and each key with two choices one frame writes, the two; femkit's own values' rows
-    left out, which no file of yours states."""
+    and its place; each key with two choices one frame writes, the two (`_switched`); and the row of
+    the coordinates' scaling, which the frame's unit changes — femkit's other own values' rows left out,
+    which no file of yours states."""
     out, units = [], _units()
     for engine, e in sorted(kit.shipped("engines").items()):
         for place, row in e.maps["electrostatics"].rows():
@@ -795,7 +840,8 @@ def _changed() -> list:
             if (units.get(key) is not None or place == TOLERANCE) and (row.written or row.outcome == "left_out"):
                 out.append(pytest.param(engine, place, None, id=f"{engine}-{'.'.join(place)}"))
         out += [pytest.param(engine, tuple(key.split(".")), choices, id=f"{engine}-{key}-{'-'.join(choices)}")
-                for key, choices in SWITCHED[engine]]
+                for key, choices in _switched(e)]
+        out.append(pytest.param(engine, SCALING, None, id=f"{engine}-{'.'.join(SCALING)}"))
     return out
 
 
@@ -870,7 +916,8 @@ def test_a_value_you_wrote_changed_changes_the_input_in_its_rows_line_alone(engi
     `Name` is the group, or the Material or Body Force its Body links to (§ 6.2, `section`). A choice
     switched changes its row's line and the lines of every row and default whose `when` names either
     choice, read from the map — each written for its choice alone — and nothing else (§ 6.2: "A row
-    whose `when` does not hold for the case writes nothing")."""
+    whose `when` does not hold for the case writes nothing"). The frame's unit, changed, changes the
+    coordinates' scaling's line alone (§ 4, `femkit.scaling`)."""
     d = _definition(engine)
     m = d.maps["electrostatics"]
     key = ".".join(place)
@@ -887,13 +934,23 @@ def test_a_value_you_wrote_changed_changes_the_input_in_its_rows_line_alone(engi
             (gone, came)
         assert _lines_of(fa, ha, whens[0]) <= set(gone) and _lines_of(fb, hb, whens[1]) <= set(came), (gone, came)
         return
+    if place == SCALING:                                   # the frame's unit: its line, and its origin above it
+        (ha, fa, ra), (hb, fb, rb) = (_written(engine, _square({"left": ("potential", 0.0)},
+                                                               {"domain": {"relative_permittivity": 1.0}}, unit=u))
+                                      for u in ("m", "mm"))
+        gone, came = _differs(ra, rb)
+        assert gone and set(gone) <= _lines_of(fa, ha, {"scaling"}) and set(came) <= _lines_of(fb, hb, {"scaling"}), \
+            (gone, came)
+        return
     row = dict(m.rows())[place]
     (first, handle), (second, _) = _stating(place), _stating(place, 2)
     (ha, fa, ra), (hb, fb, rb) = _written(engine, first), _written(engine, second)
     gone, came = _differs(ra, rb)
-    if row.outcome == "left_out":
+    if row.outcome == "left_out":                          # its parameters row alone, what was asked
         (file,) = fa.files.values()
-        assert (gone, came) == ([], []), (gone, came)
+        (was,), (now,) = ([r for r in f.parameters if r.handle == handle] for f in (fa, fb))
+        assert (was.written, now.written) == (False, False) and was.asked != now.asked
+        assert dataclasses.replace(was, asked=now.asked) == now and len(gone) == 1 == len(came), (gone, came)
         for r in (ra, rb):
             assert f"{file.comment} {form.NOT_WRITTEN} {row.note}" in {x.strip() for x in r[next(iter(r))].text.splitlines()}
         return

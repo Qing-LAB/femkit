@@ -115,7 +115,7 @@ holds = { case = "{study}/{id}/case.json" }
 [folders.computed]
 writer = "femkit"
 moves = "yes"
-holds = { definitions = "{study}/definitions.nc" }
+holds = { definitions = "{study}/definitions.nc", held_back = "{study}/held_back.json" }
 
 [folders.runs]
 writer = "run"

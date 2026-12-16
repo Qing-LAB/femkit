@@ -528,8 +528,9 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
   each line's origin, the key of the person's file its value comes from;
   and each line's outcome in the engine's map: exact, approximated, left
   out or unsupported ([`translation.md`](translation.md)). That is card →
-  code, in view. It is not built yet: plan § 4, checklist item 21, G, once a
-  solve's record holds its outcomes (plan § 4, 14e).
+  code, in view. It is not built yet: plan § 4, checklist item 21, G. A
+  solve's record holds its outcomes, which `case show` already says
+  ([`translation.md`](translation.md) § 5).
 
   Selecting a stage shows the stage view (§ 2.1) and its state's next
   steps: `study prep`, `job launch`, `job cancel`. Opening it opens the

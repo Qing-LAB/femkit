@@ -1,9 +1,11 @@
 # The states of a stage of a case, in one machine's run folder (jobs.md § 5.5), observed from the
-# facts femkit/jobs/stages.py gathers and names: `in_job`, a job still going holds it and has not
+# facts femkit/jobs/stages.py gathers and names: `held_back`, the study's held-back record names it,
+# or, at prep, prep holds it back (workflow.md § 6) — first, since a held-back stage never runs, so no
+# job holds it; `in_job`, a job still going holds it and has not
 # started its run — its job goes by the one test of a job going (§ 5.1), its newest start having no
 # end record, its newest run did not finish or the job was launched `--cold`, and that run, if it
 # has one, started before that start: a finished stage is kept, never held; `waits`, a stage it
-# takes from, in another job, has no finished newest run; `prepared`, its folder holds a
+# takes from is held back, or, in another job, has no finished newest run; `prepared`, its folder holds a
 # `prepared.json` that reads; `ran`, its folder holds a run; `refreshed`, its newest run finished,
 # and its folder's `prepared.json` records another SHA-256 of femkit's zip than that run's copy of it
 # — prep refreshed its programs since (§ 3). The first rule that holds gives the state; where none
@@ -15,11 +17,16 @@ past = "run"
 heading = "for its stages"
 
 [states]
+held_back = "held back at prep: its engine cannot take a line of it"
 in_job = "in a job going: it runs when the job reaches it"
-waiting = "a stage it takes from, in another job, has no finished newest run"
+waiting = "a stage it takes from is held back, or, in another job, has no finished newest run"
 to_prep = "not prepared yet for this machine"
 not_run = "prepared, not run"
 refreshed = "finished; femkit's newer programs run once its job is launched with --cold"
+
+[[rules]]
+state = "held_back"
+when = "held_back"
 
 [[rules]]
 state = "in_job"
@@ -44,6 +51,7 @@ when = "refreshed"
 # Each state's word, the one its block shows (web.md § 7.6).
 [shows]
 in_job = "waiting"
+held_back = "needs attention"
 waiting = "waiting"
 to_prep = "needs update"
 not_run = "needs update"
@@ -72,6 +80,9 @@ when = "changed"
 [tasks.leave]
 describe = "leaves it to the job going that holds it"
 
+[tasks.hold]
+describe = "holds it back: writes no folder for it, and says why as a warning"
+
 # What `study prep` does in each state (jobs.md § 5.5), its own and each of its newest run's past
 # them: one a job going holds, or whose run goes, is left to that job; one waiting, or not prepared,
 # written where it has no folder and prepared where its prepared files differ; one prepared and not
@@ -80,6 +91,7 @@ describe = "leaves it to the job going that holds it"
 # from femkit's code now (§ 3).
 [does]
 in_job = ["leave"]
+held_back = ["hold"]
 waiting = ["write", "prepare"]
 to_prep = ["write", "prepare"]
 not_run = ["prepare"]
@@ -96,6 +108,12 @@ running = ["leave"]
 # next steps are those of the stage it waits on.
 [actions.in_job]
 cancel = { describe = "cancel the job that holds it", operation = "job.cancel", request = { job = "{job}" } }
+
+# A held-back stage's next step (jobs.md § 5.5, row 1, its one statement): for a line its engine
+# cannot take, the study's prep, its engine asked among the other engines whose map takes every line
+# of its case, the choices its binding gives; no step where none can (core.md § 7).
+[actions.held_back]
+prep = { describe = "Prepare in another engine, which takes every line of the case", operation = "study.prep", request = { project = "{project}", study = "{study}", machine = "{machine}" }, fills = ["engine"] }
 
 [actions.waiting]
 
@@ -129,6 +147,11 @@ subject = "ahead"
 [refuses.in_job]
 code = "in-job"
 describe = "{stage} is in a job going: it runs in job {job}, when the job reaches it"
+answers = ["launch"]
+
+[refuses.held_back]
+code = "held-back"
+describe = "{stage} is held back: its engine cannot take a line of it, as study prep said"
 answers = ["launch"]
 
 [refuses.waiting]

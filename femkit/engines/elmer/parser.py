@@ -160,8 +160,10 @@ def write(handed: form.Handed) -> form.Form:
             solvers = [str(numbered[(SOLVER, at)])] if (SOLVER, at) in numbered else []
             entries.append(form.Entry(line=f"Active Solvers({len(solvers)}) = {' '.join(solvers)}", own=True))
         for index, line in placed.get((section, at), []):
-            if line.row.outcome == form.LEFT_OUT:
-                entries.append(form.Entry(note=line.row.note, handles=tuple(v.handle for v in line.spelled)))
+            if line.row.outcome == form.LEFT_OUT:  # its note where the line would stand, and what was asked
+                entry, row = form.left_out(line, heading, _spelled)
+                entries.append(entry)
+                rows.setdefault(index, []).extend([row] if row is not None else [])
                 continue
             if line.row.keyword is None:          # a row with no keyword: its section alone, naming its group
                 continue
@@ -302,8 +304,9 @@ def read(source: "parsing.Source"):
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
-#: beside it (models.md § 9.1): a case's lines, before any engine, which the match gives the write,
-#: and the entries its form must hold, each section's by its heading; the runs that measured each row
+#: beside it (models.md § 9.1): the case's lines, before any engine — the one case every parser's
+#: write fixture names, `engines/fixtures/` — which the match gives the write, and the entries its
+#: form must hold, each section's by its heading; the runs that measured each row
 #: of its map, 2026-11-29 with Elmer 26.2, the run `scaled` 2026-12-15 (models.md § 6.1); and logs and
 #: results Elmer 26.2 wrote, measured 2026-11-28.
 FIXTURES = (

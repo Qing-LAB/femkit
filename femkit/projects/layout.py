@@ -108,10 +108,11 @@ class PartKind(Model):
 #: folder holds it, its kind and its ID (workflow.md § 4; jobs.md § 1); a job's folder, by its study,
 #: its machine and its name (jobs.md § 1.2); a case's
 #: file, by its study and its ID (models.md § 5.3); a study's computed definitions' values, kept,
-#: by its study (models.md § 3); in a demo, what one replacement moved aside, by its moment
-#: (projects.md § 7). The layout declares each once.
+#: by its study (models.md § 3); a study's held-back record, by its study (workflow.md § 6); in a
+#: demo, what one replacement moved aside, by its moment (projects.md § 7). The layout declares each
+#: once.
 FORMED = {"stage": ("study", "machine", "kind", "id"), "job": ("study", "machine", "name"), "case": ("study", "id"),
-          "definitions": ("study",), "moment": ("moment",)}
+          "definitions": ("study",), "held_back": ("study",), "moment": ("moment",)}
 
 
 class Folder(Model):

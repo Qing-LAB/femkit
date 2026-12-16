@@ -85,7 +85,7 @@ chain behind it, each step with its layer and its owner, is
 | 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first error is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
 | 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study or a part it uses | built |
 | 7 | `job launch` on what prep wrote, or `bash job.sh` in a job's folder, with no femkit installed (checklist item 14b); `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages — the geometry in the study's own job, each mesh in its case's (checklist item 14b) — with `--engine`, the engine's own route for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it | built on a workstation, Elmer's meshing route with it (T's slice 1) and NGSolve's (checklist item 14g); its review's fixes J; the page's workflow view, G |
-| 8 | `study match STUDY --engine E` | says for each element whether the chosen engine's translation of it is exact, approximated, left out or unsupported, and whether the engine is proven on this machine. An unsupported line holds back only the solves it concerns; every other line is said in the solve's preview | T |
+| 8 | `study match STUDY --engine E` | says for each element whether the chosen engine's translation of it is exact, approximated, left out or unsupported, and whether the engine is proven on this machine. An unsupported line holds back only the solves it concerns, already at `study prep`; every other line is said in the solve's preview | `study match`, T's slice 5; the hold at prep and each stage's outcomes in `case show` and `result show`, built |
 | 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each ability whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
 | 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the geometry job, then of each case's job, each offered by its stages' states once what it reads has finished, every job ending with that next step ([ADR 0032](../decisions/0032-one-job-per-case.md); checklist item 14b) | with each case's meshing, each case's solve stage in that engine, running its loop — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, each in its case's job | built for Elmer (T's slice 1) and NGSolve (checklist item 14g), one job per case (checklist item 14b); the jobs layer under them, J |
 | 11 | `job launch\|status\|cancel` through SLURM | submits, watches, cancels what prep wrote | M4; built on a workstation (line 7) |
@@ -266,48 +266,14 @@ has not given yet; such an item is built only after it.
 14e. [ ] The map: § 4, T, "The map" ([ADR 0034](../decisions/0034-the-translation-is-a-map.md)),
     with revision 5 and [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
     decision 5:
-    - An `unsupported` line holds back the solves it concerns, and prep
-      succeeds (ADR 0034), its row's reason carried as data for the message
-      renderer; today the match's refusal of it refuses the whole prep. With it
-      come the held-back record, the stage's `held_back` and prep's task
-      `hold` (`workflow.md` § 6; `jobs.md` § 5.5); slice 3 adds its own
-      findings to them.
-    - Each line's outcome is recorded in its stage's record, so `case
-      show`, `result show` and the page show it; today they say "not
-      matched". Before a proof, a solve whose lines are exact says
-      `unproven` (`models.md` § 10.1). `study match`, `case match` and the
-      proof are slice 5's. The manual's example of a held-back solve is an
-      `unsupported` line a person meets, with its wording as femkit prints
-      it (chapter 7).
-    - The `[groups] shared` row applied in the solve's names check, as a
-      note, never a stop (`translation.md` § 5).
     - `defs`, what a geometry or an observables script reads
       (`translation.md` §§ 9–10), as § 4, T, "The map" says; the
       script-definitions test goes with it. With it, the match reads
       `keys.toml` for the study's numerics, a step's kind and a physics'
       meaning, as the load check does, where its code names them today, so
       a key added as data becomes a line (`translation.md` § 4).
-    - From step 5's review, with step 6: a row writing the keyword a
-      fixed line or a default writes in one section is caught by the load
-      check; each fixed line states why, written above it as a default's
-      reason is; the parameters block lists a left-out or fixed line too,
-      as the earlier tool's effective parameters do; a held body's
-      placeholder is said there as the map's, not as asked; test 2 takes
-      its choices from the maps and covers `femkit.scaling`; the parsers'
-      write fixtures hold one case once.
-
-    Settled by the documents (2026-12-14), each with step 6:
-    - The `[groups] shared` row is applied in the solve's names check, in
-      its run, before the engine: only a built mesh tells whether a group
-      shares a piece (`translation.md` § 5), and that check is the one made
-      there on what only a built mesh tells (`models.md` § 9.1).
-    - Before slice 5, a held-back solve offers only steps that exist: the
-      study's prep in another engine that can solve it, where one can, with
-      the line and its reason said. `study match` comes with slice 5, and a
-      customization with M8.
 
     Its steps, in series, each landed alone:
-    6. Held back, and each line's outcome recorded and shown. M.
     7. `defs`. M.
     Before slice 2. L.
 
@@ -553,11 +519,7 @@ round-off of the exact field, and `laplace_square`'s centre 0.5 V in both
 engines. What is built is said in `models.md` § 9.1, `geometry.md` § 8,
 `definitions.md` § 4 and `workflow.md` § 2. Left open:
 
-- its step review (§ 3), then R2;
-- a statement on a group sharing a piece with another, known to the
-  geometry and to Netgen's meshing program alone, so NGSolve's input
-  writes it as any group's. The map answers it by `[groups]`' `shared`
-  row (14e, step 6).
+- its step review (§ 3), then R2.
 
 **The map** ([`translation.md`](../contracts/translation.md);
 [ADR 0034](../decisions/0034-the-translation-is-a-map.md); checklist item
@@ -596,13 +558,6 @@ broke for NGSolve is answered in the map's shape (`translation.md` § 6.2).
   is derived from the record's parts, each document naming the parts its
   values are read from, once the documents hold only those values. Today
   `graph.py` builds it by hand beside the record (`workflow.md` § 3).
-- *Held back*: an `unsupported` line holds back the solves it concerns, and
-  prep succeeds, naming the line by its origin and its row's reason: the
-  held-back record, `computed/<study>/held_back.json`, which `study flow`
-  and `case show` read with no input writer run; the stage's state
-  `held_back`; prep's task `hold`; one `match-open` warning per such line
-  (`workflow.md` § 6; `jobs.md` § 5.5; `models.md` § 7). Each line's
-  outcome is in its solve's record (`translation.md` § 5).
 - *`defs`*: the values document in `engines/stages/documents.py`; the
   module `project.definitions` and its one binding function; the static
   reader reading whole files, the project's own modules and chains of names;

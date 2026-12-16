@@ -120,18 +120,16 @@ What each place holds is decided by the contract that owns it:
 | `observables/<o>/` | One observables part: `observables.toml`, the studies it reads and each observable, and `observe.py`, a function for each observable | [`models.md`](models.md) § 5.2 |
 | `custom/` | Customization files | [`models.md`](models.md) § 8 |
 | `cases/` | Each resolved case of a study | [`models.md`](models.md) § 5.3 |
-| `computed/` | A study's computed definitions' values, kept | [`models.md`](models.md) § 3 |
+| `computed/` | A study's computed definitions' values, kept, and prep's record of each stage it held back, `held_back.json` | [`models.md`](models.md) § 3; [`workflow.md`](workflow.md) § 6 |
 | `runs/` | Each study's run folder for each machine it is prepared for, `runs/<study>/<machine>/`, named by the machine's record: `runs/<study>/local/` for this machine's own record, and `runs/<study>/cluster-a/` for the record `machines/cluster-a.toml` ([`jobs.md`](jobs.md) § 1). It holds its stage folders and its job folders, each in the form the layout's `holds` declares (§ 4). A machine, once set, never changes; a second machine is a second run folder. A run's script writes inside its own run's folder. The study's run folder for a machine is what is copied to run it elsewhere | [`workflow.md`](workflow.md) § 4; [`jobs.md`](jobs.md) |
 | `results/` | What an analysis produces | [`models.md`](models.md) § 10.2 |
 | `replaced/` | In a demo alone: what each replacement moved aside, as it stood | § 7 |
 | `.femkit/` | In a demo, femkit's record of the template it was placed from. It holds no project data, and it stays local | § 7 |
 
-Four places are not built yet. Analyses, `analyses/<a>.toml`, come with
+Three places are not built yet. Analyses, `analyses/<a>.toml`, come with
 plan § 4, M9, and until then `results/` holds nothing. The person's own
-output translators, `translators/<t>/` (§ 3), the netCDF files of data a
-field varying in space takes, `data/`, and prep's record of each stage it
-held back, `computed/<study>/held_back.json`
-([`workflow.md`](workflow.md) § 6), come with plan § 4, T. With the map
+output translators, `translators/<t>/` (§ 3), and the netCDF files of data
+a field varying in space takes, `data/`, come with plan § 4, T. With the map
 (plan § 4, checklist item 14e), `.femkit/python/` becomes femkit's folder in
 every project, written by `project stubs`
 ([`translation.md`](translation.md) § 10).

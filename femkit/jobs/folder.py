@@ -14,7 +14,8 @@ machine's record and each run once, when first asked — a run through the reade
 `jobs/runs.py` — and holds each state once observed, in the one shape every view gives
 (`states.Seen`; core.md § 7). It is the one gatherer of a stage's facts (jobs.md § 5.5): from the run
 folder itself — the machine from its path, the job from the stage's `prepared.json`, the engine from
-its `stage.json`, a stage keyed by none carrying the engine the command was asked — or, for a stage
+its `stage.json`, a stage keyed by none carrying the engine the command was asked, and whether the
+study's held-back record holds it back, read once (workflow.md § 6) — or, for a stage
 prep has not written yet, from the stage as the design layer derives it, placed where prep would
 write it (`Placement`). Whether a job still goes is asked once for each job folder (`going`), of the
 one test of a job going, in the reader of a run's and a job's records (`runs.job_going`): its newest
@@ -43,7 +44,8 @@ from femkit.jobs.stages import JobFacts, StageFacts
 from femkit.projects import door, layout as project_layout, location, state as project_state
 from femkit.projects.addresses import Job as JobAddress, Stage as StageAddress
 from femkit.projects.door import Opened
-from femkit.workflow import identity
+from femkit.core.issues import Issue
+from femkit.workflow import held_back, identity
 
 
 def _key(folder: Path) -> Path:
@@ -87,12 +89,17 @@ class Placement:
     """A stage as the design layer derives it, placed where prep would write it (framework.md § 7.1):
     its address, the engine its record names, the job folder prep would put it in, and the folder
     of each stage it takes from in another job — what a stage prep has not written yet is gathered
-    from (jobs.md § 1)."""
+    from (jobs.md § 1); the folder of every stage it takes from, in any job; and, at prep alone, what
+    prep's own match holds it back by and the other engines that can solve its case, in place of the
+    held-back record prep writes (workflow.md § 6): none, read from that record."""
 
     address: str
     engine: str | None
     job: Path | None
     sources: tuple[Path, ...] = ()
+    takes: tuple[Path, ...] = ()
+    held_back: tuple | None = None
+    solvers: tuple[str, ...] = ()
 
 
 # ------------------------------------------------------------------ the opened run folder
@@ -110,6 +117,7 @@ class RunFolder:
     study: str | None
     project: str | None
     engine: str | None = None
+    held_file: Path | None = None
     _held: dict[tuple[str, Path], Any] = field(default_factory=dict, repr=False)
     _found: dict[str, dict[tuple[str, ...], Path]] | None = field(default=None, repr=False)
 
@@ -178,6 +186,23 @@ class RunFolder:
             if held is not None:
                 return folder, held
         return None
+
+    def held_record(self):
+        """The study's held-back record, read once (workflow.md § 6); none where the run folder is
+        opened with no study."""
+        file = self.held_file
+        return self._once("held back", file, lambda: held_back.read(file)) if file is not None else None
+
+    def held_back(self) -> dict[str, held_back.HeldStage]:
+        """Each stage the study's held-back record holds back, by its ID; none where there is no record,
+        or it does not read (`held_unread`)."""
+        held = self.held_record()
+        return held_back.stages_of(held) if held is not None else {}
+
+    def held_unread(self) -> Issue | None:
+        """The warning of a held-back record that does not read, at its file (workflow.md § 6)."""
+        held = self.held_record()
+        return held_back.unreadable(self.held_file, held) if held is not None else None
 
     # its runs, each observed once
 
@@ -251,16 +276,25 @@ class RunFolder:
         own = self.record(folder) if there else None
         engine = own.value.record.engine if own is not None and own.reads else \
             placement.engine if placement is not None else None
-        sources = self._sources(folder, job) if there and self.asked(folder) is not None else \
-            placement.sources if placement is not None else ()
+        readable = there and self.asked(folder) is not None
+        sources = self._sources(folder, job) if readable else placement.sources if placement is not None else ()
+        takes = self._takes(folder) if readable else placement.takes if placement is not None else ()
         prepared = self.prepared(folder) if there else persist.Read(False)
+        if placement is not None and placement.held_back is not None:
+            held, solvers = placement.held_back, placement.solvers
+        else:
+            at = door.stage_at(self.ctx, folder)
+            entry = self.held_back().get(at[2]) if at is not None else None
+            held, solvers = (tuple(entry.findings), tuple(entry.solvers)) if entry is not None else ((), ())
+        stopped = [s for s in (self.stage(x) for x in takes) if s.facts.held_back]   # held back first (§ 5.5)
+        waiting = [s for s in (self.stage(x) for x in sources) if not stages.finished(s) and s not in stopped]
         f = StageFacts(project=self.project, study=self.study, machine=self.machine, folder=folder, there=there,
                        stage=placement.address if placement is not None else self.address(folder), job=job,
                        prepared=prepared.reads, newest=newest,
-                       waits_on=tuple(s for s in (self.stage(x) for x in sources) if not stages.finished(s)),
-                       ahead=self._ahead(folder, job) if there else None, in_job=self._held_by(job, newest),
+                       waits_on=(*stopped, *waiting),
+                       ahead=self._ahead(folder, job) if there else None, in_job=self._in_job_of(job, newest),
                        refreshed=self._refreshed(prepared, newest),
-                       engine=engine if engine is not None else self.engine)
+                       engine=engine if engine is not None else self.engine, held_back=held, solvers=solvers)
         return stages.machine(self.ctx).seen(f.stage, f)
 
     def _sources(self, folder: Path, job: Path | None) -> tuple[Path, ...]:
@@ -269,6 +303,12 @@ class RunFolder:
         own = set(self.members(job)) if job is not None else set()
         found = dict.fromkeys(_key(folders.at(folder, share.folder)) for share in self.request(folder).shares)
         return tuple(f for f in found if f not in own)
+
+    def _takes(self, folder: Path) -> tuple[Path, ...]:
+        """Each stage the stage in ``folder`` takes from, in any job, by its folder: the stage folder that
+        made each file its request shares (jobs.md § 2) — what a stage held back holds it waiting on
+        (§ 5.5, row 3)."""
+        return tuple(dict.fromkeys(_key(folders.at(folder, share.folder)) for share in self.request(folder).shares))
 
     def _ahead(self, folder: Path, job: Path | None) -> states.Seen | None:
         """The first stage of its job, before the stage in ``folder`` in its order, whose newest run has
@@ -282,8 +322,8 @@ class RunFolder:
                 return self.stage(other)
         return None
 
-    def _held_by(self, job: Path | None, newest: runs.RunSeen | None) -> bool:
-        """Whether a job going holds the stage and has not started its run (jobs.md § 5.5, row 1): the
+    def _in_job_of(self, job: Path | None, newest: runs.RunSeen | None) -> bool:
+        """Whether a job going holds the stage and has not started its run (jobs.md § 5.5, row 2): the
         job goes — or was started on another host and may — its newest run did not finish, or the job
         was launched `--cold`, which runs it again, and that run, if there is one, started before the
         job's newest start: it names an earlier start of the job (`job_start`), or, a run that names
@@ -355,7 +395,8 @@ def opened(ctx: Context, project: Opened, study: str, machine: str, engine: str 
     command was asked (jobs.md § 1)."""
     folder = door.run_folder(project, study, machine)
     held = ctx.cached(f"run folder {folder.resolve()}",
-                      lambda: RunFolder(ctx, folder, machine, study, project.project.name))
+                      lambda: RunFolder(ctx, folder, machine, study, project.project.name,
+                                        held_file=project.project.path(door.held_back_file(project.layout, study))))
     if held.engine is None:
         held.engine = engine
     return held
@@ -375,8 +416,10 @@ def of(ctx: Context, folder: Path) -> RunFolder:
             project = location.locate(ctx, None, run_folder)
         except Refusal:                                    # no projects root here, or the folder lies in none
             return RunFolder(ctx, run_folder, machine, None, None)
-        study = door.study_at(project, project_layout.read_once(ctx), run_folder) if machine is not None else None
-        return RunFolder(ctx, run_folder, machine, study, project.name if study is not None else None)
+        laid = project_layout.read_once(ctx)
+        study = door.study_at(project, laid, run_folder) if machine is not None else None
+        return RunFolder(ctx, run_folder, machine, study, project.name if study is not None else None,
+                         held_file=project.path(door.held_back_file(laid, study)) if study is not None else None)
 
     return ctx.cached(f"run folder {run_folder.resolve()}", made)
 

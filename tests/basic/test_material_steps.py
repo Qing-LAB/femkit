@@ -172,6 +172,28 @@ def test_a_body_held_at_a_potential_reads_no_property_and_its_engine_gets_the_ma
     assert coefficient["low"]["relative_permittivity"] == low
 
 
+def test_the_parameters_list_every_line_the_engine_reads_each_as_whose_value_it_is(slab, this_machine):
+    """Fails if a solve's parameters leave out a line the engine reads that is not the person's — a fixed
+    line, a line left out — or say a held body's placeholder as asked rather than as the map's
+    (models.md § 9.1, `parameters`: "a default and a fixed line their value as both … a line left out
+    what was asked, and that it was not written; a held body's placeholder the map's value as its
+    default, and nothing asked"). The slab's `high` held at 1 V, and its face `middle` filled with a
+    material, which Elmer leaves out."""
+    kit.rewrite(slab / PHYSICS, "[conditions.right]", "[conditions.high]")
+    component = slab / COMPONENT
+    component.write_text(component.read_text() + '\n[assign.middle]\nmaterial = "dielectric_1"\n')
+    assert kit.apply("study.prep", engine="elmer", project=slab.name, study="potential_distribution").ok()
+    (held,) = (slab / "runs" / "potential_distribution" / "local" / "solve").glob("*/parameters.json")
+    rows = json.loads(held.read_text())["rows"]
+    engine = kit.shipped("engines")["elmer"]
+    fixed = [*engine.declared.fixed, *engine.maps["electrostatics"].fixed]
+    assert sorted(r["keyword"] for r in rows if r["handle"].startswith("fixed:")) == sorted(f.keyword for f in fixed)
+    (middle,) = [r for r in rows if r["handle"] == "material:middle:relative_permittivity"]
+    assert (middle["written"], middle["asked"] is not None) == (False, True)
+    (high,) = [r for r in rows if r["handle"] == "material:high:relative_permittivity"]
+    assert (high["asked"], float(high["default"])) == (None, placeholder("elmer"))
+
+
 def test_a_body_left_without_a_material_where_the_physics_reads_it_is_an_error_and_prep_refused(slab, this_machine):
     """Fails if a body the physics reads a property in, which the component assigns no material — the
     slab's `low`, `high` not held — passes `project check` and prep, to fail only in the solve, where

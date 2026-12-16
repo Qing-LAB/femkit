@@ -74,6 +74,7 @@ commands that own them (§ 5; [`web.md`](web.md) § 3).
 | `femkit/engines/` | what engine programs and femkit's process share: the form of an engine's input, the parser's API, the engines' list, the readers of what a program reports back, the install's audit and toolchain programs | programs and readers | [`translation.md`](translation.md) § 1; [`models.md`](models.md) § 9.1; [`envs.md`](envs.md) § 6 |
 | `femkit/engines/stages/` | the stage programs femkit ships, the opener, the one reader of whether a run finished, the monitor, and the modules they share | programs and readers | [`jobs.md`](jobs.md) § 4; [`workflow.md`](workflow.md) § 2; [`geometry.md`](geometry.md) §§ 5, 7 |
 | `femkit/engines/person/` | the programs that run the person's Python, the definitions' and the observe stage's; the one static reader of a file of the person's functions; the one check of a typed value | programs and readers | [`models.md`](models.md) § 3; [`jobs.md`](jobs.md) § 1.3 |
+| `femkit/engines/fixtures/` | the one case every parser's write fixture states, before any engine, its mesh named by each engine's route, read by the one generic test of a parser | programs and readers | [`models.md`](models.md) § 9.1; [`testing.md`](testing.md) § 2 |
 | `femkit/engines/program/` | femkit's one program package, shared by every engine whose input is a program: the tables' layout, the main loop and the one call a formulation's module answers, and on them the status and the read each such engine's parser names as its own | programs and readers | [`translation.md`](translation.md) § 12; [`models.md`](models.md) § 9.1 |
 | `femkit/engines/elmer/` | Elmer's parser, its readers and its conversion | programs and readers | [`translation.md`](translation.md) §§ 6, 7; [`geometry.md`](geometry.md) § 8 |
 | `femkit/engines/elmer/checks/` | Elmer's check programs | programs and readers | [`envs.md`](envs.md) § 6 |
@@ -228,8 +229,7 @@ what it offers next are its table's: no state is decided, compared as text
 or given a next step by hand. A case's results are stages: those its
 engine's route composes after its geometry, which are its solve and each
 read and observe after it. Each one's state is the stage table's, `waiting`
-among them; `held_back` joins it with the held-back record, which is not
-built yet (plan § 4, checklist item 14e) ([`jobs.md`](jobs.md) § 5.5;
+and `held_back` among them ([`jobs.md`](jobs.md) § 5.5;
 [`models.md`](models.md) § 10.1). A study's prep is the state of each of
 its stages (`to_prep`). A stage, past its own states, is in its newest
 run's; a job's state comes from its stages' ([`jobs.md`](jobs.md) § 5.5).
@@ -396,7 +396,7 @@ it is not.
 | what an engine or its mesher does not take of what a study asks | a note at prep on the stage it concerns, from the declared rows; never a refusal | [`translation.md`](translation.md) §§ 5, 6.5; [`models.md`](models.md) § 9.1 |
 | a stage folder, or a job folder, the study's files no longer make | listed by prep's result and by `study flow`; femkit removes none | [`workflow.md`](workflow.md); [`jobs.md`](jobs.md) § 1.2 |
 | the engines that can solve a study | `models/study.py`'s `solvers` and `takes`, over the engine's loader | [`models.md`](models.md) § 5.1 |
-| the values an action asks of the person | its `fills`, each by `view.Fill.of`, narrowed by `schema.narrowed` | [`web.md`](web.md) § 7.2; [`core.md`](core.md) § 7 |
+| the values an action asks of the person | its `fills`, each by `view.Fill.of`, narrowed by `schema.narrowed`; a fill its subject narrows to no name, no step | [`web.md`](web.md) § 7.2; [`core.md`](core.md) § 7 |
 | a run folder read: its stage and job folders, their records, their runs and their states | the run door, the opened run folder, `jobs/folder.py`: one object for each run folder an invocation reads, opened from the opened project with a study and a machine (`door.run_folder`), or from a folder alone. It finds its stage and job folders by the layout's forms. It reads each record and each run once, a run through `jobs/runs.py`, the reader of one run, and holds each state once observed. It is the one gatherer of a stage's facts. Whether a run finished: `run.toml`, by the one standard-library reader that the opener shares, over a run's files or over its records already read; its answer recorded at the run's end as `finished.json` for `job.sh` | [`jobs.md`](jobs.md) §§ 1, 5.2, 5.5 |
 | a job still going, and the folders it holds | one reader, in `jobs/runs.py`, the one test of a job going: the newest start record in the job's folder and that start's end record or cut-off record, read once, however the job was started, and a launch's address until its start record is written. A start with its end record or its cut-off record has ended, on every host; its process is asked only where it has neither, on its own host. One started on another host has ended once its start plus the wall its start record holds has passed. It is the one containment test too: a rename, a save's impact, `in_job`. Under a project, the job folders are found by the layout's job form, in `runs/` and in each old copy under `replaced/` (the layout's `copies`), never by a walk. `jobs.addresses.moved` for a folder that moves; `job list`, the jobs launched from this machine, by their addresses, each asked of the same test | [`jobs.md`](jobs.md) §§ 4.2, 5.1, 5.4; [`projects.md`](projects.md) §§ 4, 7 |
 | what a stage takes from an earlier stage, and the run it reads | the opener, as the run starts: the earlier stage's newest finished run, or the run `--from` names, each file checked by SHA-256, linked and recorded in the run's `shared.json` | [`jobs.md`](jobs.md); [`workflow.md`](workflow.md) |
@@ -448,7 +448,9 @@ it is not.
 | a fingerprint: of a file, of bytes, of a value | `persist.sha256`, `persist.digest` and `persist.canonical_sha256`; in a program a run carries, the documents module's copy | [`core.md`](core.md) § 4 |
 | what a stage is made from, and why it is made anew | `workflow/identity.py`, one rule for every kind: the stage's record, each part by its own fingerprint and name; its stage ID the SHA-256 of that list | [`workflow.md`](workflow.md); [ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md) |
 | a case matched against an engine's map | the match, in `models`: one report for each case and engine | [`models.md`](models.md) §§ 6.2, 6.3, 7 |
-| a stage held back, and why | prep alone, in the study's `computed/<study>/held_back.json` | [`workflow.md`](workflow.md) |
+| a stage held back, and why | prep alone writes it, in the study's `computed/<study>/held_back.json`, by `workflow/held_back.py`, its one model, writer and reader; the opened run folder reads it for a stage's state, and `case show` for a stage no folder holds | [`workflow.md`](workflow.md) § 6 |
+| what a stage's lines became, said beside it | `identity.outcomes`, from its record alone and the engine's map for whether a row is checked: `case show`, `result show` and prep's notes read it | [`translation.md`](translation.md) § 5; [`models.md`](models.md) § 10.1 |
+| the engines that can solve a held-back solve's case | `workflow/graph.py`'s `elsewhere`, the study's `solvers` whose map takes every line of the case (`inputs.takes_every_line`), found at prep and kept in the held-back record | [`jobs.md`](jobs.md) § 5.5 |
 | the engine a command names | the one request field, `models.requests.engine` | [`models.md`](models.md) § 11.1 |
 | a value varying in space | a field's formula, by `Units.formula`, or data, by the one door for netCDF | [`core.md`](core.md) § 11.1; [`models.md`](models.md) § 3 |
 | an engine's output turned into a standard form | an output translator: its declaration, and its script's `translate(source)` | [`workflow.md`](workflow.md) |
@@ -950,7 +952,7 @@ waits for it.
 | 3 | prep: the definitions | prep's definitions program, where [`jobs.md`](jobs.md) § 1.3 runs it | `computed/<study>/definitions.nc` | design | [`models.md`](models.md) § 3 |
 | 4 | prep: the cases | `models/cases.py` | a `MadeCase` for each point, its `case.json` | design | [`models.md`](models.md) § 5.3 |
 | 5 | prep: the stages | `graph.derive`, for the engine chosen, the match applying the engine's rows to each set of a case's values | each stage's `Made`: its kind, what it takes from, its documents, the solve's lines with their rows and outcomes, its writer input and its record; or why the stages cannot form | design | [`workflow.md`](workflow.md); [`models.md`](models.md) § 6.2 |
-| 6 | prep: each solve's input | a line the match gave `unsupported` refuses prep (until step 6 of plan item 14e holds its solve back); the parser's `write` spells what the match gave; femkit renders and checks the form | the form, then the text, every line found | design | [`translation.md`](translation.md) §§ 2, 7; [`models.md`](models.md) § 9.1 |
+| 6 | prep: each solve's input | a solve with a line the match gave `unsupported` is held back, its record kept in the held-back record; for every other, the parser's `write` spells what the match gave, and femkit renders and checks the form | the form, then the text, every line found | design | [`translation.md`](translation.md) §§ 2, 7; [`models.md`](models.md) § 9.1 |
 | 7 | prep: the machine | `prepare.choose` | the machine's run folder, and the record it copies | run | [`jobs.md`](jobs.md) |
 | 8 | prep: the jobs | folder writing | each stage's folder with its documents, record and `run.sh`; each job's folder with its request, scheduler header, `submit.sh` and `job.sh`; femkit's travelling zip; each folder's `prepared.json` | run | [`jobs.md`](jobs.md) |
 | 9 | launch | `job launch`, which starts or submits `job.sh`; or `bash job.sh` in a job's folder, with no femkit | the job's start record; each stage's `run.sh`, in order | run | [`jobs.md`](jobs.md) |
@@ -963,8 +965,8 @@ waits for it.
 Not built at all yet, each with its place in the chain kept, and its owner,
 which names its plan item:
 
-- the match's report and `held_back` ([`models.md`](models.md) § 7;
-  [`workflow.md`](workflow.md));
+- the match's report, `study match` and `case match`
+  ([`models.md`](models.md) § 6.2);
 - `formulation verify`, `formulation record` and the proofs
   ([`models.md`](models.md) § 6.3);
 - `result compare`, at step 14 ([`models.md`](models.md) § 11.1);

@@ -92,7 +92,8 @@ check = { source = "tool" }
 
 # The engine solves the case (models.md § 9): its input the form its parser's write returns, which
 # femkit renders and checks at prep; its mesh and its report from the plan's last meshing block, the
-# mesh placed by its fixed name; the names check before the engine; its parser's status as its
+# mesh placed by its fixed name, and the geometry's groups from the run its mesh was made from; the
+# names check before the engine, which says a group sharing a piece with another; its parser's status as its
 # check, reading the run's log and its messages, writing the run-status record.
 [kinds.solve]
 description = "the engine solves the case from the input femkit wrote, and femkit reads how it ran"
@@ -100,10 +101,10 @@ section = "Study"
 tool = "engine"
 documents = { names = "names.json", parameters = "parameters.json" }
 per = ["case", "engine"]
-inputs = { mesh = { source = "plan", placed = true }, report = { source = "plan" } }
+inputs = { mesh = { source = "plan", placed = true }, report = { source = "plan" }, groups = { type = "geometry/groups", takes_from = "mesh" } }
 outputs = { source = "form" }
 program = { source = "form" }
-before = ["{python}", "{zip}", "stages/check_names.py", "{names}", "{report}"]
+before = ["{python}", "{zip}", "stages/check_names.py", "{names}", "{report}", "{groups}"]
 check = ["{python}", "{zip}", "{parser}", "status", "{parameters}", "{log}", "{messages}", "{status}", "{checked}", "{outputs}"]
 
 # The engine's parser reads the solve's result files into the first standard form (workflow.md
