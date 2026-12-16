@@ -189,25 +189,6 @@ def test_a_body_left_without_a_material_where_the_physics_reads_it_is_an_error_a
     assert not (slab / "cases").exists()
 
 
-def sections(text: str) -> dict[str, dict[str, str]]:
-    """An Elmer input as its sections, each by its heading: each entry's keyword and its value, as
-    written; comments and blank lines left out."""
-    out: dict[str, dict[str, str]] = {}
-    heading = None
-    for line in (raw.strip() for raw in text.splitlines()):
-        if not line or line.startswith("!"):
-            continue
-        if line == "End":
-            heading = None
-        elif heading is None:
-            heading = line
-            out[heading] = {}
-        else:
-            keyword, _, value = line.partition("=")
-            out[heading][keyword.strip()] = value.strip()
-    return out
-
-
 def test_each_body_held_at_a_potential_points_to_the_body_force_holding_its_own_value_in_elmer(slab, this_machine):
     """Fails if, in the Elmer input `study prep` writes, a body held at a potential — the bowtie's two
     arms, held at +1 V and -1 V, beside a body held by nothing, which sorts before them — points by its
@@ -225,7 +206,7 @@ def test_each_body_held_at_a_potential_points_to_the_body_force_holding_its_own_
                         for body, v in held.items()))
     assert kit.apply("study.prep", engine="elmer", project=slab.name, study="potential_distribution").ok()
     (written,) = (slab / "runs" / "potential_distribution" / "local" / "solve").glob("*/case.sif")
-    sif = sections(written.read_text())
+    sif = kit.sections(written.read_text())
     bodies = {fields["Name"].strip('"'): fields for heading, fields in sif.items()
               if heading.split()[0] == "Body" and heading.split()[-1].isdigit() and len(heading.split()) == 2}
     assert sorted(bodies) == ["gap", "high", "low"]

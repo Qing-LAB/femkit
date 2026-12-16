@@ -124,11 +124,11 @@ that all inlcuded by the engine already?"
 - femkit's own checks no longer refuse a potential on an interface, a
   material on a face, a lossy table of either sign, a mesh-size axis
   crossed with a wavelength axis, or a drawing over its axis.
-- Where femkit has no translation of something for an engine, its writer
-  says so by name, as an `unsupported` line (decision 6). In Elmer, a
-  material on a face and a condition on a body are such lines, because
-  femkit's translation for Elmer writes a material in a body section and a
-  condition in a boundary section.
+- Where femkit has no translation of something for an engine, the
+  engine's map says so by name, as an `unsupported` line, and the match
+  gives it (decision 6; [ADR 0034](0034-the-translation-is-a-map.md)). A
+  line the engine's input has no place for, while the rest stands, is
+  `left_out`, with its note: in Elmer, a material on a face.
 - What the engine does not take of what is written, the engine says, in
   its own words.
 - The code, documents and tests of the withdrawn rules are removed, with
@@ -146,6 +146,7 @@ that all inlcuded by the engine already?"
 ## Departures from the earlier tool
 
 None. The earlier tool also refuses an input it cannot write correctly, as
-femkit's writer refuses a line it cannot write. Until T holds back only the
-solve such a line concerns, it refuses the whole `study prep`, as it did
-before this decision ([`models.md`](../contracts/models.md) § 7).
+femkit's match refuses a line its engine's map gives `unsupported`. Until T
+holds back only the solve such a line concerns, it refuses the whole
+`study prep`, as it did before this decision
+([`models.md`](../contracts/models.md) § 7).

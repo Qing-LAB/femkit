@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-
 from femkit.core import persist
-from femkit.definitions.models import RUNS, ControlDefinition, EnvironmentDefinition
-from femkit.definitions.programs import Program, reached
+from femkit.definitions.models import ControlDefinition, EnvironmentDefinition
 
 
 def install(env: EnvironmentDefinition, control: ControlDefinition, cuda_architectures: list[str] | None,
@@ -28,18 +25,14 @@ def install(env: EnvironmentDefinition, control: ControlDefinition, cuda_archite
     })
 
 
-def check(env: EnvironmentDefinition, programs: Mapping[str, Program]) -> str:
+def check(env: EnvironmentDefinition) -> str:
     """The checks and agreements, the thread and fixed variables; its MPI's launch line, which
-    starts each `command` check on several ranks (envs.md § 3.3), null where it runs on no MPI; and
-    each command check's program's chain, as its entry in ``programs``, `programs.toml`, declares
-    it (`programs.reached`): each file by its path, with the SHA-256 its version states. Nothing more
-    of femkit's code (envs.md § 6.1)."""
-    named = [c.run[RUNS] for c in env.checks if c.kind == "command" and c.run]
+    starts each `command` check on several ranks (envs.md § 3.3), null where it runs on no MPI.
+    None of femkit's code: git keeps that (envs.md § 6.1)."""
     return persist.canonical_sha256({
         "checks": [c.model_dump(mode="json") for c in env.checks],
         "agreements": {k: v.model_dump(mode="json") for k, v in env.agreements.items()},
         "thread_variables": env.thread_variables,
         "fixed_variables": env.fixed_variables,
-        "chain": {path: programs[path].version.sha256 for path in reached(programs, named)},
         "launch": env.toolchain.mpi.launch if env.on_mpi else None,
     })

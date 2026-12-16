@@ -1,0 +1,196 @@
+{
+ "schema": 7,
+ "dimension": 2,
+ "unit": "m",
+ "component": "component:square",
+ "steps": [
+  {
+   "name": "potential",
+   "physics": [
+    {
+     "name": "electrostatics",
+     "formulation": "electrostatics",
+     "unknown": "potential"
+    }
+   ]
+  }
+ ],
+ "groups": {
+  "bottom": 1,
+  "left": 1,
+  "right": 1,
+  "square": 2,
+  "top": 1
+ },
+ "mesh": "mesh.vol",
+ "lines": [
+  {
+   "key": "steps.kind",
+   "origin": "the fixture's step",
+   "choice": "stationary",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "values": [
+    {
+     "handle": "step",
+     "value": "stationary",
+     "said": "the fixture's step"
+    }
+   ]
+  },
+  {
+   "key": "meaning",
+   "origin": "the fixture's meaning",
+   "choice": "per unit depth",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "physics": "electrostatics",
+   "values": [
+    {
+     "handle": "meaning",
+     "value": "per unit depth",
+     "said": "the fixture's meaning"
+    }
+   ]
+  },
+  {
+   "key": "numerics.element",
+   "origin": "the fixture's element",
+   "choice": "lagrange/1",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "values": [
+    {
+     "handle": "numerics:element.family",
+     "value": "lagrange",
+     "said": "the fixture's family"
+    },
+    {
+     "handle": "numerics:element.degree",
+     "value": 1,
+     "said": "the fixture's degree"
+    }
+   ]
+  },
+  {
+   "key": "numerics.solver.kind",
+   "origin": "the fixture's solver",
+   "choice": "direct",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "values": [
+    {
+     "handle": "numerics:solver.kind",
+     "value": "direct",
+     "said": "the fixture's solver"
+    }
+   ]
+  },
+  {
+   "key": "constants.vacuum_permittivity",
+   "origin": "the fixture's vacuum permittivity",
+   "formulation": "electrostatics",
+   "convention": "vacuum_permittivity = value (femkit)",
+   "values": [
+    {
+     "handle": "constant:vacuum_permittivity",
+     "value": {
+      "value": 8.8541878188e-12,
+      "unit": "F/m"
+     },
+     "said": "the fixture's vacuum permittivity"
+    }
+   ]
+  },
+  {
+   "key": "properties.relative_permittivity",
+   "origin": "the fixture's relative permittivity",
+   "group": "square",
+   "level": "body",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "physics": "electrostatics",
+   "convention": "relative_permittivity = value (femkit)",
+   "values": [
+    {
+     "handle": "material:square:relative_permittivity",
+     "value": {
+      "value": 1.0,
+      "unit": "1"
+     },
+     "said": "the fixture's relative permittivity"
+    }
+   ]
+  },
+  {
+   "key": "conditions.insulating",
+   "origin": "the fixture's bottom",
+   "group": "bottom",
+   "level": "boundary",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "physics": "electrostatics",
+   "convention": "insulating, [n.D] = 0 (femkit)"
+  },
+  {
+   "key": "conditions.potential.value",
+   "origin": "the fixture's left",
+   "group": "left",
+   "level": "boundary",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "physics": "electrostatics",
+   "convention": "potential, phi = value (femkit)",
+   "values": [
+    {
+     "handle": "condition:left:value",
+     "value": {
+      "value": 0.0,
+      "unit": "V"
+     },
+     "said": "the fixture's left"
+    }
+   ]
+  },
+  {
+   "key": "conditions.surface_charge.value",
+   "origin": "the fixture's right",
+   "group": "right",
+   "level": "boundary",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "physics": "electrostatics",
+   "convention": "surface_charge, n.D = -value, n outward (femkit)",
+   "values": [
+    {
+     "handle": "condition:right:value",
+     "value": {
+      "value": 1e-09,
+      "unit": "C/m^2"
+     },
+     "said": "the fixture's right"
+    }
+   ]
+  },
+  {
+   "key": "conditions.normal_flux.value",
+   "origin": "the fixture's top",
+   "group": "top",
+   "level": "boundary",
+   "step": "potential",
+   "formulation": "electrostatics",
+   "physics": "electrostatics",
+   "convention": "normal_flux, n.D = value, n outward (femkit)",
+   "values": [
+    {
+     "handle": "condition:top:value",
+     "value": {
+      "value": 1e-09,
+      "unit": "C/m^2"
+     },
+     "said": "the fixture's top"
+    }
+   ]
+  }
+ ]
+}

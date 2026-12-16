@@ -166,12 +166,11 @@ A file fails on its own when:
     or its check;
   - a stage kind or a tool names an environment (§ 1);
 - in `programs.toml`:
-  - an entry keyed by its path states no `version`, or states a `module`, a
-    `command`, an `environment` or `sets`. Such an entry names its chain in
+  - an entry keyed by its path states a `module`, a `command`, an
+    `environment` or `sets`. Such an entry names its chain in
     `modules`, a check's program as a stage's does
     ([`envs.md`](envs.md) § 5.2);
-  - an entry keyed by a name states `modules`, `beside`, `every_run` or
-    `version`;
+  - an entry keyed by a name states `modules`, `beside` or `every_run`;
   - a module a program names is no entry of its own;
   - a path lies outside `femkit/engines/`, other than `core/process.py`
     and `core/clock.py`;

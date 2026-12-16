@@ -300,18 +300,17 @@ class RunFolder:
             return started.job_start < layout.read_once(self.ctx).number("start", g.file.name)
         return started.time < g.started.time
 
-    @staticmethod
-    def _refreshed(prepared: persist.Read, newest: runs.RunSeen | None) -> bool:
+    def _refreshed(self, prepared: persist.Read, newest: runs.RunSeen | None) -> bool:
         """Whether prep refreshed the stage's programs since its newest run finished (jobs.md §§ 3, 5.5,
-        row 6): its folder's `prepared.json` records femkit's programs at other serials than that run's
+        row 6): its folder's `prepared.json` records another SHA-256 of femkit's zip than that run's
         copy of it."""
         if newest is None or not newest.finished:
             return False
         ran = newest.facts.prepared
         if not (prepared.reads and ran.reads):
             return False
-        serials = {p: c.serial for p, c in prepared.value.copied.items()}
-        return serials != {p: c.serial for p, c in ran.value.copied.items()}
+        zip_ = layout.read_once(self.ctx).name("zip")
+        return prepared.value.files.get(zip_) != ran.value.files.get(zip_)
 
     # a job
 

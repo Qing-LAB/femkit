@@ -28,10 +28,10 @@ Each stage's record is the one rule's (`identity.made`; ADR 0036, as ADR 0037 de
 it): its kind, what it takes from, its documents — built by identity's builders (`identity.built`),
 the very documents folder writing hands it, a solve's writer input among them — its tool
 (`identity.tool`), what it brings, and its engine — never its case's ID (workflow.md § 4); never
-where it runs, nor femkit's code, whose versions its folder's prepare records with each copy
-(jobs.md § 3). Where its tool runs and its folder are run facts: no stage holds them, and nothing
-here reads the run layer's table of where each tool runs; the run layer places each stage on a
-machine, the environment and the folder its own (`jobs.writing.Placed`; framework.md § 7.1).
+where it runs, nor femkit's code. Where its tool runs and its folder are run facts: no stage holds
+them, and nothing here reads the run layer's table of where each tool runs; the run layer places
+each stage on a machine, the environment and the folder its own (`jobs.writing.Placed`;
+framework.md § 7.1).
 
 Each stage is a node of the vocabulary's one graph document (web.md § 7.6), of the family `stage` —
 its address, kind, called by its kind and, where its job holds several of its kind, what tells it
@@ -63,7 +63,7 @@ from femkit.core.schema import field_extras
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Named, Wire
 from femkit.definitions import catalogue
-from femkit.definitions.engines import Engine, Route, composed, kept as route_keeps, mesh_route
+from femkit.definitions.engines import Engine, Route, composed, mesh_route, stages_kept
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, ConceptualStep, StageKind, Stages, is_placeholder
 from femkit.engines import form, parsing
 from femkit.engines.stages import documents
@@ -150,6 +150,8 @@ class Made:
     tool: str | None = None
     handed: list | None = None                                 # for a kind whose tool is the engine: what its write is
                                                                # handed, at each set of its case's loop, in order
+    matched: list | None = None                                # and each set matched against its engine's map: each
+                                                               # line with its row and its outcome (models.md § 6.2)
     part: ProjectPart | None = None                                   # the part it brings
     study: ProjectPart | None = None
     declaration: Any = None                                    # its tool's declaration, where the kind is not its own
@@ -384,7 +386,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     recipe = studies.cites(c, "mesh", study.data.mesh)
     given = studies.given(component.data)
     physics = _physics(c, study)
-    formulation = c.formulations[physics.data.formulation]
+    formulation = c.formulations[next(iter(physics.values())).data.formulation]
     origins = solving.Origins(study=study, physics=physics, component=component)
     handing = identity.Handing(units=units, artifacts=k.artifacts, programs=k.programs,
                                status=k.stages.status,
@@ -393,7 +395,8 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     readers, read_after = _readers(opened, study), _read_after(k, given)
     held = [r for r in readers if part_state.errors(opened, r, found)]
     readers = [r for r in readers if r not in held]
-    origin = [str(physics.address), str(component.address)]   # what a solve's writer is handed is read from
+    origin = [*(str(p.address) for p in physics.values()), str(component.address)]   # what a solve's writer is
+    #   handed is read from
     stages: dict[str, Made] = {}
     order: list[tuple[str, list[str]]] = []
 
@@ -401,14 +404,15 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
               part: ProjectPart | None, realises: bool) -> Made:
         tool = k.tool(kind, block)
         takes = _inputs(k, kind, tool, chain, part)
-        handed = None
-        if kind.sourced("outputs") == "form":     # its tool the engine: what its parser's write is handed, unwritten,
-            role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # at each set of its case's loop
-            kept = kept_levels(k.definition, given, int(Fraction(m.case.component.frame.dimension)), k.declared,
-                               k.stages)
-            handed = [solving.handed(one.case, origins, formulation, k.definition, engine, units, k.artifacts,
-                                     mesh=(k.artifacts[mesh.type].file, role), kept=kept)
-                      for one in m.sets]
+        handed = matched = None
+        if kind.sourced("outputs") == "form":     # its tool the engine: each set of its case's loop matched against
+            role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # its map, and what its write is handed
+            route = route_of(k.definition, given, int(Fraction(m.case.component.frame.dimension)), k.declared,
+                             k.stages)
+            matched = [solving.matched(solving.stated(one.case, origins, c.formulations, units), k.definition, engine,
+                                       units, k.artifacts, mesh=(k.artifacts[mesh.type].file, role), route=route)
+                       for one in m.sets]
+            handed = [one.handed for one in matched]
         sets = [one.name for one in m.sets] if m.case.loop and (
             handed is not None or any(i.source.sets for i in takes.values())) else None
         gives, asked = _outputs(k, kind, tool, handed[0] if handed else None, part, read_after)
@@ -423,7 +427,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                      before=kind.before, record=None, id="", address="", gives=gives, asked=asked,
                      takes=takes, brings=brings, case=m.case, case_id=m.id, values=m.definitions,
                      parts=list(dict.fromkeys(parts)), engine=engine if "engine" in kind.per else None,
-                     tool=tool.name if tool is not None else None, handed=handed, part=part,
+                     tool=tool.name if tool is not None else None, handed=handed, matched=matched, part=part,
                      study=study, declaration=tool.declaration if tool is not None else None,
                      programs=_gives(kind, tool), cut=k.route.solve.cut if kind_name == k.route.solve.kind else None,
                      sets=sets, made_case=m)
@@ -477,25 +481,26 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
         return field_extras(studies.Study.model_fields[field])["ref"]
 
     data = study.data
-    step = next(iter(data.steps.values()), None) if data is not None else None
-    parts = (study, opened.parts.get(str(Address(ref("component"), data.component))) if data else None,
-             opened.parts.get(str(Address(field_extras(studies.PhysicsStep.model_fields["physics"])["ref"],
-                                          step.physics))) if step is not None else None)
+    physics_ref = field_extras(studies.PhysicsStep.model_fields["physics"])["ref"]
+    component = opened.parts.get(str(Address(ref("component"), data.component))) if data else None
+    physics = {s.physics: opened.parts.get(str(Address(physics_ref, s.physics))) for s in data.steps.values()} \
+        if data is not None else {}
     units, artifacts, engines = catalogue.units(ctx), catalogue.artifacts(ctx), catalogue.engines(ctx)
 
     def writer(record: identity.Record, case: cases.Case) -> Any:
-        if any(p is None or p.data is None for p in parts) or record.engine not in engines:
+        if any(p is None or p.data is None for p in (study, component, *physics.values())) \
+                or record.engine not in engines:
             return None
-        first = record.documents.writer_input[0].model_dump(mode="json")
+        mesh = solving.mesh_of(record.documents.writer_input[0].model_dump(mode="json"))
         placed = next(r for r, i in catalogue.stages(ctx).kinds[record.kind].stated_inputs().items() if i.placed)
         definition = engines[record.engine]
-        kept = kept_levels(definition, studies.given(parts[1].data), int(Fraction(case.component.frame.dimension)),
-                           lambda declarations: catalogue.declared(ctx, declarations), catalogue.stages(ctx))
-        origins = solving.Origins(study=study, component=parts[1], physics=parts[2])
+        route = route_of(definition, studies.given(component.data), int(Fraction(case.component.frame.dimension)),
+                         lambda declarations: catalogue.declared(ctx, declarations), catalogue.stages(ctx))
+        origins = solving.Origins(study=study, component=component, physics=physics)
         try:
-            held = [form.recorded(solving.handed(
-                cases.at_set(case, n), origins, catalogue.formulations(ctx)[first["formulation"]], definition,
-                record.engine, units, artifacts, mesh=(first["mesh"]["value"], placed), kept=kept))
+            held = [form.recorded(solving.matched(
+                solving.stated(cases.at_set(case, n), origins, catalogue.formulations(ctx), units), definition,
+                record.engine, units, artifacts, mesh=(mesh, placed), route=route).handed)
                 for n in range(max(1, len(case.loop)))]
         except (Refusal, KeyError, StopIteration):
             return None
@@ -504,12 +509,13 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
     return writer
 
 
-def kept_levels(engine: Engine, given: bool, frame: int, declared: Callable[[str], Mapping[str, Any]],
-                stages: Stages) -> list[str]:
-    """The levels of group the engine's mesh keeps for a case: those every stage of the route its
-    mesh takes keeps in the case's frame (`engines.kept`; translation.md § 5) — the one answer the
-    load check holds its map to, and what a solve's writer is handed of each group (models.md § 9.1)."""
-    return route_keeps(mesh_route(engine.route, given), stages, lambda t: declared(t) if t is not None else {}, frame)
+def route_of(engine: Engine, given: bool, frame: int, declared: Callable[[str], Mapping[str, Any]],
+             stages: Stages) -> list[tuple[str, str, list[str]]]:
+    """Each stage of the route a case's mesh takes in the engine, its kind and its tool, with the
+    levels of group it keeps in the case's frame (`engines.stages_kept`; translation.md § 5): those the
+    match holds each line's group to, a line on a level one drops `unsupported`, its reason naming the
+    stage (models.md § 9.1)."""
+    return stages_kept(mesh_route(engine.route, given), stages, lambda t: declared(t) if t is not None else {}, frame)
 
 
 def formed(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, found: list[Issue], source: Any,
@@ -543,9 +549,9 @@ def _leading(start: Made, target: Made) -> list[Made]:
     return path
 
 
-def _physics(c: Checking, study: ProjectPart) -> ProjectPart:
-    (step,) = study.data.steps.values()
-    return studies.cites(c, "physics", step.physics, studies.PhysicsStep)
+def _physics(c: Checking, study: ProjectPart) -> dict[str, ProjectPart]:
+    """Each physics the study's steps name, by its name: one for each step, as your study names it."""
+    return {s.physics: studies.cites(c, "physics", s.physics, studies.PhysicsStep) for s in study.data.steps.values()}
 
 
 def _readers(opened: Opened, study: ProjectPart) -> list[ProjectPart]:

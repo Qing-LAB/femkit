@@ -405,9 +405,8 @@ address, `material:<name>` is the project's own material, and
 target exactly. Falling back to the global library is a component's
 assignment's alone ([`materials.md`](materials.md) § 4).
 
-With the map (plan § 4, checklist item 14e), a message names a line of the
-person's by its origin, which is the address of the key they wrote it in,
-and a row of an engine's map by its map key
+A message names a line of the person's by its origin, which is the address
+of the key they wrote it in, and a row of an engine's map by its map key
 ([`translation.md`](translation.md) § 4).
 
 The same grammar names a part's own file and what femkit makes. Each is

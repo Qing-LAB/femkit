@@ -366,32 +366,20 @@ def test_an_environment_is_observed_though_a_definition_of_another_kind_does_not
     assert {r.name: r.state for r in run("env.list").rows}[NAME] == "absent"
 
 
-def test_the_check_fingerprint_holds_each_check_programs_chain_and_nothing_else_of_femkits(definitions, manager):
-    """Fails if an environment's check fingerprint misses a file of its command checks' programs'
-    chains as `programs.toml` declares them — the module its check program imports, the `summary`
-    every check program writes — or takes in a file of femkit's no check of it runs: a stage program
-    a run carries, the check runner itself, another environment's check program; so an edit to
-    femkit's stages would leave `gmsh` unchecked (envs.md § 6.1: "each check's program's chain, as its
-    entry in `programs.toml`, keyed by its path, declares it … Nothing more")."""
-    programs = definitions / "programs.toml"
-
-    def edited(path: str) -> None:              # a new version of one file of the registry's
-        text = programs.read_text(encoding="utf-8")
-        at = text.index(f'["{path}"]')
-        start = text.index('sha256 = "', at) + len('sha256 = "')
-        programs.write_text(text[:start] + "f" * 64 + text[start + 64:], encoding="utf-8")
+def test_the_check_fingerprint_holds_no_file_of_femkits_code(manager, monkeypatch, tmp_path):
+    """Fails if an edit to femkit's code — a check program, the module it imports, the `summary` every
+    check program writes — changes an environment's check fingerprint, so the environment reads
+    `unchecked`: femkit's code is kept by git, never fingerprinted (envs.md § 6.1: "No file of
+    femkit's")."""
+    real, newer = catalogue.program_source, tmp_path / "newer.py"
+    newer.write_text("# the file as a newer femkit holds it\n")
 
     def fingerprints() -> dict[str, str]:
         return {name: facts(ctx(), name).check_fingerprint for name in ("gmsh", "elmer")}
 
     before = fingerprints()
-    for unrun in ("stages/check_mesh.py", "stages/gmsh_mesh.py", "elmer/readers.py"):
-        edited(unrun)
-    after = fingerprints()
-    assert after["gmsh"] == before["gmsh"]                       # no stage program is gmsh's check
-    assert after["elmer"] != before["elmer"]                     # a module its check program imports
-    edited("summary.py")                                         # what every check program writes
-    assert all(fingerprints()[name] != after[name] for name in after)
+    monkeypatch.setattr(catalogue, "program_source", lambda path: newer)
+    assert fingerprints() == before
 
 
 def test_whether_an_environment_provides_python_enters_its_install_fingerprint(definitions, manager):

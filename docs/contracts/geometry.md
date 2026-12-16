@@ -456,14 +456,11 @@ input holds of each group is stated once, in [`models.md`](models.md)
 § 9.1. What prep does with each line's outcome is stated in § 7 there.
 What the engine does not take of what is written is that solve's error, in
 the engine's words. The map's row for each level of group decides what is
-written on it ([`translation.md`](translation.md) §§ 4, 6.2): the writer
-takes each condition's row at its group's level. A group of a dimension
+written on it ([`translation.md`](translation.md) §§ 4, 6.2): the match
+takes each line's row at its group's level, and the grammar writes the
+line in its row's `section`, placed for its group. A group of a dimension
 the frame holds none of has no level; the component's own finding names
-it (§ 3). Not built yet (plan § 4, checklist item 14e, step 5): the
-section each line goes in is still decided in the writer, not read from
-its row's `section`. Elmer's writer puts a body's material in the body's
-Material section and a condition on a body in its Body Force section, and
-any other group's lines in a boundary's, its `Boundary Condition`.
+it (§ 3).
 
 ## 8. Each engine's route to the mesh
 

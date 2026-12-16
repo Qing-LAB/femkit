@@ -11,7 +11,6 @@ from tests import kit
 from tests.kit import ctx as kit_ctx, planned, refused, run, workstation  # noqa: F401 -- a fixture
 from femkit.core import dirs
 from femkit.core.dirs import CONTROL
-from femkit.core import persist
 from femkit.core.persist import write_toml
 from femkit.core.schema import DefinitionError, load_toml, validate
 from femkit.core.sentence import Piece
@@ -27,31 +26,6 @@ def test_every_shipped_definition_loads():
     """Fails if any shipped file stops loading (definitions.md § 2.3: a test runs schema check)."""
     result = run("schema.check")
     assert result.ok(), result.text()
-
-
-def test_each_file_a_run_holds_carries_the_version_of_its_own_file():
-    """Fails if a file of femkit's code that a run holds — each entry of `programs.toml` keyed by its
-    path, a module among them — differs from the SHA-256 its version states, or states another
-    SHA-256 than the last commit's under the same serial: a changed file whose serial was not raised
-    (jobs.md § 1.1: "A basic test computes each entry's SHA-256 and fails where it differs from the
-    version's, naming the entry, its next serial, today's date and the SHA-256 to write"; ADR 0036
-    decision 4)."""
-    import datetime
-    import subprocess
-    today = datetime.date.today().isoformat()
-    shown = subprocess.run(["git", "show", "HEAD:femkit/data/programs.toml"], cwd=SHIPPED.parent.parent,
-                           capture_output=True, text=True, check=True).stdout
-    committed = {p: e.get("version") for p, e in tomllib.loads(shown).items()}
-    stale = []
-    for path, entry in catalogue.programs(kit_ctx()).items():
-        if entry.version is None:
-            continue
-        was = committed.get(path) or {}
-        now = persist.sha256(catalogue.program_source(path))
-        if now != entry.version.sha256 or (was.get("sha256", now) != now and was["serial"] >= entry.version.serial):
-            stale.append(f'["{path}"]: version = {{ serial = {max(entry.version.serial, was.get("serial", 0)) + 1}, '
-                         f'date = {today}, sha256 = "{now}" }}')
-    assert not stale, "raise each changed file's version in femkit/data/programs.toml:\n" + "\n".join(stale)
 
 
 def test_an_engines_parser_and_solve_entry_are_programs_and_each_formulation_its_module_among_the_entrys(
@@ -1046,7 +1020,7 @@ def test_an_engines_solve_is_a_kind_its_step_can_hold(definitions):
 def test_a_command_check_names_its_program_by_its_key_in_the_registry(definitions):
     """Fails if an environment's command check loads naming its program otherwise than by an entry
     of `programs.toml` keyed by its path — a module of femkit's started by `-m`, or a path the registry
-    does not hold — so its fingerprint could not hold the program's chain (envs.md § 5.2: "No program
+    does not hold — so `env validate` would start a program no entry declares (envs.md § 5.2: "No program
     femkit runs inside an environment is named anywhere else but by its key")."""
     gmsh = definitions / "environments" / "gmsh.toml"
     kit.rewrite(gmsh, 'run = ["python", "stages/environment_check.py", "{work}"]',

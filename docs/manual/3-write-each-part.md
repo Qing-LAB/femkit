@@ -837,8 +837,9 @@ kind = "interface"
   input, which changes no answer.
 - `[sources]`: a free charge density in a body, when there is one; on a
   face it is `wrong-level`, since a face holds no volume (a charge on a face
-  is `surface_charge`). femkit cannot write a source for Elmer yet, so with
-  Elmer `study prep` stops on one and names it.
+  is `surface_charge`). Elmer takes it as its body's `Charge Density`, and
+  NGSolve as its body's `source`; no run has checked either yet, so
+  `study prep` writes it and says so, as a note (chapter 7).
 
 A condition on a group the component does not promise:
 
@@ -1187,7 +1188,9 @@ memory = "1G"
   today `stationary`, a field that does not change in time. A study holds
   one step for now: several steps in one study, and what a step takes from
   one before it, `takes_from`, are not built yet, and a second step is an
-  error.
+  error. A physics is never named `kind`, `physics`, `takes_from` or
+  `numerics`, the names of a step's own entries: such a name is an error,
+  `reserved-name`, at the step's `physics`.
 - `[numerics]`: the finite element — its family and polynomial degree — and
   the linear solver, the same whatever the engine. The family builds the
   space the physics solves in: `lagrange` builds the potential's H¹, and

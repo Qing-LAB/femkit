@@ -274,8 +274,6 @@ of the files it gives you — uses these words, each for one thing alone.
 | map | an engine's table: for each key of your files, the line of the engine's input it becomes | 7 |
 | outcome | what becomes of one value of your case in an engine's map: exact, approximated, left out, or unsupported; not shown yet (chapter 7) | 7 |
 | SHA-256 | a 64-character fingerprint of a file's bytes; it changes when any byte does | 3, 6 |
-| serial | the number of one file of femkit's code, raised whenever the file changes; a stage's folder and each of its runs record the serial of each copy they hold | 7 |
-| line | a case's stages in order, each with the serial of each of femkit's programs in it — what a finished stage ran, or what any other stage's folder holds now; `case show` prints it | 7 |
 
 **What the commands do**
 

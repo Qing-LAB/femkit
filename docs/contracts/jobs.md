@@ -26,7 +26,7 @@ layer ([`workflow.md`](workflow.md)) and changes nothing in it.
 | **A run is one start.** Its start record is its address: femkit asks once whether its process or its scheduler job still goes, and writes the answer once. So a run started by hand never reads `running` forever | 4, 5.1 |
 | **"Finished" has one home**, `run.toml`, read by one standard-library reader that femkit and the opener share. A stage's state is its newest run's. A job's state comes from its stages' states and its own newest start. `job.sh` writes that start's end record as it ends, so a job that ended reads so on every host. A job launched again keeps its finished stages and runs the rest | 4.2, 5.1, 5.2, 5.3, 5.5 |
 | Process counts, threads and GPUs are the run's alone: prep fixes them, and they never enter a stage's record. Elmer's mesh is cut for its process count in the solve's own run | 2, 4 |
-| femkit's programs travel as **one zip**, recorded by its serial. A run never reads femkit's checkout | 1.1 |
+| femkit's programs travel as **one zip**. A run never reads femkit's checkout | 1.1 |
 | What a scheduler is told comes from its **kind file**. A **machine record** holds what one machine offers, measured by `job probe` on it. A record is shown, never a veto | 7, 9 |
 
 Turning a scientific model into solver input is not this contract's work:
@@ -271,14 +271,6 @@ runs, so a run folder copied anywhere prints lines that work there
     person, 2026-12-09: "this should be framework and api level support, not
     a patching"). A chain that names a path the registry does not hold is
     refused when it loads.
-  - **Each file is an entry with its version**, `version`: a serial number
-    that only goes up, the date it was raised, and the SHA-256 of its own
-    file, and of nothing else
-    ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md);
-    the person, 2026-12-03: "a monoincreasing version fingerprint MD5+time",
-    and a serial for each program). A basic test computes each entry's
-    SHA-256 and fails where it differs from the version's, naming the entry,
-    its next serial, today's date and the SHA-256 to write.
   - For a program that runs the person's Python, its entry states
     `timeout`, the time limit of each call into it, its one home. The
     monitor is an entry marked `every_run`: it goes with every run, and no
@@ -288,12 +280,12 @@ runs, so a run folder copied anywhere prints lines that work there
     table says its tool runs (§ 1.3). An environment's own checks and
     builds run in that environment, by what they are.
   - **femkit's programs travel as one zip**, built by one builder from the
-    registry and recorded by its serial: the opener, the reader of
-    "finished", the monitor and the stage programs, with every module their
-    chains reach (the earlier tool's monitor once died on a missing import;
-    the person's own rule, "zip module"). Prep copies the zip into each
-    stage folder, and each run takes its copy (§ 4.1). The run asks once
-    whether it loads (§ 4, block 9).
+    registry: the opener, the reader of "finished", the monitor and the
+    stage programs, with every module their chains reach (the earlier
+    tool's monitor once died on a missing import; the person's own rule,
+    "zip module"). Prep copies the zip into each stage folder, and each run
+    takes its copy (§ 4.1). The run asks once whether it loads (§ 4, block
+    9).
   - **How a run starts a program.** Every program of femkit's starts in a
     run by one command form: `{python} {zip} <entry> [arguments]`. `{zip}`
     is the run's copy of the zip, a name of the one closed list of what a
@@ -303,11 +295,9 @@ runs, so a run folder copied anywhere prints lines that work there
     modules the entry's chain reaches are importable by the names its file
     imports. How the entry's own folder inside the zip is put on Python's
     path is not measured.
-  - Prep records, in `prepared.json`, each file of femkit's code it copied,
-    with its serial and date (§ 3, step 7). A program the registry does not
-    hold is refused, `no-such-program`. Each program lies at its own path
-    in the zip, so two programs of one name, such as each engine's
-    `parser.py`, never clash.
+  - A program the registry does not hold is refused, `no-such-program`.
+    Each program lies at its own path in the zip, so two programs of one
+    name, such as each engine's `parser.py`, never clash.
   - A run never reads femkit's checkout. A checkout changed between prep
     and a run never reaches the run.
 - **One process.** A request may state `one_process = true`, where the run
@@ -777,11 +767,6 @@ together (`jobs.prepare.planned`).
    - the SHA-256 of each other file a run copies from the folder: each
      input, the run script and the zip; and of `machine.toml`. The opener
      checks each run's copies against them (§ 4.1);
-   - `copied`: each entry of the zip, by its path in `programs.toml`, with
-     the serial and the date its entry carries (§ 1.1). A program the
-     request's command, `before` or check names carries that role:
-     `command`, `before` or `check`. So the folder says which version of
-     each file of femkit's it holds;
    - the job that holds it.
 
    `prepared.json` is the one record of a folder's preparation. A stage's
@@ -796,19 +781,16 @@ femkit update changes nothing in it until a prep.
 2026-12-11: newer femkit code reaches a finished stage only when the person
 asks). Prep uses a finished stage as it is (§ 5.5, `use`), and refreshes
 its programs to femkit's current code: its zip, of the programs its own
-request names, and its `prepared.json`, recording that zip's SHA-256 and
-each entry's serial and date. Nothing else of its folder is written: its
-request, its run script, its inputs, its record and its stage ID stay, and
-each earlier run keeps its own copy of the zip and of `prepared.json`, so
-its history stands. A stage whose request names a program femkit holds no
-more is left as it is. A refreshed stage runs the newer code only once its
-job is launched with `--cold`, which runs it again (§ 5); a plain launch
-keeps it. `case show` compares each copy's serial with the one femkit
-carries now and marks a newer one, `(now N)`
-([`workflow.md`](workflow.md) § 7). Where the stage's folder holds that
-newer code, its state, `refreshed`, offers its job's launch with `--cold`
-(§ 5.5). [`framework.md`](framework.md) § 5.1 maps `prepared.json` beside
-every other fingerprint.
+request names, and its `prepared.json`, recording that zip's SHA-256.
+Nothing else of its folder is written: its request, its run script, its
+inputs, its record and its stage ID stay, and each earlier run keeps its
+own copy of the zip and of `prepared.json`, so its history stands. A stage
+whose request names a program femkit holds no more is left as it is. A
+refreshed stage runs the newer code only once its job is launched with
+`--cold`, which runs it again (§ 5); a plain launch keeps it. Where the
+stage's folder holds that newer code, its state, `refreshed`, offers its
+job's launch with `--cold` (§ 5.5). [`framework.md`](framework.md) § 5.1
+maps `prepared.json` beside every other fingerprint.
 
 | refusal | kind · code | subject |
 |---|---|---|
@@ -1535,7 +1517,7 @@ not written yet is gathered from the stage as the design layer derives it
 | 3 | a stage it takes from, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
 | 4 | it has no folder, or no `prepared.json` that reads | `to_prep` | `study prep` | `write`, `prepare` | *needs update* |
 | 5 | prepared, with no run | `not_run` — *not run* | its job's: what the job's own state allows (`job.toml`), so a stage never offers a launch its job refuses | `prepare` | *needs update* |
-| 6 | its newest run finished, and its folder holds femkit's programs at other serials than that run's copy of `prepared.json` records: prep refreshed them since (§ 3) | `refreshed` — *finished; femkit's newer programs run once its job is launched with `--cold`* | `job launch --cold <its job>` | `use`, `refresh` | *up to date* |
+| 6 | its newest run finished, and its folder's `prepared.json` records another SHA-256 of femkit's zip than that run's copy of it: prep refreshed its programs since (§ 3) | `refreshed` — *finished; femkit's newer programs run once its job is launched with `--cold`* | `job launch --cold <its job>` | `use`, `refresh` | *up to date* |
 | — | otherwise | its newest run's (§ 5.2) | the run's | `finished`: `use`, `refresh`; `failed`: `prepare`; `running`: `leave` | the run's |
 
 What `study prep` does to a stage is the table's `[tasks]`, each with its

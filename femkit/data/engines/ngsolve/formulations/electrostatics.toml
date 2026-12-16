@@ -39,9 +39,9 @@ checked = "surface_charge"
 # holds, where electrostatics reads no permittivity, its placeholder (translation.md § 6.2), marked
 # unspecified above it.
 [properties.relative_permittivity]
-boundary = { outcome = "left_out", note = "femkit's library for NGSolve applies a material over a body alone" }
-two_below = { outcome = "left_out", note = "femkit's library for NGSolve applies a material over a body alone" }
-three_below = { outcome = "left_out", note = "femkit's library for NGSolve applies a material over a body alone" }
+boundary = { outcome = "left_out", section = "coefficient", note = "femkit's library for NGSolve applies a material over a body alone" }
+two_below = { outcome = "left_out", section = "coefficient", note = "femkit's library for NGSolve applies a material over a body alone" }
+three_below = { outcome = "left_out", section = "coefficient", note = "femkit's library for NGSolve applies a material over a body alone" }
 
 [properties.relative_permittivity.body]
 outcome = "exact"
@@ -84,18 +84,18 @@ axisymmetric = { outcome = "unsupported", why = "the electrostatics module state
 stationary = { outcome = "exact", section = "step", keyword = "kind", word = "stationary", checked = "potential" }
 
 # The first-degree Lagrange element as NGSolve's own name of its H1 space, `h1ho`, which the space
-# reads back, its degree under the layout's key. A higher degree is the same space at that order, which
-# no run has checked yet.
+# reads back, and its degree under the layout's key, `order`, both by the parser's hook. A higher degree
+# is the same space at that order, which no run has checked yet.
 [numerics.element]
-"lagrange/1" = { outcome = "exact", section = "numerics", keyword = "element", word = "h1ho", checked = "potential" }
-"lagrange/*" = { outcome = "exact", section = "numerics", keyword = "element", word = "h1ho" }
+"lagrange/1" = { outcome = "exact", section = "numerics", keyword = "element", word = "h1ho", hook = "element", checked = "potential" }
+"lagrange/*" = { outcome = "exact", section = "numerics", keyword = "element", word = "h1ho", hook = "element" }
 
 # A direct solve is said by the line of its solver, the default `direct_method`, which holds for it
 # alone (`when`), with why: the tables hold no line of the kind's own, so its row names no keyword,
-# and one keyword is written by one line (translation.md § 5). femkit's library builds no iterative
-# solve.
+# and one keyword is written by one line (translation.md § 5). Every measured run solved directly.
+# femkit's library builds no iterative solve.
 [numerics.solver.kind]
-direct = { outcome = "exact", section = "numerics" }
+direct = { outcome = "exact", section = "numerics", checked = "potential" }
 iterative = { outcome = "unsupported", why = "femkit's library for NGSolve solves a step directly alone: an iterative solve is not built" }
 
 [numerics.solver.tolerance]

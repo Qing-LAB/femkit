@@ -7,15 +7,16 @@ own that sleeps until it is ended, an environment left as an install leaves it, 
 manager that records each call, a machine record, part schemas and checks of a test's own registered as
 a package's are, a project opened as femkit's start leaves the door, a projects root stated, a copy of
 a project template — the Laplace square and the layered capacitor as fixtures — every command of the
-command line with its options, a contract or the plan cited as a text would cite it, a folder's files,
-a file of a test's own changed, what a writer is handed as an engine's parser's fixture states it, a
-condition waited for, a tick of the clock files are stamped by waited past, the tripwires the basic and
-web tiers stand behind, a web server started on a free port and a headless browser's page, a web server
-a test started found by its own process and stopped, and for the engine tier a program run inside an
-environment as a check runs there, copied in as a run holds it, its reason read, a template's geometry
-built by its own script, a unit disk built by a script of the test's own, and Gmsh's meshing and the
-mesh's check run on them. Each test file takes these from here, never from another test file; a tier's
-conftest.py takes the tripwire fixtures it applies."""
+command line with its options, a contract or the plan cited as a text would cite it, a folder's files, a
+file of a test's own changed, a case's lines as an engine's parser's fixture states them, matched
+against an engine's map, an Elmer input read as its sections, a condition waited for, a tick of the
+clock files are stamped by waited past, the tripwires the basic and web tiers stand behind, a web server
+started on a free port and a headless browser's page, a web server a test started found by its own
+process and stopped, and for the engine tier a program run inside an environment as a check runs there,
+copied in as a run holds it, its reason read, a template's geometry built by its own script, a unit disk
+built by a script of the test's own, and Gmsh's meshing and the mesh's check run on them. Each test file
+takes these from here, never from another test file; a tier's conftest.py takes the tripwire fixtures it
+applies."""
 
 from __future__ import annotations
 
@@ -667,32 +668,66 @@ def packages_listed(project: Path, entries: str) -> None:
     file.write_text(f"{text[:at]}\npackages = {entries}\n{text[at:]}", encoding="utf-8")
 
 
-def handed(held: dict, **tables):
-    """What a writer is handed, from the JSON an engine's parser's `write` fixture states — the case's
-    fields of a `form.Handed` as `dataclasses.asdict` writes them — with ``tables``, the fields the
-    engine's definition fills, as `models.inputs.tables` builds them (models.md § 9.1). A fixture of
-    another schema, or holding a field `Handed` has not, or lacking one, fails here, never read as if
-    current."""
+def lines(held: dict):
+    """A case's lines, before any engine, as an engine's parser's `write` fixture states them — the
+    fields of `models.inputs.Lines`, each value a quantity where it is written `{value, unit}`, read by
+    femkit's one reader of a quantity (models.md §§ 6.2, 9.1). A fixture of another schema fails here,
+    never read as if current."""
+    from fractions import Fraction
+    from femkit.core.units import Quantity
     from femkit.engines import form
+    from femkit.models import inputs
+    from femkit.projects.addresses import Address
     assert held.get("schema") == form.SCHEMA, f"a writer's fixture of schema {held.get('schema')}, not {form.SCHEMA}"
+    units = catalogue.units(ctx())
 
     def value(v: dict):
-        return form.Value(**v)
+        held = v["value"]
+        if isinstance(held, dict):              # a quantity, its number read exactly from its text
+            held = Quantity(Fraction(str(held["value"]))) * units.unit(held["unit"])
+        return inputs.Given(handle=v["handle"], said=v["said"], value=held)
 
-    def table(named: dict) -> dict:
-        return {k: value(v) for k, v in named.items()}
+    kind, _, name = held["component"].partition(":")
+    return inputs.Lines(
+        steps=tuple(form.Step(s["name"], tuple(form.Physics(**p) for p in s["physics"])) for s in held["steps"]),
+        dimension=held["dimension"], unit=held["unit"], component=Address(kind, name), groups=held["groups"],
+        lines=tuple(inputs.Stated(**{**s, "values": tuple(value(v) for v in s.get("values", ()))})
+                    for s in held["lines"]))
 
-    def conditions(listed: list) -> tuple:
-        return tuple(form.Condition(c["group"], c["kind"], table(c["values"])) for c in listed)
 
-    # Each field a fixture states that is no plain value, by its reader; a field `Handed` has not, or
-    # one it lacks, is the dataclass's own refusal.
-    read = {"step": value, "meaning": value, "scaling": value, "mesh": value,
-            "groups": lambda listed: tuple(form.Group(**{**g, "value": value(g["value"])}) for g in listed),
-            "materials": lambda assigned: {g: table(p) for g, p in assigned.items()},
-            "conditions": conditions, "sources": conditions, "numerics": table, "constants": table,
-            "statements": table}
-    return form.Handed(**{k: read[k](v) if k in read else v for k, v in held.items()}, **tables)
+def matched(engine: str, held, mesh: str | None = None):
+    """A case's lines — ``held``, as `lines` reads them, or read already — matched against the shipped
+    engine ``engine``'s map, as prep matches them (models.md § 6.2): its mesh read by the name
+    ``mesh``, else the one the fixture states, from the share `mesh`; the levels each stage of its
+    route from the geometry keeps in the case's frame."""
+    from femkit.models import inputs
+    from femkit.workflow import graph
+    c = ctx()
+    case = lines(held) if isinstance(held, dict) else held
+    definition = catalogue.engine(c, engine)
+    route = graph.route_of(definition, False, case.dimension, lambda t: catalogue.declared(c, t), catalogue.stages(c))
+    return inputs.matched(case, definition, engine, catalogue.units(c), catalogue.artifacts(c),
+                          mesh=(mesh or held.get("mesh", "mesh"), "mesh") if isinstance(held, dict) else (mesh, "mesh"),
+                          route=route)
+
+
+def sections(text: str) -> dict[str, dict[str, str]]:
+    """An Elmer input as its sections, each by its heading: each entry's keyword and its value, as
+    written; comments and blank lines left out."""
+    out: dict[str, dict[str, str]] = {}
+    heading = None
+    for line in (raw.strip() for raw in text.splitlines()):
+        if not line or line.startswith("!"):
+            continue
+        if line == "End":
+            heading = None
+        elif heading is None:
+            heading = line
+            out[heading] = {}
+        else:
+            keyword, _, value = line.partition("=")
+            out[heading][keyword.strip()] = value.strip()
+    return out
 
 
 # ------------------------------------------------------------------ the tripwires (testing.md § 2.1)
@@ -1276,16 +1311,6 @@ def prepared_of(folder: Path) -> dict:
     """What a folder's prepare, or a run's copy of it, records: `prepared.json` (jobs.md § 3)."""
     import json
     return json.loads((folder / files().name("prepared")).read_text())
-
-
-def serial_raised(programs: Path, path: str) -> int:
-    """The serial ``path``'s entry in the definitions' `programs.toml` carries, raised by one there,
-    as a newer femkit carries it; the serial it carried."""
-    serial = catalogue.programs(ctx())[path].version.serial
-    held = programs.read_text()
-    at = held.index(f'["{path}"]')
-    programs.write_text(held[:at] + held[at:].replace(f"serial = {serial},", f"serial = {serial + 1},", 1))
-    return serial
 
 
 def job_going(job: Path, process: int | None = None, cold: bool = False, host: str | None = None,

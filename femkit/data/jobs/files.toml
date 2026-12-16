@@ -72,7 +72,7 @@ lies = ["stage", "job"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
 readers = ["study prep", "the opener", "job status", "case show"]
 copied = true
-says = "what prep resolved, the SHA-256 of each file a run copies and each file of femkit's it copied with its version among it, and the job that holds the folder — written last (jobs.md § 3, step 7); a run's copy says what the run ran"
+says = "what prep resolved, the SHA-256 of each file a run copies, and the job that holds the folder — written last (jobs.md § 3, step 7); a run's copy says what the run ran"
 
 [files.run]
 name = "run-NNN"

@@ -19,6 +19,15 @@
 # 1 V. A row no run has checked yet is written all the same, with a note.
 schema = 1
 writes = ["solve/elmer-vtu"]    # beside the run-status record every solve's check writes (stages.toml)
+# The lines every input of electrostatics states (translation.md § 6.3): Elmer's electrostatics solver,
+# its variable, and neither its field nor its energy computed (measured 2026-11-28).
+fixed = [
+  { section = "solver", keyword = "Equation", value = "Electrostatics" },
+  { section = "solver", keyword = "Procedure", value = ["StatElecSolve", "StatElecSolver"] },
+  { section = "solver", keyword = "Variable", value = "Potential" },
+  { section = "solver", keyword = "Calculate Electric Field", value = false },
+  { section = "solver", keyword = "Calculate Electric Energy", value = false },
+]
 
 # Each value Elmer reads that no file of yours states, with why it holds.
 [defaults]
@@ -44,7 +53,7 @@ checked = "surface_charge"
 # `StatElecSolver: No > Relative permittivity < found!`, and 1 or 7 there gives the same Result Norm
 # (2026-12-15, the run `held`).
 [properties.relative_permittivity]
-boundary = { outcome = "left_out", note = "Elmer reads a material on a body alone" }
+boundary = { outcome = "left_out", section = "boundary_condition", note = "Elmer reads a material on a body alone" }
 
 [properties.relative_permittivity.body]
 outcome = "exact"
@@ -93,8 +102,9 @@ stationary = { outcome = "exact", section = "simulation", keyword = "Simulation 
 "lagrange/1" = { outcome = "exact", section = "solver", keyword = "Element", word = '"n:1"', checked = "potential" }
 "lagrange/*" = { outcome = "unsupported", why = "femkit writes Elmer's Lagrange element of degree 1 alone, `n:1`; Elmer's word for a higher degree is not measured" }
 
+# The solver: every measured run solved directly; no iterative solve is measured yet.
 [numerics.solver.kind]
-direct = { outcome = "exact", section = "solver", keyword = "Linear System Solver", word = "Direct" }
+direct = { outcome = "exact", section = "solver", keyword = "Linear System Solver", word = "Direct", checked = "potential" }
 iterative = { outcome = "exact", section = "solver", keyword = "Linear System Solver", word = "Iterative" }
 
 [numerics.solver.tolerance]

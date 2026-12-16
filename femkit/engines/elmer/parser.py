@@ -1,21 +1,19 @@
 """Elmer's parser (models.md § 9.1; ADR 0027 decision 22): the one module that knows Elmer's
 formats, by the one API of `femkit/engines/parsing.py`.
 
-- `write(handed)` — a case's structure to the form of Elmer's input file, `case.sif`, spelling each
-  value it is handed in Elmer's syntax: each group by its name, `Use Mesh Names`, its mesh
-  `Mesh DB "." "mesh"`, `Max Output Level = 6`, `Echo Keywords at End`, and a VTU of the potential
-  with each cell's `GeometryIds`, its `Results Directory` the folder it is handed for that VTU and
-  its `Output File Name` its definition's declared default, every one of these measured 2026-11-28
-  with Elmer 26.2; each condition,
-  material property and constant, the dimension's meaning, the step's kind and the element by its row
-  of Elmer's definition's translation table, applied generically — one with no row refused by name.
-  A group of the frame's dimension is a Body section, with its Material and, where a condition holds
-  it, its Body Force — a body held at a potential, `Potential = v` there (ElmerSolver Manual § 8.1) —
-  any other a Boundary Condition; a condition by its kind's row at the group's level, so a material
-  on a group that is no body, and a condition at a level its kind has no row of, are refused by name
-  too; so is a group the conversion that makes Elmer's mesh does not keep, and everything stated on
-  it (models.md § 9.1). In a body the physics holds, the property it is handed is its map's
-  placeholder, its origin saying so. It converts nothing and names no origin.
+- `write(handed)` — Elmer's grammar (translation.md § 7): the lines the match gives, spelled as the
+  form of Elmer's input file, `case.sif`. It renders each of its input's sections, in the order its
+  `engine.toml` declares them, each once for what it is written for: the case, each physics, each
+  group that has a line there. It numbers what Elmer numbers — its bodies, materials, body forces,
+  equations, solvers and boundary conditions, its output solver numbered after the physics' solvers
+  — and links what Elmer links: a body to its equation, its material and its body force, an equation
+  to its solvers. It names each group by its name, `Name = "<group>"`, in its Body and its Boundary
+  Condition. It writes each line in its row's section, placed for its group, its physics or the
+  case: `keyword = value`, Elmer's Header as `keyword value`; each value by its type, its sign as
+  Elmer writes a negation, `Real $ -(v)`, each word as Elmer writes its words; a row's hook where the
+  row names one — the mesh's folder, `Mesh DB "." "mesh"`; a `left_out` line's note where the line
+  would stand; a row with no keyword, its section alone, naming its group. It decides nothing and
+  refuses nothing; every measured form of Elmer's input it writes is models.md § 9.1's.
 - `status(run)` — Elmer's log and exit code to the run-status record: the values it resolved,
   echoed after `ListEchoKeywords`; each linear iteration's residual; each solve's `ComputeChange`
   norm and its `Result Norm`; each solver's assembly and solve times; whether a linear solve did not
@@ -42,282 +40,141 @@ import re
 import sys
 
 if __package__:                              # femkit's own process
-    from femkit.core.sentence import Sentence, one_of, say
+    from femkit.core.sentence import Sentence, say
     from femkit.engines import form, parsing
     from femkit.engines.stages import documents
 else:                                        # in a stage's job, beside it
     import documents
     import form
     import parsing
-    from sentence import Sentence, one_of, say
+    from sentence import Sentence, say
 
 #: The input file Elmer's solve runs from, and its comment marker, indent and section close.
 INPUT, COMMENT, INDENT, CLOSE = "case.sif", "!", "  ", "End"
-#: The two sections a parameters row names by their headings, as the input writes them: each row
-#: spells its section and keyword as the input does, and `parsing.used` joins them.
-SIMULATION, SOLVER = "Simulation", "Solver 1"
-#: The artifact type of the VTU a solve writes: the folder its input names for its results.
+#: Each section of Elmer's input, by its name in Elmer's `engine.toml`: the word its heading is, and
+#: whether Elmer numbers it — the sections one word names numbered together, in their order, so its
+#: output solver is numbered after the physics' solvers.
+HEADINGS = {"header": ("Header", False), "simulation": ("Simulation", False), "constants": ("Constants", False),
+            "body": ("Body", True), "material": ("Material", True), "body_force": ("Body Force", True),
+            "equation": ("Equation", True), "solver": ("Solver", True), "output": ("Solver", True),
+            "boundary_condition": ("Boundary Condition", True)}
+#: The sections whose lines name their value after the keyword, with no `=`: Elmer's Header.
+BARE = {"header"}
+#: Elmer's own sections no row writes into, each the grammar's: a Body for each body a line names,
+#: naming it and linking its equation and each section of its group it links, by that section's
+#: heading word; an Equation for each physics, naming the solvers it runs.
+BODY, EQUATION, SOLVER = "body", "equation", "solver"
+LINKED = ("material", "body_force")
+#: The sections a group's name is written in, `Name = "<group>"`: each body's and each boundary's own.
+NAMED = (BODY, "boundary_condition")
+#: The artifact type of the VTU a solve writes, which its read takes: the folder its input names for its
+#: results (`artifacts.toml`), where Elmer writes, for a stationary solve, its output's name with its
+#: one step's number: on one rank `<name>_t0001.vtu`; on N ranks `<name>_t0001.pvtu`, naming one piece
+#: for each rank, `<name>_<N>np<k>_t0001.vtu` (measured 2026-11-28 and 2026-12-11 with Elmer 26.2).
 VTU = "solve/elmer-vtu"
-#: The folder a solve's VTU lies in, one name in its run (`artifacts.toml`), and the file Elmer
-#: writes there for a stationary solve, its output's name with its one step's number: on one rank
-#: `<name>_t0001.vtu`; on N ranks `<name>_t0001.pvtu`, naming one piece for each rank,
-#: `<name>_<N>np<k>_t0001.vtu` (measured 2026-11-28 and 2026-12-11 with Elmer 26.2).
-FOLDER = re.compile(r"[^/.]+")
-
-
-def _spell(value) -> str:
-    """A handed value in Elmer's syntax: a number as Python writes it back exactly, a truth as
-    `True` or `False`, a text in double quotes."""
-    if isinstance(value, bool):
-        return "True" if value else "False"
-    if isinstance(value, (int, float)):
-        return repr(value)
-    return f'"{value}"'
-
-
-def _entry(keyword: str, v: form.Value, raw: bool = False) -> form.Entry:
-    return form.Entry(line=f"{keyword} = {v.value if raw else _spell(v.value)}", handles=(v.handle,))
-
-
 #: How Elmer's input spells a value its keyword takes negated, the handed value as written: Elmer
 #: evaluates `$` as it reads its input, and its echo reports the value it used (measured 2026-11-29
 #: with Elmer 26.2, models.md § 6.1).
 NEGATED = "Real $ -({})"
 
 
-def _worded(row: form.Word, *handed: form.Value) -> form.Entry:
-    """The line spelling handed words by their row of Elmer's definition's table: its keyword and
-    Elmer's own word, as its input writes it."""
-    return form.Entry(line=f"{row.keyword} = {row.word}", handles=tuple(v.handle for v in handed))
+def _spell(value) -> str:
+    """A handed value in Elmer's syntax: a number as Python writes it back exactly, a truth as
+    `True` or `False`, a text in double quotes, several texts each quoted, one after another."""
+    if isinstance(value, bool):
+        return "True" if value else "False"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, (list, tuple)):
+        return " ".join(_spell(v) for v in value)
+    return f'"{value}"'
 
 
-def _stated(handed: form.Handed, g: form.Group) -> list[str]:
-    """The handle of each value stated on the group ``g``: its material's properties, and each value
-    of a condition or source on it."""
-    return [v.handle for v in handed.materials.get(g.name, {}).values()] + \
-        [v.handle for c in (*handed.conditions, *handed.sources) if c.group == g.name for v in c.values.values()]
+def _spelled(line: form.Line) -> str:
+    """What a line's keyword takes, as Elmer writes it: its row's word as Elmer writes its words; else
+    its value, negated in Elmer's own syntax where its row's sign is `-1` (`NEGATED`)."""
+    if line.row.word is not None:
+        return line.row.word
+    value = _spell(line.values[0].value)
+    return NEGATED.format(value) if line.row.sign == -1 else value
 
 
-def _meaning(handed: form.Handed, refused: list) -> list[form.Entry]:
-    """The line spelling the dimension's meaning by its row of `[inputs.meanings]`; none, the meaning
-    named, where Elmer's table has no row for it at all."""
-    row = handed.meanings.get(handed.meaning.value)
-    if row is None:
-        refused.append((handed.meaning.handle, say("femkit has no translation of the meaning {meaning} for Elmer",
-                                                   meaning=handed.meaning.value)))
-        return []
-    return [_worded(row, handed.meaning)]
-
-
-def _step(handed: form.Handed, refused: list) -> list[form.Entry]:
-    """The line spelling the step's kind by its row of `[inputs.steps]`; none, refused by name, where
-    there is no row."""
-    row = handed.steps.get(handed.step.value)
-    if row is None:
-        refused.append((handed.step.handle, say("femkit has no translation of the step kind {kind} for Elmer",
-                                                kind=handed.step.value)))
-        return []
-    return [_worded(row, handed.step)]
-
-
-def _element(handed: form.Handed, refused: list) -> list[form.Entry]:
-    """The one line spelling the element's family and its degree, each handed, by its row of
-    `[inputs.elements]`; none, the family or the degree refused by name, where there is no row."""
-    family, degree = handed.numerics["element.family"], handed.numerics["element.degree"]
-    degrees = handed.elements.get(family.value)
-    if degrees is None:
-        refused.append((family.handle, say("femkit has no translation of the element family {family} for Elmer: "
-                                           "it writes {families}", family=family.value, families=list(handed.elements))))
-    elif degree.value not in degrees:
-        refused.append((degree.handle, say("femkit has no translation of {family} elements of degree {degree} for "
-                                           "Elmer: it writes degree {degrees}", family=family.value,
-                                           degree=degree.value, degrees=one_of(degrees))))
-    else:
-        return [_worded(degrees[degree.value], family, degree)]
-    return []
-
-
-def _constants(handed: form.Handed, refused: list) -> list[form.Entry]:
-    """Each constant by its row of `[inputs.constants]`, as a property's; one with no row refused by
-    name."""
-    entries = []
-    for name, v in handed.constants.items():
-        t = handed.constant_rows.get(name)
-        if t is None:
-            refused.append((v.handle, say("femkit has no translation of the constant {name} for Elmer", name=name)))
-            continue
-        entries.append(form.Entry(line=f"{t.keyword} = {_translated(t, v)}", handles=(v.handle,)))
-    return entries
-
-
-def _condition(handed: form.Handed, c: form.Condition | None, g: form.Group, section: str, refused: list,
-               rows: list) -> list[form.Entry]:
-    """Each line of the condition ``c`` on the group ``g``, by its kind's rows at the group's level,
-    in the section ``section``, each with its parameters row; a kind with no row at that level
-    refused by name, as is a parameter with none; none for no condition."""
-    if c is None:
-        return []
-    level = documents.placed(g.dimension, handed.dimension)
-    table = handed.translation.get(c.kind, {}).get(level)
-    if table is None:
-        refused += [(h, say("femkit has no translation of the condition {kind} on {group}, {what}, for Elmer",
-                            kind=c.kind, group=g.name, what=Sentence.plain(_called(g, handed))))
-                    for h in [v.handle for v in c.values.values()] or [g.value.handle]]
-        return []
-    entries = []
-    for param, v in c.values.items():
-        t = table.get(param)
-        if t is None:
-            refused.append((v.handle, say("femkit has no translation of {kind}'s {parameter} for Elmer",
-                                          kind=c.kind, parameter=param)))
-            continue
-        asked = _translated(t, v)
-        entries.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
-        rows.append(form.Row(handle=v.handle, section=section, keyword=t.keyword, default=None, asked=asked))
-    return entries
-
-
-def _called(g: form.Group, handed: form.Handed) -> str:
-    """The group ``g`` as a message calls it (`documents.called`): a body, a face, an edge, a point."""
-    return documents.called(g.dimension, handed.dimension) or f"of dimension {g.dimension}"
+def mesh(line: form.Line) -> list[tuple[str, str, tuple[str, ...]]]:
+    """The hook of the row of femkit's mesh (translation.md § 6.2): `Mesh DB "." "<name>"`, the folder
+    ElmerSolver reads its mesh from, named from the folder it runs in, which it takes no option to
+    name otherwise (measured 2026-11-28)."""
+    return [(line.row.keyword, f'"." {_spell(line.values[0].value)}', tuple(v.handle for v in line.spelled))]
 
 
 def write(handed: form.Handed) -> form.Form:
-    """The form of Elmer's input for ``handed`` (models.md § 9.1), by the writer of its formulation
-    (`FORMULATIONS`); a formulation it has none for refused by name."""
-    writer = FORMULATIONS.get(handed.formulation)
-    if writer is None:
-        return form.Form(files={}, command=(), writes=(), refused=((handed.formulation, say(
-            "femkit can write only {formulations} for Elmer", formulations=list(FORMULATIONS))),))
-    return writer(handed)
+    """The form of Elmer's input for ``handed`` (models.md § 9.1; translation.md § 7)."""
+    physics = [(s.name, p.name) for s in handed.steps for p in s.physics]   # each physics, by its step
+    groups = {g.name: g for g in handed.groups}
+    placed: dict[tuple[str, tuple], list[tuple[int, form.Line]]] = {}     # each line, by its place in the input
+    for index, line in enumerate(handed.lines):
+        if line.row.section is not None:
+            where = form.placed(line, handed.sections[line.row.section])
+            placed.setdefault((line.row.section, where), []).append((index, line))
 
+    def where(section: str) -> list[tuple]:
+        """Each place a section is written for, in order: the case once; each physics; each group."""
+        written_for = handed.sections[section]
+        if written_for == form.CASE:
+            return [()]
+        if written_for == form.STEP:
+            return list(dict.fromkeys((s,) for s, _ in physics))
+        if written_for == form.PHYSICS:
+            return physics
+        return [(s, p, g) for g in groups for s, p in physics]
 
-def _electrostatics(handed: form.Handed) -> form.Form:
-    """The form of Elmer's input for an `electrostatics` case: each condition, material property and
-    constant, the meaning, the step's kind and the element by its row of Elmer's definition's
-    translation table, as it is handed — a condition on a body in its Body Force section, on any
-    other group in its Boundary Condition; one with no row, a material on a group that is no body and
-    a VTU file not of Elmer's naming refused by name."""
-    refused: list[tuple[str, Sentence]] = []
-    d = handed.defaults
-    vtu = handed.writes.get(VTU)
-    named = vtu is not None and FOLDER.fullmatch(vtu.value) is not None
-    if vtu is None:
-        refused.append((VTU, say("Elmer's solve writes {type}, which Elmer's definition does not say it may write",
-                                 type=VTU)))
-    elif not named:
-        refused.append((vtu.handle, say("Elmer writes its VTU into the one folder its input names for its results, "
-                                        "not {file}", file=vtu.value)))
-    header = form.Section("Header", (
-        form.Entry("CHECK KEYWORDS Warn"),
-        form.Entry(line=f'Mesh DB "." {_spell(handed.mesh.value)}', handles=(handed.mesh.handle,)),
-        *((form.Entry(line=f"Results Directory {_spell(vtu.value)}", handles=(vtu.handle,)),)
-          if named else ())))
-    simulation = form.Section(SIMULATION, (
-        _entry("Max Output Level", d["output_level"]),
-        *_meaning(handed, refused),
-        *_step(handed, refused),
-        _entry("Steady State Max Iterations", d["steady_iterations"]),
-        _entry("Coordinate Scaling", handed.scaling),
-        form.Entry(line=f"Use Mesh Names = {_spell(d['names'].value)}", handles=(d["names"].handle,)),
-        form.Entry(line=f"Echo Keywords at End = Logical {_spell(d['echo'].value)}", handles=(d["echo"].handle,))))
-    constants = form.Section("Constants", tuple(_constants(handed, refused)))
-    # A group Elmer's mesh does not keep has nothing written on it; of the rest, one of the frame's
-    # dimension is a Body section, any other a Boundary Condition: femkit writes a material in a
-    # body's section alone, a condition by its kind's row at the group's level (models.md § 9.1).
-    for g in (g for g in handed.groups if not g.kept):
-        refused.append((g.value.handle, say("the conversion that makes Elmer's mesh does not keep {group}, of "
-                                            "dimension {dimension}, so nothing can be written on it; state it on a "
-                                            "group the mesh keeps", group=g.name, dimension=g.dimension)))
-        refused += [(h, say("it stands on {group}", group=g.name)) for h in _stated(handed, g)]
-    bodies = [g for g in handed.groups if g.kept and documents.placed(g.dimension, handed.dimension) == documents.BODY]
-    boundaries = [g for g in handed.groups if g.kept and g not in bodies]
-    for g in boundaries:
-        refused += [(v.handle, say("femkit writes a material for Elmer on a body alone, and {group} is of dimension "
-                                   "{dimension}, below the frame's {frame}: give the material to a body", group=g.name,
-                                   dimension=g.dimension, frame=handed.dimension))
-                    for v in handed.materials.get(g.name, {}).values()]
-    conditions = {c.group: c for c in handed.conditions}
-    members: list = [header, simulation, constants]
-    rows: list[form.Row] = [_default_row(SIMULATION, "Steady State Max Iterations", d["steady_iterations"])]
-    forces: list[form.Section] = []
-    for n, g in enumerate(bodies, 1):
-        force = f"Body Force {len(forces) + 1}"
-        held = _condition(handed, conditions.get(g.name), g, force, refused, rows)
-        if held:                          # a body a condition holds: its Body Force, numbered among them
-            forces.append(form.Section(force, tuple(held)))
-        members.append(form.Section(f"Body {n}", (
-            form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,)), form.Entry("Equation = 1"),
-            form.Entry(f"Material = {n}"), *((form.Entry(f"Body Force = {len(forces)}"),) if held else ()))))
-        props, material = [], f"Material {n}"
-        for prop, v in handed.materials.get(g.name, {}).items():
-            t = handed.properties.get(prop)
-            if t is None:
-                refused.append((v.handle, say("femkit has no translation of the property {property} for Elmer",
-                                              property=prop)))
+    def held(section: str, at: tuple) -> bool:
+        """Whether a section is written at ``at``: a line placed there, or one of the grammar's own — a
+        body for each body a line names, an equation for each physics."""
+        if section == BODY:
+            return groups[at[2]].level == documents.BODY and any(
+                (s, at) in placed for s in handed.sections if handed.sections[s] == form.GROUP)
+        return section == EQUATION or (section, at) in placed
+
+    numbered: dict[tuple[str, tuple], int] = {}
+    counts: dict[str, int] = {}
+    order = [(section, at) for section in handed.sections for at in where(section) if held(section, at)]
+    for section, at in order:
+        word, numbers = HEADINGS[section]
+        if numbers:
+            counts[word] = counts.get(word, 0) + 1
+            numbered[(section, at)] = counts[word]
+    members: list[form.Section] = []
+    rows: dict[int, list[form.Row]] = {}
+    for section, at in order:
+        word, numbers = HEADINGS[section]
+        heading = f"{word} {numbered[(section, at)]}" if numbers else word
+        entries: list[form.Entry] = []
+        if section in NAMED:
+            g = groups[at[2]]
+            entries.append(form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,)))
+        if section == BODY:
+            entries.append(form.Entry(line=f"Equation = {numbered[(EQUATION, at[:2])]}", own=True))
+            entries += [form.Entry(line=f"{HEADINGS[linked][0]} = {numbered[(linked, at)]}", own=True)
+                        for linked in LINKED if (linked, at) in numbered]
+        if section == EQUATION:
+            solvers = [str(numbered[(SOLVER, at)])] if (SOLVER, at) in numbered else []
+            entries.append(form.Entry(line=f"Active Solvers({len(solvers)}) = {' '.join(solvers)}", own=True))
+        for index, line in placed.get((section, at), []):
+            if line.row.outcome == form.LEFT_OUT:
+                entries.append(form.Entry(note=line.row.note, handles=tuple(v.handle for v in line.spelled)))
                 continue
-            asked = _translated(t, v)
-            props.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
-            rows.append(form.Row(handle=v.handle, section=material, keyword=t.keyword, default=None, asked=asked))
-        members.append(form.Section(material, tuple(props)))
-    members += forces
-    members.append(form.Section("Equation 1", (form.Entry("Active Solvers(1) = 1"),)))
-    solver = [form.Entry('Equation = "Electrostatics"'), form.Entry('Procedure = "StatElecSolve" "StatElecSolver"'),
-              form.Entry(f'Variable = "{handed.unknown.capitalize()}"'),
-              form.Entry("Calculate Electric Field = False"), form.Entry("Calculate Electric Energy = False")]
-    kind = handed.numerics["solver.kind"]
-    if kind.value == "direct":
-        solver += [form.Entry(line="Linear System Solver = Direct", handles=(kind.handle,)),
-                   _entry("Linear System Direct Method", d["direct_method"], raw=True)]
-    else:
-        tolerance = handed.numerics["solver.tolerance"]
-        solver += [form.Entry(line="Linear System Solver = Iterative", handles=(kind.handle,)),
-                   _entry("Linear System Iterative Method", d["iterative_method"], raw=True),
-                   _entry("Linear System Preconditioning", d["preconditioning"], raw=True),
-                   _entry("Linear System Max Iterations", d["max_iterations"]),
-                   _entry("Linear System Convergence Tolerance", tolerance)]
-        rows.append(form.Row(handle=tolerance.handle, section=SOLVER, keyword="Linear System Convergence Tolerance",
-                             default=None, asked=_spell(tolerance.value)))
-        rows.append(_default_row(SOLVER, "Linear System Max Iterations", d["max_iterations"]))
-    solver += _element(handed, refused)
-    solver += [_entry("Nonlinear System Max Iterations", d["nonlinear_iterations"]),
-               _entry("Steady State Convergence Tolerance", d["steady_tolerance"])]
-    rows += [_default_row(SOLVER, "Nonlinear System Max Iterations", d["nonlinear_iterations"]),
-             _default_row(SOLVER, "Steady State Convergence Tolerance", d["steady_tolerance"])]
-    members.append(form.Section(SOLVER, tuple(solver)))
-    members.append(form.Section("Solver 2", (
-        form.Entry("Exec Solver = After Simulation"), form.Entry('Equation = "VtuOut"'),
-        form.Entry('Procedure = "ResultOutputSolve" "ResultOutputSolver"'),
-        _entry("Output File Name", d["output_name"]),
-        form.Entry("Output Format = vtu"), form.Entry("Save Geometry Ids = Logical True"))))
-    for n, g in enumerate(boundaries, 1):
-        boundary = f"Boundary Condition {n}"
-        members.append(form.Section(boundary, (
-            form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,)),
-            *_condition(handed, conditions.get(g.name), g, boundary, refused, rows))))
-    for s in (s for s in handed.sources if s.group not in {g.name for g in handed.groups if not g.kept}):
-        refused += [(v.handle, say("femkit has no translation of the source {kind} for Elmer", kind=s.kind))
-                    for v in s.values.values()]
-    rows.append(form.Row(handle=handed.scaling.handle, section=SIMULATION, keyword="Coordinate Scaling",
-                         default=None, asked=_spell(handed.scaling.value)))
+            if line.row.keyword is None:          # a row with no keyword: its section alone, naming its group
+                continue
+            for keyword, text, handles in form.spelled(line, sys.modules[__name__], _spelled):
+                entries.append(form.Entry(line=f"{keyword} {text}" if section in BARE else f"{keyword} = {text}",
+                                          handles=handles))
+                row = form.parameter(line, handles, heading, keyword, text)
+                if row is not None:
+                    rows.setdefault(index, []).append(row)
+        members.append(form.Section(heading, tuple(entries)))
     return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT, close=CLOSE)},
-                     command=("ElmerSolver", INPUT), writes=(VTU,), parameters=tuple(rows),
-                     refused=tuple(refused))
-
-
-def _translated(t: form.Translation, v: form.Value) -> str:
-    """A handed value as its engine's keyword takes it, by the row of Elmer's definition's table:
-    as handed, or negated in Elmer's own syntax (`NEGATED`) — the value always as femkit handed it."""
-    return _spell(v.value) if t.sign == 1 else NEGATED.format(_spell(v.value))
-
-
-def _default_row(section: str, keyword: str, v: form.Value) -> form.Row:
-    """A parameter the engine's declared default gives, as asked: its default."""
-    return form.Row(handle=v.handle, section=section, keyword=keyword, default=_spell(v.value), asked=_spell(v.value))
-
-
-#: Each formulation Elmer's parser writes, by its name: its writer.
-FORMULATIONS = {"electrostatics": _electrostatics}
+                     command=("ElmerSolver", INPUT), writes=handed.writes,
+                     parameters=tuple(r for i in sorted(rows) for r in rows[i]))
 
 
 # ------------------------------------------------------------------ status
@@ -445,12 +302,13 @@ def read(source: "parsing.Source"):
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
-#: beside it (models.md § 9.1): a handed case and the entries its form must hold, each section's by
-#: its heading; the runs that measured each row of its definition's translation table, 2026-11-29
-#: with Elmer 26.2 (models.md § 6.1); and logs and results Elmer 26.2 wrote, measured 2026-11-28.
+#: beside it (models.md § 9.1): a case's lines, before any engine, which the match gives the write,
+#: and the entries its form must hold, each section's by its heading; the runs that measured each row
+#: of its map, 2026-11-29 with Elmer 26.2, the run `scaled` 2026-12-15 (models.md § 6.1); and logs and
+#: results Elmer 26.2 wrote, measured 2026-11-28.
 FIXTURES = (
     parsing.Fixture("write", {"measured": "measured.json"}, {}),
-    parsing.Fixture("write", {"handed": "handed.json"},
+    parsing.Fixture("write", {"lines": "lines.json"},
                     {"Header": ['Results Directory "results"'], "Solver 1": ['Element = "n:1"'],
                      "Solver 2": ['Output File Name = "case"'],
                      "Material 1": ["Relative Permittivity = 1.0"], "Boundary Condition 2": ["Potential = 0.0"],

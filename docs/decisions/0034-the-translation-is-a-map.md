@@ -252,7 +252,15 @@ such that user would have the right hint when he edits the script?"
    person's direction (2026-12-03): "data/config driven, scriptable
    translation between layers" for all of prep. Two engines share one key,
    and only data can be held to completeness by one test.
-4. **Kept as it is**: the earlier tool checks its rows when its catalogue
+4. **The order of a section's lines.** The earlier tool's engine declares
+   what its layout holds and in what order. femkit writes a section's lines
+   in one order the match gives for every engine
+   ([`translation.md`](../contracts/translation.md) § 7), and follows a
+   declared order of keys only where an input holds one, as NGSolve's
+   tables do. Elmer reads a keyword by its name, wherever it stands in its
+   section, so no answer changes; no failure of the earlier way is
+   measured.
+5. **Kept as it is**: the earlier tool checks its rows when its catalogue
    loads; a row with no translation carries its reason; and a setting not
    written is a line "not written", with its reason, in the input itself.
 

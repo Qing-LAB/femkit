@@ -43,9 +43,9 @@ and the states it reports
   prepares a job. It checks what comes back and what is written. It loads
   every engine's map and holds it complete, and holds each row's `checked`
   run, as its engine's fixtures record it, to the line its row writes and
-  to the exact answer ([`translation.md`](translation.md) § 8, tests 1, 3
-  and 4). Not built yet: test 2, with the match (plan § 4, checklist item
-  14e, step 5).
+  to the exact answer, and holds that a changed value changes the input in
+  its row's line alone ([`translation.md`](translation.md) § 8, tests 1 to
+  4).
 - **Field** first proves the toolchain on this machine. Each default engine
   environment's packages are solved by the install's own `create` step, and
   put through its own `toolchain` step

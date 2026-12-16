@@ -48,12 +48,11 @@ from femkit.core.schema import DefinitionError, Model, render
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions import catalogue
 from femkit.definitions.engines import mesh_route
-from femkit.definitions.stages import file_of
+from femkit.engines import form
 from femkit.geometry import steps as geometry_steps
 from femkit.jobs import flow, folder as run_folder, folders, launch, layout, prepare, record, runs, writing
 from femkit.jobs import stages as stage_state
 from femkit.jobs.folder import RunFolder
-from femkit.jobs.folders import Copied
 from femkit.jobs.prepare import ChosenMachine
 from femkit.jobs.request import JobRequest, NextStep
 from femkit.jobs.script import JobStage
@@ -257,8 +256,10 @@ MACHINE_IN_NAME = "machine-in-name"
 #: The codes of the notes prep says of what an engine does not take of what a study asks, on each
 #: solve they concern, never a refusal (models.md § 7): a key of the mesh recipe the route's mesh
 #: does not take; several ranks for an engine whose input is a program, each rank solving it whole;
-#: a line the engine writes by a row no run has checked (translation.md § 5).
+#: a line the engine writes by a row no run has checked (translation.md § 5); a line its row writes
+#: another way, and one its row leaves out.
 RECIPE_NOT_TAKEN, WHOLE_ON_EACH_RANK, NOT_CHECKED = "recipe-not-taken", "whole-on-each-rank", "not-checked"
+APPROXIMATED, LEFT_OUT = "approximated", "left-out"
 
 
 class PrepCase(Model):
@@ -443,7 +444,6 @@ class Prep:
     rows: list[Row] = field(default_factory=list)
     derived: Any = None
     inputs: dict[str, Any] = field(default_factory=dict)
-    unwritable: dict[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)   # each solve's refused
     planned: list[writing.PlannedJob] = field(default_factory=list)
     writings: dict[Path, prepare.Writing] = field(default_factory=dict)
     refreshes: dict[Path, prepare.Refreshing] = field(default_factory=dict)   # each finished stage's programs
@@ -549,9 +549,11 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     note (translation.md § 6.5); and,
     for an engine whose input is a program — its parser names its solve entry — a study whose
     solve asks more than one rank, the main loop running whole on each, so each rank solves the
-    whole problem and writes the same files; and each line a solve writes by a row of the engine's
+    whole problem and writes the same files; each line a solve writes by a row of the engine's
     map no run has checked, by the row's map key and its level or choice, written all the same
-    (translation.md § 5: "not checked by a run on `<engine>` yet")."""
+    (translation.md § 5: "not checked by a run on `<engine>` yet"); and each line the match gives a
+    row `approximated` or `left_out`, by its origin, with its row's note — each as the match found it
+    (`inputs.unchecked`, `inputs.noted`)."""
     solves = [s for s in p.derived.stages.values() if s.handed is not None]
     if not solves:
         return []
@@ -566,7 +568,7 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     for one in (taken.stages if taken is not None and recipe is not None else ()):
         for key, row in getattr(p.c.tools.get(p.c.stages[one.kind].tool, {}).get(one.tool), "recipe", {}).items():
             stated = getattr(recipe.data, key, None)
-            if row.outcome == "left_out" and stated not in (None, {}, []):
+            if row.outcome == form.LEFT_OUT and stated not in (None, {}, []):
                 out.append(door.finding(p.opened, Address(recipe.address.kind, recipe.address.name, (key,)),
                                         code=RECIPE_NOT_TAKEN, severity="info",
                                         sentence=say("{engine} meshes without this recipe's {key}: {note}. It concerns "
@@ -582,37 +584,47 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
                                              "each rank solves the whole problem and writes the same files. It "
                                              "concerns {concerns}", engine=engine, ranks=say(text.count(ranks, "rank")),
                                              concerns=concerns)))
-    lines: dict[tuple[str, str | None], list[str]] = {}
-    for s in solves:
-        for handed in s.handed:
-            for line in solving.unchecked(definition, handed):
-                lines.setdefault(line, [])
-                if s.id not in lines[line]:
-                    lines[line].append(s.id)
-    for (key, at), ids in lines.items():
-        said = say("{count} of {study} ({solves})", count=say(text.count(len(ids), "solve")), study=study_name,
-                   solves=[cases.short(i) for i in ids])
-        out.append(door.finding(p.opened, Address(p.part.address.kind, study_name), code=NOT_CHECKED, severity="info",
+    def solves_of(found: dict[Any, list[str]]) -> dict[Any, Sentence]:
+        return {line: say("{count} of {study} ({solves})", count=say(text.count(len(ids), "solve")), study=study_name,
+                          solves=[cases.short(i) for i in ids]) for line, ids in found.items()}
+
+    def gathered(find: Callable[[solving.Matched], list]) -> dict[Any, list[str]]:
+        found: dict[Any, list[str]] = {}
+        for s in solves:
+            for m in s.matched:
+                for line in find(m):
+                    found.setdefault(line, [])
+                    if s.id not in found[line]:
+                        found[line].append(s.id)
+        return found
+
+    at_study = Address(p.part.address.kind, study_name)
+    for (key, at), said in solves_of(gathered(solving.unchecked)).items():
+        out.append(door.finding(p.opened, at_study, code=NOT_CHECKED, severity="info",
                                 sentence=say("{key}, {at}: not checked by a run on {engine} yet. It concerns {concerns}",
                                              key=key, at=at, engine=engine, concerns=said) if at is not None else
                                 say("{key}: not checked by a run on {engine} yet. It concerns {concerns}", key=key,
                                     engine=engine, concerns=said)))
+    for code, outcome, words in ((APPROXIMATED, form.APPROXIMATED, "{origin} is written another way in {engine}: "
+                                                                   "{note}. It concerns {concerns}"),
+                                 (LEFT_OUT, form.LEFT_OUT, "{origin} is not written in {engine}: {note}. It concerns "
+                                                           "{concerns}")):
+        for (origin, note), said in solves_of(gathered(lambda m, o=outcome: solving.noted(m, o))).items():
+            out.append(door.finding(p.opened, at_study, code=code, severity="info",
+                                    sentence=say(words, origin=origin, engine=engine, note=Sentence.plain(note),
+                                                 concerns=said)))
     return out
 
 
-def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput] | None:
+def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput]:
     """A solve's input, in prep's plan (models.md § 9.1): one for each set of its case's loop, in
-    order — one where it has none — its engine's parser's write handed what the framework built at
+    order — one where it has none — its engine's parser's write handed the lines the match gave at
     that set — run here once for each, and nowhere else (workflow.md § 4) — its form rendered by
-    femkit and checked against femkit's own list; none, its refused elements kept for the one
-    refusal the inputs step ends with, where its writer refuses any (§ 7)."""
+    femkit and checked against femkit's own list."""
     definition = p.c.engines[p.req.engine]
     out = []
     for handed in s.handed:
         f = definition.parser_module.write(handed)
-        if f.refused:
-            p.unwritable[s.address] = f.refused
-            return None
         rendered = solving.render(f, handed)
         solving.check(handed, f, rendered, definition)
         out.append(writing.SolveInput(form=f, rendered=rendered))
@@ -621,12 +633,14 @@ def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput] | N
 
 def _step_inputs(p: Prep, ctx: Context) -> None:
     """Its fourth: each solve's input, made in the plan (`_input`), with no machine (workflow.md
-    § 7); refused, in one refusal, where a solve's writer cannot write an element of it."""
+    § 7); refused first, in one refusal, where the match gave a line of a solve `unsupported`, its
+    reason the row's (models.md § 7: until a solve is held back alone, plan § 4, checklist item 14e,
+    step 6)."""
+    solving.writable({s.address: s.matched for s in p.derived.stages.values() if s.matched is not None},
+                     p.req.engine)
     for s in p.derived.stages.values():
-        given = _input(p, ctx, s) if s.handed is not None else None
-        if given is not None:
-            p.inputs[s.address] = given
-    solving.writable(p.unwritable, p.req.engine)
+        if s.handed is not None:
+            p.inputs[s.address] = _input(p, ctx, s)
 
 
 def _step_machine(p: Prep, ctx: Context) -> None:
@@ -1418,7 +1432,7 @@ class ShownStage(Model):
     shows: str = Field(default="", description="its state's word, as its card shows it",
                        json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
-    prepared: str = Field(description="what it was prepared with: its environment and programs, and for a solve, "
+    prepared: str = Field(description="what it was prepared with: its environment, and for a solve, "
                                       "its input's files and fidelity", json_schema_extra={"doc": "workflow.md § 7"})
     folder: str = Field(description="its folder")
 
@@ -1429,8 +1443,6 @@ class CaseShow(Result):
     case: str = Field(description="the case, by its ID")
     point: str = Field(default="", description="its axis values")
     stages: list[ShownStage] = Field(default_factory=list, description="each stage of the case, in each engine")
-    lines: list[str] = Field(default_factory=list, description="the case's line in each engine: each program's "
-                             "serial, stage by stage", json_schema_extra={"doc": "workflow.md § 7"})
     runs: list[ShownRun] = Field(default_factory=list, description="each run of each stage, what it read and how it "
                                                                    "ended")
     next: list[view.Action] = Field(default_factory=list, description="the next steps its stages allow",
@@ -1445,7 +1457,6 @@ class CaseShow(Result):
                                         stages=say(text.count(len(self.stages), "stage")))),
             view.Table.of(ShownStage, [{**s.model_dump(), "folder": text.path(s.folder)} for s in self.stages],
                           "stage", "engine", "shows", "state", "prepared", "folder"),
-            *(view.Text(text=line) for line in self.lines),
             *([view.Table.of(ShownRun, [r.model_dump() for r in self.runs], "stage", "run", "shows", "state", "words",
                              "read", "outcome")] if self.runs else []),
             *([view.Next(label=self.heading, actions=self.next)] if self.next else [])])
@@ -1498,17 +1509,10 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
     writer = graph.writer_of(ctx, opened, part) if part is not None and part.data is not None else None
     chain = sorted(_case_stages(ctx, _stages(ctx, rf, unread), held, writer)
                    if not isinstance(held, str) else [], key=lambda f: (f.machine, order.index(f.kind)))
-    registry = catalogue.programs(ctx)
-    ran: list[tuple[FoundStage, dict[str, Copied]]] = []
     for f in chain:
         made = f.held
         held = rf.made_with(f.folder) if f.seen.facts.there else None
         prepared = [f"on {held.machine}, in {held.environment}" if held is not None else f"on {f.machine}"]
-        copies = _runs_with(ctx, held)
-        ran.append((f, copies))
-        if copies:
-            prepared.append("femkit's files " + ", ".join(f"{path} {c.serial} of {c.date}"
-                                                          for path, c in copies.items()))
         if held is not None and made.record.documents.writer_input:
             inputs = {n: h for n, h in held.files.items() if n not in _prepared_files(ctx)}
             prepared.append("its input " + ", ".join(f"{n} {h[:12]}…" for n, h in inputs.items()))
@@ -1530,7 +1534,7 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
     point = held if isinstance(held, str) else cases.at_point(
         {k: cases.shown(v, catalogue.units(ctx), display) for k, v in held.point.items()})
     return CaseShow(project=opened.project.name, study=study_name, case=case_id, point=point, stages=stages,
-                    lines=_lines(ran, registry), runs=runs_, next=list(steps.values()),
+                    runs=runs_, next=list(steps.values()),
                     heading=stage_state.machine(ctx).heading or "", issues=unread)
 
 
@@ -1539,43 +1543,3 @@ def _prepared_files(ctx: Context) -> set[str]:
     script, femkit's zip and the machine's record (jobs.md § 3, step 7)."""
     files = layout.read_once(ctx)
     return {files.name("script"), files.name("zip"), files.name("machine")}
-
-
-def _runs_with(ctx: Context, held: folders.Prepared | None) -> dict[str, Copied]:
-    """Each file of femkit's code a stage runs, by its path in femkit's zip, as what it was made with,
-    ``held`` — its folder's or its finished run's `prepared.json` (`RunFolder.made_with`; jobs.md § 3;
-    workflow.md § 7) — records it: every entry but the monitor, which watches the run and makes
-    nothing; none for a stage with no folder, or none that reads."""
-    return {path: c for path, c in (held.copied.items() if held is not None else ())
-            if path != prepare.watched(ctx)}
-
-
-def _lines(chain: list[tuple[FoundStage, dict[str, Copied]]], registry: Mapping[str, Any]) -> list[str]:
-    """The case's line in each engine, on each machine's run folder (workflow.md § 7): each stage of
-    ``chain``, in its order, by its kind, with each of femkit's programs it runs by its role
-    (`folders.PROGRAM_ROLES`) — its command's by its serial alone — marked where the registry's
-    serial is higher now, `mesh: 1 (now 2)`, or the registry holds it no more, `(gone now)`; a
-    module it runs with only where it is marked, by its file's name; a stage no engine keys, the
-    geometry, in every engine's line of its machine."""
-    def said(made: FoundStage, copies: dict[str, Copied]) -> str:
-        words = []
-        for path, c in sorted(copies.items(), key=lambda x: (x[1].role is None, folders.PROGRAM_ROLES.index(
-                x[1].role) if x[1].role is not None else 0, x[0])):
-            entry = registry.get(path)
-            now = entry.version.serial if entry is not None and entry.version is not None else None
-            mark = " (gone now)" if entry is None else f" (now {now})" if now is not None and now > c.serial else ""
-            if c.role is not None or mark:
-                label = ("" if c.role == folders.COMMAND else f"{c.role} " if c.role is not None else
-                         f"{file_of(path)} ")
-                words.append(f"{label}{c.serial}{mark}")
-        return f"{made.kind}: {', '.join(words)}" if words else made.kind
-
-    lines = list(dict.fromkeys((f.machine, f.held.record.engine) for f, _ in chain
-                               if f.held.record.engine is not None)) \
-        or list(dict.fromkeys((f.machine, None) for f, _ in chain))
-    machines = {m for m, _ in lines}
-    return [(f"on {machine}, " if len(machines) > 1 else "")
-            + (f"in {engine}: " if engine is not None and len(lines) > 1 else "")
-            + " → ".join(said(f, c) for f, c in chain
-                         if f.machine == machine and f.held.record.engine in (None, engine))
-            for machine, engine in lines]

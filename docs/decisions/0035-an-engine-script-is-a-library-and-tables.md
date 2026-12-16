@@ -11,7 +11,10 @@ using the same call; NGSolve taking over from the shared geometry; a block
 never placed inside another; and each engine's code carrying a version
 that only goes up, which [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md)
 amends: a serial number for each program, not a stamp for an engine's
-package. Amended on 2026-12-09, the person's: every module travels by its
+package. That serial, decision 12's, is withdrawn by the person on
+2026-12-16: femkit's code is versioned by git alone
+([ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md), Status).
+Amended on 2026-12-09, the person's: every module travels by its
 own entry's word, the chain followed by `job prepare`, as framework and API
 support, "not a patching" (decision 12). The rest was settled as technical details, after two step reviews
 of the text. Built with plan § 4, checklist item 14g, but for decision 8,

@@ -512,7 +512,7 @@ def facts(ctx: Context, name: str) -> EnvFacts:
         manifest=manifest,
         install_fingerprint=install_fingerprint(ctx, name, _built_by(manifest, ctx)),
         checks=read_record(layout.checks_file(where), ChecksRecord).value if where is not None else None,
-        check_fingerprint=fingerprints.check(env, catalogue.programs(ctx)),
+        check_fingerprint=fingerprints.check(env),
         declared_checks=frozenset(c.id for c in env.checks),
         device_checks=frozenset(c.id for c in env.checks if c.device),
         conda=conda,

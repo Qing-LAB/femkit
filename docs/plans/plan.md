@@ -41,8 +41,7 @@ case, each ending with the next.
 [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)).
 One home holds femkit's files; the demos, managing projects, the person's
 theme and the developer tools are built (ADRs 0028–0031). A stage is made
-from what it depends on alone, each file of femkit's code carrying its own
-serial beside it
+from what it depends on alone
 ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
 The whole chain was revised once, its contracts and then its code (R2,
 [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)):
@@ -267,21 +266,9 @@ has not given yet; such an item is built only after it.
 14e. [ ] The map: § 4, T, "The map" ([ADR 0034](../decisions/0034-the-translation-is-a-map.md)),
     with revision 5 and [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
     decision 5:
-    - An engine's files are listed once, `translation.md` § 11.
-    - The match, in `models`, applies the rows, and a parser only spells
-      (`translation.md` § 1; `models.md` §§ 6.2, 9.1). Each parser holds its
-      syntax, its status reader and its result reader alone. What the two
-      parsers write twice today goes: the element's and the word's lookups,
-      the constant, and a group not kept and its placement.
-    - An engine's formulations come from its map alone, never from a list in
-      its parser.
-    - What an engine does not take is said at prep as a note, never a
-      refusal, its row's reason carried as data for the message renderer.
-    - The writer input's tables, built in code from each map table by
-      table until the match (`translation.md` § 4), go with it: no module
-      writes a key's name.
     - An `unsupported` line holds back the solves it concerns, and prep
-      succeeds (ADR 0034); today the code refuses the whole prep. With it
+      succeeds (ADR 0034), its row's reason carried as data for the message
+      renderer; today the match's refusal of it refuses the whole prep. With it
       come the held-back record, the stage's `held_back` and prep's task
       `hold` (`workflow.md` § 6; `jobs.md` § 5.5); slice 3 adds its own
       findings to them.
@@ -292,19 +279,22 @@ has not given yet; such an item is built only after it.
       proof are slice 5's. The manual's example of a held-back solve is an
       `unsupported` line a person meets, with its wording as femkit prints
       it (chapter 7).
-    - A case's steps and physics are lists everywhere, the graph included.
-      The person's study file keeps one physics per step, `physics =
-      "electrostatics"`, a list of one inside femkit (`models.md` § 5.1).
     - The `[groups] shared` row applied in the solve's names check, as a
       note, never a stop (`translation.md` § 5).
     - `defs`, what a geometry or an observables script reads
       (`translation.md` §§ 9–10), as § 4, T, "The map" says; the
-      script-definitions test goes with it.
-    - `translation.md` § 8's test 2, a changed value changes the input,
-      with the grammar the match hands its lines.
-    - The tests of the interim writers go with them: `test_geometry_materials`'
-      script-definitions test, `test_translation`'s word-or-constant and
-      material-on-a-face tests.
+      script-definitions test goes with it. With it, the match reads
+      `keys.toml` for the study's numerics, a step's kind and a physics'
+      meaning, as the load check does, where its code names them today, so
+      a key added as data becomes a line (`translation.md` § 4).
+    - From step 5's review, with step 6: a row writing the keyword a
+      fixed line or a default writes in one section is caught by the load
+      check; each fixed line states why, written above it as a default's
+      reason is; the parameters block lists a left-out or fixed line too,
+      as the earlier tool's effective parameters do; a held body's
+      placeholder is said there as the map's, not as asked; test 2 takes
+      its choices from the maps and covers `femkit.scaling`; the parsers'
+      write fixtures hold one case once.
 
     Settled by the documents (2026-12-14), each with step 6:
     - The `[groups] shared` row is applied in the solve's names check, in
@@ -317,9 +307,6 @@ has not given yet; such an item is built only after it.
       customization with M8.
 
     Its steps, in series, each landed alone:
-    5. The match and a grammar that spells: formulations from the map, a
-       note never a refusal, steps and physics as lists; the interim
-       writers and their tests go. L.
     6. Held back, and each line's outcome recorded and shown. M.
     7. `defs`. M.
     Before slice 2. L.
@@ -567,11 +554,10 @@ engines. What is built is said in `models.md` § 9.1, `geometry.md` § 8,
 `definitions.md` § 4 and `workflow.md` § 2. Left open:
 
 - its step review (§ 3), then R2;
-- a statement on a group sharing a piece with another, and one on a group
-  of points in Netgen's 2-D mesh, which Netgen keeps no name of: each is
-  known to the geometry and to Netgen's meshing program alone, so NGSolve's
-  writer writes it as any group's. The map answers both, by `[groups]`'
-  `shared` row and each mesher's `keeps` (14e).
+- a statement on a group sharing a piece with another, known to the
+  geometry and to Netgen's meshing program alone, so NGSolve's input
+  writes it as any group's. The map answers it by `[groups]`' `shared`
+  row (14e, step 6).
 
 **The map** ([`translation.md`](../contracts/translation.md);
 [ADR 0034](../decisions/0034-the-translation-is-a-map.md); checklist item
@@ -606,40 +592,11 @@ broke for NGSolve is answered in the map's shape (`translation.md` § 6.2).
     row; a kind with no parameter written as its `natural` section, and an
     iterative solve refused, in the parser's code — rows of the map.
 
-- *The data*:
-  - `femkit/data/engines/elmer/engine.toml` and
-    `formulations/electrostatics.toml`, made from Elmer's environment file's
-    `[plan]`, `[parser]` and `[inputs.*]`, which leave it; the environment
-    file keeps how it is installed alone, and which engine runs in it is the
-    run layer's one table's (`translation.md` § 3; `definitions.md` § 2.2);
-  - a row for every key at every level Elmer's routes keep, and for every
-    choice, `sources.charge_density` among them, written with the note "not
-    checked by a run on elmer yet" until slice 4 measures it;
-  - `[defaults]` and `fixed` as data with their section and keyword, with
-    `when` where they hold for one choice; the element's compound choices;
-    the `femkit.*` rows — the mesh's folder, the coordinates' scaling and the
-    results' folder — with their hooks;
-  - the meaning's choice carrying the frame's axis of revolution
-    (`axisymmetric` about `x` or `y`), Elmer's rows for each written with
-    the note until its axisymmetric frame is measured (Left by R1, below);
-  - converters' `hands` become `keeps`, in level names; each mesher
-    declares `keeps` and its `[recipe]` rows, `given`'s `left_out`;
-  - From 14h's review: the graph node's `record`, the flowchart's
-    relation, is derived from the record's parts, each document naming
-    the parts its values are read from, once the documents hold only those
-    values. Today `graph.py` builds it by hand beside the record
-    (`workflow.md` § 3).
-- *The loader*: the map's schema model in `definitions/`, holding the closed
-  lists, and the load check of `translation.md` § 8. A value whose unit the
-  key's row cannot take, and a material's dataset that is no single value
-  (a row's `forms`), are outcomes of the rows, no longer refusals while the
-  stages are derived (`models/inputs.py`, `handed`).
-- *The grammar*: Elmer's `write` rewritten to spell the rows it is handed,
-  deciding nothing. Its check of the VTU's naming moves to the load check of
-  the hook that spells it.
-- *The case's lines*: what the grammar is handed carries each line's row,
-  level, choice, form and origin. Each note and each `left_out` comment is
-  written. An `unsupported` line holds back the solves it concerns, and
+- From 14h's review: the graph node's `record`, the flowchart's relation,
+  is derived from the record's parts, each document naming the parts its
+  values are read from, once the documents hold only those values. Today
+  `graph.py` builds it by hand beside the record (`workflow.md` § 3).
+- *Held back*: an `unsupported` line holds back the solves it concerns, and
   prep succeeds, naming the line by its origin and its row's reason: the
   held-back record, `computed/<study>/held_back.json`, which `study flow`
   and `case show` read with no input writer run; the stage's state
@@ -931,9 +888,9 @@ reaches read against its code by the review with nothing left differing.
   line's outcome by the engine's map
   ([ADR 0034](../decisions/0034-the-translation-is-a-map.md); "The map",
   above), and the workflow takes it through one mechanism, nothing above it
-  judging first (`conventions.md` § 2). Its three cases: Elmer's
-  `charge_density` gets its row with "The map"; a material's dataset that
-  is no single value is a row's `forms`, with "The map"; and a statement on
+  judging first (`conventions.md` § 2). Its two cases left: a material's
+  dataset that is no single value is a row's `forms` (slice 4); and a
+  statement on
   a group sharing a piece with another is `engine.toml`'s `[groups]` row,
   `shared`, where it is applied settled with "The map", since the fact is
   known only once the geometry is built — NGSolve giving each element one

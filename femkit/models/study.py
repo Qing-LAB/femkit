@@ -27,7 +27,9 @@ Its findings:
   supports; `wrong-element` (error), at `numerics.element.family`: a family that builds another
   function space than the unknown of a formulation its steps solve — the families that build it,
   its choices (models.md § 6.4); `not-built` (error), at `steps.<s>`: each step after the first,
-  several steps in one study not built yet; `no-such-step` (error), at `steps.<s>.takes_from.<what>`:
+  several steps in one study not built yet; `reserved-name` (error), at `steps.<s>.physics`: a
+  physics named as a key the tables' layout gives a step, whatever engine solves it (translation.md
+  § 4); `no-such-step` (error), at `steps.<s>.takes_from.<what>`:
   a step it takes from that is not another of the study's — the others, with the quantity, its
   choices; `no-such-quantity` (error), there: a quantity the step's formulation does not derive, its
   choices those it does; `step-circle` (error), at `steps.<s>.takes_from`: steps taking from each
@@ -73,6 +75,7 @@ from femkit.core.units import MEMORY_LETTERS, UnitError
 from femkit.core.sentence import Sentence, lines, one_of, say, spoken
 from femkit.definitions.formulations import FAMILIES, Family, FormulationDefinition, building, spoken_space
 from femkit.definitions.engines import Route, mesh_route
+from femkit.engines.program import tables
 from femkit.engines.stages import documents
 from femkit.geometry.component import AXISYMMETRIC, KEY as COMPONENT_KEY, Component, Symmetry
 from femkit.geometry.recipe import ORDER
@@ -381,8 +384,10 @@ def formulation(c: Checking, step: PhysicsStep) -> tuple[Physics | None, Formula
 
 def _kinds(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     """Each step's kind, one its physics' formulation supports (models.md § 4.2) — whatever the
-    component it is paired with; and each step after the first, `not-built`: a study solves one step
-    until several in one study are built (models.md § 5.1)."""
+    component it is paired with; each step after the first, `not-built`: a study solves one step
+    until several in one study are built (models.md § 5.1); and each step's physics named as none of
+    the keys the tables' layout gives a step, `reserved-name`, whatever engine solves it
+    (translation.md § 4)."""
     steps = c.opened.layout.objects[STEP_TYPE].keys
     first = next(iter(data.steps))
     for name in list(data.steps)[1:]:
@@ -390,6 +395,11 @@ def _kinds(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
                       sentence=say("{name} is a second step beside {first}: a study solves one step, as several "
                                    "steps in one study are not built yet", name=name, first=first))
     for name, step in data.steps.items():
+        if step.physics in tables.taken:
+            yield c.issue(part, *steps, name, "physics", code="reserved-name", label=step.physics,
+                          sentence=say("{name} names a step's own entry in the input femkit writes, as {taken} "
+                                       "do: give the physics another name", name=step.physics,
+                                       taken=sorted(tables.taken)))
         physics, f = formulation(c, step)
         if f is not None and step.kind not in f.kinds:
             yield c.issue(part, *c.opened.layout.objects[STEP_TYPE].keys, name, "kind", code="unsupported-kind",

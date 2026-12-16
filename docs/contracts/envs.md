@@ -26,7 +26,7 @@ run script's among them, enters an environment
 | **Every process femkit starts for an environment starts clean**, from `process.toml`. It enters only by the manager's own `run` or activation, by the environment's name | 5 |
 | **Conda manages, the recipe decides.** Where an environment lies is the manager's. What goes into it is femkit's recipe alone | 5.3 |
 | **A run script enters by the person's activation**, `activation.command`, after their preamble and the manager's own shell hook | 5.4 |
-| **Two fingerprints**: one of what was built, and one of what was checked. A check's code in its fingerprint is its program's chain, nothing more. A changed check re-validates and never rebuilds | 6.1 |
+| **Two fingerprints**: one of what was built, and one of what was checked. Neither holds femkit's code. A changed check re-validates and never rebuilds | 6.1 |
 | **An environment's checks prove its own tools**: bounded calculations with known answers, each run by a program of `programs.toml`. CPU checks decide whether an environment is usable. GPU checks, run only when asked for, decide whether its GPU path is qualified | 6 |
 | **Every program femkit runs inside an environment is an entry of `programs.toml`**: an operation's, by its name; a stage's and every check's, by its path, with the chain of modules it runs with | 3.6, 5.2, 6.2 |
 | `doctor` says whether this machine is ready. `env bootstrap` sets it up, in one plan with one consent | 7 |
@@ -1243,11 +1243,10 @@ read the descriptor it was handed ([`web.md`](web.md) § 4).
 | fingerprint | covers | when it differs from the record |
 |---|---|---|
 | **install** | the plain packages and `forbid`, with what the toolchain adds to the solve (§ 3.3); the sources; the builds; the channels; the Python minor, where it provides Python; `build.cuda_architectures`, where a build has `cuda_architectures = true`; and the manager kind. For an installed environment, the kind is the one its manifest records, so another manager named now leaves it as built. Never an opt-in record, nor a package a project declares | the environment is `outdated`: rebuild |
-| **check** | the checks and agreements, the thread and fixed variables, its MPI's launch line (§ 3.3; none where it runs on no MPI), and each check's program's chain, as its entry in `programs.toml`, keyed by its path, declares it (`programs.reached`, § 5.2). Nothing more: no other file of femkit's, so an edit to femkit's code outside a check program's chain never leaves an environment `unchecked` | its results no longer count: `unchecked`, until validated |
+| **check** | the checks and agreements, the thread and fixed variables, and its MPI's launch line (§ 3.3; none where it runs on no MPI). No file of femkit's: git keeps femkit's code (ADR 0036), so an edit to it never leaves an environment `unchecked` | its results no longer count: `unchecked`, until validated |
 
 `build.jobs`, and anything else that changes how fast and not what, is
-outside both. A file no check runs, such as an engine's mesh converter or a
-stage's program, re-validates nothing. What an install proves rather than
+outside both, as is every file of femkit's code. What an install proves rather than
 builds from is outside both too: the toolchain's `tools`, `compilers` and
 MPI wrappers, `provides` and `version`. A change to one of them is proven
 by the next build.
@@ -1257,7 +1256,7 @@ by the next build.
 | a pin in `packages.conda` or the toolchain's `packages`, a source's release or SHA-256, a CMake option; the Python minor `control.txt` names, for an environment with Python; any line of `control.txt`, for one that takes the control environment's packages | `outdated`: `install` removes and rebuilds |
 | `build.cuda_architectures`, with a build compiled for CUDA | `outdated`; without one, nothing |
 | a package a project declares | nothing: `install` delivers it as it stands |
-| a check's tolerance, ranks or threads; the MPI's launch line; a file in a check program's chain | `unchecked`: `validate` only |
+| a check's tolerance, ranks or threads; the MPI's launch line | `unchecked`: `validate` only |
 | `build.jobs` | nothing |
 
 ### 6.2 A check

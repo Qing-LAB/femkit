@@ -21,7 +21,7 @@ mechanism is extended.
 | Each layer of prep is declared data, applied by one generic program. Where data cannot say it, a named function of the engine's parser spells the line, and the row still gives the outcome | 1, 2 |
 | **One engine, one folder.** `femkit/data/engines/<engine>/` holds its `engine.toml` (its route, its parser and what holds for every formulation) and a map for each formulation. The levels it keeps follow from its route. One loader returns one checked engine. Where an engine runs is the run layer's, never its folder's | 3, 6.4 |
 | A file or folder is named by what you type. A row of a map is named by its **map key**, which starts with the table you write the line in. The keys are declared once, as data | 3, 4 |
-| Each row, of an engine's map and of a mesher's, gives one of four outcomes: `exact`, `approximated`, `left_out` or `unsupported`. **What an engine does not take is a note on its line, never a refusal.** `unsupported` holds back that solve, and prep succeeds. A row no run has checked yet is written all the same, with a note. Each line's outcome is recorded in its stage's record | 5, 6 |
+| Each row, of an engine's map and of a mesher's, gives one of four outcomes: `exact`, `approximated`, `left_out` or `unsupported`. **What an engine does not take is a note on its line, never a refusal.** `unsupported` holds back that solve, and prep succeeds (not built yet: today it refuses prep, § 2). A row no run has checked yet is written all the same, with a note. Each line's outcome is recorded in its stage's record | 5, 6 |
 | **The map is complete.** femkit checks each map when it loads it, and its tests hold every map complete. A missing row is femkit's defect, never a refusal you meet | 8 |
 | Every script of yours reads values one way: `import project.definitions as defs` | 9 |
 | What a script reads is read from its code, and its stage is handed those values alone | 9 |
@@ -127,7 +127,10 @@ What `study prep --engine E` does for each case:
 stage is written. The solve is held back, prep carries one warning,
 `match-open`, for the line, and prep exits 0
 ([ADR 0034](../decisions/0034-the-translation-is-a-map.md);
-[`models.md`](models.md) § 7).
+[`models.md`](models.md) § 7). Not built yet (plan § 4, checklist item
+14e, step 6): until then the match's refusal of such a line refuses the
+whole prep, naming each such line by its origin with its reason, and
+nothing of the study is written.
 
 **A check after prep is plan § 4, H's.** H reads a study once it is prepped
 and its geometry is built, and it gives hints, never findings. The
@@ -192,10 +195,12 @@ files, which hold the mesh recipe's rows and the levels each keeps (§ 6.5).
   declaration of the keys (§ 4) holds an entry for each of those tables,
   refused at load where it leaves one out or names another
   ([ADR 0034](../decisions/0034-the-translation-is-a-map.md) decision 8:
-  "the closed lists are the map's schema model's"). Two
+  "the closed lists are the map's schema model's"). Three
   closed lists are shared with femkit's programs, which cannot read that
-  model: a group's levels (§ 4) and what a section is written for (§ 6.4).
-  Each is held once where its section says, and the schema model reads it
+  model: a group's levels (§ 4), what a section is written for (§ 6.4),
+  and the outcomes (§ 5), by which the grammar writes a line or its note,
+  held with the form of an engine's input, `femkit/engines/form.py`. Each
+  is held once where its section says, and the schema model reads it
   there.
 
 ## 4. Naming rules
@@ -224,10 +229,11 @@ parameters), and where its rows lie (each formulation's map,
 `engine.toml`, or each mesher's `[recipe]`); and the keys of femkit's own
 values. The reference renders it. The match, the writer input, the load check (§ 8) and
 the names under `defs` (§ 10) all read it. No module writes a key's name,
-so a new key is data alone (§ 11). Not built yet (plan § 4, checklist item
-14e, steps 5 and 7): the match and the names under `defs`. Until the match,
-the writer input is handed each map's rows as the tables its writer reads,
-which code builds table by table.
+so a new key is data alone (§ 11): only femkit's own values, which femkit
+computes for each solve, are paired with their keys where the match makes
+them. Not built yet (plan § 4, checklist item 14e, step 7): the names under
+`defs`; and the match reading this declaration for the study's numerics, a
+step's kind and a physics' meaning, which it names in its code until then.
 
 - A name is lowercase ASCII in `snake_case`: the name femkit declares the
   key by.
@@ -274,8 +280,8 @@ the meshers' and the converters' `keeps`, the formulations' `levels`, the
 match and the grammar read them there. A dimension the frame holds no group
 of, below 0 or above the frame's, has no level: the component's own finding
 names it ([`geometry.md`](geometry.md) § 3). Beside them lie the words a
-message calls a group by, read by every finding and every writer's
-refusal.
+message calls a group by, read by every finding and every reason the
+match gives.
 
 **Outcomes** are `exact`, `approximated`, `left_out` and `unsupported`
 (§ 5). They are the one vocabulary of every row: an engine's map's and a
@@ -286,6 +292,12 @@ mesher's. "Result" is kept for how a run ended.
 - A level, an outcome and `"*"` are never a key's parameter or a choice.
 - The names femkit gives under `defs` (§ 9) are never the name of one of
   your definitions. `project check` says so at the definition.
+- The keys the tables' layout gives a step, `kind`, `physics`,
+  `takes_from` and `numerics` (§ 12.1), are never the name of a physics:
+  each physics stands beside them under its step. `project check` says so
+  at the physics, where the study's step names it, `steps.<step>.physics`,
+  `reserved-name`, whatever engine solves it, since the layout is femkit's
+  one program package's.
 
 ## 5. Outcomes
 
@@ -301,8 +313,9 @@ mesher's. "Result" is kept for how a run ended.
 6). A line the engine's input has no place for, while the rest of the solve
 stands, is `left_out`, with its note. A row no run has checked is written,
 with its note. Even an `unsupported` line refuses nothing: it holds back its
-solve, and prep writes every other stage and exits 0. Whether to change a
-file, choose another engine or run as it is stays yours. What prep does with
+solve, and prep writes every other stage and exits 0 (not built yet: today
+it refuses prep, § 2). Whether to change a file, choose another engine or
+run as it is stays yours. What prep does with
 each outcome is [`models.md`](models.md) § 7's.
 
 **A line femkit's own science gives no meaning is no row.** Each
@@ -323,8 +336,9 @@ each line of its writer input with its row, and so with its outcome
 ([`models.md`](models.md) § 9.4). A mesh stage's record holds each key of
 its recipe with its mesher's row (§ 6.5), and so with its outcome. `case
 show`, `result show` and the page read the outcomes there, and say them
-beside the stage. Not built yet (plan § 4, checklist item 14e): today they
-say "not matched".
+beside the stage. Not built yet (plan § 4, checklist item 14e, step 6): an
+`unsupported` line in its record, and the outcomes said beside the stage;
+today they say "not matched".
 
 **Checked or not.** A row is checked when a measured run on a small exact
 problem holds it: its line, and the exact answer femkit's convention gives
@@ -420,7 +434,7 @@ which levels and choices these are.
 | field | holds | required |
 |---|---|---|
 | `outcome` | one of the four (§ 5) | always |
-| `section` | the section of the engine's input the line goes in: one of its input's sections (§ 6.4). The grammar places it for the line's step, physics and group: Elmer numbers it, `Boundary Condition 2`; NGSolve's names its step, physics and group, `steps.potential.electrostatics.fixed.left`, and its own name says how femkit's library applies the value ([`models.md`](models.md) § 9.1) | for `exact` and `approximated` |
+| `section` | the section of the engine's input the line goes in: one of its input's sections (§ 6.4). The grammar places it for the line's step, physics and group: Elmer numbers it, `Boundary Condition 2`; NGSolve's names its step, physics and group, `steps.potential.electrostatics.fixed.left`, and its own name says how femkit's library applies the value ([`models.md`](models.md) § 9.1). For `left_out`, the section where its note stands, where the line would (§ 7) | for `exact`, `approximated` and `left_out` |
 | `keyword` | the engine's keyword: for NGSolve, the key in its section, such as `value` | where the line spells a value or a word |
 | `word` | the engine's own word for a choice, written as the engine writes its words | for a choice the engine spells as a word |
 | `sign` | `1`, or `-1` where the engine's keyword takes femkit's value negated | with `keyword` and a value |
@@ -493,9 +507,7 @@ which levels and choices these are.
 - `[groups]`: the row for a fact of a group beyond its level (§ 5).
 
 Not built yet: its `syntax`, with a field's formula (plan § 4, T, slice
-4); and its fixed lines and its rows' hooks, with a grammar that spells
-(plan § 4, checklist item 14e, step 5). Until then each parser writes those
-lines in its own code.
+4).
 
 ### 6.5 The mesh recipe's rows
 
@@ -527,10 +539,11 @@ writes = ["solve/elmer-vtu"]
 fixed = [
   { section = "solver", keyword = "Equation", value = "Electrostatics" },
   { section = "solver", keyword = "Procedure", value = ["StatElecSolve", "StatElecSolver"] },
+  { section = "solver", keyword = "Variable", value = "Potential" },
 ]
 
 [properties.relative_permittivity]
-boundary = { outcome = "left_out", note = "Elmer reads a material on a body alone" }
+boundary = { outcome = "left_out", section = "boundary_condition", note = "Elmer reads a material on a body alone" }
 
 [properties.relative_permittivity.body]
 outcome = "exact"
@@ -571,10 +584,8 @@ right layer held at 1 V, φ = min(2x, 1) at every node. The source's row has
 no `checked`: no run has checked it yet, so prep writes it with the note
 "not checked by a run on elmer yet". The property's `body` row states its
 placeholder, which that run gives the held body; without it Elmer stops.
-
-Not built yet (plan § 4, checklist item 14e, step 5): the fixed lines, which
-Elmer's parser writes in its own code until then; and the source's line,
-which its parser still refuses.
+A material on a face is left out, its note written in that face's
+Boundary Condition, where the line would stand.
 
 ## 7. The grammar
 
@@ -594,12 +605,16 @@ and checks.
 - **It decides nothing, and refuses nothing.** It writes each line in its
   row's section. It writes a `left_out` line's note as a comment where the
   line would stand. It never sees an `unsupported` line: the match holds
-  that solve back before the grammar runs (§ 5). Two lines that the match
+  that solve back before the grammar runs (§ 5; until step 6, its refusal
+  stops prep first, § 2). Two lines that the match
   finds writing one keyword in one section never reach it either (§ 5).
 - **A line that no row explains is femkit's defect.** femkit's check of the
-  rendered input finds every line made by a row, a fixed line, a default
-  or a line of yours ([`models.md`](models.md) § 9.1). A test fails on
-  anything else.
+  rendered input finds every line made by a row, a fixed line, a default,
+  a line of yours, or the grammar's own numbering and links above: a
+  section's name and number, a link from one section to another, a
+  group's name, and, in an engine's tables, a key the tables' layout gives
+  them (§ 12.1) ([`models.md`](models.md) § 9.1). A test fails on anything
+  else.
 
 **An engine whose input is a program** is written the same way. Its file
 is the case's tables, `tables.toml`, sections and entries like any input,
@@ -616,8 +631,27 @@ program package's (§ 12).
 For an engine whose input is a file, such as Elmer, the parser's `status`
 and `read` are its own ([`models.md`](models.md) § 9.1).
 
-Not built yet (plan § 4, checklist item 14e): the match as the one applier
-of the rows, and a grammar that refuses nothing.
+**The order of the input.** Its sections come in the order its
+`engine.toml` declares them, each written once for what it is written for:
+the case, each step, each physics, or each group, the groups by their
+names, so Elmer numbers its bodies and its boundaries in that order. A
+section begins with the grammar's own entries: a group's name, and a
+body's links to its equation, its material and its body force, or an
+equation's solvers. Then its lines, in the order the match gives them: the
+fixed lines; femkit's own values; the case's lines — each step's kind, each
+physics' meaning, the numerics, the constants, then the materials'
+properties, group by group, each property of a body the physics holds after
+them, the conditions, group by group, and the sources, by their names —
+each followed by the defaults whose `when` names its choice; then the other
+defaults. A line of a step whose row's section is written for each physics
+is placed by the match for each physics of its step. A line whose row
+writes nothing of its own, no keyword in a section of no group, as NGSolve's
+direct solve, is said by the first line that holds for its choice, its
+origin written first above it. Where an input holds a declared order of
+keys, as the tables' layout holds one for each section of NGSolve's tables,
+a section's keys follow it. A parameters row is made for each entry of a
+line of yours, of femkit's own values or of a default, in the order the
+match gives the lines ([`models.md`](models.md) § 9.1).
 
 ## 8. Completeness
 
@@ -692,9 +726,6 @@ load every map first.
    the grammar writes and to the exact answer femkit's convention gives.
    So a wrong sign fails a test, never a run of yours
    ([ADR 0027](../decisions/0027-the-translation.md) decision 24).
-
-Not built yet: test 2, which holds the grammar the match hands its lines
-(plan § 4, checklist item 14e, step 5).
 
 ## 9. What your scripts read — `defs`
 
@@ -872,9 +903,8 @@ formulation or one key.
   - `engines/<engine>/formulations/<formulation>.toml` in each engine that
     solves it, and the formulation added to that engine's `engine.toml`.
   - For an engine whose input is a program, its module, answering the one
-    `parts` call, an entry of `programs.toml` with its own serial, which
-    the engine's solve entry hands the main loop and names in its entry's
-    `modules` (§ 12.5).
+    `parts` call, an entry of `programs.toml`, which the engine's solve
+    entry hands the main loop and names in its entry's `modules` (§ 12.5).
 - **A new key**, such as a condition kind: one entry where femkit declares
   keys of its kind, read through the one declaration of the keys (§ 4). A
   condition or a source kind states there the levels it stands on
@@ -979,8 +1009,7 @@ value = 1.0
   one name in your study. So the tables hold one step with one physics
   today, and the main loop runs once. The tables' sections already name the
   step and the physics, so more steps, and a step of several physics, fill
-  the same file. Not built yet (plan § 4, checklist item 14e, step 5):
-  today the writer input holds one step and one physics, each by its name.
+  the same file.
 
 ### 12.2 The main loop
 
@@ -1120,7 +1149,7 @@ library call it:
 - **The programs.** The engine's solve entry, the main loop, the tables'
   layout, the package's status and read, the reporting module, the
   engine's library and each formulation's module are each an entry of
-  `programs.toml`, with its serial. Each entry names in `modules` the
+  `programs.toml`. Each entry names in `modules` the
   modules its own file imports, as every entry does ([`jobs.md`](jobs.md)
   § 1.1):
   - the solve entry's names the main loop, the engine's library and each
@@ -1137,11 +1166,9 @@ library call it:
   So the solve's chain, from its entry, reaches every module its run
   needs, and prep follows it as it follows every program's.
 
-  Each file travels in femkit's one zip, at its path in the registry, and
-  prep records the serial of each file of femkit's the solve runs in the
-  folder's `prepared.json`, never in the stage's record
-  ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md);
-  [`jobs.md`](jobs.md) §§ 1.1, 3). The form's `command` names the solve
+  Each file travels in femkit's one zip, at its path in the registry,
+  never in the stage's record ([`jobs.md`](jobs.md) §§ 1.1, 3). The form's
+  `command` names the solve
   entry as `{solve}`, filled from `[parser] solve`, and the run's messages
   as `{messages}`, whose file's name has one home, the catalogue of a run's
   files ([`workflow.md`](workflow.md) § 2.1): `{python} {solve} tables.toml

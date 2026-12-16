@@ -567,7 +567,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   environment, and no step merged into another; NGSolve meshing the shared
   geometry with Netgen; each engine's code carrying a version that only
   goes up; amends 0017, 0027, 0032 and 0034; amended by 0036: a serial
-  number for each program, not a stamp for an engine's package; by 0037:
+  number for each program, not a stamp for an engine's package, withdrawn
+  on 2026-12-16; by 0037:
   the main loop, the tables' layout, a run's status and its read shared by
   every engine whose input is a program, a block run where the run layer's
   table says, and femkit's travelling programs one zip.
@@ -582,7 +583,9 @@ Written on each machine by `femkit schema docs`, and never kept in git
   prepared folder, the person preparing again; one way to compute a
   fingerprint; amends 0016, 0021, 0025, 0027 and 0035; amended by 0037:
   its environment, its machine, and process counts, threads and GPUs leave
-  a stage's record, the machine naming the run folder instead.
+  a stage's record, the machine naming the run folder instead; by the
+  person on 2026-12-16: the serials withdrawn, femkit's code versioned by
+  git alone.
 - [`decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md`](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
   — what a case is, kept apart from how it runs: two layers, a stage's
   record naming no environment, machine, process count or GPU; one table

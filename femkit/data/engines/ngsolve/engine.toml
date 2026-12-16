@@ -26,11 +26,13 @@ kind = "solve"
 loop = "femkit"                       # each set of a case's loop its own input, run in turn (jobs.md § 5.6)
 
 # The rows of femkit's own values (translation.md § 6.4): the mesh's file, the coordinates' scaling
-# from the frame's unit, and the file its nodes are exported to, each under its key in `[case]`.
+# from the frame's unit, and the file its nodes are exported to, each under its key in `[case]`. Every
+# measured run read its mesh and had its nodes read back; the run `scaled`, the square drawn in
+# centimetres, held its scaling.
 [femkit]
-mesh = { outcome = "exact", section = "case", keyword = "mesh", sign = 1, unit = "1" }
-scaling = { outcome = "exact", section = "case", keyword = "scaling", sign = 1, unit = "1" }
-results = { outcome = "exact", section = "case", keyword = "export", sign = 1, unit = "1" }
+mesh = { outcome = "exact", section = "case", keyword = "mesh", sign = 1, unit = "1", checked = "potential" }
+scaling = { outcome = "exact", section = "case", keyword = "scaling", sign = 1, unit = "1", checked = "scaled" }
+results = { outcome = "exact", section = "case", keyword = "export", sign = 1, unit = "1", checked = "potential" }
 
 # A line on a group that shares a piece with another (translation.md § 5): NGSolve's input gives each
 # element one name, and how it would select such a group is not measured, so the line is written as

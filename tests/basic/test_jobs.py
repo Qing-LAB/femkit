@@ -33,6 +33,7 @@ from femkit.config import settings
 from femkit.core import clock, dirs, persist, process, reading
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
+from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.jobs import addresses, layout, record, runs
 
@@ -466,11 +467,12 @@ def test_help_and_a_dry_run_write_nothing_and_any_other_argument_is_refused(lapl
     assert elsewhere.returncode == 1 and "runs in its own folder" in elsewhere.stderr
 
 
-def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_it_again(laplace, here, definitions):
-    """Fails if prep, once a program's version was raised, makes a finished stage anew — another stage
-    ID — or leaves its folder's `prepared.json` at the old serial, or touches the copy its earlier run
-    holds; or `case show` does not offer the cold launch of its job; or a plain launch, or `bash
-    job.sh`, runs it again rather than keeping it; or `job launch --cold` does not run it again (jobs.md
+def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_it_again(laplace, here, monkeypatch,
+                                                                                        tmp_path):
+    """Fails if prep, once a file of femkit's code a stage runs changed, makes a finished stage anew —
+    another stage ID — or leaves its folder's `prepared.json` at the old zip, or touches the copy its
+    earlier run holds; or `case show` does not offer the cold launch of its job; or a plain launch, or
+    `bash job.sh`, runs it again rather than keeping it; or `job launch --cold` does not run it again (jobs.md
     § 3: prep "refreshes a finished stage's programs … without making the stage anew"; § 5: "`job
     launch --cold` … runs every stage and every set of the job anew … finished ones included"; § 5.5,
     `refreshed`)."""
@@ -479,12 +481,13 @@ def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_i
     geometry = jobs["geometry"]
     (stage,) = stage_folders(geometry)
     ran = kit.finished_run(stage)
-    path = "stages/check_geometry.py"
-    old = kit.serial_raised(definitions / "programs.toml", path)
+    held, zip_ = kit.prepared_of(ran), files().name("zip")
+    path, real, newer = "stages/check_geometry.py", catalogue.program_source, tmp_path / "check_geometry.py"
+    newer.write_bytes(real(path).read_bytes() + b"\n# the file as a newer femkit holds it\n")
+    monkeypatch.setattr(catalogue, "program_source", lambda p: newer if p == path else real(p))
     assert stage_folders(jobs_of(prepped())["geometry"]) == [stage]      # the same stage ID, its one folder
-    assert kit.prepared_of(stage)["copied"][path]["serial"] == old + 1
-    assert kit.prepared_of(stage)["files"][files().name("zip")] == persist.sha256(stage / files().name("zip"))
-    assert kit.prepared_of(ran)["copied"][path]["serial"] == old             # its earlier run keeps its own copy
+    assert kit.prepared_of(stage)["files"][zip_] == persist.sha256(stage / zip_) != held["files"][zip_]
+    assert kit.prepared_of(ran) == held                                  # its earlier run keeps its own copy
     assert state_of(stage) == "refreshed"
     case = run("case.list", project="laplace_square").studies[0].written[0].id
     shown = run("case.show", project="laplace_square", case=case)
@@ -497,7 +500,7 @@ def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_i
     assert runs.runs(ctx(), stage) == [ran]
     apply("job.launch", job=str(geometry), foreground=True, cold=True)
     assert [r.name for r in runs.runs(ctx(), stage)] == [files().run_name(1), files().run_name(2)]
-    assert kit.prepared_of(newest(stage))["copied"][path]["serial"] == old + 1
+    assert kit.prepared_of(newest(stage))["files"][zip_] == kit.prepared_of(stage)["files"][zip_]
 
 
 @pytest.mark.parametrize("cold", [False, True], ids=["launched", "launched --cold"])

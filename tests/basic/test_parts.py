@@ -51,6 +51,9 @@ def found(issues) -> list[tuple]:
      ("wrong-dimension", "physics:electrostatics:conditions.left.value", "conditions.left.value", None, ())),
     ("laplace_square", "physics/electrostatics.toml", 'value = "bias"', 'value = "bias * nothing"',
      ("bad-quantity", "physics:electrostatics:conditions.right.value", "conditions.right.value", None, ())),
+    # a study: a physics named as a key the tables' layout gives a step, whatever engine solves it
+    ("laplace_square", "studies/potential_distribution.toml", 'physics = "electrostatics"', 'physics = "numerics"',
+     ("reserved-name", "study:potential_distribution:steps.potential.physics", "steps.potential.physics", None, ())),
     # an observables part: an observable's unit
     ("laplace_square", "observables/midpoint_potential/observables.toml", 'unit = "V"', 'unit = "Vx"',
      ("bad-unit", "observables:midpoint_potential:observables.potential_centre.unit", "observables.potential_centre.unit",
@@ -63,8 +66,11 @@ def found(issues) -> list[tuple]:
 ])
 def test_a_part_breaking_its_own_rule_is_a_finding_at_its_file_and_key(tmp_path, template, file, old, new, finding):
     """Fails if a physics, an observables part or the project file breaking a rule of its own or
-    its formulation's is not one finding with its code, at its file and key, with the one value
-    that would be right or the choices (models.md §§ 3, 5.2; projects.md § 3; core.md § 10)."""
+    its formulation's — or a study naming its step's physics by a key the tables' layout gives a step,
+    `kind`, `physics`, `takes_from` or `numerics` — is not one finding with its code, at its file and
+    key, with the one value that would be right or the choices (models.md §§ 3, 5.2; projects.md § 3;
+    core.md § 10; translation.md § 4: "The keys the tables' layout gives a step … are never the name
+    of a physics … `project check` says so at the physics, whatever engine solves it")."""
     code, subject, key, right, choices = finding
     assert (code, subject, file, key, right, choices) in found(check(tmp_path, template, file, old, new))
 

@@ -27,7 +27,22 @@ The machine is named by the run folder's path instead,
 `runs/<study>/<machine>/`, and a machine, once set, never changes. So a
 second machine is still a second run folder, and its alternative "leaving
 the machine out too, so that a card finished on one machine serves
-another" stays refused. It amends:
+another" stays refused. Decision 4 is withdrawn by the person, 2026-12-16:
+"data and code are supposed to be separate and there is no one … reason
+you … pin source code byte for byte"; "data is protected/validated by
+fingerprint because the data is facts, config file format is versioned
+such that when we have compatibility/extension/upgrade we know how to
+document and translate/convert, script/source code are versioned such that
+development can keep track". femkit's code is versioned by git alone.
+No entry of `programs.toml` carries a version, a card's folder records
+none, `case show` prints no case's line and no mark, and an environment's
+check fingerprint holds no file of femkit's
+([`envs.md`](../contracts/envs.md) § 6.1); what decisions 2 and 5, the
+departures and the consequences say of serials, and the serial this ADR
+gave each program in amending ADR 0035 decision 12, go with it. A finished
+stage whose folder prep refreshed to newer code still reads `refreshed`,
+from its zip's SHA-256 in `prepared.json`
+([`jobs.md`](../contracts/jobs.md) § 5.5). It amends:
 
 - [ADR 0021](0021-definitions.md) decision 6, by the person's
   "kept values recompute only when definitions change" (2026-12-04): a
@@ -156,7 +171,8 @@ two decks are the same: which build wrote a deck is not what it computes.
    programs' serials, and "a monoincreasing version fingerprint MD5+time";
    then, 2026-12-04, "a simple version number check", and "why can't the
    user reprepare it". The earlier tool records its build beside a deck,
-   out of whether two decks are the same.
+   out of whether two decks are the same. *Withdrawn on 2026-12-16
+   (Status): femkit's code is versioned by git alone.*
 5. **One way to compute a fingerprint.** In femkit's own process, every
    fingerprint is one of the core's three: of a file, `persist.sha256`; of
    bytes, `persist.digest`; of a value as canonical JSON,

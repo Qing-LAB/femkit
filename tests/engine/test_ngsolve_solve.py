@@ -5,10 +5,10 @@ the layout places them and a mesh Netgen saved. NGSolve's parser around them: it
 solved, the status of femkit's program package run as the solve's check runs it, and its read as the
 read stage runs it, in `postprocess`.
 
-The Laplace square: 0 V on its left side, 1 V on its right, its top and bottom insulated, its
-coordinates scaled by one half. Its potential is φ = 2x exactly, at every point, and linear elements
-reproduce a linear field exactly, at every mesh: a fixed value on the wrong face, a scaling not
-applied or a node's value exported at another node reads wrong there."""
+The Laplace square: 0 V on its left side, 1 V on its right, its top and bottom insulated, drawn in
+centimetres, its coordinates scaled into metres. Its potential is φ = x / (1 cm) exactly, at every
+point, and linear elements reproduce a linear field exactly, at every mesh: a fixed value on the wrong
+face, a scaling not applied or a node's value exported at another node reads wrong there."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from femkit.engines import reporting
 from femkit.engines.program import tables
-from tests.kit import ctx, handed, inside, said, staged
+from tests.kit import ctx, inside, matched, said, staged
 
 #: The unit square, meshed by Netgen and saved in its own format with every group's name: the body
 #: `domain`, the faces `left`, `right` and `sides`.
@@ -34,8 +34,8 @@ face.edges.Max(Y).name = "sides"
 OCCGeometry(face, dim=2).GenerateMesh(maxh=0.1).Save(sys.argv[1])
 """
 
-#: How far a coordinate is scaled into the engine's length unit.
-SCALING = 0.5
+#: How far a coordinate is scaled into the engine's length unit: the square drawn in centimetres.
+SCALING, UNIT = 0.01, "cm"
 
 #: The case's tables as models.md § 9.1 lays them out.
 TABLES = f"""\
@@ -76,7 +76,7 @@ value = 1.0
 relative_permittivity = 1.0
 """
 
-#: How far, in volts, a node's potential may lie from φ = 2x: round-off alone, since the solve is
+#: How far, in volts, a node's potential may lie from its exact value: round-off alone, since the solve is
 #: direct and its elements linear (measured 2026-12-09: at most 5.6e-16 V on this mesh unscaled).
 ROUND_OFF = 1e-12
 
@@ -117,55 +117,63 @@ def test_a_run_ended_by_an_error_records_it_and_exits_1(tmp_path):
 
 # ------------------------------------------------------------------ NGSolve's parser, around the main loop
 
-def _value(handle: str, value, unit: str = "1") -> dict:
-    return {"handle": handle, "value": value, "unit": unit, "origin": f"the test's {handle}"}
+def _given(handle: str, value, unit: str | None = None) -> dict:
+    return {"handle": handle, "value": {"value": value, "unit": unit} if unit is not None else value,
+            "said": f"the test's {handle}"}
 
 
-#: What NGSolve's write is handed for the Laplace square above, as `kit.handed` reads it: its body
-#: `domain`, 0 V on `left`, 1 V on `right`, `sides` insulating, its coordinates scaled by one half.
-HANDED = {
-    "schema": None, "formulation": "electrostatics", "unknown": "potential", "step_name": "potential",
-    "physics_name": "electrostatics", "dimension": 2, "step": _value("step", "stationary"),
-    "meaning": _value("meaning", "per unit depth"), "scaling": _value("scaling", SCALING),
-    "mesh": _value("mesh", "mesh.vol"),
-    "groups": [{"name": g, "dimension": n, "kept": True, "value": _value(f"group:{g}", g)}
-               for g, n in (("domain", 2), ("left", 1), ("right", 1), ("sides", 1))],
-    "materials": {"domain": {"relative_permittivity": _value("material:domain:relative_permittivity", 1.0)}},
-    "conditions": [{"group": "left", "kind": "potential", "values": {"value": _value("condition:left:value", 0.0, "V")}},
-                   {"group": "right", "kind": "potential", "values": {"value": _value("condition:right:value", 1.0, "V")}},
-                   {"group": "sides", "kind": "insulating", "values": {}}],
-    "sources": [],
-    "numerics": {"element.family": _value("numerics:element.family", "lagrange"),
-                 "element.degree": _value("numerics:element.degree", 1),
-                 "solver.kind": _value("numerics:solver.kind", "direct")},
-    "constants": {"vacuum_permittivity": _value("constant:vacuum_permittivity", 8.8541878188e-12, "F/m")},
-    "statements": {},
+STEP, PHYSICS = {"step": "potential", "formulation": "electrostatics"}, {"step": "potential", "physics": "electrostatics",
+                                                                         "formulation": "electrostatics"}
+#: The Laplace square above, its case's lines as `kit.lines` reads them, which the match gives NGSolve's
+#: write: its body `domain`, 0 V on `left`, 1 V on `right`, `sides` insulating, drawn in centimetres.
+LINES = {
+    "schema": None, "dimension": 2, "unit": UNIT, "component": "component:square",
+    "steps": [{"name": "potential", "physics": [{"name": "electrostatics", "formulation": "electrostatics",
+                                                 "unknown": "potential"}]}],
+    "groups": {"domain": 2, "left": 1, "right": 1, "sides": 1}, "mesh": "mesh.vol",
+    "lines": [{"key": "steps.kind", "origin": "step", "choice": "stationary", **STEP, "values": [_given("step", "stationary")]},
+              {"key": "meaning", "origin": "meaning", "choice": "per unit depth", **PHYSICS,
+               "values": [_given("meaning", "per unit depth")]},
+              {"key": "numerics.element", "origin": "element", "choice": "lagrange/1", **STEP,
+               "values": [_given("numerics:element.family", "lagrange"), _given("numerics:element.degree", 1)]},
+              {"key": "numerics.solver.kind", "origin": "solver", "choice": "direct", **STEP,
+               "values": [_given("numerics:solver.kind", "direct")]},
+              {"key": "constants.vacuum_permittivity", "origin": "constant", "formulation": "electrostatics",
+               "values": [_given("constant:vacuum_permittivity", 8.8541878188e-12, "F/m")]},
+              {"key": "properties.relative_permittivity", "origin": "material", "group": "domain", "level": "body",
+               **PHYSICS, "values": [_given("material:domain:relative_permittivity", 1.0, "1")]},
+              {"key": "conditions.potential.value", "origin": "left", "group": "left", "level": "boundary", **PHYSICS,
+               "values": [_given("condition:left:value", 0.0, "V")]},
+              {"key": "conditions.potential.value", "origin": "right", "group": "right", "level": "boundary", **PHYSICS,
+               "values": [_given("condition:right:value", 1.0, "V")]},
+              {"key": "conditions.insulating", "origin": "sides", "group": "sides", "level": "boundary", **PHYSICS}],
 }
 
 #: The standard form read inside `postprocess`: its nodes, the largest distance of their potential
-#: from φ = 2x, and the coordinates of the nodes of each group.
+#: from φ = x / s, s the scaling its second argument, and the coordinates of the nodes of each group.
 FORMED = """\
 import json, sys
 import numpy, xarray
 held = xarray.open_dataset(sys.argv[1])
 x, phi, member = held["x"].values, held["potential"].values, held["in_group"].values
 groups = [str(g) for g in held["group"].values]
-print(json.dumps({"nodes": int(x.size), "error": float(numpy.abs(phi - 2 * x).max()), "units": held["potential"].attrs["units"],
+print(json.dumps({"nodes": int(x.size), "error": float(numpy.abs(phi - x / float(sys.argv[2])).max()), "units": held["potential"].attrs["units"],
                   "groups": {g: sorted({round(float(v), 12) for v in x[member[:, j] == 1]}) for j, g in enumerate(groups)
                              if g in ("left", "right")}}))
 """
 
 
 def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_status_and_nodes(tmp_path):
-    """Fails if NGSolve's parser's write, handed the Laplace square, gives tables femkit's renderer and
-    check refuse, or that femkit's main loop does not solve to φ = 2x at every node; if the main
+    """Fails if NGSolve's parser's write, handed what the match gives for the Laplace square drawn in
+    centimetres, gives tables femkit's renderer and check refuse, or that femkit's main loop does not
+    solve to φ = x / (1 cm) at every node; if the main
     loop's messages do not tell the start, each step in order with the seconds it took, and the end,
     or leave a value the tables hold unreported, or report it other than as the tables spell it; if
     its status, run as the solve's check runs it on the run's messages, does not pass the run, give
     it as finished, or report each parameter used as it was asked; or if its read, run as the read
     stage runs it in `postprocess`, refuses, or gives a standard form whose potential lies farther
-    than round-off from φ = 2x, or whose `left` and `right` hold other nodes than those at x = 0 and
-    x = 0.5 (translation.md § 12.5: write, status and read; § 12.4: `values`, "the values the engine
+    than round-off from φ = x / (1 cm), or whose `left` and `right` hold other nodes than those at
+    x = 0 and x = 1 cm (translation.md § 12.5: write, status and read; § 12.4: `values`, "the values the engine
     used, each with its section and its key in the tables"; models.md § 9.1)."""
     from femkit.definitions import catalogue
     from femkit.engines import form, parsing
@@ -175,9 +183,9 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     c = ctx()
     d = catalogue.engine(c, "ngsolve")
     p, artifacts = d.parser_module, catalogue.artifacts(c)
-    h = handed({**HANDED, "schema": form.SCHEMA}, **solving.tables(d, "electrostatics", artifacts))
+    h = matched("ngsolve", {**LINES, "schema": form.SCHEMA}).handed
     f = p.write(h)
-    assert f.refused == () and f.command == ("{python}", "{zip}", "{solve}", "tables.toml", "{messages}")
+    assert f.command == ("{python}", "{zip}", "{solve}", "tables.toml", "{messages}")
     rendered = solving.render(f, h)
     solving.check(h, f, rendered, d)
 
@@ -216,14 +224,14 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
         "read", field=formulation.unknown.name, unit=formulation.unknown.unit, dimension=2,
         form=artifacts[form_type].form.model_dump(mode="json"), status=status, attributes={"engine": "ngsolve"}))
     documents.write(str(work / "report.json"), "report", documents.make("report", groups={
-        g["name"]: {"regions": [g["name"]], "elements": 1} for g in HANDED["groups"]}))
+        g: {"regions": [g], "elements": 1} for g in LINES["groups"]}))
     read = inside("postprocess", ["python", zip_, parser, "read", "read.json", "nodes.nc", "returned.json",
                                   f"{parsing.shared(p.NODES)}=nodes.npz", f"{status}=status.json",
                                   f"{parsing.REPORT}=report.json"], work)
     assert read.ok, read.stdout
     assert json.loads((work / "returned.json").read_text())["refused"] == []
     (work / "formed.py").write_text(FORMED)
-    looked = inside("postprocess", ["python", "formed.py", "nodes.nc"], work)
+    looked = inside("postprocess", ["python", "formed.py", "nodes.nc", str(SCALING)], work)
     assert looked.ok, looked.stdout
     formed = json.loads(looked.stdout.splitlines()[-1])
     assert formed["nodes"] > 100 and formed["units"] == "V" and formed["error"] < ROUND_OFF, formed

@@ -10,6 +10,9 @@ merged into another. The same day the person answered the holistic review,
 "yes to all four", asked for the comparison with the earlier tool, and
 restated their rule "when a machine is set for a job, it is set, no
 changing". The decisions below are written as those answers left them.
+The zip's serial in decision 6 is withdrawn by the person on 2026-12-16:
+femkit's code is versioned by git alone
+([ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md), Status).
 
 Built, as [`jobs.md`](../contracts/jobs.md) states them: decisions 1 to 4
 and 6 to 10, but what `jobs.md` marks not built yet, each with its plan

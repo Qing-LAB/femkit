@@ -13,11 +13,12 @@ sections where its input is a file, what every input states and none states, the
 solves, its route (definitions.md § 4), its fixed lines and defaults, the rows of femkit's own values
 and its `[groups]` row — and its map of each formulation it solves (`FormulationMap`, § 6.1), two
 types of the catalogue, each by its model, read where the catalogue's one list says they lie. The
-shape of each file is its model's: the fields of a row (`Row`), the tables of a map key (`TABLES`) and
-the outcomes (`Outcome`) are closed lists here, and no other file lists them; a mesher's rows take
-the same outcomes. Two closed lists are shared with femkit's programs, which cannot read these
-models: a group's levels, held by the stage programs' documents module, and what a section is written
-for, held by the form of an engine's input. Each model reads them there.
+shape of each file is its model's: the fields of a row (`Row`) and the tables of a map key (`TABLES`)
+are closed lists here, and no other file lists them. Three closed lists are shared with femkit's
+programs, which cannot read these models: a group's levels, held by the stage programs' documents
+module; what a section is written for, and the outcomes (`Outcome`), which a mesher's rows take too,
+held by the form of an engine's input, whose grammar writes a line or its note by them. Each model
+reads them there.
 
 **One checked engine** (`Engine`) is assembled from its `engine.toml` and its maps (`assembled`), what
 lies in its own files checked there: each formulation it lists with its map, and each map's
@@ -63,10 +64,10 @@ from femkit.engines.stages import documents
 # ------------------------------------------------------------------ the closed lists
 
 #: What becomes of a line (translation.md § 5): the one vocabulary of every row, an engine's map's
-#: and a mesher's. "Result" is kept for how a run ended.
-Outcome = Literal["exact", "approximated", "left_out", "unsupported"]
+#: and a mesher's, the form's closed list. "Result" is kept for how a run ended.
+Outcome = Literal[form.OUTCOMES]
 #: The outcomes whose line is written: in its row's section, where the row names one.
-WRITTEN = ("exact", "approximated")
+WRITTEN = form.WRITTEN
 #: A group's level, the stage programs' documents module's closed list (translation.md § 4).
 Level = Literal[documents.LEVELS]
 #: What a section of an engine's input is written for, the form's closed list (translation.md § 6.4).
@@ -85,14 +86,16 @@ def outcome_problems(outcome: str, section: str | None, note: str | None, why: s
                      sectioned: bool = True) -> list[tuple[tuple, Sentence]]:
     """What a row of ``outcome`` lacks of what its outcome asks (translation.md §§ 5, 6.2, 6.5): the
     section its line goes in, where the line is written and ``sectioned`` — a row that writes into an
-    engine's input; a note, where it is approximated or left out; a reason, where it is unsupported."""
+    engine's input — or where its note stands, where it is left out; a note, where it is approximated
+    or left out; a reason, where it is unsupported."""
     problems: list[tuple[tuple, Sentence]] = []
-    if sectioned and outcome in WRITTEN and section is None:
-        problems.append((("section",), say("an {outcome} row names the section its line goes in", outcome=outcome)))
-    if outcome in ("approximated", "left_out") and note is None:
+    if sectioned and outcome in (*WRITTEN, form.LEFT_OUT) and section is None:
+        problems.append((("section",), say("an {outcome} row names the section its line goes in, or where its note "
+                                           "stands", outcome=outcome)))
+    if outcome in (form.APPROXIMATED, form.LEFT_OUT) and note is None:
         problems.append((("note",), say("an {outcome} row says what was done, in its {note}", outcome=outcome,
                                         note="note")))
-    if outcome == "unsupported" and why is None:
+    if outcome == form.UNSUPPORTED and why is None:
         problems.append((("why",), say("an {outcome} row says why femkit cannot write the line for the engine, in its "
                                        "{why}", outcome=outcome, why="why")))
     return problems
@@ -346,7 +349,8 @@ class Row(Model):
     outcome: Outcome = Field(description="what becomes of the line: `exact`, `approximated`, `left_out` or "
                                          "`unsupported`")
     section: str | None = Field(default=None, description="the section of the engine's input its line goes in, one of "
-                                                          "its input's sections; for `exact` and `approximated`")
+                                                          "its input's sections; for `exact` and `approximated`, and, "
+                                                          "for `left_out`, where its note stands")
     keyword: str | None = Field(default=None, min_length=1, description="the engine's keyword, the key in its section, "
                                                                         "where the line spells a value or a word")
     word: str | None = Field(default=None, min_length=1, description="the engine's own word for a choice, as the engine "
@@ -746,7 +750,8 @@ def programmed(engine: Engine, programs: Mapping[str, Any]) -> Problems:
     """What the engine names of femkit's programs, by the file it is said in (definitions.md § 2.2;
     translation.md §§ 8, 11, 12.3): its parser and its solve entry each a path entry of
     `programs.toml`; the module of each formulation it lists among those its solve entry's chain
-    reaches; each hook a row names a function its parser has."""
+    reaches; each hook a row names a function its parser has; and, for a parser that writes its
+    sections' headings (`HEADINGS`), a heading for each section its `engine.toml` declares."""
     p = engine.parser
     out: Problems = {}
     own = [(f"parser.{key}", say("{program} is none of femkit's programs in `programs.toml`", program=path))
@@ -759,12 +764,16 @@ def programmed(engine: Engine, programs: Mapping[str, Any]) -> Problems:
                 for n, f in enumerate(engine.declared.formulations) if p.formulation(f) not in chain]
     hooked = [(None, ("femkit", *at), r.hook) for at, r in engine.declared.femkit.flat() if r.hook]
     hooked += [(f, at, r.hook) for f, m in engine.maps.items() for at, r in m.rows() if r.hook]
-    if hooked and not any(k == "parser.path" for k, _ in own):
+    if not any(k == "parser.path" for k, _ in own):
         parser = engine.parser_module
         for file, at, hook in hooked:
             if not callable(getattr(parser, hook, None)):
                 out.setdefault(file, []).append((key_path((*at, "hook")), say("{hook} is no function of its parser, "
                                                                            "{parser}", hook=hook, parser=p.path)))
+        headings = getattr(parser, "HEADINGS", None)    # a file's parser: the heading it writes for each section
+        if headings is not None:
+            own += [(f"sections.{name}", say("its parser, {parser}, writes no heading for {section}", parser=p.path,
+                                             section=name)) for name in engine.declared.sections if name not in headings]
     if own:
         out.setdefault(None, [])[:0] = own
     return out
@@ -826,19 +835,29 @@ def routed(engine: Engine, stages: Any, tools: Callable[[str], Mapping[str, Any]
     return {None: problems} if problems else {}
 
 
-def kept(taken: MeshRoute | None, stages: Any, tools: Callable[[str], Mapping[str, Any]], frame: int) -> list[str]:
-    """The levels a route to the mesh, ``taken``, keeps in a frame of dimension ``frame``: those every
-    stage of it keeps there — each tool's `keeps` for that frame — in the levels' order; none for no
-    route, or a stage whose tool is none of its kind's (translation.md § 5; definitions.md § 4). The
-    one answer the load check and prep read."""
-    if taken is None:
-        return []
-    held = set(documents.LEVELS)
-    for s in taken.stages:
+def stages_kept(taken: MeshRoute | None, stages: Any, tools: Callable[[str], Mapping[str, Any]], frame: int
+                ) -> list[tuple[str, str, list[str]]]:
+    """Each stage of a route to the mesh, ``taken``, its kind and its tool, with the levels it keeps in
+    a frame of dimension ``frame`` — its tool's `keeps` for that frame, none for a tool that is none of
+    its kind's (translation.md § 5; definitions.md § 4); none for no route."""
+    out = []
+    for s in taken.stages if taken is not None else ():
         kind = stages.kinds.get(s.kind)
         decl = tools(kind.tool).get(s.tool) if kind is not None and kind.tool is not None else None
-        held &= set(decl.kept(frame)) if decl is not None else set()
-    return [level for level in documents.LEVELS if level in held]
+        out.append((s.kind, s.tool, list(decl.kept(frame)) if decl is not None else []))
+    return out
+
+
+def common(held: list[tuple[str, str, list[str]]]) -> list[str]:
+    """The levels a route keeps, from each of its stages with the levels it keeps (`stages_kept`): those
+    every stage keeps, in the levels' order; none for no route (translation.md § 5; definitions.md § 4).
+    The one answer the load check and the match read."""
+    return [level for level in documents.LEVELS if held and all(level in levels for _, _, levels in held)]
+
+
+def kept(taken: MeshRoute | None, stages: Any, tools: Callable[[str], Mapping[str, Any]], frame: int) -> list[str]:
+    """The levels a route to the mesh, ``taken``, keeps in a frame of dimension ``frame`` (`common`)."""
+    return common(stages_kept(taken, stages, tools, frame))
 
 
 def keeps(engine: Engine, stages: Any, tools: Callable[[str], Mapping[str, Any]]) -> list[str]:

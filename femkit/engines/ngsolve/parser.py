@@ -1,24 +1,19 @@
 """NGSolve's parser (models.md § 9.1; ADR 0027 decision 22; ADR 0035): the one module that knows
 NGSolve's formats, by the one API of `femkit/engines/parsing.py`.
 
-- `write(handed)` — a case's structure to the form of its tables, `tables.toml`, which femkit's main
-  loop reads (`program/main.py`): each section at the level NGSolve's definition declares it, placed
-  for the case's step, its physics and each group by the tables' layout of femkit's program package
-  (`program/tables.py`), each value spelled as the tables spell it. Each condition, source, material
-  property and constant goes under its row's keyword in its row's section of NGSolve's definition's
-  translation table, its row's sign applied; the dimension's meaning, the step's kind and the
-  element under their rows' keywords, each in NGSolve's own word; the element's degree under the
-  layout's key; a direct solve's solver, the declared default, where its row says. A condition kind
-  with no parameter is its group's `natural` section alone, naming the group in its heading, as the
-  weak form holds it with no term of its own. Each group is named in the heading of each section of
-  it, its origin above. A condition or a source goes by its kind's row at the group's level — a
-  potential on a face or on a body each in its `fixed` section, femkit's library holding a body
-  whole — and a material property over a body alone, as femkit's library applies it (`ON`); one
-  elsewhere is refused by name, as is anything stated on a group the engine's mesh does not keep,
-  one with no row, an iterative solve, which the library does not build, and a physics named as a
-  key of its step. In a body the physics holds, the property it is handed is its map's placeholder,
-  its origin saying so. It converts nothing and names no origin. Its command runs NGSolve's solve
-  entry, which runs femkit's main loop on the tables, the run's messages its last argument.
+- `write(handed)` — NGSolve's grammar (translation.md § 7): the lines the match gives, spelled as the
+  form of its tables, `tables.toml`, which femkit's main loop reads (`program/main.py`). It places each
+  section by the tables' layout of femkit's program package (`program/tables.py`), the one home of the
+  tables' sections and what each is written for — for the case, each step in their order, each of its
+  physics and each group — and writes the layout's own keys: the schema, the dimension, the steps in
+  their order, each step's physics and each physics' formulation and unknown. It writes each line
+  under its row's keyword in its row's section, placed for its step, its physics and its group, each
+  section's keys in the order the layout holds them; each value as the tables spell it, its row's
+  sign applied; each word as NGSolve takes it; a row's hook where the row names one — the element,
+  its word and its degree under the layout's key; a `left_out` line's note above where its key would
+  stand; a row with no keyword, in a section of a group, its section alone, naming the group in its
+  heading, its origin above. It decides nothing and refuses nothing. Its command runs NGSolve's
+  solve entry, which runs femkit's main loop on the tables, the run's messages its last argument.
 - `status(run)` and `read(source)` — femkit's one program package's, named here as its own
   (translation.md § 12.5): the run's messages to the run-status record, `program/status.py`; the
   export the main loop wrote, `nodes.npz`, to `form/nodes`, `program/read.py`.
@@ -31,19 +26,17 @@ from __future__ import annotations
 import sys
 
 if __package__:                              # femkit's own process
-    from femkit.core.sentence import Sentence, one_of, say
+    from femkit.core.sentence import say
     from femkit.engines import form, parsing
     from femkit.engines.program import tables
     from femkit.engines.program.read import NODES, read            # the package's read, named as its own
     from femkit.engines.program.status import status               # the package's status, likewise
-    from femkit.engines.stages import documents
 else:                                        # in a stage's job, beside it
-    import documents
     import form
     import parsing
     import tables
     from read import NODES, read                                   # the package's read, named as its own
-    from sentence import Sentence, one_of, say
+    from sentence import say
     from status import status                                      # the package's status, likewise
 
 #: The tables' file, the one file of NGSolve's input, its comment marker and the indent of an entry.
@@ -52,246 +45,99 @@ INPUT, COMMENT, INDENT = "tables.toml", "#", ""
 #: tables, its messages its last argument (translation.md § 12.5), each placeholder filled when its
 #: folder is written. Its export, `NODES`, is the type of femkit's program package's read.
 COMMAND = ("{python}", "{zip}", "{solve}", INPUT, "{messages}")
-#: Where femkit's library applies a material property, `coefficient`, over a body alone (models.md
-#: § 9.1); a condition and a source go where their kind's row at the group's level says.
-ON = documents.BODY
-#: The default that names a direct solve's solver, NGSolve's own name of its inverse.
-DIRECT = "direct_method"
 
 
-def _heading(handed: form.Handed, section: str, group: str | None = None) -> str:
-    """The heading of ``section`` of the handed case's step and physics, and of ``group``'s, as the
-    layout places it."""
-    return tables.heading(section, handed.step_name, handed.physics_name, group)
+def _spelled(line: form.Line) -> str:
+    """What a line's key takes, as the tables spell it: its row's word, as NGSolve takes it; else its
+    value, its row's sign applied (translation.md § 6.2)."""
+    if line.row.word is not None:
+        return tables.spell(line.row.word)
+    value = line.values[0].value
+    return tables.spell(-value if line.row.sign == -1 else value)
 
 
-class _Tables:
-    """The tables being written: each section's entries, by its section and its group, and the
-    handles its heading spells; its parameters rows and what it refuses."""
-
-    def __init__(self, handed: form.Handed) -> None:
-        self.handed = handed
-        self.entries: dict[tuple[str, str | None], list[form.Entry]] = {}
-        self.named: dict[tuple[str, str | None], tuple[str, ...]] = {}
-        self.keys: dict[tuple[str, str | None], set[str]] = {}
-        self.rows: list[form.Row] = []
-        self.refused: list[tuple[str, Sentence]] = []
-
-    def at(self, section: str, group: form.Group | None) -> tuple[str, str | None]:
-        """Where a line of ``section`` goes: of ``group`` where the section lies at a group."""
-        return section, group.name if group is not None and self.handed.sections.get(section) == form.GROUP else None
-
-    def section(self, section: str, group: form.Group | None = None) -> None:
-        """The section ``section`` held, of ``group`` where it lies at a group, its name in the
-        heading."""
-        at = self.at(section, group)
-        self.entries.setdefault(at, [])
-        if at[1] is not None:
-            self.named[at] = (group.value.handle,)
-
-    def put(self, section: str, key: str, spelled: str, handles: tuple[str, ...], group: form.Group | None = None,
-            row: form.Value | None = None, default: str | None = None) -> None:
-        """The line `key = spelled` in ``section``, spelling ``handles``, with the parameters row of
-        ``row`` where one is named; a second line of the same key in a section refused by name."""
-        at = self.at(section, group)
-        if key in self.keys.setdefault(at, set()):
-            self.refused += [(h, say("two values of {key} in {section}: the tables hold one", key=key,
-                                     section=f"[{_heading(self.handed, section, at[1])}]")) for h in handles]
-            return
-        self.section(section, group)
-        self.keys[at].add(key)
-        self.entries[at].append(form.Entry(line=f"{tables.named(key)} = {spelled}", handles=handles))
-        if row is not None:
-            self.rows.append(form.Row(handle=row.handle, section=_heading(self.handed, section, at[1]), keyword=key,
-                                      default=default, asked=spelled))
-
-    def fixed(self, section: str, key: str, value) -> None:
-        """A line of the layout's that spells no handed value."""
-        at = (section, None)
-        self.section(section)
-        self.keys.setdefault(at, set()).add(key)
-        self.entries[at].append(form.Entry(line=f"{tables.named(key)} = {tables.spell(value)}"))
-
-    def members(self) -> tuple[form.Section, ...]:
-        """Each section held, in the order of the sections NGSolve's definition declares, a group's
-        by the group's name."""
-        order = list(self.handed.sections)
-        held = sorted(self.entries, key=lambda at: (order.index(at[0]) if at[0] in order else len(order), at[1] or ""))
-        return tuple(form.Section(heading=f"[{_heading(self.handed, section, group)}]",
-                                  entries=tuple(self.entries[(section, group)]),
-                                  handles=self.named.get((section, group), ()))
-                     for section, group in held)
+def element(line: form.Line) -> list[tuple[str, str, tuple[str, ...]]]:
+    """The hook of the element's rows (translation.md § 6.2): NGSolve's own name of its space, under
+    its row's keyword, spelling the family and the degree, and the degree under the layout's key, the
+    order the space is built at."""
+    _, degree = line.values
+    return [(line.row.keyword, tables.spell(line.row.word), tuple(v.handle for v in line.spelled)),
+            (tables.DEGREE, tables.spell(degree.value), (degree.handle,))]
 
 
 def write(handed: form.Handed) -> form.Form:
-    """The form of NGSolve's tables for ``handed`` (models.md § 9.1); a formulation NGSolve's
-    definition declares no solve of refused by name."""
-    if NODES not in handed.writes:
-        return form.Form(files={}, command=(), writes=(), refused=((handed.formulation, say(
-            "NGSolve's definition declares no solve of {formulation}", formulation=handed.formulation)),))
-    t = _Tables(handed)
-    _case(t)
-    _step(t)
-    _physics(t)
-    _numerics(t)
-    _constants(t)
-    _groups(t)
-    return form.Form(files={INPUT: form.File(members=t.members(), comment=COMMENT, indent=INDENT)},
-                     command=COMMAND, writes=(NODES,), parameters=tuple(t.rows), refused=tuple(t.refused))
+    """The form of NGSolve's tables for ``handed`` (models.md § 9.1; translation.md § 7)."""
+    entries: dict[tuple[str, tuple], list[tuple[str, form.Entry]]] = {}
+    named: dict[tuple[str, tuple], tuple[str, ...]] = {}
+    rows: dict[int, list[form.Row]] = {}
+    groups = {g.name: g for g in handed.groups}
 
+    def heading(section: str, at: tuple) -> str:
+        return tables.heading(section, *at)
 
-def _case(t: _Tables) -> None:
-    """`[case]`: the schema, the mesh's file, the dimension, the coordinates' scaling, the steps in
-    their order and the file the solve exports to."""
-    h = t.handed
-    t.fixed(tables.CASE, tables.SCHEMA_KEY, tables.SCHEMA)
-    t.put(tables.CASE, tables.MESH, tables.spell(h.mesh.value), (h.mesh.handle,), row=h.mesh)
-    t.fixed(tables.CASE, tables.DIMENSION, h.dimension)
-    t.put(tables.CASE, tables.SCALING, tables.spell(float(h.scaling.value)), (h.scaling.handle,), row=h.scaling)
-    t.fixed(tables.CASE, tables.ORDER, [h.step_name])
-    export = h.writes[NODES]
-    t.put(tables.CASE, tables.EXPORT, tables.spell(export.value), (export.handle,), row=export)
+    def put(section: str, at: tuple, key: str, entry: form.Entry) -> None:
+        entries.setdefault((section, at), []).append((key, entry))
 
+    def held(section: str, at: tuple) -> None:
+        entries.setdefault((section, at), [])
+        if handed.sections[section] == form.GROUP:
+            named[(section, at)] = (groups[at[2]].value.handle,)
 
-def _word(t: _Tables, row: form.Word | None, v: form.Value, what: str, *also: form.Value) -> None:
-    """The line spelling the handed word ``v`` by its row, in NGSolve's own word; none, refused by
-    name, where its definition's table has no row for it."""
-    if row is None:
-        t.refused.append((v.handle, say("femkit has no translation of the {what} {value} for NGSolve", what=say(what),
-                                        value=v.value)))
-        return
-    t.put(row.section, row.keyword, tables.spell(row.word), (v.handle, *(a.handle for a in also)), row=v)
-
-
-def _step(t: _Tables) -> None:
-    """The step's section: its kind and its physics."""
-    h = t.handed
-    _word(t, h.steps.get(h.step.value), h.step, "step kind")
-    if h.physics_name in tables.taken:
-        t.refused.append((f"physics:{h.physics_name}", say("a physics named {physics} cannot lie in its step's "
-                                                           "tables, which name {taken} as their own: rename the physics",
-                                                           physics=h.physics_name, taken=sorted(tables.taken))))
-        return
-    t.fixed(tables.STEP, tables.PHYSICS_KEY, [h.physics_name])
-
-
-def _physics(t: _Tables) -> None:
-    """The physics' section: its formulation, its unknown's name and the meaning of its dimension."""
-    h = t.handed
-    t.fixed(tables.PHYSICS, tables.FORMULATION, h.formulation)
-    t.fixed(tables.PHYSICS, tables.UNKNOWN, h.unknown)
-    _word(t, h.meanings.get(h.meaning.value), h.meaning, "meaning")
-
-
-def _numerics(t: _Tables) -> None:
-    """The step's numerics: its element by its row, the degree under the layout's key, and a direct
-    solve's solver, the declared default where its row says; an iterative solve refused by name."""
-    h = t.handed
-    family, degree = h.numerics["element.family"], h.numerics["element.degree"]
-    degrees = h.elements.get(family.value)
-    if degrees is None:
-        t.refused.append((family.handle, say("femkit has no translation of the element family {family} for NGSolve: "
-                                             "it writes {families}", family=family.value, families=list(h.elements))))
-    elif degree.value not in degrees:
-        t.refused.append((degree.handle, say("femkit has no translation of {family} elements of degree {degree} for "
-                                             "NGSolve: it writes degree {degrees}", family=family.value,
-                                             degree=degree.value, degrees=one_of(degrees))))
-    else:
-        _word(t, degrees[degree.value], family, "element family", degree)
-        t.put(tables.NUMERICS, tables.DEGREE, tables.spell(degree.value), (degree.handle,), row=degree)
-    kind = h.numerics["solver.kind"]
-    if kind.value != "direct":
-        t.refused += [(v.handle, say("femkit's library for NGSolve solves a step directly alone: a {kind} solve is "
-                                     "not built", kind=kind.value))
-                      for v in (kind, h.numerics.get("solver.tolerance")) if v is not None]
-        return
-    d, place = h.defaults[DIRECT], h.default_rows[DIRECT]
-    spelled = tables.spell(d.value)
-    t.put(place.section, place.keyword, spelled, (kind.handle, d.handle), row=d, default=spelled)
-
-
-def _translated(row: form.Translation, v: form.Value) -> str:
-    """A handed value as its row's keyword takes it: its row's sign applied (translation.md § 6.2)."""
-    return tables.spell(v.value if row.sign == 1 else -v.value)
-
-
-def _constants(t: _Tables) -> None:
-    """Each constant under its row's keyword in its row's section; one with no row refused by name."""
-    h = t.handed
-    for name, v in h.constants.items():
-        row = h.constant_rows.get(name)
-        if row is None:
-            t.refused.append((v.handle, say("femkit has no translation of the constant {name} for NGSolve",
-                                            name=name)))
+    put(tables.CASE, (), tables.SCHEMA_KEY, form.Entry(line=f"{tables.SCHEMA_KEY} = {tables.spell(tables.SCHEMA)}",
+                                                       own=True))
+    put(tables.CASE, (), tables.DIMENSION, form.Entry(line=f"{tables.DIMENSION} = {tables.spell(handed.dimension)}",
+                                                      own=True))
+    put(tables.CASE, (), tables.ORDER, form.Entry(
+        line=f"{tables.ORDER} = {tables.spell([s.name for s in handed.steps])}", own=True))
+    for s in handed.steps:
+        put(tables.STEP, (s.name,), tables.PHYSICS_KEY, form.Entry(
+            line=f"{tables.PHYSICS_KEY} = {tables.spell([p.name for p in s.physics])}", own=True))
+        for p in s.physics:
+            for key, value in ((tables.FORMULATION, p.formulation), (tables.UNKNOWN, p.unknown)):
+                put(tables.PHYSICS, (s.name, p.name), key, form.Entry(line=f"{key} = {tables.spell(value)}", own=True))
+    for index, line in enumerate(handed.lines):
+        if line.row.section is None:
             continue
-        t.put(row.section, row.keyword, _translated(row, v), (v.handle,), row=v)
-
-
-def _groups(t: _Tables) -> None:
-    """Each group's sections: each material property, condition and source stated on it, under its
-    row's keyword in its row's section, its row's sign applied; a condition kind with no parameter,
-    its `natural` section alone. Refused by name: anything stated on a group the mesh does not keep,
-    or on a group of the dimension its function does not apply it on (`ON`), and anything with no
-    row."""
-    h = t.handed
-    groups = {g.name: g for g in h.groups}
-    stated: list[tuple[str, form.Group, str, dict[str, form.Value], dict | None]] = []
-
-    def level(g: form.Group) -> str | None:
-        return documents.placed(g.dimension, h.dimension)
-
-    for name, props in h.materials.items():
-        stated.append(("material", groups[name], "material", props, h.properties))
-    for c in h.conditions:
-        stated.append(("condition", groups[c.group], c.kind, c.values,
-                       h.translation.get(c.kind, {}).get(level(groups[c.group]))))
-    for s in h.sources:
-        stated.append(("source", groups[s.group], s.kind, s.values,
-                       h.translation.get(s.kind, {}).get(level(groups[s.group]))))
-    for what, g, kind, values, rows in stated:
-        handles = [v.handle for v in values.values()] or [g.value.handle]
-        if not g.kept:
-            t.refused.append((g.value.handle, say("NGSolve's mesh keeps no name of {group}, of dimension {dimension}, "
-                                                  "so nothing can be written on it; state it on a group the mesh keeps",
-                                                  group=g.name, dimension=g.dimension)))
-            t.refused += [(hd, say("it stands on {group}", group=g.name)) for hd in handles if hd != g.value.handle]
+        section = line.row.section
+        at = form.placed(line, handed.sections[section])
+        if line.row.outcome == form.LEFT_OUT:
+            held(section, at)
+            put(section, at, line.row.keyword or "", form.Entry(note=line.row.note,
+                                                                 handles=tuple(v.handle for v in line.spelled)))
             continue
-        if what == "material" and level(g) != ON:
-            t.refused += [(hd, say("femkit's library for NGSolve applies a material over a body alone, and {group} is "
-                                   "of dimension {dimension} in a {frame}-D frame", group=g.name,
-                                   dimension=g.dimension, frame=say(str(h.dimension))))
-                          for hd in handles]
+        if line.row.keyword is None:              # a row with no keyword: its section alone, in a group's
+            if handed.sections[section] == form.GROUP:
+                held(section, at)
             continue
-        if rows is None:
-            t.refused += [(hd, say("femkit has no translation of the {what} {kind} on {group}, {called}, for NGSolve",
-                                   what=say(what), kind=kind, group=g.name,
-                                   called=Sentence.plain(documents.called(g.dimension, h.dimension)
-                                                         or f"of dimension {g.dimension}"))) for hd in handles]
-            continue
-        if not values:                 # a kind with no parameter: its natural section alone
-            t.section(tables.NATURAL, g)
-            continue
-        for name, v in values.items():
-            row = rows.get(name)
-            if row is None:
-                t.refused.append((v.handle, say("femkit has no translation of {kind}'s {name} for NGSolve", kind=kind,
-                                                name=name) if what != "material" else
-                                  say("femkit has no translation of the property {name} for NGSolve", name=name)))
-                continue
-            t.put(row.section, row.keyword, _translated(row, v), (v.handle,), group=g, row=v)
+        held(section, at)
+        for key, text, handles in form.spelled(line, sys.modules[__name__], _spelled):
+            put(section, at, key, form.Entry(line=f"{tables.named(key)} = {text}", handles=handles))
+            row = form.parameter(line, handles, heading(section, at), key, text)
+            if row is not None:
+                rows.setdefault(index, []).append(row)
+    order = list(handed.sections)
+    members = []
+    for section, at in sorted(entries, key=lambda s_at: (order.index(s_at[0]), s_at[1][2:], s_at[1][:2])):
+        keys = tables.KEYS.get(section, ())
+        listed = sorted(enumerate(entries[(section, at)]),
+                        key=lambda e: (keys.index(e[1][0]) if e[1][0] in keys else len(keys), e[0]))
+        members.append(form.Section(heading=f"[{heading(section, at)}]", entries=tuple(e for _, (_, e) in listed),
+                                    handles=named.get((section, at), ())))
+    return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT)},
+                     command=COMMAND, writes=handed.writes, parameters=tuple(r for i in sorted(rows) for r in rows[i]))
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
-#: beside it (models.md § 9.1): a handed case and the entries its form must hold, each section's by
-#: its heading; the runs that measured each row of its definition's translation table; and the
-#: messages and nodes runs of femkit's main loop wrote, 2026-12-09 with NGSolve 6.2.2606 — the
+#: beside it (models.md § 9.1): a case's lines, before any engine, which the match gives the write,
+#: and the entries its form must hold, each section's by its heading; the runs that measured each row
+#: of its map; and the messages and nodes runs of femkit's main loop wrote, 2026-12-09 with NGSolve 6.2.2606 — the
 #: Laplace demo's solve at 0.1 m through femkit, finished; one whose tables name a face its mesh
 #: lacks, ended by its error, run again 2026-12-11 on the same tables and mesh by the main loop as it
 #: now writes an error, its sentence whole; and the finished run's messages cut inside the record
 #: after its solve step, as a run stopped while writing it leaves them.
 FIXTURES = (
     parsing.Fixture("write", {"measured": "measured.json"}, {}),
-    parsing.Fixture("write", {"handed": "handed.json"},
+    parsing.Fixture("write", {"lines": "lines.json"},
                     {"[case]": ['mesh = "mesh.vol"', 'export = "nodes.npz"'],
                      "[steps.potential.numerics]": ['element = "h1ho"', "order = 1", 'solver = "sparsecholesky"'],
                      "[steps.potential.electrostatics]": ['meaning = "per unit depth"'],

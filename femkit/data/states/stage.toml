@@ -5,8 +5,8 @@
 # has one, started before that start: a finished stage is kept, never held; `waits`, a stage it
 # takes from, in another job, has no finished newest run; `prepared`, its folder holds a
 # `prepared.json` that reads; `ran`, its folder holds a run; `refreshed`, its newest run finished,
-# and its folder holds femkit's programs at other serials than that run's copy of `prepared.json`
-# records — prep refreshed them since (§ 3). The first rule that holds gives the state; where none
+# and its folder's `prepared.json` records another SHA-256 of femkit's zip than that run's copy of it
+# — prep refreshed its programs since (§ 3). The first rule that holds gives the state; where none
 # holds, the stage is in its newest run's state (`run.toml`, jobs.md § 5.2), with that table's
 # actions and words.
 past = "run"

@@ -10,6 +10,17 @@ units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K
 # that path) gives its results folder. And the keywords no input states.
 states = ["mesh", "writes:solve/elmer-vtu", "default:names", "default:output_level", "default:echo"]
 forbids = ["Output File", "Restart File", "Post File"]
+# The lines every input states, whatever you wrote (translation.md § 6.3): Elmer's check of its keywords,
+# warning of one it does not know, and the solver that writes the VTU, each cell carrying its section's
+# number, `GeometryIds` (measured 2026-11-28).
+fixed = [
+  { section = "header", keyword = "CHECK KEYWORDS", word = "Warn" },
+  { section = "output", keyword = "Exec Solver", word = "After Simulation" },
+  { section = "output", keyword = "Equation", value = "VtuOut" },
+  { section = "output", keyword = "Procedure", value = ["ResultOutputSolve", "ResultOutputSolver"] },
+  { section = "output", keyword = "Output Format", word = "vtu" },
+  { section = "output", keyword = "Save Geometry Ids", word = "Logical True" },
+]
 
 # Its parser (models.md § 9.1).
 [parser]
@@ -47,17 +58,18 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut in
 [defaults]
 output_level = { section = "simulation", keyword = "Max Output Level", value = 6, why = "from level 6 up, Elmer's log names a linear solve that stopped at its iteration limit, the marker of a solve that did not converge" }
 names = { section = "simulation", keyword = "Use Mesh Names", value = true, why = "Elmer maps each Body and Boundary Condition section to the mesh's group of its name through mesh.names, whatever their numbers" }
-echo = { section = "simulation", keyword = "Echo Keywords at End", value = true, why = "Elmer prints every value it resolved after the solve, which its parser reads as the values it used" }
+echo = { section = "simulation", keyword = "Echo Keywords at End", word = "Logical True", why = "Elmer prints every value it resolved after the solve, which its parser reads as the values it used" }
 output_name = { section = "output", keyword = "Output File Name", value = "case", why = "the name Elmer gives its VTU in the results folder, whatever the process count: <name>_t0001.vtu on one rank, <name>_t0001.pvtu and a piece for each rank on several (measured 2026-12-11)" }
 
-# The rows of femkit's own values (translation.md § 6.4): the mesh's folder, the coordinates'
-# scaling from the frame's unit, and the results' folder its VTU's file names, which `artifacts.toml`
-# declares. Elmer writes its default outputs into its mesh folder, the link's target, unless its input
-# names a results folder.
+# The rows of femkit's own values (translation.md § 6.4): the mesh's folder, `Mesh DB "." "mesh"`, the
+# folder Elmer runs in then its mesh's, by its hook; the coordinates' scaling from the frame's unit; and
+# the results' folder its VTU's file names, which `artifacts.toml` declares a folder. Elmer writes its
+# default outputs into its mesh folder, the link's target, unless its input names a results folder. Every measured run read its mesh and had its results read back; the
+# run `scaled`, the square drawn in centimetres, held its scaling.
 [femkit]
-mesh = { outcome = "exact", section = "header", keyword = "Mesh DB", sign = 1, unit = "1" }
-scaling = { outcome = "exact", section = "simulation", keyword = "Coordinate Scaling", sign = 1, unit = "1" }
-results = { outcome = "exact", section = "header", keyword = "Results Directory", sign = 1, unit = "1" }
+mesh = { outcome = "exact", section = "header", keyword = "Mesh DB", sign = 1, unit = "1", hook = "mesh", checked = "potential" }
+scaling = { outcome = "exact", section = "simulation", keyword = "Coordinate Scaling", sign = 1, unit = "1", checked = "scaled" }
+results = { outcome = "exact", section = "header", keyword = "Results Directory", sign = 1, unit = "1", checked = "potential" }
 
 # A line on a group that shares a piece with another (translation.md § 5): what ElmerGrid does with an
 # element two groups share is not measured, so the line is written as stated, and no run checks it.

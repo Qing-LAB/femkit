@@ -10,10 +10,9 @@ the opener and a run's records, and a job's script (jobs.md § 1.1). A request's
 
 from __future__ import annotations
 
-import datetime
 import os
 from pathlib import Path
-from typing import Literal, Mapping
+from typing import Mapping
 
 from pydantic import Field
 
@@ -22,25 +21,6 @@ from femkit.core.operations import Context
 from femkit.core.schema import Model, validate
 from femkit.jobs import layout
 from femkit.jobs.request import JobRequest, Resources, context, in_run
-
-
-#: A copy's roles: the fields of a request whose words may name a program of femkit's, in the order
-#: the case's line says them (jobs.md § 3, step 7; workflow.md § 7) — the command first, whose
-#: serial the line says bare.
-COMMAND = "command"
-PROGRAM_ROLES = (COMMAND, "before", "check")
-
-
-class Copied(Model):
-    """One entry of femkit's zip a prepare wrote into the folder, as `programs.toml` carried it then
-    (jobs.md § 3, step 7): its serial and date, and, for a program the request's command, `before`
-    or check names, that role."""
-
-    serial: int = Field(ge=1, description="its serial number, which only goes up")
-    date: datetime.date = Field(description="the date its serial was raised")
-    role: Literal[PROGRAM_ROLES] | None = Field(default=None, description="for a program the request's command, `before` or "
-                                        "check names, which: `command`, `before` or `check`; none for a module or "
-                                        "the monitor")
 
 
 class Prepared(Model):
@@ -57,9 +37,6 @@ class Prepared(Model):
                                               "script and femkit's zip — and machine.toml, by its name there, with "
                                               "its SHA-256: the opener refuses a run of any changed since",
                                   json_schema_extra={"doc": "jobs.md § 4.1"})
-    copied: dict[str, Copied] = Field(default_factory=dict, description="each entry of femkit's zip, by its path in "
-                                      "`programs.toml`, with its serial and date there and its role: what each run "
-                                      "takes a copy of with the zip", json_schema_extra={"doc": "jobs.md § 3"})
     job: str | None = Field(default=None, description="for a stage, the job folder that holds it, by its path from "
                                                       "here", json_schema_extra={"doc": "jobs.md § 3"})
 

@@ -40,7 +40,7 @@ from femkit.envs import manager, start, state as env_state, toolchain
 from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folder as run_folder, folders, layout, record, script
 from femkit.jobs.folder import RunFolder
-from femkit.jobs.folders import Copied, Prepared
+from femkit.jobs.folders import Prepared
 from femkit.jobs.record import LOCAL, MachineRecord, NotMeasured
 from femkit.jobs.request import JobRequest, Resources, wall_seconds
 from femkit.jobs.requests import JOB_MACHINES, StagesRequest
@@ -545,19 +545,6 @@ def runs_with(ctx: Context, named: Iterable[str]) -> list[str]:
     return list(dict.fromkeys([*reached(registry, named), *beside(registry)]))
 
 
-def copied(ctx: Context, req: JobRequest) -> dict[str, Copied]:
-    """Each entry of the zip of a folder that runs ``req`` (`femkit_code`), by its path in
-    `programs.toml`, with the serial and the date its entry carries, and, for a program the request's
-    command, `before` or check names, the first of those that does (jobs.md § 3, step 7)."""
-    registry, words = catalogue.programs(ctx), {r: getattr(req, r) or () for r in folders.PROGRAM_ROLES}
-    out: dict[str, Copied] = {}
-    for path in femkit_code(ctx, req.programs):
-        role = next((r for r in folders.PROGRAM_ROLES if path in req.programs and path in words[r]), None)
-        version = registry[path].version
-        out[path] = Copied(serial=version.serial, date=version.date, role=role)
-    return out
-
-
 def femkit_code(ctx: Context, named: Iterable[str]) -> list[str]:
     """Every file of femkit's code the zip of a folder that runs the programs ``named`` holds, by its
     path in `programs.toml`: those it runs (`runs_with`), then the monitor and the one reader of
@@ -651,7 +638,7 @@ def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, folder: Path, nam
     """A stage folder prepared for the machine ``t`` (jobs.md § 3): its statements refused, its fit and
     its environment shown, its run script rendered; and what `prepared.json` records — the SHA-256
     of each file a run copies, each input among them as ``inputs`` holds it, and of `machine.toml`;
-    each file of femkit's the zip holds, with its version; the job that holds it, ``job``."""
+    the job that holds it, ``job``."""
     issues = statements(ctx, t, kind, req, named)
     env, more = environment(ctx, t, req, named)
     issues += more
@@ -674,7 +661,7 @@ def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, folder: Path, nam
     held |= {files.name("zip"): persist.digest(zipped(ctx, req.programs)), files.name("script"): persist.digest(text_),
              files.name("machine"): machine_sha}
     prepared = Prepared(machine=t.name, request=persist.digest(request), environment=env, resources=req.resources,
-                        files=held, copied=copied(ctx, req), job=folders.from_here(folder, job))
+                        files=held, job=folders.from_here(folder, job))
     return Writing(folder=folder, request=request, copy=copy, programs=list(req.programs), script=text_,
                    prepared=prepared), issues
 
@@ -727,11 +714,10 @@ class Refreshing:
 
 def refresh(ctx: Context, rf: RunFolder, folder: Path) -> Refreshing | None:
     """A finished stage's programs as femkit's code makes them now (jobs.md § 3, § 5.5's `refresh`):
-    the zip of the programs its own request names, and its `prepared.json` with that zip's SHA-256 and
-    each entry's serial and date — its request, its run script, its inputs, its machine's copy and
-    its job as prep wrote them, each as its opened run folder ``rf`` read it. None where its request
-    or its `prepared.json` does not read, or its request names a program femkit holds no more: it is
-    left as it is."""
+    the zip of the programs its own request names, and its `prepared.json` with that zip's SHA-256 —
+    its request, its run script, its inputs, its machine's copy and its job as prep wrote them, each
+    as its opened run folder ``rf`` read it. None where its request or its `prepared.json` does not
+    read, or its request names a program femkit holds no more: it is left as it is."""
     held = rf.prepared(folder)
     try:
         req = rf.request(folder)
@@ -741,8 +727,7 @@ def refresh(ctx: Context, rf: RunFolder, folder: Path) -> Refreshing | None:
     if not held.reads:
         return None
     files = layout.read_once(ctx)
-    prepared = held.value.model_copy(update={"files": {**held.value.files, files.name("zip"): persist.digest(made)},
-                                             "copied": copied(ctx, req)})
+    prepared = held.value.model_copy(update={"files": {**held.value.files, files.name("zip"): persist.digest(made)}})
     return Refreshing(folder=folder, zip=made, prepared=prepared)
 
 
