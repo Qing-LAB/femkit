@@ -1,6 +1,8 @@
 # One physics (manual: 3 · Write each part): the electrostatic potential, stated on groups, never
 # on a component, so it works with any component that promises `left`, `right` and `sides`. The
-# component says which material fills each group.
+# component says which material fills each group. Each kind stands where its formulation says: a
+# potential on a face, or on a body it holds whole; the other conditions on a face; a charge density
+# in a body.
 
 # the version of this file's format: one of `1`
 schema = 1
@@ -22,13 +24,13 @@ formulation = "electrostatics"
 [conditions.left]
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux` or `interface`
 kind = "potential"
-# the potential the face is held at, in V
+# the potential the face or the body is held at, in V
 value = {value = 0, unit = "V"}
 
 [conditions.right]
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux` or `interface`
 kind = "potential"
-# the potential the face is held at, in V
+# the potential the face or the body is held at, in V
 value = "bias"
 
 [conditions.sides]

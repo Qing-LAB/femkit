@@ -13,7 +13,8 @@ dimensional meanings and derived quantities; how each is stated in a model is
 1. Terms and symbols
 2. The equation
 3. Conditions on a face — `potential`, `insulating`, `surface_charge`,
-   `normal_flux`, on an outer face or between two bodies, and the sign of each
+   `normal_flux`, on an outer face or between two bodies, and the sign of
+   each; a body held at a potential; where each kind stands
 4. Between two domains — `interface`
 5. Sources — `charge_density`
 6. What each dimension means
@@ -27,12 +28,12 @@ Every symbol below is used with this meaning, and in these units, throughout.
 
 | term or symbol | meaning | unit |
 |---|---|---|
-| domain, $\Omega$ | the part of space where the equation is solved: the union of the model's domain regions. A conductor is never part of it (§ 3) | — |
+| domain, $\Omega$ | the part of space where the equation is solved: the union of the model's domain regions. A conductor is never part of it, whether it is left out of the drawing or drawn as a body held at a potential (§ 3.1) | — |
 | outer boundary, $\partial\Omega$ | the surface (in 2-D, the curve) that encloses $\Omega$ | — |
-| body | a domain region: one of the model's regions of the frame's own dimension | — |
+| body | one of the model's regions of the frame's own dimension: a domain region, unless it is held at a potential (§ 3.1) | — |
 | face, $F$ | a group one dimension below the frame's: part of $\partial\Omega$ (an outer face), or a surface inside $\Omega$ shared by two bodies | — |
 | interface | a surface inside $\Omega$ shared by two domain regions | — |
-| conductor | a body of metal outside $\Omega$, whose surface is part of $\partial\Omega$; the field inside it is zero | — |
+| conductor | a body of metal outside $\Omega$, whose surface is part of $\partial\Omega$; the field inside it is zero. It is left out of the drawing, its surface named as faces, or drawn as a body and held at a potential (§ 3.1) | — |
 | $\mathbf{n}$ | on $\partial\Omega$, the unit normal pointing **out of** $\Omega$ — on a conductor's surface, into the conductor | — |
 | $\phi$ | the electric potential, the unknown, a function in $H^1(\Omega)$ | V |
 | $\mathbf{E}=-\nabla\phi$ | the electric field | V/m |
@@ -65,7 +66,9 @@ $\phi$ is fixed only up to a constant.
 A condition stands on a face $F$: a group one dimension below the frame's.
 The face may lie on the outer boundary $\partial\Omega$, or between two
 domain regions, inside $\Omega$. Each kind means one thing on any face, so
-no kind needs a direction to be chosen.
+no kind needs a direction to be chosen. `potential` may also stand on a
+body, which it holds whole (§ 3.1). Where each kind stands, and why on no
+other group, is § 3.2.
 
 **The flux leaving the bodies that touch the face.** For each body $i$ that
 touches $F$, let $\mathbf{n}_i$ be the unit normal on $F$ pointing out of
@@ -132,6 +135,67 @@ sheet between two plates, whose answer is exact
 engine's row for it is marked as not checked by a run, once the map is built
 ([`../contracts/translation.md`](../contracts/translation.md) § 5).
 
+### 3.1 A body held at a potential
+
+`potential` on a body $B$ states $\phi=\phi_D$ throughout $B$ and on its
+surface. $B$ is then a conductor drawn as a body: it is no part of $\Omega$,
+and its surface is part of $\partial\Omega$, held at $\phi_D$ (§ 1). Inside
+it, $\mathbf{E}=-\nabla\phi=0$ and $\mathbf{D}=0$.
+
+The weak form shows that this holds exactly. Every unknown of $B$, its
+surface's among them, is held, so every test function $v$ vanishes on $B$
+and on its surface. Each term over $B$, $\int_B \epsilon_0\epsilon_r\,
+\nabla\phi\cdot\nabla v$ and $\int_B \rho\, v$, is then zero. So the
+solution in $\Omega$ is the one of the same problem with $B$ cut out and its
+surface held at $\phi_D$, on the same mesh outside $B$. It follows that:
+
+- no material property of $B$ enters the equation: whatever fills $B$, its
+  $\epsilon_r$ is never read. So one drawing serves an optical study, where
+  the metal is a material, and an electrostatic one, where the same body is
+  held at a potential;
+- its surface is held with it, so nothing more needs stating there. A flux
+  condition on a face of it changes nothing, since every $v$ vanishes on
+  that face. A `potential` of another value there contradicts the body's.
+
+This is how a conductor too intricate to cut out and name face by face,
+such as an imported part, is stated.
+
+### 3.2 Where each kind stands
+
+| kind | stands on | what it states there |
+|---|---|---|
+| `potential` | a face; a body (§ 3.1) | $\phi$ held at its value |
+| `insulating`, `surface_charge`, `normal_flux` | a face | the flux $\Phi_F$ leaving the bodies through the face (§ 3) |
+| `interface` | a face | $\phi$ and $\mathbf{n}\cdot\mathbf{D}$ continuous across the face (§ 4) |
+| `charge_density` | a body | $\rho$, a charge per unit volume (§ 5) |
+
+On a group of any other dimension, a kind states nothing this equation
+gives a meaning to:
+
+- A flux kind states $\Phi_F$, a flux per unit area taken along a face's
+  normals. Inside a body there is no such face, and an edge or a point has
+  no area. `interface` states the continuity of $\mathbf{n}\cdot\mathbf{D}$
+  across a face, so the same holds for it.
+- $\rho$ is a charge per unit volume, and a face, an edge or a point holds
+  no volume. A charge on a face is `surface_charge` (§ 3).
+- A potential held on a set two or more dimensions below the frame — a
+  point in 2-D, an edge or a point in 3-D — has no effect in the limit of a
+  fine mesh. A function of finite energy, $\int|\nabla\phi|^2$, need have
+  no value on such a set: in 2-D, $\ln\ln(1/r)$ near a point $r=0$ is one,
+  its energy $2\pi\int_0^{1/e}\mathrm{d}r/(r\ln^2 r)=2\pi$ finite. In a
+  solve, a point in 2-D, or an edge in 3-D, acts as a wire, and a point in
+  3-D as a ball, each about as thin as the elements around it, of size
+  $h$. The capacitance of each falls to zero with $h$: per unit length
+  $2\pi\epsilon_0\epsilon_r/\ln(R/h)$ for a wire inside a coaxial surface
+  of radius $R$, and $4\pi\epsilon_0\epsilon_r h$ for a ball. So the charge
+  it holds, and the field it makes, depend on the mesh and vanish as the
+  mesh is refined.
+
+How the formulation declares these levels for femkit's code, and how a
+kind on another group is told, is
+[`../contracts/models.md`](../contracts/models.md) §§ 4.3 and 5.1's. This
+section says why.
+
 ## 4. Between two domains
 
 The potential is continuous across an interface by the function space. The
@@ -151,6 +215,7 @@ potential.
 ## 5. Sources
 
 `charge_density`, in a domain region: $\rho$ there, its `value` in C/m³.
+It stands in a body alone (§ 3.2).
 
 ## 6. What each dimension means
 
@@ -164,6 +229,15 @@ potential.
   -\partial_z\!\left(\epsilon_0\epsilon_r\,\partial_z\phi\right)=\rho$. On
   the axis $r=0$, the regularity of $\phi$ is the natural condition, and a
   boundary on the axis is stated `insulating`, which is that condition.
+
+  A face of the drawing lying on the axis stands for a line of the solid,
+  two dimensions below it. So a `potential` there has no effect in the
+  limit of a fine mesh: it acts as a wire on the axis, whose capacitance
+  falls to zero with the mesh (§ 3.2). A flux there has no effect at all,
+  since the face's area in the solid, $2\pi r$ per unit length, is zero.
+  `insulating` states there what holds anyway, the natural condition above.
+  The levels of § 3.2 do not tell such a face apart: in the drawing it is a
+  face like any other, and only where it lies makes it a line.
 
 ## 7. Derived quantities
 
@@ -183,7 +257,8 @@ observable's function may compute from a solve's output
 The equation is static: no current flows and nothing changes in time.
 Materials are linear, isotropic and non-dispersive, so $\epsilon_r$ is one real
 number per material. A conductor is not a domain: it is a boundary held at a
-potential (`potential`) or carrying a charge (`surface_charge`).
+potential (`potential`) or carrying a charge (`surface_charge`), or a body
+held at a potential (§ 3.1).
 
 ## 9. Benchmarks
 

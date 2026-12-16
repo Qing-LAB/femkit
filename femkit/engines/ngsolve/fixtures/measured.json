@@ -3,6 +3,7 @@
   "measured": "2026-12-09",
   "square": "the unit square meshed by Netgen at maxh 0.1 m, 136 nodes, eps_r 1, its left side held at 0 V, its top and bottom insulating, each run's condition on its right side, the tables written by femkit's writer and renderer of NGSolve's form and solved by femkit's main loop: the potential its export holds along the right side, one value on each of its 11 nodes, each the value below to within 4e-15 V",
   "layered": "the same square in two bodies meshed by Netgen at maxh 0.1 m, 139 nodes, eps_r 1 for x < 0.5 m and 4 beyond, its left side at 0 V and its right at 1 V, its top and bottom insulating, the face x = 0.5 m an interface, its natural section alone: the potential along the face, one value on each of its 11 nodes, each 0.8 V to within 7e-16 V",
+  "held": "the layered capacitor's slab meshed by Netgen at maxh 0.25 m, 23 nodes, eps_r 1 in its left layer, its left side at 0 V, its top and bottom insulating, the face x = 0.5 m an interface, its right layer `high` a body held at 1 V by its `fixed` section, its unknowns taken out of the free ones, and given the map's placeholder in its `coefficient` section, measured 2026-12-15: the largest difference at any node between the potential and min(2x, 1), the exact potential",
   "cube": "the unit cube meshed by Netgen at maxh 0.25 m, 135 nodes, its left face at 0 V, its right at 1 V, its other faces insulating, the meaning full: the largest difference at any node between the potential and x, the exact potential",
   "inputs": "the lines each run's tables held for the rest of femkit's vocabulary, femkit's writer writing them: the meaning of the square, per unit depth, and of the cube, full; its step, stationary; its element, lagrange of degree 1, NGSolve's h1ho read back from the space; and the vacuum permittivity, the charge s = eps0 giving 1 V",
   "bodies": {
@@ -79,6 +80,13 @@
       "on": "cube",
       "meaning": "full",
       "deviation": 9e-16
+    },
+    "held": {
+      "on": "held",
+      "kind": "potential",
+      "value": 1.0,
+      "line": "value = 1.0",
+      "deviation": 5.6e-17
     }
   }
 }

@@ -16,10 +16,16 @@ is the study's check, `study.py`):
   that names no definition, the table to write where it reads as one — or is not in its unit's
   dimension (core.md § 11);
 - and each name it cites that names no part (`parts.cited`).
+
+Which bodies a physics holds — a condition whose kind fixes the unknown itself, standing on a body —
+is derived here once (`held`, models.md § 4.3); a group's level as a file writes its dimension
+(`level`), none for one the frame holds no group of; and a group as a message calls it, in words
+(`called`, the stage programs' documents module's, translation.md § 4).
 """
 
 from __future__ import annotations
 
+from fractions import Fraction
 from typing import Any, Iterator, Mapping
 
 from pydantic import Field
@@ -29,6 +35,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import DeclaredKey, as_reference, closest, help_text, written_keys
 from femkit.core.sentence import Sentence, say
 from femkit.definitions.formulations import FormulationDefinition, KindSpec
+from femkit.engines.stages import documents
 from femkit.models.parts import Parameterized, cited
 from femkit.projects.checking import Checking, Registration
 from femkit.projects.door import ProjectPart
@@ -80,6 +87,49 @@ TABLES: dict[str, tuple[str, type[Parameterized]]] = {"conditions": ("condition"
 def kinds(f: FormulationDefinition, table: str) -> dict[str, KindSpec]:
     """The formulation's kinds for one of `TABLES`: its condition kinds, or its source kinds."""
     return getattr(f, table)
+
+
+def held(conditions: Mapping[str, Any], f: FormulationDefinition, groups: Mapping[str, Any],
+         frame: Any) -> list[str]:
+    """The bodies a physics holds (models.md § 4.3; materials.md § 6), in the order its conditions
+    name them: each group of ``conditions`` — a physics' conditions by their groups, as its file or a
+    case holds them — whose kind fixes the unknown itself, its `defines` naming the unknown's
+    symbol as its quantity, and which is a body: a group of ``groups``, each with its dimension, of
+    the dimension of ``frame``. None where the frame's dimension is not known. Read from the
+    formulation's declaration alone: the one answer the material findings, the cases and the writer
+    input take."""
+    if frame is None:
+        return []
+    return [group for group, c in conditions.items()
+            if (kind := f.conditions.get(c.kind)) is not None and kind.defines.quantity == f.unknown.symbol
+            and group in groups and level(groups[group], frame) == documents.BODY]
+
+
+def whole(dimension: Any) -> int:
+    """A dimension as a file or a case writes it, `2` or `"2"`, as a whole number."""
+    return int(Fraction(str(dimension)))
+
+
+def level(dimension: Any, frame: Any) -> str | None:
+    """The level of a group of ``dimension``, as a file or a case writes it, in a frame of ``frame``'s
+    dimension (`documents.placed`): none for a dimension the frame holds no group of, which the
+    component's own finding names (`impossible-dimension`, geometry.md § 3)."""
+    return documents.placed(whole(dimension), whole(frame))
+
+
+def called(dimension: Any, frame: Any) -> Sentence:
+    """A group of ``dimension`` in a frame of ``frame``'s, as a message calls it, in words
+    (`documents.called`, translation.md § 4)."""
+    return Sentence.plain(documents.called(whole(dimension), whole(frame)))
+
+
+def standing(kind: KindSpec, frame: Any) -> list[Sentence]:
+    """Where ``kind`` stands in a frame of ``frame``'s dimension, each level it declares as a message
+    calls a group of it there (`called`): `a face`, `a body`; a level the frame has no group of left
+    out."""
+    f = whole(frame)
+    dimensions = (documents.dimension_of(at, f) for at in kind.levels)
+    return list(dict.fromkeys(called(d, f) for d in dimensions if d is not None))
 
 
 def keys(formulations: Mapping[str, FormulationDefinition], text: str) -> list[DeclaredKey]:
@@ -173,5 +223,5 @@ def _entry(c: Checking, part: ProjectPart, at: tuple[str, str], noun: str, entry
                              f"in the dimension of {parameter.unit}", unit=parameter.unit)[1]
 
 
-REGISTERS = Registration(schemas={"models.physics": Physics}, checks={"models.physics": check},
-                         keys={"models.physics": _stated})
+KEY = "models.physics"   # the key the layout names this schema by (projects.md § 4)
+REGISTERS = Registration(schemas={KEY: Physics}, checks={KEY: check}, keys={KEY: _stated})

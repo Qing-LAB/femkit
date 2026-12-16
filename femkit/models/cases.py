@@ -61,7 +61,7 @@ from femkit.models import definitions as defined
 from femkit.models.parts import (PROPERTY, Contract, Parameterized, called, contract, datasets, material,
                                  quantities, table)
 from femkit.models.physics import Physics
-from femkit.models.study import Numerics, PhysicsStep, Study, cites, used
+from femkit.models.study import Numerics, PhysicsStep, Study, cites, reads, used
 from femkit.projects import door, names
 from femkit.projects import state as part_state
 from femkit.projects.addresses import Address
@@ -368,12 +368,12 @@ def build(c: Checking, study: ProjectPart, point: dict[str, Any], applied: axes.
     for name, step in data.steps.items():
         p = cites(c, "physics", step.physics, type(step))
         physics, f = p.data, c.formulations[p.data.formulation]
-        read.append(f)
+        read.append((physics, f))
         steps[name] = content(step, names, units, study.address, waits, physics=content(
             physics, names, units, p.address, waits, meaning=physics.meaning.get(str(k.dimension))))
     recipe = cites(c, "mesh", data.mesh)
     changed = applied.parts.get(str(study.address))
-    return Case(schema=SHAPE, component=_component(c, k, applied, sorted({p for f in read for p in f.properties})),
+    return Case(schema=SHAPE, component=_component(c, k, applied, read),
                 steps=steps,
                 mesh=content(applied.parts.get(str(recipe.address), recipe.data), names, units, recipe.address, waits),
                 numerics=content((changed or data).numerics, names, units, study.address, waits),
@@ -392,16 +392,17 @@ def _value(c: Checking, study: ProjectPart, key: str, value: Any, applied: axes.
     return plain(value)
 
 
-def _component(c: Checking, k: Contract, applied: axes.Applied, needed: list[str]) -> CaseComponent:
+def _component(c: Checking, k: Contract, applied: axes.Applied, read: list[tuple[Physics, Any]]) -> CaseComponent:
     """The component as a case holds it: its frame, its inputs' values, its files' digests, its
     groups, and each assigned group's material — the project's own, or the global library's, as its
     name finds it (materials.md § 4) — by its name in its library, never `GLOBAL/`, so one material
-    written either way is one case, with the dataset of every property the physics read (§ 6),
-    never where it was found; a dataset its assignment leaves to choose among several is
-    unstated. A material found nowhere, or that does not load, has refused the cases already:
-    the component's finding, or its own (`makes`); one held under an equivalent form is
-    refused, `Refused`, until a case converts it (plan § 4, M9) — `project check` has said so at
-    the assignment (`study.py`)."""
+    written either way is one case, with the dataset of every property the steps' physics, ``read``,
+    each with its formulation, read in its group (§ 6; `study.reads`) — none in a body a physics
+    holds, so a change to that material's data makes no new case — never where it was found; a
+    dataset its assignment leaves to choose among several is unstated. A material found nowhere, or
+    that does not load, has refused the cases already: the component's finding, or its own
+    (`makes`); one held under an equivalent form is refused, `Refused`, until a case converts it
+    (plan § 4, M9) — `project check` has said so at the assignment (`study.py`)."""
     where = k.part.address
     inputs = {}
     for name in k.inputs:
@@ -416,7 +417,7 @@ def _component(c: Checking, k: Contract, applied: axes.Applied, needed: list[str
     for group, assigned in k.assign.items():
         held = material(c.opened, assigned.material)
         sets, properties = datasets(c, held), {}
-        for prop in needed:
+        for prop in reads(read, k, group):
             named = sets.get(prop, {})
             chosen = applied.datasets.get((group, prop)) or assigned.datasets.get(prop) or (
                 next(iter(named)) if len(named) == 1 else None)

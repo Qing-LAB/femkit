@@ -580,9 +580,9 @@ ELECTROSTATICS = "formulations/electrostatics.toml"
     ('science = "docs/science/electrostatics.md"', 'science = "docs/science/none.md"', "science"),
     ('unit = "V/m"', 'unit = "V/mm2"', "derived.electric_field.unit"),
     ("[derived.potential]", "[derived.voltage]", "derived"),
-    ('[conditions.potential]\ndescription = "the face is held at a potential (a Dirichlet condition)"\n'
+    ('[conditions.potential]\ndescription = "the face or the body is held at a potential (a Dirichlet condition)"\n'
      'section = "3-conditions-on-a-face"',
-     '[conditions.potential]\ndescription = "the face is held at a potential (a Dirichlet condition)"\n'
+     '[conditions.potential]\ndescription = "the face or the body is held at a potential (a Dirichlet condition)"\n'
      'section = "9-nowhere"', "conditions.potential.section"),
 ], ids=["a science document that is none", "a unit the grammar does not read", "its unknown not observable",
         "a section its science document lacks"])

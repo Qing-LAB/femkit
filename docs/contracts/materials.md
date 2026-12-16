@@ -343,6 +343,15 @@ When `study prep` makes a study's cases ([`models.md`](models.md) § 5.3), it
 does the following for every property the physics reads, in every assigned
 group:
 
+- A body the component promises that it assigns no material, while the
+  study's formulation reads a property there, is an error of `project
+  check` at the component's `assign`, `unassigned`, naming the body, the
+  study and the properties it reads (the person, 2026-12-15). The answer
+  depends on that value, so femkit never fills it in, as it does for a
+  held body below. It is said once for the component, naming each study
+  that reads the body, as `wrong-level` is ([`models.md`](models.md)
+  § 5.1). `study prep` refuses a case resting on it, so a body left without
+  a material never reaches a solve.
 - A material that holds the property neither under its own name nor
   under an equivalent form of it (§ 1) is an error of `project check` at
   the material's `properties.<property>`, `property-missing`, naming the
@@ -383,6 +392,30 @@ formulation reads. A value held under an equivalent form is a finding of
 `project check` at the assignment's `datasets.<property>`,
 `form-unconverted`. The finding says what would be right: a dataset of the
 property the formulation reads. `study prep` refuses a case resting on it.
+
+**Where the physics reads no property.** A condition whose kind fixes the
+formulation's unknown itself may stand on a body, as electrostatics'
+`potential` may ([`models.md`](models.md) § 4.3). The unknown is then held
+throughout the body and on its surface, and the formulation reads no
+property in it ([`../science/electrostatics.md`](../science/electrostatics.md)
+§ 3.1). So none of the steps above is done for that body:
+
+- no property is read of the material that fills it;
+- no `property-missing`, `dataset-varies` or `form-unconverted` is found
+  there;
+- the study's cases hold no dataset of it, so a change to that material's
+  data makes no new case of that study;
+- each property there is **unspecified**: the material may lack it, its
+  key missing or present with no dataset under it, or the body may be
+  assigned no material at all,
+  and asking for it gives nothing, never an error (the person,
+  2026-12-15: a placeholder "unknown" or "unspecified" is fine where a
+  dielectric constant, a modulus and the like are missing). Where an
+  engine's input needs a value there, its map's placeholder is written
+  ([`translation.md`](translation.md) § 6.2, `unspecified`).
+
+A metal whose data is optical alone fills such a body in an electrostatic
+study, as it fills it in an optical study of the same drawing.
 
 **The case holds the data it used.** It holds:
 

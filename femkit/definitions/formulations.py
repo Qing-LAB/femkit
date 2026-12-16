@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Mapping
+from typing import Any, Literal, Mapping, NamedTuple
 
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
@@ -13,6 +13,36 @@ from femkit.core.schema import Measure, Model, Number, as_quantity, refuse
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import UnitError
 from femkit.definitions.properties import NAME
+from femkit.engines.stages import documents
+
+class Built(NamedTuple):
+    """The function space an element family builds: its name, as a formulation's unknown states it,
+    and its plain name, as a sentence says it."""
+    name: str
+    plain: str
+
+
+#: The element families, each with the one function space it builds (models.md § 6.4): `lagrange`,
+#: continuous across elements, builds H¹; `nedelec`, its tangential part alone continuous, builds
+#: H(curl). The one list a formulation's unknown takes its space from and a study's
+#: `numerics.element.family` its family, so no space is named twice.
+FAMILIES = {"lagrange": Built("H1", "H¹"), "nedelec": Built("Hcurl", "H(curl)")}
+Family = Literal[tuple(FAMILIES)]
+Space = Literal[tuple(dict.fromkeys(b.name for b in FAMILIES.values()))]
+#: A group's level, the stage programs' documents module's closed list (translation.md § 4): where a
+#: condition or a source kind stands.
+Level = Literal[documents.LEVELS]
+
+
+def building(space: str) -> list[str]:
+    """The element families that build ``space``, by its name, in the list's order (models.md
+    § 6.4)."""
+    return [family for family, built in FAMILIES.items() if built.name == space]
+
+
+def spoken_space(space: str) -> str:
+    """The plain name of the space named ``space``, as a sentence says it: `H¹`, `H(curl)`."""
+    return next(built.plain for built in FAMILIES.values() if built.name == space)
 
 
 class StepKind(Model):
@@ -51,9 +81,13 @@ class StepKindList(RootModel[dict[str, StepKind]]):
 
 
 class Unknown(Model):
-    """What the formulation solves for."""
+    """What the formulation solves for (models.md § 4.3): its name, its symbol, the function space an
+    element family builds for it (§ 6.4) and its unit."""
     name: str = Field(description="its name (`potential`)")
-    space: Literal["H1", "Hcurl"] = Field(description="its function space")
+    symbol: str = Field(description="its symbol, its science document's, as a kind's `defines` writes a quantity "
+                                    "(`phi`): a kind whose `defines` names it fixes the unknown itself")
+    space: Space = Field(description="its function space, one an element family builds",
+                         json_schema_extra={"doc": "models.md § 6.4"})
     unit: str = Field(description="its unit")
 
 
@@ -100,11 +134,21 @@ class Defines(Model):
 
 
 class KindSpec(Described):
-    """A condition or source kind: what it fixes in femkit's convention, and its parameters; it
-    stands on any group the component promises (geometry.md § 7)."""
+    """A condition or source kind: the levels of group it stands on, as its science document gives
+    it a meaning there — on a group of another level it is an error of `project check`, `wrong-level`
+    (models.md §§ 4.3, 5.1) — what it fixes in femkit's convention, and its parameters."""
+    levels: list[Level] = Field(min_length=1, description="the levels of group it stands on, each a level's word: "
+                                                          "`body`, `boundary`, `two_below` or `three_below`",
+                                json_schema_extra={"doc": "models.md § 4.3"})
     defines: Defines = Field(description="what it fixes in femkit's convention: the quantity, the normal, the sign",
                              json_schema_extra={"doc": "models.md § 9.1"})
     parameters: dict[str, ParameterSpec] = Field(default_factory=dict, description="each parameter")
+
+    @model_validator(mode="after")
+    def _once(self) -> "KindSpec":
+        refuse("KindSpec", [(("levels", i), say("{level} is written twice", level=level))
+                            for i, level in enumerate(self.levels) if level in self.levels[:i]])
+        return self
 
 
 class DerivedSpec(Described):

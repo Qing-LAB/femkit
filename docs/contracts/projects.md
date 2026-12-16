@@ -1046,7 +1046,7 @@ written, `machine-in-name`, naming the study and the machine.
     a formulation, the property list or the dispersion list declares, they
     must equal its help as that list states it: its sentence, then `, in`
     and its unit, or its units joined by ` or `
-    (`the potential the face is held at, in V`)
+    (`the potential the face or the body is held at, in V`)
     ([`web.md`](web.md) § 8.3). The comment never names the manual's
     chapter, which the file's head names (below). The same holds for a file
     femkit writes for the person to keep, such as an imported material

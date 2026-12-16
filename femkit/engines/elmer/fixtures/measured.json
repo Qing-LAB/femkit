@@ -3,6 +3,7 @@
   "measured": "2026-11-29",
   "square": "the unit square meshed by Gmsh at 0.1 m, eps_r 1, its left side held at 0 V by `Potential = 0.0`, its top and bottom insulating, each run's condition on its right side, written by femkit's renderer of Elmer's form: the potential Elmer's VTU holds along the right side, one value on each of its 11 nodes",
   "layered": "the same square, eps_r 1 for x < 0.5 m and 4 beyond, its left side at 0 V and its right at 1 V, its top and bottom insulating, the face x = 0.5 m an interface whose section names it alone: the potential along the face, one value on each of its 11 nodes",
+  "held": "the layered capacitor's slab meshed by Gmsh at 0.25 m, 31 nodes, eps_r 1 in its left layer, its left side at 0 V, its top and bottom insulating, the face x = 0.5 m an interface, its right layer `high` a body held at 1 V by its Body Force's `Potential = 1.0` and given the map's placeholder in its Material section, `Relative Permittivity = 1.0`, measured 2026-12-15: the largest difference at any node between the potential and min(2x, 1), the exact potential. Its Material section left empty, Elmer stops (`StatElecSolver: No > Relative permittivity < found!`); a placeholder of 7 gives the same Result Norm, 0.80589534916897776",
   "inputs": "the lines each run's input held for the rest of femkit's vocabulary, femkit's writer of that day writing them: the meaning of the square, per unit depth; its step, stationary; its element, lagrange of degree 1; and the vacuum permittivity, the charge s = eps0 giving 1 V",
   "bodies": {
     "square": {
@@ -72,6 +73,13 @@
       "on": "layered",
       "kind": "interface",
       "potential": 0.8
+    },
+    "held": {
+      "on": "held",
+      "kind": "potential",
+      "value": 1.0,
+      "line": "Potential = 1.0",
+      "deviation": 3.3e-16
     }
   }
 }

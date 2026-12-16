@@ -5,6 +5,8 @@ templates."""
 
 from __future__ import annotations
 
+import shutil
+
 import pytest
 
 from tests import kit
@@ -195,37 +197,80 @@ def test_a_study_breaking_its_own_rule_is_a_finding_at_its_key(tmp_path, old, ne
 
 
 
-@pytest.mark.parametrize("old, new, finding", [
-    ("[conditions.sides]", "[conditions.side]",
+PHYSICS, SQUARE = "physics/electrostatics.toml", "components/square/component.toml"
+
+
+@pytest.mark.parametrize("changes, finding", [
+    ([(PHYSICS, "[conditions.sides]", "[conditions.side]")],
      ("not-promised", "physics:electrostatics:conditions.side", "conditions.side", "side",
       ('"sides"', '"left"', '"right"', '"domain"'))),
-    ("[conditions.sides]", "[conditions.top]",
+    ([(PHYSICS, "[conditions.sides]", "[conditions.top]")],
      ("not-promised", "physics:electrostatics:conditions.top", "conditions.top", "top",
       ('"left"', '"right"', '"domain"', '"sides"'))),
-    ('kind = "insulating"\n',
-     'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "middle"\n'
-     'value = {value = 1, unit = "C/m^3"}\n',
+    ([(PHYSICS, 'kind = "insulating"\n',
+       'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "middle"\n'
+       'value = {value = 1, unit = "C/m^3"}\n')],
      ("not-promised", "physics:electrostatics:sources.charge.on", "sources.charge.on", "middle",
       ('"sides"', '"left"', '"domain"', '"right"'))),
-    ('2 = "per unit depth"', '3 = "full"',
+    ([(PHYSICS, '2 = "per unit depth"', '3 = "full"')],
      ("no-meaning", "physics:electrostatics:meaning.2", "meaning.2", None, ('"per unit depth"', '"axisymmetric"'))),
+    # a kind on a group of a level it does not stand on (models.md § 4.3)
+    ([(PHYSICS, "[conditions.sides]", '[conditions.domain]\nkind = "insulating"\n\n[conditions.sides]')],
+     ("wrong-level", "physics:electrostatics:conditions.domain", "conditions.domain", "domain",
+      ('"left"', '"right"', '"sides"'))),
+    ([(PHYSICS, 'kind = "insulating"\n',
+       'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "left"\n'
+       'value = {value = 1, unit = "C/m^3"}\n')],
+     ("wrong-level", "physics:electrostatics:sources.charge.on", "sources.charge.on", "left", ('"domain"',))),
+    ([(SQUARE, "sides = 1\n", "sides = 1\ncorner = 0\n"),
+      (PHYSICS, "[conditions.sides]",
+       '[conditions.corner]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n\n[conditions.sides]')],
+     ("wrong-level", "physics:electrostatics:conditions.corner", "conditions.corner", "corner",
+      ('"domain"', '"left"', '"right"', '"sides"'))),
 ], ids=["a misspelled group", "a group not promised", "a source on a group not promised",
-        "no meaning for the dimension"])
-def test_what_the_pairing_finds_in_a_physics_is_said_once_at_the_physics_key(tmp_path, old, new, finding):
+        "no meaning for the dimension", "a face kind on a body", "a body kind on a face", "a potential on a point"])
+def test_what_the_pairing_finds_in_a_physics_is_said_once_at_the_physics_key(tmp_path, changes, finding):
     """Fails if a physics a study pairs with a component that does not promise a group it names, or
     which states no meaning for the component's dimension, is not one finding at the physics' key
     that names it — every group the component promises, or the meanings that would do, its
     choices — or is said on the study as well, so the physics shows complete (models.md § 5.1: "The
     pairing is checked before anything runs, and said once, in the file that needs changing, at the
-    key that names what is wrong")."""
+    key that names what is wrong"); or a condition or a source on a group of a level its kind does not
+    stand on is not one `wrong-level` error at the physics' key, the component's groups at the kind's
+    levels its choices (models.md §§ 4.3, 5.1)."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
-    kit.rewrite(folder / "physics" / "electrostatics.toml", old, new)
+    for file, old, new in changes:
+        kit.rewrite(folder / file, old, new)
     result = kit.run("project.check", project="laplace_square")
     code, subject, key, label, choices = finding
-    assert [(i.code, i.subject, i.file, i.key, i.label, i.choices) for i in result.issues if i.severity == "error"] == [
-        (code, subject, "physics/electrostatics.toml", key, label, choices)]
+    assert [(i.code, i.subject, i.file, i.key, i.label, set(i.choices)) for i in result.issues
+            if i.severity == "error"] == [(code, subject, PHYSICS, key, label, set(choices))]
     states = {p.part: p.state for p in result.parts}
     assert states["physics:electrostatics"] == "errors" and states["study:potential_distribution"] != "errors"
+
+
+def test_a_kinds_level_is_judged_by_each_studys_own_component_and_said_once(tmp_path):
+    """Fails if a condition whose kind stands on a face, on a group that is a face in one study's
+    component and a body in two others', is not one `wrong-level` error at the physics' key naming
+    the two studies where it is wrong and their component — never the study where the group is a face
+    — or is said once for each study: a physics serves several components, so a key may be right in
+    one study and wrong in another, and one problem is one finding (models.md § 5.1: "It is given once
+    per key and code, however many studies show it, and its one message names each study where it is
+    wrong, with its component"; core.md § 10)."""
+    folder = kit.copy_template(tmp_path / "projects", "laplace_square")
+    strip = folder / "components" / "strip"
+    shutil.copytree(folder / "components" / "square", strip)
+    kit.rewrite(strip / "component.toml", "sides = 1\n", "sides = 2\n")
+    study = (folder / STUDY).read_text()
+    for name in ("second", "third"):
+        (folder / "studies" / f"{name}.toml").write_text(study.replace('component = "square"', 'component = "strip"'))
+    kit.rewrite(folder / PROJECT, 'components = ["square"]', 'components = ["square", "strip"]')
+    kit.rewrite(folder / PROJECT, 'studies = ["potential_distribution"]',
+                'studies = ["potential_distribution", "second", "third"]')
+    (found,) = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "wrong-level"]
+    assert (found.file, found.key, found.label) == (PHYSICS, "conditions.sides", "sides")
+    named = set(kit.apart(found.sentence))
+    assert {"second", "third", "strip"} <= named and "potential_distribution" not in named, named
 
 
 MESH, STUDY, PROJECT = "mesh/uniform.toml", "studies/potential_distribution.toml", "project.toml"
@@ -271,26 +316,6 @@ def test_an_axis_is_blamed_only_for_a_value_that_fails_in_its_keys_place(tmp_pat
     issues = kit.run("project.check", project="laplace_square").issues
     assert [i.label for i in issues if i.code in ("bad-axis", "bad-axis-value") and i.file == STUDY] == wrong
     assert any(i.severity == "error" and not i.subject.startswith("study:potential_distribution:axes") for i in issues)
-
-
-@pytest.mark.parametrize("old, new", [
-    ("[conditions.sides]", '[conditions.domain]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n\n'
-                           "[conditions.sides]"),
-    ('kind = "insulating"\n',
-     'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "left"\n'
-     'value = {value = 1, unit = "C/m^3"}\n'),
-], ids=["a condition on the body", "a source on a face"])
-def test_a_condition_or_a_source_stands_on_any_group_the_component_promises(tmp_path, old, new):
-    """Fails if a condition or a source on a group the component promises is a finding for the
-    group's dimension — a potential held on the body, a charge density on a face — or the physics
-    or the study shows other than complete: femkit never judges whether a group suits what is
-    stated on it (models.md § 5.1; geometry.md § 7; ADR 0033 decision 3)."""
-    folder = kit.copy_template(tmp_path / "projects", "laplace_square")
-    kit.rewrite(folder / "physics" / "electrostatics.toml", old, new)
-    result = kit.run("project.check", project="laplace_square")
-    assert result.issues == [] and result.ok()
-    states = {p.part: p.state for p in result.parts}
-    assert states["physics:electrostatics"] == states["study:potential_distribution"] == "complete"
 
 
 UNLOADABLE_FIRST = ('[[rules]]\nstate = "unloadable"\nwhen = "not loads"\n\n'
@@ -356,15 +381,24 @@ def test_a_name_the_project_file_misspells_has_the_list_put_right_as_its_one_fin
         ("no-such-part", "studies", '["potential_distribution"]', ())]
 
 
-def test_a_step_kind_its_formulation_does_not_support_is_a_finding_whatever_the_component(tmp_path):
-    """Fails if a step asking a kind its physics' formulation does not support is a finding only
-    while the study's component is there to pair: the kind is the step's and the physics' alone
-    (models.md § 5.1: "The step kind is the step's own, checked whether or not its component is
-    there")."""
+@pytest.mark.parametrize("old, new, finding", [
+    (STEP, 'kind = "frequency"\n', ("unsupported-kind", "steps.potential.kind", ('"stationary"',))),
+    ('family = "lagrange"', 'family = "nedelec"', ("wrong-element", "numerics.element.family", ('"lagrange"',))),
+], ids=["a step kind", "an element family"])
+def test_a_step_kind_or_an_element_its_formulation_cannot_take_is_a_finding_whatever_the_component(
+        tmp_path, old, new, finding):
+    """Fails if a step asking a kind its physics' formulation does not support, or a study whose
+    element family builds another function space than the formulation's unknown — a Nédélec element,
+    H(curl), for electrostatics' potential in H1 — is a finding only while the study's component is
+    there to pair, or offers other choices than what would do: each is the study's own, held to its
+    step's formulation (models.md § 5.1: "The step kind and the element family are the study's own,
+    each held to its step's formulation whether or not its component is there"; § 6.4: "A study whose
+    element family builds another space than the unknown of a formulation its steps solve is an error
+    of `project check`, `wrong-element`, at the study's `numerics.element.family`")."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
-    kit.rewrite(folder / "studies" / "potential_distribution.toml", STEP, 'kind = "frequency"\n')
-    kit.rewrite(folder / "studies" / "potential_distribution.toml", 'component = "square"', 'component = "round"')
+    kit.rewrite(folder / STUDY, old, new)
+    kit.rewrite(folder / STUDY, 'component = "square"', 'component = "round"')
     issues = kit.run("project.check", project="laplace_square").issues
     assert "component" in [i.key for i in issues if i.code == "no-such-part"]
-    assert [(i.key, i.choices) for i in issues if i.code == "unsupported-kind"] == [
-        ("steps.potential.kind", ('"stationary"',))]
+    code, key, choices = finding
+    assert [(i.file, i.key, i.choices) for i in issues if i.code == code] == [(STUDY, key, choices)]

@@ -1,6 +1,9 @@
 # Elmer's map of electrostatics (translation.md § 6.1): a row for every key of the formulation, and of
-# its meaning, step kind and numerics, at each level of group Elmer's routes keep — a body and a
-# boundary, ElmerGrid keeping no other (geometry.md § 8) — and each choice.
+# its meaning, step kind and numerics, at each level of group a key may stand on that Elmer's routes
+# keep — a body and a boundary, ElmerGrid keeping no other (geometry.md § 8) — and each choice that can
+# be built. A condition or a source kind has rows at the levels its formulation declares alone
+# (models.md § 4.3): a kind on a group of another level is an error of `project check`, never a row;
+# so is an element family that cannot build the potential's space, H1 (models.md § 6.4).
 #
 # Each row a run checked names it, `checked`, a run of fixtures/measured.json beside Elmer's parser:
 # the unit square, eps_r = 1, its left side at 0 V, its top and bottom insulating, the kind under test
@@ -11,7 +14,9 @@
 # continuous across it (2026-11-29, two materials in series). `Relative Permittivity = e` with e = 1
 # and the charge s = eps0 gives 1 V on the right side, s / (eps0 e), so Elmer takes the value as femkit
 # states it, neither scaled by eps0 nor negated; with e = 1 and 4, the two layers give 0.8 V along
-# their face. A row no run has checked yet is written all the same, with a note.
+# their face. A body held at a potential is its Body Force's `Potential = v`, a Dirichlet condition for
+# a body (ElmerSolver Manual § 8.1), checked on the layered capacitor's slab, its right layer held at
+# 1 V. A row no run has checked yet is written all the same, with a note.
 schema = 1
 writes = ["solve/elmer-vtu"]    # beside the run-status record every solve's check writes (stages.toml)
 
@@ -34,35 +39,42 @@ sign = 1
 unit = "F/m"
 checked = "surface_charge"
 
+# In a body the physics holds, where electrostatics reads no permittivity, its placeholder (translation.md
+# § 6.2): that body's Material section alone, marked unspecified above it. Elmer 26.2 stops without it,
+# `StatElecSolver: No > Relative permittivity < found!`, and 1 or 7 there gives the same Result Norm
+# (2026-12-15, the run `held`).
 [properties.relative_permittivity]
-body = { outcome = "exact", section = "material", keyword = "Relative Permittivity", sign = 1, unit = "1", checked = "layered" }
 boundary = { outcome = "left_out", note = "Elmer reads a material on a body alone" }
+
+[properties.relative_permittivity.body]
+outcome = "exact"
+section = "material"
+keyword = "Relative Permittivity"
+sign = 1
+unit = "1"
+checked = "layered"
+unspecified = { value = 1, why = "Elmer's electrostatics solver stops on a body whose material holds no permittivity, a held one too; no answer depends on it" }
 
 [conditions.potential.value]
 boundary = { outcome = "exact", section = "boundary_condition", keyword = "Potential", sign = 1, unit = "V", checked = "potential" }
-body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
+body = { outcome = "exact", section = "body_force", keyword = "Potential", sign = 1, unit = "V", checked = "held" }
 
 # A kind with no parameter: its Boundary Condition section names its group alone.
 [conditions.insulating]
 boundary = { outcome = "exact", section = "boundary_condition", checked = "potential" }
-body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
 
 [conditions.surface_charge.value]
 boundary = { outcome = "exact", section = "boundary_condition", keyword = "Surface Charge Density", sign = 1, unit = "C/m^2", checked = "surface_charge" }
-body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
 
 [conditions.normal_flux.value]
 boundary = { outcome = "exact", section = "boundary_condition", keyword = "Surface Charge Density", sign = -1, unit = "C/m^2", checked = "normal_flux" }
-body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
 
 [conditions.interface]
 boundary = { outcome = "exact", section = "boundary_condition", checked = "layered" }
-body = { outcome = "unsupported", why = "femkit writes a condition in Elmer's Boundary Condition sections alone; how Elmer's input states one on a body is not measured" }
 
 # No run has checked a source yet: written all the same, with the note.
 [sources.charge_density.value]
 body = { outcome = "exact", section = "body_force", keyword = "Charge Density", sign = 1, unit = "C/m^3" }
-boundary = { outcome = "unsupported", why = "femkit writes a source in Elmer's Body Force sections alone; how Elmer's input states one on a boundary is not measured" }
 
 # The meaning of the square, per unit depth, held by the runs above, the potential linear across it,
 # 0.5 V at x = 0.5 m. `full`, a 3-D frame, and `axisymmetric` — which coordinate Elmer's Axi Symmetric
@@ -80,7 +92,6 @@ stationary = { outcome = "exact", section = "simulation", keyword = "Simulation 
 [numerics.element]
 "lagrange/1" = { outcome = "exact", section = "solver", keyword = "Element", word = '"n:1"', checked = "potential" }
 "lagrange/*" = { outcome = "unsupported", why = "femkit writes Elmer's Lagrange element of degree 1 alone, `n:1`; Elmer's word for a higher degree is not measured" }
-"nedelec/*" = { outcome = "unsupported", why = "femkit writes no element of Elmer's of the Nedelec family for electrostatics" }
 
 [numerics.solver.kind]
 direct = { outcome = "exact", section = "solver", keyword = "Linear System Solver", word = "Direct" }

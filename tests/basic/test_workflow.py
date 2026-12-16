@@ -2292,7 +2292,7 @@ def test_the_writer_is_handed_femkits_convention_with_the_engines_row_and_the_so
     (given,) = made_of(solve)["record"]["documents"]["writer_input"]
     (flux,) = [c["values"]["value"] for c in given["conditions"] if c["kind"] == "normal_flux"]
     assert (flux["value"], flux["unit"]) == (1e-09, "C/m^2")
-    assert given["translation"]["normal_flux"]["value"] == {"keyword": "Surface Charge Density", "sign": -1,
+    assert given["translation"]["normal_flux"]["boundary"]["value"] == {"keyword": "Surface Charge Density", "sign": -1,
                                                             "unit": "C/m^2", "section": "boundary_condition"}
     permittivity = given["materials"]["domain"]["relative_permittivity"]
     assert given["properties"]["relative_permittivity"] == {"keyword": "Relative Permittivity", "sign": 1, "unit": "1",
@@ -2302,19 +2302,6 @@ def test_the_writer_is_handed_femkits_convention_with_the_engines_row_and_the_so
         "Surface Charge Density", parser.NEGATED.format("1e-09"))
     assert (rows[permittivity["handle"]]["keyword"], rows[permittivity["handle"]]["asked"]) == (
         "Relative Permittivity", "1.0")
-
-
-def test_an_element_family_its_engine_cannot_write_is_refused_at_prep_by_name(laplace, here):
-    """Fails if `study prep` of a study whose element family its engine's writer cannot write
-    writes the solve with another family — Elmer's nodal element for a Nedelec one — rather than
-    refusing the case, `Refused` · `unsupported`, naming the study's family (models.md § 9.1: "any
-    family but `lagrange`, is `unsupported` by its row"; § 7: until plan § 4 item 14e, "the code
-    refuses the whole `study prep` for a line that an engine's writer names as one it cannot write,
-    `Refused` · `unsupported`"). With 14e it is held back, and prep exits 0."""
-    kit.rewrite(laplace / "studies" / "potential_distribution.toml", 'family = "lagrange"', 'family = "nedelec"')
-    with kit.refused(Refused, "unsupported", "numerics:element.family"):
-        prepped()
-    assert not (laplace / "runs").exists()
 
 
 def _charged(laplace: Path) -> None:
@@ -2341,23 +2328,23 @@ def test_a_physics_source_the_engines_input_cannot_hold_refuses_the_case_naming_
 
 
 @pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
-def test_a_condition_on_a_group_the_engines_mesh_keeps_none_of_refuses_prep_naming_it(laplace, here, engine):
-    """Fails if `study prep` writes a solve whose condition stands on a point of the square — a level
-    the engine's route keeps no group of in a 2-D frame: ElmerGrid keeping the names of bodies and
-    faces alone, Netgen keeping no group of points in 2-D — or stops otherwise than `Refused` ·
-    `unsupported` naming that group, when `project check` finds nothing in it; or if that refusal
-    stops `study flow` showing the study (models.md § 9.1: "A line on a level the route does not
-    keep, such as a condition on a point in Elmer, is `unsupported`"; translation.md § 5: "An
-    engine's route keeps the levels that every stage of it keeps"; geometry.md § 8: Netgen "In 2-D …
-    keeps no group of points"; models.md § 7: a line the engine cannot take refuses `study prep`
-    until plan § 4 item 14e)."""
-    kit.rewrite(laplace / "components" / "square" / "component.toml", "sides = 1\n", "sides = 1\ncorner = 0\n")
-    kit.rewrite(laplace / "physics" / "electrostatics.toml", "[conditions.sides]\n",
-                '[conditions.corner]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n\n[conditions.sides]\n')
+def test_a_line_on_a_group_the_engines_mesh_keeps_none_of_refuses_prep_naming_it(laplace, here, engine):
+    """Fails if `study prep` writes a solve whose material fills a point of the square — a level the
+    engine's route keeps no group of in a 2-D frame: ElmerGrid keeping the names of bodies and faces
+    alone, Netgen keeping no group of points in 2-D — or stops otherwise than `Refused` ·
+    `unsupported` naming that group, when `project check` finds nothing in it, since a material
+    fills any group; or if that refusal stops `study flow` showing the study (models.md § 9.1: "A
+    line on a level the route does not keep is `unsupported`, its reason naming the stage that drops
+    the level"; translation.md § 5: "An engine's route keeps, in a frame, the levels that every stage
+    of it keeps there"; geometry.md § 8: Netgen "In 2-D … keeps no group of points"; models.md § 7: a
+    line the engine cannot take refuses `study prep` until plan § 4 item 14e)."""
+    component = laplace / "components" / "square" / "component.toml"
+    kit.rewrite(component, "sides = 1\n", "sides = 1\ncorner = 0\n")
+    component.write_text(component.read_text() + '\n[assign.corner]\nmaterial = "vacuum"\n')
     assert kit.run("project.check", project="laplace_square").issues == []
     with kit.refused(Refused, "unsupported", "group:corner") as caught:
         prepped(engine=engine)
-    assert "condition:corner:value" in kit.apart(caught.value.sentence)   # every line in the one refusal
+    assert "material:corner:relative_permittivity" in kit.apart(caught.value.sentence)   # every line in the one refusal
     assert not (laplace / "runs").exists()
     assert flow(engine=engine).graph.nodes
 

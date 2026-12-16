@@ -37,7 +37,7 @@ if TYPE_CHECKING:                        # the type of a refused element's why, 
     from femkit.core.sentence import Sentence
 
 #: The shape of what a writer is handed and returns (models.md § 2).
-SCHEMA = 5
+SCHEMA = 6
 #: The word femkit writes before each value's origin, in the comment directly above the line that
 #: spells it (models.md § 9.1).
 ORIGIN = "from"
@@ -133,7 +133,8 @@ class Handed:
     scaling: Value                       # the coordinates' scaling, the frame's unit to the engine's length unit
     mesh: Value                          # the name the solve's run reads its mesh by
     groups: tuple[Group, ...]
-    materials: dict[str, dict[str, Value]]    # each assigned group's properties, by the property list's name
+    materials: dict[str, dict[str, Value]]    # each assigned group's properties, by the property list's name;
+    #   in a body the physics holds, each one's placeholder its engine's map states
     conditions: tuple[Condition, ...]
     sources: tuple[Condition, ...]
     numerics: dict[str, Value]           # the element's family and degree, each; the solver's kind and tolerance
@@ -142,8 +143,9 @@ class Handed:
     statements: dict[str, Value]         # what the study states under the engine's name
     writes: dict[str, Value] = field(default_factory=dict)   # each artifact type a solve of the formulation
     #   may write, by its type: its file, as artifacts.toml declares it, which the writer names its outputs by
-    translation: dict[str, dict[str, Translation]] = field(default_factory=dict)   # each condition and source
-    #   kind the engine takes, by its name: each parameter's row of the engine's definition's table
+    translation: dict[str, dict[str, dict[str, Translation]]] = field(default_factory=dict)   # each condition
+    #   and source kind the engine takes, by its name, then by each level of group its line is written at:
+    #   each parameter's row of the engine's map there
     properties: dict[str, Translation] = field(default_factory=dict)   # each material property the engine
     #   takes, by the property list's name: its row of the engine's definition's table
     constant_rows: dict[str, Translation] = field(default_factory=dict)   # each constant the engine takes,

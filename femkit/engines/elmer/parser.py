@@ -9,10 +9,13 @@ formats, by the one API of `femkit/engines/parsing.py`.
   with Elmer 26.2; each condition,
   material property and constant, the dimension's meaning, the step's kind and the element by its row
   of Elmer's definition's translation table, applied generically — one with no row refused by name.
-  A group of the frame's dimension is a Body section, any other a Boundary Condition, so a material
-  on a group that is no body, and a condition on a body, are refused by name too; so is a group the
-  conversion that makes Elmer's mesh does not keep, and everything stated on it (models.md § 9.1).
-  It converts nothing and names no origin.
+  A group of the frame's dimension is a Body section, with its Material and, where a condition holds
+  it, its Body Force — a body held at a potential, `Potential = v` there (ElmerSolver Manual § 8.1) —
+  any other a Boundary Condition; a condition by its kind's row at the group's level, so a material
+  on a group that is no body, and a condition at a level its kind has no row of, are refused by name
+  too; so is a group the conversion that makes Elmer's mesh does not keep, and everything stated on
+  it (models.md § 9.1). In a body the physics holds, the property it is handed is its map's
+  placeholder, its origin saying so. It converts nothing and names no origin.
 - `status(run)` — Elmer's log and exit code to the run-status record: the values it resolved,
   echoed after `ListEchoKeywords`; each linear iteration's residual; each solve's `ComputeChange`
   norm and its `Result Norm`; each solver's assembly and solve times; whether a linear solve did not
@@ -147,6 +150,38 @@ def _constants(handed: form.Handed, refused: list) -> list[form.Entry]:
     return entries
 
 
+def _condition(handed: form.Handed, c: form.Condition | None, g: form.Group, section: str, refused: list,
+               rows: list) -> list[form.Entry]:
+    """Each line of the condition ``c`` on the group ``g``, by its kind's rows at the group's level,
+    in the section ``section``, each with its parameters row; a kind with no row at that level
+    refused by name, as is a parameter with none; none for no condition."""
+    if c is None:
+        return []
+    level = documents.placed(g.dimension, handed.dimension)
+    table = handed.translation.get(c.kind, {}).get(level)
+    if table is None:
+        refused += [(h, say("femkit has no translation of the condition {kind} on {group}, {what}, for Elmer",
+                            kind=c.kind, group=g.name, what=Sentence.plain(_called(g, handed))))
+                    for h in [v.handle for v in c.values.values()] or [g.value.handle]]
+        return []
+    entries = []
+    for param, v in c.values.items():
+        t = table.get(param)
+        if t is None:
+            refused.append((v.handle, say("femkit has no translation of {kind}'s {parameter} for Elmer",
+                                          kind=c.kind, parameter=param)))
+            continue
+        asked = _translated(t, v)
+        entries.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
+        rows.append(form.Row(handle=v.handle, section=section, keyword=t.keyword, default=None, asked=asked))
+    return entries
+
+
+def _called(g: form.Group, handed: form.Handed) -> str:
+    """The group ``g`` as a message calls it (`documents.called`): a body, a face, an edge, a point."""
+    return documents.called(g.dimension, handed.dimension) or f"of dimension {g.dimension}"
+
+
 def write(handed: form.Handed) -> form.Form:
     """The form of Elmer's input for ``handed`` (models.md § 9.1), by the writer of its formulation
     (`FORMULATIONS`); a formulation it has none for refused by name."""
@@ -160,8 +195,9 @@ def write(handed: form.Handed) -> form.Form:
 def _electrostatics(handed: form.Handed) -> form.Form:
     """The form of Elmer's input for an `electrostatics` case: each condition, material property and
     constant, the meaning, the step's kind and the element by its row of Elmer's definition's
-    translation table, as it is handed; one with no row, a material on a group that is no body, a
-    condition on a body and a VTU file not of Elmer's naming refused by name."""
+    translation table, as it is handed — a condition on a body in its Body Force section, on any
+    other group in its Boundary Condition; one with no row, a material on a group that is no body and
+    a VTU file not of Elmer's naming refused by name."""
     refused: list[tuple[str, Sentence]] = []
     d = handed.defaults
     vtu = handed.writes.get(VTU)
@@ -188,7 +224,7 @@ def _electrostatics(handed: form.Handed) -> form.Form:
     constants = form.Section("Constants", tuple(_constants(handed, refused)))
     # A group Elmer's mesh does not keep has nothing written on it; of the rest, one of the frame's
     # dimension is a Body section, any other a Boundary Condition: femkit writes a material in a
-    # body's section alone, a condition in a boundary's alone (models.md § 9.1).
+    # body's section alone, a condition by its kind's row at the group's level (models.md § 9.1).
     for g in (g for g in handed.groups if not g.kept):
         refused.append((g.value.handle, say("the conversion that makes Elmer's mesh does not keep {group}, of "
                                             "dimension {dimension}, so nothing can be written on it; state it on a "
@@ -201,18 +237,18 @@ def _electrostatics(handed: form.Handed) -> form.Form:
                                    "{dimension}, below the frame's {frame}: give the material to a body", group=g.name,
                                    dimension=g.dimension, frame=handed.dimension))
                     for v in handed.materials.get(g.name, {}).values()]
-    for g in bodies:
-        c = next((c for c in handed.conditions if c.group == g.name), None)
-        refused += [(h, say("femkit writes a condition for Elmer on a face alone, and {group} is a body, of the "
-                            "frame's dimension {frame}: state the condition on a face", group=g.name,
-                            frame=handed.dimension))
-                    for h in (([v.handle for v in c.values.values()] or [g.value.handle]) if c is not None else [])]
+    conditions = {c.group: c for c in handed.conditions}
     members: list = [header, simulation, constants]
     rows: list[form.Row] = [_default_row(SIMULATION, "Steady State Max Iterations", d["steady_iterations"])]
+    forces: list[form.Section] = []
     for n, g in enumerate(bodies, 1):
+        force = f"Body Force {len(forces) + 1}"
+        held = _condition(handed, conditions.get(g.name), g, force, refused, rows)
+        if held:                          # a body a condition holds: its Body Force, numbered among them
+            forces.append(form.Section(force, tuple(held)))
         members.append(form.Section(f"Body {n}", (
             form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,)), form.Entry("Equation = 1"),
-            form.Entry(f"Material = {n}"))))
+            form.Entry(f"Material = {n}"), *((form.Entry(f"Body Force = {len(forces)}"),) if held else ()))))
         props, material = [], f"Material {n}"
         for prop, v in handed.materials.get(g.name, {}).items():
             t = handed.properties.get(prop)
@@ -224,6 +260,7 @@ def _electrostatics(handed: form.Handed) -> form.Form:
             props.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
             rows.append(form.Row(handle=v.handle, section=material, keyword=t.keyword, default=None, asked=asked))
         members.append(form.Section(material, tuple(props)))
+    members += forces
     members.append(form.Section("Equation 1", (form.Entry("Active Solvers(1) = 1"),)))
     solver = [form.Entry('Equation = "Electrostatics"'), form.Entry('Procedure = "StatElecSolve" "StatElecSolver"'),
               form.Entry(f'Variable = "{handed.unknown.capitalize()}"'),
@@ -253,25 +290,11 @@ def _electrostatics(handed: form.Handed) -> form.Form:
         form.Entry('Procedure = "ResultOutputSolve" "ResultOutputSolver"'),
         _entry("Output File Name", d["output_name"]),
         form.Entry("Output Format = vtu"), form.Entry("Save Geometry Ids = Logical True"))))
-    conditions = {c.group: c for c in handed.conditions}
     for n, g in enumerate(boundaries, 1):
-        entries, boundary = [form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,))], \
-            f"Boundary Condition {n}"
-        c = conditions.get(g.name)
-        table = handed.translation.get(c.kind) if c is not None else {}
-        if table is None:
-            refused += [(h, say("femkit has no translation of the condition {kind} for Elmer", kind=c.kind))
-                        for h in [v.handle for v in c.values.values()] or [g.value.handle]]
-        for param, v in (c.values.items() if c is not None and table is not None else ()):
-            t = table.get(param)
-            if t is None:
-                refused.append((v.handle, say("femkit has no translation of {kind}'s {parameter} for Elmer",
-                                              kind=c.kind, parameter=param)))
-                continue
-            asked = _translated(t, v)
-            entries.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
-            rows.append(form.Row(handle=v.handle, section=boundary, keyword=t.keyword, default=None, asked=asked))
-        members.append(form.Section(boundary, tuple(entries)))
+        boundary = f"Boundary Condition {n}"
+        members.append(form.Section(boundary, (
+            form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,)),
+            *_condition(handed, conditions.get(g.name), g, boundary, refused, rows))))
     for s in (s for s in handed.sources if s.group not in {g.name for g in handed.groups if not g.kept}):
         refused += [(v.handle, say("femkit has no translation of the source {kind} for Elmer", kind=s.kind))
                     for v in s.values.values()]

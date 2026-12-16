@@ -16,8 +16,9 @@ rows = "map"
 describe = "a property of a material, by its name in the property list"
 declared = "formulation"
 field = "properties"
-group = true
+group = true                  # on every level, since a material fills any group (materials.md § 5)
 unit = "property"
+unspecified = true            # its `body` row states the placeholder for a body the physics holds (translation.md § 6.2)
 
 [conditions]
 rows = "map"
@@ -26,6 +27,7 @@ declared = "formulation"
 field = "conditions"
 parameters = true
 group = true
+levels = true                 # on the levels each kind declares alone (models.md § 4.3)
 
 [sources]
 rows = "map"
@@ -34,6 +36,7 @@ declared = "formulation"
 field = "sources"
 parameters = true
 group = true
+levels = true                 # on the levels each kind declares alone (models.md § 4.3)
 
 [meaning]
 rows = "map"
@@ -63,6 +66,7 @@ declared = "schema"
 part = "models.study"
 field = "numerics"
 joined = ["element"]          # its choice the family and the degree, `lagrange/1`
+space = "element.family"      # a family that cannot build the unknown's space has no row (models.md § 6.4)
 
 [mesh]
 rows = "mesher"

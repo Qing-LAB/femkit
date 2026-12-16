@@ -11,12 +11,14 @@ NGSolve's formats, by the one API of `femkit/engines/parsing.py`.
   layout's key; a direct solve's solver, the declared default, where its row says. A condition kind
   with no parameter is its group's `natural` section alone, naming the group in its heading, as the
   weak form holds it with no term of its own. Each group is named in the heading of each section of
-  it, its origin above. A condition goes on a face alone, and a material property or a source over
-  a body alone, as femkit's library applies them (`ON`); one elsewhere is refused by name, as is
-  anything stated on a group the engine's mesh does not keep, one with no row, an iterative solve,
-  which the library does not build, and a physics named as a key of its step. It converts nothing
-  and names no origin. Its command runs NGSolve's solve entry, which runs femkit's main loop on the
-  tables, the run's messages its last argument.
+  it, its origin above. A condition or a source goes by its kind's row at the group's level — a
+  potential on a face or on a body each in its `fixed` section, femkit's library holding a body
+  whole — and a material property over a body alone, as femkit's library applies it (`ON`); one
+  elsewhere is refused by name, as is anything stated on a group the engine's mesh does not keep,
+  one with no row, an iterative solve, which the library does not build, and a physics named as a
+  key of its step. In a body the physics holds, the property it is handed is its map's placeholder,
+  its origin saying so. It converts nothing and names no origin. Its command runs NGSolve's solve
+  entry, which runs femkit's main loop on the tables, the run's messages its last argument.
 - `status(run)` and `read(source)` — femkit's one program package's, named here as its own
   (translation.md § 12.5): the run's messages to the run-status record, `program/status.py`; the
   export the main loop wrote, `nodes.npz`, to `form/nodes`, `program/read.py`.
@@ -50,10 +52,9 @@ INPUT, COMMENT, INDENT = "tables.toml", "#", ""
 #: tables, its messages its last argument (translation.md § 12.5), each placeholder filled when its
 #: folder is written. Its export, `NODES`, is the type of femkit's program package's read.
 COMMAND = ("{python}", "{zip}", "{solve}", INPUT, "{messages}")
-#: Where femkit's library applies what each kind of statement on a group states — `fixed` and
-#: `fluxes` on a face, `coefficient` and `sources` over a body (models.md § 9.1) — by the handle's
-#: first word.
-ON = {"condition": documents.BOUNDARY, "material": documents.BODY, "source": documents.BODY}
+#: Where femkit's library applies a material property, `coefficient`, over a body alone (models.md
+#: § 9.1); a condition and a source go where their kind's row at the group's level says.
+ON = documents.BODY
 #: The default that names a direct solve's solver, NGSolve's own name of its inverse.
 DIRECT = "direct_method"
 
@@ -235,12 +236,18 @@ def _groups(t: _Tables) -> None:
     h = t.handed
     groups = {g.name: g for g in h.groups}
     stated: list[tuple[str, form.Group, str, dict[str, form.Value], dict | None]] = []
+
+    def level(g: form.Group) -> str | None:
+        return documents.placed(g.dimension, h.dimension)
+
     for name, props in h.materials.items():
         stated.append(("material", groups[name], "material", props, h.properties))
     for c in h.conditions:
-        stated.append(("condition", groups[c.group], c.kind, c.values, h.translation.get(c.kind)))
+        stated.append(("condition", groups[c.group], c.kind, c.values,
+                       h.translation.get(c.kind, {}).get(level(groups[c.group]))))
     for s in h.sources:
-        stated.append(("source", groups[s.group], s.kind, s.values, h.translation.get(s.kind)))
+        stated.append(("source", groups[s.group], s.kind, s.values,
+                       h.translation.get(s.kind, {}).get(level(groups[s.group]))))
     for what, g, kind, values, rows in stated:
         handles = [v.handle for v in values.values()] or [g.value.handle]
         if not g.kept:
@@ -249,17 +256,17 @@ def _groups(t: _Tables) -> None:
                                                   group=g.name, dimension=g.dimension)))
             t.refused += [(hd, say("it stands on {group}", group=g.name)) for hd in handles if hd != g.value.handle]
             continue
-        if (documents.BODY if documents.placed(g.dimension, h.dimension) == documents.BODY else documents.BOUNDARY) \
-                != ON[what]:
-            t.refused += [(hd, say("femkit's library for NGSolve applies a {what} {where} alone, and {group} is of "
-                                   "dimension {dimension} in a {frame}-D frame", what=say(what),
-                                   where=say("on a face" if ON[what] == documents.BOUNDARY else "over a body"), group=g.name,
+        if what == "material" and level(g) != ON:
+            t.refused += [(hd, say("femkit's library for NGSolve applies a material over a body alone, and {group} is "
+                                   "of dimension {dimension} in a {frame}-D frame", group=g.name,
                                    dimension=g.dimension, frame=say(str(h.dimension))))
                           for hd in handles]
             continue
         if rows is None:
-            t.refused += [(hd, say("femkit has no translation of the {what} {kind} for NGSolve", what=say(what),
-                                   kind=kind)) for hd in handles]
+            t.refused += [(hd, say("femkit has no translation of the {what} {kind} on {group}, {called}, for NGSolve",
+                                   what=say(what), kind=kind, group=g.name,
+                                   called=Sentence.plain(documents.called(g.dimension, h.dimension)
+                                                         or f"of dimension {g.dimension}"))) for hd in handles]
             continue
         if not values:                 # a kind with no parameter: its natural section alone
             t.section(tables.NATURAL, g)

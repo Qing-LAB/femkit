@@ -13,6 +13,7 @@ midpoint alone, 0.5 V, would not."""
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -211,3 +212,56 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     attributes = held.value.attributes.model_dump(by_alias=True)
     assert (attributes["point"], attributes["engine"]) == ("mesh:uniform:size = 0.1 m", engine)
     assert not [v for v in attributes.values() if str(v) == case or (isinstance(v, str) and case in v)]
+
+
+#: The check of the held slab's read form, run inside `postprocess`: its nodes on each side of the
+#: face x = 0.5 m, and the largest distance of their potential from φ = min(2x, 1), with the units the
+#: form gives x and φ.
+HELD_FIELD = """\
+import json, sys
+import numpy, xarray
+with xarray.open_dataset(sys.argv[1]) as nodes:
+    x, phi = nodes["x"].values, nodes["potential"].values
+    units = [nodes["x"].attrs.get("units"), nodes["potential"].attrs.get("units")]
+print(json.dumps({"low": int((x < 0.5).sum()), "high": int((x > 0.5).sum()),
+                  "error": float(numpy.abs(phi - numpy.minimum(2 * x, 1)).max()), "units": units}))
+"""
+#: On the held slab a node's potential lies from φ = min(2x, 1) by round-off alone, `ROUND_OFF`:
+#: first-degree elements hold the piecewise-linear exact answer, the mesh conforming at the face
+#: x = 0.5 m, and the solve direct. Measured 2026-12-15 on the slab's mesh of 0.25 m: at most
+#: 3.3e-16 V in Elmer 26.2 (31 nodes), 5.6e-17 V in NGSolve 6.2.2606 (23 nodes).
+
+
+@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
+def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tmp_path, engine):
+    """Fails if the layered capacitor's slab, its right layer `high` a body held at 1 V in place of its
+    right side's condition and assigned no material, does not run through chapter 7's chain — the
+    prep, the geometry job, the case's job, each stage finished — or if any node of its read form,
+    on either side of the face x = 0.5 m, holds a potential farther than round-off from
+    φ = min(2x, 1): 2x through the left layer, 1 V throughout the held one, its surface included
+    (models.md § 9.1, "A body held at a potential"; science/electrostatics.md § 3.1: "the solution
+    in Ω is the one of the same problem with B cut out and its surface held at φ_D"; translation.md
+    § 8, test 4)."""
+    root = tmp_path / "projects"
+    project = kit.copy_template(root, "layered_capacitor", "held")
+    kit.rewrite(project / "physics" / "electrostatics.toml", "[conditions.right]", "[conditions.high]")
+    component = project / "components" / "slab" / "component.toml"
+    text = component.read_text()
+    component.write_text(text[:text.index("[assign.high]")])
+    for part in ("layer_energies", "layer_potentials"):    # their functions read no solve yet: they raise
+        shutil.rmtree(project / "observables" / part)
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    step = kit.apply("study.prep", project="held", study=STUDY, engine=engine)
+    assert step.ok(), step.issues
+    for job in ("geometry", engine):                     # one case: its job named by its engine alone
+        step = launched(step, job)
+    (form,) = (root / "held" / "runs" / STUDY / "local" / "read").glob("*/run-001/nodes.nc")
+    work = tmp_path / "field"
+    work.mkdir()
+    (work / "field.py").write_text(HELD_FIELD)
+    ran = kit.inside("postprocess", ["python", "field.py", form], work)
+    assert ran.ok, ran.stdout
+    checked = json.loads(ran.stdout.strip().splitlines()[-1])
+    assert checked["units"] == ["m", "V"] and checked["low"] and checked["high"], checked
+    assert checked["error"] < ROUND_OFF, checked

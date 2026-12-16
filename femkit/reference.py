@@ -249,7 +249,9 @@ def _schema_key_issues(cat, root: Path) -> list[Issue]:
     (definitions.md § 2.3; translation.md §§ 6.5, 8): each mesher's `[recipe]` rows to the mesh
     recipe's settings — none of a setting the schema does not hold, none of its settings left without
     a row — and each engine's map's rows of such a table, the study's numerics, to the keys and
-    choices the schema declares, every key and choice with its row; a table naming a part's schema the
+    choices the schema declares, every key and choice with its row, but an element family that cannot
+    build the space of the map's formulation's unknown, which has none (`engines.building`); a table
+    naming a part's schema the
     registry holds none of, refused at its key. Here, above both layers, as the definitions may not
     import the schemas, which the registry hands."""
     from femkit.projects.schemas import PartFile
@@ -272,7 +274,9 @@ def _schema_key_issues(cat, root: Path) -> list[Issue]:
             continue
         keys = engine_files.schema_keys(table, parts[t.part], t.field, t.joined, PartFile.model_fields)
         for name, m in cat.maps.items():
-            problems = engine_files.held_to(keys, [(place, r) for place, r in m.rows() if place[0] == table], [], units)
+            f = cat.formulations.get(name.partition("/")[2])
+            held = engine_files.building(keys, table, t, f.unknown.space) if f is not None else keys
+            problems = engine_files.held_to(held, [(place, r) for place, r in m.rows() if place[0] == table], [], units)
             out += _issues(DefinitionError(catalogue.located(root, "maps", name), problems)) if problems else []
     return out
 

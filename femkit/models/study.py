@@ -12,29 +12,43 @@ workflow.md § 2.2).
 
 What the pairing finds wrong is said once, in the file that needs changing, at the key that names
 what is wrong (models.md § 5.1): a group the component does not promise at the physics' or the
-recipe's key that names it; a meaning the physics lacks at its `meaning`; an axis of revolution
-the component lacks at its frame; a property a material lacks at the material's. A part the
-study uses that does not load says so on itself; what the study pairs with it is checked once it
-loads.
+recipe's key that names it; a condition or a source on a group of a level its kind does not stand
+on at the physics' key that names the group; a meaning the physics lacks at its `meaning`; an axis
+of revolution the component lacks at its frame; a property a material lacks at the material's; a
+body the physics reads that the component assigns no material at the component's `assign`. A part
+the study uses that does not load says so on itself; what the study pairs with it is checked once
+it loads. A body a physics holds — a condition whose kind fixes the unknown itself, standing on a
+body (`physics.held`, models.md § 4.3) — reads no property, so none of the material findings is
+made there (materials.md § 6).
 
 Its findings:
 - on the study, at its key: `bad-unit` (error), at `display`: a unit the unit table does not read;
   `unsupported-kind` (error), at `steps.<s>.kind`: choices, the step kinds the formulation
-  supports; `not-built` (error), at `steps.<s>`: each step after the first, several steps in one
-  study not built yet; `no-such-step` (error), at `steps.<s>.takes_from.<what>`: a step it takes from that is
-  not another of the study's — the others, with the quantity, its choices; `no-such-quantity`
-  (error), there: a quantity the step's formulation does not derive, its choices those it does;
-  `step-circle` (error), at `steps.<s>.takes_from`: steps taking from each other in a circle
-  (models.md § 4.5); the axes' (`axes.py`); each name it cites that names no
-  part (`parts.cited`);
+  supports; `wrong-element` (error), at `numerics.element.family`: a family that builds another
+  function space than the unknown of a formulation its steps solve — the families that build it,
+  its choices (models.md § 6.4); `not-built` (error), at `steps.<s>`: each step after the first,
+  several steps in one study not built yet; `no-such-step` (error), at `steps.<s>.takes_from.<what>`:
+  a step it takes from that is not another of the study's — the others, with the quantity, its
+  choices; `no-such-quantity` (error), there: a quantity the step's formulation does not derive, its
+  choices those it does; `step-circle` (error), at `steps.<s>.takes_from`: steps taking from each
+  other in a circle (models.md § 4.5); the axes' (`axes.py`); each name it cites that names no part
+  (`parts.cited`) — the step kind and the element family each whether or not its component is there;
 - on the paired parts, at their keys: `not-promised` (error), at the physics' or recipe's key
   naming a group the component does not promise — the groups it promises its choices;
+  `wrong-level` (error), at the physics' `conditions.<group>` or `sources.<name>.on`: a condition or
+  a source on a group of a level its kind does not stand on — said once for the physics, naming each
+  study where it is wrong with its component, the groups each such component promises at a level the
+  kind stands on its choices (`levels`, a check of the physics);
   `no-meaning` (error), at the physics' `meaning.<d>`: nothing stated for the component's
   dimension — the formulation's meanings for it, its choices; `no-axis` (error), at the
   component's `frame.symmetry.axis`: an axisymmetric physics paired with a frame stating no axis
   of revolution — the axes, its choices;
   `property-missing` (error), at the material's `properties.<p>`: a property a formulation reads,
-  held neither under it nor under an equivalent form of it; at the component's
+  held neither under it nor under an equivalent form of it; `unassigned` (error), at the
+  component's `assign`: a body the component promises and assigns no material, where a study's
+  formulation reads a property and its physics does not hold the body — said once for the
+  component, naming each body, the properties read and each study (`unassigned`, a check of the
+  component); at the component's
   `assign.<group>.datasets.<p>`, a dataset a step takes that no case can take yet (materials.md
   § 6): `form-unconverted` (error), one held under an equivalent form, which no case converts
   yet — the datasets held under the property itself its choices; `dataset-varies` (error), one
@@ -57,14 +71,16 @@ from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_refe
                                 meant, whole, written_keys)
 from femkit.core.units import MEMORY_LETTERS, UnitError
 from femkit.core.sentence import Sentence, lines, one_of, say, spoken
-from femkit.definitions.formulations import FormulationDefinition
+from femkit.definitions.formulations import FAMILIES, Family, FormulationDefinition, building, spoken_space
 from femkit.definitions.engines import Route, mesh_route
-from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
+from femkit.engines.stages import documents
+from femkit.geometry.component import AXISYMMETRIC, KEY as COMPONENT_KEY, Component, Symmetry
 from femkit.geometry.recipe import ORDER
 from femkit.materials.material import ValueDataset, varies_with
 from femkit.models import axes
 from femkit.models.parts import (ASSIGNMENT, DATASETS, PROPERTY, SIZE, Contract, cited, contract, datasets,
                                  material, objects)
+from femkit.models import physics as physics_part
 from femkit.models.physics import TABLES, Physics
 from femkit.projects import door
 from femkit.projects.addresses import Address
@@ -96,7 +112,7 @@ class PhysicsStep(Model):
 class Element(Model):
     """The finite element (models.md § 6.4)."""
 
-    family: Literal["lagrange", "nedelec"] = Field(description="the element family")
+    family: Family = Field(description="the element family", json_schema_extra={"doc": "models.md § 6.4"})
     degree: int = Field(ge=1, description="its polynomial degree, 1 or more")
 
 
@@ -351,6 +367,7 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
             yield c.issue(part, "display", code="bad-unit", label=unit,
                           sentence=say("the display unit {unit} does not read: {why}", unit=unit, why=exc.sentence))
     yield from _kinds(c, part, data)
+    yield from _elements(c, part, data)
     yield from _takes(c, part, data)
     yield from axes.check(c, part)
     yield from _pairing(c, part, data)
@@ -379,6 +396,24 @@ def _kinds(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
                           choices=closest(step.kind, f.kinds),
                           sentence=say("{formulation} does not support the {kind} kind of calculation",
                                        formulation=physics.formulation, kind=step.kind))
+
+
+def _elements(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
+    """The element family builds the function space of the unknown of each formulation the steps
+    solve (models.md § 6.4) — whatever the component it is paired with: one that builds another,
+    `wrong-element`, at the study's `numerics.element.family`, once, the families that build that
+    space its choices."""
+    family = data.numerics.element.family
+    for step in data.steps.values():
+        physics, f = formulation(c, step)
+        if f is not None and FAMILIES[family].name != f.unknown.space:
+            yield c.issue(part, "numerics", "element", "family", code="wrong-element", label=family,
+                          choices=building(f.unknown.space),
+                          sentence=say("a {family} element builds {space}; {formulation} solves for its {unknown} in "
+                                       "{its}", family=family, space=Sentence.plain(FAMILIES[family].plain),
+                                       formulation=physics.formulation, unknown=spoken(f.unknown.name),
+                                       its=Sentence.plain(spoken_space(f.unknown.space))))
+            return
 
 
 def _takes(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
@@ -436,14 +471,14 @@ def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     if k is None:
         return
     pairs = say("the study {study} pairs", study=part.address.name)
-    read: list[FormulationDefinition] = []
+    read: list[tuple[Physics, FormulationDefinition]] = []
     for step in data.steps.values():
         p = cites(c, "physics", step.physics, PhysicsStep)
         f = c.formulations.get(p.data.formulation) if p is not None else None
         if f is None:
             continue
-        read.append(f)
         physics: Physics = p.data
+        read.append((physics, f))
         here = say("{pairs} this physics with the component {component}", pairs=pairs, component=k.part.address.name)
         dimension = str(k.dimension)
         if k.dimension is not None and dimension not in physics.meaning:
@@ -470,6 +505,63 @@ def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     yield from _varies(c, part, data, k)
 
 
+def pairing(c: Checking) -> Iterator[tuple[ProjectPart, Contract]]:
+    """Each study of the project that loads, in the order of their names, with the contract of the
+    component it pairs where that loads and states its dimension — what a check said once for a
+    physics or a component over every study reads (models.md § 5.1)."""
+    for study in sorted((p for p in c.opened.parts.values() if isinstance(p.data, Study)),
+                        key=lambda p: p.address.name):
+        holder = cites(c, "component", study.data.component)
+        k = contract(c.opened, holder) if holder is not None else None
+        if k is not None and k.dimension is not None:          # else the study's own findings say why
+            yield study, k
+
+
+def _levels(c: Checking, part: ProjectPart) -> Iterator[Issue]:
+    """Each condition and source of the physics ``part`` on a group the component of a study pairing
+    it promises at a level its kind does not stand on (models.md §§ 4.3, 5.1): said once, `wrong-level`,
+    at the physics' key naming the group, naming each study where it is wrong with its component, where
+    the kind stands and what the group is, each called as a message calls a group — the groups every
+    such component promises at a level the kind stands on its choices. A group a component does not
+    promise is the study's own finding, `not-promised`; a kind the formulation lacks the physics'; a
+    group of a dimension its frame holds none of, the component's, `impossible-dimension`."""
+    data: Physics = part.data
+    f = c.formulations.get(data.formulation)
+    if f is None:
+        return
+    paired = [(study, k) for study, k in pairing(c)
+              if any(cites(c, "physics", step.physics, PhysicsStep) is part for step in study.data.steps.values())]
+    for table, _ in TABLES.items():
+        allowed = physics_part.kinds(f, table)
+        for name, entry in getattr(data, table).items():
+            spec = allowed.get(entry.kind)
+            group = name if table == "conditions" else entry.on
+            at = (table, name) if table == "conditions" else (table, name, "on")
+            if spec is None:
+                continue
+            wrong: dict[str, tuple[Contract, list[str]]] = {}
+            for study, k in paired:              # a group of no level: the component's own finding names it
+                level = physics_part.level(k.groups[group], k.dimension) if group in k.groups else None
+                if level is not None and level not in spec.levels:
+                    wrong.setdefault(str(k.part.address), (k, []))[1].append(study.address.name)
+            if not wrong:
+                continue
+            lacking = list(wrong.values())
+            would = [g for g in lacking[0][0].groups
+                     if all(g in k.groups and physics_part.level(k.groups[g], k.dimension) in spec.levels
+                            for k, _ in lacking)]
+            pairs = lines((say("{the} {studies} {pair} this physics with the component {component}",
+                               the=say("the study" if len(studies) == 1 else "the studies"),
+                               studies=studies[0] if len(studies) == 1 else studies,
+                               pair=say("pairs" if len(studies) == 1 else "pair"), component=k.part.address.name)
+                           for k, studies in lacking), "; ")
+            where = list(dict.fromkeys(w for k, _ in lacking for w in physics_part.standing(spec, k.dimension)))
+            what = list(dict.fromkeys(physics_part.called(k.groups[group], k.dimension) for k, _ in lacking))
+            yield c.issue(part, *at, code="wrong-level", label=group, choices=closest(group, would),
+                          sentence=say("{pairs}: {kind} stands on {where}; {group} is {what}", pairs=pairs,
+                                       kind=entry.kind, where=one_of(where), group=group, what=one_of(what)))
+
+
 def _promised(c: Checking, holder: ProjectPart, at: tuple[str, ...], k: Contract, group: str,
               here: Sentence) -> Iterator[Issue]:
     """``group``, named at ``at`` of ``holder``, is a group the component promises (geometry.md
@@ -481,24 +573,68 @@ def _promised(c: Checking, holder: ProjectPart, at: tuple[str, ...], k: Contract
                                    meant=meant(group, would)))
 
 
-def _filled(c: Checking, part: ProjectPart, k: Contract, read: list[FormulationDefinition]) -> Iterator[Issue]:
+def reads(read: list[tuple[Physics, FormulationDefinition]], k: Contract, group: str) -> list[str]:
+    """The properties the steps' physics, ``read``, each with its formulation, read in ``group`` of
+    ``k``'s component, in their order: each its formulation reads, but where the physics holds the
+    group, which reads none there (`physics.held`; materials.md § 6)."""
+    return sorted({p for physics, f in read if group not in physics_part.held(physics.conditions, f, k.groups,
+                                                                                 k.dimension)
+                   for p in f.properties})
+
+
+def _filled(c: Checking, part: ProjectPart, k: Contract,
+            read: list[tuple[Physics, FormulationDefinition]]) -> Iterator[Issue]:
     """Each material the component assigns — the project's own, or the global library's, as its
-    name finds it (materials.md § 4) — provides every property the steps' formulations read, held
-    under it or under an equivalent form of it (§ 1): said at the material's own key, in its own
-    file; one found nowhere is the component's own finding (`materials/assign.py`)."""
-    needed = sorted({p for f in read for p in f.properties})
+    name finds it (materials.md § 4) — provides every property the steps' formulations read in the
+    group it fills (`reads`), held under it or under an equivalent form of it (§ 1): said at the
+    material's own key, in its own file; one found nowhere is the component's own finding
+    (`materials/assign.py`). A body the physics holds reads none (§ 6)."""
     for group, assigned in k.assign.items():
         m = material(c.opened, assigned.material) if assigned.material is not None else None
         if m is None:
             continue
         held = datasets(c, m)
-        for prop in needed:
+        for prop in reads(read, k, group):
             if not held.get(prop):
                 yield c.issue(m, "properties", prop, code="property-missing", label=prop,
                               sentence=say("the study {study} reads the {property} of this material, which fills "
                                            "{group} in {component}: it holds no {property}, nor a form of it",
                                            study=part.address.name, property=spoken(prop), group=group,
                                            component=k.part.address.name))
+
+
+def _unassigned(c: Checking, part: ProjectPart) -> Iterator[Issue]:
+    """Each body the component ``part`` promises and assigns no material, where a study pairing it
+    reads a property there — its physics' formulation reading one and its physics not holding the
+    body (`reads`) — said once, `unassigned`, at the component's `assign`, naming each such body, the
+    properties read and each study (materials.md § 6; models.md § 5.1). femkit never fills such a
+    value in: the answer depends on it."""
+    bodies: dict[str, None] = {}
+    studies: dict[str, None] = {}
+    properties: dict[str, None] = {}
+    for study, k in pairing(c):
+        if k.part is not part:
+            continue
+        read = [(physics, f) for step in study.data.steps.values() for physics, f in [formulation(c, step)]
+                if f is not None]
+        for group, dimension in k.groups.items():
+            if group in k.assign or physics_part.level(dimension, k.dimension) != documents.BODY:
+                continue
+            props = reads(read, k, group)
+            if props:
+                bodies[group] = studies[study.address.name] = None
+                properties.update(dict.fromkeys(props))
+    if bodies:
+        named = list(bodies)
+        yield c.issue(part, *c.opened.layout.objects[ASSIGNMENT].keys, code="unassigned", label=named[0],
+                      sentence=say("{the} {studies} {read} the {properties} of {bodies}, which this component assigns "
+                                   "no material: assign {each} a material",
+                                   each=say("it" if len(named) == 1 else "each"),
+                                   the=say("the study" if len(studies) == 1 else "the studies"), studies=list(studies),
+                                   read=say("reads" if len(studies) == 1 else "read"),
+                                   properties=[spoken(p) for p in properties],
+                                   bodies=say("the body {body}", body=named[0]) if len(named) == 1
+                                   else say("the bodies {bodies}", bodies=named)))
 
 
 def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterator[Issue]:
@@ -515,7 +651,8 @@ def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterato
       be right — under a kind that supplies none, a `value` of the property at zero frequency, its
       range `all` — the datasets the material holds that would do its choices, and, where no kind
       femkit declares supplies that variable, that none does yet.
-    What a kind supplies is its declaration's (`femkit/data/step_kinds.toml`)."""
+    What a kind supplies is its declaration's (`femkit/data/step_kinds.toml`). A body the step's physics
+    holds reads no property, so none is said there (§ 6)."""
     assign = c.opened.layout.objects[ASSIGNMENT].keys
     by_axes: dict[tuple[str, str], list[str]] = {}
     for key, axis in data.axes.items():
@@ -526,9 +663,10 @@ def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterato
     anywhere = {v for kind in c.step_kinds.values() for v in _supplied(c, kind.supplies)}
     said: set[tuple[str, str, str]] = set()
     for name, step in data.steps.items():
-        f, kind = formulation(c, step)[1], c.step_kinds.get(step.kind)
+        (physics, f), kind = formulation(c, step), c.step_kinds.get(step.kind)
         if f is None or kind is None:
             continue
+        holds = physics_part.held(physics.conditions, f, k.groups, k.dimension)
         supplied = _supplied(c, kind.supplies)
         solves = say("the step {step} of {study} is a {kind} calculation, which {supplies}", step=name,
                      study=part.address.name, kind=spoken(step.kind),
@@ -536,8 +674,8 @@ def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterato
                      else say("supplies no variable"))
         for group, assigned in k.assign.items():
             m = material(c.opened, assigned.material) if assigned.material is not None else None
-            held = datasets(c, m) if m is not None else {}
-            for prop in f.properties:
+            held = datasets(c, m) if m is not None and group not in holds else {}
+            for prop in f.properties if group not in holds else ():
                 named = held.get(prop, {})
                 taken = [assigned.datasets.get(prop) or (next(iter(named)) if len(named) == 1 else None),
                          *by_axes.get((group, prop), [])]
@@ -660,4 +798,5 @@ def solvers(c: Checking, study: ProjectPart) -> list[str] | None:
 
 
 KEY = "models.study"   # the key the layout names this schema by (projects.md § 4)
-REGISTERS = Registration(schemas={KEY: Study}, checks={KEY: check}, keys={KEY: _stated})
+REGISTERS = Registration(schemas={KEY: Study}, checks={KEY: check, physics_part.KEY: _levels,
+                                                         COMPONENT_KEY: _unassigned}, keys={KEY: _stated})

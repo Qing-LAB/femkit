@@ -7,10 +7,10 @@ their tables, then the mesh, and builds one piece in NGSolve's own objects:
     load(path)                                       the case: the tables, its schema checked
     mesh(case)                                       the mesh, with every group's name, scaled
     setting(case, step, physics, key)                one setting of the case, a step or a physics
-    space(case, step, physics, mesh, unknown)        the unknown's space, held on every fixed face
+    space(case, step, physics, mesh, unknown)        the unknown's space, held on every fixed face and body
     coefficient(case, step, physics, mesh, property) a property, as a coefficient over the bodies
     constant(case, name)                             a constant's value
-    fixed(case, step, physics, mesh, solution)       the unknown's field set to each fixed face's value
+    fixed(case, step, physics, mesh, solution)       the unknown's field set to each fixed face's and body's value
     fluxes(case, step, physics, mesh, test)          the sum of each face's flux term
     sources(case, step, physics, mesh, test)         the sum of each body's source term
     solve(case, step, mesh, parts)                   the step's solve: its fields by name
@@ -26,9 +26,13 @@ applied at prep. It never calls a formulation's module.
 It solves inside NGSolve's task manager, which reads `NGS_NUM_THREADS`, the thread variable of the
 environment it runs in, which the run script exports (measured 2026-12-09); it sets no count of its
 own. Each group is NGSolve's region of its name, a body or a face; its name is matched whole, as
-written. A program module of the `ngsolve` environment: it imports what that environment provides,
-the reporting module, the tables' layout of femkit's program package and the message renderer,
-`sentence`, by which it says what it refuses, beside it in a run (framework.md § 1).
+written. A `fixed` section of a body holds the body whole (models.md § 9.1): H1's Dirichlet
+boundaries take boundary names alone, so its unknowns, `GetDofs` of its region, are taken out of the
+space's free ones, which its `FreeDofs` holds and the solve reads (measured 2026-12-15 with NGSolve
+6.2.2606: cleared there, in place, they stay cleared for every later read). A program module of
+the `ngsolve` environment: it imports what that environment provides, the reporting module, the
+tables' layout of femkit's program package and the message renderer, `sentence`, by which it says
+what it refuses, beside it in a run (framework.md § 1).
 """
 
 from __future__ import annotations
@@ -130,20 +134,32 @@ def _key(case: dict, step: str | None, physics: str | None, key: str):
 
 def space(case: dict, step: str, physics: str, mesh, unknown: str):
     """The space of ``unknown``: the element and the order the step's numerics name, in NGSolve's
-    words — `FESpace`'s own name of the space, `h1ho` — held on every face a `fixed` section names.
-    Each read back from the space."""
+    words — `FESpace`'s own name of the space, `h1ho` — held on every face a `fixed` section names, its
+    Dirichlet boundaries, and on every body one names, the body's unknowns, its surface's among them,
+    taken out of its free ones (`_fixed`). Each read back from the space."""
     section = tables.heading(tables.NUMERICS, step)
     numerics = tables.table(case, tables.NUMERICS, step)
     missing = [k for k in (tables.ELEMENT, tables.DEGREE) if k not in numerics]
     if missing:
         raise LookupError(say("{section} has no {keys}: the element of {unknown}", section=f"[{section}]",
                               keys=missing, unknown=unknown))
-    faces = list(tables.groups(case, tables.FIXED, step, physics))
+    faces, bodies = _fixed(mesh, tables.groups(case, tables.FIXED, step, physics))
     made = ngsolve.FESpace(numerics[tables.ELEMENT], mesh, order=numerics[tables.DEGREE],
                            **({"dirichlet": _pattern(mesh, ngsolve.BND, faces)} if faces else {}))
+    if bodies:
+        free = made.FreeDofs()
+        free &= ~made.GetDofs(ngsolve.Region(mesh, ngsolve.VOL, _pattern(mesh, ngsolve.VOL, bodies)))
     _used(section, tables.ELEMENT, made.type)
     _used(section, tables.DEGREE, made.globalorder)
     return made
+
+
+def _fixed(mesh, held: dict) -> tuple[dict, dict]:
+    """The groups of a `fixed` section, ``held``, each with its table: those that are faces, and those
+    that are bodies of the mesh — a group a body region of its name, the rest held as faces, whose
+    pattern refuses one that is no face."""
+    bodies = set(_regions(mesh)[ngsolve.VOL])
+    return ({g: t for g, t in held.items() if g not in bodies}, {g: t for g, t in held.items() if g in bodies})
 
 
 def coefficient(case: dict, step: str, physics: str, mesh, property: str):
@@ -174,17 +190,18 @@ def constant(case: dict, name: str):
 
 
 def fixed(case: dict, step: str, physics: str, mesh, solution):
-    """``solution``, the unknown's field, set to each fixed face's value on that face — at each of
-    its nodes, by NGSolve's own interpolation (`Set`, `dual`) — and returned. Each value read back
-    from the field at the face's nodes."""
-    held = _values(case, tables.FIXED, step, physics)
-    if held:
-        solution.Set(mesh.BoundaryCF(held), ngsolve.BND, dual=True,
-                     definedon=ngsolve.Region(mesh, ngsolve.BND, _pattern(mesh, ngsolve.BND, held)))
+    """``solution``, the unknown's field, set to each fixed face's value on that face, and to each
+    fixed body's value throughout that body — at each of its nodes, by NGSolve's own interpolation
+    (`Set`, `dual`) — and returned. Each value read back from the field at the group's nodes."""
+    faces, bodies = _fixed(mesh, _values(case, tables.FIXED, step, physics))
+    for vb, held, cf in ((ngsolve.BND, faces, mesh.BoundaryCF), (ngsolve.VOL, bodies, mesh.MaterialCF)):
+        if not held:
+            continue
+        solution.Set(cf(held), vb, dual=True, definedon=ngsolve.Region(mesh, vb, _pattern(mesh, vb, held)))
         values = solution.vec.FV().NumPy()
         for group, value in held.items():
             found = {float(values[solution.space.GetDofNrs(ngsolve.NodeId(ngsolve.VERTEX, v))[0]])
-                     for v in _nodes(mesh, ngsolve.BND, group)}
+                     for v in _nodes(mesh, vb, group)}
             _used(tables.heading(tables.FIXED, step, physics, group), tables.VALUE,
                   found.pop() if len(found) == 1 else value)    # a value varying along it: as handed
     return solution

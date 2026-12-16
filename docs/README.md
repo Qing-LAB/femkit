@@ -540,7 +540,10 @@ Written on each machine by `femkit schema docs`, and never kept in git
   yet" state, the loss sign, the axis classes and a solve held back on an
   approximated or unproven line withdrawn; amends 0008, 0016, 0019, 0025
   and 0027; amended by 0034: a key with no row femkit's defect, never a
-  finding.
+  finding; and on 2026-12-15, the person's: a condition or a source stands
+  at the levels its formulation declares, a kind on another level an error
+  of `project check`, `potential` held on a body as well as a face, and an
+  element family that cannot build the unknown's space an error too.
 - [`decisions/0034-the-translation-is-a-map.md`](decisions/0034-the-translation-is-a-map.md)
   — the translation is a map: the keys the person writes, each engine's
   complete map of them by level of group, checked when it loads, a grammar
@@ -549,7 +552,9 @@ Written on each machine by `femkit schema docs`, and never kept in git
   only the values its scripts read; amends 0008, 0013, 0021, 0025, 0027 and
   0033; amended by 0035: for an engine whose input is a program, the
   grammar spells the case's tables, and a row's section names how the
-  library applies its line.
+  library applies its line; and on 2026-12-15, the person's: a map holds
+  rows only at the levels a kind stands on and the choices that can be
+  built.
 - [`decisions/0035-an-engine-script-is-a-library-and-tables.md`](decisions/0035-an-engine-script-is-a-library-and-tables.md)
   — an engine whose input is a program, NGSolve: femkit's main loop,
   running the case's steps in order, each by one call, and coupling their

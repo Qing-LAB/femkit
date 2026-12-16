@@ -3,7 +3,7 @@
   "unknown": "potential",
   "step_name": "potential",
   "physics_name": "electrostatics",
-  "schema": 5,
+  "schema": 6,
   "dimension": 2,
   "step": {"handle": "step", "origin": "the fixture's step", "unit": "1", "value": "stationary"},
   "meaning": {"handle": "meaning", "origin": "the fixture's meaning", "unit": "1", "value": "per unit depth"},

@@ -87,9 +87,12 @@ value by its name, which femkit reads back whole (`Sentence.of`, core.md § 12).
 Beside the documents lie a group's levels, the one closed list of how many dimensions a group lies
 below its component's frame — `body`, `boundary`, `two_below`, `three_below` (`LEVELS`,
 translation.md § 4) — and their one reader, a group's level from its dimension and the frame's
-(`placed`, geometry.md § 7), by how far below the frame's it lies (`codimension`): for every writer,
-conversion and mesher, in a job or in femkit's process, and for the map's schema model, the meshers'
-and the converters' `keeps`, which read the words here.
+(`placed`, geometry.md § 7), by how far below the frame's it lies (`codimension`), and its inverse,
+the dimension of a level in a frame (`dimension_of`): for every writer, conversion and mesher, in a
+job or in femkit's process, and for the map's schema model, the formulations' `levels`, the meshers'
+and the converters' `keeps`, which read the words here. Beside them, the one way a message calls a
+group (`called`, translation.md § 4): by its level, a body or a face; below that by its own
+dimension, an edge or a point.
 """
 
 from __future__ import annotations
@@ -343,17 +346,41 @@ BODY, BOUNDARY, TWO_BELOW, THREE_BELOW = "body", "boundary", "two_below", "three
 LEVELS = (BODY, BOUNDARY, TWO_BELOW, THREE_BELOW)
 
 
-def placed(dimension: int, frame: int) -> str:
+def placed(dimension: int, frame: int) -> str | None:
     """The level of a group of ``dimension`` in a geometry of ``frame``'s dimension, by how far below
     it lies (geometry.md § 7; translation.md § 4): a body, of the frame's own dimension; a boundary,
-    one below; then two and three below — what an engine's input puts the group by."""
-    return LEVELS[codimension(dimension, frame)]
+    one below; then two and three below — what an engine's input puts the group by. None for a
+    dimension the frame holds no group of, below 0 or above the frame's, which the component's own
+    check names (`impossible-dimension`, geometry.md § 3)."""
+    below = codimension(dimension, frame)
+    return LEVELS[below] if dimension >= 0 and 0 <= below < len(LEVELS) else None
 
 
 def codimension(dimension: int, frame: int) -> int:
     """How far a group of ``dimension`` lies below ``frame``'s dimension: 0 a body, 1 a face, the
     index of its level (`LEVELS`)."""
     return frame - dimension
+
+
+def dimension_of(level: str, frame: int) -> int | None:
+    """The dimension of a group of ``level`` in a geometry of ``frame``'s dimension, the inverse of
+    `codimension`; None for a level the frame has no group of, three below a 2-D frame."""
+    dimension = frame - LEVELS.index(level)
+    return dimension if dimension >= 0 else None
+
+
+#: How a message calls a group (translation.md § 4): by its level, a body or a face; below that by
+#: its own dimension, an edge or a point.
+BY_LEVEL = {BODY: "a body", BOUNDARY: "a face"}
+BY_DIMENSION = {1: "an edge", 0: "a point"}
+
+
+def called(dimension: int, frame: int) -> str | None:
+    """A group of ``dimension`` in a geometry of ``frame``'s dimension as a message calls it
+    (translation.md § 4): `a body`, `a face`, `an edge` or `a point`; None for a dimension the frame
+    holds no group of (`placed`)."""
+    level = placed(dimension, frame)
+    return None if level is None else BY_LEVEL.get(level) or BY_DIMENSION[dimension]
 
 
 def _wrong(value, shape, at: str) -> Sentence | None:

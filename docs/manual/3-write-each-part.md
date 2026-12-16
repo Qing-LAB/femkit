@@ -712,7 +712,7 @@ group the component does not promise:
 
 ```console
 $ femkit project check --project layers
-[project check] `layers`: 1 error; the first is the next step
+[project check] `layers`: 2 errors; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -726,13 +726,19 @@ $ femkit project check --project layers
   x `top` is no group the component promises
       components/slab/component.toml, line 67: assign.top
       one of: `"low"`, `"left"`, `"right"`, `"high"`, `"middle"` or `"sides"`
+  x the study `potential_distribution` reads the relative permittivity of the body `high`, which this component assigns no material: assign it a material
+      components/slab/component.toml, line 59: assign
 ```
 
 `one of:` lists the groups the component promises. femkit does not judge
 whether a group suits its material. femkit may have no way to write it for
 an engine, though: for Elmer, femkit writes a material on a body alone, so
 with Elmer `study prep` stops on a material given to a face or a point, and
-names it. Put it back:
+names it. The other error is `high`'s, now left without a material: a body
+the physics reads a property in needs one, and one left without is an
+error at the component's `assign`, `unassigned`, naming the body and each
+study that reads it, so `study prep` stops on it. A body the physics holds
+at a potential (below) reads no property, so it needs none. Put it back:
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
 ```diff
@@ -754,7 +760,9 @@ promises them:
 $ cat ~/femkit-projects/layers/physics/electrostatics.toml
 # One physics (manual: 3 · Write each part): the electrostatic potential, stated on groups, never
 # on a component. The face between the two layers is a named group, so it has its own condition:
-# `interface`, the potential and the normal displacement continuous across it.
+# `interface`, the potential and the normal displacement continuous across it. Each kind stands where
+# its formulation says: a potential on a face, or on a body it holds whole; the other conditions on a
+# face; a charge density in a body.
 
 # the version of this file's format: one of `1`
 schema = 1
@@ -776,13 +784,13 @@ formulation = "electrostatics"
 [conditions.left]
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux` or `interface`
 kind = "potential"
-# the potential the face is held at, in V
+# the potential the face or the body is held at, in V
 value = {value = 0, unit = "V"}
 
 [conditions.right]
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux` or `interface`
 kind = "potential"
-# the potential the face is held at, in V
+# the potential the face or the body is held at, in V
 value = "bias"
 
 [conditions.sides]
@@ -812,15 +820,25 @@ kind = "interface"
 - `[conditions]`: one condition on each group that has one: `potential`
   (held at a `value`), `insulating`, `surface_charge`, `normal_flux`; and
   `interface`, on a face between two bodies, which states that the
-  potential and the normal displacement are continuous across it. A
-  condition stands on any group the component promises. Two limits apply
-  with Elmer, and `study prep` stops on either and names it: femkit writes
-  a condition for Elmer on a boundary alone, never on a body; and Elmer's
-  mesh keeps only the bodies and their boundaries, so nothing can be
-  written on a point, or on an edge in 3-D.
-- `[sources]`: a free charge density in a body, when there is one. femkit
-  cannot write a source for Elmer yet, so with Elmer `study prep` stops on
-  one and names it.
+  potential and the normal displacement are continuous across it. Each
+  kind stands where its equation gives it a meaning
+  ([its equations](../science/electrostatics.md), § 3.2): `potential` on a
+  face or on a body, the others on a face. A kind on a group of another
+  level — `insulating` on a body, a `potential` on a point — is an error
+  at the condition, `wrong-level` (below). No kind stands on an edge or a
+  point, so you meet a condition there at `project check`, before any
+  engine is chosen.
+- **A body held at a potential.** `potential` on a body holds it whole, its
+  surface too: a conductor drawn as a body, such as an imported part, or
+  the metal of a drawing an optical study shares. The physics reads no
+  property there, so the body's material may lack the permittivity, hold
+  only optical data, or be missing: nothing is said of it, and each engine
+  is given a placeholder its map states, marked unspecified in the solve's
+  input, which changes no answer.
+- `[sources]`: a free charge density in a body, when there is one; on a
+  face it is `wrong-level`, since a face holds no volume (a charge on a face
+  is `surface_charge`). femkit cannot write a source for Elmer yet, so with
+  Elmer `study prep` stops on one and names it.
 
 A condition on a group the component does not promise:
 
@@ -844,7 +862,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x the study `potential_distribution` pairs this physics with the component `slab`, which promises no group `top`
-      physics/electrostatics.toml, line 34: conditions.top
+      physics/electrostatics.toml, line 36: conditions.top
       one of: `"low"`, `"left"`, `"right"`, `"high"`, `"middle"` or `"sides"`
 ```
 
@@ -856,6 +874,45 @@ back:
 ```diff
 -[conditions.top]
 +[conditions.sides]
+```
+
+A condition on a group of a level its kind does not stand on —
+`interface`, which states that two bodies meet across a face, put on the
+body `high`:
+
+<!-- edit ~/femkit-projects/layers/physics/electrostatics.toml -->
+```diff
+-[conditions.middle]
++[conditions.high]
+```
+
+```console
+$ femkit project check --project layers
+[project check] `layers`: 1 error; the first is the next step
+  section      part                          file                                           shows            state        engines that can solve it
+  Definitions  project                       project.toml                                   up to date       complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
+  Component    component:slab                components/slab/component.toml                 up to date       complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    needs attention  errors
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
+  x the study `potential_distribution` pairs this physics with the component `slab`: `interface` stands on a face; `high` is a body
+      physics/electrostatics.toml, line 40: conditions.high
+      one of: `"right"`, `"sides"`, `"middle"` or `"left"`
+```
+
+The finding names each study that pairs the physics with a component where
+the group is of that level, where the kind stands and what the group is,
+and `one of:` the groups that component promises where the kind stands. Put
+it back:
+
+<!-- edit ~/femkit-projects/layers/physics/electrostatics.toml -->
+```diff
+-[conditions.high]
++[conditions.middle]
 ```
 
 Every key a physics may hold — each condition's and each source's among
@@ -1132,7 +1189,10 @@ memory = "1G"
   one before it, `takes_from`, are not built yet, and a second step is an
   error.
 - `[numerics]`: the finite element — its family and polynomial degree — and
-  the linear solver, the same whatever the engine.
+  the linear solver, the same whatever the engine. The family builds the
+  space the physics solves in: `lagrange` builds the potential's H¹, and
+  `nedelec`, which builds H(curl), is an error in electrostatics,
+  `wrong-element`, at `numerics.element.family`.
 - `[axes]`: what varies, each axis named by what it varies — its
   **address**, in the file's comments: the kind of file, its name, and the
   key, `mesh:uniform:size` being `size` in the mesh recipe `uniform`, and

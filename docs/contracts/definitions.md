@@ -358,7 +358,10 @@ files (§ 2.2), it checks what only the registry can:
 - each engine's map's rows of a key a part's schema declares, the study's
   numerics, against that schema ([`translation.md`](translation.md) § 8):
   every key and choice it declares has a row, and no row names one it does
-  not, so no choice of the study's is left without its outcome.
+  not, so no choice of the study's is left without its outcome — but an
+  element family that cannot build the space of the map's formulation's
+  unknown, which has no row, its choices taken out by the families' one
+  list ([`models.md`](models.md) § 6.4; `keys.toml`'s `space`).
 
 It checks the stage kinds against the layout because the layout's model and
 reader are the projects domain's, above the catalogue. It checks the

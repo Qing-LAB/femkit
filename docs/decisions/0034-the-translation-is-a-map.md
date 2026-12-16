@@ -46,6 +46,18 @@ amends:
   and 5: an observable lists neither definitions nor groups under `takes`.
   femkit reads them from its code.
 
+Decision 5, and its consequences' "a row for every key at every level its
+routes keep", are narrowed on 2026-12-15, the person's: "those keywords
+are not applicable to volume at all and therefore should be an error
+rather than unsupported". A map holds rows only at the levels each
+condition and source kind stands on, as its formulation declares, and only
+at the choices that can be built. A kind on a group of another level, and
+an element family that cannot build the space of the formulation's
+unknown, are errors of `project check`, `wrong-level` and `wrong-element`,
+never rows ([ADR 0033](0033-a-finding-is-a-fact.md), amended the same day;
+[`translation.md`](../contracts/translation.md) § 8). Built with step 4b of
+checklist item 14e: each map's load check holds it.
+
 **Authority:** the reasons only.
 [`translation.md`](../contracts/translation.md) owns the rules.
 

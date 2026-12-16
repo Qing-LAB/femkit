@@ -4,7 +4,7 @@
 description = "the electrostatic potential: -div(eps grad phi) = rho"
 kinds = ["stationary"]                           # the step kinds it supports (models.md § 4.2)
 science = "docs/science/electrostatics.md"
-unknown = { name = "potential", space = "H1", unit = "V" }
+unknown = { name = "potential", symbol = "phi", space = "H1", unit = "V" }   # models.md §§ 4.3, 6.4
 meanings = { 2 = ["per unit depth", "axisymmetric"], 3 = ["full"] }
 conventions = []
 
@@ -20,44 +20,54 @@ note = "eps_r: a real, positive number"
 section = "1-terms-and-symbols"
 complex = false
 
-# Each condition and source kind states what it fixes in femkit's convention — `defines`: the
+# Each condition and source kind states the levels of group it stands on — `levels`, where its
+# science document gives it a meaning (science § 3.2); on a group of any other level it is an error
+# of `project check` (models.md § 4.3) — and what it fixes in femkit's convention — `defines`: the
 # quantity, the normal it is taken along, and the sign its value takes (quantity = sign × value,
 # zero for a kind with no parameter) — the one statement every engine's translation starts from
-# (each engine's `[inputs.conditions]`, models.md § 9.1); its science document's section says why.
+# (each engine's map, models.md § 9.1); its science document's section says why.
 # A face kind's `n.D`, taken `outward`, is the flux leaving the bodies that touch the face: on an
 # outer face one body touches it; on a face between two bodies, the sum over both (science § 3).
+# A kind whose `defines` names the unknown's symbol fixes the unknown itself: on a body it holds
+# the body whole, and the physics reads no property there (science § 3.1).
 
 [conditions.potential]
-description = "the face is held at a potential (a Dirichlet condition)"
+description = "the face or the body is held at a potential (a Dirichlet condition)"
 section = "3-conditions-on-a-face"
+levels = ["boundary", "body"]                                         # a face, or a body held whole
 defines = { quantity = "phi", normal = "none", sign = 1 }            # phi = value
-parameters.value = { unit = "V", description = "the potential the face is held at" }
+parameters.value = { unit = "V", description = "the potential the face or the body is held at" }
 
 [conditions.insulating]
 description = "no flux leaves the bodies through the face: on an outer face, n . D = 0 (the natural condition)"
 section = "3-conditions-on-a-face"
+levels = ["boundary"]                                                # a face alone
 defines = { quantity = "n.D", normal = "outward", sign = 1 }         # n . D = 0
 
 [conditions.surface_charge]
 description = "a free charge sits on the face (a conductor's surface, or a charged sheet); femkit writes the outgoing flux as -sigma"
 section = "3-conditions-on-a-face"
+levels = ["boundary"]                                                # a face alone
 defines = { quantity = "n.D", normal = "outward", sign = -1 }        # n . D = -sigma
 parameters.value = { unit = "C/m^2", description = "sigma, the free charge per unit area on the face" }
 
 [conditions.normal_flux]
 description = "a known flux leaves the bodies through the face (on an outer face, a cut through a larger problem)"
 section = "3-conditions-on-a-face"
+levels = ["boundary"]                                                # a face alone
 defines = { quantity = "n.D", normal = "outward", sign = 1 }         # n . D = q
 parameters.value = { unit = "C/m^2", description = "q, the flux leaving the bodies through the face: n . D on an outer face" }
 
 [conditions.interface]
 description = "the two domains meet with phi and n . D continuous: no free charge on the face"
 section = "4-between-two-domains"
+levels = ["boundary"]                                                # a face alone
 defines = { quantity = "[n.D]", normal = "across", sign = 1 }        # [n . D] = 0
 
 [sources.charge_density]
 description = "free charge spread through a domain"
 section = "5-sources"
+levels = ["body"]                                                    # a body alone
 defines = { quantity = "rho", normal = "none", sign = 1 }            # rho = value
 parameters.value = { unit = "C/m^3", description = "rho, the free charge per unit volume" }
 

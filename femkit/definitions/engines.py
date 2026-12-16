@@ -26,13 +26,16 @@ where it is a program, never both — and each row's section among them. What it
 files is checked between files, once every type of definition loaded (definitions.md § 2.2): the run
 layer's table gives it an environment (`used`); its parser and solve entry are programs, each
 formulation's module in its solve entry's chain, each hook a function of its parser (`programmed`);
-its route (`routed`); and its rows held to femkit's keys at every level its routes keep (`kept`,
-`complete`). Every reader takes an engine from the catalogue's `engines`, its parser from it
-(`Engine.parser_module`), imported here alone.
+its route (`routed`); and its rows held to femkit's keys at every level its routes keep that a key
+may stand on — a condition's or a source's kind on the levels its formulation declares (models.md
+§ 4.3) — each property's `body` row stating its placeholder (`kept`, `complete`). Every reader takes
+an engine from the catalogue's `engines`, its parser from it (`Engine.parser_module`), imported here
+alone.
 
 Keys a part's schema declares — the study's numerics, a mesh recipe's settings — are the models' and
 the geometry's, above this domain in the layers' order: `schema check` holds the rows of those keys to
-the schemas the registry hands it (definitions.md § 2.3; translation.md § 8). At load, such a table's
+the schemas the registry hands it, an element family that cannot build the space of the formulation's
+unknown with no row (`building`; definitions.md § 2.3; translation.md § 8). At load, such a table's
 rows are held to their own shape, and a `when` naming one of its keys to a choice the map itself has
 a row for.
 """
@@ -50,6 +53,7 @@ from pydantic import Discriminator, Field, RootModel, Tag, field_validator, mode
 from femkit.core.schema import Model, allowed, classes, key_path, placeholders, refuse
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import UnitError, Units
+from femkit.definitions.formulations import FAMILIES
 from femkit.definitions.programs import is_path, module_of, reached
 from femkit.definitions.stages import ENGINE, GIVES, RANKS
 from femkit.engines import form
@@ -89,7 +93,7 @@ def outcome_problems(outcome: str, section: str | None, note: str | None, why: s
         problems.append((("note",), say("an {outcome} row says what was done, in its {note}", outcome=outcome,
                                         note="note")))
     if outcome == "unsupported" and why is None:
-        problems.append((("why",), say("an {outcome} row says why the engine's input cannot state the line, in its "
+        problems.append((("why",), say("an {outcome} row says why femkit cannot write the line for the engine, in its "
                                        "{why}", outcome=outcome, why="why")))
     return problems
 
@@ -117,6 +121,17 @@ class KeyTable(Model):
                                                         "keys: `conditions.potential.value`; an entry with none is "
                                                         "its key alone")
     group: bool = Field(default=False, description="a key of it stands on a group: a row for each level")
+    levels: bool = Field(default=False, description="a key of it stands on the levels its declared entry states, its "
+                                                    "`levels`, alone; else, standing on a group, on every level",
+                         json_schema_extra={"doc": "models.md § 4.3"})
+    unspecified: bool = Field(default=False, description="each key's `body` row states its placeholder, "
+                                                         "`unspecified`: what the engine is given in a body where the "
+                                                         "physics reads no property",
+                              json_schema_extra={"doc": "translation.md § 6.2"})
+    space: str | None = Field(default=None, description="for a part's schema: the field, by its path under the table, "
+                                                        "whose word is an element family; a choice whose family cannot "
+                                                        "build the space of the formulation's unknown has no row",
+                              json_schema_extra={"doc": "models.md § 6.4"})
     unit: Literal["value", "property"] | None = Field(
         default=None, description="where the unit of a key with no parameter is declared: the entry's `value`'s "
                                   "unit, or the property list's, by the key's name; none for a key with no value. A "
@@ -139,6 +154,10 @@ class KeyTable(Model):
             problems.append((("field",), say("names the formulation's field that declares the keys")))
         if self.declared == "schema" and self.part is None:
             problems.append((("part",), say("names the part's schema that declares the keys")))
+        problems += [((name,), say("a key standing on a group alone has {name}", name=name))
+                     for name in ("levels", "unspecified") if getattr(self, name) and not self.group]
+        if self.space is not None and self.declared != "schema":
+            problems.append((("space",), say("names a field of a part's schema alone")))
         refuse("KeyTable", problems)
         return self
 
@@ -166,13 +185,18 @@ class Key:
     """One map key as femkit declares it (translation.md § 4): its name, whether it stands on a group,
     its choices — none for a key with none — and the unit of its value, none for a key with no value.
     A key whose choice joins two keys' values holds each part's words, `parts`, none for a part of an
-    open list, and its choices are those words with `*` in an open part's place."""
+    open list, and its choices are those words with `*` in an open part's place. A key that stands on
+    a group holds the levels it may stand on, `levels`, and whether its `body` row states its
+    placeholder, `unspecified` (models.md § 4.3; translation.md § 6.2)."""
 
     name: str
     group: bool = False
     choices: frozenset[str] | None = None
     unit: str | None = None
     parts: tuple[frozenset[str] | None, ...] | None = None
+    fields: tuple[str, ...] | None = None             # where it joins parts: each part's field, in their order
+    levels: tuple[str, ...] = documents.LEVELS        # where it stands on a group: the levels it may stand on
+    unspecified: bool = False                         # its `body` row states its placeholder
 
     @property
     def valued(self) -> bool:
@@ -209,7 +233,7 @@ def schema_keys(table: str, model: Any, field: str | None, joined: Iterable[str]
             if inner and name in joined:
                 parts = tuple(frozenset(map(str, allowed(g.annotation))) or None
                               for g in inner[0].model_fields.values())
-                out[key] = Key(key, choices=frozenset(_joined(parts)), parts=parts)
+                out[key] = Key(key, choices=frozenset(_joined(parts)), parts=parts, fields=tuple(inner[0].model_fields))
             elif inner:
                 walk(inner[0], key, False)
             elif words := allowed(f.annotation):
@@ -218,6 +242,30 @@ def schema_keys(table: str, model: Any, field: str | None, joined: Iterable[str]
                 out[key] = Key(key, unit="1")
 
     walk(classes(model.model_fields[field].annotation)[0] if field else model, table, True)
+    return out
+
+
+def building(keys: Mapping[str, Key], table: str, t: KeyTable, space: str) -> dict[str, Key]:
+    """``keys``, the keys of ``table`` a part's schema declares (`schema_keys`), each choice whose
+    element family — the word of the field ``t`` names, `space` — cannot build ``space``, the space of
+    the formulation's unknown, taken out: no row is held for it, and a row of it names no choice
+    (models.md § 6.4; translation.md § 8). The families and the space each builds are their one list's,
+    `formulations.FAMILIES`."""
+    if t.space is None:
+        return dict(keys)
+    out = dict(keys)
+    whole = f"{table}.{t.space}"
+    name, _, field = whole.rpartition(".")
+
+    def built(words: frozenset[str] | None) -> frozenset[str] | None:
+        return None if words is None else frozenset(w for w in words if w in FAMILIES and FAMILIES[w].name == space)
+
+    if whole in out and out[whole].choices is not None:                # the family a key of its own
+        out[whole] = Key(whole, choices=built(out[whole].choices))
+    elif name in out and out[name].fields is not None and field in out[name].fields:   # a part of a joined key
+        key = out[name]
+        parts = tuple(built(words) if f == field else words for f, words in zip(key.fields, key.parts))
+        out[name] = Key(name, choices=frozenset(_joined(parts)), parts=parts, fields=key.fields)
     return out
 
 
@@ -234,8 +282,9 @@ def declared(keys: Mapping[str, KeyTable], formulation: Any, properties: Mapping
     """Each map key of the tables ``keys`` holds that ``formulation`` declares, and femkit's own
     values', by its name (translation.md § 4): read from the formulation's field each table names —
     its entries' names, each entry's parameters, or the words of one key's choices — with the unit of
-    each value where the table says it is declared; a table a part's schema declares gives none here
-    (`schema check`'s, definitions.md § 2.3)."""
+    each value where the table says it is declared, the levels it may stand on where the table says
+    its entries state them, and whether its `body` row states its placeholder; a table a part's schema
+    declares gives none here (`schema check`'s, definitions.md § 2.3)."""
     out: dict[str, Key] = {}
     for table, t in keys.items():
         if t.declared == "femkit":
@@ -249,10 +298,13 @@ def declared(keys: Mapping[str, KeyTable], formulation: Any, properties: Mapping
             held = getattr(formulation, t.field)
             for entry, spec in (held.items() if isinstance(held, Mapping) else ((e, None) for e in held)):
                 given = getattr(spec, "parameters", {}) if t.parameters else {}
-                out |= {f"{table}.{entry}.{p}": Key(f"{table}.{entry}.{p}", t.group, unit=ps.unit)
+                stands = {"levels": tuple(spec.levels)} if t.levels else {}
+                out |= {f"{table}.{entry}.{p}": Key(f"{table}.{entry}.{p}", t.group, unit=ps.unit,
+                                                    unspecified=t.unspecified, **stands)
                         for p, ps in given.items()}
                 if not given:
-                    out[f"{table}.{entry}"] = Key(f"{table}.{entry}", t.group, unit=_unit(t, entry, spec, properties))
+                    out[f"{table}.{entry}"] = Key(f"{table}.{entry}", t.group, unit=_unit(t, entry, spec, properties),
+                                                  unspecified=t.unspecified, **stands)
     return out
 
 
@@ -267,6 +319,25 @@ def _unit(t: KeyTable, entry: str, spec: Any, properties: Mapping[str, Any]) -> 
 
 
 # ------------------------------------------------------------------ a row
+
+class Unspecified(Model):
+    """A property's placeholder (translation.md § 6.2): what the engine is given in a body where the
+    physics reads no property, such as a body held at a potential (models.md § 4.3; materials.md § 6) —
+    its value, in its row's unit, written in its row's section for that body alone; or none, where the
+    engine's input needs none — and why. No answer depends on it."""
+
+    value: float | None = Field(default=None, description="the value written for that body alone, in the row's unit")
+    none: bool = Field(default=False, description="true where the engine's input needs no value there")
+    why: str = Field(min_length=1, description="why the engine's input needs a value there, or needs none, in one "
+                                               "plain sentence")
+
+    @model_validator(mode="after")
+    def _one(self) -> "Unspecified":
+        refuse("Unspecified", [] if (self.value is None) == self.none else [
+            ((), say("states its {value}, or {none} where the engine needs none: one of them", value="value",
+                     none="none = true"))])
+        return self
+
 
 class Row(Model):
     """One row of a map (translation.md § 6.2): what one engine does with one key, at one level of
@@ -289,8 +360,11 @@ class Row(Model):
                                                                    "\"iterative\" }`")
     note: str | None = Field(default=None, min_length=1, description="what was done, in one plain sentence; for "
                                                                      "`approximated` and `left_out`")
-    why: str | None = Field(default=None, min_length=1, description="why the engine's input cannot state the line, in "
-                                                                    "one plain sentence; for `unsupported`")
+    why: str | None = Field(default=None, min_length=1, description="why femkit cannot write the line for the engine, "
+                                                                    "in one plain sentence; for `unsupported`")
+    unspecified: Unspecified | None = Field(default=None, description="on a property's `body` row: the placeholder the "
+                                            "engine is given where the property is unspecified",
+                                            json_schema_extra={"doc": "translation.md § 6.2"})
     checked: str | None = Field(default=None, min_length=1, description="the name of the measured run in the engine's "
                                                                         "fixtures that holds the row, where one does")
     hook: str | None = Field(default=None, min_length=1, description="the name of the parser's function that spells "
@@ -548,9 +622,10 @@ class EngineFile(Model):
 class FormulationMap(Model):
     """`femkit/data/engines/<engine>/formulations/<formulation>.toml`: the engine's map of one
     formulation (translation.md § 6.1) — a row for every key of the formulation, and of `meaning`,
-    `conventions`, `steps` and `numerics`, at every level and choice the key has; its fixed lines and
-    defaults; and the files a solve of it writes. A key that stands on a group has a row for each
-    level, a key with choices a row for each choice, and any other key one row, its own table."""
+    `conventions`, `steps` and `numerics`, at the levels and choices the load check holds it to (§ 8);
+    its fixed lines and defaults; and the files a solve of it writes. A key that stands on a group has
+    a row for each level it may stand on that the engine's routes keep, a key with choices a row for
+    each choice that can be built, and any other key one row, its own table."""
 
     schema_: Literal[1] = Field(alias="schema", description="the shape of this file",
                                 json_schema_extra={"doc": "models.md § 2"})
@@ -781,8 +856,9 @@ def complete(engine: Engine, keys: Mapping[str, KeyTable], formulations: Mapping
              levels: list[str]) -> Problems:
     """The engine's rows held to femkit's keys (translation.md § 8), by the file each problem is in:
     every key a formulation it solves declares, and each of femkit's own values, at every level
-    ``levels`` holds — those some route of it keeps — and at every choice, has a row; every row names
-    a key, a level and a choice that exist; each `when`, on every row, fixed line and default that has
+    ``levels`` holds — those some route of it keeps — that the key may stand on, and at every choice,
+    has a row; every row names a key, a level its key may stand on and a choice that exist; every
+    property's `body` row states its placeholder; each `when`, on every row, fixed line and default that has
     one, names a key and a choice that exist; a row's `unit` measures what its key's unit measures,
     and a written row of a key with a value names its keyword, its sign and its unit; each formulation
     it lists is one femkit declares; each artifact type its maps say a solve writes is one
@@ -854,10 +930,11 @@ def _whens(whens: Iterable[tuple[tuple, dict[str, str]]], choices: Mapping[str, 
 def held_to(held: Mapping[str, Key], rows: list[tuple[tuple[str, ...], Row]], levels: list[str], units: Units
           ) -> list[tuple[str, Sentence]]:
     """The rows of ``rows`` held to the keys ``held`` declares (translation.md § 8): every key at
-    every level of ``levels``, where it stands on a group, and at every choice, has a row, a choice
-    standing for every choice no other row names (`*`); every row names a key, a level and a choice
-    that exist; a written row of a key with a value names its keyword, its sign and its unit, which
-    measures what the key's unit measures."""
+    every level of ``levels`` it may stand on, where it stands on a group, and at every choice, has a
+    row, a choice standing for every choice no other row names (`*`); every row names a key, a level
+    its key may stand on and a choice that exist; a property's `body` row states its placeholder,
+    and no other row does; a written row of a key with a value names its keyword, its sign and its
+    unit, which measures what the key's unit measures."""
     problems: list[tuple[str, Sentence]] = []
     found: dict[str, set[str | None]] = {}
     for place, row in rows:
@@ -874,6 +951,17 @@ def held_to(held: Mapping[str, Key], rows: list[tuple[tuple[str, ...], Row]], le
             problems.append((key_path(place), say("{key} stands on a group: a row for each level, {levels}, not {at}",
                                                key=key.name, levels=list(documents.LEVELS), at=at or key.name)))
             continue
+        if key.group and at not in key.levels:
+            problems.append((key_path(place), say("{key} stands on {levels} alone, as its formulation declares: no row "
+                                               "at {at}", key=key.name, levels=list(key.levels), at=at)))
+            continue
+        if key.unspecified and at == documents.BODY and row.unspecified is None:
+            problems.append((key_path((*place, "unspecified")), say(
+                "{key}'s {body} row states its placeholder, {unspecified}: what the engine is given in a body where "
+                "the physics reads no property", key=key.name, body=documents.BODY, unspecified="unspecified")))
+        elif row.unspecified is not None and not (key.unspecified and at == documents.BODY):
+            problems.append((key_path((*place, "unspecified")), say("a property's {body} row alone states a "
+                                                                 "placeholder", body=documents.BODY)))
         if key.choices is not None and (at is None or not key.chooses(at)):
             problems.append((key_path(place), say("{at} is no choice of {key} (they are: {choices})", at=at or key.name,
                                                key=key.name, choices=sorted(key.choices))))
@@ -899,7 +987,7 @@ def held_to(held: Mapping[str, Key], rows: list[tuple[tuple[str, ...], Row]], le
     for name, key in held.items():
         have = found.get(name, set())
         if key.group:
-            missing = [level for level in levels if level not in have]
+            missing = [level for level in levels if level in key.levels and level not in have]
             problems += [(key_path((*name.split("."), level)), say("{key} has no row at the level {level}", key=name,
                                                                  level=level)) for level in missing]
         elif key.choices is not None:

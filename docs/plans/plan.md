@@ -243,6 +243,14 @@ has not given yet; such an item is built only after it.
     - The manual's chapter 7 showing `result show` with numbers alone: an
       example of a complex value and of one case's array, as models.md
       § 11.1 promises.
+    - From 14e step 4b's contract text: `geometry.md` § 8 (NGSolve, a
+      component's own mesh) still calling a statement on a shared group
+      "an `unsupported` line", where `translation.md` § 5 makes the
+      `[groups] shared` row `exact`; `models.md` § 13 lacking the study's
+      `unsupported-kind` finding; `geometry.md` § 7 saying "What the engine
+      does not take of what is written is that solve's error, in the
+      engine's words", where `translation.md` § 5 makes it a row's
+      outcome, said at prep as a note.
     S.
 
 **The translation, the rest (T)**
@@ -309,35 +317,6 @@ has not given yet; such an item is built only after it.
       customization with M8.
 
     Its steps, in series, each landed alone:
-    4b. Where a kind stands (the person, 2026-12-15: "those keywords are not
-       applicable to volume at all and therefore should be an error rather
-       than unsupported"). A line femkit's own science gives no meaning is a
-       mistake in the files, never an engine's `unsupported`. Each
-       formulation declares, once, where each of its condition and source
-       kinds stands, as its science document says it (electrostatics: a
-       condition on a face, `charge_density` in a body), and the element
-       families its unknown takes (electrostatics: a scalar in H1, never
-       Nédélec). Where a study pairs a physics with a component, a kind on a
-       group of another level is an error of `project check` at the
-       physics' key, naming where the kind stands, the component's groups
-       of that level its choices, as `not-promised` is; an element family
-       its unknown cannot take is an error at the study's
-       `numerics.element`. Each map keeps rows only where a kind can stand,
-       and the completeness rule says so (`translation.md` § 8). Contracts
-       first (`models.md` § 3, `translation.md` §§ 5 and 8, the
-       formulation's declaration), shown to the person before building.
-       `potential` stands on a face or on a body (the person, 2026-12-15:
-       an imported conductor, or one geometry serving an optical and an
-       electrostatic study, is held as a body, never cut out and its faces
-       named): the potential holds throughout the body and on its surface,
-       and electrostatics reads no property of a held body, so a metal
-       whose data is optical fills it in both studies; each engine's row
-       written (Elmer's Body Force `Potential`, ElmerSolver Manual § 8.1;
-       NGSolve's region held in femkit's library) and measured on the unit
-       square, its left side at 0 V and its right half held at 1 V, φ = 2x
-       in its left half. On an edge or a point it stays an error. ADR 0033
-       decision 3 and `geometry.md` § 7, "a condition may stand on any
-       group", rewritten to say so. M.
     5. The match and a grammar that spells: formulations from the map, a
        note never a refusal, steps and physics as lists; the interim
        writers and their tests go. L.
@@ -356,9 +335,17 @@ has not given yet; such an item is built only after it.
 16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
-18. [ ] Slice 5: the match and the proof. After 17. M.
+18. [ ] Slice 5: the match and the proof. A proof is checked by kind, but a
+    map's rows are per level and choice: so a benchmark's `exercises` names
+    a kind's level, or its choice, where the kind has rows at more than
+    one. The square whose right half is held at 1 V, φ = 2x in its left
+    half (14e, step 4b), joins the electrostatics benchmark set, so
+    `potential`'s row on a body can be proven. After 17. M.
 18b. [ ] H: the scientific checks as hints. They run after prep, in a
-    module of their own (the person, 2026-12-02). After 16. M.
+    module of their own (the person, 2026-12-02). A candidate hint: a
+    `potential` or a flux on a face lying on an axisymmetric frame's axis,
+    which has no effect there (`science/electrostatics.md` § 6). After 16.
+    M.
 18c. [ ] The science checks, last: each engine's accuracy on exact answers,
     and Elmer against NGSolve. Every accuracy assertion and tolerance of
     14b, 14e, the slices and the engine tier is this item's; each keeps its
@@ -370,6 +357,9 @@ has not given yet; such an item is built only after it.
     - the engine tier's φ = x assertion, every node's potential held to its
       exact value (`tests/engine/test_calculations.py`), which moves here
       from that tier's test;
+    - 14e step 4b: the held run, the layered capacitor's slab with its
+      right layer a body held at 1 V, every node within `ROUND_OFF` of
+      φ = min(2x, 1) in each engine (`tests/engine/test_calculations.py`);
     - slice 2: the charged square in NGSolve on its own mesh of 0.1 m, held
       to its exact potential (`models.md` § 4.3);
     - slice 3: `layered_capacitor`'s interface jump and the field's energy

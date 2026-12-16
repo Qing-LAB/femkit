@@ -122,7 +122,7 @@ module = "femkit.web"
 
 ["stages/documents.py"]
 describe = "the documents every femkit program a stage's job runs reads and writes (framework.md § 1)"
-version = { serial = 11, date = 2026-12-15, sha256 = "543bd2715c104cdaf0b5bb3e43ceb3074c6f0d62795883f8a2bb94f922ef90f3" }
+version = { serial = 12, date = 2026-12-15, sha256 = "e3b969d568de63b988aa57e853dc8f0661f653708bd1dea43ce8bc9ae1156b4b" }
 beside = true
 
 ["core/process.py"]
@@ -145,7 +145,7 @@ beside = true
 
 ["form.py"]
 describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders (models.md § 9.1)"
-version = { serial = 7, date = 2026-12-15, sha256 = "b88dfb7294967350701411fa6bd989055d25b428c305bb30d333b25e8beb36d6" }
+version = { serial = 8, date = 2026-12-15, sha256 = "cfaecae75d50c9c9ce9ac1a7e6a5a34229b782b1817f506ff8b58b8039044c7a" }
 
 ["parsing.py"]
 describe = "the one API every engine's parser implements: what each of its functions takes and gives, how a job runs them, and what every parser shares, the one ending of a status and the one builder of form/nodes (models.md § 9.1)"
@@ -216,7 +216,7 @@ modules = ["stages/report.py"]
 
 ["elmer/parser.py"]
 describe = "Elmer's parser: the status of a solve from its log, and the read of its VTU (models.md § 9.1)"
-version = { serial = 6, date = 2026-12-15, sha256 = "8f12f96fa0c18154dd3d6b3c08b8e68cc3c7b7c5fdde411a7e7c8995e36988dc" }
+version = { serial = 7, date = 2026-12-15, sha256 = "9de1d6418e4e3366f4dc25be08c6dc685b2fa9d73cb84e79a3b82e178aafd54e" }
 modules = ["form.py", "parsing.py"]
 
 ["person/observing.py"]
@@ -270,12 +270,12 @@ modules = ["parsing.py"]
 
 ["ngsolve/femkit_ngsolve.py"]
 describe = "femkit's library for NGSolve: one API, each function taking the case's tables and building one piece in NGSolve's objects, each value it used reported (models.md § 9.1)"
-version = { serial = 3, date = 2026-12-14, sha256 = "60abcd8e94bc42d9cd0075e8c42332f0f7d57614487387e49dab154b7e79f383" }
+version = { serial = 4, date = 2026-12-15, sha256 = "a74a677fde97be2d37701a31fc359d11a229cc0e57ce2e3195b78204786f1759" }
 modules = ["program/tables.py", "reporting.py"]
 
 ["ngsolve/formulations/electrostatics.py"]
 describe = "electrostatics' weak form in femkit's convention: the parts of a step, built with femkit's library for NGSolve (translation.md § 12.3)"
-version = { serial = 3, date = 2026-12-14, sha256 = "cb3b751f028f85690a3b5a9fd7c81c285cf6c42c9bb49752aed1c9ed7fc6a6ef" }
+version = { serial = 4, date = 2026-12-15, sha256 = "cf2b38441d9179273890a7158fb978f98f96fa538c4e1383096a7cca42bd071f" }
 modules = ["ngsolve/femkit_ngsolve.py", "program/tables.py"]
 
 ["ngsolve/solve.py"]
@@ -285,7 +285,7 @@ modules = ["program/main.py", "ngsolve/femkit_ngsolve.py", "ngsolve/formulations
 
 ["ngsolve/parser.py"]
 describe = "NGSolve's parser: the case's tables written, and the status and the read of femkit's program package named as its own (models.md § 9.1)"
-version = { serial = 5, date = 2026-12-15, sha256 = "0ae3d22165b3b03ee64cf0373771786524e2c69f02c7af1db8520316e166d3c6" }
+version = { serial = 6, date = 2026-12-15, sha256 = "8bc45d703a7b820c3f1ba51ed3f2723561ee76e694367d8eb352940a74effbb7" }
 modules = ["form.py", "parsing.py", "program/status.py", "program/read.py", "program/tables.py"]
 
 # ------------------------------------------------------------------ the programs an environment's check runs

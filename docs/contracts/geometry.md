@@ -417,12 +417,17 @@ gold_right = {value = 2, unit = "nm"}
 A group is its name and its dimension
 ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md) decision 3). femkit
 never judges what a group is in the geometry, such as whether a face lies
-on the outside or between two bodies. It never judges what is stated on a
-group either. A condition or a source stands on any group the component
-promises, and a material fills any group the component promises
-([`models.md`](models.md) § 5.1; [`materials.md`](materials.md) § 5). So a
-condition of a face kind stands on any face, outer or between two bodies.
-What it means there is the science document's
+on the outside or between two bodies. Of what is stated on a group, it
+judges nothing beyond whether its kind stands at the group's level, which
+the group's declared dimension gives (below). So a condition or a source
+stands on any group the component promises at a level its kind stands on,
+as its formulation declares from its science document
+([`models.md`](models.md) §§ 4.3, 5.1). That rule holds the files to each
+other and judges nothing of the geometry (the person, 2026-12-15). A
+material fills any group the component promises
+([`materials.md`](materials.md) § 5). So a condition of a face kind stands
+on any face, outer or between two bodies. What it means there is the
+science document's
 ([`../science/electrostatics.md`](../science/electrostatics.md) § 3).
 Groups may overlap.
 
@@ -451,10 +456,14 @@ input holds of each group is stated once, in [`models.md`](models.md)
 § 9.1. What prep does with each line's outcome is stated in § 7 there.
 What the engine does not take of what is written is that solve's error, in
 the engine's words. The map's row for each level of group decides what is
-written on it ([`translation.md`](translation.md) §§ 4, 6.2). Not built
-yet (plan § 4, checklist item 14e, step 5): each engine's writer places a
-body's line in a body's section, Elmer's `Body`, and any other group's in
-a boundary's, Elmer's `Boundary Condition`.
+written on it ([`translation.md`](translation.md) §§ 4, 6.2): the writer
+takes each condition's row at its group's level. A group of a dimension
+the frame holds none of has no level; the component's own finding names
+it (§ 3). Not built yet (plan § 4, checklist item 14e, step 5): the
+section each line goes in is still decided in the writer, not read from
+its row's `section`. Elmer's writer puts a body's material in the body's
+Material section and a condition on a body in its Body Force section, and
+any other group's lines in a boundary's, its `Boundary Condition`.
 
 ## 8. Each engine's route to the mesh
 

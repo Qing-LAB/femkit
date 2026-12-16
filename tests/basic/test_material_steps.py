@@ -2,12 +2,17 @@
 takes it at a variable's value, a dataset held under an equivalent form, one that varies with a
 variable the step does not supply, and a value whose range is not `all` under a step that supplies
 none are each an error of `project check` at the assignment, saying what would be right, and
-`study prep` refuses a case resting on one. On copies of the layered capacitor template; the forms
-themselves and their checks are tests/basic/test_material_forms.py's."""
+`study prep` refuses a case resting on one. A body the physics reads a property in that has no
+material is an error too; a body held at a potential reads none, its engine given its map's
+placeholder, and in Elmer each held body points to its own Body Force (materials.md § 6; models.md
+§ 9.1). On copies of the layered capacitor template; the forms themselves and their checks are
+tests/basic/test_material_forms.py's."""
 
 from __future__ import annotations
 
 import hashlib
+import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -18,6 +23,8 @@ from femkit.core.errors import Refused
 
 COMPONENT = "components/slab/component.toml"
 HIGH = "materials/dielectric_2/material.toml"     # the material filling the slab's `high`
+LOW = "materials/dielectric_1/material.toml"      # the material filling the slab's `low`
+PHYSICS = "physics/electrostatics.toml"
 AT = "assign.high.datasets.relative_permittivity"  # where an assignment names the dataset the physics reads
 STATED = 'convention = "real"\nsource = "a test\'s own"\n'
 ROWS = "wavelength,eps\n0.5,2.25\n0.6,2.2\n"
@@ -113,3 +120,115 @@ def test_a_dataset_that_does_not_hold_under_a_stationary_step_is_an_error_naming
     assert not (slab / "cases").exists()
     holding(slab, value("constant"))
     assert at_assignment(slab) == []
+
+
+def unassigning(slab: Path, group: str) -> None:
+    """The slab's component assigning no material to ``group``: its `[assign.<group>]` table taken
+    out."""
+    text = (slab / COMPONENT).read_text()
+    start = text.index(f"[assign.{group}]")
+    end = text.find("\n[assign.", start + 1)
+    (slab / COMPONENT).write_text(text[:start] + (text[end + 1:] if end >= 0 else ""))
+
+
+def placeholder(engine: str) -> float:
+    """The placeholder ``engine``'s map gives a relative permittivity unspecified in a body: its `body`
+    row's `unspecified` (translation.md § 6.2)."""
+    rows = dict(kit.shipped("engines")[engine].maps["electrostatics"].rows())
+    return rows[("properties", "relative_permittivity", "body")].unspecified.value
+
+
+@pytest.mark.parametrize("high", [
+    lambda slab: None,
+    lambda slab: holding(slab),
+    lambda slab: holding(slab, table("measured")),
+    lambda slab: unassigning(slab, "high"),
+    lambda slab: holding(slab, "[properties.relative_permittivity]\n"),
+], ids=["its own value", "no property", "a table in the wavelength", "no material", "a property with no dataset"])
+def test_a_body_held_at_a_potential_reads_no_property_and_its_engine_gets_the_maps_placeholder(slab, this_machine,
+                                                                                                high):
+    """Fails if a body a physics holds at a potential — the slab's `high`, its right side's condition
+    moved onto it — is held to the property its formulation reads: a finding where its material lacks
+    it, holds no dataset of it, holds one only a wavelength gives, or where the body has no material
+    at all; or if a case holds any dataset of its material, so its data would make a new case; or if
+    its engine is not given its map's placeholder in that body alone, the other body keeping its own
+    value (materials.md § 6: "none of the steps above is done for that body … each property there is
+    unspecified … Where an engine's input needs a value there, its map's placeholder is written";
+    models.md § 4.3; translation.md § 6.2, `unspecified`)."""
+    kit.rewrite(slab / PHYSICS, "[conditions.right]", "[conditions.high]")
+    held = placeholder("ngsolve")
+    low = 2 if held == 1 else 1                 # the other body's own value, apart from the placeholder
+    kit.rewrite(slab / LOW, "value = 1", f"value = {low}")
+    high(slab)
+    errors = [i for i in kit.run("project.check", project=slab.name).issues if i.severity == "error"]
+    assert errors == []
+    assert kit.apply("study.prep", engine="ngsolve", project=slab.name, study="potential_distribution").ok()
+    (case,) = [json.loads(f.read_text()) for f in (slab / "cases" / "potential_distribution").glob("*/case.json")]
+    assign = case["component"]["assign"]
+    assert assign.get("high", {}).get("properties", {}) == {} and "relative_permittivity" in assign["low"]["properties"]
+    (tables,) = (slab / "runs" / "potential_distribution" / "local" / "solve").glob("*/tables.toml")
+    coefficient = tomllib.loads(tables.read_text())["steps"]["potential"]["electrostatics"]["coefficient"]
+    assert coefficient.get("high", {}).get("relative_permittivity") == held
+    assert coefficient["low"]["relative_permittivity"] == low
+
+
+def test_a_body_left_without_a_material_where_the_physics_reads_it_is_an_error_and_prep_refused(slab, this_machine):
+    """Fails if a body the physics reads a property in, which the component assigns no material — the
+    slab's `low`, `high` not held — passes `project check` and prep, to fail only in the solve, where
+    femkit's library for NGSolve refuses a body with no value and what Elmer does is not measured;
+    rather than one error `unassigned` at the component's `assign` naming the body, and `study prep`
+    refused (materials.md § 6: "A body the component promises that it assigns no material, while the
+    study's formulation reads a property there, is an error of `project check` at the component's
+    `assign`, `unassigned`, naming the body … `study prep` refuses a case resting on it")."""
+    unassigning(slab, "low")
+    found = [i for i in kit.run("project.check", project=slab.name).issues if i.severity == "error"]
+    assert [(i.code, i.file, i.key, i.label) for i in found] == [("unassigned", COMPONENT, "assign", "low")]
+    assert {"low", "potential_distribution"} <= set(kit.apart(found[0].sentence))
+    with kit.refused(Refused, "has-findings", "component:slab"):
+        kit.apply("study.prep", engine="ngsolve", project=slab.name, study="potential_distribution")
+    assert not (slab / "cases").exists()
+
+
+def sections(text: str) -> dict[str, dict[str, str]]:
+    """An Elmer input as its sections, each by its heading: each entry's keyword and its value, as
+    written; comments and blank lines left out."""
+    out: dict[str, dict[str, str]] = {}
+    heading = None
+    for line in (raw.strip() for raw in text.splitlines()):
+        if not line or line.startswith("!"):
+            continue
+        if line == "End":
+            heading = None
+        elif heading is None:
+            heading = line
+            out[heading] = {}
+        else:
+            keyword, _, value = line.partition("=")
+            out[heading][keyword.strip()] = value.strip()
+    return out
+
+
+def test_each_body_held_at_a_potential_points_to_the_body_force_holding_its_own_value_in_elmer(slab, this_machine):
+    """Fails if, in the Elmer input `study prep` writes, a body held at a potential — the bowtie's two
+    arms, held at +1 V and -1 V, beside a body held by nothing, which sorts before them — points by its
+    `Body Force` to a section holding another body's value, or to none, or the body held by nothing
+    points to one: two electrodes swapped, or one dropped, give a wrong field without a word
+    (models.md § 9.1, "A body held at a potential": "Elmer, in the body's Body Force section, by the
+    variable's own name, `Potential = v`"; ElmerSolver Manual § 8.1)."""
+    component = slab / COMPONENT
+    text = component.read_text()
+    component.write_text(text[:text.index("[assign.low]")].replace("sides = 1\n", "sides = 1\ngap = 2\n")
+                         + '[assign.gap]\nmaterial = "dielectric_1"\n')
+    held = {"low": 1.0, "high": -1.0}
+    with open(slab / PHYSICS, "a") as f:
+        f.write("".join(f'\n[conditions.{body}]\nkind = "potential"\nvalue = {{value = {v}, unit = "V"}}\n'
+                        for body, v in held.items()))
+    assert kit.apply("study.prep", engine="elmer", project=slab.name, study="potential_distribution").ok()
+    (written,) = (slab / "runs" / "potential_distribution" / "local" / "solve").glob("*/case.sif")
+    sif = sections(written.read_text())
+    bodies = {fields["Name"].strip('"'): fields for heading, fields in sif.items()
+              if heading.split()[0] == "Body" and heading.split()[-1].isdigit() and len(heading.split()) == 2}
+    assert sorted(bodies) == ["gap", "high", "low"]
+    pointed = {body: sif.get(f"Body Force {bodies[body].get('Body Force')}", {}).get("Potential") for body in held}
+    assert pointed == {body: repr(v) for body, v in held.items()} and "Body Force" not in bodies["gap"], (
+        pointed, bodies["gap"])

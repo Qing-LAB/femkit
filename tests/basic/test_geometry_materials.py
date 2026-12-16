@@ -64,16 +64,27 @@ def test_an_axisymmetric_physics_needs_its_components_axis_and_only_a_2d_frame_h
     assert ("symmetry-not-2d", COMPONENT, "frame.symmetry", None, ()) in checked(slab)
 
 
-@pytest.mark.parametrize("dimension", ["3", "-1"])
-def test_a_group_of_a_dimension_its_frame_lacks_is_a_finding(slab, dimension):
+@pytest.mark.parametrize("frame, dimension, held", [
+    ("2", "3", False), ("2", "-1", False), ("2", "3", True), ("2", "-1", True), ("3", "-1", False), ("3", "-1", True),
+], ids=["above a 2-D frame", "below a 2-D frame", "above a 2-D frame, held", "below a 2-D frame, held",
+        "below a 3-D frame", "below a 3-D frame, held"])
+def test_a_group_of_a_dimension_its_frame_lacks_is_a_finding(slab, frame, dimension, held):
     """Fails if a group promising a dimension below 0 or above its frame's is not a finding naming
-    the dimensions that would do, 0 to the frame's; or if a group of any dimension the frame has —
-    a point among them — is a finding (geometry.md § 3: "A dimension below 0 or above the frame's
-    is a finding at the group, `impossible-dimension`")."""
+    the dimensions that would do, 0 to the frame's; if a group of any dimension the frame has — a
+    point among them — is a finding; or if `project check`, the component paired by a study and a
+    condition standing on that group, stops rather than giving its findings: the study's pairing
+    reads no level of such a group, and the component's own finding names it (geometry.md § 3: "A
+    dimension below 0 or above the frame's is a finding at the group, `impossible-dimension`";
+    models.md § 11.1: "a finding on it, and every other part is still read")."""
+    kit.rewrite(slab / COMPONENT, "dimension = 2", f"dimension = {frame}")
     kit.rewrite(slab / COMPONENT, "sides = 1\n", "sides = 1\ncorner = 0\n")
     assert checked(slab) == []
     kit.rewrite(slab / COMPONENT, "corner = 0\n", f"corner = 0\ntip = {dimension}\n")
-    assert checked(slab) == [("impossible-dimension", COMPONENT, "groups.tip", None, ("0", "1", "2"))]
+    if held:
+        kit.rewrite(slab / "physics/electrostatics.toml", "[conditions.sides]",
+                    '[conditions.tip]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n\n[conditions.sides]')
+    assert checked(slab) == [("impossible-dimension", COMPONENT, "groups.tip", None,
+                              tuple(str(d) for d in range(int(frame) + 1)))]
 
 
 DEF = ('[definitions.bias]', '[definitions.broken]\ntype = "float"\nvalue = 1\nunit = "furlong"\n\n[definitions.bias]')

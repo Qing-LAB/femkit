@@ -259,16 +259,23 @@ component's frame:
 | `three_below` | a point | — |
 
 A level is read from the group's declared dimension. It says nothing about
-where the group lies. Meshers, converters and maps name levels by these
-words alone. "Level" names this list and nothing else: what a section of an
-engine's input is written for is another list (§ 6.4).
+where the group lies. In a message, a group is called by its level, a body
+or a face, and below that by its own dimension, an edge or a point. Meshers, converters and maps name levels by these
+words alone, and so does a formulation for the levels each of its condition
+and source kinds stands on, its `levels` ([`models.md`](models.md) § 4.3).
+"Level" names this list and nothing else: what a section of an engine's
+input is written for is another list (§ 6.4).
 
 The four words are held once, beside the one reader of a group's level
 from its dimension, in the stage programs' documents module,
 `femkit/engines/stages/documents.py`, which femkit's programs and its own
 process share ([`framework.md`](framework.md) § 5). The map's schema model,
-the meshers' and the converters' `keeps`, the match and the grammar read
-them there.
+the meshers' and the converters' `keeps`, the formulations' `levels`, the
+match and the grammar read them there. A dimension the frame holds no group
+of, below 0 or above the frame's, has no level: the component's own finding
+names it ([`geometry.md`](geometry.md) § 3). Beside them lie the words a
+message calls a group by, read by every finding and every writer's
+refusal.
 
 **Outcomes** are `exact`, `approximated`, `left_out` and `unsupported`
 (§ 5). They are the one vocabulary of every row: an engine's map's and a
@@ -287,7 +294,7 @@ mesher's. "Result" is kept for how a run ended.
 | `exact` | the line is written as you stated it | writes it | the line and its origin, in the preview |
 | `approximated` | the line is written another way | writes it | a note saying exactly what was done, in `study match`, the preview and prep's result, and as a comment above the line |
 | `left_out` | the engine's input has no place for the line, and the rest of the solve stands without it | writes the rest of the solve | a note saying why, in `study match`, the preview and prep's result, and as a comment where the line would stand |
-| `unsupported` | the engine's input has no way to state the line, and the solve would answer a different problem from the one you wrote | holds back that solve, writes every other stage, carries one warning `match-open`, and exits 0 ([`models.md`](models.md) § 7) | the row's reason, in `study match`, the preview and prep's result |
+| `unsupported` | femkit cannot write the line for the engine: its input has no way to state it, or femkit does not write the way it has yet, and the row's reason says which. Without the line, the solve would answer a different problem from the one you wrote | holds back that solve, writes every other stage, carries one warning `match-open`, and exits 0 ([`models.md`](models.md) § 7) | the row's reason, in `study match`, the preview and prep's result |
 
 **What an engine does not take is a note on its line, never a refusal**
 ([ADR 0034](../decisions/0034-the-translation-is-a-map.md) decisions 4 and
@@ -297,6 +304,19 @@ with its note. Even an `unsupported` line refuses nothing: it holds back its
 solve, and prep writes every other stage and exits 0. Whether to change a
 file, choose another engine or run as it is stays yours. What prep does with
 each outcome is [`models.md`](models.md) § 7's.
+
+**A line femkit's own science gives no meaning is no row.** Each
+condition and source kind stands on the levels its formulation declares,
+from its science document ([`models.md`](models.md) § 4.3). A kind on a
+group of another level, such as an insulating body or a charge density on
+a face, means nothing in any engine. It is a mistake in your files: an
+error of `project check` at the physics' key, `wrong-level`, which refuses
+the study's prep ([`models.md`](models.md) § 5.1). So no map holds a row
+for it, and `unsupported` never stands for it (the person, 2026-12-15:
+"those keywords are not applicable to volume at all and therefore should be
+an error rather than unsupported"). An element family that cannot build
+the space of the formulation's unknown is the same, `wrong-element`
+([`models.md`](models.md) § 6.4).
 
 **Each line's outcome is in its stage's record.** A solve's record holds
 each line of its writer input with its row, and so with its outcome
@@ -334,7 +354,8 @@ none in 2-D ([`geometry.md`](geometry.md) § 8). An engine's route keeps,
 in a frame, the levels that every stage of it keeps there. A line on a
 group of any other level is `unsupported`, and its reason names the stage
 that drops the level. No row repeats this. A map has a row at each level
-some route of its engine keeps in some frame (§ 8).
+its key may stand on that some route of its engine keeps in some frame
+(§ 8).
 
 **A fact of a group beyond its level.** NGSolve's input gives each element
 one name, and what ElmerGrid does with an element two groups share is not
@@ -381,7 +402,7 @@ built yet (plan § 4, M8).
 `engines/<engine>/formulations/<formulation>.toml` holds:
 
 - a row for every key of the formulation, and of `meaning`, `conventions`,
-  `steps` and `numerics`, at every level and choice the key has (§ 4);
+  `steps` and `numerics`, at the levels and choices § 8 holds it to;
 - `fixed`: each line that every input of this formulation states, whatever
   you wrote;
 - `[defaults]`: each value the engine reads that no file of yours states,
@@ -389,8 +410,10 @@ built yet (plan § 4, M8).
 - `writes`: the files a solve of it writes, by their artifact type
   ([`workflow.md`](workflow.md) § 2.1).
 
-A key that stands on a group has a row for each level. A key with choices
-has a row for each choice. Any other key has one row, its own table.
+A key that stands on a group has a row for each level it may stand on that
+the engine's routes keep. A key with choices has a row for each choice
+that can be built. Any other key has one row, its own table. § 8 says
+which levels and choices these are.
 
 ### 6.2 A row
 
@@ -405,7 +428,8 @@ has a row for each choice. Any other key has one row, its own table.
 | `when` | the choice of another key that this row needs: `{ "numerics.solver.kind" = "iterative" }` | optional |
 | `forms` | for a value you may write as a field's formula or as data ([`models.md`](models.md) § 3), and for a material's data given as a table or a model ([`materials.md`](materials.md) § 3): the outcome of each such form, with its own `hook`, `note` or `why`. Not built yet (plan § 4, T, slice 4) | where the key takes such forms |
 | `note` | what was done, in one plain sentence | for `approximated` and `left_out` |
-| `why` | why the engine's input cannot state the line, in one plain sentence | for `unsupported` |
+| `why` | why femkit cannot write the line for the engine: its input has no way to state it, or femkit does not write the way it has yet (§ 5), in one plain sentence | for `unsupported` |
+| `unspecified` | on a property's `body` row: the placeholder the engine is given where the property is unspecified, in a body where the physics reads no property, such as a body held at a potential ([`models.md`](models.md) § 4.3; [`materials.md`](materials.md) § 6): `{ value, why }`, the value written in the row's section and unit for that body alone, marked unspecified where it stands, and why the engine's input needs it there; or `{ none = true, why }` where it needs none. No answer depends on it. It is stated always, ready before any study needs it (the person, 2026-12-15: "we should always have that ready") | on every property's `body` row |
 | `checked` | the name of the measured run in the engine's fixtures that holds the row (§ 8) | where one does |
 | `hook` | the name of the parser's function that spells the line | where data cannot spell it |
 
@@ -506,12 +530,23 @@ fixed = [
 ]
 
 [properties.relative_permittivity]
-body = { outcome = "exact", section = "material", keyword = "Relative Permittivity", sign = 1, unit = "1", checked = "layered" }
 boundary = { outcome = "left_out", note = "Elmer reads a material on a body alone" }
+
+[properties.relative_permittivity.body]
+outcome = "exact"
+section = "material"
+keyword = "Relative Permittivity"
+sign = 1
+unit = "1"
+checked = "layered"
+unspecified = { value = 1, why = "Elmer's electrostatics solver stops on a body whose material holds no permittivity, a held one too; no answer depends on it" }
+
+[conditions.potential.value]
+boundary = { outcome = "exact", section = "boundary_condition", keyword = "Potential", sign = 1, unit = "V", checked = "potential" }
+body = { outcome = "exact", section = "body_force", keyword = "Potential", sign = 1, unit = "V", checked = "held" }
 
 [conditions.surface_charge.value]
 boundary = { outcome = "exact", section = "boundary_condition", keyword = "Surface Charge Density", sign = 1, unit = "C/m^2", checked = "surface_charge" }
-body = { outcome = "unsupported", why = "Elmer's input states a surface charge on a boundary alone" }
 
 [sources.charge_density.value]
 body = { outcome = "exact", section = "body_force", keyword = "Charge Density", sign = 1, unit = "C/m^3" }
@@ -528,8 +563,14 @@ direct_method = { section = "solver", keyword = "Linear System Direct Method", w
 iterative_method = { section = "solver", keyword = "Linear System Iterative Method", word = "CG", when = { "numerics.solver.kind" = "iterative" }, why = "conjugate gradients, for the symmetric positive system electrostatics gives" }
 ```
 
-The source's row has no `checked`: no run has checked it yet, so prep
-writes it with the note "not checked by a run on elmer yet".
+Each kind has a row at each level it stands on, and at no other: the
+potential on a face and on a body, a surface charge on a face, a charge
+density in a body ([`models.md`](models.md) § 4.3). The potential's row on
+a body is checked by the run `held`: the layered capacitor's slab, its
+right layer held at 1 V, φ = min(2x, 1) at every node. The source's row has
+no `checked`: no run has checked it yet, so prep writes it with the note
+"not checked by a run on elmer yet". The property's `body` row states its
+placeholder, which that run gives the held body; without it Elmer stops.
 
 Not built yet (plan § 4, checklist item 14e, step 5): the fixed lines, which
 Elmer's parser writes in its own code until then; and the source's line,
@@ -586,10 +627,21 @@ file, and returns one checked engine. The load checks:
 
 - the run layer's table gives the engine an environment: a map no
   environment uses is refused;
-- every key femkit declares, at every level some route of the engine keeps
-  and at every choice, has a row in every engine that solves the key's
-  formulation; each mesh setting has a row on every mesher;
-- every row names a key, a level and a choice that exist;
+- every key femkit declares has a row in every engine that solves the
+  key's formulation:
+  - a key that stands on a group, at each level it may stand on that some
+    route of the engine keeps, and at no other level. A condition or a
+    source kind may stand on the levels its formulation declares
+    ([`models.md`](models.md) § 4.3); a property, on every level, since a
+    material fills any group ([`materials.md`](materials.md) § 5);
+  - a key with choices, at every choice, but an element family that
+    cannot build the space of the formulation's unknown, which has no row
+    ([`models.md`](models.md) § 6.4);
+- each mesh setting has a row on every mesher;
+- every row names a key, a level its key may stand on and a choice that
+  exist;
+- every property's `body` row states its `unspecified` (§ 6.2), so an
+  unspecified property is never met unready;
 - its `section` is one of its input's sections, as `engine.toml` or the
   tables' layout declares them (§ 6.4), and its `hook` is a function its
   parser has;
@@ -641,8 +693,8 @@ load every map first.
    So a wrong sign fails a test, never a run of yours
    ([ADR 0027](../decisions/0027-the-translation.md) decision 24).
 
-Not built yet (plan § 4, checklist item 14e, step 5): test 2, which holds
-the grammar the match hands its lines.
+Not built yet: test 2, which holds the grammar the match hands its lines
+(plan § 4, checklist item 14e, step 5).
 
 ## 9. What your scripts read — `defs`
 
@@ -824,9 +876,11 @@ formulation or one key.
     the engine's solve entry hands the main loop and names in its entry's
     `modules` (§ 12.5).
 - **A new key**, such as a condition kind: one entry where femkit declares
-  keys of its kind, read through the one declaration of the keys (§ 4). The
-  load check then asks for a row in every engine that solves its
-  formulation. `unsupported`, with its reason, is a row.
+  keys of its kind, read through the one declaration of the keys (§ 4). A
+  condition or a source kind states there the levels it stands on
+  ([`models.md`](models.md) § 4.3). The load check then asks for a row in
+  every engine that solves its formulation, at each of those levels the
+  engine's routes keep. `unsupported`, with its reason, is a row.
 - **A new choice** of a key, such as a step kind: one entry where femkit
   declares the key's choices, and a row in each engine's map, or an engine's
   `"*"` row that covers it.

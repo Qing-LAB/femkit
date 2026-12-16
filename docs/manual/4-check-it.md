@@ -103,10 +103,12 @@ the next step, at the end, where `--engine ENGINE` stands for one of them
 
 Under the table come the findings; here there are none. femkit checks what
 your files say — a part, a file or a value missing, a name that points at
-nothing, a value of the wrong form — and never judges your geometry or your
-physics: a condition stands on any group the component promises. What an
-engine has no place for, `study prep` says when you prep with that engine
-(chapter 3).
+nothing, a value of the wrong form, a condition on a group of a level its
+kind does not stand on (`wrong-level`), a body with no material where the
+physics reads one (`unassigned`) — and never judges your geometry or your
+physics. Where a group lies, outside or between two bodies, is yours. What
+an engine has no place for, `study prep` says when you prep with that
+engine (chapter 3).
 
 On the page, the same check stands beside the Project workspace's
 flowchart: each card shows its part's state and counts its findings, and

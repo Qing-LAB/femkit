@@ -27,7 +27,7 @@ and [0025](../decisions/0025-one-engine-per-study-observables-after.md).
 | Physics solved together, or in turn, are steps of one study, solved by one engine. Physics in **different engines are different studies**, one feeding another. That is not built until after M9 | 4.5 |
 | An **observables part** reads studies after they solve: any study whose components promise the groups it takes. Each observable is a typed value, as a definition is: what it takes, its type and its unit. The person's function in `observe.py` computes it, run by femkit's observe program. **Analyses** compare and report across cases, studies and engines. The cross-engine check, which compares two engines' solves of one study, is one of them | 5.2, 10 |
 | A **case** is the component, the physics, the materials' data, the mesh recipe, the numerics and one axis point. It holds nothing about an engine or an observable, so every engine solves the same cases. Each study's cases are its own, never shared with another study's. A case's ID is the hash of its content, canonical and unit-exact | 5.3 |
-| Each **engine's map** holds a row for each key at each level and choice ([`translation.md`](translation.md) § 6). The **match** applies the chosen engine's rows to a case's values. Its **match report** says, for each line, its outcome and whether it is proven | 6 |
+| Each **engine's map** holds a row for each key at each level it may stand on and each choice that can be built, as [`translation.md`](translation.md) § 8 holds it. The **match** applies the chosen engine's rows to a case's values. Its **match report** says, for each line, its outcome and whether it is proven | 6 |
 | A row counts as proven only once benchmark runs have **proven** it in that environment. A benchmark is an easy problem whose exact answer is known, and each engine's result is held to that answer within an accuracy tolerance. The proof is recorded beside the environment, keyed to everything it rests on. femkit fits no convergence rate | 4.3, 6.3 |
 | Nothing is approximated silently. A line that is `approximated` or `unproven` is written with a note, and a line `left_out` is left out with a note; the solve's preview shows each. **What an engine does not take is said at prep as a note, never a refusal.** An element the engine cannot take holds back the solves it concerns, until a **customization** or another engine takes it, and prep exits 0. A customization is stated under the engine's name in the study's `[solve]`, as `[solve.<engine>]` | 7, 8 |
 | A **mesh recipe** is an engine-neutral description. The engine chosen to solve realises it by its **route**: its meshers and conversions, each a stage of its own. Elmer's route is Gmsh's meshing, then ElmerGrid's conversion; NGSolve's is Netgen. Each engine's meshes are its own. The stage that makes an engine's mesh writes a report of each group's regions as the engine names them. A recipe key the route does not honour exactly is a line with its outcome. A mesh the route cannot make refuses the prep, at the study's `mesh` | 5.1, 6.5, 9.2 |
@@ -410,13 +410,14 @@ component whose contract promises the groups it names
 | `formulation` | One formulation family (§ 4) | The family supports the step kind each study asks of it |
 | `meaning` | For each dimension of the components it serves, keyed by the dimension: what that dimension means for the formulation (§ 4). In 2-D, that is per unit depth or axisymmetric, or TE or TM | It is chosen, never assumed. A study pairing it with a component of a dimension it does not state is a finding. So one physics serves a 3-D and a 2-D component by stating both |
 | `conventions` | What the formulation requires to be chosen. For a frequency-domain problem, that is `phasor` (`"exp(-iwt)"` or `"exp(+iwt)"`: the sign s of [`electromagnetics.md`](../science/electromagnetics.md)) and `amplitude` (`"peak"` or `"rms"`) | Never defaulted |
-| `conditions` | Keyed by the group: a condition of a kind the formulation allows, on any group the component promises. Examples are a held potential, an insulating face, and `interface` (continuity, stated) on a face between two materials. A condition of a face kind may stand on any face: an outer face, or a face between two bodies. What each kind means there is its formulation's science document's to say: for electrostatics, [`electrostatics.md`](../science/electrostatics.md) § 3. Each condition states its `kind` and the parameters its kind lists (`value`) | femkit writes each condition stated, and no other. A natural condition is stated, never implied. The group's dimension says where the engine's input puts it ([`geometry.md`](geometry.md) § 7) |
+| `conditions` | Keyed by the group: a condition of a kind the formulation allows, on a group the component promises at a level its kind stands on. The levels each kind stands on are its formulation's declaration, from its science document (§ 4.3); a condition on a group of another level is an error (§ 5.1). Examples are a held potential, an insulating face, and `interface` (continuity, stated) on a face between two materials. A condition of a face kind may stand on any face: an outer face, or a face between two bodies. What each kind means there is its formulation's science document's to say: for electrostatics, [`electrostatics.md`](../science/electrostatics.md) § 3. Each condition states its `kind` and the parameters its kind lists (`value`) | femkit writes each condition stated, and no other. A natural condition is stated, never implied. The group's dimension says where the engine's input puts it ([`geometry.md`](geometry.md) § 7) |
 | `radiation` | For an open problem: the groups through which waves leave to infinity, and the material beyond them | How the domain is truncated there is each engine's choice, under its name in the study's `[solve]` (§ 5.1) |
-| `sources` | Each source, by its name. It states its `kind`, one the formulation allows, and the group it is `on`. It also states every parameter the formulation lists for it. For a plane wave, these are total or scattered field, amplitude, polarization, direction, the background medium and the phase reference point | — |
+| `sources` | Each source, by its name. It states its `kind`, one the formulation allows, and the group it is `on`, at a level its kind stands on, as for a condition. It also states every parameter the formulation lists for it. For a plane wave, these are total or scattered field, amplitude, polarization, direction, the background medium and the phase reference point | — |
 
 Which material fills each group is the component's, never a physics'
 ([`materials.md`](materials.md) § 5). Every physics a component is paired
-with uses it.
+with uses it, except in a body where the physics holds its unknown
+itself: there it reads no property ([`materials.md`](materials.md) § 6).
 
 - **Units.** Every dimensional value is written in the one quantity form
   ([`core.md`](core.md) § 11): `{value = 1, unit = "nm"}`, or a
@@ -621,8 +622,10 @@ The last two are each not declared yet (plan § 4, M9).
 
 Each family states:
 
-- the unknown, its function space and its unit: potential φ in H¹ (V),
-  electric field **E** in H(curl) (V/m);
+- the unknown, its symbol, its function space and its unit: potential φ,
+  `phi`, in H¹ (V); electric field **E**, `E`, in H(curl) (V/m). The symbol
+  is its science document's, written as each kind's `defines` writes a
+  quantity (§ 9.1). The space is one an element family builds (§ 6.4);
 - the equation, with every symbol and unit defined near its first use, in
   its science document (`docs/science/`: `electrostatics.md` for
   `electrostatics`, [`electromagnetics.md`](../science/electromagnetics.md)
@@ -638,8 +641,8 @@ Each family states:
 - the condition, source and truncation kinds it allows, each with its
   parameters and their units. Each parameter states its `varying`: the
   forms beside a constant it accepts, `formula` and `data` (§ 3; not built,
-  plan § 4, T). Each kind may stand on any group the component promises
-  ([`geometry.md`](geometry.md) § 7);
+  plan § 4, T). Each condition and source kind states the levels of group
+  it stands on, `levels` (below);
 - the conventions a physics must choose;
 - the derived quantities it defines, such as **E**, **D**, energy density,
   Poynting flux and absorbed power, each in its science document;
@@ -687,6 +690,41 @@ Loading a formulation checks that each row any engine's map holds for it
 is exercised by at least one benchmark. A row that is not could never be
 proven, and is refused.
 
+**Where each condition and source kind stands** (the person, 2026-12-15:
+"those keywords are not applicable to volume at all and therefore should
+be an error rather than unsupported"). Each condition and source kind
+states, beside its `defines`, the levels of group it stands on, `levels`:
+one or more of the four level words, `body`, `boundary`, `two_below` and
+`three_below` ([`translation.md`](translation.md) § 4). They are the
+levels of group its science document gives it a meaning on: for
+electrostatics, [`electrostatics.md`](../science/electrostatics.md)
+§ 3.2. This is the one declaration of where a kind stands.
+
+- **A kind on a group of another level is a mistake in the files.** Its
+  equation gives it no meaning there, so no engine could write it. It is
+  an error of `project check` where a study pairs the physics with a
+  component, `wrong-level` (§ 5.1), and never a row of an engine's map
+  ([`translation.md`](translation.md) §§ 5, 8).
+- **It judges nothing of the geometry.** A group's level is read from the
+  dimension its component declares ([`geometry.md`](geometry.md) § 7). So
+  the error is a fact of the files, as a group the component does not
+  promise is ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)
+  decision 3, as the person amended it on 2026-12-15). Where on the
+  geometry a group lies, outside or between two bodies, stays unjudged.
+- **A kind that fixes the unknown itself, on a body, holds the body
+  whole.** A kind fixes the unknown itself where its `defines` names the
+  unknown's symbol as its quantity, as electrostatics' `potential` names
+  `phi`. Standing on a body, it holds the unknown throughout the body and
+  on its surface. So the formulation reads no material property in that
+  body, which is said once, in [`materials.md`](materials.md) § 6. This is
+  read from what the formulation declares, and no kind carries a flag of
+  its own for it. Which bodies a physics holds is derived once, by one
+  function of the models domain, from this declaration and the physics'
+  conditions. The material findings, the cases and the writer input each
+  take it from there ([`framework.md`](framework.md) § 5).
+- Loading refuses a word that is no level, a kind stating no level, and a
+  level written twice.
+
 Here is `electrostatics` in its keys, in part. The whole file is
 `femkit/data/formulations/electrostatics.toml`, and every key is in
 [`../formats/definitions.md`](../formats/definitions.md).
@@ -704,7 +742,7 @@ Here is `electrostatics` in its keys, in part. The whole file is
 description = "the electrostatic potential: -div(eps grad phi) = rho"
 kinds = ["stationary"]                           # the step kinds it supports (§ 4.2)
 science = "docs/science/electrostatics.md"
-unknown = { name = "potential", space = "H1", unit = "V" }
+unknown = { name = "potential", symbol = "phi", space = "H1", unit = "V" }
 meanings = { 2 = ["per unit depth", "axisymmetric"], 3 = ["full"] }
 conventions = []
 
@@ -713,9 +751,17 @@ note = "a real, positive number"                 # what this formulation adds to
 section = "1-terms-and-symbols"
 complex = false
 
+[conditions.potential]
+description = "the face or the body is held at a potential (a Dirichlet condition)"
+section = "3-conditions-on-a-face"
+levels = ["boundary", "body"]                    # a face, or a body held whole
+defines = { quantity = "phi", normal = "none", sign = 1 }   # the unknown's symbol: it fixes the unknown itself
+parameters.value = { unit = "V", description = "the potential the face or the body is held at" }
+
 [conditions.surface_charge]
 description = "a free charge sits on the face (a conductor's surface, or a charged sheet); femkit writes the outgoing flux as -sigma"
 section = "3-conditions-on-a-face"
+levels = ["boundary"]                            # a face alone
 parameters.value = { unit = "C/m^2", description = "sigma, the free charge per unit area on the face" }
 
 [derived.electric_field]
@@ -966,7 +1012,7 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
 | `component` | The component it solves |
 | `steps` | Each step, by its name: one physics, or several joined by couplings, and the kind of calculation (§ 4). A step of one physics names it by one name, `physics = "electrostatics"` (the person, 2026-12-14: "Keep one name"). Inside femkit, in memory and in the writer input, a step's physics are a list, of one for one name, and a case's steps are a list in their order, so a second step and a step of several physics change no shape (§ 9.1; not built yet, plan § 4, checklist item 14e). `case.json` keeps its steps as a table by their names (§ 5.3), so the lists change no case's ID. A step taking what another produced runs after it, and the file's order means nothing. Steps are repeated until they settle, where the study says so (§ 4.5). The one engine that solves the run solves every step. A study holds one step until several are built (plan § 4, M9): each step after the first is an error, `not-built`, at its key, and the error refuses prep |
 | `mesh` | The mesh recipe it uses: the mesh's engine-neutral description, for every engine, naming no mesher ([`geometry.md`](geometry.md) § 6). Which engines can realise it is a fact of the translation: those whose route makes a mesh at each geometry order of the study's cases. `study list` shows it. It is never a finding of the file, which names no engine, nor anything the flowchart draws. Prep with an engine whose route cannot realise it is refused, with the error at `mesh` ([`workflow.md`](workflow.md) § 2.2) |
-| `numerics` | The element family and its degree: common fields, each mapped to the engine by its row (§ 6.4). The linear solver and its tolerance. The adaptivity block, when the mesh adapts: error limit, smallest element, depth |
+| `numerics` | The element family and its degree: common fields, each mapped to the engine by its row (§ 6.4). The family builds the function space of the unknown each step solves for (§ 6.4). The linear solver and its tolerance. The adaptivity block, when the mesh adapts: error limit, smallest element, depth |
 | `axes` | What varies. An axis varies a definition written as its value, a mesh recipe's value, a numerics field or a material assignment's dataset. Each of these is an input a card declares. An axis makes cases, or it is its case's loop (below). Each axis is keyed by the address of what it varies ([`projects.md`](projects.md) § 5). Its values are plain numbers, with its `unit` stated once on the axis (`values = [0.1, 0.05, 0.025]`, `unit = "m"`; [ADR 0021](../decisions/0021-definitions.md)). In place of `values`, an axis may state `function`: the name of the function in the project's `definitions.py` that returns them, as a list of plain numbers in SI, computed at prep (§ 3). Such an axis states no `unit`: its values are in SI. femkit converts the values to what the varied field reads |
 | `together` | Groups of axes that step together, each by its name. A group's `axes` are two or more addresses of the study's axes, with as many values each ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)) |
 | `solve` | What belongs to the solve, whatever engine solves. `resources` is what each of its solves and their reads asks for one set of the case's loop ([`jobs.md`](jobs.md) §§ 1.2, 2; [`workflow.md`](workflow.md) § 5). It is stated, never derived. It is required, as `[meshing]` is, because every prep names an engine and writes the study's solves. So a study stating no `[solve]` does not load, and `project check` says so at the study's file: "`solve` is missing". Where its solves run is the run layer's: the engine's environment, or its GPU environment where these resources ask GPUs ([`jobs.md`](jobs.md)). What only one engine has goes under that engine's name, `[solve.<engine>]`, and applies only when that engine solves. That is its engine-only options (§ 6.4), its customizations (§ 8) and its truncation of each radiation boundary. A truncation is an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`geometry.md`](geometry.md) § 8). Each may be limited by axis values where it says so, to the cases, or the sets of a case's loop, whose values it names. These are not built yet, and this is said here once. Engine-only options and customizations join with M8, and truncations with M9. Until then `[solve]` holds `resources` alone |
@@ -1056,16 +1102,37 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
     observable's `takes.groups` (§ 5.2). Its choices are the groups the
     component promises, and the closest is offered ("did you mean
     `sides`?");
+  - a condition or a source on a group of a level its kind does not stand
+    on (§ 4.3), `wrong-level`, at the physics' key naming the group:
+    `conditions.<group>` for a condition, `sources.<name>.on` for a source.
+    One physics serves several components, so a key may be right in one
+    study and wrong in another. Its sentence names the study and the
+    component, as `not-promised`'s does, then where the kind stands and
+    what the group is, each called as a message calls a group
+    ([`translation.md`](translation.md) § 4): "the study
+    `potential_distribution` pairs this physics with the component `slab`:
+    `insulating` stands on a face; `low` is a body". It is given once per
+    key and code, however many studies show it, and its one message names
+    each study where it is wrong, with its component, as an observables
+    part's findings name their studies (§ 5.2). Its choices are the groups
+    that component promises at a level the kind stands on;
   - a dimension the physics states no meaning for, at its `meaning.<d>`;
   - an axisymmetric physics paired with a frame stating no axis of
     revolution, at the component's `frame.symmetry`
     ([`geometry.md`](geometry.md) § 3);
-  - a property a material lacks, at the material's.
+  - a property a material lacks, at the material's;
+  - a body the component assigns no material, where the formulation reads
+    a property and the body is not held, `unassigned`, at the component's
+    `assign` ([`materials.md`](materials.md) § 6). It is given once for the
+    component, naming each body, the properties read and each study, as
+    `wrong-level` is.
 
-  The step kind is the step's own, checked whether or not its component is
-  there. A part the study uses that does not load says so on itself. What
-  the study pairs with it is checked once it loads. femkit never judges
-  whether a group suits what is stated on it
+  The step kind and the element family are the study's own, each held to
+  its step's formulation whether or not its component is there (§ 6.4). A
+  part the study uses that does not load says so on itself. What the study
+  pairs with it is checked once it loads. femkit never judges whether a
+  group suits what is stated on it: the level a kind stands on is a fact of
+  the group's declared dimension, never of where the group lies
   ([`geometry.md`](geometry.md) § 7).
 
 - **A study that uses a broken part** reads *needs attention*, and offers
@@ -1408,9 +1475,10 @@ one judged unreached at prep, come with T.
 
 ## 6. The map, the match and proof
 
-An engine's **map** is what it does with each key you write, at each level
-of group and each choice, one row each, with the row's outcome
-([`translation.md`](translation.md) §§ 5–6;
+An engine's **map** is what it does with each key you write, one row at
+each level of group the key may stand on and each choice that can be
+built, as [`translation.md`](translation.md) § 8 holds it, with the row's
+outcome ([`translation.md`](translation.md) §§ 5–6;
 [ADR 0034](../decisions/0034-the-translation-is-a-map.md)). The **match**
 applies the chosen engine's rows to a case (§ 6.2). A **proof** records
 that a machine's install of the engine reproduced the benchmarks that
@@ -1746,6 +1814,28 @@ mapped to each engine by its row, with its outcome. Two engines given the same
 words must solve the same discrete problem, or say they do not: NGSolve's
 H(curl) space of a degree differs by its type from Elmer's Whitney and
 second-kind bases of the same degree.
+
+**Each element family builds one function space.** The families and the
+space each builds are one list, held with the formulation's schema,
+`femkit/definitions/formulations.py`, as the four levels are held in one
+place ([`translation.md`](translation.md) § 4). A formulation's unknown
+takes its space from that list, and a study's `numerics.element.family`
+its family, so no space is named twice:
+
+- `lagrange` builds H¹: its functions are continuous across elements;
+- `nedelec` builds H(curl): only their tangential part is continuous
+  across elements (J.-C. Nédélec, "Mixed finite elements in ℝ³", Numer.
+  Math. 35, 315–341, 1980).
+
+A study whose element family builds another space than the unknown of a
+formulation its steps solve (§ 4.3) is an error of `project check`,
+`wrong-element`, at the study's `numerics.element.family`: "a `nedelec` element builds H(curl);
+`electrostatics` solves for its potential in H¹". Its choices are the
+families that build that space. It is held whether or not the study's
+component is there, as its step's kind is (§ 5.1). Like every error of
+`project check`, it refuses the study's prep (`has-findings`). So no
+engine's map holds a row for such a family: a `nedelec` element has none
+in electrostatics ([`translation.md`](translation.md) § 8).
 
 ### 6.5 Meshes
 
@@ -2098,10 +2188,10 @@ and builds one piece in NGSolve's own objects:
 | `load(path)` | the tables file | the case: the tables, read by Python's `tomllib`, its schema number checked against the tables' layout |
 | `mesh(case)` | `[case]`'s mesh and scaling | the mesh its route made, with every group's name, its coordinates scaled into the engine's length unit by Netgen's `Scale`, which multiplies each coordinate (measured 2026-12-09). Order 1; a curved mesh is not built yet (plan § 4, T, slice 2) |
 | `setting(case, step, physics, key)` | `[case]`, where no step is named; the step's own section, where no physics is; else the physics' own | one of its settings, such as the steps' order, a step's kind or the meaning of a physics' dimension |
-| `space(case, step, physics, mesh, unknown)` | the step's numerics; the physics' `fixed` sections | the unknown's space, its element and order from the numerics, held on every fixed face |
+| `space(case, step, physics, mesh, unknown)` | the step's numerics; the physics' `fixed` sections | the unknown's space, its element and order from the numerics, held on every fixed face, its Dirichlet boundaries; and on every fixed body, the body's unknowns taken out of its free ones (below) |
 | `coefficient(case, step, physics, mesh, property)` | the physics' `coefficient` sections | the property as a coefficient over the bodies |
 | `constant(case, name)` | `[constants]` | the constant's value |
-| `fixed(case, step, physics, mesh, solution)` | the physics' `fixed` sections | the unknown's field set to each face's value |
+| `fixed(case, step, physics, mesh, solution)` | the physics' `fixed` sections | the unknown's field set to each fixed face's value, and to each fixed body's throughout it (below) |
 | `fluxes(case, step, physics, mesh, test)` | the physics' `flux` sections | the sum of each face's term |
 | `sources(case, step, physics, mesh, test)` | the physics' `source` sections | the sum of each body's term |
 | `solve(case, step, mesh, parts)` | the step's kind and numerics | the step's solve: its fields by name |
@@ -2168,10 +2258,10 @@ framework:
 |---|---|
 | the case | Every value of `case.json` (§ 5.3) that the physics, the materials and the numerics name ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 1), converted. Each is taken at the set of its loop the input is written for, or at each set (below). Its dimension's meaning is handed with the row of its choice. A field's formula is handed as its tree, converted by the core, and handed with its operators ([`core.md`](core.md) § 11.1). Data is handed as a reference to its file: the person's netCDF file, or the study's kept values with its variable and the case's point. The reference names the file by its name in the solve's folder, where it is copied as an input. The reference comes with the factors from its unit and its coordinates' to the engine's. Where the engine's reader takes data in another form, the data itself is handed too, read by the core's one netCDF reader (§ 3). The component's frame is handed with **the coordinates' scaling**: the factor from the frame's unit to the engine's length unit. It is one converted value with its origin, the frame's `unit`, since the engine's mesh is in the frame's unit |
 | the steps | The study's steps the solve solves, a list in their order: each step's name, its kind, and its physics, a list, each by its name with its formulation (§§ 4.5, 5.1). NGSolve's tables are keyed by the two names, `[steps.<step>.<physics>]`. Elmer's input reads each step's kind alone. Not built yet (plan § 4, checklist item 14e, step 5): today it holds one step and one physics, each by its name |
-| the materials | Each assigned group's properties, taken at the case ([`materials.md`](materials.md) § 6). Each is handed by its name in the property list, converted by the rule above. Its origin names the dataset, femkit's property and the engine's translation: `material:dielectric_2, its dataset demo_value: relative_permittivity = value (femkit); Relative Permittivity = value (elmer)` ([`materials.md`](materials.md) § 8). A property whose dataset is no single value takes the outcome its row's `forms` gives ([`translation.md`](translation.md) § 6.2; § 7) |
+| the materials | Each assigned group's properties, taken at the case ([`materials.md`](materials.md) § 6). Each is handed by its name in the property list, converted by the rule above. Its origin names the dataset, femkit's property and the engine's translation: `material:dielectric_2, its dataset demo_value: relative_permittivity = value (femkit); Relative Permittivity = value (elmer)` ([`materials.md`](materials.md) § 8). A property whose dataset is no single value takes the outcome its row's `forms` gives ([`translation.md`](translation.md) § 6.2; § 7). In a body the physics holds (§ 4.3), each property is unspecified and none is read of its material: it holds the placeholder the property's `body` row states, where the engine needs one, its origin naming the placeholder and why the engine needs it, which femkit writes above its line ([`materials.md`](materials.md) § 6; below, "A body held at a potential") |
 | the conditions and sources | Each condition and source the physics states, in femkit's convention. That convention is what its kind fixes, its formulation's `defines`: the quantity, the normal and the sign its value takes, each written out ([ADR 0027](../decisions/0027-the-translation.md) decision 24). Each value is converted by the rule above. Its origin names the field, femkit's definition and the engine's translation: `normal_flux, n.D = value, n outward (femkit); Surface Charge Density = -value (elmer)` |
 | the rows | Each line's row, as the match found it: its section, its keyword or its word, its sign, its unit and its outcome, with its note ([`translation.md`](translation.md) § 6.2). The grammar spells by them and decides nothing. A line `unsupported` never reaches it, since its solve is held back (§ 7). So a solve is made from what it reads of its engine's map through these alone ([`workflow.md`](workflow.md) § 4) |
-| the groups | Each group the physics and the assignment name, by its name, with its dimension and its level, one of the four levels read from its dimension, `body`, `boundary`, `two_below` or `three_below` ([`translation.md`](translation.md) § 4; [`geometry.md`](geometry.md) § 7). Its name is what its engine resolves to its own region numbers when it runs. Where a line on a group stands is its row's for the group's level, as the match found it. A line on a level the route does not keep, such as a condition on a point in Elmer, is `unsupported`. A material on a boundary, or a condition on a body, is the outcome of that level's row, such as Elmer's material on a boundary, `left_out` with its note ([`translation.md`](translation.md) §§ 5, 6.6). A group of points in Netgen's 2-D mesh is a level Netgen's meshing keeps no name of ([`geometry.md`](geometry.md) § 8). This is the one statement of what the writer input holds of a group; every other text points here. It holds no region ID. Only the run of the stage that makes the engine's mesh tells them, and that stage's report alone holds them ([`geometry.md`](geometry.md) § 8) |
+| the groups | Each group the physics and the assignment name, by its name, with its dimension and its level, one of the four levels read from its dimension, `body`, `boundary`, `two_below` or `three_below` ([`translation.md`](translation.md) § 4; [`geometry.md`](geometry.md) § 7). Its name is what its engine resolves to its own region numbers when it runs. Where a line on a group stands is its row's for the group's level, as the match found it. A condition or a source reaches it only on a level its kind stands on (§ 4.3). A line on a level the route does not keep is `unsupported`, its reason naming the stage that drops the level. A material on a boundary, or a potential on a body, is the outcome of that level's row: Elmer's material on a boundary is `left_out` with its note, and a potential on a body is written as each engine holds a body (below) ([`translation.md`](translation.md) §§ 5, 6.6). A group of points in Netgen's 2-D mesh is a level Netgen's meshing keeps no name of ([`geometry.md`](geometry.md) § 8). This is the one statement of what the writer input holds of a group; every other text points here. It holds no region ID. Only the run of the stage that makes the engine's mesh tells them, and that stage's report alone holds them ([`geometry.md`](geometry.md) § 8) |
 | the numerics | The study's numerics, as the case holds them: the element's family and its degree, and the linear solver's kind and tolerance. The family and the degree are each a value of its own, and each has its row. So none is assumed (the person, 2026-11-29, as in [ADR 0027](../decisions/0027-the-translation.md) decision 24: "explicit is better than implicit") |
 | the engine's statements | The engine-only options and truncations the study states under the engine's name, `[solve.<engine>]` (M8, M9) |
 | the mesh | The name the solve's run reads its mesh by: the name it is linked under in the run. That is `mesh` for Elmer's folder, `mesh.msh` for Gmsh's file, and `mesh.vol` for Netgen's ([`jobs.md`](jobs.md)) |
@@ -2397,8 +2487,9 @@ branch of the framework.
     (`StatElecSolver_init: No support for p-elements in solver!`). So
     Elmer's element row spells a first-degree
     Lagrange element so: the one line spelling the element's family and its
-    degree, each handed. Another degree, and any family but `lagrange`, is
-    `unsupported` by its row (§ 6.1).
+    degree, each handed. Another degree is `unsupported` by its row
+    (§ 6.1); a family that cannot build electrostatics' H¹ is an error of
+    `project check`, `wrong-element`, and has no row (§ 6.4).
   - **Its coordinate system** has no measurement, for a 3-D frame, `full`,
     or for `axisymmetric`. These are `Coordinate System = Cartesian` and
     `Axi Symmetric`, as its writer wrote them before its rows held them.
@@ -2494,6 +2585,44 @@ branch of the framework.
   Netgen's meshing names a shared piece once, by the later group in the
   order of their names, and its log says so
   ([`geometry.md`](geometry.md) § 8).
+- **A body held at a potential.** A condition whose kind fixes the
+  unknown itself, standing on a body (§ 4.3), holds every unknown of the
+  body at its value, its surface's among them
+  ([`electrostatics.md`](../science/electrostatics.md) § 3.1). Each engine
+  states it its own way, by the kind's `body` row:
+  - Elmer, in the body's Body Force section, by the variable's own name,
+    `Potential = v`: a Dirichlet condition for a body, as the ElmerSolver
+    Manual states it ("Dirichlet-like conditions for bodies", § 8.1,
+    p. 47).
+  - NGSolve, in the body's `fixed` section of its tables, as a face's. A
+    face is held through the H¹ space's Dirichlet boundaries, which take
+    boundary names alone. A body's unknowns are held another way: they are
+    taken out of the solve's free unknowns, the space's unknowns on the
+    body's region, `FESpace.GetDofs(region)`, cleared from its
+    `FreeDofs()`, in the library's `space`; cleared there, in place, they
+    stay cleared for the solve (measured 2026-12-15 with NGSolve
+    6.2.2606). femkit's library sets the field on the body's region as on
+    a face, `GridFunction.Set(..., definedon=region)`, in its `fixed`.
+
+  One run checks both rows, `held` in each engine's measured runs: the
+  layered capacitor's slab, its left side at 0 V and its right layer a
+  body held at 1 V, which gives φ = min(2x, 1), 2x in its left layer.
+  First-degree elements hold that answer, the mesh conforming at
+  x = 0.5 m, so every node lies within round-off of it: at most
+  3.3e-16 V in Elmer 26.2 and 5.6e-17 V in NGSolve 6.2.2606
+  (2026-12-15; [`testing.md`](testing.md) § 1).
+  Each property of the held body is unspecified, never read of the
+  person's material ([`materials.md`](materials.md) § 6). An engine whose
+  input needs a value there to assemble its system, though no answer
+  depends on it, is given its map's placeholder, which every property's
+  `body` row states, ready before any study needs it
+  ([`translation.md`](translation.md) § 6.2, `unspecified`): Elmer's
+  Material section of that body, since Elmer's electrostatics solver stops
+  on a body whose material holds no permittivity (measured 2026-12-15),
+  and NGSolve's `coefficient` section of it, since femkit's library builds
+  a coefficient over every body of the mesh and refuses a body with no
+  value. Each is marked unspecified in the comment above its line. In
+  Elmer a placeholder of 1 and one of 7 gave the same answer.
 
 **What femkit reads of a solve** is its log and its status, through its
 engine's reader: whether it finished, whether its solver converged (the
@@ -3048,6 +3177,9 @@ built yet (plan § 4).
 | prepping a study while a part it uses does not load. The study meanwhile reads *needs attention* too (§ 5.1) | `UsageError` · `unloadable`, the door's one refusal ([`projects.md`](projects.md) § 6) | the part | the part's file |
 | a study an observables part reads that states no `[observe]` | error · `resource-unstated`, found by `project check` | the study, naming the part | `[observe.resources]`, stated (§ 5.1) |
 | a group a physics or a recipe names that the paired component does not promise, or that an observable takes that a component of its studies does not | error · `not-promised` | the group | the group promised, or another pairing |
+| a body the component promises and assigns no material, where the study's formulation reads a property and the body is not held (§ 5.1; [`materials.md`](materials.md) § 6) | error · `unassigned` | the component's `assign`, once, naming the body, the properties read and each study that reads it | a material assigned to the body |
+| a condition or a source on a group of a level its kind does not stand on, as its formulation declares (§§ 4.3, 5.1) | error · `wrong-level` | the physics' key naming the group, once, naming each study where it is wrong with its component, where the kind stands and what the group is | a group the component promises at a level the kind stands on |
+| an element family that builds another function space than the unknown of a formulation the study's steps solve (§ 6.4) | error · `wrong-element` | the study's `numerics.element.family` | a family that builds that space |
 | an observables part naming a study the project lacks; an observable whose function `observe.py` lacks or takes other than one argument, which takes a definition the project lacks, whose function reads of `case` what its `takes` does not list, or whose `type` or `unit` a typed value could not have; an import `observe.py` may not make; two parts reading one study that name one observable alike. With the map (plan § 4, checklist item 14e), `not-taken` goes, since an observable no longer lists what it reads ([`translation.md`](translation.md) § 9) | error · `no-such-part`, `no-such-function`, `takes-arguments`, `no-such-definition`, `not-taken`, `bad-unit`, `bad-import`, `observable-twice` | the part's key; the later part's observable | the study, the function, the definition, the read listed in `takes`, another name, as the finding names them |
 | a standard form an observable takes that no output translator gives | error · `no-such-form` (T) | `takes.forms` | a form a translator gives |
 | a standard form an observable takes that no chain of output translators reaches from what a solve's form says it writes. It is not refused: that part's observe stages in that engine are held back, `held_back`, and prep exits 0 | warning of prep's plan · `form-unreached` (T) | `takes.forms`, naming the engine and the stages it holds back | an output translator, or another engine |

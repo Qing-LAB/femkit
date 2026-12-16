@@ -13,6 +13,25 @@ measuring of a mesh, in [ADR 0027](0027-the-translation.md) decision 1; the
 axis classes of [ADR 0019](0019-section-order-block-states-axes-together.md);
 the loss sign of [`materials.md`](../contracts/materials.md); and the solve
 held back in [ADR 0027](0027-the-translation.md) decision 12. Decisions 2 and 3 are amended by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the person's): a key femkit has no row for is femkit's defect, never a finding, and the map's rows for each level decide what is written on a body or a boundary.
+Decision 3 is amended on 2026-12-15, the person's: "those keywords are not
+applicable to volume at all and therefore should be an error rather than
+unsupported". A condition or a source stands on any group the component
+promises at a level its kind stands on, as its formulation declares from
+its science document. A kind on a group of another level is an error of
+`project check`, never an engine's `unsupported` line. A group's level is a
+fact of its declared dimension, so this is a fact of the files, never a
+judgment of the geometry, and the places of decision 4 stay withdrawn.
+`potential` stands on a face or on a body, the person's too: an imported
+conductor of complicated shape, or one geometry serving an optical study,
+where the metal is a material, and an electrostatic one, is held as a body,
+never cut out with its faces named. So the consequence that a condition on
+a body is an `unsupported` line in Elmer goes: `potential` on a body is
+written, and any other condition on a body is that error, `wrong-level`.
+Part of the same decision: an element family that cannot build the space
+of the formulation's unknown, such as a Nédélec element in electrostatics,
+is an error of `project check` too, `wrong-element`, never an
+`unsupported` line. Built with step 4b of checklist item 14e
+([`models.md`](../contracts/models.md) §§ 4.3, 5.1, 6.4).
 
 **Authority:** the reasons only. [`models.md`](../contracts/models.md),
 [`geometry.md`](../contracts/geometry.md),

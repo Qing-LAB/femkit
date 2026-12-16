@@ -45,6 +45,7 @@ from femkit.definitions.engines import Engine, FormulationMap, Row
 from femkit.engines import form, parsing
 from femkit.engines.stages import documents
 from femkit.models import cases
+from femkit.models.physics import held as holding
 from femkit.projects.addresses import Address
 
 
@@ -82,8 +83,11 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Eng
     physics states; each assigned group's properties by their names in the property list, each in
     the unit the engine's row for it says — a property whose dataset is no single value refused by
     name, `unsupported`, never dropped; one the engine has no row for handed for its writer to
-    refuse by name; the element's family and its degree, each; and the file of each artifact type a
-    solve of the formulation may write, as ``artifacts`` — the artifact types — declare it."""
+    refuse by name; in each body the physics holds (`physics.held`), each property unspecified, none
+    read of its material: the placeholder its `body` row states, where the engine needs one, its
+    origin saying so (models.md § 9.1; materials.md § 6); the element's family and its degree, each;
+    and the file of each artifact type a solve of the formulation may write, as ``artifacts`` — the
+    artifact types — declare it."""
     eu = definition.units
     (step_name, step), = case.steps.items()
     physics = step.physics
@@ -95,27 +99,31 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Eng
     values_named: set[str] = set()
     filled = tables(definition, physics.formulation, artifacts)
     rows, property_rows, constant_rows = filled["translation"], filled["properties"], filled["constant_rows"]
+    unspecified = placeholders(definition, physics.formulation)
     conditions = []
     for group, c in sorted(physics.conditions.items()):
         written = origins.physics.data.conditions[group]
         fixes = _convention(c.kind, formulation.conditions[c.kind].defines)
-        vals = {param: _translated(f"condition:{group}:{param}", cases.quantity(held), units, eu,
-                                   rows.get(c.kind, {}).get(param), _said(Address(physics_address.kind, physics_address.name, ("conditions", group, param)),
+        at = rows.get(c.kind, {}).get(_level(case, group, frame), {})    # its rows at its group's level
+        vals = {param: _translated(f"condition:{group}:{param}", cases.quantity(stated), units, eu, at.get(param),
+                                   _said(Address(physics_address.kind, physics_address.name, ("conditions", group, param)),
                                          (written.model_extra or {}).get(param)), fixes, engine)
-                for param, held in (c.model_extra or {}).items()}
+                for param, stated in (c.model_extra or {}).items()}
         conditions.append(form.Condition(group=group, kind=c.kind, values=vals))
         values_named.add(group)
     sources = []
     for name, s in sorted(physics.sources.items()):
         written = origins.physics.data.sources[name]
         fixes = _convention(s.kind, formulation.sources[s.kind].defines)
-        vals = {param: _translated(f"source:{name}:{param}", cases.quantity(held), units, eu,
-                                   rows.get(s.kind, {}).get(param), _said(Address(physics_address.kind, physics_address.name, ("sources", name, param)),
+        at = rows.get(s.kind, {}).get(_level(case, s.on, frame), {})     # its rows at its group's level
+        vals = {param: _translated(f"source:{name}:{param}", cases.quantity(stated), units, eu, at.get(param),
+                                   _said(Address(physics_address.kind, physics_address.name, ("sources", name, param)),
                                          (written.model_extra or {}).get(param)), fixes, engine)
-                for param, held in (s.model_extra or {}).items()}
+                for param, stated in (s.model_extra or {}).items()}
         sources.append(form.Condition(group=s.on, kind=s.kind, values=vals))
         values_named.add(s.on)
     materials: dict[str, dict[str, form.Value]] = {}
+    holds = holding(physics.conditions, formulation, case.component.groups, frame)
     for group, a in sorted(case.component.assign.items()):
         props = {}
         for prop, ds in sorted(a.properties.items()):
@@ -130,6 +138,14 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Eng
             props[prop] = _translated(f"material:{group}:{prop}", cases.quantity(held), units, eu,
                                       property_rows.get(prop), said, f"{prop} = value (femkit)", engine)
         materials[group] = props
+        values_named.add(group)
+    for group in holds:                    # each property unspecified there: the engine's placeholder, if it needs one
+        materials[group] = {prop: form.Value(
+            handle=f"material:{group}:{prop}", value=float(u.value), unit=property_rows[prop].unit,
+            origin=f"the placeholder of {engine}'s map, the {prop} of {group} unspecified: the physics holds {group}, "
+                   f"so it reads none there; {u.why}")
+            for prop in sorted(formulation.properties) if (u := unspecified.get(prop)) is not None
+            and u.value is not None and prop in property_rows}
         values_named.add(group)
     groups = []
     for name in sorted(values_named):
@@ -175,12 +191,19 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Eng
         numerics=numerics, constants=stated, statements={}, **filled)
 
 
+def _level(case: cases.Case, group: str, frame: int) -> str | None:
+    """The level of ``group`` of the case's component in a frame of ``frame``'s dimension
+    (translation.md § 4); none for a group it does not promise, which its own finding names."""
+    held = case.component.groups.get(group)
+    return documents.placed(int(Fraction(held)), frame) if held is not None else None
+
+
 # ------------------------------------------------------------------ the engine's tables, from its map
 #
 # Until the match applies a map's rows to a case (plan § 4, checklist item 14e, step 5), the writer is
 # handed its engine's rows as the tables it reads: each key's row that writes its line, in its own
-# table — the condition and source kinds' parameters, the properties, the constants, the meanings, the
-# step kinds and the elements — and the defaults with where each one's line goes.
+# table — the condition and source kinds' parameters at each level, the properties, the constants, the
+# meanings, the step kinds and the elements — and the defaults with where each one's line goes.
 
 
 def _row(t: Row) -> form.Translation:
@@ -211,16 +234,20 @@ def _map(definition: Engine, formulation: str) -> FormulationMap | None:
     return definition.maps.get(formulation)
 
 
-def translation(definition: Engine, formulation: str) -> dict[str, dict[str, form.Translation]]:
-    """Each condition and source kind the engine writes, by its name: each parameter's row, as its map
-    of ``formulation`` holds it at the level its line is written — a kind with no parameter, its kind
-    alone (translation.md § 6.2; models.md § 9.1) — what its writer spells femkit's convention by."""
+def translation(definition: Engine, formulation: str) -> dict[str, dict[str, dict[str, form.Translation]]]:
+    """Each condition and source kind the engine writes, by its name, then by each level of group its
+    line is written at: each parameter's row, as its map of ``formulation`` holds it there — a kind
+    with no parameter, its level alone (translation.md § 6.2; models.md § 9.1) — what its writer
+    spells femkit's convention by, where a line on a group stands being its row's for the group's
+    level: a potential on a face and on a body each by its own row."""
     m, out = _map(definition, formulation), {}
-    for table in ("conditions", "sources"):
-        for at, row in _written(m.rows() if m else [], table).items():
-            kind = out.setdefault(at[0], {})
-            if len(at) > 1:
-                kind[at[1]] = _row(row)
+    for place, row in m.rows() if m else []:
+        if place[0] not in ("conditions", "sources") or not row.written:
+            continue
+        kind, level, parameter = place[1], place[-1], place[2:-1]
+        held = out.setdefault(kind, {}).setdefault(level, {})
+        if parameter:
+            held[parameter[0]] = _row(row)
     return out
 
 
@@ -229,6 +256,15 @@ def properties(definition: Engine, formulation: str) -> dict[str, form.Translati
     level its line is written (materials.md § 8) — the one home of the engine's name for it."""
     m = _map(definition, formulation)
     return {at[0]: _row(row) for at, row in _written(m.rows() if m else [], "properties").items()}
+
+
+def placeholders(definition: Engine, formulation: str) -> dict[str, Any]:
+    """Each material property's placeholder in the engine, by its name in the property list: what its
+    `body` row states the engine is given where the property is unspecified — in a body the physics
+    holds — its `unspecified` (translation.md § 6.2; materials.md § 6)."""
+    m = _map(definition, formulation)
+    return {place[1]: row.unspecified for place, row in (m.rows() if m else [])
+            if place[0] == "properties" and place[-1] == documents.BODY and row.unspecified is not None}
 
 
 def constants(definition: Engine, formulation: str) -> dict[str, form.Translation]:
