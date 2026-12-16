@@ -242,13 +242,15 @@ def read(tab, port: int, at: dict, ready: str, script: str = SAID) -> dict:
 
 
 def test_the_page_draws_each_nodes_words_and_adds_none(tab, this_machine, tmp_path):
-    """Fails if a card, a job's choice or a master-list entry says what its node or box does not give —
-    the engine, a job's folder name, a state's name, an address or a digest — or a card leaves out its
-    node's word or a fact's value; or the inspector's head says other than the word with the state's
-    name beside it, or names the node's address; or what a stage is made from is listed by addresses
-    (web.md § 7.6: "The server says what a card says. The page draws it and adds nothing"; "No identifier
-    stands in a text a person reads"; § 2.2: "No card shows the engine or the job"; api.md § 4.4: the
-    state's name "stands in the inspector alone, beside the word")."""
+    """Fails if the words the server gives a node or a box to say — its word, its facts, a box's label —
+    hold an identifier of its answer: the engine, a job's folder name, a state's name, an address or a
+    stage's or a case's ID; or if a card, a job's choice or a master-list entry says one, which its node
+    or box does not give, or a card leaves out its node's word or a fact's value; or the inspector's
+    head says other than the word with the state's name beside it, or names the node's address; or what
+    a stage is made from is listed by addresses (web.md § 7.6: "The server says what a card says. The
+    page draws it and adds nothing"; "No identifier stands in a text a person reads"; § 2.2: "No card
+    shows the engine or the job"; api.md § 4.4: the state's name "stands in the inspector alone, beside
+    the word"). Every identifier is one the API's own answer holds."""
     project, study = "laplace_square", "potential_distribution"
     folder = copy_template(tmp_path / "projects", project)
     outcome = kit.apply("study.prep", project=project, study=study, engine="elmer")
@@ -263,10 +265,14 @@ def test_the_page_draws_each_nodes_words_and_adds_none(tab, this_machine, tmp_pa
     jobs = {Path(j.job).name for j in outcome.jobs} - {b.label for b in flow.boxes}
     addresses = {n.address for g in (flow, graph) for n in g.nodes if ":" in n.address}
     states = {x.state for g in (flow, graph) for x in (*g.nodes, *g.boxes) if x.state} - words
-    forbidden = lambda said: [w for w in (*addresses, *jobs, *states, "elmer") if w in said] + \
-        re.findall(r"[0-9a-f]{12}", said)                                                    # noqa: E731
+    engines = {n.engine for n in flow.nodes if n.engine}
+    ids = {a.rsplit("/", 1)[-1][:12] for a in addresses if a.startswith("stage:")} | {c[:12] for c in outcome.added}
+    forbidden = lambda said: [w for w in (*addresses, *jobs, *states, *engines, *ids) if w in said]  # noqa: E731
     plain = lambda value: value.replace("`", "")                                             # noqa: E731
-    wrong: list = []
+    given = [(n.address, w) for g in (flow, graph) for n in g.nodes if n.family != "object"     # each card's node
+             for w in (n.shows or "", *(f.value for f in n.facts))]
+    wrong: list = [(at, "the server's", w) for at, said in given + [(b.address, b.label) for b in flow.boxes]
+                   for w in forbidden(said)]
 
     def cards(said: dict, nodes: dict) -> None:
         for at, text in said["cards"].items():

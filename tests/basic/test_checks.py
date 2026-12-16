@@ -192,7 +192,7 @@ def test_validate_runs_the_gpu_checks_only_when_asked_and_reports_what_the_machi
     assert set(recorded()) == {"cpu"}
     outcome = validate(gpu=True)
     assert not outcome.ok() and outcome.state == "ready" and outcome.gpu == "failed"
-    assert recorded()["gpu"].reason == "exited with 1"
+    assert recorded()["gpu"].outcome == "failed"
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
     assert validate(gpu=True).gpu == "passed"
 

@@ -24,7 +24,6 @@ import dataclasses
 import functools
 import itertools
 import os
-import re
 import shlex
 import socket
 import stat
@@ -542,12 +541,6 @@ def this_machine() -> Path:
 
 CHECKOUT = Path(__file__).resolve().parents[1]
 
-#: A contract or the plan, as a text a person reads would cite it — `models.md § 2`, `plan § 4` —
-#: which no help, template comment or message a person reads holds (core.md § 2: "No text a person
-#: reads cites it"; docs/README.md § 3.1, M5).
-CITED = re.compile(r"\b(?:" + "|".join(re.escape(p.stem) for p in (CHECKOUT / "docs" / "contracts").glob("*.md"))
-                   + r"|plan)(?:\.md)? §")
-
 # The stand-in activation hook: `conda activate NAME` enters the environment of that name where the
 # stand-in manager keeps its environments — none there, it fails, as conda's does — and puts its bin
 # first, then the tripwires, so a command that reaches an outside program still fails the test. While
@@ -624,6 +617,26 @@ def commands() -> dict[tuple[str, ...], frozenset[str]]:
 
     walk(build(), ())
     return out
+
+
+def as_typed(line: str) -> tuple[str, dict] | None:
+    """A line printed for a person to type, read as femkit's command line reads it when they type it:
+    the operation its words name and each value they give, by its field — none for a line that is
+    no `femkit` command, or a line's remark after `#` (api.md § 4.4: "A printed command is one a
+    person can paste")."""
+    import click
+    from femkit.cli import build
+    words = shlex.split(line, comments=True)
+    if words[:1] != [dirs.COMMAND]:
+        return None
+    command, names, rest = build(), [], words[1:]
+    while isinstance(command, click.Group):
+        names.append(rest[0])
+        command, rest = command.commands[rest[0]], rest[1:]
+    with command.make_context(" ".join(names), rest) as typed:
+        given = {k: list(v) if isinstance(v, tuple) else v for k, v in typed.params.items()
+                 if v not in (None, False, ())}
+    return ".".join(names), given
 
 
 def tree(folder: Path) -> dict[str, bytes]:
@@ -1174,13 +1187,6 @@ def importable(path: str, work: Path) -> dict[str, str]:
     from femkit.jobs import prepare
     zip_ = work / files().name("zip")
     return {"PYTHONPATH": os.pathsep.join(str(zip_ / f) if f else str(zip_) for f in prepare.chain(ctx(), path))}
-
-
-def said(result, *fragments: str) -> bool:
-    """Whether one line of a program's last lines holds every fragment: a reason is one line
-    (jobs.md § 2). Through the manager's `run`, the manager prints a line of its own after a
-    command that failed, so the reason need not be the very last."""
-    return any(all(f in line for f in fragments) for line in result.stdout.splitlines())
 
 
 def template_geometry(template: str, work: Path) -> dict:

@@ -59,7 +59,8 @@ def test_a_value_is_given_as_words_typed_by_its_key_as_config_init_types_its_opt
     held = settings.load(Context.from_process(), fresh=True).config
     assert (held.build.jobs, held.build.cuda_architectures) == (8, ["80", "90"])
     assert held.paths.projects == Path.home() / "projects"
-    assert "jobs = 8\n" in settings.config_file().read_text()
+    import tomllib
+    assert tomllib.loads(settings.config_file().read_text())["build"]["jobs"] == 8      # a number, not its word
     with refused(UsageError, "invalid-value", "build.jobs"):
         planned("config.set", key="build.jobs", value=["eight"])
     with refused(UsageError, "invalid-value", "paths.projects"):
@@ -97,36 +98,33 @@ def test_a_value_in_a_form_its_key_does_not_take_is_refused_each_form_its_next_s
 
 
 def test_the_flag_stating_a_list_empty_sets_it_empty_its_plan_showing_it_first():
-    """Fails if `config set KEY --no-preamble` does not set the list empty, or its plan does not show
-    it empty before anything is written (config.md § 3.2: "A key whose field declares the flag that
-    states it empty takes that flag, as `config init` does"; "Its plan shows the list empty before
-    the person consents")."""
+    """Fails if `config set KEY --no-preamble` does not set the list empty, or writes anything before
+    it is applied (config.md § 3.2: "A key whose field declares the flag that states it empty takes
+    that flag, as `config init` does")."""
     op, plan, c = planned("config.set", key="activation.preamble", no_preamble=True)
-    assert [s.describe for s in plan.steps] == ["set activation.preamble: unset -> none"]
     assert not settings.config_file().exists()
     op.apply(plan, c)
     assert settings.load(Context.from_process(), fresh=True).config.activation.preamble == []
 
 
-def test_config_writes_its_file_and_a_path_it_holds_from_home(tmp_path, monkeypatch):
-    """Fails if `config set`, `config show` or `config path` writes, in the text a person reads, a
-    path under the home folder otherwise than from `~` — the file it wrote or read, a path a key
-    holds, a directory — or gives a program anything but the full path in its JSON (api.md § 4.4:
-    "Paths under the home directory are written from `~`"; config.md §§ 2, 3.2)."""
+def test_config_gives_a_program_the_full_path_and_a_person_a_path_from_home(tmp_path, monkeypatch):
+    """Fails if `config show` or `config path` gives a program anything but the full path in its JSON
+    — the file it read, a path a key holds, a directory — or if the one writer of a path a person
+    reads, `text.path`, writes one under the home folder otherwise than from `~`, so it no longer
+    reads back as that path (api.md § 4.4: "Paths under the home directory are written from `~`";
+    config.md §§ 2, 3.2)."""
+    from femkit.core import text
     monkeypatch.setenv("HOME", str(tmp_path))
     file = settings.config_file()
     assert file.is_relative_to(tmp_path)
-    said = apply("config.set", key="paths.projects", value=[str(tmp_path / "projects")]).text()
-    assert said.endswith(f"in `~/{file.relative_to(tmp_path)}`") and str(tmp_path) not in said
-    shown = run("config.show")
-    held = shown.model_dump(mode="json")
+    apply("config.set", key="paths.projects", value=[str(tmp_path / "projects")])
+    held = run("config.show").model_dump(mode="json")
     assert held["file"] == str(file)
     assert {r["key"]: r["value"] for r in held["rows"]}["paths.projects"] == str(tmp_path / "projects")
-    text = shown.text()
-    assert f"read `~/{file.relative_to(tmp_path)}`" in text and "~/projects" in text and str(tmp_path) not in text
     listed = run("config.path")
     assert {d.name: d.path for d in listed.folders}["config"] == str(dirs.config_dir())
-    assert f"~/{dirs.config_dir().relative_to(tmp_path)}" in listed.text() and str(tmp_path) not in listed.text()
+    shown = Path(text.path(file))
+    assert not shown.is_absolute() and shown.expanduser() == file
 
 
 def test_show_says_where_each_value_came_from_or_what_its_absence_means():

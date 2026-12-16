@@ -141,23 +141,27 @@ def a_note(c: checking.Checking, part: door.ProjectPart):
     yield c.issue(part, "component", code="a-note", sentence=say("m"), severity="info")
 
 
-@pytest.mark.parametrize("changes, head", [
-    ([], "`slab`: every part loads and checks; 1 note"),
-    ([("notes.txt", "")], "`slab`: no errors; 1 warning, 1 note"),
-    ([("notes.txt", ""), ("mesh/uniform.toml", "size = \n")],
-     "`slab`: 1 error, 1 warning, 1 note; the first is the next step"),
+@pytest.mark.parametrize("changes, counted", [
+    ([], {"info": 1}),
+    ([("notes.txt", "")], {"warning": 1, "info": 1}),
+    ([("notes.txt", ""), ("mesh/uniform.toml", "size = \n")], {"error": 1, "warning": 1, "info": 1}),
 ], ids=["notes alone", "a warning", "an error and a warning"])
-def test_the_first_line_of_project_check_says_what_findings_stand_and_no_more(slab, changes, head):
-    """Fails if `project check`'s first line claims every part loads and checks while a warning
-    stands, calls the first finding the next step while no error stands — a warning or a note is
-    never the next step — or counts its findings otherwise than as errors, warnings and notes
-    (models.md § 11.2: "The first is the project's next step. While an error stands, the parts' next
-    steps are not offered beside it"; projects.md § 8; web.md § 8.4: "first error in the chain's
-    order, else the parts' next steps")."""
+def test_project_check_offers_the_first_error_as_its_next_step_and_else_the_parts_steps(slab, changes, counted):
+    """Fails if `project check` offers, as its next steps, a warning's or a note's — a warning or a
+    note is never the next step — or the parts' next steps beside an error standing, rather than the
+    first error's; or the first error's while no error stands; or counts its findings otherwise than
+    as errors, warnings and notes (models.md § 11.2: "The first is the project's next step. While an
+    error stands, the parts' next steps are not offered beside it"; projects.md § 8; web.md § 8.4:
+    "first error in the chain's order, else the parts' next steps")."""
+    from collections import Counter
     for file, text in changes:
         (slab / file).write_text(text)
     with kit.own_parts(checks={"models.study": a_note}):
-        assert kit.run("project.check", project="slab").report.blocks[0].text == head
+        result = kit.run("project.check", project="slab")
+    assert Counter(i.severity for i in result.issues) == counted
+    first = next((i for i in result.issues if i.severity == "error"), None)
+    prepped = "study.prep" in {a.call.operation for a in result.next if a.call}
+    assert (result.next, prepped) == ((list(first.next), False) if first is not None else (result.next, True))
 
 
 def test_the_next_steps_follow_the_findings_in_the_text_a_person_reads(slab):

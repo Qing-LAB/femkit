@@ -164,9 +164,9 @@ def test_install_never_discards_a_failing_build_on_its_own(manager):
     assert state() == "failing"
     with refused(Refused, "not-allowed", NAME) as caught:
         planned("env.install", names=[NAME])
-    offered = {n.command for n in caught.value.next}
-    assert {"femkit env validate ngsolve", "femkit env install ngsolve --clean"} <= offered
-    assert "femkit env install ngsolve" not in offered
+    offered = [(n.call.operation, n.call.request) for n in caught.value.next if n.call]
+    assert ("env.validate", {"name": NAME}) in offered and ("env.install", {"names": [NAME], "clean": True}) in offered
+    assert ("env.install", {"names": [NAME]}) not in offered
 
 
 def test_clean_removes_the_environment_by_its_name_through_the_manager_while_holding_its_lock(manager):
@@ -245,12 +245,11 @@ def test_what_install_does_to_an_environment_is_said_in_its_tables_sentences(def
         rewrite(table, f'describe = "{said}"', f'describe = "{new}"')
     checks, removal = f"checks `{NAME}` here", f"takes `femkit-{NAME}` away"   # each value set apart (core.md § 12)
     plan = planned("env.install", names=[NAME])[1]
-    assert [(s.under, s.describe) for s in plan.steps] == [(f"{NAME}: {checks}", checks)] and checks in plan.text()
+    assert [(s.under, s.describe) for s in plan.steps] == [(f"{NAME}: {checks}", checks)]
     clean = planned("env.install", names=[NAME], clean=True)[1]
     head = f"{NAME}: forgets its package list; makes it anew"
     assert [s.describe for s in clean.steps[:2]] == ["forgets its package list", removal]
     assert clean.steps[-1].describe == checks and {s.under for s in clean.steps} == {head}
-    assert clean.text().count(head) == 1
     op, both, c = planned("env.install", names=[NAME, "gmsh"], clean=True)
     rows = op.impl.outcome(both, c).environments
     assert {(s.id.split("/", 1)[0], s.under) for s in both.steps} == \
@@ -366,19 +365,21 @@ def test_an_environment_is_observed_though_a_definition_of_another_kind_does_not
     assert {r.name: r.state for r in run("env.list").rows}[NAME] == "absent"
 
 
-def test_the_check_fingerprint_holds_no_file_of_femkits_code(manager, monkeypatch, tmp_path):
-    """Fails if an edit to femkit's code — a check program, the module it imports, the `summary` every
-    check program writes — changes an environment's check fingerprint, so the environment reads
-    `unchecked`: femkit's code is kept by git, never fingerprinted (envs.md § 6.1: "No file of
-    femkit's")."""
-    real, newer = catalogue.program_source, tmp_path / "newer.py"
-    newer.write_text("# the file as a newer femkit holds it\n")
-
+def test_the_check_fingerprint_holds_no_file_of_femkits_code(manager, definitions):
+    """Fails if femkit's code a check program travels with — the chain of modules its entry in
+    `programs.toml` names, which a newer femkit changes — enters an environment's check fingerprint,
+    so the environment reads `unchecked` after an update: femkit's code is kept by git, never
+    fingerprinted (envs.md § 6.1: "No file of femkit's"). The chain is changed in the test's own
+    definitions, each environment's check program reaching one module more."""
     def fingerprints() -> dict[str, str]:
         return {name: facts(ctx(), name).check_fingerprint for name in ("gmsh", "elmer")}
 
+    def one_more(programs: dict) -> None:
+        for check in ("stages/environment_check.py", "elmer/checks/mesh.py"):
+            programs[check]["modules"].append("cuda.py")
+
     before = fingerprints()
-    monkeypatch.setattr(catalogue, "program_source", lambda path: newer)
+    kit.toml_changed(definitions / "programs.toml", one_more)
     assert fingerprints() == before
 
 
@@ -611,5 +612,5 @@ def test_env_list_and_doctor_say_what_a_project_added_is_to_be_delivered(manager
     (said,) = [i for i in listed.issues if i.code == "packages-to-deliver"]
     assert [n.call.request for n in said.next] == [{"names": ["postprocess"]}]
     row = next(r for r in run("doctor").rows if r.subject == "postprocess")
-    assert not row.ready and "scikit-image" in row.detail
+    assert not row.ready
     assert [(n.call.operation, n.call.request) for n in row.next] == [("env.install", {"names": ["postprocess"]})]

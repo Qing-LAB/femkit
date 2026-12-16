@@ -18,7 +18,7 @@ from pathlib import Path
 
 from femkit.engines import reporting
 from femkit.engines.program import tables
-from tests.kit import ctx, inside, matched, said, staged
+from tests.kit import ctx, inside, matched, staged
 
 #: The unit square, meshed by Netgen and saved in its own format with every group's name: the body
 #: `domain`, the faces `left`, `right` and `sides`.
@@ -108,9 +108,11 @@ def test_a_run_ended_by_an_error_records_it_and_exits_1(tmp_path):
     timed, and no export written (translation.md § 12.2: "An exception that ends it is recorded by
     `error()`, and the run fails"; § 12.4)."""
     work, result = ran(tmp_path, TABLES.replace("fixed.right]", "fixed.top]"))
-    assert not result.ok and result.returncode == 1 and said(result, "top")
+    assert not result.ok and result.returncode == 1
     held = reporting.records(str(work / "messages.jsonl"))
-    assert held[-1]["kind"] == "error" and "`top`: no face of the mesh" in held[-1]["message"]   # its value set apart
+    said = held[-1]["sentence"]["values"]                                   # its error, its values by name
+    assert (held[-1]["kind"], said["missing"], said["kind"]) == ("error", [{"apart": True, "text": "top"}],
+                                                                 [{"apart": False, "text": "face"}])
     assert reporting.steps(held)[-1] == {"name": "potential: parts", "time": held[-1]["seconds"]}
     assert not (work / "nodes.npz").exists()
 

@@ -111,15 +111,13 @@ def test_the_cpu_environment_installs_with_no_cuda_target_and_no_cuda_part(manag
     assert not [a for s in steps if s.argv for a in s.argv if a.startswith("-DCMAKE_CUDA_ARCHITECTURES")]
 
 
-def test_a_step_writes_a_path_under_the_home_directory_from_tilde_and_its_command_in_full(manager, cuda, monkeypatch):
-    """Fails if a step's line prints a path under the home directory in full, or if its
-    command loses the full path a person pastes (api.md § 4.4)."""
+def test_a_steps_command_keeps_the_full_path_under_the_home_directory(manager, cuda, monkeypatch):
+    """Fails if a step's command, under the home directory, loses the full path a person pastes —
+    written from `~`, as the line a person reads writes it (api.md § 4.4)."""
     home = Path(os.environ["FEMKIT_HOME"]).parent
     monkeypatch.setenv("HOME", str(home))
     installed(NAME)                                    # where the stand-in keeps it: under the home
     steps = plan(clean=True).steps
-    assert not [s.describe for s in steps if f"{home}/" in s.describe]
-    assert next(s for s in steps if s.id.endswith("/remove")).describe.startswith(f"remove `femkit-{NAME}`, at `~/")
     assert f"{home}/" in " ".join(next(s for s in steps if s.id.endswith("/configure:ngsolve")).argv)
 
 

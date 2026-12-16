@@ -43,6 +43,11 @@ def states() -> dict[str, tuple[str | None, str]]:
     return {p.name: (p.demo, p.state) for p in kit.run("project.list").projects}
 
 
+def called(actions) -> list[tuple[str, dict, list[str]]]:
+    """Each action's operation, its request and each field it still asks for: what it runs."""
+    return [(a.call.operation, a.call.request, [f.field for f in a.fills]) for a in actions]
+
+
 def job_folder(folder: Path) -> Path:
     """A job's folder in the project ``folder``: its `job.sh`, as prep writes one (jobs.md § 1.2)."""
     job = folder / "runs" / "s" / "local" / "jobs" / "x"
@@ -117,7 +122,7 @@ def test_a_demo_changed_is_replaced_only_when_named_and_what_it_moves_aside_is_k
     job = ended_in(folder)
     assert states()["demos/laplace_square"][0] == "changed"
     assert [s.id for s in kit.planned("project.demos")[1].steps] == []
-    assert [a.command for a in kit.run("project.list").next] == ["femkit project demos laplace_square"]
+    assert called(kit.run("project.list").next) == [("project.demos", {"names": ["laplace_square"]}, [])]
     op, plan, c = kit.planned("project.demos", names=["laplace_square"])
     assert [s.id for s in plan.steps] == ["replace:laplace_square"]
     assert sorted(plan.holds["rows"][0]["moved"]) == ["cases/", "custom/old/notes.txt", "project.toml", "runs/"]
@@ -146,12 +151,12 @@ def test_a_demo_out_of_date_is_replaced_by_project_demos_and_one_the_person_chan
     kit.apply("project.demos")
     kit.rewrite(definitions / "templates" / "laplace_square" / "project.toml", 'description', '# newer\ndescription')
     assert states()["demos/laplace_square"][0] == "out of date"
-    assert [a.command for a in kit.run("project.list").next] == ["femkit project demos"]
+    assert called(kit.run("project.list").next) == [("project.demos", {}, [])]
     plan = kit.planned("project.demos")[1]
     assert [s.id for s in plan.steps] == ["replace:laplace_square"]
     kit.rewrite(demo(root) / "mesh" / "uniform.toml", "[sizes", "# mine\n[sizes")
     assert states()["demos/laplace_square"][0] == "changed"
-    assert [a.command for a in kit.run("project.list").next] == ["femkit project demos laplace_square"]
+    assert called(kit.run("project.list").next) == [("project.demos", {"names": ["laplace_square"]}, [])]
     plan = kit.planned("project.demos")[1]
     assert [s.id for s in plan.steps] == [] and [r["does"] for r in plan.holds["rows"]] == ["left as it is"] * 2
     assert kit.apply("project.demos", names=["laplace_square"]).ok()
@@ -211,14 +216,14 @@ def test_what_project_demos_leaves_or_refuses(root):
     assert [a.call.operation for a in plan.issues[0].next] == ["project.rename", "project.new", "project.archive",
                                                                 "project.upload", "project.remove",
                                                                 "project.check"]   # its state's
-    assert plan.issues[0].next[0].command == "femkit project rename --project demos/laplace_square NEW"
+    assert called(plan.issues[0].next[:1]) == [("project.rename", {"project": "demos/laplace_square"}, ["new"])]
     kit.apply("project.demos")
     job = running_in(demo(root, "layered_capacitor"))
     kit.rewrite(demo(root, "layered_capacitor") / "project.toml", 'description', '# mine\ndescription')
     plan = kit.planned("project.demos", names=["layered_capacitor"])[1]
     assert [s.id for s in plan.steps] == [] and [(i.code, i.severity) for i in plan.issues] == [
         ("job-running", "warning")]
-    assert f"femkit job cancel {job}" in [a.command for a in plan.issues[0].next]
+    assert ("job.cancel", {"job": str(job)}, []) in called(plan.issues[0].next)
     with kit.refused(UsageError, "no-such-demo", "bowtie"):
         kit.planned("project.demos", names=["bowtie"])
     other = root.parent / "other"
@@ -246,7 +251,7 @@ def test_each_rows_actions_are_its_folders_state_rows(root):
     assert ops["free"] == ["project.new", "project.rename", "project.archive", "project.upload", "project.remove",
                            "project.check"]
     assert ops["busy"] == ["project.archive", "job.cancel", "project.check"] and rows["busy"].state == "in_job"
-    assert rows["busy"].actions[1].command == f"femkit job cancel {job}"
+    assert called(rows["busy"].actions[1:2]) == [("job.cancel", {"job": str(job)}, [])]
     assert ops["demos/laplace_square"] == ["project.new", "project.archive", "project.upload", "project.check"]
     upload = next(a for a in rows["free"].actions if a.call.operation == "project.upload")
     folders = upload.fills[0].json_schema["enum"]
@@ -263,7 +268,7 @@ def test_a_rename_moves_the_folder_whole_and_its_ended_jobs_addresses_with_it(ro
     before = kit.tree(root / "first")
     job = ended_in(root / "first")
     plan = kit.planned("project.rename", project="first", new="groups/second")[1]
-    assert [s.id for s in plan.steps] == ["move", "jobs"] and job.id in plan.steps[1].describe
+    assert [s.id for s in plan.steps] == ["move", "jobs"]
     outcome = kit.apply("project.rename", project="first", new="groups/second")
     assert outcome.ok() and not (root / "first").exists() and kit.tree(root / "groups" / "second") == before
     assert addresses.find(job.id).value.folder == str(root / "groups" / "second" / "runs" / "s" / "local" / "jobs" / "x")
@@ -282,7 +287,7 @@ def test_a_project_a_job_runs_in_or_a_demo_is_never_moved_or_uploaded_into(root)
         with kit.refused(Refused, "job-running", "busy") as caught:
             kit.planned(name, project="busy", **more)
         assert [a.call.operation for a in caught.value.next] == ["project.archive", "job.cancel", "project.check"]
-        assert caught.value.next[1].command == f"femkit job cancel {job}"
+        assert called(caught.value.next[1:2]) == [("job.cancel", {"job": str(job)}, [])]
     kit.apply("project.demos")
     for name, more in [("project.rename", {"new": "x"}), ("project.remove", {})]:
         with kit.refused(Refused, "demo", "demos/laplace_square") as caught:
@@ -306,9 +311,9 @@ def test_a_folder_of_yours_in_a_demos_place_goes_to_the_trash_as_any_project(roo
     before = kit.tree(demo(root))
     outcome = kit.apply("project.remove", project="demos/laplace_square")
     assert outcome.ok() and not demo(root).exists() and kit.tree(root / ".trash" / outcome.to) == before
-    back = f"femkit project restore --trashed {outcome.to} --as NAME"
-    assert [a.command for a in outcome.next if a.call.operation == "project.restore"] == [back]
-    assert [t.restore.command for t in kit.run("project.list", trash=True).trash] == [back]
+    back = ("project.restore", {"trashed": outcome.to}, ["name"])
+    assert [a for a in called(outcome.next) if a[0] == "project.restore"] == [back]
+    assert called(t.restore for t in kit.run("project.list", trash=True).trash) == [back]
     with kit.refused(UsageError, "in-demos"):
         kit.planned("project.restore", trashed=outcome.to)
     assert kit.apply("project.restore", trashed=outcome.to, name="mine").ok() and kit.tree(root / "mine") == before
@@ -375,7 +380,7 @@ def test_a_job_going_in_a_demos_old_copy_of_its_runs_holds_the_demo(root):
     kit.job_going(moved)
     (listed,) = [p for p in kit.run("project.list").projects if p.name == "demos/laplace_square"]
     assert listed.state == "in_job"
-    assert f"femkit job cancel {moved}" in [a.command for a in listed.actions]
+    assert ("job.cancel", {"job": str(moved)}, []) in called(listed.actions)
 
 
 def test_remove_then_restore_round_trips_through_the_trash(root):
@@ -396,7 +401,7 @@ def test_remove_then_restore_round_trips_through_the_trash(root):
     trashed = listed.trash
     assert [(t.entry, t.name) for t in trashed] == [(outcome.to, "group/first")]
     assert trashed[0].removed == clock.stamp(clock.from_name(outcome.to.split("-", 1)[1]))
-    assert trashed[0].restore.command == f"femkit project restore --trashed {outcome.to}"
+    assert called([trashed[0].restore]) == [("project.restore", {"trashed": outcome.to}, [])]
     assert kit.apply("project.restore", trashed=outcome.to).ok() and kit.tree(root / "group" / "first") == before
     second = kit.apply("project.remove", project="group/first").to
     assert kit.apply("project.restore", trashed=second, name="back").ok() and kit.tree(root / "back") == before
@@ -534,9 +539,9 @@ def test_an_upload_is_planned_from_its_description_and_written_only_as_described
     kit.apply("project.new", name="first", source="laplace_square")
     plan, outcome = uploaded("first", "custom", b"mine\n")
     assert outcome.ok() and (root / "first" / "custom" / "notes.txt").read_bytes() == b"mine\n"
-    assert "replacing" not in plan.steps[0].describe
+    assert (plan.holds["replaces"], outcome.replaces) == (False, False)
     plan = kit.planned("project.upload", project="first", folder="custom", file=described(b"again\n"))[1]
-    assert "replacing the file there" in plan.steps[0].describe
+    assert plan.holds["replaces"] is True
     with kit.refused(Refused, "upload-differs", "custom/notes.txt"):
         uploaded("first", "custom", b"other\n", sent=b"other, but longer\n")
     assert (root / "first" / "custom" / "notes.txt").read_bytes() == b"mine\n"

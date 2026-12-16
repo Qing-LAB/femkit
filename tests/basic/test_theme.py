@@ -36,6 +36,14 @@ def _theme(text: str) -> Path:
     return file
 
 
+def _changes(file: Path) -> themes.Sheet:
+    """What the person's theme at ``file`` changes of femkit's tokens, as data: the sheet of the theme
+    laid over femkit's, each property it changes (`Sheet.changed`) — what `config theme` writes as the
+    custom properties' text it answers the page."""
+    laid = themes.laid(file.read_text(encoding="utf-8"), file, _root())
+    return themes.sheet(laid.theme).changed(themes.sheet(themes.load(_root())))
+
+
 # ------------------------------------------------------------------ config theme
 
 def test_config_theme_lays_the_persons_file_over_femkits_entry_by_entry_each_finding_at_its_line():
@@ -53,7 +61,7 @@ def test_config_theme_lays_the_persons_file_over_femkits_entry_by_entry_each_fin
     carries its line"; "An entry with a finding is left out, and femkit's value is kept there";
     core.md § 10: "A finding says where it is, and what would be right"; § 2: an unknown key's
     "choices are the keys its table may still take, the closest first")."""
-    _theme('schema = 2\n'                                     # line 1: one value is right
+    file = _theme('schema = 2\n'                              # line 1: one value is right
            '[color.named]\n'
            'section-mesh = { light = "#0072b2" }\n'          # line 3: one scheme of one colour
            'section-msh = { dark = "#56b4e9" }\n'            # line 4: no colour of femkit's theme
@@ -77,10 +85,10 @@ def test_config_theme_lays_the_persons_file_over_femkits_entry_by_entry_each_fin
     assert (low.severity, low.line) == ("warning", 6)
     assert {v.key: v.value for v in result.values} == {"color.named.section-mesh.light": '"#0072b2"',
                                                        "color.named.text-faint.light": '"#d0d0d0"', "space.4": "20"}
-    css = result.css
-    assert "--color-section-mesh: #0072b2;" in css and "--space-4: 20px;" in css
-    assert "--color-canvas" not in css and "--space-3" not in css
-    assert ':root[data-scheme="light"]' in css and "prefers-color-scheme: dark" not in css    # the light scheme alone
+    changes = _changes(file)
+    assert result.css and (changes.common, changes.reduced) == ({"--space-4": "20px"}, {})
+    assert {scheme: held for scheme, held in changes.colours.items() if held} == {    # the light scheme alone
+        "light": {"--color-section-mesh": "#0072b2", "--color-text-faint": "#d0d0d0"}}
 
 
 def test_a_palette_colour_changed_changes_every_colour_named_by_it_and_a_duration_stays_none_under_reduced_motion():
@@ -90,13 +98,14 @@ def test_a_palette_colour_changed_changes_every_colour_named_by_it_and_a_duratio
     after femkit's (web.md § 10.3: "what the person's file changes … under the selectors `tokens.css`
     gives each scheme"; § 10.1: motion "honours reduced motion")."""
     shipped = themes.load(_root())
-    _theme('[color.scale]\nemerald-700 = "#006b4f"\n\n[motion.duration]\nbase = 240\n')
-    css = run("config.theme").css
-    named = [n for n, shades in shipped.color.named.items() if "emerald-700" in shades.values()]
-    assert named and all(f"--color-{n}: #006b4f;" in css for n in named)
-    assert "--motion-base: 240ms;" in css
-    reduced = css.split("@media (prefers-reduced-motion: reduce)")[1]
-    assert "--motion-base: 0ms;" in reduced
+    file = _theme('[color.scale]\nemerald-700 = "#006b4f"\n\n[motion.duration]\nbase = 240\n')
+    assert run("config.theme").css
+    changes = _changes(file)
+    named = {(scheme, f"--color-{n}") for n, shades in shipped.color.named.items()
+             for scheme, shade in shades.items() if shade == "emerald-700"}
+    assert named and {(scheme, k): v for scheme, held in changes.colours.items() for k, v in held.items()} == \
+        {pair: "#006b4f" for pair in named}
+    assert (changes.common["--motion-base"], changes.reduced) == ("240ms", {"--motion-base": "0ms"})
 
 
 @pytest.mark.parametrize("text, code", [

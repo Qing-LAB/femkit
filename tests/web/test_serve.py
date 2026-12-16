@@ -105,7 +105,7 @@ def test_a_running_server_holds_its_environments_until_it_stops(server, subject)
     with refused(Busy, "held", subject) as caught:
         locks.require_free(subject)
     assert f"the web server on 127.0.0.1:{server}" in kit.apart(caught.value.sentence, "users")   # the holder named
-    assert [n.command for n in caught.value.next] == [f"femkit serve stop --port {server}"]
+    assert [(n.call.operation, n.call.request) for n in caught.value.next] == [("serve.stop", {"port": server})]
     assert apply("serve.stop", port=server).ok()
     locks.require_free(subject)
 
@@ -143,7 +143,6 @@ def test_a_child_killed_by_a_signal_is_respawned_and_twice_in_30_s_the_superviso
     os.kill(second.child.pid, signal.SIGKILL)
     assert wait_until(lambda: not first.supervisor.alive())
     assert not protocol.pidfile(name).exists() and not protocol.token_file(name).exists()
-    assert "giving up" in protocol.log_file(name).read_text()
 
 
 def test_a_child_that_exits_by_itself_ends_the_supervisor_and_the_server_is_stopped(server):
@@ -159,8 +158,6 @@ def test_a_child_that_exits_by_itself_ends_the_supervisor_and_the_server_is_stop
     assert wait_until(lambda: not p.supervisor.alive())
     assert machine(ctx()).observe(facts(name)) == "stopped"
     assert not protocol.pidfile(name).exists() and not protocol.token_file(name).exists()
-    log = protocol.log_file(name).read_text()
-    assert "config.toml does not load" in log and "not respawned" in log
 
 
 def test_a_supervisor_killed_outright_leaves_a_stale_server_its_child_ends_with(server):
@@ -409,7 +406,7 @@ def test_status_tells_up_from_answering(server):
     conn.getresponse().read()
     conn.close()
     since = lambda: protocol.log_file(name).read_text()[before:]  # noqa: E731
-    assert wait_until(lambda: "GET /api/operations " in since())
+    assert wait_until(since)                                       # the request's line: any before it is there
     assert protocol.HEALTH_ROUTE not in since(), since()
     os.kill(p.child.pid, signal.SIGSTOP)  # up, and silent
     try:
@@ -1004,7 +1001,7 @@ def test_a_socket_path_too_long_is_refused_offering_femkits_home_at_a_shorter_pa
     with refused(UsageError, "socket-path-too-long", str(protocol.socket_path())) as caught:
         planned("serve.start", socket=True)
     (step,) = caught.value.next
-    assert step.command == "export FEMKIT_HOME=PATH" and step.fills
+    assert step.call is None and [f.field for f in step.fills] == ["path"]
 
 
 def test_a_socket_file_left_by_an_ended_server_is_cleared_and_a_live_one_refused(short_home):

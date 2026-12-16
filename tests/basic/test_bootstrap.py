@@ -18,7 +18,7 @@ from femkit.envs.records import CheckOutcome
 from femkit.config import settings
 from femkit.core import dirs
 from femkit.core.errors import PlanStale, Refused, Unstated, UsageError
-from femkit.core.sentence import Piece
+from femkit.core.sentence import Piece, say
 from femkit.definitions import catalogue
 from femkit.envs import layout
 from femkit.envs.control import COMMAND
@@ -63,7 +63,7 @@ def test_bootstrap_ends_with_project_demos_after_the_projects_root_where_it_is_u
     assert [a.call.operation for a in outcome.next] == ["config.init", "project.demos"]
     assert outcome.next[0].call.request == {}
     outcome = apply("env.bootstrap", **GIVEN, **STATED, projects=str(tmp_path / "projects"))
-    assert [a.command for a in outcome.next] == ["femkit project demos"]
+    assert [(a.call.operation, a.call.request) for a in outcome.next] == [("project.demos", {})]
 
 
 def test_bootstraps_entry_lines_name_config_init_while_an_activation_key_is_unset(manager, workstation):
@@ -226,27 +226,26 @@ def test_doctor_names_the_probe_while_this_machine_has_no_record_and_states_the_
     own (workflow.md § 7: "the command that asks for it in words (`config init`)"); or if a way to
     state one is a note's text rather than a step of its own (web.md § 7.2: "Every next step is an
     `Action`")."""
-    probe = "femkit job probe --write"
+    probe = ("job.probe", {"write": True})
     unset = _row("this machine's record")
     assert not unset.ready and unset.next == [*_row("config.toml").next, unset.next[-1]]  # state both, then probe
     (asking,) = _row("config.toml").next
     assert (asking.call.operation, asking.call.request, asking.fills) == ("config.init", {}, [])
-    assert unset.next[-1].command == probe
+    assert (unset.next[-1].call.operation, unset.next[-1].call.request) == probe
     apply("config.set", key="activation.preamble", no_preamble=True)
     assert [(n.call.operation, n.call.request, n.fills) for n in _row("this machine's record").next] == [
         ("config.init", {}, []), ("job.probe", {"write": True}, [])]
     apply("config.set", key="activation.command", value=["source activate"])
-    assert [n.command for n in _row("this machine's record").next] == [probe]
+    assert [(n.call.operation, n.call.request) for n in _row("this machine's record").next] == [probe]
 
 
 def test_doctor_names_the_generated_files_while_one_differs_from_femkits_definitions(request):
     """Fails if doctor counts this machine ready while a file `schema docs` writes differs from what
     femkit's definitions give now — after an update that changed a declaration's help, the format
-    pages say the old one, and git keeps no copy to tell — or says it without how many differ and
-    `schema docs`, which writes them; or holds them against the machine while every one is current,
+    pages say the old one, and git keeps no copy to tell — or says it without `schema docs`, which
+    writes them; or holds them against the machine while every one is current,
     as the tier's session left them (envs.md § 7.2: "the generated files | every file `schema docs`
     writes is what femkit's definitions give now | how many differ, and `schema docs`")."""
-    from femkit.core import text
     from femkit.jobs.setup import GENERATED
 
     def row():
@@ -259,7 +258,6 @@ def test_doctor_names_the_generated_files_while_one_differs_from_femkits_definit
     differs = row()
     assert (differs.ready, differs.counted, [(n.call.operation, n.call.request) for n in differs.next]) == \
         (False, True, [("schema.docs", {})])
-    assert text.count(1, "file") in differs.detail, differs.detail
 
 
 def test_doctors_rows_are_named_as_their_tables_name_their_subjects(definitions):
@@ -381,7 +379,7 @@ def test_what_a_place_says_is_its_row_of_where_toml(definitions, manager_doing):
                    'inside an interactive allocation"', 'warns = "a {scheduler} login node: allocate first"')
     manager_doing('  "create -y") kill -9 $$ ;;')
     (killed,) = [i for i in apply("env.install", names=["web"]).issues if i.code == "killed"]
-    assert killed.message.endswith("; move to a compute node")
+    assert killed.sentence.values["advice"] == say("move to a compute node").pieces()
     (warned,) = [i for i in planned("env.bootstrap", **GIVEN)[1].issues if i.code == "login-node"]
     assert (warned.sentence.template, warned.sentence.values) == ("a {scheduler} login node: allocate first",
                                                                   {"scheduler": (Piece("slurm", True),)})

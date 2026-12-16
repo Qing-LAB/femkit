@@ -11,7 +11,7 @@ import pytest
 from tests.kit import apply, ctx, planned, refused, rewrite, run
 from femkit import registry
 from femkit.core.errors import Refused
-from femkit.core.sentence import Piece
+from femkit.core.sentence import Piece, say
 from femkit.core import dirs
 from femkit.core.process import identify
 from femkit.core.schema import DefinitionError
@@ -103,7 +103,7 @@ def test_a_server_whose_pidfile_another_host_wrote_is_shown_with_that_host():
     Pidfile(supervisor=identify(os.getpid()), child=None, host="other-host", listen=Listen(port=8000),
             foreground=False).write()
     row, = run("serve.status", port=8000).servers
-    assert (row.state, row.listen) == ("elsewhere", f"{Listen(port=8000).describe()} on other-host")
+    assert (row.state, row.host) == ("elsewhere", "other-host")
 
 
 def test_a_servers_pidfile_states_its_shape_and_one_stating_none_does_not_read():
@@ -150,14 +150,14 @@ def test_a_servers_plan_and_refusals_say_what_its_table_says(definitions):
     """Fails if a step of a server's plan, or a state's refusal, is said in words written in code
     rather than its table's — `[tasks]` and `[refuses]`, each placeholder the server's own value —
     so a table that says it otherwise changes nothing (core.md § 7; web.md § 4)."""
-    table = definitions / "states" / "server.toml"
+    table, clean = definitions / "states" / "server.toml", "clear what the server on {address} left"
     rewrite(table, 'describe = "remove what an ended server left: its files, and its web process"',
-            'describe = "clear what the server on {address} left"')
+            f'describe = "{clean}"')
     rewrite(table, 'describe = "the server on {address} runs on {host}, not here: act on it there"',
             'describe = "{address} belongs to {host}"')
     written = Pidfile(identify(os.getpid()), None, dirs.host(), Listen(port=8000), False).write()  # no lock: stale
     (step,) = planned("serve.stop", port=8000)[1].steps
-    assert (step.id, step.describe) == ("clean", f"clear what the server on `{Listen(port=8000).describe()}` left")
+    assert (step.id, step.describe) == ("clean", str(say(clean, address=Listen(port=8000).describe())))
     Pidfile(identify(os.getpid()), None, "other-host", Listen(port=8000), False).write()
     with refused(Refused, "elsewhere", "8000") as caught:
         planned("serve.stop", port=8000)

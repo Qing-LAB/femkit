@@ -14,7 +14,7 @@ from typing import Literal
 import pytest
 from pydantic import Field
 
-from femkit.core import persist, sentence
+from femkit.core import persist
 from femkit.core.schema import Model
 from femkit.core.sentence import Piece
 from femkit.engines.person import functions, values
@@ -61,10 +61,9 @@ def test_a_file_of_functions_is_read_without_running_it_each_signature_and_each_
                       ("top-level", lines.index(f"open({str(mark)!r}, \"w\")") + 1)}
     assert all(f.sentence.values["file"] == (Piece("observe.py", True),) for f in written.faults) and not mark.exists()
     plus = functions.read(text, name="observe.py", modules=["numpy", "xarray"], always=["math", "cmath"])
-    (bad,) = [f for f in plus.faults if f.code == "bad-import"]          # what it may import: one list, one joiner
+    (bad,) = [f for f in plus.faults if f.code == "bad-import"]          # what it may import: one list
     allowed = bad.sentence.values["allowed"]                              # (core.md § 12)
     assert [p.text for p in allowed if p.apart] == ["numpy", "xarray", "math", "cmath"]
-    assert [p.text for p in allowed if not p.apart][1:] == [sentence.COMMA, sentence.COMMA, sentence.AND]
 
 
 def test_the_module_femkit_gives_is_read_as_its_alias_and_nothing_else_of_it():

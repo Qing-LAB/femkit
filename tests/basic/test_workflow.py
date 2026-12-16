@@ -1255,26 +1255,31 @@ def test_a_step_acting_on_another_machine_is_a_line_for_it_its_folder_from_the_p
 
 
 def test_a_job_prepared_for_another_machine_names_every_folder_from_the_projects_folder(laplace, here):
-    """Fails if a job prepared for another machine names a folder by this machine's full path — in
-    what its `job.sh` prints: the line that stops it, the launch that runs it again, the line it ends
-    with — or in the steps `job status` of it gives here once it finished, or `case show` of a case
-    of it, rather than by its path from the project's folder, each such step carrying that machine
-    (jobs.md § 1: "A step meant for
-    another machine carries the machine it runs on … It names a folder from the project's own
-    folder, `<project>/runs/…`, never by this machine's full path")."""
+    """Fails if a job prepared for another machine names a folder by this machine's full path in the
+    steps `job status` of it gives here once it finished, or `case show` of a case of it — a path its
+    request holds — rather than by its path from the project's folder, each such step carrying that
+    machine (jobs.md § 1: "A step meant for another machine carries the machine it runs on … It names
+    a folder from the project's own folder, `<project>/runs/…`, never by this machine's full path").
+    What `job.sh` prints names each folder from where it runs, as test_jobs.py holds by running a
+    copy of its run folder."""
+
+    def on_this_machine(actions) -> list[str]:
+        """Each value of a step's request that names a path of this machine's project folder."""
+        return [v for a in actions if a.call is not None for v in a.call.request.values()
+                if isinstance(v, str) and Path(v).is_relative_to(laplace)]
+
     write_record("other", identity="elsewhere", **SOLVED)
     geometry = Path(meshing(prepped(machine="other")))
-    assert str(laplace) not in (geometry / files().name("job_script")).read_text()
     for stage in runs.request_of(kit.ctx(), geometry).stages:
         kit.finished_run((geometry / stage).resolve())
     steps = kit.run("job.status", dir=str(geometry)).next
     launches = [a for a in steps if a.call is not None and a.call.operation == "job.launch"]
     assert len(launches) == 3 and all(not Path(a.call.request["job"]).is_absolute() for a in launches)
-    assert all(a.on == "other" for a in launches) and all(str(laplace) not in a.command for a in steps)
+    assert all(a.on == "other" for a in launches) and on_this_machine(steps) == []
     case = kit.run("case.list", project="laplace_square").studies[0].written[0].id
     shown = kit.run("case.show", project="laplace_square", case=case, machine="other").next
     assert [a.on for a in shown if a.call is not None and a.call.operation == "job.launch"] == ["other"]
-    assert all(str(laplace) not in a.command for a in shown if a.on)     # `job status` runs here, on its folder here
+    assert on_this_machine(a for a in shown if a.on) == []          # `job status` runs here, on its folder here
 
 
 def test_a_target_naming_no_record_is_refused_and_writes_nothing(laplace, here):
@@ -1694,7 +1699,8 @@ def test_prep_leaves_a_stage_whose_stage_json_does_not_read_as_it_is_and_writes_
     another stage unwritten (workflow.md § 7: "a stage `unreadable` (§ 4). It is not refused: its
     folder is left as it is, named in prep's plan, and every other stage is written")."""
     prepped()
-    folder = folder_of(by_kind(flow())["geometry"][0])
+    geometry = by_kind(flow())["geometry"][0]
+    folder = folder_of(geometry)
     file = folder / stage_file()
     file.write_text("{")
     (folder / files().name("script")).unlink()
@@ -1702,7 +1708,7 @@ def test_prep_leaves_a_stage_whose_stage_json_does_not_read_as_it_is_and_writes_
     kit.rewrite(laplace / "mesh" / "uniform.toml", *GROWTH)
     _, plan, _ = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     assert [(i.code, i.severity) for i in plan.issues if i.subject == str(file)] == [("unreadable", "warning")]
-    assert not [s for s in plan.steps if s.describe.startswith("geometry ")]
+    assert geometry.address not in {s.id.split(":", 1)[1] for s in plan.steps}     # each step by what it writes
     outcome = prepped()
     assert {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()} == before
     meshes = [r for r in outcome.stages if r.stage.split("/")[-2] == "mesh"]
@@ -2442,7 +2448,6 @@ def test_the_folders_a_studys_files_no_longer_make_are_listed_and_kept(laplace, 
     assert set(again.unused_jobs) == gone and all(Path(f).is_dir() for f in gone)
     shown = flow()
     assert (set(shown.unused_stages), set(shown.unused_jobs)) == (old, gone)
-    assert any("no current case uses" in line for line in again.text().splitlines())
     assert first.unused_stages == [] and first.unused_jobs == []
 
 

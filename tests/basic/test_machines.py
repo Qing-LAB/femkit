@@ -60,7 +60,7 @@ def test_this_machines_record_lies_in_a_file_of_its_own_and_another_machines_in_
     """Fails if `job probe --write` writes this machine's record anywhere but `<config>/machine.toml`,
     or `--name NAME` anywhere but `<config>/machines/NAME.toml`; or if a file `machines/local.toml`
     is read as a record by `job machines`, `doctor` or a prepare choosing its target, or is skipped
-    by `job machines` rather than listed as a record that does not load, saying why (jobs.md § 9; the
+    by `job machines` rather than listed as a record that does not load (jobs.md § 9; the
     person, 2026-12-03: "This machine's record in a file of its own")."""
     from femkit.jobs import prepare
     apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"])
@@ -73,7 +73,6 @@ def test_this_machines_record_lies_in_a_file_of_its_own_and_another_machines_in_
     own.rename(others / "local.toml")
     (row,) = run("job.machines").rows
     assert (row.name, row.path, row.state) == ("local", str(others / "local.toml"), "unloadable")
-    assert "never takes" in row.detail
     row = next(r for r in run("doctor").rows if r.subject == record.machine(Context.from_process()).label)
     assert row.state == "absent"
     with refused(Unstated, prepare.NO_RECORD, "local"):
@@ -256,25 +255,28 @@ def test_job_machines_shows_every_part_of_a_record():
     each part; § 9.2: the record's every part, "a queue's memory cap, `MaxSubmitJobsPerUser` and a
     partition's policy among them")."""
     copied = {"activation": {"preamble": [], "command": "source activate"}}
-    record.write(record.path("cluster-a"), a_record(settings=copied))
-    report = run("job.machines", name="cluster-a").report.model_dump(mode="json")
+    written = a_record(settings=copied)
+    record.write(record.path("cluster-a"), written)
+    shown_record = run("job.machines", name="cluster-a")
+    assert shown_record.record.partitions == written.partitions                 # its policy's values among them
+    report = shown_record.report.model_dump(mode="json")
     rows = [row for b in report["blocks"] if b["kind"] == "table" for row in b["rows"]]
     shown = {row["key"]: row["value"] for row in rows if "key" in row}
     assert shown["activation.command"] == "source activate" and set(settings.ACTIVATION) <= set(shown)
     (queue,) = [row for row in rows if "qos" in row]
     assert queue["max_memory_mib"] == "unlimited" and queue["max_submit_jobs_per_user"] == "unlimited"
     (partition,) = [row for row in rows if "policy" in row]
-    assert "MaxCPUsPerNode unlimited" in partition["policy"] and "DefMemPerCPU 2048 MiB" in partition["policy"]
+    assert partition["partition"] == "p1" and partition["policy"]
 
 
 def test_whether_the_manager_runs_inside_a_prefix_is_unknown_when_running_it_failed(manager_doing, workstation):
     """Fails if `run_enters` reads `false` when `<manager> run` failed — a failure says nothing of
-    where it would run — instead of unknown with the reason (jobs.md § 9.1: "Every other fact is
-    a value or `unknown` with its reason")."""
+    where it would run — instead of unknown (jobs.md § 9.1: "Every other fact is a value or `unknown`
+    with its reason")."""
     manager_doing('  "run --no-capture-output") echo "the prefix is locked" >&2; exit 3 ;;')
     made(dirs.CONTROL)
     enters = apply("job.probe").record.manager.run_enters
-    assert isinstance(enters, NotMeasured) and "exit `3`" in enters.unknown and "the prefix is locked" in enters.unknown
+    assert isinstance(enters, NotMeasured)
 
 
 def test_a_probe_that_writes_nothing_names_the_log_it_wrote(manager, workstation):

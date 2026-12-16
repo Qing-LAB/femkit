@@ -180,7 +180,7 @@ def test_the_main_loop_runs_the_engine_handed_and_takes_each_physics_parts_from_
     assert main.main("an engine of the test's own", lambda: (library, {"field": module}.__getitem__),
                      [str(tmp_path / "tables.toml"), messages]) == 1
     held = reporting.records(messages)
-    assert held[-1]["kind"] == "error" and "electrostatics" in held[-1]["message"]
+    assert held[-1]["kind"] == "error"
     assert library.solved == [] and library.exported is None
 
 

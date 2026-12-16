@@ -147,15 +147,20 @@ def test_opt_in_presence_is_read_off_disk_said_with_its_command_and_never_change
 
 def test_doctor_says_the_absent_tooling_with_its_reason_and_never_counts_it(manager):
     """Fails if doctor has no `opt-in` row beside an installed environment declaring opt-in packages, if
-    the row does not name each absent package with its reason and the command that adds them, or if it
-    counts against the machine's readiness (envs.md § 7.2)."""
+    the row does not offer the command that adds them, or if it counts against the machine's
+    readiness; or if the finding it says them by, `env list`'s, does not name each absent package
+    with its reason (envs.md § 7.2)."""
+    from femkit.core.sentence import Piece
     installed(WEB, outcomes=[])
     found = run("doctor")
     (row,) = [r for r in found.rows if r.subject == f"{WEB} opt-in"]
     assert not row.ready and not row.counted and row.state == "absent"
-    reason = next(r.opt_in for _, r in catalogue.environments(ctx())[WEB].packages.opted if r.name == "pytest-playwright")
-    assert f"`pytest-playwright` ({reason})" in row.detail
     assert [n.call.request for n in row.next] == [{"names": [WEB], "with_dev_tools": True}]
+    listed = run("env.list")
+    assert {r.name: r.opt_in for r in listed.rows}[WEB]["pytest-playwright"] is False
+    (lacking,) = [i for i in listed.issues if (i.code, i.subject) == ("opt-in-absent", WEB)]
+    reason = next(r.opt_in for _, r in catalogue.environments(ctx())[WEB].packages.opted if r.name == "pytest-playwright")
+    assert {Piece("pytest-playwright", True), Piece(reason, False)} <= set(lacking.sentence.values["items"])
     assert type(found)(rows=[row]).ok()                             # this row alone: the machine is ready
 
 
@@ -170,7 +175,7 @@ def test_a_browser_step_that_never_finished_is_absent_and_the_flag_runs_it_again
     (f.prefix / "share" / "ms-playwright" / "chromium-1255").mkdir(parents=True)  # a download cut short
     assert steps(names=[WEB], with_dev_tools=True) == ["dev-tools-step:1"]
     (row,) = [r for r in run("doctor").rows if r.subject == f"{WEB} opt-in"]
-    assert row.state == "absent" and BROWSER in row.detail and not row.counted
+    assert row.state == "absent" and not row.counted
     assert {r.name: r.opt_in for r in run("env.list").rows}[WEB][BROWSER] is False
     browser(f.prefix)
     assert steps(names=[WEB], with_dev_tools=True) == []

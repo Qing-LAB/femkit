@@ -33,7 +33,6 @@ from femkit.config import settings
 from femkit.core import clock, dirs, persist, process, reading
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
-from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.jobs import addresses, layout, record, runs
 
@@ -291,8 +290,6 @@ def test_job_sh_keeps_what_finished_runs_the_rest_and_leaves_out_what_takes_from
     kit.finished_run(mesh)
     done = bash_job(case)
     assert done.returncode == 1, done.stdout + done.stderr
-    log = (case / files().name("job_log")).read_text()
-    assert "kept: its newest run finished" in log and "left out: it takes from" in log, log
     assert len(runs.runs(ctx(), mesh)) == 1 and len(runs.runs(ctx(), convert)) == 1
     assert seen(newest(convert)).state.value == "failed"
     assert [state_of(s) for s in (solve, read, observe)] == ["not_run"] * 3
@@ -402,10 +399,9 @@ def test_job_status_of_a_run_folder_copied_with_no_project_reads_as_it_does_in_p
 
 def test_job_sh_is_the_same_with_a_scheduler_and_without(laplace, here):
     """Fails if, for one run folder and one record, `job.sh` differs byte for byte whether the record
-    names a scheduler or none, or a scheduler's adds anything but `submit.sh`, which exports what the
-    scheduler granted under femkit's names and runs `job.sh` unchanged (jobs.md § 4.4: "For one folder
-    and one record, `job.sh` is the same with a scheduler and without, and `submit.sh` is the one
-    addition: a test holds it byte for byte")."""
+    names a scheduler or none, or a scheduler's does not add `submit.sh`, the one addition (jobs.md
+    § 4.4: "For one folder and one record, `job.sh` is the same with a scheduler and without, and
+    `submit.sh` is the one addition: a test holds it byte for byte")."""
     without = jobs_of(prepped())
     plain = {name: (j / files().name("job_script")).read_bytes() for name, j in without.items()}
     assert not any((j / files().name("submit")).exists() for j in without.values())
@@ -423,15 +419,14 @@ def test_job_sh_is_the_same_with_a_scheduler_and_without(laplace, here):
     with_ = jobs_of(prepped(machine="cluster-a"))
     for name, j in with_.items():
         assert (j / files().name("job_script")).read_bytes().replace(b"cluster-a", b"local") == plain[name]
-        submit = (j / files().name("submit")).read_text()
-        assert "SLURM_JOB_ID" in submit and submit.rstrip().endswith(f'exec bash {files().name("job_script")} "$@"')
+        assert (j / files().name("submit")).is_file()
 
 
 def test_a_second_start_of_the_same_scheduler_job_writes_its_line_and_ends(laplace, here):
     """Fails if `job.sh` started again under the scheduler job ID its newest start record names — a
-    requeue — writes anything, or does not say why on its standard error and exit 2; or a start with
-    another job ID, or none, is not a new start (jobs.md § 4.2: "A second start of the same scheduler
-    job, a requeue ... prints one line saying why to standard error ... writes nothing, and exits 2")."""
+    requeue — writes anything, or does not exit 2; or a start with another job ID, or none, is not a
+    new start (jobs.md § 4.2: "A second start of the same scheduler job, a requeue ... writes nothing,
+    and exits 2")."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     env = {**os.environ, "FEMKIT_JOB_ID": "4242"}
@@ -440,7 +435,7 @@ def test_a_second_start_of_the_same_scheduler_job_writes_its_line_and_ends(lapla
     assert first.returncode == 1
     held = sorted(p.name for p in geometry.iterdir())
     again = bash_job(geometry, env=env)
-    assert again.returncode == 2 and again.stderr.strip().count("\n") == 0 and "4242" in again.stderr
+    assert again.returncode == 2, again.stderr
     assert sorted(p.name for p in geometry.iterdir()) == held
     assert bash_job(geometry, env={**os.environ, "FEMKIT_JOB_ID": "4243"}).returncode == 1
     assert bash_job(geometry).returncode == 1
@@ -449,42 +444,42 @@ def test_a_second_start_of_the_same_scheduler_job_writes_its_line_and_ends(lapla
 
 
 def test_help_and_a_dry_run_write_nothing_and_any_other_argument_is_refused(laplace, here):
-    """Fails if `job.sh` or `run.sh` prints no usage for `-h`, writes anything for `--dry-run` — no
-    start record, no log, no run — or takes any other argument (jobs.md § 4, block 1: "The one dry-run
-    grammar"; § 4.4: "`bash job.sh --dry-run` ... writes nothing")."""
+    """Fails if `job.sh` writes anything for `-h` or `--dry-run` — no start record, no log, no run —
+    or ends otherwise than 0 for either, or takes any other argument; or if a stage's `run.sh` runs
+    outside its own folder (jobs.md § 4, block 1: "The one dry-run grammar"; § 4.4: "`bash job.sh
+    --dry-run` ... writes nothing")."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     stage = stage_folders(geometry)[0]
     before = {p: kit.tree(p) for p in (geometry, stage)}
-    assert "usage" in bash_job(geometry, "-h").stdout
-    dry = bash_job(geometry, "--dry-run")
-    assert dry.returncode == 0, dry.stdout + dry.stderr
-    assert "would run" in dry.stdout and "the command:" in dry.stdout
+    for asked in ("-h", "--dry-run"):
+        said = bash_job(geometry, asked)
+        assert said.returncode == 0, said.stdout + said.stderr
     assert {p: kit.tree(p) for p in (geometry, stage)} == before
     assert bash_job(geometry, "--now").returncode == 1
     elsewhere = subprocess.run(["bash", str(stage / files().name("script"))], cwd=geometry, capture_output=True,
                                text=True)
-    assert elsewhere.returncode == 1 and "runs in its own folder" in elsewhere.stderr
+    assert elsewhere.returncode == 1 and {p: kit.tree(p) for p in (geometry, stage)} == before
 
 
-def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_it_again(laplace, here, monkeypatch,
-                                                                                        tmp_path):
-    """Fails if prep, once a file of femkit's code a stage runs changed, makes a finished stage anew —
+def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_it_again(laplace, here, definitions):
+    """Fails if prep, once femkit's code a stage runs changed, makes a finished stage anew —
     another stage ID — or leaves its folder's `prepared.json` at the old zip, or touches the copy its
     earlier run holds; or `case show` does not offer the cold launch of its job; or a plain launch, or
     `bash job.sh`, runs it again rather than keeping it; or `job launch --cold` does not run it again (jobs.md
     § 3: prep "refreshes a finished stage's programs … without making the stage anew"; § 5: "`job
     launch --cold` … runs every stage and every set of the job anew … finished ones included"; § 5.5,
-    `refreshed`)."""
+    `refreshed`). The code changes as a newer femkit changes it: the chain of modules the stage's
+    program travels with, its entry in the test's own `programs.toml`, reaches one module more, so the
+    zip prep writes differs."""
     geometry_does(laplace, "import sys\nsys.exit(3)\n")
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     (stage,) = stage_folders(geometry)
     ran = kit.finished_run(stage)
     held, zip_ = kit.prepared_of(ran), files().name("zip")
-    path, real, newer = "stages/check_geometry.py", catalogue.program_source, tmp_path / "check_geometry.py"
-    newer.write_bytes(real(path).read_bytes() + b"\n# the file as a newer femkit holds it\n")
-    monkeypatch.setattr(catalogue, "program_source", lambda p: newer if p == path else real(p))
+    kit.toml_changed(definitions / "programs.toml",
+                     lambda programs: programs["stages/check_geometry.py"]["modules"].append("stages/carry.py"))
     assert stage_folders(jobs_of(prepped())["geometry"]) == [stage]      # the same stage ID, its one folder
     assert kit.prepared_of(stage)["files"][zip_] == persist.sha256(stage / zip_) != held["files"][zip_]
     assert kit.prepared_of(ran) == held                                  # its earlier run keeps its own copy
@@ -496,7 +491,7 @@ def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_i
     with kit.refused(Refused, "not-allowed", str(geometry)):
         apply("job.launch", job=str(geometry), foreground=True)
     kept = bash_job(geometry)
-    assert kept.returncode == 0 and "kept: its newest run finished" in kept.stdout, kept.stdout + kept.stderr
+    assert kept.returncode == 0, kept.stdout + kept.stderr
     assert runs.runs(ctx(), stage) == [ran]
     apply("job.launch", job=str(geometry), foreground=True, cold=True)
     assert [r.name for r in runs.runs(ctx(), stage)] == [files().run_name(1), files().run_name(2)]
@@ -519,27 +514,11 @@ def test_a_finished_stage_of_a_job_going_is_held_only_where_the_job_runs_it_agai
     assert [state_of(mesh), state_of(convert)] == ["in_job" if cold else "finished", "in_job"]
 
 
-def test_a_dry_run_of_a_job_says_each_stage_it_would_run_and_leaves_none_out_that_takes_from_one(laplace, here):
-    """Fails if `bash job.sh --dry-run` of a case's job whose geometry finished says a stage after its
-    first is left out, because the stage it takes from in the job has not run yet, or exits otherwise
-    than 0, or writes anything (jobs.md § 4.4: the dry run "shows, stage by stage, what the job would
-    keep, leave out, link and run": a stage it would run counts as finished for the stages after
-    it)."""
-    jobs = jobs_of(prepped())
-    kit.finished_run(stage_folders(jobs["geometry"])[0])
-    case = jobs["size-0.1m-elmer"]
-    before = {s: kit.tree(s) for s in [case, *stage_folders(case)]}
-    dry = bash_job(case, "--dry-run")
-    assert dry.returncode == 0, dry.stdout + dry.stderr
-    assert "left out" not in dry.stdout
-    assert len(re.findall(r"^femkit: \w+ \w+: would run", dry.stdout, re.M)) == 5, dry.stdout
-    assert {s: kit.tree(s) for s in before} == before
-
-
 def test_job_sh_names_its_folders_where_it_runs_so_a_copied_run_folder_prints_lines_that_work_there(
         laplace, here, tmp_path):
-    """Fails if `job.sh`, run in a copy of its run folder, prints the line that stops it or the lines
-    it ends with naming the folders where prep wrote them, rather than where it runs (jobs.md § 1: a
+    """Fails if `job.sh`, run in a copy of its run folder, prints the lines it ends with — each read as
+    femkit's command line reads it typed — naming the folders where prep wrote them, rather than where
+    it runs (jobs.md § 1: a
     step for this machine names a folder by its full path there; § 4.2: `job.sh` names each from its
     own folder as it runs; framework.md § 7.1: "here or copied anywhere")."""
     jobs = jobs_of(prepped())
@@ -550,10 +529,10 @@ def test_job_sh_names_its_folders_where_it_runs_so_a_copied_run_folder_prints_li
     kit.finished_run(stage_folders(geometry)[0])
     done = bash_job(geometry)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert str(run_folder) not in done.stdout
-    assert f"femkit job cancel {geometry}" in done.stdout
-    for name in (n for n in jobs if n != "geometry"):
-        assert f"femkit job launch {geometry.parent / name}" in done.stdout, done.stdout
+    typed = [said for line in done.stdout.splitlines() if (said := kit.as_typed(line))]
+    assert all(("job.launch", {"job": str(geometry.parent / name)}) in typed for name in jobs if name != "geometry")
+    assert not [v for _, given in typed for v in given.values()
+                if isinstance(v, str) and Path(v).is_relative_to(run_folder)]
 
 
 def test_on_the_machine_a_run_folder_was_prepared_for_its_steps_name_its_folders_by_their_full_paths(laplace, here):
@@ -709,7 +688,9 @@ def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):
     with kit.inside_folder(geometry):
         subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
     reason = persist.read_record(newest(geometry) / files().name("ended"), runs.RunEnded).value.reason
-    assert reason.code == "prepared-changed" and "geometry.py" in str(runs.held_sentence(reason.sentence))
+    from femkit.core.sentence import Piece
+    assert (reason.code, runs.held_sentence(reason.sentence).values["file"]) == \
+        ("prepared-changed", (Piece("geometry.py", True),))
 
 
 def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
@@ -876,7 +857,7 @@ def test_job_cancel_stops_a_job_once_and_its_run_reads_failed_cancelled(laplace,
     made = newest(first)
     assert (made / files().name("cancel")).is_file()
     assert wait_until(lambda: seen(made).state.value == "failed")
-    assert "cancelled" in seen(made).words
+    assert seen(made).facts["cancel"].there                      # cancelled, as its records say
     assert [state_of(s) for s in rest] == ["not_run", "not_run"]
 
 
@@ -898,7 +879,7 @@ def test_a_killed_run_reads_failed_its_word_written_once_and_read_the_same_from_
     job.wait()
     assert wait_until(lambda: not started.address().identity().alive())
     first = seen(made)
-    assert first.state.value == "failed" and "stopped before its end" in first.words
+    assert first.state.value == "failed"
     gone = made / files().name("gone")
     when = gone.stat().st_mtime_ns
     assert seen(made).state.value == "failed" and gone.stat().st_mtime_ns == when
@@ -1007,8 +988,8 @@ def test_a_job_started_on_another_host_holds_its_project_until_its_wall_has_pass
 def test_a_run_read_from_another_host_is_over_once_the_start_of_its_job_has_ended(laplace, here, ended):
     """Fails if a run killed outright with its job, read from another host — no `ended.json`, no word of
     its own, no monitor's closing record — does not name the start of its job it ran in; reads other
-    than `failed`, *stopped before its end*, once that start has its cut-off record or its wall has
-    passed, or its job then reads other than `failed`; or reads other than `running`, its job too,
+    than `failed`, by that start ended as it ended — its cut-off record, or its wall passed — once it
+    has, or its job then reads other than `failed`; or reads other than `running`, its job too,
     while that start may still go; or reads as going once it reads over, so a view holding it would
     keep reading it again; or a record is written into it from here (jobs.md § 5.2, rule 3: "or,
     for a run started on another host, the start of its job it ran in has ended"; § 5.1, the job's
@@ -1043,13 +1024,13 @@ def test_a_run_read_from_another_host_is_over_once_the_start_of_its_job_has_ende
     before = sorted(os.listdir(made))
     read = seen(made)
     status = run("job.status", dir=str(geometry))
-    said = {"cut off": "stopped before its end: its job ended",
-            "past its wall": "stopped before its end: its job's time limit passed"}
+    over = {"cut off": runs.StartEnd.RECORD, "past its wall": runs.StartEnd.WALL}
     if ended == "not yet":
-        assert (read.state.value, status.state, read.facts.going) == ("running", "running", True)
+        assert (read.state.value, status.state, read.facts.going, read.facts.job_ended) == \
+            ("running", "running", True, None)
     else:
-        assert (read.state.value, status.state, said[ended] in read.words, read.facts.going) == \
-            ("failed", "failed", True, False)
+        assert (read.state.value, status.state, read.facts.job_ended, read.facts.going) == \
+            ("failed", "failed", over[ended], False)
     assert sorted(os.listdir(made)) == before
 
 
@@ -1234,10 +1215,10 @@ def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_proces
         fh.write("SCF iteration 3\n")
     watched.wait()
     assert child.wait(timeout=10) == 0, child.stderr.read()
-    held = (tmp_path / "monitor.log").read_text()
-    assert "the last: SCF iteration 3" in held
-    assert f"[MONITOR] job ended (watched pid {watched.pid} gone)" in held
-    assert "no ended.json; no checked.json" in held
+    tags = re.findall(r"\] \[([A-Z-]+)\] (\S+)", (tmp_path / "monitor.log").read_text())
+    closing = tags.index(("MONITOR", "job"))                    # its closing record, `[MONITOR] job ended`
+    assert tags[:2] == [("MACHINE", tags[0][1]), ("MONITOR", "start")]
+    assert "STATUS" in [tag for tag, _ in tags[2:closing]], tags  # the log grew while it watched
 
 
 def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(tmp_path):
@@ -1278,4 +1259,3 @@ def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(t
                 process_.wait()
     tags = re.findall(r"\] \[([A-Z-]+)\] (\S+)", held)
     assert tags[:3] == [("MACHINE", tags[0][1]), ("MONITOR", "start"), ("MONITOR", "job")], held
-    assert "job ended (stopped by SIGTERM)" in held

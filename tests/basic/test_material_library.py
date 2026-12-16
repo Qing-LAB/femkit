@@ -321,16 +321,14 @@ def test_one_library_material_written_either_way_is_one_case_held_by_its_name_in
     assert {d["component"]["assign"]["domain"]["material"] for d in prepped_cases(laplace)} == {"vacuum"}
 
 
-def test_case_list_flags_each_case_whose_materials_data_changed_and_prep_says_it_writes_anew(laplace, this_machine):
+def test_case_list_flags_each_case_whose_materials_data_changed(laplace, this_machine):
     """Fails if, for each case its study no longer makes, `case list` does not compare its
     materials' data with what they hold now — giving the body, the material, the dataset and what
     differs, the value as the case holds it and as the material holds it now, in its result and in
-    its text — or flags a case whose materials hold what it holds; or if the plan of `study
-    prep` does not say, for each case it writes because its materials' data changed, the case
-    it takes the place of, or says so of one written for another reason (materials.md § 6: "`case
-    list` flags each case whose data differs from what its materials now hold. It names the body,
-    the material and dataset, and what differs"; "Each step of `study prep`'s plan that writes a
-    case because its materials' data changed names the case it renews")."""
+    the table its report draws — or flags a case whose materials hold what it holds, a case `study
+    prep` wrote after the change among them (materials.md § 6: "`case list` flags each case whose
+    data differs from what its materials now hold. It names the body, the material and dataset, and
+    what differs")."""
     first = sorted(kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution").added)
     kit.rewrite(laplace / "materials" / "vacuum" / "material.toml", 'value = 1', 'value = 1.0006')
 
@@ -346,17 +344,12 @@ def test_case_list_flags_each_case_whose_materials_data_changed_and_prep_says_it
     cases, shown = listed()
     assert cases == {i: (False, [("domain", "vacuum", "definition", [("value", "1", "1.0006")])]) for i in first}
     assert shown == {i[:12]: True for i in first}
-    op, plan, c = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
-    written = [s for s in plan.steps if s.id.startswith("cases:")]
-    assert sorted(s.describe.split(" — in place of ")[1][:12] for s in written) == sorted(i[:12] for i in first)
-    second = op.apply(plan, c).added
+    second = kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution").added
     kit.rewrite(laplace / "mesh" / "uniform.toml", "# growth = 0.5", "growth = 0.5")    # not the data
     cases, shown = listed()
     assert {i: changed for i, (_, [(*_, changed)]) in cases.items()} == {
         **{i: [("value", "1", "1.0006")] for i in first}, **{i: [] for i in second}}
     assert shown == {**{i[:12]: True for i in first}, **{i[:12]: False for i in second}}
-    steps = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")[1].steps
-    assert not [s for s in steps if "in place of" in s.describe]
 
 
 def test_project_check_shows_a_library_materials_file_from_home_as_femkit_shows_a_path(laplace, monkeypatch):

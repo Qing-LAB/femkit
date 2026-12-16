@@ -223,7 +223,6 @@ def test_a_studys_node_says_the_cases_it_makes_now_and_nothing_of_its_prep_or_an
     assert [v for _, v in before["study:potential_distribution"]] == ["3"]
     kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     assert facts() == before                                                     # nothing of the prep shows
-    assert not [(a, said) for a, held in before.items() for said in held if "engine" in " ".join(said) or "elmer" in said[1]]
 
 
 def test_the_graph_names_the_node_that_heads_it_and_its_report_keeps_that_nodes_description(slab):
@@ -374,7 +373,9 @@ def test_each_part_node_carries_a_field_for_every_key_its_part_may_hold_from_the
         "docs/manual/3-write-each-part.md", "the-physics--physicsnametoml")
     value = held["conditions.left.value"]
     assert value.required and value.value == '{value = 0, unit = "V"}' and value.help.manual is None
-    assert value.help.sentence == "the potential the face or the body is held at, in V"
+    from femkit.definitions import catalogue
+    held_at = catalogue.formulations(kit.ctx())["electrostatics"].conditions["potential"].parameters["value"]
+    assert value.help.sentence == schema.help_text(held_at.description, unit=held_at.unit)     # as the formulation
     assert value.json_schema["unit"] == "V" and {"V", "mV", "kV"} <= set(value.json_schema["units"])
     assert value.json_schema["dimension"] == {"current": -1, "length": 2, "mass": 1, "time": -3}
     assert held["conditions.right.value"].value == '"bias"' and held["sources.charge.value"].value is None
@@ -429,7 +430,9 @@ def test_a_key_the_property_list_or_the_step_kinds_declare_is_a_key_like_any_oth
     held = keys("laplace_square", "material:vacuum")
     assert {"properties.relative_permittivity", "properties.refractive_index"} <= set(held)
     permittivity = held["properties.relative_permittivity"]
-    assert permittivity.help.sentence == "the material's relative permittivity, in 1"
+    from femkit.definitions import catalogue
+    listed = catalogue.properties(kit.ctx())["relative_permittivity"]
+    assert permittivity.help.sentence == schema.help_text(listed.description, unit=listed.unit)   # as the list
     assert permittivity.json_schema["unit"] == "1" and not permittivity.required and permittivity.value is None
     assert held["properties.relative_permittivity.definition.value"].required
     step = keys("laplace_square", "study:potential_distribution")["steps.potential.kind"]

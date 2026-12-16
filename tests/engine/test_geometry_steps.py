@@ -16,7 +16,7 @@ from femkit.core.persist import read_json, write_json
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from tests import kit
-from tests.kit import DISK, ctx, inside, mesh, said, staged, template_geometry
+from tests.kit import DISK, ctx, inside, mesh, staged, template_geometry
 
 # The unit disk again, its script meshing it too at order 2 and writing MESH (geometry.md § 3); with
 # `forget`, its circle's group is taken out before the mesh is written.
@@ -85,7 +85,8 @@ def test_a_promised_group_the_script_does_not_make_fails_the_check_naming_it(tmp
 
 def test_a_geometry_holding_more_dimensions_than_its_frame_fails_the_check(tmp_path):
     """Fails if the geometry's check passes a geometry holding a volume under a 2-D frame —
-    a drawing no physics of the frame means (geometry.md § 3)."""
+    a drawing no physics of the frame means — or fails it for another reason than the pieces' and
+    the frame's dimensions (geometry.md § 3)."""
     (tmp_path / "geometry.py").write_text(
         "import sys, gmsh\ngmsh.initialize()\nbox = gmsh.model.occ.addBox(0, 0, 0, 1, 1, 1)\n"
         "gmsh.model.occ.synchronize()\n"
@@ -95,7 +96,9 @@ def test_a_geometry_holding_more_dimensions_than_its_frame_fails_the_check(tmp_p
     assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], tmp_path).ok
     result = check(tmp_path, documents.make("contract", dimension=2, groups={"domain": 3}, mesh=None))
     assert not result.ok
-    assert said(result, "the geometry holds 3-D pieces; its frame is 2-D"), result.stdout
+    reason = Sentence.of(json.loads((tmp_path / "checked.json").read_text())["reason"])
+    assert {k: "".join(p.text for p in v) for k, v in reason.values.items()} == {"dimension": "3", "frame": "2"}, \
+        result.stdout
 
 
 def test_a_size_on_a_group_refines_the_mesh_near_it(tmp_path):
@@ -216,7 +219,7 @@ def netgen(work: Path, contract: dict, size: float):
     if not meshed.ok:
         return meshed
     return inside(runs, ["python", *staged(mesher.check[2], work),
-                                       *[files.get(a, a) for a in mesher.check[2:]]], work)
+                                       *[files.get(a, a) for a in mesher.check[3:]]], work)
 
 
 @pytest.mark.parametrize("template", ["laplace_square", "layered_capacitor"])
@@ -256,7 +259,7 @@ def test_a_group_of_points_netgen_keeps_none_of_in_2d_is_named_by_the_mesh_check
     result = netgen(tmp_path, contract, size=0.25)
     assert not result.ok, result.stdout
     reason = json.loads((tmp_path / "checked.json").read_text())["reason"]
-    assert reason["values"]["group"] == [{"text": "corner", "apart": True}] and said(result, str(Sentence.of(reason)))
+    assert reason["values"]["group"] == [{"text": "corner", "apart": True}]
 
 
 def test_the_gmsh_environments_own_check_passes(tmp_path):

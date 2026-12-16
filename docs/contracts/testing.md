@@ -332,6 +332,17 @@ run, naming what changed:
   records and files it writes, and the outcome of running what it
   generated. It does so through the interfaces femkit offers, never by
   reading source code or grepping a rendered file for a line.
+- **Logic, protocol and design agreement, never femkit's own text** (the
+  person, 2026-12-16: "tests are for logic, protocol, design agreement, not
+  for … text strcmp"; pinning text "is just a laziness to look at the
+  appearance rather than identify what's really important"). A test never
+  compares femkit's own text: what it prints, a message's wording, a command
+  as it is shown, a file of its own read as text rather than as data, a
+  rendered page, its source. It asserts the value, the state, the code, the
+  request or the record that carries the rule. An engine's input and output
+  are another matter: they are an outside program's protocol, as its manual
+  states it, and comparing them is how a test finds femkit disagreeing with
+  that program.
 - **Through femkit's own doors, from one kit.** A test reaches femkit as a
   person or a surface does: an operation through the registry; an outside
   program through a stand-in on `PATH`, or named by `FEMKIT_ENV_MANAGER`; a

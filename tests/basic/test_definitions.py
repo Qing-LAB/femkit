@@ -164,32 +164,56 @@ def test_bootstrap_and_web_build_run_schema_docs_plan_in_one_step_of_their_own(o
     assert not {s.id for s in docs} & {s.id for s in plan.steps}
 
 
-def test_no_format_page_holds_two_headings_of_one_anchor():
-    """Fails if a format page holds two headings of one link anchor — two models of one name on
-    it — so a link to the second opens the first's table (PROJECT_CONTRACT.md § 1: "one name";
+def _listed(page) -> list:
+    """The models a format page lists, each once: its own, then each a field of one holds — as itself,
+    a list's items or a table's values — as the page walks them."""
+    from femkit.core.schema import classes, items_of, values_of
+
+    def inside(annotation) -> list:
+        return [*classes(annotation), *(m for held in (items_of(annotation), values_of(annotation))
+                                        if held is not None for m in inside(held))]
+
+    listed, models = [], list(page.models)
+    while models:
+        model = models.pop(0)
+        if model not in listed:
+            listed.append(model)
+            models += [m for field in model.model_fields.values() for m in inside(field.annotation)]
+    return listed
+
+
+def test_no_format_page_lists_two_models_of_one_name():
+    """Fails if a format page lists two models of one name — each the heading of its table — so a
+    link to the second's anchor opens the first's table (PROJECT_CONTRACT.md § 1: "one name";
     docs/README.md D6: "a format page links its own headings")."""
     from femkit import reference, registry
-    from femkit.core import markdown
     registry.operations()                # femkit's start: what the format pages read of the registry, handed
-    for name in reference.pages():
-        page = reference.render_page(name, kit.ctx().definitions)
-        anchors = [markdown.anchor(h.text) for h in markdown.headings(page)]
-        assert not {a for a in anchors if anchors.count(a) > 1}, name
+    named = {name: [m.__name__ for m in _listed(page)] for name, page in reference.pages().items()}
+    assert sum(map(len, named.values())) > 30
+    assert {name: sorted({n for n in names if names.count(n) > 1}) for name, names in named.items()
+            if len(set(names)) < len(names)} == {}
 
 
 def test_no_format_page_cites_a_document():
     """Fails if a format page — read by the person, linked from the manual — cites a contract's
-    section, from a model's docstring, a key's description, the `doc` a field states, or the page's
-    own head (definitions.md § 2.3: "A page holds each model's docstring, without the citations a
-    developer reads it by. It holds each field's meaning … never its `doc`"; core.md § 2: "No text a
-    person reads cites it: not a help, a template's comment, a message, or the format pages";
-    docs/README.md § 3.1, M5)."""
+    section, from a model's docstring as the page takes it, a key's description, what it says when
+    unset, or the page's own head (definitions.md § 2.3: "A page holds each model's docstring,
+    without the citations a developer reads it by. It holds each field's meaning … never its `doc`";
+    core.md § 2: "No text a person reads cites it: not a help, a template's comment, a message, or
+    the format pages"; docs/README.md § 3.1, M5). The page's parts are walked as data, as the page
+    takes them."""
     from femkit import reference, registry
+    from femkit.core.schema import field_extras
     registry.operations()                # femkit's start: what the format pages read of the registry, handed
-    root = kit.ctx().definitions
-    cited = {name: [line for line in reference.render_page(name, root).splitlines() if "§" in line]
-             for name in reference.pages()}
-    assert {name: lines for name, lines in cited.items() if lines} == {}
+    cited = {}
+    for name, page in reference.pages().items():
+        said = [page.title, page.describes]
+        for model in _listed(page):
+            said.append(reference.uncited(model.__doc__))
+            said += [text for field in model.model_fields.values()
+                     for text in (field.description, field_extras(field).get("unset")) if text]
+        cited |= {name: found} if (found := [text for text in said if "§" in text]) else {}
+    assert cited == {}
 
 
 def _load_problems(tmp_path, text: str, model=EnvironmentDefinition) -> dict[str, str]:

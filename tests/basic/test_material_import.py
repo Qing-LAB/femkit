@@ -11,7 +11,9 @@ files are tests/basic/data/refractiveindex_info/: two from refractiveindex.info'
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import shutil
 import tomllib
 from decimal import Decimal
@@ -32,6 +34,12 @@ from femkit.materials import data, material
 from femkit.materials.data import Complex
 from femkit.projects import layout
 from femkit.projects.project import Library, Project
+
+
+def cells(table: str) -> list[list[str]]:
+    """A table femkit wrote, read as its CSV rows of cells, each as the file holds it."""
+    return list(csv.reader(io.StringIO(table)))
+
 
 DATA = Path(__file__).resolve().parent / "data" / "refractiveindex_info"
 SOURCE = "refractiveindex_info"
@@ -177,7 +185,7 @@ def test_a_table_record_becomes_a_table_dataset_and_its_file_the_numbers_as_the_
     source = (DATA / GOLD[1]).read_text(encoding="utf-8")
     rows = [line.split() for line in source.split("data: |\n")[1].splitlines() if line.strip()]
     table = (folder / "johnson.csv").read_bytes()
-    assert table.decode() == "".join(",".join(r) + "\n" for r in [["wavelength", "n", "k"], *rows])
+    assert cells(table.decode()) == [["wavelength", "n", "k"], *rows]
     assert ["1.30", "1.350"] in [r[1:] for r in rows]                        # trailing zeros, as written
     assert (held["display"], list(held["properties"]), held["notes"]) == ("gold", ["refractive_index"],
                                                                          {"johnson": "Room temperature"})
@@ -232,7 +240,7 @@ def test_a_record_of_real_values_becomes_a_real_table(laplace, tmp_path):
     dataset = written(folder)["properties"]["refractive_index"]["own_2026"]
     assert (dataset["convention"], dataset["range"]) == ("real", {"value": [Decimal("0.5"), Decimal("0.6")],
                                                                    "unit": "um"})
-    assert (folder / "own_2026.csv").read_text() == "wavelength,n\n0.5,1.50\n0.6,1.49\n"
+    assert cells((folder / "own_2026.csv").read_text()) == [["wavelength", "n"], ["0.5", "1.50"], ["0.6", "1.49"]]
     assert kit.run("project.check", project=laplace.name).issues == before
 
 
@@ -463,7 +471,7 @@ def test_a_source_is_read_by_its_declaration_and_a_new_source_is_a_new_file(defi
     outcome = kit.apply("material.import", source="another_source", file=str(file), name="gold",
                         project=laplace.name)
     assert (outcome.property, outcome.dataset) == ("relative_permittivity", "theirs")
-    assert (laplace / "materials" / "gold" / "theirs.csv").read_text().splitlines()[0] == "wavelength,e1,e2"
+    assert cells((laplace / "materials" / "gold" / "theirs.csv").read_text())[0] == ["wavelength", "e1", "e2"]
     with kit.refused(UsageError, "unmapped-key", str(file)):
         importing(laplace, "again", file)
 
