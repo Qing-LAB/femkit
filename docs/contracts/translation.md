@@ -229,8 +229,7 @@ the names under `defs` (§ 10) all read it. No module writes a key's name,
 so a new key is data alone (§ 11): only femkit's own values, which femkit
 computes for each solve, are paired with their keys where the match makes
 them. Not built yet (plan § 4, checklist item 14e, step 7): the names under
-`defs`; and the match reading this declaration for the study's numerics, a
-step's kind and a physics' meaning, which it names in its code until then.
+`defs`.
 
 - A name is lowercase ASCII in `snake_case`: the name femkit declares the
   key by.

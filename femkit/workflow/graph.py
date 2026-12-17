@@ -509,7 +509,7 @@ def stated_in(ctx: Context, origins: solving.Origins, case: cases.Case, definiti
     of ``definition``, each stage with the levels it keeps in the case's frame (`route_of`) — what
     matching the case in an engine starts from, the one way `derive`, `writer_of` and `elsewhere`
     each start it (models.md § 6.2)."""
-    lines = solving.stated(case, origins, catalogue.formulations(ctx), catalogue.units(ctx))
+    lines = solving.stated(case, origins, catalogue.formulations(ctx), catalogue.units(ctx), catalogue.keys(ctx))
     return lines, route_of(definition, given, lines.dimension, lambda kind: catalogue.declared(ctx, kind),
                            catalogue.stages(ctx))
 

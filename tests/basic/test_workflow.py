@@ -2239,6 +2239,33 @@ def test_the_writer_is_handed_femkits_convention_with_the_engines_row_and_the_so
         "Relative Permittivity", "1.0")
 
 
+def test_a_steps_kind_its_physics_meaning_and_the_numerics_stay_lines_of_the_case_each_by_its_row(laplace, here):
+    """Fails if the match, reading `keys.toml`, leaves out or misnames a line of the case's step kind,
+    its physics' meaning or its numerics, so the engine would run on its own default (translation.md
+    §§ 4, 7: "the case's lines — each step's kind, each physics' meaning, the numerics, the
+    constants"): the Laplace study solved iteratively, to a tolerance, so the row its `when` gates
+    is written too, a solve's lines of its step that stand on no group are exactly the step's kind,
+    the physics' meaning, the element — its family and its degree, one choice — the solver's kind and
+    its tolerance, each holding the value the study and the physics state, and the row of Elmer's map
+    its choice names, with that row's outcome."""
+    from femkit.engines import form
+    _iterative(laplace)
+    assert prepped().ok()
+    solve = sorted((run_folder(laplace) / "solve").iterdir())[0]
+    (given,) = made_of(solve)["record"]["documents"]["writer_input"]
+    own = {line["key"]: line for line in given["lines"]
+           if line["made"] == form.ROW and line["step"] is not None and line["group"] is None}
+    assert {key: (line["row"]["at"], [v["value"] for v in line["values"]]) for key, line in own.items()} == {
+        "steps.kind": ("stationary", ["stationary"]), "meaning": ("per unit depth", ["per unit depth"]),
+        "numerics.element": ("lagrange/1", ["lagrange", 1]), "numerics.solver.kind": ("iterative", ["iterative"]),
+        "numerics.solver.tolerance": (None, [1e-10])}
+    elmer = catalogue.engine(kit.ctx(), "elmer")
+    for key, line in own.items():
+        row = elmer.row(["electrostatics"], key, line["row"]["at"])
+        assert {k: line["row"][k] for k in ("outcome", "section", "keyword", "word")} == {
+            "outcome": row.outcome, "section": row.section, "keyword": row.keyword, "word": row.word}, key
+
+
 def _cornered(laplace: Path) -> None:
     """The Laplace square with a point of it, `corner`, filled with a material: a level a 2-D frame's
     route keeps no group of in either engine — ElmerGrid keeping the names of bodies and faces alone,

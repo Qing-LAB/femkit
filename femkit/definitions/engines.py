@@ -5,8 +5,9 @@ assembles from an engine's files, and the load check of an engine.
 **femkit's keys** (`KeyTable`, translation.md § 4) are declared once, as data: for each table of map
 keys — the closed list of this model, `TABLES` — where its keys are declared, a field of a formulation,
 a part's schema, or femkit's own values; how a key of it stands; and where its rows lie, each
-formulation's map, `engine.toml` or each mesher's `[recipe]`. The load check reads them, so a new key
-is data alone: no module here writes a key's name.
+formulation's map, `engine.toml` or each mesher's `[recipe]`. The load check reads them, and the match
+by the same two readers (`declared`, `schema_keys`), so a new key is data alone: neither writes a key's
+name.
 
 **An engine's files** are its `engine.toml` (`EngineFile`, § 6.4) — its parser, its units, its
 sections where its input is a file, what every input states and none states, the formulations it
@@ -224,7 +225,7 @@ def schema_keys(table: str, model: Any, field: str | None, joined: Iterable[str]
     fields in turn, or, where ``joined`` names it, one key whose choice joins its fields' values with
     `/`, in their order; a field of a closed list of values a key with those choices; any other a key
     with a value, a plain number. What `schema check` holds the rows of such a table to (definitions.md
-    § 2.3)."""
+    § 2.3), and the keys the match makes the study's numerics' lines of (translation.md § 4)."""
     joined, exclude = set(joined), set(exclude)
     out: dict[str, Key] = {}
 
@@ -287,7 +288,8 @@ def declared(keys: Mapping[str, KeyTable], formulation: Any, properties: Mapping
     its entries' names, each entry's parameters, or the words of one key's choices — with the unit of
     each value where the table says it is declared, the levels it may stand on where the table says
     its entries state them, and whether its `body` row states its placeholder; a table a part's schema
-    declares gives none here (`schema check`'s, definitions.md § 2.3)."""
+    declares gives none here (`schema check`'s, definitions.md § 2.3). What the load check holds an
+    engine's rows to, and the keys the match makes a step's kind and a physics' meaning lines of."""
     out: dict[str, Key] = {}
     for table, t in keys.items():
         if t.declared == "femkit":

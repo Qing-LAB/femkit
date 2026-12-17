@@ -268,10 +268,7 @@ has not given yet; such an item is built only after it.
     decision 5:
     - `defs`, what a geometry or an observables script reads
       (`translation.md` §§ 9–10), as § 4, T, "The map" says; the
-      script-definitions test goes with it. With it, the match reads
-      `keys.toml` for the study's numerics, a step's kind and a physics'
-      meaning, as the load check does, where its code names them today, so
-      a key added as data becomes a line (`translation.md` § 4).
+      script-definitions test goes with it.
 
     Its steps, in series, each landed alone:
     7. `defs`. M.

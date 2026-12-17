@@ -5,11 +5,13 @@ of the text against femkit's own list of every line it rendered.
 **The match** applies the chosen engine's rows to a case, in two steps. First a case's lines, before
 any engine (`stated`): each value of the case the physics, the materials and the numerics name — each
 condition's and source's parameter, each assigned group's material property taken at the case, the
-formulation's constants, the dimension's meaning, the step's kind, the element's family and degree,
+formulation's constants, the step's kind, the dimension's meaning, the element's family and degree,
 the solver's kind and tolerance — each with its map key, its group and that group's level or its
 choice, its step and its physics, its origin — the address of the field that states it and, where
 that field names a definition, the definition's — and femkit's convention for it; in a body the
-physics holds (`physics.held`), each property unspecified, none read of its material. Then those
+physics holds (`physics.held`), each property unspecified, none read of its material. The keys of a
+step's kind, a physics' meaning and the study's numerics are read from femkit's keys, `keys.toml`,
+the one way the load check reads them, so a key declared there is a line (translation.md § 4). Then those
 lines against an engine's map (`matched`): for each, its row by its map key, its group's level or its
 choice; a line on a group of a level the case's route keeps no group of `unsupported`, its reason
 naming the stage that drops the level (translation.md § 5); a row whose `when` does not hold no line
@@ -54,11 +56,12 @@ from typing import Any, Mapping
 from femkit.core.errors import Refused
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Quantity, UnitError, Units
-from femkit.definitions.engines import EVERY, JOINED, Default, Engine, Row, common
+from femkit.definitions.engines import EVERY, JOINED, Default, Engine, KeyTable, Row, common, declared, schema_keys
 from femkit.engines import form, parsing
 from femkit.engines.stages import documents
 from femkit.models import cases
 from femkit.models.physics import held as holding
+from femkit.projects import schemas
 from femkit.projects.addresses import Address
 
 
@@ -142,13 +145,22 @@ def _convention(kind: str, defines: Any) -> str:
         + (", n outward" if defines.normal == "outward" else "") + " (femkit)"
 
 
-def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], units: Units) -> Lines:
+#: The tables of map keys a step's own lines come from, of the closed list `engines.TABLES`, in the
+#: order those lines are written (translation.md § 7: "each step's kind, each physics' meaning, the
+#: numerics"): each table's keys read from femkit's keys, `keys.toml`, the one way the load check and
+#: `schema check` read them (translation.md § 4).
+STEPS, MEANING, NUMERICS = "steps", "meaning", "numerics"
+
+
+def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], units: Units,
+           keys: Mapping[str, KeyTable]) -> Lines:
     """A case's lines, before any engine (models.md §§ 6.2, 9.1): for each step, its kind; for each of
-    its physics, the dimension's meaning; the study's numerics — the element's family and degree in one
-    line, the solver's kind, and its tolerance; each constant of each formulation, once; then each
-    assigned group's material properties each physics reads, group by group — each unspecified in a
-    body the physics holds, after them — each condition by its group, and each source by its name.
-    Each value as the case holds it, with its origin."""
+    its physics, the dimension's meaning; each key of the study's numerics — the element's family and
+    degree one line, the solver's kind, and its tolerance where it states one — each of these keys as
+    femkit's keys, ``keys``, declare it (translation.md § 4); each constant of each formulation, once;
+    then each assigned group's material properties each physics reads, group by group — each
+    unspecified in a body the physics holds, after them — each condition by its group, and each source
+    by its name. Each value as the case holds it, with its origin."""
     study_at, component_at = origins.study.address, origins.component.address
     frame = int(Fraction(case.component.frame.dimension))
     groups = {name: int(Fraction(d)) for name, d in case.component.groups.items()}
@@ -166,13 +178,16 @@ def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], 
         f = formulations[formulation]
         steps.append(form.Step(name=step_name, physics=(form.Physics(name=physics_name, formulation=formulation,
                                                                      unknown=f.unknown.name),)))
-        kind_at = str(Address(study_at.kind, study_at.name, ("steps", step_name, "kind")))
-        out.append(Stated("steps.kind", kind_at, (Given("step", step.kind, kind_at),), choice=step.kind, step=step_name,
-                          formulation=formulation))
-        meaning_at = str(Address(part.address.kind, part.address.name, ("meaning", str(frame))))
-        out.append(Stated("meaning", meaning_at, (Given("meaning", physics.meaning, meaning_at),),
-                          choice=physics.meaning, step=step_name, physics=physics_name, formulation=formulation))
-        out += _numerics(case, study_at, step_name, formulation)
+        of_step = dict(step=step_name, formulation=formulation)
+        for name in declared({STEPS: keys[STEPS]}, f, {}):          # the step's kind, in the study's step
+            at = str(Address(study_at.kind, study_at.name, (STEPS, step_name, *name.split(".")[1:])))
+            word = getattr(step, _field(name))
+            out.append(Stated(name, at, (Given("step", word, at),), choice=word, **of_step))
+        for name in declared({MEANING: keys[MEANING]}, f, {}):      # the physics', for the frame's dimension
+            at = str(Address(part.address.kind, part.address.name, (*name.split("."), str(frame))))
+            word = getattr(physics, _field(name))
+            out.append(Stated(name, at, (Given(name, word, at),), choice=word, physics=physics_name, **of_step))
+        out += _numerics(case, keys[NUMERICS], study_at, of_step)
         if formulation not in {c.formulation for c in constants}:      # each formulation's constants, once
             constants += [Stated(f"constants.{name}", f"formulation:{formulation}:constants.{name}",
                                  (Given(f"constant:{name}", units.measure(c.value),
@@ -233,26 +248,53 @@ def _kind(key: str, part: Address, at: tuple[str, str], entry: Any, written: Map
     return out
 
 
-def _numerics(case: cases.Case, study: Address, step: str, formulation: str) -> list[Stated]:
-    """The study's numerics as a step's lines: the element's family and degree, one line of the joined
-    choice; the solver's kind; and its tolerance, where it states one."""
-    n = case.numerics
+def _field(name: str) -> str:
+    """The field a key's value lies at, in the step or the physics its table is written in: its name's
+    last part — a step's `kind`, a physics' `meaning`."""
+    return name.rpartition(".")[2]
 
-    def at(*keys: str) -> str:
-        return str(Address(study.kind, study.name, ("numerics", *keys)))
 
-    family, degree = n.element.family, int(Fraction(n.element.degree))
-    placed = dict(step=step, formulation=formulation)
-    out = [Stated("numerics.element", at("element"), (Given("numerics:element.family", family, at("element", "family")),
-                                                      Given("numerics:element.degree", degree, at("element", "degree"))),
-                  choice=f"{family}{JOINED}{degree}", **placed),
-           Stated("numerics.solver.kind", at("solver", "kind"),
-                  (Given("numerics:solver.kind", n.solver.kind, at("solver", "kind")),), choice=n.solver.kind, **placed)]
-    if n.solver.tolerance is not None:
-        out.append(Stated("numerics.solver.tolerance", at("solver", "tolerance"),
-                          (Given("numerics:solver.tolerance", float(Fraction(n.solver.tolerance)),
-                                 at("solver", "tolerance")),), **placed))
+def _numerics(case: cases.Case, t: KeyTable, study: Address, placed: Mapping[str, str]) -> list[Stated]:
+    """The study's numerics as a step's lines: each key the table ``t`` declares, read from its part's
+    schema the one way `schema check` reads it (`engines.schema_keys`; translation.md § 4), its value
+    where the case holds it, at its path under the study's field, `t.field` — a key that joins its
+    fields' values one line of the joined choice, each field's value one of its values, an open
+    part's word the whole number it names, a degree; a key of a closed list its word, the choice; any
+    other a plain number — each with its origin, the field's address; none where the case states none,
+    an iterative solver's tolerance under a direct one."""
+    held = getattr(case, t.field)                    # the case holds the study's field, resolved, by its name
+    out = []
+    for name, key in schema_keys(NUMERICS, schemas.registered()[t.part], t.field, t.joined,
+                                 schemas.PartFile.model_fields).items():
+        path = tuple(name.split("."))[1:]
+        value = held
+        for part in path:
+            value = getattr(value, part) if value is not None else None
+        if value is None:
+            continue
+
+        def at(*more: str) -> str:
+            return str(Address(study.kind, study.name, (t.field, *path, *more)))
+
+        def handle(*more: str) -> str:
+            return f"{NUMERICS}:{'.'.join((*path, *more))}"
+
+        if key.fields is not None:                   # one line of the joined choice, each field a value
+            given = tuple(Given(handle(f), getattr(value, f) if words is not None else _whole(getattr(value, f)), at(f))
+                          for f, words in zip(key.fields, key.parts))
+            out.append(Stated(name, at(), given, choice=JOINED.join(str(g.value) for g in given), **placed))
+        elif key.choices is not None:
+            out.append(Stated(name, at(), (Given(handle(), value, at()),), choice=value, **placed))
+        else:
+            out.append(Stated(name, at(), (Given(handle(), float(Fraction(value)), at()),), **placed))
     return out
+
+
+def _whole(text: str) -> int | float:
+    """An open part of a choice — every degree — as a case holds it, its number's exact text, read
+    back as that number: a whole one as itself, as its choice's word spells it; any other a float."""
+    number = Fraction(text)
+    return number.numerator if number.denominator == 1 else float(number)
 
 
 # ------------------------------------------------------------------ the lines against an engine's map

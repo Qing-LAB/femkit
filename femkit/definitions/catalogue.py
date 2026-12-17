@@ -973,6 +973,12 @@ def properties(ctx: Context) -> dict[str, Property]:
     return _cached(ctx, "properties")
 
 
+def keys(ctx: Context) -> dict[str, KeyTable]:
+    """femkit's keys, each table of map keys by its name, loaded once per invocation (translation.md
+    § 4)."""
+    return _cached(ctx, "keys")
+
+
 def dispersion(ctx: Context) -> Dispersion:
     """The variables and the dispersion models, loaded once per invocation."""
     return _cached(ctx, "dispersion")
