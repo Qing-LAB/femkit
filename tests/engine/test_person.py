@@ -49,7 +49,8 @@ SPEC = {"gap": {"type": "float", "units": "m", "declared_unit": "nm", "long_name
         "count": {"type": "int", "units": "1", "declared_unit": "1", "long_name": "count", "function": "count",
                   "line": 14, "needs": []}}
 ATTRIBUTES = {"study": "potential_distribution", "axes": "{}", "script_sha256": "a" * 64,
-              "definitions_sha256": "b" * 64, "environment": "model_prep", "fingerprint": "c" * 64}
+              "modules_sha256": "d" * 64, "definitions_sha256": "b" * 64, "environment": "model_prep",
+              "fingerprint": "c" * 64}
 
 
 def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_path):

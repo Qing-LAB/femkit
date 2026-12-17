@@ -1750,6 +1750,35 @@ reads. With `--study potential_distribution`, it adds the names of that
 study's physics, materials, groups, mesh and numerics, and of what the
 engine was given, `defs.engine`, each with each engine's unit.
 
+**A name with no single number.** A number your script reads under `defs`
+is one number at each case. Where a case gives no one number for such a
+name, `study prep` refuses and writes nothing: `no-single-value`, naming the
+script and what it reads. Say both layers of `layers` are the second
+material, each with its own dataset — `low` a `measured` value you added
+to `materials/dielectric_2/material.toml`, `high` its `demo_value` — and
+`observe.py` reads that material's permittivity:
+
+```diff
+     x, y = defs.interface, defs.height / 2                        # in metres
++    epsilon = defs.materials.dielectric_2.relative_permittivity
+```
+
+The material has two values in the case, so no one number stands for the
+name:
+
+```text
+$ femkit study prep --project layers potential_distribution --engine elmer --dry-run
+[study prep] refused: `observe.py` of `layer_potentials` reads `defs.materials.dielectric_2.relative_permittivity`, which has no single value at a case of `potential_distribution`: the material `dielectric_2` has two values of `relative_permittivity` in this case, in two groups
+next -- instead:
+    femkit project check --project layers   # check it
+```
+
+Give each value a material of its own — the measured one a copy of
+`dielectric_2` under another name, filling `low` — and read each by its
+name. The same holds for two materials of a case that share their own
+name, such as your project's `vacuum` and your library's `GLOBAL/vacuum`,
+each filling a body.
+
 On the page, the text editor offers these names as you type `defs.` in a
 script, the names that script can read and no others, and shows each one's
 sentence when you hover over it.

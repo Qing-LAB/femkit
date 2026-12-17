@@ -27,7 +27,7 @@ from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import render_arguments
-from femkit.core.sentence import Sentence, lines, say
+from femkit.core.sentence import lines, say
 from femkit.core.view import Fact, Graph
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
@@ -42,7 +42,6 @@ from femkit.projects.door import Opened
 from femkit.workflow import graph as designed
 from femkit.workflow.graph import Derived
 from femkit.jobs.writing import Placed
-from femkit.models import inputs as solving
 
 
 def on(ctx: Context, derived: Derived, t: ChosenMachine) -> dict[str, Placed]:
@@ -306,22 +305,6 @@ def converged(held: persist.Read) -> Converged:
     does not read."""
     found = list(held.value.converged.values()) if held.reads else []
     return NO if False in found else YES if found and all(found) else NOT_REPORTED
-
-
-def outcomes_said(o: Any, engine: str | None) -> str:
-    """A stage's outcomes as a person reads them in a table's cell (translation.md § 5; models.md
-    § 10.1), each sentence formed by the message renderer: its worst, with each line `unsupported`; each
-    line left out; each written another way; and each written by a row no run has checked, with the
-    note of such a row; nothing for a stage of no line."""
-    if o.worst is None:
-        return ""
-    said = [say("{worst}: {lines}", worst=Sentence.plain(o.worst), lines=o.unsupported) if o.unsupported
-            else Sentence.plain(o.worst)]
-    said += [say("left out: {lines}", lines=o.left_out)] if o.left_out else []
-    said += [say("written another way: {lines}", lines=o.approximated)] if o.approximated else []
-    said += [say("{rows}: {note}", rows=[f"{key} at {at}" if at else key for key, at in o.unchecked],
-                 note=solving.not_checked(engine))] if o.unchecked else []
-    return str(lines(said, "; "))
 
 
 def held_findings(seen: states.Seen, actions: list[view.Action]) -> list[Issue]:

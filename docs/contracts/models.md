@@ -713,7 +713,13 @@ Each family states:
 
 Loading a formulation checks that each row any engine's map holds for it
 is exercised by at least one benchmark. A row that is not could never be
-proven, and is refused.
+proven, and is refused. Not built yet (plan § 4, checklist item 18): today
+the load check holds a benchmark's `exercises` to the formulation's kinds
+and properties, by name alone. It waits for benchmarks that name a kind's
+level, or its choice, where the kind has rows at more than one, since a
+map's rows are by level and choice. Built now, it would refuse both maps:
+no benchmark exercises `charge_density`, `surface_charge` or `normal_flux`
+yet.
 
 **Where each condition and source kind stands** (the person, 2026-12-15:
 "those keywords are not applicable to volume at all and therefore should
@@ -3228,7 +3234,7 @@ exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (M8) or (M9) is not built 
 | a convention the formulation requires, left unchosen | error · `no-convention` (M9) | the convention | `conventions` |
 | an axis varying anything but a definition written as its value, a mesh recipe's value, numerics or a material dataset | error · `bad-axis` | the axis | a definition |
 | an axis's unit missing where what it varies has a dimension, one that does not read or is of another dimension, or one stated where what it varies has none | error · `bad-axis-unit` | the axis's `unit` | the unit what it varies is written in |
-| a value a script reads under `defs` that no single number stands for at a case: a definition that is neither a whole number, nor a real, nor a complex one; one material with two values of a property in the case; two materials of the study sharing their own name; a material's property the match resolves no single value of ([`translation.md`](translation.md) § 9) — an array comes with plan § 4, T, slice 4 | `Refused` · `not-handed`, at prep, naming the chain it reads | the script, such as `observables:<o>@observe.py` | `project check`; the definition written as one number; one value of the material in the case; one name for each material |
+| a value a script reads under `defs` that no single number stands for at a case: a definition that is neither a whole number, nor a real, nor a complex one; one material with two values of a property in the case; two materials of the study sharing their own name; a material's property the match resolves no single value of ([`translation.md`](translation.md) § 9) — an array comes with plan § 4, T, slice 4 | `Refused` · `no-single-value`, at prep, naming the chain it reads | the script, such as `observables:<o>@observe.py` | `project check`; the definition written as one number; one value of the material in the case; one name for each material |
 | an axis's value its target refuses: a text where a number belongs, a dataset its material does not hold | error · `bad-axis-value` | the axis's `values` | a number; for a dataset, the datasets its material holds |
 | a group stepping together that names an address no axis of the study has, an axis in two groups, or axes holding different numbers of values | error · `together-unknown`, `together-twice`, `together-lengths` | the group, `together.<name>` | an axis's address; one group; as many values each |
 | an `unsupported` line no customization covers, at prep: a line whose row says so ([`translation.md`](translation.md) § 5). It is not refused: the solves it concerns are held back, `held_back`, every other stage is written, and prep exits 0 (§ 7) | warning of prep's plan · `match-open`, one per such line | the line's origin, naming its row's reason and each solve it holds back | the held-back solve's next steps ([`jobs.md`](jobs.md) § 5.5) |
@@ -3238,7 +3244,7 @@ exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (M8) or (M9) is not built 
 | `formulation verify` with a benchmark's demo missing, out of date, changed, no demo of femkit's, or held by a job (§ 6.3) | `Refused` · `demo-not-current` (T) | each demo and its state | `project demos <template>`, for that demo; the job's `job cancel` |
 | `formulation record` with a benchmark's demo not there or its study never prepped in the engine; with a benchmark's observe stages in the engine not all finished; with a benchmark's demo differing from what was placed (§ 6.3) | `Unstated` · `not-verified`; `Refused` · `benchmarks-unfinished`; `Refused` · `benchmark-changed` (T) | the formulation; each benchmark and its stages' state; each file changed or added | `formulation verify`; the benchmark's jobs launched; `project demos <template>`, whose plan replaces the demo, then `formulation verify` |
 | a benchmark whose observable is outside its tolerance of its reference, at `formulation record`. It is not refused: the rows it exercises are left unproven, every other is recorded, the outcome's `ok()` is false, and it exits 1 (§ 6.3) | — (T) | the benchmark, the observable, its value, its reference and the tolerance | the engine's input writer, or the engine |
-| a key with no row in an engine's map, or a row the load check refuses ([`translation.md`](translation.md) § 8) | defect, exit 1, when the map loads (T) | the file, the map key, the level and the choice | none: the engine's map, femkit's own |
+| a key with no row in an engine's map, or a row the load check refuses ([`translation.md`](translation.md) § 8) | `DefinitionError` · `definition-invalid`, when the definitions load | the file, the map key, the level and the choice | none: the engine's map, femkit's own |
 | a customization: missing file, changed hash, undeclared point, engine version or interface outside its range, covering nothing, overriding a project's value without `physics = true`, a name outside the rule of § 8.2 | error · `customization-invalid` (M8) | the customization and the reason | the file, the range, the declaration |
 | a comparison of results that do not solve the same stated problem | `Refused` · `not-comparable` (T) | the difference | — |
 | a case one of the two engines compared has not solved. It is not refused: it is named with its stage's state, and the others are compared | — | the case | that engine's solve of the case |

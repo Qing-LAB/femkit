@@ -243,7 +243,7 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
             solve = next((i.source for i in s.takes.values() if status in i.source.gives.values()), None)
             converged = _converged(ctx, seen[solve.address]) if solve is not None else flow.NOT_REPORTED
             o = identity.outcomes(solve.record, c.engines[req.engine]) if solve is not None else identity.Outcomes()
-            said = dict(outcomes=o, said=flow.outcomes_said(o, req.engine))
+            said = dict(outcomes=o, said=identity.outcomes_said(o, req.engine))
             for ty in s.gives.values():
                 held = persist.read_record(run / artifacts[ty].file, Observed)
                 if not held.reads:

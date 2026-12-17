@@ -184,21 +184,21 @@ folder `local` was prepared on the first machine, and names it.
 ```console
 $ femkit study flow --project square potential_distribution --engine elmer
 [study flow] `potential_distribution`: 16 stages, 3 cases
-  node                                                                                                    kind      engine  box          shared by  size
+  node                                                                                                    kind      engine  box          shared by  size     outcomes
   stage:potential_distribution/geometry/25b02297d1a2ffec4cc91fc551069c905d720e86369bc709ec09485396f36f3d  geometry          geometry     3 cases
-  stage:potential_distribution/mesh/975a9820ef33a366eaf2d42836b8c81459d4c8a3083876eab594a0a56137f44e      mesh      elmer   size-0.1m               0.1 m
+  stage:potential_distribution/mesh/975a9820ef33a366eaf2d42836b8c81459d4c8a3083876eab594a0a56137f44e      mesh      elmer   size-0.1m               0.1 m    exact
   stage:potential_distribution/convert/206a9376ebfa4b2e72b196711c931077c923a98f21767a03d28f984619828b7e   convert   elmer   size-0.1m
-  stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d     solve     elmer   size-0.1m
+  stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d     solve     elmer   size-0.1m                        unproven
   stage:potential_distribution/read/6d5f5e6e07085a819be1a8e0321ed58fe0b63398a2bdab668a0a4a12b250fd37      read      elmer   size-0.1m
   stage:potential_distribution/observe/71b46be8b1e9e6035ceb41797892a609e93d52a5df5ed298ba6950a4692afe0b   observe   elmer   size-0.1m
-  stage:potential_distribution/mesh/af4c81b65ff9fbcc73a51d47dcfadb5922d07c10e9f336ba008c0ed3b6be97fb      mesh      elmer   size-0.05m              0.05 m
+  stage:potential_distribution/mesh/af4c81b65ff9fbcc73a51d47dcfadb5922d07c10e9f336ba008c0ed3b6be97fb      mesh      elmer   size-0.05m              0.05 m   exact
   stage:potential_distribution/convert/d8967b3f4f7a391ab65eae10d68f565580b6962c54bdecbf7aa68b456e8d6318   convert   elmer   size-0.05m
-  stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40     solve     elmer   size-0.05m
+  stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40     solve     elmer   size-0.05m                       unproven
   stage:potential_distribution/read/fb45310735ec7d7439d0e530a0c91035ee0abc7a27cecaf23769d8d044fcfd97      read      elmer   size-0.05m
   stage:potential_distribution/observe/72c012a8bc9b0c6f06e0b30c3dda79edf4bac15c6f0337479ab7596562785450   observe   elmer   size-0.05m
-  stage:potential_distribution/mesh/5171f2bce5280f6a176cad8c5ad02c06d6351506ab35f8ac04e9ff4387ce0085      mesh      elmer   size-0.025m             0.025 m
+  stage:potential_distribution/mesh/5171f2bce5280f6a176cad8c5ad02c06d6351506ab35f8ac04e9ff4387ce0085      mesh      elmer   size-0.025m             0.025 m  exact
   stage:potential_distribution/convert/7f0d69d6bf9058c20f7bd155ea83f35ad3b0ccddbe0fb1ff09da8590700b742f   convert   elmer   size-0.025m
-  stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5     solve     elmer   size-0.025m
+  stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5     solve     elmer   size-0.025m                      unproven
   stage:potential_distribution/read/ea5aa39ecad21b110f3ff46764f21cfb703921b28ae0e89e45e61f2ae45c1dd0      read      elmer   size-0.025m
   stage:potential_distribution/observe/31b92224d204b2aa3b916fb9b69eba6549b938a6f323720b16b652cb4e20fe77   observe   elmer   size-0.025m
 
@@ -531,7 +531,8 @@ the solve's worst: `unproven` until femkit records a proof of the engine
 on this machine, which is not built yet; after it, each line left out or
 written another way, by where you wrote it, and each line whose row no run
 has checked yet. `case show` says the same beside each solve, and beside
-each mesh stage each key of your recipe its mesher does not take. The
+each mesh stage each key of your recipe its mesher does not take; `study
+flow` says it as each such stage's `outcomes`, and the page on its card. The
 first digits of a case's ID after the command — `14bada8a` —
 show that case alone, a row for each of its observables and each array
 whole:
@@ -823,6 +824,7 @@ written.
 ## What is not built yet
 
 Checking one engine against the other, `result compare`; translators your
-project brings; the outcome of each of a solve's values in the engine's
-map; submitting a job through a cluster's scheduler; Runs drawing one job
-at a time; seeing a solve's fields from femkit.
+project brings; `study match`, which says the outcome of each of a study's
+values in an engine's map before prep; submitting a job through a cluster's
+scheduler; Runs drawing one job at a time; seeing a solve's fields from
+femkit.

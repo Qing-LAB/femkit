@@ -1,5 +1,5 @@
 """What femkit's control process reads of a built geometry and hands each engine (geometry.md §§ 7,
-8): the groups a converter hands its engine (`handed`), the converter the engine's plan names; where the
+8): the groups a converter hands its engine (`handed`), the converter the engine's route names; where the
 stage programs are and what is copied beside them is the jobs domain's catalogue (jobs.md § 1.1).
 
 The programs themselves run inside an environment — `femkit/engines/stages/` and each engine's

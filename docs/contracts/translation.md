@@ -858,7 +858,7 @@ error of a script. The module never reads a value that the stage's record
 does not hold.
 
 - **A value no single number stands for at a case** is refused at prep,
-  where a script reads it, `not-handed`, naming the chain, its subject the
+  where a script reads it, `no-single-value`, naming the chain, its subject the
   script ([`models.md`](models.md) § 13): one material with two values of a
   property in the case, in two groups; two materials of the study that
   share their own name; a definition that is no whole, real or complex

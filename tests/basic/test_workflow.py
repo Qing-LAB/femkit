@@ -219,7 +219,7 @@ def test_the_command_lines_table_of_nodes_shows_the_box_each_sits_in_by_its_labe
 def test_a_meshes_size_sweep_makes_one_geometry_and_a_mesh_for_each_size_the_studys_own(laplace, here):
     """Fails if the cases of a sweep of the mesh's size do not share their one geometry — a sweep of
     what the script does not read — or each case has not its own mesh, by the mesher the engine's
-    plan names, wired from the geometry's output of the type that mesher reads; or a case is not a box
+    route names, wired from the geometry's output of the type that mesher reads; or a case is not a box
     around its stages; or a stage's `record` is not the parts and the stage it is made from; or
     two studies alike share a stage, each study's
     stages its own, in its own folder (workflow.md § 3: "A case shares the node with another case
@@ -249,6 +249,19 @@ def test_a_meshes_size_sweep_makes_one_geometry_and_a_mesh_for_each_size_the_stu
     assert {n.address for n in result.graph.nodes}.isdisjoint(n.address for n in other.graph.nodes)
 
 
+@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
+def test_a_stages_record_names_the_mesh_recipe_only_where_its_documents_hold_it(laplace, here, engine):
+    """Fails if a stage's `record` names the mesh recipe where its documents hold no recipe — Elmer's
+    ElmerGrid conversion, whose documents hold only the groups it hands, so that selecting the recipe on
+    the page marks it — or a meshing stage, whose documents hold the recipe, names none (workflow.md § 3:
+    its record's parts, "the mesh recipe for a stage whose documents hold it, a meshing stage"; "A
+    conversion's documents hold no recipe, so its node names none")."""
+    naming = {}
+    for n in flow(engine=engine).graph.nodes:
+        naming.setdefault(n.kind, set()).add("mesh:uniform" in [r.address for r in n.record])
+    assert naming.pop("mesh") == {True} and naming and all(held == {False} for held in naming.values()), naming
+
+
 def test_a_stage_several_cases_share_lies_in_a_shared_box_so_no_two_boxes_of_one_kind_overlap(laplace, here):
     """Fails if a stage the cases of a sweep share lies in each of their boxes — boxes of one kind
     overlapping — rather than in one box of kind `shared`, each case's box holding its own stages
@@ -270,7 +283,7 @@ def test_a_stage_several_cases_share_lies_in_a_shared_box_so_no_two_boxes_of_one
 
 def test_the_geometry_names_no_engine_and_each_stage_after_it_its_engine(laplace, here):
     """Fails if the geometry stage's node names an engine — it serves every engine — or a stage the
-    engine's plan composes after it, or one following them, names another engine than the one
+    engine's route composes after it, or one following them, names another engine than the one
     chosen, or none — each is keyed by it; `engine` never read from a label (workflow.md § 3: "A
     geometry node names none, since it serves every engine"; web.md § 7.6: "`engine` is never read
     from the stage's label")."""
@@ -862,7 +875,7 @@ def test_study_prep_writes_each_stage_through_the_one_writer_from_its_templates(
     g = geometries[0]
     made = made_of(g)["record"]
     assert persist.canonical_sha256({"schema": made_of(g)["schema"], "record": made}) == g.name
-    assert made["engine"] is None and not {"fingerprint", "programs", "packages", "plan"} & set(made)
+    assert made["engine"] is None and not {"fingerprint", "programs", "packages", "route"} & set(made)
     handed = [documents.read(str(g / "values.json"), documents.DEFS)["sets"] for g in geometries]
     assert all(len(h) == 1 and set(h[0]["defs"]) == {"frame"} and set(h[0]["defs"]["frame"]) == {"side"}
                for h in handed)                                        # what the script reads, and nothing else
@@ -2417,6 +2430,43 @@ def test_a_held_back_solve_reads_held_back_wherever_its_case_is_shown_and_offers
         assert solves[engine] == ("held_back", "") and set(solves) == {engine, *others}
 
 
+def record_of(laplace: Path, node) -> object:
+    """A stage's record, as its folder's `stage.json` holds it, or, for a stage held back, which has no
+    folder, as the held-back record keeps it (workflow.md §§ 4, 6)."""
+    from femkit.workflow import held_back as kept, identity
+    folder = stage_at(laplace, node.address)
+    if folder.is_dir():
+        return identity.read(kit.ctx(), folder).value.record
+    held = kept.stages_of(kept.read(laplace / "computed" / "potential_distribution" / "held_back.json"))
+    return held[node.address.rsplit("/", 1)[1]].record
+
+
+@pytest.mark.parametrize("engine, change, reached", [
+    ("elmer", kit.charged, lambda o: ("sources.charge_density.value", "body") in o.unchecked),
+    ("ngsolve", _iterative, lambda o: o.worst == "unsupported")], ids=["a row no run checked", "held back"])
+def test_a_solves_and_a_mesh_stages_card_says_their_outcomes_as_case_show_says_them(laplace, here, engine, change,
+                                                                                    reached):
+    """Fails if `study flow`'s graph, on a prepped study, gives a solve's or a mesh stage's node no fact
+    under the outcomes label `[shown]` declares, or one other than what the one function `case show`
+    and `result show` say a stage's outcomes by says of its record and the engine's map; or gives one
+    to a stage of no line. The solves: in Elmer, one with a charge density whose row no run has
+    checked; in NGSolve, one held back by its iterative solver, `unsupported` (translation.md § 5:
+    "`case show`, `result show` and the page read the outcomes there, and say them beside the stage";
+    web.md § 7.6: a stage's design facts, "on a solve and on a mesh stage, its outcomes"; workflow.md
+    § 3)."""
+    from femkit.workflow import identity
+    change(laplace)
+    assert prepped(engine=engine).ok()
+    label, definition = catalogue.stages(kit.ctx()).shown.outcomes, catalogue.engine(kit.ctx(), engine)
+    nodes = flow(engine=engine).graph.nodes
+    lined = [n for n in nodes if n.kind in ("solve", "mesh")]
+    assert lined and all(not [f for f in n.facts if f.label == label] for n in nodes if n not in lined)
+    for n in lined:
+        o = identity.outcomes(record_of(laplace, n), definition)
+        assert [f.value for f in n.facts if f.label == label] == [identity.outcomes_said(o, engine)], n.address
+    assert all(reached(identity.outcomes(record_of(laplace, n), definition)) for n in lined if n.kind == "solve")
+
+
 def test_a_held_back_solve_in_a_job_going_reads_held_back_and_offers_its_own_steps(laplace, here):
     """Fails if a solve held back reads `in_job` while its case's job goes — prep leaving it to that job,
     its warning's next step that job's cancel — rather than `held_back`, prep holding it back and its
@@ -2839,9 +2889,9 @@ def two_names(slab: Path) -> str:
 def test_a_value_no_single_number_stands_for_at_a_case_is_refused_where_a_script_reads_it(slab, here, made):
     """Fails if a material's property a script reads under `defs.materials` that no single number stands
     for at a case — one material with two values in two groups, two materials sharing their own name —
-    is handed as either value, rather than prep refusing that read, `not-handed`, its subject the
+    is handed as either value, rather than prep refusing that read, `no-single-value`, its subject the
     script, naming the chain (translation.md § 9: "A value no single number stands for at a case is
-    refused at prep, where a script reads it, `not-handed`, naming the chain, its subject the script";
+    refused at prep, where a script reads it, `no-single-value`, naming the chain, its subject the script";
     models.md § 13)."""
     material = made(slab)
     chain = f"defs.materials.{material}.relative_permittivity"
@@ -2853,7 +2903,7 @@ def test_a_value_no_single_number_stands_for_at_a_case_is_refused_where_a_script
         prepped("slab")
     refused = preparing.value
     assert (refused.code, refused.subject, kit.apart(refused.sentence, "read")) == (
-        "not-handed", "observables:layer_potentials@observe.py", [chain])
+        "no-single-value", "observables:layer_potentials@observe.py", [chain])
 
 
 def test_prep_notes_what_an_engine_does_not_take_and_writes_the_solve_all_the_same(laplace, here):

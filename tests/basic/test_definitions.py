@@ -1063,5 +1063,5 @@ def test_a_phase_stages_toml_leaves_to_the_route_is_a_part_of_an_engines_route(d
     of — the route's parts read by the phase's name, one would be met first where a case's stages are
     formed — or the route holds a part no phase leaves to it (definitions.md § 4; workflow.md § 2.1)."""
     stages = definitions / "stages.toml"
-    kit.rewrite(stages, "[steps.solve]\nplan = true\n", "[steps.solve]\nplan = true\n\n[steps.adapt]\nplan = true\n")
-    assert _refused_in(definitions, catalogue.stages) == {"stages.toml": ["steps.adapt"]}
+    kit.rewrite(stages, "[phases.solve]\nroute = true\n", "[phases.solve]\nroute = true\n\n[phases.adapt]\nroute = true\n")
+    assert _refused_in(definitions, catalogue.stages) == {"stages.toml": ["phases.adapt"]}

@@ -2,7 +2,7 @@
 
 A recipe is the mesh's engine-neutral description, naming no mesher (geometry.md § 6): the mesh's
 size over the whole geometry and on named groups, how fast elements grow away from a group, and
-the geometry order; each engine's plan realises it its own way when the study is solved. It names
+the geometry order; each engine's route realises it its own way when the study is solved. It names
 groups only, so it serves every component that promises them; whether the component a study pairs
 it with does is the study's check. Each value is written in the one quantity form (core.md § 11):
 a size a length, `{value, unit}`, or a definition's name; a growth a plain number.

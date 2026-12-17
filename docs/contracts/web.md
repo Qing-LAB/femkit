@@ -1459,9 +1459,14 @@ line heads its tables with its facts (§ 7.5):
       value.
 
     A stage's `facts` are its design facts: what it is made from, the same
-    on every machine ([`workflow.md`](workflow.md) §§ 2.1, 3). They are
-    each axis value on the first stage it changes, the loop on its solve,
-    and, on a geometry, how many cases share it.
+    on every machine ([`workflow.md`](workflow.md) §§ 2.1, 3). They are:
+    - each axis value, on the first stage it changes;
+    - the loop, on its solve;
+    - on a geometry, how many cases share it;
+    - on a solve and on a mesh stage, its outcomes: what its lines became,
+      read from its record and the engine's map, in the words `case show`
+      and `result show` say them by
+      ([`translation.md`](translation.md) § 5).
   - `run`, for a stage, is its run part: what only the run layer fills, for
     the machine chosen. It holds its environment, whether its newest run
     converged, which run it took of each stage it takes from, and its sets'

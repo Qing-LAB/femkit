@@ -560,16 +560,16 @@ def mesh_route(r: Route, given: bool) -> MeshRoute | None:
     return r.mesh.given if given else r.mesh.geometry
 
 
-def composed(r: Route, phase: str, given: bool) -> tuple[list[tuple[str, str | None]], bool]:
+def composed(r: Route, phase: str, given: bool) -> list[tuple[str, str | None]]:
     """The stages ``r`` composes for the phase ``phase`` — the route's table of that name
-    (definitions.md § 4) — and whether they realise the study's mesh recipe: for the mesh, the route
-    the case's mesh takes, each stage a kind with its tool, which realises the recipe, none where the
-    engine has no such route; for the solve, its kind, its tool the engine the request names."""
+    (definitions.md § 4): for the mesh, the route the case's mesh takes, each stage a kind with its
+    tool, none where the engine has no such route; for the solve, its kind, its tool the engine the
+    request names."""
     held = getattr(r, phase)
     if isinstance(held, MeshRoutes):
         taken = mesh_route(r, given)
-        return [(s.kind, s.tool) for s in (taken.stages if taken is not None else [])], True
-    return [(held.kind, None)], False
+        return [(s.kind, s.tool) for s in (taken.stages if taken is not None else [])]
+    return [(held.kind, None)]
 
 
 # ------------------------------------------------------------------ engine.toml and a formulation's map
@@ -810,17 +810,17 @@ def routed(engine: Engine, stages: Any, tools: Callable[[str], Mapping[str, Any]
     of a kind's tools, by the type its kind names."""
     r = engine.route
     before: list[str] = []                       # the kinds every engine's stages begin with, before its route's
-    for step in stages.steps.values():
-        if step.plan:
+    for phase in stages.phases.values():
+        if phase.route:
             break
-        before += step.kinds or []
+        before += phase.kinds or []
     stated = {t for k in before for t in stages.kinds[k].stated_outputs().values()}
     asked = {t for k in before for t in stages.kinds[k].asked.values()}
     problems: list[tuple[str, Sentence]] = []
     solve = stages.kinds.get(r.solve.kind)
     if solve is None:
         problems.append(("route.solve.kind", say("{kind} is no kind `stages.toml` declares", kind=r.solve.kind)))
-    elif r.solve.kind not in stages.planned() or solve.tool != ENGINE:
+    elif r.solve.kind not in stages.routed() or solve.tool != ENGINE:
         problems.append(("route.solve.kind", say("{kind} is no kind the solve can hold: one the engine's route "
                                                  "composes, whose tool is the engine", kind=r.solve.kind)))
     elif r.solve.cut is not None:                # the cut names the process count and the solve's inputs alone
@@ -839,7 +839,7 @@ def routed(engine: Engine, stages: Any, tools: Callable[[str], Mapping[str, Any]
         for i, s in enumerate(taken.stages):
             at = f"route.mesh.{route_name}.stages[{i}]"
             kind = stages.kinds.get(s.kind)
-            if kind is None or s.kind not in stages.planned():
+            if kind is None or s.kind not in stages.routed():
                 problems.append((at, say("{kind} is no kind the engine's route composes", kind=s.kind)))
                 continue
             if s.kind in seen:

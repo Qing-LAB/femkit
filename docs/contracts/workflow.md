@@ -201,10 +201,6 @@ They are their authority. The tables of §§ 2.1–2.4 summarize them, and give
 way to the format pages once those render each file's rows
 ([`definitions.md`](definitions.md) § 2.3; plan § 4, T).
 
-Not built yet (plan § 4, checklist item 14e): these names in
-`stages.toml`. Today its phases are its `[steps]`, and a phase left to the
-route says `plan = true`.
-
 ### 2.1 Stage kinds — `femkit/data/stages.toml`
 
 `stages.toml` holds the design layer's facts of the stages, and femkit's
@@ -860,14 +856,19 @@ its design facts:
 - its typed ports;
 - its **record**'s parts: the addresses of the parts its record holds
   (§ 4) and of the stages it takes from, and its study: the part it brings,
-  the mesh recipe for a meshing stage, and for a solve the physics and the
-  component its writer input is read from. So the page opens what
-  `case show` reports. The page's node names this field `record`;
+  the mesh recipe for a stage whose documents hold it, a meshing stage, and
+  for a solve the physics and the component its writer input is read from.
+  A conversion's documents hold no recipe, so its node names none. So the
+  page opens what `case show` reports. The page's node names this field
+  `record`;
 - its `type`;
 - for a node of a kind keyed by `engine`, `engine`: the engine whose stage
   it is. A geometry node names none, since it serves every engine;
 - its **facts**: what a person reads of it on its card, each under the
-  label `[shown]` gives it (§ 2.1; [`web.md`](web.md) § 7.6).
+  label `[shown]` gives it (§ 2.1; [`web.md`](web.md) § 7.6). A solve's
+  and a mesh stage's facts say their outcomes, what their lines became,
+  read from their record and said by the one function `case show` and
+  `result show` say them by ([`translation.md`](translation.md) § 5).
 
 Beside them it holds **a run part, which only the run layer fills**: its
 state, its block word and its actions; the line that opens its folder; the
@@ -1104,9 +1105,12 @@ from a held-back stage among them, and prep exits 0 (§ 7).
   reaches, holds back that part's observe stages in that engine:
   `form-unreached` (§ 2.4).
 
-**Held back is a fact of the design layer, computed at prep and
-recorded.** It rests on the match, and on what each solve's form says it
-writes. These run in prep's plan, and nowhere else. So prep records it, in
+**Held back is a fact of the design layer, recorded at prep.** It rests on
+the match, and on what each solve's form says it writes. Every reader that
+derives the study's graph runs the match (§ 3). Prep records which stages
+it held back all the same. So a stage's state says what the last prep did,
+until the next prep, as every other stage's state does
+([`jobs.md`](jobs.md) § 5.5), and the readers read that record. It lies in
 `computed/<study>/held_back.json` ([`projects.md`](projects.md) § 2). The
 record holds each held-back stage by its ID, with:
 
@@ -1395,7 +1399,8 @@ never a card for each set. Two jobs are never in one drawing, and a case's
 chain is never repeated. The ranks or threads a stage runs on are never
 drawn, since they are its job's resources.
 
-Selecting a stage shows its kind, its tool's contract (its inputs and
+Selecting a stage shows its kind, its design facts, a solve's and a mesh
+stage's outcomes among them (§ 3), its tool's contract (its inputs and
 outputs and their types, its program and check), its folder and files with
 their views, its run's log and the monitor's readings. Its actions are its
 state's next steps ([`jobs.md`](jobs.md) § 5.5). A stage's record is the

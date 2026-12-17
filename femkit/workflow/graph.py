@@ -6,7 +6,7 @@ gives one of two answers: the stages, or why they cannot form — a `Refusal`, t
 reader says (`formed`). No machine enters here: the run layer lays a machine's run facts over the
 stages (`femkit/jobs/flow.py`; framework.md § 7.1).
 
-For each case, `stages.toml`'s conceptual steps in their order (workflow.md § 2): each realised by
+For each case, `stages.toml`'s phases in their order (workflow.md § 2): each realised by
 the kinds it names for every engine, or by the stages the engine's route composes for it — its route
 to the case's mesh, from the geometry or from the mesh the component's script writes, and the kind
 its solve names (`engines.composed`). Each kind's stages are as many as its `per` makes (`case`;
@@ -17,7 +17,7 @@ by its name; one the stage of the engine's route names, among the declarations o
 names; or none, the kind its own tool. Each slot is filled from its declared source, each by one
 generic function, never a kind's, tool's or engine's name — `_inputs`, `_outputs`, `_program`,
 `_check`: stated by the kind; `tool`, the tool's declaration, by the field it declares the slot in
-(`TOOL_FIELDS`); `plan`, `stages.toml`'s word for the stage before it, the last stage of the route, by
+(`TOOL_FIELDS`); `route`, the stage before it, the last stage of the engine's route, by
 the role's name; `form`, its engine's — the files its engine's map declares a solve of its formulation
 writes, and the run-status record its check writes, never its parser's write, which prep alone runs
 (workflow.md § 4); `solve`, the files the solve it takes from gives; `brings`, the standard forms
@@ -39,11 +39,11 @@ apart (`_called`), typed ports that say no word, `record`, the parts and stages 
 its study — a solve's physics and component among them, the parts what its engine's writer is
 handed is read from — each by what a person calls it, for a kind keyed by the engine, the engine,
 and its design facts: each axis value on the first stage whose documents it changes, the loop on the
-solve, and how many cases share a geometry (`graph`). A wire joins each output to the input it
-feeds. Where each stage lies is one rule (`boxed`): the study's geometries in its one shared box,
-`geometry`, every other stage in its case's box, named by the case's axis values; the boxes are the
-study's jobs (jobs.md § 1.2). Its run part — state, word, actions and its run's facts — is the run
-layer's to lay over it.
+solve, how many cases share a geometry, and a solve's and a mesh stage's outcomes (`graph`). A wire
+joins each output to the input it feeds. Where each stage lies is one rule (`boxed`): the study's
+geometries in its one shared box, `geometry`, every other stage in its case's box, named by the
+case's axis values; the boxes are the study's jobs (jobs.md § 1.2). Its run part — state, word,
+actions and its run's facts — is the run layer's to lay over it.
 
 Whether the engine's route realises the study's mesh at each geometry order of its cases is asked
 when an engine is chosen (`taking`, the models' one rule `study.takes`; workflow.md § 2.2).
@@ -64,7 +64,7 @@ from femkit.core.sentence import Sentence, say, spoken
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Named, Wire
 from femkit.definitions import catalogue
 from femkit.definitions.engines import Engine, Route, composed, mesh_route, stages_kept
-from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, ConceptualStep, StageKind, Stages, is_placeholder
+from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, StageKind, Stages, is_placeholder
 from femkit.engines import form, parsing
 from femkit.engines.stages import documents
 from femkit.models import axes, cases, inputs as solving, scripts, study as studies
@@ -214,15 +214,16 @@ class Context_:
         """The engine's route (definitions.md § 4)."""
         return self.definition.route
 
-    def tool(self, kind: StageKind, block: str | None) -> Tool | None:
+    def tool(self, kind: StageKind, named: str | None) -> Tool | None:
         """A stage of ``kind``'s tool, found as the kind states it (workflow.md § 2.1): the engine the
-        request names, its declaration its `engine.toml`; one the stage of the engine's route names,
-        among the declarations of the type the kind names; none, where the kind is its own tool."""
+        request names, its declaration its `engine.toml`; the one the stage of the engine's route
+        names, ``named``, among the declarations of the type the kind names; none, where the kind is its
+        own tool."""
         if kind.tool is None:
             return None
         if kind.tool == ENGINE:
             return Tool(name=self.engine, declaration=self.definition.declared)
-        return Tool(name=block, declaration=self.declared(kind.tool)[block])
+        return Tool(name=named, declaration=self.declared(kind.tool)[named])
 
 
 def _from_tool(tool: Tool, slot: str) -> Any:
@@ -265,23 +266,22 @@ def _check(kind: StageKind, tool: Tool | None) -> list[str]:
     return _given(kind.check, _gives(kind, tool))
 
 
-def _blocks(k: Context_, name: str, step: ConceptualStep,
-            given: bool) -> tuple[list[tuple[str, str | None]], bool]:
-    """The blocks that realise the conceptual step ``name``, each a kind with the block's name of
-    its tool: its own kinds for every engine; or those the engine's route composes for it — and
-    whether they realise the study's mesh recipe (`engines.composed`; definitions.md § 4)."""
-    return composed(k.route, name, given) if step.plan else ([(kind, None) for kind in step.kinds], False)
+def _stages(k: Context_, name: str, phase: Phase, given: bool) -> list[tuple[str, str | None]]:
+    """The stages that realise the phase ``name``, each a kind with the name of the tool the route's
+    stage names: its own kinds for every engine; or those the engine's route composes for it
+    (`engines.composed`; definitions.md § 4)."""
+    return composed(k.route, name, given) if phase.route else [(kind, None) for kind in phase.kinds]
 
 
 def _read_after(k: Context_, given: bool) -> set[str]:
     """The artifact types the stages of the engine's route read through their tool: what a stage
     before them gives only when asked is asked where one of them does."""
     out: set[str] = set()
-    for name, step in k.stages.steps.items():
-        for kind_name, block in _blocks(k, name, step, given)[0] if step.plan else ():
+    for name, phase in k.stages.phases.items():
+        for kind_name, named in _stages(k, name, phase, given) if phase.route else ():
             kind = k.stages.kinds[kind_name]
             if kind.sourced("inputs") == "tool":
-                out |= set(_from_tool(k.tool(kind, block), "inputs").values())
+                out |= set(_from_tool(k.tool(kind, named), "inputs").values())
     return out
 
 
@@ -301,7 +301,7 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
             part: ProjectPart | None) -> dict[str, Input]:
     """Each input of a stage, by role, from its source (workflow.md § 2.1): its tool's — each
     artifact its declaration reads, from the latest stage before it that gives its type; or the
-    kind's roles, each from its own source — `plan`, the stage before it, the last block of the
+    kind's roles, each from its own source — `route`, the stage before it, the last stage of the
     route or the geometry, by the role's name; `solve`, each file the solve it takes from gives;
     `brings`, each standard form the part it brings declares it takes (`forms`), where a stage
     before it gives it — or by its type, from the latest stage before it that gives it, taking from
@@ -321,7 +321,7 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
         return out
     out, fed = {}, {}
     for role, inp in sorted(kind.stated_inputs().items(), key=lambda held: held[1].takes_from is not None):
-        if inp.source == "plan":
+        if inp.source == "route":
             out[role] = Input(type=chain[-1].gives[role], source=chain[-1], role=role, placed=inp.placed)
             fed[role] = chain[-1]
         elif inp.source == "solve":
@@ -352,7 +352,7 @@ def _outputs(k: Context_, kind: StageKind, tool: Tool | None, handed: Any,
     type its engine's definition declares a solve of its formulation writes, as it is handed them,
     and the run-status record its check writes (`stages.toml`'s `status`, models.md § 9.1), no
     input written; or the kind's own, and each it gives when asked that the part it brings declares
-    under `[outputs]` by its role, or that a block after it reads."""
+    under `[outputs]` by its role, or that a stage after it reads."""
     source = kind.sourced("outputs")
     if source == "tool":
         return dict(_from_tool(tool, "outputs")), {}
@@ -369,8 +369,8 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
            engine: str, found: list[Issue]) -> Derived:
     """The stages the cases ``study`` makes now need — written by `study prep` or not — for the
     engine ``engine`` alone, with no machine (workflow.md §§ 3, 4): for each case, `stages.toml`'s
-    conceptual steps in order, each by the kinds that realise it for every engine or the blocks the
-    engine's route composes for it, each kind's stages as its `per` makes them, each slot from its
+    phases in order, each by the kinds that realise it for every engine or the stages the engine's
+    route composes for it, each kind's stages as its `per` makes them, each slot from its
     declared source — no engine's input written, which prep alone writes (workflow.md § 4); refused,
     the one reason why they cannot form, where a part of them cannot be made. A part reading the
     study with an error among ``found``, every finding of the one check, brings no stage: its own
@@ -398,9 +398,9 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     stages: dict[str, Made] = {}
     order: list[tuple[str, list[str]]] = []
 
-    def stage(m: cases.MadeCase, chain: list[Made], kind_name: str, kind: StageKind, block: str | None,
-              part: ProjectPart | None, realises: bool) -> Made:
-        tool = k.tool(kind, block)
+    def stage(m: cases.MadeCase, chain: list[Made], kind_name: str, kind: StageKind, named: str | None,
+              part: ProjectPart | None) -> Made:
+        tool = k.tool(kind, named)
         takes = _inputs(k, kind, tool, chain, part)
         handed = matched = None
         if kind.sourced("outputs") == "form":     # its tool the engine: each set of its case's loop matched against
@@ -412,10 +412,6 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         sets = [one.name for one in m.sets] if m.case.loop and (
             handed is not None or any(i.source.sets for i in takes.values())) else None
         gives, asked = _outputs(k, kind, tool, handed[0] if handed else None, part, read_after)
-        parts = [*dict.fromkeys(i.source.address for i in takes.values()),
-                 *([str(part.address)] if part is not None else []),
-                 *([str(recipe.address)] if realises else []), *(origin if handed is not None else []),
-                 str(study.address)]
         brings = {**{h.name: h.data for h in opened.held_by(part.address).values()},
                   **scripts.carried(opened, scripts.zips(opened, part))} \
             if part is not None and kind.brings is not None else {}   # its files, each zip module its script imports
@@ -423,12 +419,17 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                      program=_program(kind, tool), check=_check(kind, tool),
                      before=kind.before, record=None, id="", address="", gives=gives, asked=asked,
                      takes=takes, brings=brings, case=m.case, case_id=m.id, values=m.definitions,
-                     parts=list(dict.fromkeys(parts)), engine=engine if "engine" in kind.per else None,
+                     engine=engine if "engine" in kind.per else None,
                      tool=tool.name if tool is not None else None, handed=handed, matched=matched, part=part,
                      study=study, declaration=tool.declaration if tool is not None else None,
                      programs=_gives(kind, tool), cut=k.route.solve.cut if kind_name == k.route.solve.kind else None,
                      sets=sets, made_case=m)
         probe.documents = identity.built(probe, handing)
+        # the parts and stages its record names: the mesh recipe where its documents hold the recipe
+        probe.parts = list(dict.fromkeys([
+            *(i.source.address for i in takes.values()), *([str(part.address)] if part is not None else []),
+            *([str(recipe.address)] if documents.RECIPE in probe.documents else []),
+            *(origin if handed is not None else []), str(study.address)]))
         took = {r: identity.Took(kind=i.source.kind, id=i.source.id) for r, i in takes.items()}
         record = identity.made(kind_name, took, documents=probe.documents,
                                tool=identity.tool(tool.name, tool.declaration) if tool is not None else None,
@@ -442,12 +443,11 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
 
     for m in made_now:
         chain: list[Made] = []               # this case's stages so far, in order
-        for name, step in k.stages.steps.items():
-            kinds, realises = _blocks(k, name, step, given)
-            for kind_name, block in kinds:
+        for name, phase in k.stages.phases.items():
+            for kind_name, named in _stages(k, name, phase, given):
                 kind = k.stages.kinds[kind_name]
                 for part in _brought(c, study, kind, readers):
-                    chain.append(stage(m, chain, kind_name, kind, block, part, realises))
+                    chain.append(stage(m, chain, kind_name, kind, named, part))
         order.append((m.id, list(dict.fromkeys(s.address for s in chain))))
     return Derived(opened=opened, study=study, engine=engine, stages=stages, cases=order,
                    issues=[_held_back(ctx, opened, r, study) for r in held], engines=studies.solvers(c, study),
@@ -660,9 +660,12 @@ def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
     the first stage whose documents hold the document that value changes (`axes.changes`), under the
     axis's short name; the loop's axes and how many sets it runs on the first stage whose
     documents hold the writer input, the solve, under the label ``shown`` gives it, said by the
-    message renderer, the axes joined by its one joiner (core.md § 12); and on each of the study's
+    message renderer, the axes joined by its one joiner (core.md § 12); on each of the study's
     shared stages, its geometries, that two or more cases take from, how many, under ``shown``'s
-    label — one a single case takes from says nothing of it. Read from the documents and the cases'
+    label — one a single case takes from says nothing of it; and on each stage whose lines have
+    outcomes, a solve and a mesh stage, what they became, read from its record and the engine's map
+    and said by the one function `case show` and `result show` say them by (`identity.outcomes_said`;
+    translation.md § 5), under ``shown``'s label. Read from the documents, the records and the cases'
     chains alone, never from a kind's name; each fact once, where several cases share a stage."""
     study = derived.study
     keys = list(study.data.axes)
@@ -692,6 +695,10 @@ def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
         served = sum(a in members for _, members in derived.cases)
         if served > 1:
             out.setdefault(a, []).append(Fact(label=shown.shared, value=text.count(served, "case")))
+    engine = c.engines[derived.engine]
+    for a, s in derived.stages.items():
+        if said := identity.outcomes_said(identity.outcomes(s.record, engine), derived.engine):
+            out.setdefault(a, []).append(Fact(label=shown.outcomes, value=said))
     return {a: list({(f.label, f.value): f for f in held}.values()) for a, held in out.items()}
 
 

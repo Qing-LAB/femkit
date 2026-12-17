@@ -1,12 +1,12 @@
-# The stage kinds (workflow.md § 2.1): femkit's building blocks, declared once — each the section of
+# The stage kinds (workflow.md § 2.1), declared once: each the section of
 # the project layout it is made from, whose colour and shape its stages' cards wear, its stage's node
 # giving it (web.md § 7.6): the geometry the component's, the meshing and the conversion the mesh
 # recipe's, the solve the study's, the read and the observe the results'. Each runs one tool, found
 # as its `tool` says: `engine`, the engine chosen; a type of shipped definition, `meshers` or
 # `converters`, among whose declarations the engine's route names it; none, the kind its own tool.
 # Each slot is stated by the kind, or names its source (`{ source = … }`): `tool`, its tool's
-# declaration — what it reads, what it writes, its program, its check; `plan`, the last block of the
-# engine's plan's route for the case's mesh, by the role's name; `form`, its engine's parser's form
+# declaration — what it reads, what it writes, its program, its check; `route`, the last stage of the
+# engine's route for the case's mesh, by the role's name; `form`, its engine's parser's form
 # for its case; `solve`, the form of the solve it takes from; `brings`, the part it brings. A
 # placeholder of a stage's commands names one of `placeholders` below, one of its kind's documents
 # or roles, or a program the engine gives: `{parser}`, and `{solve}`, named by the form's command of
@@ -35,18 +35,19 @@ placeholders = ["python", "zip", "checked", "outputs", "returned", "log", "messa
 # writes; by its artifact type, declared here once for every engine.
 status = "solve/status"
 
-# The conceptual steps, in their order (workflow.md § 2.1): each realised by the kinds it names for
-# every engine, or left to the engine's plan (definitions.md § 4).
-[steps.geometry]
+# The phases of the flowchart, in their order (workflow.md § 2.1): each realised by the kinds it names
+# for every engine, or left to the engine's route, `route = true`, which names the stages or the kind
+# that realise it (definitions.md § 4).
+[phases.geometry]
 kinds = ["geometry"]
 
-[steps.mesh]
-plan = true
+[phases.mesh]
+route = true
 
-[steps.solve]
-plan = true
+[phases.solve]
+route = true
 
-[steps.observables]
+[phases.observables]
 kinds = ["read", "observe"]
 
 # The component's script builds the geometry (geometry.md § 2), run by femkit's program for it, which
@@ -66,7 +67,7 @@ program = ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{
 check = ["{python}", "{zip}", "stages/check_geometry.py", "{contract}", "{output}", "{groups}", "{brep}",
          "{checked}", "{outputs}", "{mesh?}"]
 
-# A mesher meshes the geometry (workflow.md § 2.3), where the engine's plan composes it: what it
+# A mesher meshes the geometry (workflow.md § 2.3), where the engine's route composes it: what it
 # reads and writes, its program and its check are its mesher's.
 [kinds.mesh]
 description = "a mesher meshes the geometry, then femkit checks the mesh"
@@ -80,7 +81,7 @@ program = { source = "tool" }
 check = { source = "tool" }
 
 # A converter turns the mesh into the engine's own and writes its report (geometry.md § 8), where
-# the engine's plan composes it.
+# the engine's route composes it.
 [kinds.convert]
 description = "a converter turns the mesh into the engine's format and reports each group's regions"
 section = "Mesh"
@@ -93,7 +94,7 @@ program = { source = "tool" }
 check = { source = "tool" }
 
 # The engine solves the case (models.md § 9): its input the form its parser's write returns, which
-# femkit renders and checks at prep; its mesh and its report from the plan's last meshing block, the
+# femkit renders and checks at prep; its mesh and its report from the route's last stage, the
 # mesh placed by its fixed name, and the geometry's groups from the run its mesh was made from; the
 # names check before the engine, which says a group sharing a piece with another; its parser's status as its
 # check, reading the run's log and its messages, writing the run-status record.
@@ -103,7 +104,7 @@ section = "Study"
 tool = "engine"
 documents = { names = "names.json", parameters = "parameters.json" }
 per = ["case", "engine"]
-inputs = { mesh = { source = "plan", placed = true }, report = { source = "plan" }, groups = { type = "geometry/groups", takes_from = "mesh" } }
+inputs = { mesh = { source = "route", placed = true }, report = { source = "route" }, groups = { type = "geometry/groups", takes_from = "mesh" } }
 outputs = { source = "form" }
 program = { source = "form" }
 before = ["{python}", "{zip}", "stages/check_names.py", "{names}", "{report}", "{groups}"]
@@ -144,7 +145,8 @@ check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked
 # § 7.6): the label of each fact a stage's card and its inspector show — the environment it runs in;
 # for a solve, whether its solver converged; the run its newest run read of each stage it takes from;
 # a run of sets' count; for a solve, its case's loop, and the loop's words, `{axes}` and how many
-# `{sets}`; how many cases' meshes take from a geometry, where two or more do — and a case's stage as
+# `{sets}`; how many cases' meshes take from a geometry, where two or more do; for a solve and a mesh
+# stage, its outcomes, what its lines became (translation.md § 5) — and a case's stage as
 # any text but its card says it, by its label and its job's, `{stage}` and `{job}`, a geometry the
 # cases share by its label alone; the label of each
 # fact a part's card shows — how many cases `study prep` makes now of a study, a definition's value,
@@ -158,6 +160,7 @@ sets = "sets"
 loop = "loop"
 looped = "{axes} in {sets}"
 shared = "shared by"
+outcomes = "outcomes"
 of_job = "{stage} of {job}"
 makes = "cases `study prep` makes now"
 value = "value"

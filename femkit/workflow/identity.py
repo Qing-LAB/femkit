@@ -40,7 +40,7 @@ from pydantic import Field, create_model, model_serializer
 from femkit.core import persist, view
 from femkit.core.operations import Context
 from femkit.core.schema import LENGTH, Model
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, lines, say
 from femkit.core.units import Units
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
@@ -48,7 +48,7 @@ from femkit.core.errors import Refused
 from femkit.engines import form
 from femkit.engines.stages import documents
 from femkit.geometry import steps as geometry_steps
-from femkit.models import cases, defs, scripts
+from femkit.models import cases, defs, inputs, scripts
 from femkit.models.observables import OBSERVABLE, OBSERVED
 from femkit.projects import door
 from femkit.projects.addresses import Address
@@ -398,19 +398,19 @@ def solve_of(s: Any) -> Any:
 
 
 def handed_whole(values: Mapping[str, Any], s: Any, layout: Any, check: tuple[view.Action, ...]) -> None:
-    """Refused, `not-handed`, where a value a stage's script reads has no single number at its case —
+    """Refused, `no-single-value`, where a value a stage's script reads has no single number at its case —
     a definition that is an array, a material's table or model, one material with two values, two
-    materials of one name (`defs.Unhanded`) — naming the chain, its subject the script (models.md
+    materials of one name (`defs.NoSingleValue`) — naming the chain, its subject the script (models.md
     § 13; translation.md § 9)."""
-    lacking = defs.unhanded(values)
+    lacking = defs.no_single_value(values)
     if not lacking:
         return
     chain, why = lacking[0]
     part = s.part
-    raise Refused(say("{script} of {part} reads {read}, which femkit cannot hand it at a case of {study}: {why}",
+    raise Refused(say("{script} of {part} reads {read}, which has no single value at a case of {study}: {why}",
                       script=layout.script(part.address.kind), part=part.address.name,
                       read=f"{scripts.ALIAS}.{chain}", study=s.study.address.name, why=why),
-                  check, code=NOT_HANDED,
+                  check, code=NO_SINGLE_VALUE,
                   subject=str(Address(part.address.kind, part.address.name, file=layout.script(part.address.kind))))
 
 
@@ -483,7 +483,7 @@ def _coordinate(held: Any, unit: str | None, h: Handing) -> tuple[Any, str]:
 
 
 #: The code of prep's refusal of a definition a script reads that cannot be handed to it.
-NOT_HANDED = "not-handed"
+NO_SINGLE_VALUE = "no-single-value"
 
 
 #: Each document a stage may be handed and its record holds, by its name (`documents.SHAPES`): what
@@ -581,7 +581,7 @@ class Outcomes(Model):
     worst, the latest of `WORST` its lines reach — none for a stage of no line — each line left out,
     approximated or `unsupported`, by its origin, or a recipe's key by its name; and each line written
     by a row no run has checked, by its map key and its level or choice — none for a key of one row.
-    The one shape `case show` and `result show` carry them in."""
+    The one shape `case show` and `result show` carry them in, and a stage's card says (`outcomes_said`)."""
 
     worst: str | None = Field(default=None, description="its worst line's outcome, in one order: exact, approximated, "
                               "left out, customized, unproven, custom input, unsupported",
@@ -621,3 +621,19 @@ def outcomes(record: Record, engine: Any) -> Outcomes:
     reached = [line["row"]["outcome"] for line in lines]
     return Outcomes(worst=max([UNPROVEN, *reached], key=WORST.index), left_out=by(form.LEFT_OUT),
                     approximated=by(form.APPROXIMATED), unsupported=by(form.UNSUPPORTED), unchecked=unchecked)
+
+
+def outcomes_said(o: Outcomes, engine: str | None) -> str:
+    """A stage's outcomes in words, the one way `case show`, `result show` and a stage's card say them
+    (translation.md § 5; models.md § 10.1; web.md § 7.6), each sentence formed by the message renderer:
+    its worst, with each line `unsupported`; each line left out; each written another way; and each
+    written by a row no run has checked, with the note of such a row; nothing for a stage of no line."""
+    if o.worst is None:
+        return ""
+    out = [say("{worst}: {lines}", worst=Sentence.plain(o.worst), lines=o.unsupported) if o.unsupported
+           else Sentence.plain(o.worst)]
+    out += [say("left out: {lines}", lines=o.left_out)] if o.left_out else []
+    out += [say("written another way: {lines}", lines=o.approximated)] if o.approximated else []
+    out += [say("{rows}: {note}", rows=[f"{key} at {at}" if at else key for key, at in o.unchecked],
+                note=inputs.not_checked(engine))] if o.unchecked else []
+    return str(lines(out, "; "))

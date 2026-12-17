@@ -7,8 +7,11 @@ naming rules, and `defs` with its two translated views, its reserved names,
 and what a script reads read from its code (decision 12). The names offered
 while editing (decision 13) answer the person's question of the same day,
 for hints while editing a script. The rest was settled as technical details
-after three reviews of a first draft. Not built yet:
-plan § 4, T, "The map". Decisions 1 and 2 are amended by
+after three reviews of a first draft. Built with plan § 4's checklist item
+14e (2026-12-17). Not built yet, both with checklist item 18, T's slice 5:
+`study match` and `case match`, which show each line's outcome before prep
+(decision 3); and the proof beside each row's check (decision 6).
+Decisions 1 and 2 are amended by
 [ADR 0035](0035-an-engine-script-is-a-library-and-tables.md) (2026-12-03,
 the person's): for an engine whose input is a program, the grammar spells
 the case's tables, which femkit's main loop reads, and a line the engine

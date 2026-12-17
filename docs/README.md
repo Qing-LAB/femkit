@@ -299,7 +299,7 @@ Moving or merging a document is a review, not a file move:
   case, importers.
 - [`contracts/geometry.md`](contracts/geometry.md) — the geometry script, its
   contract, the mesh recipe as an engine-neutral description naming no
-  mesher, the groups of a built geometry, the mesh's check, and each engine's plan for the
+  mesher, the groups of a built geometry, the mesh's check, and each engine's route to the
   mesh — its meshers and conversions, the report of each group's regions —
   ElmerGrid's and NGSolve's reading of Gmsh's mesh as measured, and
   importing.

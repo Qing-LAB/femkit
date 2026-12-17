@@ -1617,7 +1617,8 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
         o = identity.outcomes(made.record, engines.get(made.record.engine))
         stages.append(ShownStage(stage=_short(made.kind, f.id), engine=made.record.engine or "",
                                  shows=f.seen.word or "", state=f.seen.state.value,
-                                 prepared="; ".join(prepared), outcomes=o, said=flow.outcomes_said(o, made.record.engine),
+                                 prepared="; ".join(prepared), outcomes=o,
+                                 said=identity.outcomes_said(o, made.record.engine),
                                  folder=str(f.folder) if f.seen.facts.there else ""))
         mine = [flow.there(opened, t, n) for n in f.seen.next]
         steps |= {a.command: a for a in mine if a.command not in steps}   # as the machine takes each (jobs.md § 1)

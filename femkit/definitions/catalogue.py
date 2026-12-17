@@ -406,10 +406,10 @@ def _artifacts(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Artifact]:
 
 
 def _stages(root: Path, loaded_: Mapping[str, Any]) -> Stages:
-    """The stage kinds, the conceptual steps, the filler types, the jobs and the closing step
-    (workflow.md §§ 2.1, 5), each by its own rules, and against what femkit's code declares: each
-    document a kind names one a stage is handed, each filler type's declarations a type of this
-    list, each step left to the route a part of an engine's route (`engines.Route`)."""
+    """The stage kinds and the phases they realise (workflow.md § 2.1), each by its own rules, and
+    against what femkit's code declares: each document a kind names one a stage is handed, each type
+    of a kind's tools a type of this list, each phase left to the route a part of an engine's route
+    (`engines.Route`)."""
     return load_toml(located(root, "stages"), Stages,
                      {"documents": frozenset(documents.SHAPES), "routes": frozenset(engine_files.Route.model_fields),
                       "types": {f.name: f.metadata["model"] for f in fields(Catalogue)}})
@@ -580,15 +580,15 @@ def _filling(held: Stages, declarations: str) -> list:
     return [k for k in held.kinds.values() if k.tool == declarations]
 
 
-def _blocks_named(declarations: str, model: type) -> Callable[[Path, Mapping[str, Any]], list[DefinitionError]]:
-    """The check of each tool of a meshing block, of the catalogue's type ``declarations``: it names
-    femkit's programs and artifact types that exist, and hands its program only the documents the
-    kind whose tool it is is handed (definitions.md § 2.2)."""
+def _route_tools_held(declarations: str, model: type) -> Callable[[Path, Mapping[str, Any]], list[DefinitionError]]:
+    """The check of each tool a route names for a stage of the mesh phase, of the catalogue's type
+    ``declarations``: it names femkit's programs and artifact types that exist, and hands its program
+    only the documents the kind whose tool it is is handed (definitions.md § 2.2)."""
     def check(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
         handed = frozenset(d for k in _filling(loaded_["stages"], declarations) for d in k.documents)
         context = {**_named(loaded_), "documents": handed, "placeholders": frozenset(loaded_["stages"].placeholders)}
-        return [e for name, block in loaded_[declarations].items()
-                for e in _at(located(root, declarations, name), model, block.references(context))]
+        return [e for name, tool in loaded_[declarations].items()
+                for e in _at(located(root, declarations, name), model, tool.references(context))]
     return check
 
 
@@ -815,8 +815,8 @@ BETWEEN = (
     Between("artifacts", ("meshers",), _artifacts_opened),
     Between("stages", ("artifacts", "programs"), _stages_named),
     Between("stages", ("meshers",), _meshers_after),
-    Between("meshers", ("artifacts", "programs", "stages"), _blocks_named("meshers", MesherDefinition)),
-    Between("converters", ("artifacts", "programs", "stages"), _blocks_named("converters", ConverterDefinition)),
+    Between("meshers", ("artifacts", "programs", "stages"), _route_tools_held("meshers", MesherDefinition)),
+    Between("converters", ("artifacts", "programs", "stages"), _route_tools_held("converters", ConverterDefinition)),
     Between("tools", ("environments", "stages", "meshers", "converters"), _tools_named),
     Between("tools", ("engines", "stages"), _tools_routed),
     Between("environments", ("programs", "tools"), _environments_run),

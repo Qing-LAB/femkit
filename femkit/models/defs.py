@@ -32,8 +32,8 @@ each stage that runs a script is handed.
   group's and each line's section the heading of the input's section holding it; and of those, the
   names a script reads alone: its stage's values document, and what its record holds (workflow.md
   § 4). A value no single number stands for there — a material's table or model, one material with two
-  values in the case, two materials of one name — is `Unhanded`, which prep refuses where a script
-  reads it, `not-handed`, naming the chain (`unhanded`).
+  values in the case, two materials of one name — is `NoSingleValue`, which prep refuses where a script
+  reads it, `no-single-value`, naming the chain (`no_single_value`).
 """
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ PLAIN = "1"
 
 
 @dataclass(frozen=True)
-class Unhanded:
+class NoSingleValue:
     """A value no single number stands for at a case and set, with why: refused where a script reads it
     (module docstring)."""
 
@@ -600,7 +600,7 @@ def plain(value: Any) -> Any:
 def _materials(case: cases.Case, of: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """The materials under `defs.materials`, or under `defs.engine.materials`, by their names alone
     (`material_name`): each group's properties, ``of`` it, under its material's name; a property
-    whose groups give two values, or each property of two materials sharing a name, `Unhanded`."""
+    whose groups give two values, or each property of two materials sharing a name, `NoSingleValue`."""
     out: dict[str, dict[str, Any]] = {}
     full: dict[str, set[str]] = {}
     for group, a in sorted(case.component.assign.items()):
@@ -611,7 +611,7 @@ def _materials(case: cases.Case, of: Mapping[str, Mapping[str, Any]]) -> dict[st
         held = out.setdefault(name, {})
         for prop, value in of[group].items():
             if prop in held and held[prop] != value:
-                held[prop] = Unhanded(say("the material {material} has two values of {property} in this case, in "
+                held[prop] = NoSingleValue(say("the material {material} has two values of {property} in this case, in "
                                           "two groups", material=name, property=prop))
             else:
                 held.setdefault(prop, value)
@@ -620,7 +620,7 @@ def _materials(case: cases.Case, of: Mapping[str, Mapping[str, Any]]) -> dict[st
             first, second, *_ = sorted(materials)
             why = say("two materials of the case are named {name}: {first} and {second}", name=name, first=first,
                       second=second)
-            out[name] = {prop: Unhanded(why) for prop in out[name]}
+            out[name] = {prop: NoSingleValue(why) for prop in out[name]}
     return out
 
 
@@ -630,7 +630,7 @@ def valued(case: cases.Case, definitions: Mapping[str, Any], exact: Mapping[str,
     definition's value there as a function reads it, by its declared type in SI, ``exact`` each one's
     exact quantity; ``dimensions``, each definition's unit's dimension; femkit's tables but `engine`."""
     out: dict[str, Any] = {n: plain(v) if isinstance(v, (int, float, complex)) and not isinstance(v, bool) else
-                           Unhanded(say("{name} is no whole, real or complex number at this case", name=n))
+                           NoSingleValue(say("{name} is no whole, real or complex number at this case", name=n))
                            for n, v in definitions.items()}
     out[FRAME] = {n: cases.length_in(q, case.component.frame.unit, units) for n, q in exact.items()
                   if dimensions.get(n) == LENGTH and n in definitions}
@@ -657,10 +657,10 @@ def valued(case: cases.Case, definitions: Mapping[str, Any], exact: Mapping[str,
 
 
 def _property(dataset: Any, group: str, prop: str) -> Any:
-    """A property's value in ``group`` as the match resolves it (`inputs.valued`), in SI; `Unhanded`
+    """A property's value in ``group`` as the match resolves it (`inputs.valued`), in SI; `NoSingleValue`
     where it gives no single value there."""
     q = inputs.valued(dataset)
-    return float(q.value) if q is not None else Unhanded(
+    return float(q.value) if q is not None else NoSingleValue(
         say("the {property} of {group} is a table or a model, which gives no single value at this case",
             property=prop, group=group))
 
@@ -754,15 +754,15 @@ def chosen(values: Mapping[str, Any], read: Iterable[str]) -> dict[str, Any]:
     return out
 
 
-def unhanded(values: Mapping[str, Any], at: str = "") -> list[tuple[str, Sentence]]:
-    """Each value of ``values`` no single number stands for (`Unhanded`), by its chain, with why."""
+def no_single_value(values: Mapping[str, Any], at: str = "") -> list[tuple[str, Sentence]]:
+    """Each value of ``values`` no single number stands for (`NoSingleValue`), by its chain, with why."""
     out: list[tuple[str, Sentence]] = []
     for name, held in values.items():
         chain = f"{at}.{name}" if at else name
-        if isinstance(held, Unhanded):
+        if isinstance(held, NoSingleValue):
             out.append((chain, held.why))
         elif isinstance(held, dict):
-            out += unhanded(held, chain)
+            out += no_single_value(held, chain)
     return out
 
 
