@@ -322,7 +322,7 @@ def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[Solv
         values = dict(one["defs"])
         if given is not None and read:
             engine_values = model_defs.chosen({documents.ENGINE: model_defs.engine(
-                engine, units, solve.handed[i], given[i].form, case)}, read)
+                engine, units, solve.handed[i], given[i].form, case, opened.layout.defs)}, read)
             identity.handed_whole(engine_values, s, opened.layout, tuple(part_state.checking(
                 ctx, opened.project.root, opened.layout, opened.project, opened)))
             values |= engine_values

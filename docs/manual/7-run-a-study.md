@@ -185,60 +185,60 @@ folder `local` was prepared on the first machine, and names it.
 $ femkit study flow --project square potential_distribution --engine elmer
 [study flow] `potential_distribution`: 16 stages, 3 cases
   node                                                                                                    kind      engine  box          shared by  size
-  stage:potential_distribution/geometry/4ab02228001bf0edc363ab78cc00a0f4e67492d16d696bc356bc2c621589c749  geometry          geometry     3 cases
-  stage:potential_distribution/mesh/cf417faf9c4005d5e510e147cbf94acc16710c0fb20eba5844022abb6817d8e6      mesh      elmer   size-0.1m               0.1 m
-  stage:potential_distribution/convert/95762a9f67983a00ca69a3cb8c90e3e8a74ef6258bb4738aa9ee3c10d2fcd048   convert   elmer   size-0.1m
-  stage:potential_distribution/solve/87e92cf0288a0aea1043c2464a5029d5a198e329fc2f2c09f17906200d5520c6     solve     elmer   size-0.1m
-  stage:potential_distribution/read/b1b4d1e4d8d2f31e4e49870668f5b014d720e05cbf70f05d65ae8f531b6ea3a1      read      elmer   size-0.1m
-  stage:potential_distribution/observe/df4a16578bbd374dd382d3139397984b49da1e4cdea531cbe484d15926aed793   observe   elmer   size-0.1m
-  stage:potential_distribution/mesh/175d33224d404e8e12e2691c4f97b7d931e1a44302fc301d5ae79fe6ace5e12c      mesh      elmer   size-0.05m              0.05 m
-  stage:potential_distribution/convert/d3af6ad3c0a08557e540380aef24da7fb3dd8629da96dc50a52f54bce73b1105   convert   elmer   size-0.05m
-  stage:potential_distribution/solve/9f773e5f05326701a616e011b11fe6cd298a675f3039a63ffc7f8468bfb58c25     solve     elmer   size-0.05m
-  stage:potential_distribution/read/c5cbda872695ba5e5c813a56e6d59e8ecc8db9650fdc40a207ee83b965dcee69      read      elmer   size-0.05m
-  stage:potential_distribution/observe/1fb233c40a1f0df605ec211e4c0b756bd560d1e9e07cc155e93d6783a9a838e1   observe   elmer   size-0.05m
-  stage:potential_distribution/mesh/920e305b52b2ab1ac0e3d7bc0b70415cc04e296879e91635ae6a656c9d80a6c0      mesh      elmer   size-0.025m             0.025 m
-  stage:potential_distribution/convert/545a558b0a1f93d52072e5ec31b7aedc14bf6e3f3aab0a7d538afec449e5b985   convert   elmer   size-0.025m
-  stage:potential_distribution/solve/0562e69b9d9e2d2925dbd58dd01d5a3b6f06a7a9e7ee7b900b1ec14905711ee4     solve     elmer   size-0.025m
-  stage:potential_distribution/read/9a90c5e3d1f6886f8ad8540d682a878c637e3b1806395db7c930ab4f7c8ae150      read      elmer   size-0.025m
-  stage:potential_distribution/observe/5e840e535ff401b056860d1810254429bf6c68774015c511fa8bcfcf23bce26f   observe   elmer   size-0.025m
+  stage:potential_distribution/geometry/25b02297d1a2ffec4cc91fc551069c905d720e86369bc709ec09485396f36f3d  geometry          geometry     3 cases
+  stage:potential_distribution/mesh/975a9820ef33a366eaf2d42836b8c81459d4c8a3083876eab594a0a56137f44e      mesh      elmer   size-0.1m               0.1 m
+  stage:potential_distribution/convert/206a9376ebfa4b2e72b196711c931077c923a98f21767a03d28f984619828b7e   convert   elmer   size-0.1m
+  stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d     solve     elmer   size-0.1m
+  stage:potential_distribution/read/6d5f5e6e07085a819be1a8e0321ed58fe0b63398a2bdab668a0a4a12b250fd37      read      elmer   size-0.1m
+  stage:potential_distribution/observe/71b46be8b1e9e6035ceb41797892a609e93d52a5df5ed298ba6950a4692afe0b   observe   elmer   size-0.1m
+  stage:potential_distribution/mesh/af4c81b65ff9fbcc73a51d47dcfadb5922d07c10e9f336ba008c0ed3b6be97fb      mesh      elmer   size-0.05m              0.05 m
+  stage:potential_distribution/convert/d8967b3f4f7a391ab65eae10d68f565580b6962c54bdecbf7aa68b456e8d6318   convert   elmer   size-0.05m
+  stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40     solve     elmer   size-0.05m
+  stage:potential_distribution/read/fb45310735ec7d7439d0e530a0c91035ee0abc7a27cecaf23769d8d044fcfd97      read      elmer   size-0.05m
+  stage:potential_distribution/observe/72c012a8bc9b0c6f06e0b30c3dda79edf4bac15c6f0337479ab7596562785450   observe   elmer   size-0.05m
+  stage:potential_distribution/mesh/5171f2bce5280f6a176cad8c5ad02c06d6351506ab35f8ac04e9ff4387ce0085      mesh      elmer   size-0.025m             0.025 m
+  stage:potential_distribution/convert/7f0d69d6bf9058c20f7bd155ea83f35ad3b0ccddbe0fb1ff09da8590700b742f   convert   elmer   size-0.025m
+  stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5     solve     elmer   size-0.025m
+  stage:potential_distribution/read/ea5aa39ecad21b110f3ff46764f21cfb703921b28ae0e89e45e61f2ae45c1dd0      read      elmer   size-0.025m
+  stage:potential_distribution/observe/31b92224d204b2aa3b916fb9b69eba6549b938a6f323720b16b652cb4e20fe77   observe   elmer   size-0.025m
 
   from                                                                                                    from port  to                                                                                                     to port
-  stage:potential_distribution/geometry/4ab02228001bf0edc363ab78cc00a0f4e67492d16d696bc356bc2c621589c749  output     stage:potential_distribution/mesh/cf417faf9c4005d5e510e147cbf94acc16710c0fb20eba5844022abb6817d8e6     geometry
-  stage:potential_distribution/mesh/cf417faf9c4005d5e510e147cbf94acc16710c0fb20eba5844022abb6817d8e6      mesh       stage:potential_distribution/convert/95762a9f67983a00ca69a3cb8c90e3e8a74ef6258bb4738aa9ee3c10d2fcd048  given
-  stage:potential_distribution/convert/95762a9f67983a00ca69a3cb8c90e3e8a74ef6258bb4738aa9ee3c10d2fcd048   mesh       stage:potential_distribution/solve/87e92cf0288a0aea1043c2464a5029d5a198e329fc2f2c09f17906200d5520c6    mesh
-  stage:potential_distribution/convert/95762a9f67983a00ca69a3cb8c90e3e8a74ef6258bb4738aa9ee3c10d2fcd048   report     stage:potential_distribution/solve/87e92cf0288a0aea1043c2464a5029d5a198e329fc2f2c09f17906200d5520c6    report
-  stage:potential_distribution/geometry/4ab02228001bf0edc363ab78cc00a0f4e67492d16d696bc356bc2c621589c749  groups     stage:potential_distribution/solve/87e92cf0288a0aea1043c2464a5029d5a198e329fc2f2c09f17906200d5520c6    groups
-  stage:potential_distribution/solve/87e92cf0288a0aea1043c2464a5029d5a198e329fc2f2c09f17906200d5520c6     elmer_vtu  stage:potential_distribution/read/b1b4d1e4d8d2f31e4e49870668f5b014d720e05cbf70f05d65ae8f531b6ea3a1     outputs.elmer_vtu
-  stage:potential_distribution/solve/87e92cf0288a0aea1043c2464a5029d5a198e329fc2f2c09f17906200d5520c6     status     stage:potential_distribution/read/b1b4d1e4d8d2f31e4e49870668f5b014d720e05cbf70f05d65ae8f531b6ea3a1     outputs.status
-  stage:potential_distribution/convert/95762a9f67983a00ca69a3cb8c90e3e8a74ef6258bb4738aa9ee3c10d2fcd048   report     stage:potential_distribution/read/b1b4d1e4d8d2f31e4e49870668f5b014d720e05cbf70f05d65ae8f531b6ea3a1     report
-  stage:potential_distribution/read/b1b4d1e4d8d2f31e4e49870668f5b014d720e05cbf70f05d65ae8f531b6ea3a1      nodes      stage:potential_distribution/observe/df4a16578bbd374dd382d3139397984b49da1e4cdea531cbe484d15926aed793  forms.form/nodes
-  stage:potential_distribution/solve/87e92cf0288a0aea1043c2464a5029d5a198e329fc2f2c09f17906200d5520c6     elmer_vtu  stage:potential_distribution/observe/df4a16578bbd374dd382d3139397984b49da1e4cdea531cbe484d15926aed793  outputs.elmer_vtu
-  stage:potential_distribution/solve/87e92cf0288a0aea1043c2464a5029d5a198e329fc2f2c09f17906200d5520c6     status     stage:potential_distribution/observe/df4a16578bbd374dd382d3139397984b49da1e4cdea531cbe484d15926aed793  outputs.status
-  stage:potential_distribution/convert/95762a9f67983a00ca69a3cb8c90e3e8a74ef6258bb4738aa9ee3c10d2fcd048   report     stage:potential_distribution/observe/df4a16578bbd374dd382d3139397984b49da1e4cdea531cbe484d15926aed793  report
-  stage:potential_distribution/geometry/4ab02228001bf0edc363ab78cc00a0f4e67492d16d696bc356bc2c621589c749  output     stage:potential_distribution/mesh/175d33224d404e8e12e2691c4f97b7d931e1a44302fc301d5ae79fe6ace5e12c     geometry
-  stage:potential_distribution/mesh/175d33224d404e8e12e2691c4f97b7d931e1a44302fc301d5ae79fe6ace5e12c      mesh       stage:potential_distribution/convert/d3af6ad3c0a08557e540380aef24da7fb3dd8629da96dc50a52f54bce73b1105  given
-  stage:potential_distribution/convert/d3af6ad3c0a08557e540380aef24da7fb3dd8629da96dc50a52f54bce73b1105   mesh       stage:potential_distribution/solve/9f773e5f05326701a616e011b11fe6cd298a675f3039a63ffc7f8468bfb58c25    mesh
-  stage:potential_distribution/convert/d3af6ad3c0a08557e540380aef24da7fb3dd8629da96dc50a52f54bce73b1105   report     stage:potential_distribution/solve/9f773e5f05326701a616e011b11fe6cd298a675f3039a63ffc7f8468bfb58c25    report
-  stage:potential_distribution/geometry/4ab02228001bf0edc363ab78cc00a0f4e67492d16d696bc356bc2c621589c749  groups     stage:potential_distribution/solve/9f773e5f05326701a616e011b11fe6cd298a675f3039a63ffc7f8468bfb58c25    groups
-  stage:potential_distribution/solve/9f773e5f05326701a616e011b11fe6cd298a675f3039a63ffc7f8468bfb58c25     elmer_vtu  stage:potential_distribution/read/c5cbda872695ba5e5c813a56e6d59e8ecc8db9650fdc40a207ee83b965dcee69     outputs.elmer_vtu
-  stage:potential_distribution/solve/9f773e5f05326701a616e011b11fe6cd298a675f3039a63ffc7f8468bfb58c25     status     stage:potential_distribution/read/c5cbda872695ba5e5c813a56e6d59e8ecc8db9650fdc40a207ee83b965dcee69     outputs.status
-  stage:potential_distribution/convert/d3af6ad3c0a08557e540380aef24da7fb3dd8629da96dc50a52f54bce73b1105   report     stage:potential_distribution/read/c5cbda872695ba5e5c813a56e6d59e8ecc8db9650fdc40a207ee83b965dcee69     report
-  stage:potential_distribution/read/c5cbda872695ba5e5c813a56e6d59e8ecc8db9650fdc40a207ee83b965dcee69      nodes      stage:potential_distribution/observe/1fb233c40a1f0df605ec211e4c0b756bd560d1e9e07cc155e93d6783a9a838e1  forms.form/nodes
-  stage:potential_distribution/solve/9f773e5f05326701a616e011b11fe6cd298a675f3039a63ffc7f8468bfb58c25     elmer_vtu  stage:potential_distribution/observe/1fb233c40a1f0df605ec211e4c0b756bd560d1e9e07cc155e93d6783a9a838e1  outputs.elmer_vtu
-  stage:potential_distribution/solve/9f773e5f05326701a616e011b11fe6cd298a675f3039a63ffc7f8468bfb58c25     status     stage:potential_distribution/observe/1fb233c40a1f0df605ec211e4c0b756bd560d1e9e07cc155e93d6783a9a838e1  outputs.status
-  stage:potential_distribution/convert/d3af6ad3c0a08557e540380aef24da7fb3dd8629da96dc50a52f54bce73b1105   report     stage:potential_distribution/observe/1fb233c40a1f0df605ec211e4c0b756bd560d1e9e07cc155e93d6783a9a838e1  report
-  stage:potential_distribution/geometry/4ab02228001bf0edc363ab78cc00a0f4e67492d16d696bc356bc2c621589c749  output     stage:potential_distribution/mesh/920e305b52b2ab1ac0e3d7bc0b70415cc04e296879e91635ae6a656c9d80a6c0     geometry
-  stage:potential_distribution/mesh/920e305b52b2ab1ac0e3d7bc0b70415cc04e296879e91635ae6a656c9d80a6c0      mesh       stage:potential_distribution/convert/545a558b0a1f93d52072e5ec31b7aedc14bf6e3f3aab0a7d538afec449e5b985  given
-  stage:potential_distribution/convert/545a558b0a1f93d52072e5ec31b7aedc14bf6e3f3aab0a7d538afec449e5b985   mesh       stage:potential_distribution/solve/0562e69b9d9e2d2925dbd58dd01d5a3b6f06a7a9e7ee7b900b1ec14905711ee4    mesh
-  stage:potential_distribution/convert/545a558b0a1f93d52072e5ec31b7aedc14bf6e3f3aab0a7d538afec449e5b985   report     stage:potential_distribution/solve/0562e69b9d9e2d2925dbd58dd01d5a3b6f06a7a9e7ee7b900b1ec14905711ee4    report
-  stage:potential_distribution/geometry/4ab02228001bf0edc363ab78cc00a0f4e67492d16d696bc356bc2c621589c749  groups     stage:potential_distribution/solve/0562e69b9d9e2d2925dbd58dd01d5a3b6f06a7a9e7ee7b900b1ec14905711ee4    groups
-  stage:potential_distribution/solve/0562e69b9d9e2d2925dbd58dd01d5a3b6f06a7a9e7ee7b900b1ec14905711ee4     elmer_vtu  stage:potential_distribution/read/9a90c5e3d1f6886f8ad8540d682a878c637e3b1806395db7c930ab4f7c8ae150     outputs.elmer_vtu
-  stage:potential_distribution/solve/0562e69b9d9e2d2925dbd58dd01d5a3b6f06a7a9e7ee7b900b1ec14905711ee4     status     stage:potential_distribution/read/9a90c5e3d1f6886f8ad8540d682a878c637e3b1806395db7c930ab4f7c8ae150     outputs.status
-  stage:potential_distribution/convert/545a558b0a1f93d52072e5ec31b7aedc14bf6e3f3aab0a7d538afec449e5b985   report     stage:potential_distribution/read/9a90c5e3d1f6886f8ad8540d682a878c637e3b1806395db7c930ab4f7c8ae150     report
-  stage:potential_distribution/read/9a90c5e3d1f6886f8ad8540d682a878c637e3b1806395db7c930ab4f7c8ae150      nodes      stage:potential_distribution/observe/5e840e535ff401b056860d1810254429bf6c68774015c511fa8bcfcf23bce26f  forms.form/nodes
-  stage:potential_distribution/solve/0562e69b9d9e2d2925dbd58dd01d5a3b6f06a7a9e7ee7b900b1ec14905711ee4     elmer_vtu  stage:potential_distribution/observe/5e840e535ff401b056860d1810254429bf6c68774015c511fa8bcfcf23bce26f  outputs.elmer_vtu
-  stage:potential_distribution/solve/0562e69b9d9e2d2925dbd58dd01d5a3b6f06a7a9e7ee7b900b1ec14905711ee4     status     stage:potential_distribution/observe/5e840e535ff401b056860d1810254429bf6c68774015c511fa8bcfcf23bce26f  outputs.status
-  stage:potential_distribution/convert/545a558b0a1f93d52072e5ec31b7aedc14bf6e3f3aab0a7d538afec449e5b985   report     stage:potential_distribution/observe/5e840e535ff401b056860d1810254429bf6c68774015c511fa8bcfcf23bce26f  report
+  stage:potential_distribution/geometry/25b02297d1a2ffec4cc91fc551069c905d720e86369bc709ec09485396f36f3d  output     stage:potential_distribution/mesh/975a9820ef33a366eaf2d42836b8c81459d4c8a3083876eab594a0a56137f44e     geometry
+  stage:potential_distribution/mesh/975a9820ef33a366eaf2d42836b8c81459d4c8a3083876eab594a0a56137f44e      mesh       stage:potential_distribution/convert/206a9376ebfa4b2e72b196711c931077c923a98f21767a03d28f984619828b7e  given
+  stage:potential_distribution/convert/206a9376ebfa4b2e72b196711c931077c923a98f21767a03d28f984619828b7e   mesh       stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d    mesh
+  stage:potential_distribution/convert/206a9376ebfa4b2e72b196711c931077c923a98f21767a03d28f984619828b7e   report     stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d    report
+  stage:potential_distribution/geometry/25b02297d1a2ffec4cc91fc551069c905d720e86369bc709ec09485396f36f3d  groups     stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d    groups
+  stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d     elmer_vtu  stage:potential_distribution/read/6d5f5e6e07085a819be1a8e0321ed58fe0b63398a2bdab668a0a4a12b250fd37     outputs.elmer_vtu
+  stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d     status     stage:potential_distribution/read/6d5f5e6e07085a819be1a8e0321ed58fe0b63398a2bdab668a0a4a12b250fd37     outputs.status
+  stage:potential_distribution/convert/206a9376ebfa4b2e72b196711c931077c923a98f21767a03d28f984619828b7e   report     stage:potential_distribution/read/6d5f5e6e07085a819be1a8e0321ed58fe0b63398a2bdab668a0a4a12b250fd37     report
+  stage:potential_distribution/read/6d5f5e6e07085a819be1a8e0321ed58fe0b63398a2bdab668a0a4a12b250fd37      nodes      stage:potential_distribution/observe/71b46be8b1e9e6035ceb41797892a609e93d52a5df5ed298ba6950a4692afe0b  forms.form/nodes
+  stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d     elmer_vtu  stage:potential_distribution/observe/71b46be8b1e9e6035ceb41797892a609e93d52a5df5ed298ba6950a4692afe0b  outputs.elmer_vtu
+  stage:potential_distribution/solve/0b089aa90cb124a2d177dac6d0d80e3651f0f57d9493ec03b6fdec622868a02d     status     stage:potential_distribution/observe/71b46be8b1e9e6035ceb41797892a609e93d52a5df5ed298ba6950a4692afe0b  outputs.status
+  stage:potential_distribution/convert/206a9376ebfa4b2e72b196711c931077c923a98f21767a03d28f984619828b7e   report     stage:potential_distribution/observe/71b46be8b1e9e6035ceb41797892a609e93d52a5df5ed298ba6950a4692afe0b  report
+  stage:potential_distribution/geometry/25b02297d1a2ffec4cc91fc551069c905d720e86369bc709ec09485396f36f3d  output     stage:potential_distribution/mesh/af4c81b65ff9fbcc73a51d47dcfadb5922d07c10e9f336ba008c0ed3b6be97fb     geometry
+  stage:potential_distribution/mesh/af4c81b65ff9fbcc73a51d47dcfadb5922d07c10e9f336ba008c0ed3b6be97fb      mesh       stage:potential_distribution/convert/d8967b3f4f7a391ab65eae10d68f565580b6962c54bdecbf7aa68b456e8d6318  given
+  stage:potential_distribution/convert/d8967b3f4f7a391ab65eae10d68f565580b6962c54bdecbf7aa68b456e8d6318   mesh       stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40    mesh
+  stage:potential_distribution/convert/d8967b3f4f7a391ab65eae10d68f565580b6962c54bdecbf7aa68b456e8d6318   report     stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40    report
+  stage:potential_distribution/geometry/25b02297d1a2ffec4cc91fc551069c905d720e86369bc709ec09485396f36f3d  groups     stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40    groups
+  stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40     elmer_vtu  stage:potential_distribution/read/fb45310735ec7d7439d0e530a0c91035ee0abc7a27cecaf23769d8d044fcfd97     outputs.elmer_vtu
+  stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40     status     stage:potential_distribution/read/fb45310735ec7d7439d0e530a0c91035ee0abc7a27cecaf23769d8d044fcfd97     outputs.status
+  stage:potential_distribution/convert/d8967b3f4f7a391ab65eae10d68f565580b6962c54bdecbf7aa68b456e8d6318   report     stage:potential_distribution/read/fb45310735ec7d7439d0e530a0c91035ee0abc7a27cecaf23769d8d044fcfd97     report
+  stage:potential_distribution/read/fb45310735ec7d7439d0e530a0c91035ee0abc7a27cecaf23769d8d044fcfd97      nodes      stage:potential_distribution/observe/72c012a8bc9b0c6f06e0b30c3dda79edf4bac15c6f0337479ab7596562785450  forms.form/nodes
+  stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40     elmer_vtu  stage:potential_distribution/observe/72c012a8bc9b0c6f06e0b30c3dda79edf4bac15c6f0337479ab7596562785450  outputs.elmer_vtu
+  stage:potential_distribution/solve/173856eda0a02eb5f77cbac1afb504df406f1fc96f20a0fd938a36ab92b55f40     status     stage:potential_distribution/observe/72c012a8bc9b0c6f06e0b30c3dda79edf4bac15c6f0337479ab7596562785450  outputs.status
+  stage:potential_distribution/convert/d8967b3f4f7a391ab65eae10d68f565580b6962c54bdecbf7aa68b456e8d6318   report     stage:potential_distribution/observe/72c012a8bc9b0c6f06e0b30c3dda79edf4bac15c6f0337479ab7596562785450  report
+  stage:potential_distribution/geometry/25b02297d1a2ffec4cc91fc551069c905d720e86369bc709ec09485396f36f3d  output     stage:potential_distribution/mesh/5171f2bce5280f6a176cad8c5ad02c06d6351506ab35f8ac04e9ff4387ce0085     geometry
+  stage:potential_distribution/mesh/5171f2bce5280f6a176cad8c5ad02c06d6351506ab35f8ac04e9ff4387ce0085      mesh       stage:potential_distribution/convert/7f0d69d6bf9058c20f7bd155ea83f35ad3b0ccddbe0fb1ff09da8590700b742f  given
+  stage:potential_distribution/convert/7f0d69d6bf9058c20f7bd155ea83f35ad3b0ccddbe0fb1ff09da8590700b742f   mesh       stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5    mesh
+  stage:potential_distribution/convert/7f0d69d6bf9058c20f7bd155ea83f35ad3b0ccddbe0fb1ff09da8590700b742f   report     stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5    report
+  stage:potential_distribution/geometry/25b02297d1a2ffec4cc91fc551069c905d720e86369bc709ec09485396f36f3d  groups     stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5    groups
+  stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5     elmer_vtu  stage:potential_distribution/read/ea5aa39ecad21b110f3ff46764f21cfb703921b28ae0e89e45e61f2ae45c1dd0     outputs.elmer_vtu
+  stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5     status     stage:potential_distribution/read/ea5aa39ecad21b110f3ff46764f21cfb703921b28ae0e89e45e61f2ae45c1dd0     outputs.status
+  stage:potential_distribution/convert/7f0d69d6bf9058c20f7bd155ea83f35ad3b0ccddbe0fb1ff09da8590700b742f   report     stage:potential_distribution/read/ea5aa39ecad21b110f3ff46764f21cfb703921b28ae0e89e45e61f2ae45c1dd0     report
+  stage:potential_distribution/read/ea5aa39ecad21b110f3ff46764f21cfb703921b28ae0e89e45e61f2ae45c1dd0      nodes      stage:potential_distribution/observe/31b92224d204b2aa3b916fb9b69eba6549b938a6f323720b16b652cb4e20fe77  forms.form/nodes
+  stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5     elmer_vtu  stage:potential_distribution/observe/31b92224d204b2aa3b916fb9b69eba6549b938a6f323720b16b652cb4e20fe77  outputs.elmer_vtu
+  stage:potential_distribution/solve/734e8d804f69647af71bd5936c87f9cf2901d72b58d5bbc7bac0907e4fea44e5     status     stage:potential_distribution/observe/31b92224d204b2aa3b916fb9b69eba6549b938a6f323720b16b652cb4e20fe77  outputs.status
+  stage:potential_distribution/convert/7f0d69d6bf9058c20f7bd155ea83f35ad3b0ccddbe0fb1ff09da8590700b742f   report     stage:potential_distribution/observe/31b92224d204b2aa3b916fb9b69eba6549b938a6f323720b16b652cb4e20fe77  report
   ! no machine's runs are shown: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record

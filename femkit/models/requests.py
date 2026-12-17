@@ -28,6 +28,7 @@ NO_SUCH_ENGINE = "no-such-engine"
 # Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
 ENGINE_SECTION = "5-studies-and-cases.md#the-engine-that-solves-them----engine"
 GRAPH_SECTION = "4-check-it.md#the-project-as-a-graph--project-graph"
+DEFS_SECTION = "3-write-each-part.md#the-names-your-scripts-read--project-defs-and-project-stubs"
 
 
 def engine(description: str = "the engine that solves the study", **extra) -> Any:
@@ -69,6 +70,14 @@ class GraphRequest(ProjectRequest):
                           json_schema_extra={"manual": GRAPH_SECTION})
 
 
+class DefsRequest(ProjectRequest):
+    """The names a project's scripts read under `defs` (translation.md § 10)."""
+
+    study: str | None = Field(default=None, description="a study, to add the names of its physics, its materials, its "
+                                                        "groups, its mesh, its numerics and its engine",
+                              json_schema_extra={"context": "study", "manual": DEFS_SECTION})
+
+
 class StudyRequest(ProjectRequest):
     """One study of a project."""
 
@@ -78,9 +87,13 @@ class StudyRequest(ProjectRequest):
 # ------------------------------------------------------------------ the operations these requests are for
 #
 # `project check` and `project graph` run the one check (models.md § 11.1) and read no stage, so
-# both are implemented in this domain (`femkit/models/operations.py`); `project check`'s verb stands
+# both are implemented in this domain (`femkit/models/operations.py`), as are `project defs` and
+# `project stubs`, which read the one list of the names under `defs` (translation.md § 10); `project
+# check`'s verb stands
 # beside its request, the projects domain's one request of a project (`femkit/projects/requests.py`),
 # so `project new` and `material import`, below this domain, name it as their next step.
 
 PROJECT_GRAPH = Verb("project.graph", GraphRequest, on_machine=False, effect="reads", manual="4-check-it.md")
 STUDY_LIST = Verb("study.list", ProjectRequest, on_machine=False, effect="reads", manual="5-studies-and-cases.md")
+PROJECT_DEFS = Verb("project.defs", DefsRequest, on_machine=False, effect="reads", manual="3-write-each-part.md")
+PROJECT_STUBS = Verb("project.stubs", ProjectRequest, on_machine=False, effect="changes", manual="3-write-each-part.md")

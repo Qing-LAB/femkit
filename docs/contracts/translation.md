@@ -228,8 +228,7 @@ values. The reference renders it. The match, the writer input, the load check (�
 the names under `defs` (§ 10) all read it. No module writes a key's name,
 so a new key is data alone (§ 11): only femkit's own values, which femkit
 computes for each solve, are paired with their keys where the match makes
-them. Not built yet (plan § 4, checklist item 14e, step 7c): the list of the
-names under `defs` (§ 10).
+them.
 
 - A name is lowercase ASCII in `snake_case`: the name femkit declares the
   key by.
@@ -898,17 +897,20 @@ module, `femkit/engines/stages/documents.py`, beside every other document
 that crosses into an environment ([`framework.md`](framework.md) § 5). Its
 owner is `femkit/engines/person/`, which runs every script of yours.
 
-Not built yet: `femkit project stubs`, which writes the module into your
-project, and so running a script by hand with it (plan § 4, checklist item
-14e, step 7c; § 10); and a translator's `translate.py`, with its part kind
-(plan § 4, T).
+Not built yet: a translator's `translate.py`, with its part kind (plan § 4,
+T).
 
 ## 10. Names offered while you edit
 
 femkit builds one list of every name under `defs`, from the keys, your
 `[definitions]` and every engine's map. Each name carries its type,
-its unit, the scripts that can read it (§ 9), and its one sentence. The
-list reaches you three ways:
+its unit, the scripts that can read it (§ 9), and its one sentence. Its
+unit is the one its declaration writes where that is a coherent SI unit,
+such as `V` or `F/m`, else the SI unit of its dimension; a value an engine
+is given is in the unit the match gives it in, for each engine whose map
+writes it. A name whose declaration `project check` refuses, such as a
+condition of a kind the formulation lacks, is not listed: the check says
+why. The list reaches you three ways:
 
 - **On the page.** The editor offers each `defs.` name as you type a
   script, and shows its sentence when you hover over it. It does the same
@@ -921,8 +923,7 @@ list reaches you three ways:
   your project together, each once, with its sentence: the scripts that
   can read it, and for a frame's length, each component's unit. An editor
   that reads Python stub files completes `defs.` names and shows each
-  sentence once
-  `<project>/.femkit/python` is on its Python path. One stub serves every
+  sentence once `<project>/.femkit/python` is on its Python path. One stub serves every
   script, so your editor offers every name; femkit's check says, at the
   line, a name read where it cannot be read. `project stubs` changes files,
   so it shows its plan and waits for your yes, as every command that
@@ -941,8 +942,6 @@ list reaches you three ways:
   - The names under `defs.engine` are one name for every engine (§ 9), so
     they are listed once, each with each engine's unit, as its map gives
     it.
-
-Not built yet (plan § 4, checklist item 14e, step 7c).
 
 ## 11. An engine's files, and extending it
 

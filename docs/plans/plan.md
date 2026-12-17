@@ -265,15 +265,8 @@ has not given yet; such an item is built only after it.
 
 14e. [ ] The map: § 4, T, "The map" ([ADR 0034](../decisions/0034-the-translation-is-a-map.md)),
     with revision 5 and [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-    decision 5:
-    - the names under `defs` while the person edits (`translation.md`
-      § 10), as § 4, T, "The map" says: the one list, built on
-      `models/defs.py`'s names; `project defs`; `project stubs`, and with it
-      running a script by hand; the page's editor offering the names.
-
-    Its steps, in series, each landed alone:
-    7c. The names while editing. M.
-    Before slice 2. L.
+    decision 5: built, step by step; what is left is its *Acceptance*,
+    below under "The map", and its step review. Before slice 2. L.
 
 15. [ ] Slice 2: a component's own mesh in NGSolve, and `result compare`;
     with them, what slice 1 carried: a prepared case's input hashes, the
@@ -556,8 +549,6 @@ broke for NGSolve is answered in the map's shape (`translation.md` § 6.2).
   is derived from the record's parts, each document naming the parts its
   values are read from, once the documents hold only those values. Today
   `graph.py` builds it by hand beside the record (`workflow.md` § 3).
-- *Names while editing*: the one list, the page's editor offering it,
-  `project stubs` and `project defs`, with their rows in `groups.toml`.
 - *The contracts* ADR 0034's consequences name, the manual's chapters 3, 4,
   5 and 7, and `schema docs` run again.
 - *Tests*: `translation.md` § 8's — every map loads, a changed value changes

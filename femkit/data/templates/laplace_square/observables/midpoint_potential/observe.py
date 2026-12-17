@@ -3,8 +3,8 @@
 # names, `case.forms["<form>"]`, each a file; and `case.study`. It reads every other value through
 # `defs`: the project's definitions, `defs.<name>`, in SI units, the groups, the materials, and what
 # the engine was given, `defs.engine`. It returns a number, in SI units. femkit runs this file after
-# each case's solve, through its observe program, in the `postprocess` environment. Run by hand, it
-# needs the module `femkit project stubs` writes, which is not built yet.
+# each case's solve, through its observe program, in the `postprocess` environment. Your own editor
+# completes `defs.` names with the folder `femkit project stubs` writes, `.femkit/python`, on its path.
 
 import numpy
 import xarray

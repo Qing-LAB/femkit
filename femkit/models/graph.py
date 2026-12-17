@@ -11,7 +11,8 @@ its family, its section, the person's note on it where its file writes one — a
 definition's (web.md § 2.2) — the files it opens as — each with its text and SHA-256 as the project
 read it (`door.file`); an object none, the page showing its part's, which `part` names — a part's
 keys, every key its file may hold with its help and fragment, by the check frame's one builder
-(`checking.keys`; web.md § 8.3) — its state and its block's word, its facts — those its operation
+(`checking.keys`; web.md § 8.3), and a script's file its own, the names under `defs` it can read
+for the study in view, from the one list (`defs.keys_of`) — its state and its block's word, its facts — those its operation
 builds, and an object's value as its file writes it, each key its object type says (`says`) — and
 the issues that name it. Its ports: its fields that name another part, `in`, typed by their `ref`
 annotations — the ones the checks read — each named by its key's last name; each group a field
@@ -47,7 +48,9 @@ from femkit.core.sentence import say
 from femkit.core.states import Seen
 from femkit.core.view import FOLDER, IN, OBJECT, OUT, PART, Box, Fact, NodeFile, Graph, GraphNode, GraphPort, Wire
 from femkit.materials.assign import GROUP
-from femkit.models import axes, scripts, study as studies
+from femkit.geometry.component import KEY as COMPONENT
+from femkit.models import axes, defs, scripts, study as studies
+from femkit.models.requests import DEFS_SECTION
 from femkit.models.parts import contract, quantities
 from femkit.projects import checking, door, names
 from femkit.projects.addresses import Address
@@ -95,6 +98,18 @@ def _files(opened: Opened, address: Address) -> list[NodeFile]:
     its kind fixes — a component's contract and its script."""
     return [door.file(opened, address), *(door.file(opened, Address(address.kind, address.name, file=f))
                                           for f in opened.layout.kinds[address.kind].files)]
+
+
+def _scripts(c: Checking, address: Address, files: list[NodeFile], listed: list) -> list[NodeFile]:
+    """``files``, each script among them carrying as its own keys the names under `defs` it can read,
+    from the one list, ``listed`` (`defs.keys_of`): a component's geometry script its own frame (web.md
+    §§ 7.6, 8.3; translation.md § 10)."""
+    layout = c.opened.layout
+    own = address.name if address.kind == layout.kind_of(COMPONENT) else None
+    held = {str(Address(address.kind, address.name, file=f)): f for f in layout.kinds[address.kind].files
+            if f in layout.defs.scripts}
+    return [f.model_copy(update={"keys": defs.keys_of(listed, held[f.address], c.units, own, DEFS_SECTION)})
+            if f.address in held else f for f in files]
 
 
 def _groups(c: Checking, part: ProjectPart) -> list[GraphPort]:
@@ -227,9 +242,10 @@ def build(c: Checking, issues: list[Issue], states: dict[str, Seen], facts: Mapp
     parts = sorted(opened.parts.values(), key=lambda p: layout.reading(p.address.kind, p.address.name))
     nodes: list[GraphNode] = []
     ports: dict[str, dict[tuple[str, str], GraphPort]] = {}
+    listed = defs.listed(c, study)
     for part in parts:
         a, name = part.address, part.address.name
-        files, k = _files(opened, a), layout.kind(a.kind)
+        files, k = _scripts(c, a, _files(opened, a), listed), layout.kind(a.kind)
         seen = states.get(str(a))
         nodes.append(GraphNode(address=str(a), family=PART, kind=a.kind, label=names.last(name or opened.project.name),
                                note=note_of(part.data), section=k.section,

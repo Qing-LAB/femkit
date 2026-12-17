@@ -125,15 +125,12 @@ What each place holds is decided by the contract that owns it:
 | `runs/` | Each study's run folder for each machine it is prepared for, `runs/<study>/<machine>/`, named by the machine's record: `runs/<study>/local/` for this machine's own record, and `runs/<study>/cluster-a/` for the record `machines/cluster-a.toml` ([`jobs.md`](jobs.md) § 1). It holds its stage folders and its job folders, each in the form the layout's `holds` declares (§ 4). A machine, once set, never changes; a second machine is a second run folder. A run's script writes inside its own run's folder. The study's run folder for a machine is what is copied to run it elsewhere | [`workflow.md`](workflow.md) § 4; [`jobs.md`](jobs.md) |
 | `results/` | What an analysis produces | [`models.md`](models.md) § 10.2 |
 | `replaced/` | In a demo alone: what each replacement moved aside, as it stood | § 7 |
-| `.femkit/` | In a demo, femkit's record of the template it was placed from. It holds no project data, and it stays local | § 7 |
+| `.femkit/` | femkit's own: in a demo, its record of the template it was placed from; in every project, `python/project/`, the module every script imports and its stub, which `project stubs` writes ([`translation.md`](translation.md) §§ 9, 10). It holds no project data, and it stays local | § 7 |
 
 Three places are not built yet. Analyses, `analyses/<a>.toml`, come with
 plan § 4, M9, and until then `results/` holds nothing. The person's own
 output translators, `translators/<t>/` (§ 3), and the netCDF files of data
-a field varying in space takes, `data/`, come with plan § 4, T. With the map
-(plan § 4, checklist item 14e), `.femkit/python/` becomes femkit's folder in
-every project, written by `project stubs`
-([`translation.md`](translation.md) § 10).
+a field varying in space takes, `data/`, come with plan § 4, T.
 
 - **Only data, facts and design are the project's protected data.** Where
   the page draws a node is not. A position says nothing of what connects to
@@ -286,11 +283,13 @@ keeps its rules and draws no second copy of it.
 - **What the door forms inside such a folder** is declared there, in
   `holds`. Each form has its name, and its path from the folder. Each step
   it is formed from is a whole step in braces, named once. The forms are a
-  case's file, a study's kept definitions, a stage's folder and a job's
-  folder, each under the study's run folder for a machine (§ 6:
-  `case_file`, `definitions_file`, `stage_folder`, `job_folder`), and in a
-  demo a replacement's folder (§ 7). A form declared twice, or a form that
-  names a step twice, does not load.
+  case's file, a study's kept definitions and its held-back record, a stage's
+  folder and a job's folder, each under the study's run folder for a machine
+  (§ 6: `case_file`, `definitions_file`, `held_back_file`, `stage_folder`,
+  `job_folder`); in a demo a replacement's folder (§ 7); and femkit's
+  folder of the module every script imports and its stub, `stubs`, under
+  `.femkit/` (`stubs_folder`; [`translation.md`](translation.md) § 10). A
+  form declared twice, or a form that names a step twice, does not load.
 - **What the door forms, it finds by the same form.** In a folder femkit
   or a run writes, the door follows a form's path down to where the form
   ends, and lists nothing below it. A study's name may hold `/` (§ 5), so
@@ -319,12 +318,18 @@ keeps its rules and draws no second copy of it.
   names no part kind. A package finds the kind that its own schema is by the
   schema's key (`Layout.kind_of`).
 - **What each script reads under `defs`**, `[defs]`: the names of femkit's
-  tables under `defs`, and for each script's file, beside it, the tables it
-  may read, the dimensions of the definitions it may read as
+  tables under `defs`, `tables`; for each script's file, beside it, the
+  tables it may read, the dimensions of the definitions it may read as
   `defs.<name>`, whether it reads real numbers alone, whether it may import
   Python's standard library, and whether its top level holds only imports
-  and functions ([`translation.md`](translation.md) § 9). The static reader,
-  the check of what a script reads and the list of names offered while the
+  and functions, `scripts`; each table whose names femkit's keys declare,
+  with the table of keys that declares them, `keys`; each table under
+  `engine` holding what the engine was given, with the kind of value its
+  lines hand, `given`; femkit's own names no other declaration states, those
+  under `engine`, each with what it holds and its sentence, `names`; and the
+  words the list adds to a declaration's sentence, `said`
+  ([`translation.md`](translation.md) §§ 9, 10). The static reader, the
+  check of what a script reads and the list of names offered while the
   person edits read it there, and no code holds a second copy.
 - **The project's own zip modules** lie in the one folder the person
   writes that declares `modules`, the pattern of their files,

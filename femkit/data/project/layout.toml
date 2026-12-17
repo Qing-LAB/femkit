@@ -126,6 +126,39 @@ reads = ["definitions", "frame", "constants", "materials", "groups", "conditions
 stdlib = true
 functions = true
 
+# Where each of femkit's tables under `defs` finds its names (translation.md §§ 4, 10): those femkit's
+# keys declare, each by the table of keys that declares them, read as the load check reads them; under
+# `engine`, each of femkit's tables whose values the engine is given, with the kind of value its lines
+# hand. A definition's sentence is the comment above it in the project file; a key's and a setting's,
+# their declaration's.
+[defs.keys]
+constants = "constants"
+materials = "properties"
+conditions = "conditions"
+sources = "sources"
+mesh = "mesh"
+numerics = "numerics"
+
+[defs.given]
+conditions = "condition"
+sources = "source"
+materials = "material"
+constants = "constant"
+
+# femkit's own names that no other declaration states, those under `engine`: each by its chain, `*` a
+# group's name, with what it holds and its sentence.
+[defs.names]
+"engine.name" = { type = "word", sentence = "the engine whose solve the script reads" }
+"engine.units" = { type = "table", sentence = "the unit the engine's input writes each base dimension in" }
+"engine.lines" = { type = "list", sentence = "each line of the engine's input: its origin, group, section, keyword, value, translation (its outcome) and note" }
+"engine.groups.*.regions" = { type = "list", sentence = "the group's regions in the engine's mesh, as the engine names them" }
+"engine.groups.*.section" = { type = "word", sentence = "the section of the engine's input that names the group, with its number" }
+
+[defs.said]
+definition = "a definition of yours"
+frame = "in the component frame's unit, as its geometry script builds in it"
+given = "as the engine was given it: in its unit, with its sign"
+
 # ------------------------------------------------------------------ the folders that hold no part
 #
 # What the door forms inside one — a case's file, a stage's folder, a job's folder, a
@@ -162,9 +195,13 @@ holds = { stage = "{study}/{machine}/{kind}/{id}", job = "{study}/{machine}/jobs
 writer = "femkit"
 moves = "yes"
 
+# femkit's own folder in a project: in a demo, its record of the template; in every project, what
+# `project stubs` writes, the module your scripts import and its stub, `python/project/`, for a script
+# run by hand and for your own editor (translation.md §§ 9, 10).
 [folders.".femkit"]
 writer = "femkit"
 moves = "local"
+holds = { stubs = "python/project" }
 
 # In a demo: what each replacement moved aside, as it stood, one folder by its moment (projects.md § 7);
 # each holding the run folders as they stood, where a job going is found as in `runs/` (projects.md § 4).

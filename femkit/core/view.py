@@ -454,14 +454,31 @@ class Field(Model):
     def _key(cls, model: type[BaseModel], path: tuple[str, ...], sentence: str, manual: str | None, required: bool,
              added: dict[str, Any], dimensions: list[Dimension], units: Units, value: str | None) -> "Field":
         """One key: the loader's fragment at its path with what is ``added``, and its dimensions'."""
-        shape = {**fragment(model, path), **added}
-        held = list(dict.fromkeys(dimensions))
-        if len(held) == 1:
-            shape["dimension"] = dict(held[0])
-        if held:
-            shape["units"] = sorted({s for d in held for s in (units.of(d) if d else ["1"])})
-        return cls(label=str(path[-1]), key=key_path(path), required=required, value=value, json_schema=shape,
+        return cls(label=str(path[-1]), key=key_path(path), required=required, value=value,
+                   json_schema=_dimensioned({**fragment(model, path), **added}, dimensions, units),
                    help=Help.of(sentence, manual))
+
+    @classmethod
+    def named(cls, key: str, label: str, sentence: str, manual: str | None, held: str, unit: str | None,
+              dimension: Dimension | None, units: Units) -> "Field":
+        """A name a script reads under `defs`, as its editor offers it (web.md § 8.3; translation.md
+        § 10): its chain, ``key``; what a script writes, ``label``; its fragment of JSON type ``held``,
+        with its ``unit`` and its ``dimension``'s, as a key's are; and its sentence."""
+        return cls(label=label, key=key, required=True,
+                   json_schema=_dimensioned({"type": held, **({"unit": unit} if unit else {})},
+                                            [dimension] if dimension is not None else [], units),
+                   help=Help.of(sentence, manual))
+
+
+def _dimensioned(shape: dict[str, Any], dimensions: list[Dimension], units: Units) -> dict[str, Any]:
+    """A key's fragment with its dimensions' (web.md § 8.3): the one dimension as `dimension`, base unit
+    to power, where it has one; the unit table's symbols for them as `units`."""
+    held = list(dict.fromkeys(dimensions))
+    if len(held) == 1:
+        shape["dimension"] = dict(held[0])
+    if held:
+        shape["units"] = sorted({s for d in held for s in (units.of(d) if d else ["1"])})
+    return shape
 
 
 def _set(data: Any, path: tuple[str, ...], leaf: bool) -> str | None:
@@ -580,7 +597,8 @@ FOLDER, CASE, SHARED = get_args(BoxKind)
 
 class NodeFile(Model):
     """A file a node opens as (web.md § 7.6): its text as the file holds it and its SHA-256, read
-    once by the door (projects.md § 6), which a save sends back (projects.md § 7)."""
+    once by the door (projects.md § 6), which a save sends back (projects.md § 7); and, for a script,
+    the names under `defs` it can read, its own keys (web.md § 8.3)."""
 
     address: str = Describe(description="the file, by its address: a part's own, `mesh:fine`, or a folder part's "
                                         "file, `component:bowtie@geometry.py`",
@@ -594,6 +612,9 @@ class NodeFile(Model):
     save: Action | None = Describe(default=None, description="the action that saves it exactly as you typed it, "
                                                              "`project save`; none where it cannot be saved here",
                                    json_schema_extra={"doc": "projects.md § 7"})
+    keys: list[Field] = Describe(default_factory=list, description="for a script, the names under `defs` it can read, "
+                                 "each a key its editor offers; none for a part's own file, whose keys are its "
+                                 "node's", json_schema_extra={"doc": "web.md § 8.3"})
 
 
 class Fact(Model):

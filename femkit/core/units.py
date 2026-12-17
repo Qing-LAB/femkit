@@ -393,6 +393,21 @@ class Units:
         return f"{decimal(quantity.value)} {self.si(quantity.dimension)}" if quantity.dimension else \
             decimal(quantity.value)
 
+    def coherent(self, written: str | None, dimension: Dimension) -> str:
+        """The unit a value of ``dimension`` in SI is said in (core.md § 11): ``written``, the unit its
+        declaration writes, where that is exactly one coherent SI unit of the dimension — `V`, `F/m`;
+        else the SI unit of the dimension, as `si` writes it — a value declared in `mV` among them; `1`
+        for a plain number. The one rule of a unit beside a value in SI: a loop's coordinate, a name
+        under `defs`."""
+        if written is not None:
+            try:
+                one = self.unit(written)
+            except UnitError:
+                one = None
+            if one is not None and one.value == 1 and one.dimension == dimension:
+                return written
+        return self.si(dimension)
+
     def si(self, dimension: Dimension) -> str:
         """The SI unit of ``dimension`` as text — each base dimension's canonical unit with its
         power, `kg^-1 m^-3 s^4 A^2`; `1` for a plain number (core.md § 11)."""

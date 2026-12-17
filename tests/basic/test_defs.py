@@ -209,10 +209,122 @@ def test_a_zip_module_named_as_one_a_run_already_holds_is_a_finding_at_the_zip(l
 
 def test_femkits_names_under_defs_for_a_study_are_the_layouts_tables(laplace):
     """Fails if the names of femkit's tables under `defs` for a study, as the one builder gives them, are
-    not the layout's `[defs] tables`, in its order: one tree, which the check, the values and the list
-    read (translation.md § 9; framework.md § 5)."""
+    not the layout's `[defs] tables`, in its order, the names under `engine` the layout's `[defs] names`
+    and the tables of femkit's whose values the engine is given, `[defs] given`: one tree, which the
+    check, the values and the list read (translation.md § 9; framework.md § 5)."""
     ctx = kit.ctx()
     opened = kit.opened(laplace)
     c = checking.Checking.of(opened, ctx, definitions.defined(opened, ctx, compute=False))
     (study,) = [p for p in opened.parts.values() if p.address.kind == "study"]
-    assert list(defs.tables(c, study)) == list(opened.layout.defs.tables)
+    tree = defs.tables(c, study)
+    assert list(tree) == list(opened.layout.defs.tables)
+    declared = opened.layout.defs
+    own = list(dict.fromkeys(pattern.split(".")[1] for pattern in declared.names))
+    assert list(tree["engine"]) == own + [t for t in declared.given if t in tree["engine"]]
+    assert set(declared.given) <= set(tree)                             # each a table of femkit's own
+
+
+# ------------------------------------------------------------------ the names offered while you edit
+
+def si(unit: str) -> str:
+    """``unit``'s dimension in SI, as femkit writes it where no coherent unit is written (core.md § 11)."""
+    from femkit.definitions import catalogue
+    units = catalogue.units(kit.ctx())
+    return units.si(units.unit(unit).dimension)
+
+
+def _listed(project: str = "laplace_square", **study: str) -> tuple[dict, list]:
+    """`project defs` of the project: each name it lists, by its chain under `defs`, and its findings."""
+    listed = kit.run("project.defs", project=project, **study)
+    return {n.name: n for n in listed.names}, listed.issues
+
+
+def test_project_defs_gives_each_name_with_its_type_its_unit_and_the_scripts_that_can_read_it(laplace):
+    """Fails if `project defs` does not give each name under `defs` with its type, its unit — a frame's
+    length in each component's own unit, a value the engine was given once, with each engine's unit —
+    the scripts that can read it as the layout declares them, and a sentence; or if, without a study, it
+    lists a study's names, or does not say by an `info` finding, `study-unchosen`, that a study adds them,
+    its next step `project defs` with the study asked (translation.md § 10)."""
+    kit.rewrite(laplace / "components" / "square" / "component.toml", 'unit = "m"', 'unit = "cm"')
+    defined(laplace, small='type = "float"\nvalue = 1\nunit = "mV"')
+    names, issues = _listed()
+    side, frame, bias = names["side"], names["frame.side"], names["bias"]
+    assert (side.type, side.unit, side.scripts) == ("float", "m", ["definitions.py", "observe.py"])
+    assert (frame.type, frame.units, frame.scripts) == ("float", {"square": "cm"}, ["geometry.py", "observe.py"])
+    assert (bias.type, bias.unit, bias.scripts) == ("float", "V", ["definitions.py", "observe.py"])
+    assert names["small"].unit == si("mV")              # no coherent SI unit as written: its dimension's, in SI
+    assert set(names) == {"side", "bias", "small", "frame.side"}         # nothing a study adds
+    assert all(n.sentence for n in names.values())
+    (said,) = [i for i in issues if i.code == "study-unchosen"]
+    (step,) = said.next
+    assert said.severity == "info"
+    assert (step.call.operation, [f.field for f in step.fills]) == ("project.defs", ["study"])
+
+    names, issues = _listed(study="potential_distribution")
+    assert not [i for i in issues if i.code == "study-unchosen"]
+    right = names["conditions.right.value"]
+    assert (right.type, right.unit, right.scripts) == ("float", "V", ["observe.py"])
+    assert {"mesh.size", "numerics.element.family", "materials.vacuum.relative_permittivity", "groups.left.dimension",
+            "engine.name", "engine.groups.left.regions"} <= set(names)
+    given = names["engine.conditions.right.value"]
+    assert given.units == {"elmer": "V", "ngsolve": "V"}                # once, each engine's unit
+    assert {n.name for n in names.values() if n.name.startswith("engine.")} == \
+           {n.name for n in names.values() if n.scripts == ["observe.py"] and n.name.startswith("engine.")}
+
+
+def _keys(graph, node: str, file: str) -> set[str]:
+    """The names a node's file of the project's graph carries as its keys: each key but the tables above
+    them, whose chains lead on to another key."""
+    (held,) = [f for n in graph.nodes if n.address == node for f in n.files if f.address == f"{node}@{file}"]
+    keys = {k.key for k in held.keys}
+    return {k for k in keys if not any(other.startswith(k + ".") for other in keys)}
+
+
+def test_each_scripts_file_carries_as_its_keys_the_names_that_script_can_read(laplace):
+    """Fails if a script's file on the project's graph does not carry, as its own keys, the names under
+    `defs` that script can read, from the one list — a geometry script its component's frame and an
+    angle or a number, never a length in metres, a voltage or the engine; `observe.py` every name, for
+    the study in view — or if a part's own file stops holding its node's keys (web.md §§ 7.6, 8.3;
+    translation.md § 10)."""
+    names, _ = _listed(study="potential_distribution")
+    graph = kit.run("project.graph", project="laplace_square", study="potential_distribution").graph
+    geometry = _keys(graph, "component:square", "geometry.py")
+    assert geometry == {n for n, held in names.items() if "geometry.py" in held.scripts} == {"frame.side"}
+    observe = _keys(graph, "observables:midpoint_potential", "observe.py")
+    assert observe == {n for n, held in names.items() if "observe.py" in held.scripts} == set(names)
+    (square,) = [n for n in graph.nodes if n.address == "component:square"]
+    (own,) = [f for f in square.files if f.address == "component:square"]
+    assert square.keys and not own.keys                                  # a part file's keys stay its node's
+    bare = kit.run("project.graph", project="laplace_square").graph
+    assert _keys(bare, "component:square", "geometry.py") == {"frame.side"}  # its own frame, no study in view
+
+
+def test_the_list_leaves_out_what_the_check_refuses_and_says_it_at_the_check(laplace):
+    """Fails if a study whose physics names a kind its formulation lacks, a parameter its kind does not
+    list or a group its component does not promise breaks `project graph` or `project defs`, or lists a
+    name for any of them, rather than leaving each out for `project check` to say (translation.md § 10:
+    the list is built from the declarations, the check says what the files break)."""
+    physics = laplace / "physics" / "electrostatics.toml"
+    kit.rewrite(physics, 'kind = "insulating"', 'kind = "insulatng"')
+    kit.rewrite(physics, 'value = {value = 0, unit = "V"}', 'value = {value = 0, unit = "V"}\nstrength = 1')
+    with open(physics, "a", encoding="utf-8") as f:
+        f.write('\n[conditions.top]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n')
+    study = {"study": "potential_distribution"}
+    assert kit.run("project.graph", project="laplace_square", **study).graph.nodes
+    names, _ = _listed(**study)
+    assert not {n for n in names if n.split(".")[1:2] in (["sides"], ["top"]) and n.startswith(("conditions",
+                                                                                              "engine.conditions"))}
+    assert "conditions.left.strength" not in names and "conditions.left.value" in names
+    codes = {i.code for i in checked().issues}
+    assert {"no-such-kind", "unknown-parameter", "not-promised"} <= codes
+
+
+def test_a_materials_engine_unit_is_read_where_the_physics_reads_it(laplace):
+    """Fails if what an engine is given of a material's property is listed with no unit for that engine
+    because the material fills a face first, where the engine's map writes no line of it: each engine's
+    unit is the one the match gives it in, at a group where its map writes the value (translation.md
+    § 10; `inputs.given_in`)."""
+    kit.rewrite(laplace / "components" / "square" / "component.toml", "[assign.domain]",
+                '[assign.left]\nmaterial = "vacuum"\n\n[assign.domain]')
+    names, _ = _listed(study="potential_distribution")
+    assert set(names["engine.materials.vacuum.relative_permittivity"].units) == {"elmer", "ngsolve"}

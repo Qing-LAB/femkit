@@ -2630,6 +2630,37 @@ def test_a_script_reads_only_its_values_document_and_a_read_not_found_fails_at_o
                                       ["AttributeError", "frame.gap"]]
 
 
+def test_project_stubs_writes_the_module_and_its_stub_where_a_script_run_by_hand_finds_them(laplace, here):
+    """Fails if the module `project stubs` writes into the project does not read a stage folder's
+    `values.json` when a script is run by hand there with `<project>/.femkit/python` on Python's path;
+    if its stub does not lie beside it, declaring at its top level each first name of the list over
+    every study of the project; or if a second run does not write the folder again (translation.md
+    § 9: "`femkit project stubs` writes the module into your project ... With that folder on Python's
+    path, the module reads `values.json` in the folder you run in"; § 10: "The folder is femkit's,
+    written again on each run")."""
+    import ast
+    import sys
+    assert kit.apply("project.stubs", project="laplace_square").ok()
+    python = laplace / ".femkit" / "python"
+    stub = python / "project" / "definitions.pyi"
+    declared = {n.target.id for n in ast.parse(stub.read_text(encoding="utf-8")).body if isinstance(n, ast.AnnAssign)}
+    listed = kit.run("project.defs", project="laplace_square", study="potential_distribution").names
+    assert declared == {n.name.split(".")[0] for n in listed}
+    stub.write_text("not a stub\n", encoding="utf-8")
+    assert kit.apply("project.stubs", project="laplace_square").ok()
+    assert {n.target.id for n in ast.parse(stub.read_text(encoding="utf-8")).body
+            if isinstance(n, ast.AnnAssign)} == declared                  # written again
+    assert prepped().ok()
+    (geometry,) = (run_folder(laplace) / "geometry").iterdir()
+    ran = subprocess.run([sys.executable, "-c", "import json\nimport project.definitions as defs\n"
+                                                "print(json.dumps(defs.frame.side))"],
+                         cwd=geometry, capture_output=True, text=True, timeout=60,
+                         env={**os.environ, "PYTHONPATH": str(python)})
+    assert ran.returncode == 0, ran.stderr
+    (handed,) = documents.read(str(geometry / "values.json"), documents.DEFS)["sets"]
+    assert json.loads(ran.stdout) == handed["defs"]["frame"]["side"]
+
+
 def test_each_read_of_defs_a_script_makes_is_in_its_stages_values_document_and_nothing_else(laplace, here):
     """Fails if a read of `defs` at a geometry script's top level, or in a function it calls, is not in
     its stage's values document, or anything the script does not read is; if a definition reaches it
@@ -2660,18 +2691,23 @@ def test_defs_engine_holds_each_value_as_the_engine_was_given_it_beside_femkits_
     `defs.engine`, each value as the engine was given it — in its row's unit, with its row's sign —
     the engine's name, and the section of the input that names its group, beside femkit's own value
     under `defs.conditions`; or if a line's `section` is other than the heading of the section holding
-    it, the one meaning a group's has (translation.md § 9's table: `defs.engine.conditions.<group>.
+    it, the one meaning a group's has; or if the names under `defs.engine` are other than those the
+    layout declares there (translation.md § 9's table: `defs.engine.conditions.<group>.
     <parameter>` "each value as the engine was given it: in its unit, with its sign"; `defs.engine.lines`
     "`section` (the heading of the input's section holding it, with its number, as for a group)"; ADR
     0034 decision 11)."""
     _right_normal_flux(laplace)
     kit.rewrite(laplace / "observables" / "midpoint_potential" / "observe.py", "    centre = defs.side / 2",
                 "    centre = defs.side / 2 + 0 * defs.conditions.right.value * defs.engine.conditions.right.value"
-                " * len(defs.engine.name + defs.engine.groups.right.section) * len(defs.engine.lines)")
+                " * len(defs.engine.name + defs.engine.groups.right.section) * len(defs.engine.lines)"
+                " * len(defs.engine)")
     assert prepped().ok()
+    declared = kit.opened(laplace).layout.defs
+    named = list(dict.fromkeys(pattern.split(".")[1] for pattern in declared.names))
     for folder in (run_folder(laplace) / "observe").iterdir():
         (handed,) = documents.read(str(folder / "values.json"), documents.DEFS)["sets"]
         defs = handed["defs"]
+        assert set(defs["engine"]) == set(named) | set(declared.given)  # what the layout declares under it
         assert defs["conditions"]["right"]["value"] == 1e-09
         assert defs["engine"]["conditions"]["right"]["value"] == -1e-09
         assert defs["engine"]["name"] == "elmer"

@@ -20,9 +20,10 @@ from pydantic import Field
 from femkit.core.schema import Model, as_quantity
 from femkit.core.units import Dimension, UnitError, Units
 from femkit.core.sentence import Sentence, say
+from femkit.projects.layout import NUMBERS
 
 #: The types a typed value's numbers may be.
-Type = Literal["int", "float", "complex"]
+Type = Literal[NUMBERS]
 ONE = "1"   # the unit of a plain number, an `int`'s alone
 
 

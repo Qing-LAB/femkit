@@ -227,6 +227,8 @@ class Checking:
     axes: Mapping[str, tuple] = field(default_factory=dict)   # each function an axis names that ran here, by its
                                          # name: its values as it returned them, in SI (models.md §§ 3, 5.1)
     axis_failures: Mapping[str, tuple] = field(default_factory=dict)   # each that failed: its line and why
+    keys: Mapping[str, Any] = field(default_factory=dict)   # femkit's keys, `keys.toml`, each table by its name
+                                         # (translation.md § 4): what the names under `defs` are read from
 
     @classmethod
     def of(cls, opened: Opened, ctx: Context, defined: Defined) -> "Checking":
@@ -251,7 +253,7 @@ class Checking:
                    whole=frozenset(defined.whole),
                    issues=tuple(defined.issues), known=project is not None and project.data is not None,
                    functions=dict(defined.functions), reads=dict(defined.reads), axes=dict(defined.axes),
-                   axis_failures=dict(defined.axis_failures))
+                   axis_failures=dict(defined.axis_failures), keys=catalogue.keys(ctx))
 
     def measure(self, part: ProjectPart, keys: tuple[str, ...], value: Any, dimension: Dimension | None = None,
                 what: str = "", *, definitions: bool = True, unit: str | None = None

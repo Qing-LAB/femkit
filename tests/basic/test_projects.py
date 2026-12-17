@@ -100,7 +100,7 @@ LAYOUT = {
         "cases": {"writer": "femkit", "moves": "yes", "holds": {"case": "{study}/{id}/case.json"}},
         "computed": {"writer": "femkit", "moves": "yes", "holds": {"definitions": "{study}/definitions.nc",
                                                                      "held_back": "{study}/held_back.json"}},
-        ".femkit": {"writer": "femkit", "moves": "local"},
+        ".femkit": {"writer": "femkit", "moves": "local", "holds": {"stubs": "python/project"}},
         "custom": {"writer": "person", "moves": "yes"},
         "replaced": {"writer": "femkit", "moves": "yes", "holds": {"moment": "{moment}"}},
     },

@@ -192,7 +192,7 @@ $ femkit project check
       components/slab/component.toml, line 63: assign.high.material
       right: `"dielectric_2"`
   x `defs.engine.groups.lower.regions` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
-      observables/layer_energies/observe.py, line 14
+      observables/layer_energies/observe.py, line 15
       one of: `low`, `left`, `middle`, `right`, `sides` or `high`
   ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
@@ -226,7 +226,7 @@ $ femkit project check
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `defs.engine.groups.lower.regions` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
-      observables/layer_energies/observe.py, line 14
+      observables/layer_energies/observe.py, line 15
       one of: `low`, `left`, `middle`, `right`, `sides` or `high`
   ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies

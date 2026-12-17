@@ -1,5 +1,6 @@
 """The verbs of a project's parts above the door that read no stage (models.md § 11.1): `project
-check`, `project graph` and `study list`. Each opens the project once, by its path from the projects
+check`, `project graph` and `study list`; and `project defs` and `project stubs`, the one list of the
+names a script reads under `defs` (translation.md § 10). Each opens the project once, by its path from the projects
 root or by the folder the command runs in (projects.md § 1), and runs every check once; none
 writes. `case list`, `study flow` and `study prep` read or make stages, so the workflow declares
 them (workflow.md § 7); what they share of these lies in the library module `check`, never here: an
@@ -15,19 +16,22 @@ person's words."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic import Field
 
-from femkit.core import commandline, reports, text, view
-from femkit.core.operations import Context, Result, operation
+from femkit.core import commandline, persist, reports, text, view
+from femkit.core.issues import Issue
+from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import Model
 from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
-from femkit.models import cases, definitions, graph, study
+from femkit.models import cases, defs, definitions, graph, study
 from femkit.models.check import PREPS, SOLVERS, Checked, StudyRow, check, checked, named_study, seen, studies
-from femkit.models.requests import PROJECT_GRAPH, STUDY_LIST, GraphRequest
+from femkit.models.requests import PROJECT_DEFS, PROJECT_GRAPH, PROJECT_STUBS, STUDY_LIST, DefsRequest, GraphRequest
 from femkit.projects.requests import PROJECT_CHECK
 from femkit.projects.requests import ProjectRequest
-from femkit.projects import checking
+from femkit.projects import checking, door
 from femkit.projects import state as part_state
 from femkit.projects.addresses import Address
 
@@ -151,6 +155,124 @@ def project_graph(req: GraphRequest, ctx: Context) -> GraphResult:
     built, loose = graph.build(whole.c, whole.found, whole.observed, facts(whole, ctx), paired)
     return GraphResult(project=whole.opened.project.name, study=req.study, graph=built, issues=loose,
                        mermaid=req.mermaid)
+
+
+# ------------------------------------------------------------------ the names under `defs`
+
+#: The code of the note that a study adds names (translation.md § 10).
+STUDY_UNCHOSEN = "study-unchosen"
+
+
+class NameRow(Model):
+    name: str = Field(description="the name, as a script reads it after `defs.`")
+    holds: str = Field(description="what it holds: a number of its type, a word, a list or a table")
+    unit: str = Field(description="its unit: in SI, or in each component's frame, or each engine's")
+    read_by: str = Field(description="the scripts that can read it", title="read by")
+    sentence: str = Field(description="what it is", title="what it is")
+
+
+class DefsResult(Result):
+    project: str = Field(description="the project, by its path under the projects root")
+    study: str | None = Field(default=None, description="the study whose names are added; none: the names that need "
+                                                        "no study")
+    names: list[defs.Name] = Field(default_factory=list, description="each name under `defs`",
+                                   json_schema_extra={"doc": "translation.md § 10"})
+
+    @property
+    def report(self) -> view.Report:
+        counted = say(text.count(len(self.names), "name"))
+        head = reports.line(PROJECT_DEFS, "listed", project=self.project, names=counted) if self.study is None else \
+            reports.line(PROJECT_DEFS, "listed_for", project=self.project, study=self.study, names=counted)
+        return view.Report(blocks=[view.Text(text=head), view.Table.of(NameRow, [
+            {"name": n.name, "holds": n.type, "read_by": ", ".join(n.scripts), "sentence": n.sentence,
+             "unit": defs.unit_said(n) or ""} for n in self.names],
+            "name", "holds", "unit", "read_by", "sentence")])
+
+
+@operation(PROJECT_DEFS, result=DefsResult)
+def project_defs(req: DefsRequest, ctx: Context) -> DefsResult:
+    """List every name your scripts read under `defs`: what it holds, its unit, the scripts that can
+    read it and what it is. Without --study, your definitions and each length in each component's
+    frame; with it, that study's physics, materials, groups, mesh, numerics and engine too. Changes
+    nothing."""
+    opened, c, _ = checked(req, ctx)
+    paired = named_study(opened, req.study) if req.study is not None else None
+    issues = [] if paired is not None else [Issue(
+        severity="info", code=STUDY_UNCHOSEN, subject=opened.project.name,
+        sentence=say("a study adds the names of its physics, its materials, its groups, its mesh, its numerics and "
+                     "its engine: name one with {option}",
+                     option=commandline.spelling("study", DefsRequest.model_fields["study"]).flag),
+        next=(view.command(PROJECT_DEFS, project=opened.project.name,
+                           fills=[view.Fill(field="study", label="the study whose names to add")]),))]
+    return DefsResult(project=opened.project.name, study=req.study, names=defs.listed(c, paired), issues=issues)
+
+
+def stubs(req: ProjectRequest, ctx: Context) -> tuple[str, str, Path, dict[str, str]]:
+    """What `project stubs` writes (translation.md §§ 9, 10): the project, by its name and its lock's
+    subject; the folder; and each file by its name — the package, the module every script imports,
+    femkit's own, and the stub of the names of every study of the project together, each once."""
+    opened, c, _ = checked(req, ctx)
+    kind = opened.layout.kind_of(study.KEY)
+    names: dict[str, defs.Name] = {}
+    for paired in [None, *sorted((p for p in opened.parts.values() if p.address.kind == kind),
+                                 key=lambda p: p.address.name)]:
+        for n in defs.listed(c, paired):
+            names.setdefault(n.name, n)
+    package, module = (catalogue.program_source(p) for p in defs.STUB_PROGRAMS)
+    return opened.project.name, opened.project.subject, opened.project.path(door.stubs_folder(opened.layout)), {
+        Path(package).name: persist.read_bytes(package).decode("utf-8"),
+        Path(module).name: persist.read_bytes(module).decode("utf-8"),
+        f"{Path(module).stem}.pyi": defs.stub(names.values())}
+
+
+class StubsOutcome(Outcome):
+    project: str = Field(description="the project, by its path under the projects root")
+    folder: str = Field(description="the folder written: put its parent on Python's path")
+    written: list[str] = Field(default_factory=list, description="each file written, by its name")
+
+    @property
+    def report(self) -> view.Report:
+        """What it wrote, where, and the folder to put on Python's path; or that it wrote nothing."""
+        if self.status != "done":
+            return view.Report(blocks=[view.Text(text=reports.line(PROJECT_STUBS, "not_written", project=self.project))])
+        return view.Report(blocks=[view.Text(text=reports.line(
+            PROJECT_STUBS, "written", project=self.project, files=self.written, folder=Path(self.folder),
+            path=Path(self.folder).parent))])
+
+
+@operation(PROJECT_STUBS, result=StubsOutcome, subject="plan")
+class ProjectStubs:
+    """Write the module your scripts import, project.definitions, and its stub of every name under
+    `defs` into the project's `.femkit/python/project/`: with `.femkit/python` on Python's path, a
+    script runs by hand in a stage's folder, and your own editor completes `defs.` names. Written
+    again each time; never part of your project's data."""
+
+    def observe(self, req: ProjectRequest, ctx: Context) -> dict:
+        """The SHA-256 of each file it would write."""
+        _, _, folder, files = stubs(req, ctx)
+        return {"folder": str(folder), "files": {n: persist.digest(t) for n, t in files.items()}}
+
+    def plan(self, req: ProjectRequest, ctx: Context) -> Plan:
+        """One step: the folder written again whole, each file named, under the project's lock."""
+        name, subject, folder, files = stubs(req, ctx)
+        return Plan(subjects=(subject,), steps=(Step(
+            id="write", describe=f"write {', '.join(files)} into {text.path(folder)}"),),
+            holds={"project": name, "folder": str(folder), "files": files})
+
+    def apply(self, plan: Plan, ctx: Context, observer) -> StubsOutcome:
+        held = plan.holds
+        folder = Path(held["folder"])
+
+        def do(step: Step, where: Path):
+            fresh = folder.with_name(f".{folder.name}.new")
+            persist.remove(fresh)
+            persist.write_folder(fresh, {n: t.encode("utf-8") for n, t in held["files"].items()})
+            persist.replace_folder(fresh, folder)
+            return "done", None
+
+        status, log = run_steps(plan, ctx, observer, do)
+        return StubsOutcome(plan=plan, status=status, log=str(log), project=held["project"], folder=str(folder),
+                            written=list(held["files"]) if status == "done" else [])
 
 
 # ------------------------------------------------------------------ studies

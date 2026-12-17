@@ -201,6 +201,7 @@ class Key:
     fields: tuple[str, ...] | None = None             # where it joins parts: each part's field, in their order
     levels: tuple[str, ...] = documents.LEVELS        # where it stands on a group: the levels it may stand on
     unspecified: bool = False                         # its `body` row states its placeholder
+    said: str | None = None                           # its declaration's sentence, where it states one
 
     @property
     def valued(self) -> bool:
@@ -286,8 +287,8 @@ def declared(keys: Mapping[str, KeyTable], formulation: Any, properties: Mapping
     """Each map key of the tables ``keys`` holds that ``formulation`` declares, and femkit's own
     values', by its name (translation.md § 4): read from the formulation's field each table names —
     its entries' names, each entry's parameters, or the words of one key's choices — with the unit of
-    each value where the table says it is declared, the levels it may stand on where the table says
-    its entries state them, and whether its `body` row states its placeholder; a table a part's schema
+    each value where the table says it is declared, its declaration's sentence, the levels it may stand
+    on where the table says its entries state them, and whether its `body` row states its placeholder; a table a part's schema
     declares gives none here (`schema check`'s, definitions.md § 2.3). What the load check holds an
     engine's rows to, and the keys the match makes a step's kind and a physics' meaning lines of."""
     out: dict[str, Key] = {}
@@ -305,12 +306,21 @@ def declared(keys: Mapping[str, KeyTable], formulation: Any, properties: Mapping
                 given = getattr(spec, "parameters", {}) if t.parameters else {}
                 stands = {"levels": tuple(spec.levels)} if t.levels else {}
                 out |= {f"{table}.{entry}.{p}": Key(f"{table}.{entry}.{p}", t.group, unit=ps.unit,
-                                                    unspecified=t.unspecified, **stands)
+                                                    unspecified=t.unspecified, said=ps.description, **stands)
                         for p, ps in given.items()}
                 if not given:
                     out[f"{table}.{entry}"] = Key(f"{table}.{entry}", t.group, unit=_unit(t, entry, spec, properties),
-                                                  unspecified=t.unspecified, **stands)
+                                                  unspecified=t.unspecified, said=_said(t, entry, spec, properties),
+                                                  **stands)
     return out
+
+
+def _said(t: KeyTable, entry: str, spec: Any, properties: Mapping[str, Any]) -> str | None:
+    """The sentence of a key with no parameter, where its table says it is declared: its entry's, or
+    the property list's, by the entry's name; none where neither states one."""
+    if t.unit == "property":
+        return properties[entry].description if entry in properties else None
+    return getattr(spec, "description", None)
 
 
 def _unit(t: KeyTable, entry: str, spec: Any, properties: Mapping[str, Any]) -> str | None:

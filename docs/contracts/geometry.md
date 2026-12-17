@@ -106,9 +106,8 @@ engine's route starts from it.
   Python runs a file, its arguments `OUTPUT [MESH]`. A script that
   hard-codes every size reads nothing under `defs`. By hand,
   `python geometry.py OUTPUT [MESH]` does the same, with the module
-  `project stubs` writes on Python's path (not built yet, plan § 4,
-  checklist item 14e, step 7c). femkit's templates are written to this
-  hand-over.
+  `project stubs` writes on Python's path ([`translation.md`](translation.md)
+  § 9). femkit's templates are written to this hand-over.
 - **What a script may import** is what its environment's definition lists
   under `modules` (`femkit/data/environments/gmsh.toml` for `gmsh`), the
   packages its project lists in its project file's `[packages]`, a zip

@@ -612,8 +612,10 @@ layers that share the face between them. It names the groups component.toml prom
 femkit runs it through its geometry program, which hands it the case's values under `defs` and
 OUTPUT, the file to write the geometry to, in the format its extension names. It reads the slab's
 lengths each as `defs.frame.<name>`, in the frame's unit (metres here). The script builds the shapes
-and names the groups; femkit meshes them next. Run by hand, it needs the module
-`femkit project stubs` writes, which is not built yet.
+and names the groups; femkit meshes them next. To run it by hand, run it in its stage's folder, in
+its stage's environment, entered as its run script enters it (`bash run.sh --dry-run` there prints
+how), with `<project>/.femkit/python`, which `femkit project stubs` writes, on Python's path.
+`bash run.sh` stays the one way to run the stage again.
 """
 
 import sys
@@ -1482,9 +1484,9 @@ $ cat ~/femkit-projects/layers/observables/layer_potentials/observe.py
 # one argument, `case`: its solve's finished run, `case.run`, and `case.study`. It reads every other
 # value through `defs`: the project's definitions, `defs.<name>`, in SI units. It returns a number,
 # in SI units. femkit runs this file after each case's solve, through its observe program, in the
-# `postprocess` environment; run by hand, it needs the module `femkit project stubs` writes, which
-# is not built yet. Reading the potential from the solve is not written yet, so each function says
-# what it would read and computes nothing.
+# `postprocess` environment; your own editor completes `defs.` names with the folder `femkit project
+# stubs` writes, `.femkit/python`, on its path. Reading the potential from the solve is not written
+# yet, so each function says what it would read and computes nothing.
 
 import project.definitions as defs
 
@@ -1513,9 +1515,10 @@ $ cat ~/femkit-projects/layers/observables/layer_energies/observe.py
 # one argument, `case`: its solve's finished run, `case.run`, and `case.study`. It reads every other
 # value through `defs`: each group in the engine's mesh, `defs.engine.groups.<name>`, with its
 # regions there. It returns a number, in SI units. femkit runs this file after each case's solve,
-# through its observe program, in the `postprocess` environment; run by hand, it needs the module
-# `femkit project stubs` writes, which is not built yet. Reading each layer's energy from the solve
-# is not written yet, so each function says what it would read and computes nothing.
+# through its observe program, in the `postprocess` environment; your own editor completes `defs.`
+# names with the folder `femkit project stubs` writes, `.femkit/python`, on its path. Reading each
+# layer's energy from the solve is not written yet, so each function says what it would read and
+# computes nothing.
 
 import project.definitions as defs
 
@@ -1723,6 +1726,60 @@ Take both back out:
 
 Its keys: the `ObservablesPart`, `Observable` and `Takes` tables of the
 [parts' format page](../formats/parts.md).
+
+## The names your scripts read — `project defs` and `project stubs`
+
+Every script reads its values one way, `import project.definitions as
+defs`. `femkit project defs` lists every name under `defs`: what it holds,
+its unit, the scripts that can read it, and what it is:
+
+```console
+$ femkit project defs --project square
+[project defs] `square`: 3 names your scripts read; a study adds more
+  name        holds  unit        read by                     what it is
+  side        float  m           definitions.py, observe.py  the square's side; its script reads it
+  bias        float  V           definitions.py, observe.py  the potential the right side is held at
+  frame.side  float  m (square)  geometry.py, observe.py     the square's side; its script reads it, in the component frame's unit, as its geometry script builds in it
+  - a study adds the names of its physics, its materials, its groups, its mesh, its numerics and its engine: name one with `--study`
+      femkit project defs --project square --study STUDY
+```
+
+Without `--study`, it lists your definitions, in SI units, and each length
+again under `frame`, in each component's frame unit: what a geometry script
+reads. With `--study potential_distribution`, it adds the names of that
+study's physics, materials, groups, mesh and numerics, and of what the
+engine was given, `defs.engine`, each with each engine's unit.
+
+On the page, the text editor offers these names as you type `defs.` in a
+script, the names that script can read and no others, and shows each one's
+sentence when you hover over it.
+
+For your own editor, `femkit project stubs` writes the module and a stub
+file listing every name, with its sentence, into the project's
+`.femkit/python/project/`:
+
+```console
+$ femkit project stubs --project square --yes
+[project stubs] plan: 1 step
+  1. write __init__.py, definitions.py, definitions.pyi into ~/femkit-projects/square/.femkit/python/project
+[project stubs] 1 step; logs in `~/.local/share/femkit/state/operations/project-square/20261217T073032.867472Z`
+[1/1] write __init__.py, definitions.py, definitions.pyi into ~/femkit-projects/square/.femkit/python/project
+[project stubs] `square`: wrote `__init__.py`, `definitions.py` and `definitions.pyi` into `~/femkit-projects/square/.femkit/python/project`; put `~/femkit-projects/square/.femkit/python` on Python's path
+```
+
+Put `.femkit/python` on your editor's Python path, and it completes `defs.`
+names too. The folder is femkit's: written again each time you run the
+command, and never copied with the project. Run `project stubs` again after
+you add a definition or a study, so the stub lists the new names.
+
+**Running a script by hand.** To try a geometry script yourself, run it in
+its stage's folder, in its stage's environment, entered as its run script
+enters it — `bash run.sh --dry-run` there prints how — with
+`<project>/.femkit/python` on Python's path:
+`python geometry.py geometry.xao`. It reads the values that folder's
+`values.json` holds, as femkit's own run does (chapter 7 shows where a
+stage's folder is), and a read of a name the folder does not hold stops at
+once, naming it. To run a stage again, `bash run.sh` stays the one way.
 
 ## Your own files — `custom/`
 

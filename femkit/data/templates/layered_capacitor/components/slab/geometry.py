@@ -7,8 +7,10 @@ layers that share the face between them. It names the groups component.toml prom
 femkit runs it through its geometry program, which hands it the case's values under `defs` and
 OUTPUT, the file to write the geometry to, in the format its extension names. It reads the slab's
 lengths each as `defs.frame.<name>`, in the frame's unit (metres here). The script builds the shapes
-and names the groups; femkit meshes them next. Run by hand, it needs the module
-`femkit project stubs` writes, which is not built yet.
+and names the groups; femkit meshes them next. To run it by hand, run it in its stage's folder, in
+its stage's environment, entered as its run script enters it (`bash run.sh --dry-run` there prints
+how), with `<project>/.femkit/python`, which `femkit project stubs` writes, on Python's path.
+`bash run.sh` stays the one way to run the stage again.
 """
 
 import sys

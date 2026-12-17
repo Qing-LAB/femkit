@@ -765,6 +765,14 @@ def definitions_file(opened: Opened, study: str) -> str:
     return _formed(opened, "definitions", study=study)
 
 
+def stubs_folder(layout: Layout) -> str:
+    """femkit's folder of the module every script of the person's imports and its stub, from the
+    project's folder (translation.md §§ 9, 10), as the layout declares the folder that holds it:
+    `.femkit/python/project` — what `project stubs` writes, its parent the folder a script run by hand
+    puts on Python's path."""
+    return render(layout.formed("stubs"), {})
+
+
 def held_back_file(layout: Layout, study: str) -> str:
     """A study's held-back record, from the project's folder (projects.md § 2; workflow.md § 6), by its
     study, as the layout declares the folder that holds it: `computed/<study>/held_back.json` — what

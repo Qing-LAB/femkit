@@ -26,6 +26,7 @@ import { forget, keep, languageOf, type Language, useEdit } from "../kernel/edit
 import { useMarks } from "../kernel/marks";
 import { drawn } from "../kernel/sentence";
 import { adopting } from "../kernel/styles";
+import { aliasOf, chainAt } from "../kernel/python";
 import { keyAt, tableFold, type KeyPlace } from "../kernel/toml";
 import { kindOf, optional, type Schema } from "../kernel/schema";
 import { ActionButton } from "./ActionButton";
@@ -41,16 +42,35 @@ import "./TextEditor.css";
 // the tokens'. Each finding the server gives is at its line and key: the key underlined, the line
 // marked by its severity, its sentence and what would be right beneath it — CodeMirror's diagnostics,
 // fed the findings as they are. Each key's help on hover, and the keys the file may hold and each
-// key's allowed values offered as the person types — all from the node's keys alone; nothing is
-// typed for them, and the text is exactly what was typed. Search, line numbers, folding and the
+// key's allowed values offered as the person types — all from the file's keys alone: a part's own
+// file its node's, a script its own, the names under `defs` it can read, at the chain written after
+// `defs.` (`chainAt`); nothing is typed for them, and the text is exactly what was typed. Search, line numbers, folding and the
 // keyboard are CodeMirror's own, and its undo while typing; femkit never undoes a saved file. The
 // save is the file's own action, carried through the action machine docked beside the workspaces:
 // its plan — the change's impact — shown first and marked on the diagrams, applied with its digest.
 
-/** The languages the editor carries, by the declaration's names: each one's reading of a text. */
-const LANGUAGES: Record<Language, () => Extension> = {
-  toml: () => [StreamLanguage.define(toml), foldService.of((state, from, to) => tableFold(state.doc.toString(), from, to))],
-  python: () => python(),
+/** How a language finds its keys: where a key stands at a place in the text — the whole word with
+ *  ``whole`` — among the file's ``keys``; and whether a place is a chain of names, which offers a table
+ *  and a name alike, as soon as its dot is typed. */
+interface Keyed {
+  extension: () => Extension;
+  place: (text: string, pos: number, whole: boolean, keys: Field[]) => KeyPlace | null;
+  chained: boolean;
+}
+
+/** The languages the editor carries, by the declaration's names: each one's reading of a text, and how
+ *  it finds a key — a TOML file's by its key's place, a script's by its chain of names under `defs`. */
+const LANGUAGES: Record<Language, Keyed> = {
+  toml: {
+    extension: () => [StreamLanguage.define(toml), foldService.of((state, from, to) => tableFold(state.doc.toString(), from, to))],
+    place: (text, pos) => keyAt(text, pos),
+    chained: false,
+  },
+  python: {
+    extension: () => python(),
+    place: (text, pos, whole, keys) => chainAt(text, pos, whole, aliasOf(keys)),
+    chained: true,
+  },
 };
 
 /** How many tips have been shown: each one's name, for the page's own drawing of it. */
@@ -188,9 +208,15 @@ export function TextEditor({ file, keys = [], issues, line }: {
     };
     const keyed = () => now.current.keys.length > 0;
 
+    // Where a key stands at a place in the text, as the file's language finds it.
+    const reading = language ? LANGUAGES[language] : null;
+    const placed = (text: string, pos: number, whole: boolean): KeyPlace | null =>
+      reading ? reading.place(text, pos, whole, now.current.keys) : null;
+    const chained = !!reading?.chained;
+
     const hover = hoverTooltip((v, pos) => {
       if (!keyed()) return null;
-      const place = keyAt(v.state.doc.toString(), pos);
+      const place = placed(v.state.doc.toString(), pos, true);
       const field = place && place.side !== "value" ? named(now.current.keys, place.path) : undefined;
       if (!place || !field) return null;
       return { pos: place.from, end: place.to, above: true, create: () => show(document.createElement("div"), field) };
@@ -198,7 +224,7 @@ export function TextEditor({ file, keys = [], issues, line }: {
 
     const complete = (context: CompletionContext): CompletionResult | null => {
       if (!now.current.writing || !keyed()) return null;
-      const place: KeyPlace | null = keyAt(context.state.doc.toString(), context.pos);
+      const place = placed(context.state.doc.toString(), context.pos, false);
       if (!place) return null;
       const keysNow = now.current.keys;
       const info = (field: Field) => () => show(document.createElement("div"), field);
@@ -211,13 +237,17 @@ export function TextEditor({ file, keys = [], issues, line }: {
         options = (values as unknown[]).map((v) => ({ label: written(v), type: "enum", info: info(field) }));
       } else {
         const parent = place.path.slice(0, -1);
-        options = under(keysNow, parent).filter((k) => (place.side === "table") === isTable(k)).map((k) => {
+        options = under(keysNow, parent).filter((k) => chained || (place.side === "table") === isTable(k)).map((k) => {
           const name = (k.key ?? "").split(".").pop()!;
-          return { label: name === "*" ? k.label : name, type: place.side === "table" ? "namespace" : "property",
+          return { label: name === "*" ? k.label : name,
+                   type: place.side === "table" || (chained && isTable(k)) ? "namespace" : "property",
                    detail: k.required ? undefined : page.says.optional, info: info(k) };
         });
       }
-      if (!options.length || (!context.explicit && place.from === context.pos && place.side !== "value")) return null;
+      // A key is offered once its first letter is typed, or when asked; a name under `defs` as soon as
+      // its dot is.
+      if (!options.length || (!context.explicit && !chained && place.from === context.pos
+                              && place.side !== "value")) return null;
       return { from: place.from, options, validFor: /^[\w"'-]*$/ };
     };
 
@@ -230,7 +260,7 @@ export function TextEditor({ file, keys = [], issues, line }: {
         keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap,
                    ...completionKeymap, ...lintKeymap]),
         syntaxHighlighting(classHighlighter),
-        language ? LANGUAGES[language]() : [],
+        language ? LANGUAGES[language].extension() : [],
         writable.current.of(EditorState.readOnly.of(true)),
         notes, hover,
         EditorView.contentAttributes.of({ "aria-label": file.path }),

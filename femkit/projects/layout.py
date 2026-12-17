@@ -112,7 +112,7 @@ class PartKind(Model):
 #: demo, what one replacement moved aside, by its moment (projects.md § 7). The layout declares each
 #: once.
 FORMED = {"stage": ("study", "machine", "kind", "id"), "job": ("study", "machine", "name"), "case": ("study", "id"),
-          "definitions": ("study",), "held_back": ("study",), "moment": ("moment",)}
+          "definitions": ("study",), "held_back": ("study",), "moment": ("moment",), "stubs": ()}
 
 
 class Folder(Model):
@@ -228,15 +228,50 @@ class ScriptReads(Model):
                             json_schema_extra={"doc": "models.md §§ 3, 5.2"})
 
 
+#: What a name under `defs` holds, as the list of the names says it (translation.md § 10) — a number of
+#: its type, a word, a list, or a table of names — each with its JSON schema type, as a key's fragment
+#: writes it (web.md § 8.3), and its Python type, as a stub writes it: the one table of them. A
+#: definition's type is one of the numbers (`NUMBERS`; models.md § 3).
+HOLDS = {"int": ("integer", "int"), "float": ("number", "float"), "complex": ("number", "complex"),
+         "word": ("string", "str"), "list": ("array", "list"), "table": ("object", "dict")}
+NUMBERS = ("int", "float", "complex")
+
+
+class Named(Model):
+    """One of femkit's own names under `defs` that no declaration of a key states (translation.md § 10):
+    what it holds, and its sentence."""
+
+    type: Literal[tuple(HOLDS)] = Field(description="what it holds: a number of its type, a word, a list or a table")
+    sentence: str = Field(description="what it is, in one plain sentence")
+
+
+class Said(Model):
+    """The words the list of the names under `defs` adds to a declaration's sentence (translation.md
+    § 10)."""
+
+    definition: str = Field(description="a definition's sentence, where no comment above it in the project file says "
+                                        "what it is")
+    frame: str = Field(description="what a length under `frame` adds to its definition's sentence")
+    given: str = Field(description="what a value under `engine` adds to femkit's own value's sentence")
+
+
 class Defs(Model):
-    """What the scripts read under `defs` (translation.md § 9): the names femkit gives, each a table,
-    and, beside each script's file, where each name can be read — the one declaration the static
-    reader's check and the names' list read."""
+    """What the scripts read under `defs` (translation.md §§ 9, 10): the names femkit gives, each a
+    table; beside each script's file, where each name can be read — the one declaration the static
+    reader's check and the names' list read; and what the list says of femkit's own names that no
+    declaration of a key states, each by its chain, `*` standing for a name of yours."""
 
     tables: list[str] = Field(default_factory=list, description="the names femkit gives under `defs`, each a table: "
                                                                 "no definition is named as one")
     scripts: dict[str, ScriptReads] = Field(default_factory=dict, description="each script, by its file's name, with "
                                                                               "what it reads; none: no script is read")
+    keys: dict[str, str] = Field(default_factory=dict, description="each of femkit's tables whose names femkit's keys "
+                                 "declare (`keys.toml`), with the table of keys that declares them")
+    given: dict[str, str] = Field(default_factory=dict, description="each table under `engine` holding each value as "
+                                  "the engine was given it, one of femkit's, with the kind of value its lines hand")
+    names: dict[str, Named] = Field(default_factory=dict, description="each of femkit's own names no other declaration "
+                                    "states — those under `engine` — by its chain, `*` a name of yours")
+    said: Said | None = Field(default=None, description="the words the list adds to a declaration's sentence")
 
 
 class Layout(Model):

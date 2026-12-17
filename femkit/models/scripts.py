@@ -192,6 +192,36 @@ def definitions_read(read: Iterable[str], tables: Iterable[str], lengths: Iterab
     return dict(sorted(out.items()))
 
 
+# ------------------------------------------------------------------ what a script can read
+
+#: Why a script cannot read a name under `defs` (translation.md § 9's table, the layout's
+#: `[defs.scripts]`): its table is none it reads; a name under `frame` that is no length; a length
+#: read as `defs.<name>` where lengths are the frame's; a definition of another dimension than those it
+#: reads; a complex one where it reads real numbers alone.
+TABLE, NOT_A_LENGTH, IN_METRES, NOT_ITS_DIMENSION, COMPLEX = (
+    "table", "not-a-length", "in-metres", "not-its-dimension", "complex")
+
+
+def refusal(rule: ScriptReads, table: str, *, dimension: Any = None, complex_: bool = False) -> str | None:
+    """Why the script whose row of the layout is ``rule`` cannot read a name under ``table`` — the
+    person's definitions, `DEFINITIONS`; the frame, `FRAME`; or another of femkit's tables — of a
+    definition of ``dimension``, complex where ``complex_``; none where it can: the one rule of where
+    each name can be read, which the check words at the line and the list of names reads
+    (translation.md §§ 9, 10)."""
+    if table not in rule.reads:
+        return TABLE
+    if table == FRAME:
+        if dimension != LENGTH:
+            return NOT_A_LENGTH
+        return COMPLEX if rule.real and complex_ else None
+    if table == DEFINITIONS and rule.dimensions is not None:
+        if dimension == LENGTH:
+            return IN_METRES
+        if dimension is not None and dimension not in [DIMENSIONS[d] for d in rule.dimensions]:
+            return NOT_ITS_DIMENSION
+    return COMPLEX if table == DEFINITIONS and rule.real and complex_ else None
+
+
 # ------------------------------------------------------------------ the check of what a script reads
 
 def missing(tree: Any, names: list[str]) -> int | None:
@@ -219,14 +249,14 @@ def held_to(opened: Opened, found: Script, *, defined: Iterable[str], dimensions
         names = chain.split(".")
         first = names[0]
         if first in tables:
-            if first not in rule.reads:
+            if refusal(rule, first) == TABLE:
                 yield _not_here(opened, found, chain, first)
             elif first == FRAME and known:
                 for name in [names[1]] if len(names) > 1 else [n for n in defined if dimensions.get(n) == LENGTH]:
                     yield from _frame(opened, found, chain, name, defined, dimensions, complexes)
             elif first != FRAME:
                 yield from _named(opened, found, chain, names, named)
-        elif DEFINITIONS not in rule.reads:
+        elif refusal(rule, DEFINITIONS) == TABLE:
             yield _not_here(opened, found, chain, DEFINITIONS)
         elif known and first not in defined:
             yield at(opened, found, chain, "no-such-definition",
@@ -266,11 +296,12 @@ def _frame(opened: Opened, found: Script, chain: str, name: str, defined: list[s
                  say("{read} names no definition{meant}", read=f"{ALIAS}.{FRAME}.{name}",
                      meant=meant(name, defined, shown=lambda n: f"{ALIAS}.{FRAME}.{n}")),
                  choices=closest(name, defined), label=name)
-    elif dimensions.get(name) != LENGTH:
+    elif (why := refusal(found.rule, FRAME, dimension=dimensions.get(name), complex_=name in complexes)) \
+            == NOT_A_LENGTH:
         yield at(opened, found, chain, "read-not-here",
                  say("{read} holds lengths alone, and {name} is no length: read it as {right}",
                      read=f"{ALIAS}.{FRAME}", name=name, right=f"{ALIAS}.{name}"), right=f"{ALIAS}.{name}")
-    elif found.rule.real and name in complexes:
+    elif why == COMPLEX:
         yield at(opened, found, chain, "read-not-here",
                  say("{file} reads a real number, and {name} is a complex definition", file=found.held.name,
                      name=name))
@@ -281,19 +312,17 @@ def _only_some(opened: Opened, found: Script, chain: str, name: str, dimensions:
     """A definition read as `defs.<name>` where its script reads only some (the layout's `dimensions`
     and `real`): a length, read in the frame's unit as `defs.frame.<name>`; another dimension, or a
     complex number, `read-not-here`."""
-    rule = found.rule
-    dimension = dimensions.get(name)
-    allowed = [DIMENSIONS[d] for d in rule.dimensions] if rule.dimensions is not None else None
-    if allowed is not None and dimension == LENGTH:
+    why = refusal(found.rule, DEFINITIONS, dimension=dimensions.get(name), complex_=name in complexes)
+    if why == IN_METRES:
         yield at(opened, found, chain, "read-not-here",
                  say("{file} reads a length in its frame's unit: {read} is in metres; read {right}",
                      file=found.held.name, read=f"{ALIAS}.{name}", right=f"{ALIAS}.{FRAME}.{name}"),
                  right=f"{ALIAS}.{FRAME}.{name}")
-    elif allowed is not None and dimension is not None and dimension not in allowed:
+    elif why == NOT_ITS_DIMENSION:
         yield at(opened, found, chain, "read-not-here",
                  say("{file} reads a length, an angle or a number, and {name} is none of them",
                      file=found.held.name, name=name))
-    elif rule.real and name in complexes:
+    elif why == COMPLEX:
         yield at(opened, found, chain, "read-not-here",
                  say("{file} reads a real number, and {name} is a complex definition", file=found.held.name,
                      name=name))

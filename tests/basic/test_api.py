@@ -1378,6 +1378,7 @@ PLANNED_ON = {
     "project.remove": lambda w: {"project": "first"},
     "project.restore": lambda w: {"trashed": w["entry"]},
     "project.archive": lambda w: {"project": "first"},
+    "project.stubs": lambda w: {"project": "first"},
     "project.upload": lambda w: {"project": "first", "folder": "custom", "file": _uploaded(b"mine\n")},
     "serve.start": "it starts the page's server, which needs the web environment: the web tier's",
     "serve.foreground": "it runs the page's server, which needs the web environment: the web tier's",

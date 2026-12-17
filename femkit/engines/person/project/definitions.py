@@ -80,8 +80,8 @@ def __read__(chain, names, name):
     the chain read, where the table holds no such name, or it starts with two underscores."""
     read = f"{chain}.{name}" if chain else name
     if name.startswith("__") or name not in names:
-        raise AttributeError(f"defs.{read} is not among the values your script was handed: only the names "
-                             f"femkit's check found it reads are (translation.md § 9)", name=read)
+        raise AttributeError(f"defs.{read} is not among the values your script was handed: it was handed only "
+                             f"the names femkit found it reads", name=read)
     return __value__(read, names[name])
 
 

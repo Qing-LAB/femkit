@@ -51,12 +51,14 @@ from __future__ import annotations
 import itertools
 from dataclasses import dataclass, replace
 from fractions import Fraction
-from typing import Any, Mapping
+from types import SimpleNamespace
+from typing import Any, Collection, Mapping
 
 from femkit.core.errors import Refused
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Quantity, UnitError, Units
-from femkit.definitions.engines import EVERY, JOINED, Default, Engine, KeyTable, Row, common, declared, schema_keys
+from femkit.definitions.engines import (EVERY, JOINED, Default, Engine, KeyTable, Row, common, declared, mesh_route,
+                                       schema_keys, stages_kept)
 from femkit.engines import form, parsing
 from femkit.engines.stages import documents
 from femkit.models import cases
@@ -400,10 +402,10 @@ def matching(lines: Lines, definition: Engine, engine: str, route: list[tuple[st
     kept = set(common(route))
     found: list[Matching] = []
     for s in (*own, *lines.lines):
-        if s.level is not None and s.level not in kept:
+        if not keeps(s.level, kept):
             found.append(Matching(s, s.level, None, UNSUPPORTED, _dropped(s, route, lines.dimension, engine)))
             continue
-        at, row = _row(rows[s.formulation], s)
+        at, row = row_at(rows[s.formulation], s.key, s.level, s.choice)
         if row is None:
             raise Defect(f"{engine}'s map has no row of {s.key} at {at or 'its one row'} — femkit's defect")
         if not all(choices.get(k) == v for k, v in row.when.items()):
@@ -424,22 +426,56 @@ def _missing(name: str) -> list:
     raise Defect(f"femkit hands no value for its own key femkit.{name} — femkit's defect")
 
 
-def _row(table: Mapping[tuple[str, ...], Row], s: Stated) -> tuple[str | None, Row | None]:
-    """The row of a line (translation.md § 4): by its map key and its group's level; or by its choice —
-    the choice itself, then each with `*` in a part's place, fewest first, then `*`; or its key's one
-    row."""
-    parts = tuple(s.key.split("."))
-    if s.level is not None:
-        return s.level, table.get((*parts, s.level))
-    if s.choice is None:
+def row_at(table: Mapping[tuple[str, ...], Row], key: str, level: str | None,
+           choice: str | None = None) -> tuple[str | None, Row | None]:
+    """The row of a line of map key ``key`` (translation.md § 4): by its group's ``level``; or by its
+    ``choice`` — the choice itself, then each with `*` in a part's place, fewest first, then `*`; or its
+    key's one row. The one finder of a row, which the match and the list of the names read."""
+    parts = tuple(key.split("."))
+    if level is not None:
+        return level, table.get((*parts, level))
+    if choice is None:
         return None, table.get(parts)
-    words = s.choice.split(JOINED)
-    tried = [s.choice] + [JOINED.join(EVERY if i in starred else w for i, w in enumerate(words))
-                          for n in range(1, len(words)) for starred in itertools.combinations(range(len(words)), n)]
-    for choice in [*tried, EVERY]:
-        if (*parts, choice) in table:
-            return choice, table[(*parts, choice)]
-    return s.choice, None
+    words = choice.split(JOINED)
+    tried = [choice] + [JOINED.join(EVERY if i in starred else w for i, w in enumerate(words))
+                        for n in range(1, len(words)) for starred in itertools.combinations(range(len(words)), n)]
+    for one in [*tried, EVERY]:
+        if (*parts, one) in table:
+            return one, table[(*parts, one)]
+    return choice, None
+
+
+def keeps(level: str | None, kept: Collection[str]) -> bool:
+    """Whether a line on a group of ``level`` can be written where a case's route keeps ``kept``: a
+    line on no group always (translation.md § 5)."""
+    return level is None or level in kept
+
+
+def written_in(row: Row, si: str | None) -> str | None:
+    """The unit a row's keyword takes a quantity in: the row's, else femkit's own, ``si``, in the
+    engine's base units (models.md § 9.1, the one rule)."""
+    return row.unit or si
+
+
+def kept_in(definition: Engine, given: bool, frame: int, kinds: Mapping[str, Any],
+            tools: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """The levels of group the route a case's mesh takes in the engine ``definition`` keeps, in a frame
+    of dimension ``frame``, to a mesh the component's script writes where ``given`` (`common`;
+    translation.md § 5): each stage's tool found among the declarations of the type its kind names."""
+    return common(stages_kept(mesh_route(definition.route, given), SimpleNamespace(kinds=kinds),
+                              lambda t: tools.get(t, {}) if t is not None else {}, frame))
+
+
+def given_in(definition: Engine, formulation: str, key: str, level: str | None, kept: Collection[str],
+             si: str | None) -> str | None:
+    """The unit the engine ``definition`` is given femkit's value of map key ``key`` in, at a group's
+    ``level`` (translation.md §§ 5, 9): its row's unit, else femkit's own, ``si`` (`written_in`); none
+    where the match writes no line of it — a level the route keeps no group of, ``kept``; a row
+    `left_out` or `unsupported`; no row. What the list of the names gives `defs.engine`'s values by."""
+    if not keeps(level, kept) or formulation not in definition.maps:
+        return None
+    _, row = row_at(dict(definition.maps[formulation].rows()), key, level)
+    return written_in(row, si) if row is not None and row.outcome in form.WRITTEN else None
 
 
 def _dropped(s: Stated, route: list[tuple[str, str, list[str]]], frame: int, engine: str) -> Sentence:
@@ -485,7 +521,7 @@ def _value(g: Given, row: Row, units: Units, eu: Mapping[str, str], s: Stated, e
     if not isinstance(g.value, Quantity):
         return g.value, row.unit or "1"
     if row.unit is None:
-        return float(units.in_base(g.value, eu)), units.si(g.value.dimension)
+        return float(units.in_base(g.value, eu)), written_in(row, units.si(g.value.dimension))
     try:
         return float(units.convert(g.value, row.unit)), row.unit
     except UnitError as exc:

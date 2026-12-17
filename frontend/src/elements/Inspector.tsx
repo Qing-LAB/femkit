@@ -16,9 +16,10 @@ import "./Inspector.css";
 // note on it, whole; its next steps; its findings — a part's with its objects'; its facts; a stage's run
 // part and the line that opens its folder; its files' text in the text editor, each finding at its
 // line — an object's its part's, the node its `part` names — its own file with the help of every key
-// it may hold; its ports, each by its label and names — a stage's by what its file type is called —
-// a stage's outputs with the lines that open them; and what it is made from, each by what a person
-// calls it, leading there. Every word is the node's or the declaration's.
+// it may hold, a script with the names under `defs` it can read, its file's own keys; its ports, each
+// by its label and names — a stage's by what its file type is called — a stage's outputs with the
+// lines that open them; and what it is made from, each by what a person calls it, leading there.
+// Every word is the node's or the declaration's.
 
 // The text editor and its library, read when a node's text is first shown, not with the page.
 const TextEditor = lazy(() => import("./TextEditor").then((m) => ({ default: m.TextEditor })));
@@ -81,7 +82,7 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
                   tabs={files.map((f) => ({ key: f.address, label: f.path.split("/").pop() ?? f.path, title: f.path }))} />
           )}
           <Suspense fallback={<p className="inspector__loading">{says.loading}</p>}>
-            <TextEditor key={shown.address} file={shown} keys={shown.address === owner.address ? owner.keys : []}
+            <TextEditor key={shown.address} file={shown} keys={shown.address === owner.address ? owner.keys : shown.keys}
                         issues={issues} line={line} />
           </Suspense>
         </Section>

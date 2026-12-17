@@ -1437,10 +1437,9 @@ line heads its tables with its facts (§ 7.5):
     card says the word. The name stands in the inspector alone
     ([`api.md`](api.md) § 4.4).
   - `files` is each file it opens as, a
-    `NodeFile {address, path, text, sha256, save}`. A `NodeFile` holds its text, as
-    the file holds it, and its SHA-256. With the map, a script's also holds
-    its `keys`, the names under `defs` it can read (§ 8.3; not built yet,
-    plan § 4, checklist item 14e, step 7c). The door reads them once, and a save
+    `NodeFile {address, path, text, sha256, save, keys}`. A `NodeFile` holds its text, as
+    the file holds it, and its SHA-256. A script's also holds its `keys`,
+    the names under `defs` it can read (§ 8.3). The door reads them once, and a save
     sends them back ([`projects.md`](projects.md) § 7). A part opens as its
     file; a component also as its contract and its script. An object has no
     file of its own: the page shows its part's, the node `part` names, so a
@@ -1920,15 +1919,15 @@ entry the text writes, or shows commented out, is named by its own path. A
 key's fragment carries `enum`, `unit`, `dimension` (base unit to power) and
 `units` (the symbols the unit table reads for it). The editor's help on
 hover and its suggestions are these and nothing else
-([ADR 0024](../decisions/0024-codemirror-text-editor.md)). With the map
-(plan § 4, T, "The map"), in a Python script the editor also offers the
-names under `defs`, from their one list ([`translation.md`](translation.md)
-§ 10). A script's file carries them as its own keys, `NodeFile.keys`,
-built from that list by the builder `project defs` prints from: the names
-that script can read, a component's frame its own, the rest for the
-page's study context. Its node's keys stay its part file's. So the
-editor's suggestions are still a file's keys and nothing else. Not built yet (plan
-§ 4, checklist item 14e, step 7c). A file's
+([ADR 0024](../decisions/0024-codemirror-text-editor.md)). In a Python
+script the editor offers the names under `defs`, from their one list
+([`translation.md`](translation.md) § 10), as soon as `defs.` and each
+dot after it is typed, and shows a name's sentence on hover. A script's
+file carries them as its own keys, `NodeFile.keys`, built from that list
+by the builder `project defs` prints from: the names that script can
+read, a component's frame its own, the rest for the page's study
+context. Its node's keys stay its part file's. So the editor's
+suggestions are still a file's keys and nothing else. A file's
 language, TOML or Python, is the declaration's, by its name's pattern
 (`editor`).
 

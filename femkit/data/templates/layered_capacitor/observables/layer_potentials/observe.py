@@ -2,9 +2,9 @@
 # one argument, `case`: its solve's finished run, `case.run`, and `case.study`. It reads every other
 # value through `defs`: the project's definitions, `defs.<name>`, in SI units. It returns a number,
 # in SI units. femkit runs this file after each case's solve, through its observe program, in the
-# `postprocess` environment; run by hand, it needs the module `femkit project stubs` writes, which
-# is not built yet. Reading the potential from the solve is not written yet, so each function says
-# what it would read and computes nothing.
+# `postprocess` environment; your own editor completes `defs.` names with the folder `femkit project
+# stubs` writes, `.femkit/python`, on its path. Reading the potential from the solve is not written
+# yet, so each function says what it would read and computes nothing.
 
 import project.definitions as defs
 

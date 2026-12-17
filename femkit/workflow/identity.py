@@ -475,8 +475,7 @@ def _coordinate(held: Any, unit: str | None, h: Handing) -> tuple[Any, str]:
     number's exact text a number, a name as itself."""
     q = cases.quantity(held)
     if q is not None:
-        named = unit is not None and h.units.unit(unit).value == 1 and h.units.unit(unit).dimension == q.dimension
-        return float(q.value), unit if named else h.units.si(q.dimension) if q.dimension else "1"
+        return float(q.value), h.units.coherent(unit, q.dimension)
     try:
         return float(Fraction(str(held))), "1"
     except (ValueError, ZeroDivisionError):

@@ -1338,6 +1338,10 @@ class Units:
                                                                    # included
     def unit(self, text: str) -> Quantity                         # a unit, or a product of them; `1` a plain number
     def si(self, dimension) -> str                                 # a dimension's SI unit, as a definition reads it
+    def coherent(self, written, dimension) -> str                  # the unit a value in SI is said in: the one its
+                                                   # declaration writes where that is one coherent SI unit of
+                                                   # its dimension, `V`, `F/m`; else `si`'s — a loop's
+                                                   # coordinate, a name under `defs`
     def measure(self, written, names=None) -> Quantity | list      # the one reader of the quantity form: `{value,
                                                    # unit}`, a plain number, or a definition's name from `names`.
                                                    # A text is an error whose right is the table to write

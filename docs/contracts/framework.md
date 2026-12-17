@@ -442,7 +442,7 @@ it is not.
 | the names under `defs`, for a study | `models/defs.py`, the one builder of femkit's tables under `defs`, from the layout's `[defs]`, the recipe's schema and the study's parts; the check of each chain a script reads (`scripts.held_to`) and the list offered while the person edits read it, and the values each stage is handed take its names | [`translation.md`](translation.md) §§ 9, 10 |
 | the definitions a chain of `defs` reads | `scripts.definitions_of`: `defs.<name>` one, `defs.frame.<name>` one, `defs.frame` whole every length; a case's component, its axes, the graph and a stage's values take it | [`translation.md`](translation.md) § 9 |
 | the project's own zip modules | the layout's `[folders.modules]`, read by the door; each zip read by `persist.zip_members`; each module read by the one static reader as a script's own (`models/scripts.py`); a stage carries those its script imports under `documents.MODULES`, which `binding.put_on_path` puts on Python's path | [`models.md`](models.md) § 2; [`translation.md`](translation.md) § 9 |
-| the names offered while the person edits a script | one list of the names under `defs`, built in `engines/person/` on `models/defs.py`'s names | [`translation.md`](translation.md) § 10 |
+| the names offered while the person edits a script | one list of the names under `defs`, `defs.listed`, built in `models/defs.py` on its one tree of them: what `project defs` prints, `project stubs` writes as a stub, and each script's file carries as its keys on the page (`NodeFile.keys`), found in the text by the language's way in the editor's `LANGUAGES`, a script's by `kernel/python.ts`'s `chainAt` | [`translation.md`](translation.md) § 10; [`web.md`](web.md) § 8.3 |
 | what a stage folder was prepared with | `prepared.json`, the one record of a folder's preparation, written last by prep: each prepared file's SHA-256. The stage's record, `stage.json`, holds none of it | [`jobs.md`](jobs.md) § 3; [`models.md`](models.md) § 9.4 |
 | a run's result as the engine tells it | the run-status record, `status.json`, one shape for every engine, filled by the parser's `status` | [`models.md`](models.md) § 9.1; [`jobs.md`](jobs.md) |
 | how a parser's status ends: the run's outcome and its reason | `parsing.ended`, the one tail every parser's status ends by | [`models.md`](models.md) § 9.1 |
@@ -518,9 +518,14 @@ second home is a defect, fixed where it is found.
     rule 1 over the same fixtures.
 - **Generated files, from one source:** `scripts/install-env-data.sh`;
   the format pages, `docs/formats/`; the page's generated inputs, its
-  tokens among them; and the built page. Their readers cannot read the
-  source: a shell before Python runs, a person reading documents, a
-  browser. Each is written by its one generator.
+  tokens among them; the built page; and, in a project,
+  `.femkit/python/project/`, a copy of femkit's module every script
+  imports beside a stub generated from the list of the names under `defs`
+  (`project stubs`; [`translation.md`](translation.md) § 10). Their readers
+  cannot read the source: a shell before Python runs, a person reading
+  documents, a browser, the person's own editor and a script run by hand
+  outside femkit. Each is written by its one generator, a project's stubs
+  again on each run of it, never in git and never the project's data.
   - **Git keeps only what is read before femkit can write it:** the
     install script's data, which the basic tier's start holds current
     ([`testing.md`](testing.md) § 2.1).
