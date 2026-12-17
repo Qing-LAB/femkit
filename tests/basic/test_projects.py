@@ -381,6 +381,7 @@ def test_the_two_orders_are_by_rank_then_the_kinds_place_then_name_and_by_sectio
                      "low": {"folder": "low", "shape": "file", "schema": "s", "rank": 1, "section": "Near"},
                      "other": {"folder": "other", "shape": "file", "schema": "s", "rank": 0, "section": "Far"}}}
     toy.pop("listed", None)
+    toy.pop("defs", None)                       # the toy's kinds hold no script of the person's
     toy_layout = Layout.model_validate(toy)
     parts = [("second", "a"), ("thing", "a"), ("other", "b"), ("first", "z"), ("low", "y"), ("project", None)]
     assert sorted(parts, key=lambda p: toy_layout.chain(*p)) == [

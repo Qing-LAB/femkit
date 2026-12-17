@@ -106,9 +106,8 @@ def meshing(outcome) -> str:
 
 
 #: The stage kinds of a case's job in Elmer that take from the geometry, in the geometry job: its mesh,
-#: and its solve and its observe stage, each handed the geometry's groups (jobs.md §§ 1.2, 5.5;
-#: workflow.md § 2.1).
-WAITING = {"mesh", "solve", "observe"}
+#: and its solve, handed the geometry's groups (jobs.md §§ 1.2, 5.5; workflow.md § 2.1).
+WAITING = {"mesh", "solve"}
 
 
 def flow(project: str = "laplace_square", study: str = "potential_distribution", **more):
@@ -285,10 +284,11 @@ def test_a_sweep_of_a_parameter_the_script_reads_makes_a_geometry_for_each_value
     """Fails if a sweep of a parameter the component's script reads, crossed with the bias only the
     solve is handed, makes fewer geometries than its values, or a solve for each pair of values rather
     than one for each case holding the bias's sets in its loop — `case.json` and `case list` saying
-    three sets — the geometry stage named by what it is made from, the value of each input its
-    contract declares among it (workflow.md § 4: a stage is made from its documents, "the
-    geometry's `inputs` and `contract`"; models.md § 5.1: "An axis that changes what the geometry or
-    the mesh is handed makes cases. Every other axis is its case's loop"; § 5.3)."""
+    three sets — the geometry stage named by what it is made from, the value of each definition its
+    script reads, as the static reader finds it, among it (workflow.md § 4: a stage is made from its
+    documents, "the geometry's `inputs` and `contract`"; translation.md § 9: "A stage's record holds
+    the values its scripts read"; models.md § 5.1: "An axis that changes what the geometry or the
+    mesh is handed makes cases. Every other axis is its case's loop"; § 5.3)."""
     sweep_side(laplace, SIDE_AXIS + "\n" + BIAS_AXIS)
     stages = by_kind(flow())
     assert len(stages["geometry"]) == 3 and len(stages["mesh"]) == 3 and len(stages["solve"]) == 3
@@ -300,7 +300,7 @@ def test_a_sweep_of_a_parameter_the_script_reads_makes_a_geometry_for_each_value
 
 
 def test_each_stage_reads_its_own_state_word_and_next_step_before_anything_is_made(laplace, here):
-    """Fails if, before anything is made, a mesh or an observe stage — each takes from the geometry,
+    """Fails if, before anything is made, a mesh or a solve stage — each takes from the geometry,
     in the geometry job, another than its case's — does not read `waiting`, *waiting*, its next steps
     what the geometry allows; or any other stage — the geometry, and each stage of a case's job that
     takes from stages of its own job alone — does not read `to_prep`, *needs update*, its next step
@@ -556,8 +556,9 @@ def test_an_edit_to_the_observe_programs_entry_makes_no_stage_anew(laplace, here
         sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x",
         script="observe.py", attributes={"schema": 2, "study": "potential_distribution", "point": "",
                                          "engine": "elmer", "part": "observables:midpoint_potential"}))
-    ran = subprocess.run([sys.executable, *started, "observe.json", "values.nc", "returned.json", "shared.json"], cwd=work,
-                         capture_output=True, text=True, timeout=60)
+    persist.write_json(work / "values.json", documents.make(documents.DEFS, sets=[{"name": None, "defs": {}}]))
+    ran = subprocess.run([sys.executable, *started, "observe.json", "values.json", "values.nc", "returned.json",
+                          "shared.json"], cwd=work, capture_output=True, text=True, timeout=60)
     assert ran.returncode == 0, ran.stderr
     (refused,) = documents.read(str(work / "returned.json"), "returned")["refused"]
     assert refused["what"] == "slow" and refused["why"]["values"]["limit"][0]["text"] == "1 s"
@@ -844,11 +845,13 @@ def test_study_prep_writes_the_cases_then_the_stages_then_the_jobs_in_its_steps_
 def test_study_prep_writes_each_stage_through_the_one_writer_from_its_templates(laplace, here):
     """Fails if a geometry stage's folder is not named by its ID — the SHA-256 of its `stage.json`'s
     record with its shape number — or its record holds anything of femkit's code, an install, a
-    project's packages or a plan, or of an engine; or the script is not handed each length in the
-    frame's unit, nor the mesh's recipe its size in it; or a mesh stage does not take the geometry
-    it reads from the folder that made it (workflow.md § 4: "Its **stage ID** is the SHA-256 of the
-    canonical JSON of that list together with the record's shape number"; "A geometry stage holds
-    nothing of an engine"; geometry.md § 2; jobs.md § 2)."""
+    project's packages or a plan, or of an engine; or its values document does not hand the script
+    exactly what it reads, each length as `defs.frame.<name>` in the frame's unit, and nothing else,
+    nor the mesh's recipe its size in it; or a mesh stage does not take the geometry it reads from
+    the folder that made it (workflow.md § 4: "Its **stage ID** is the SHA-256 of the canonical JSON
+    of that list together with the record's shape number"; "A geometry stage holds nothing of an
+    engine"; translation.md § 9: "A stage is handed only what its scripts read"; geometry.md § 2;
+    jobs.md § 2)."""
     sweep_side(laplace)
     kit.rewrite(laplace / "components" / "square" / "component.toml", 'unit = "m"', 'unit = "cm"')
     outcome = prepped()
@@ -860,9 +863,10 @@ def test_study_prep_writes_each_stage_through_the_one_writer_from_its_templates(
     made = made_of(g)["record"]
     assert persist.canonical_sha256({"schema": made_of(g)["schema"], "record": made}) == g.name
     assert made["engine"] is None and not {"fingerprint", "programs", "packages", "plan"} & set(made)
-    handed = [json.loads((g / "inputs.json").read_text()) for g in geometries]
-    assert all(set(h) == {"schema", "definitions"} for h in handed)        # one name: never `parameters`
-    sides = sorted(h["definitions"]["side"] for h in handed)
+    handed = [documents.read(str(g / "values.json"), documents.DEFS)["sets"] for g in geometries]
+    assert all(len(h) == 1 and set(h[0]["defs"]) == {"frame"} and set(h[0]["defs"]["frame"]) == {"side"}
+               for h in handed)                                        # what the script reads, and nothing else
+    sides = sorted(h[0]["defs"]["frame"]["side"] for h in handed)
     assert sides == [100.0, 200.0, 300.0]                             # 1 m, 2 m and 3 m, in the frame's cm
     contract = json.loads((g / "contract.json").read_text())
     assert contract["groups"] == {"domain": 2, "left": 1, "right": 1, "sides": 1} and contract["mesh"] is None
@@ -1599,8 +1603,8 @@ def test_prep_or_flow_naming_no_engine_is_refused_with_each_engine_that_can_solv
 def test_prep_names_its_engine_and_what_each_kind_of_its_stages_stands_at(laplace, here):
     """Fails if `study prep --engine` does not carry the engine it was given in its outcome, or what
     each kind of its stages stands at is other than their states: the geometry, and each stage of a
-    case's job that takes from its own job alone, to prep; a mesh, a solve and an observe stage, which
-    take from the geometry in the geometry job, waiting on it (workflow.md § 7: "Its outcome names the
+    case's job that takes from its own job alone, an observe stage among them, to prep; a mesh and a
+    solve, which take from the geometry in the geometry job, waiting on it (workflow.md § 7: "Its outcome names the
     engine. It says what each kind of its stages stands at, from the stages' states and nothing
     else"; jobs.md § 5.5)."""
     from collections import Counter
@@ -1608,7 +1612,7 @@ def test_prep_names_its_engine_and_what_each_kind_of_its_stages_stands_at(laplac
     assert outcome.engine == "elmer"
     assert Counter((r.stage.split("/")[-2], r.state) for r in outcome.stages) == {
         ("geometry", "to_prep"): 1, ("mesh", "waiting"): 3, ("convert", "to_prep"): 3, ("solve", "waiting"): 3,
-        ("read", "to_prep"): 3, ("observe", "waiting"): 3}
+        ("read", "to_prep"): 3, ("observe", "to_prep"): 3}
 
 
 def test_switching_engines_uses_the_geometry_made_and_makes_each_stage_after_it_the_engines_own(laplace, here):
@@ -1653,14 +1657,14 @@ def test_a_refusal_of_a_prepare_planned_in_memory_is_prep_s_and_comes_before_any
 
 @pytest.mark.parametrize("verb", ["study.prep", "study.flow"])
 def test_study_prep_and_flow_pass_the_cases_refusal_through_unchanged(laplace, here, verb):
-    """Fails if `study prep` or `study flow`, for a study whose component reads a parameter the
-    project no longer defines, does not refuse as its cases refuse it — `case list`'s reason why
-    `study prep` cannot make the study's cases — its kind, its code, its subject and its next steps unchanged, but
-    re-codes it; or prep writes anything (workflow.md § 7: "the cases cannot be made: the refusals
-    of models.md § 5.3, passed through as they are, kind, code and subject. `study flow` passes them
-    too"; core.md § 9: "A script, a surface or a test tells two refusals apart by kind, code and
-    subject")."""
-    kit.rewrite(laplace / "components" / "square" / "component.toml", 'side = "length"', 'width = "length"')
+    """Fails if `study prep` or `study flow`, for a study the project file no longer lists — a warning
+    of the check, which stops nothing, and a refusal of its cases — does not refuse as its cases
+    refuse it — `case list`'s reason why `study prep` cannot make the study's cases — its kind, its
+    code, its subject and its next steps unchanged, but re-codes it; or prep writes anything
+    (workflow.md § 7: "the cases cannot be made: the refusals of models.md § 5.3, passed through as
+    they are, kind, code and subject. `study flow` passes them too"; core.md § 9: "A script, a surface
+    or a test tells two refusals apart by kind, code and subject")."""
+    kit.rewrite(laplace / "project.toml", 'studies = ["potential_distribution"]', "studies = []")
     with pytest.raises(Refused) as preparing:
         kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     with pytest.raises(Refused) as flowing:
@@ -1793,8 +1797,8 @@ def computing(folder: Path) -> None:
         f.write(HALF[0])
     with open(folder / "definitions.py", "a") as f:
         f.write(HALF[1])
-    kit.rewrite(folder / "components" / "square" / "component.toml", 'side = "length"',
-                'side = "length"\nhalf = "length"')
+    kit.rewrite(folder / "components" / "square" / "geometry.py", "    side = defs.frame.side\n",
+                "    side = defs.frame.side + 0 * defs.frame.half\n")
     sweep_side(folder)
 
 
@@ -2179,15 +2183,17 @@ def test_a_solve_asking_gpus_is_the_same_stage_its_request_naming_its_engines_en
 
 
 def test_an_observe_stage_reads_its_solves_files_through_the_run_its_form_was_read_from(laplace, here):
-    """Fails if an observe stage's request takes its solve's files, the engine's mesh report or the
-    geometry's groups from their own stages' newest runs, or through any run but the one its standard
-    form was read in — so the form and the files it hands the person's functions could be of two
-    runs of the solve (ADR 0027 decision 9: "what an observe stage hands of the mesh is the mesh its
-    solve read"; workflow.md § 2.1, `takes_from`)."""
+    """Fails if an observe stage's request takes its solve's files or the engine's mesh report from
+    their own stages' newest runs, or through any run but the one its standard form was read in — so
+    the form and the files it hands the person's functions could be of two runs of the solve; or if it
+    takes anything of the geometry, which its program never reads (ADR 0027 decision 9: "what an
+    observe stage hands of the mesh is the mesh its solve read"; workflow.md § 2.1, `takes_from`, the
+    observe kind's `inputs`: its forms, its solve's `outputs` and the `report`)."""
     prepped()
     observes = sorted((laplace / "runs" / "potential_distribution" / "local" / "observe").iterdir())
     assert observes
     for folder in observes:
+        assert "geometry" not in {t["kind"] for t in made_of(folder)["record"]["takes_from"].values()}
         shares = tomllib.loads((folder / "job.toml").read_text())["shares"]
         (form,) = [s for s in shares if s["file"] == "nodes.nc"]
         assert not form.get("takes_from")
@@ -2318,8 +2324,13 @@ def test_an_unsupported_line_holds_back_its_solves_alone_and_prep_writes_every_o
     workflow.md § 6; jobs.md § 5.5, `hold`). The lines: a material filling a point of the square, a
     level the route keeps no group of in a 2-D frame, its reason naming the stage that drops it;
     NGSolve's iterative solve, its row's reason; two charge densities in one body, each writing one
-    keyword in one section, the reason naming both (translation.md § 5)."""
+    keyword in one section, the reason naming both (translation.md § 5). Or if an observe stage taking
+    from a held-back solve, its script reading what the engine was given, is handed any name under
+    `defs.engine`, which no input was written for (workflow.md § 4: "Where its solve is held back, an
+    observe stage's document holds no name under `defs.engine`")."""
     change(laplace)
+    kit.rewrite(laplace / "observables" / "midpoint_potential" / "observe.py", "    centre = defs.side / 2",
+                "    centre = defs.side / 2 + 0 * defs.engine.conditions.right.value")
     assert [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"] == []
     _, plan, _ = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=engine)
     outcome = prepped(engine=engine)
@@ -2334,6 +2345,9 @@ def test_an_unsupported_line_holds_back_its_solves_alone_and_prep_writes_every_o
     assert solves and all((r.does, r.state) == (["hold"], "held_back") for r in solves)
     assert not (run_folder(laplace) / "solve").exists()
     assert all(Path(r.folder).is_dir() for r in outcome.stages if r not in solves)
+    observed = list((run_folder(laplace) / "observe").iterdir())
+    assert observed and all("engine" not in one["defs"] for f in observed
+                            for one in documents.read(str(f / "values.json"), documents.DEFS)["sets"])
     assert {r.stage.split("/")[-2] for r in outcome.stages if r not in solves} >= {"geometry", "mesh", "read",
                                                                                    "observe"}
     ids = {n.address.rsplit("/", 1)[1] for n in flow(engine=engine).graph.nodes if n.kind == "solve"}
@@ -2573,19 +2587,237 @@ def test_a_saves_impact_on_a_study_whose_stages_cannot_form_compares_no_stage_an
 
 
 def test_an_observables_definitions_are_handed_each_by_its_declared_type(laplace, here):
-    """Fails if a definition an observable takes is handed to its observe stage other than by its
-    declared type — a whole number as a float, a complex one as nothing — or one that cannot be handed
-    is not refused at prep (workflow.md § 4; models.md § 5.2: "Each is a plain number of its type")."""
+    """Fails if a definition `observe.py` reads through `defs` is handed to its observe stage other than
+    by its declared type — a whole number as a float, a complex one as nothing — or is missing from
+    the values document its stage is handed, or is not in its record (workflow.md § 4: "A stage's
+    record holds the values its scripts read"; translation.md § 9; models.md § 5.2: "Each is a plain
+    number of its type")."""
     with open(laplace / "project.toml", "a", encoding="utf-8") as f:
         f.write('\n[definitions.layers]\ntype = "int"\nvalue = 4\nunit = "1"\n\n'
                 '[definitions.amplitude]\ntype = "complex"\nvalue = [1.0, 0.5]\nunit = "V"\n')
-    kit.rewrite(laplace / "observables" / "midpoint_potential" / "observables.toml", 'definitions = ["side"]',
-                'definitions = ["side", "layers", "amplitude"]')
+    kit.rewrite(laplace / "observables" / "midpoint_potential" / "observe.py", "    centre = defs.side / 2",
+                "    centre = defs.side / 2 + 0 * defs.layers * abs(defs.amplitude)")
     prepped()
     for folder in (run_folder(laplace) / "observe").iterdir():
-        (one,) = json.loads((folder / "observe.json").read_text())["sets"]
-        defs = one["defs"]
-        assert defs == {"side": 1.0, "layers": 4, "amplitude": [1.0, 0.5]} and type(defs["layers"]) is int
+        (handed,) = documents.read(str(folder / "values.json"), documents.DEFS)["sets"]
+        defs = handed["defs"]
+        assert defs == {"side": 1.0, "layers": 4, "amplitude": {"complex": [1.0, 0.5]}}
+        assert type(defs["layers"]) is int
+        (held,) = made_of(folder)["record"]["documents"]["observe"]["sets"]
+        assert held["defs"] == defs
+
+
+def test_a_script_reads_only_its_values_document_and_a_read_not_found_fails_at_once_naming_it(laplace, here):
+    """Fails if `project.definitions`, run by hand in a stage's folder from femkit's zip, hands a value
+    its values document does not hold — a definition the project holds but the script does not read,
+    or a length in metres — rather than failing at once, `AttributeError` naming the chain read up to
+    the first name not held; or hands what it does hold other than as written (translation.md § 9:
+    "A read the static reader did not find is not in the document, so it fails at once"; "The
+    module never reads a value that the stage's record does not hold"; ADR 0034 decision 12)."""
+    import sys
+    prepped()
+    (geometry,) = (run_folder(laplace) / "geometry").iterdir()
+    kit.staged("person/drawing.py", geometry)
+    read = ("import json\nimport project.definitions as defs\n\n\n"
+            "def get(read):\n"
+            "    try:\n        return eval(read)\n"
+            "    except AttributeError as exc:\n        return ['AttributeError', exc.name]\n\n\n"
+            "print(json.dumps([get(r) for r in ('defs.frame.side', 'defs.bias', 'defs.side', 'defs.frame.gap')]))\n")
+    ran = subprocess.run([sys.executable, "-c", read], cwd=geometry, capture_output=True, text=True, timeout=60,
+                         env={**os.environ, **kit.importable("person/drawing.py", geometry)})
+    assert ran.returncode == 0, ran.stderr
+    assert json.loads(ran.stdout) == [1.0, ["AttributeError", "bias"], ["AttributeError", "side"],
+                                      ["AttributeError", "frame.gap"]]
+
+
+def test_each_read_of_defs_a_script_makes_is_in_its_stages_values_document_and_nothing_else(laplace, here):
+    """Fails if a read of `defs` at a geometry script's top level, or in a function it calls, is not in
+    its stage's values document, or anything the script does not read is; if a definition reaches it
+    other than by its declared type — a `float` written as a whole number handed as an `int`; or if
+    `project check` says such a script — the usual Gmsh style, reading at its top level — breaks a rule
+    (translation.md § 9: "It reads the whole file"; "A definition declared `int` reaches it as a whole
+    number, any other as a real one, each by its declared type"; workflow.md § 4: "A stage's record
+    holds the values its scripts read, and no others")."""
+    with open(laplace / "project.toml", "a", encoding="utf-8") as f:
+        f.write('\n[definitions.layers]\ntype = "int"\nvalue = 4\nunit = "1"\n'
+                '\n[definitions.turns]\ntype = "float"\nvalue = 2\nunit = "1"\n')
+    script = laplace / "components" / "square" / "geometry.py"
+    script.write_text("import sys\n\nimport gmsh\n\nimport project.definitions as defs\n\n"
+                      "side = defs.frame.side\n\n\ndef count():\n    return defs.layers * defs.turns\n\n\n"
+                      "if __name__ == '__main__':\n    print(side, count())\n")
+    found = [i for i in kit.run("project.check", project="laplace_square").issues
+             if i.file == "components/square/geometry.py"]
+    assert found == []
+    prepped()
+    for geometry in (run_folder(laplace) / "geometry").iterdir():
+        (handed,) = documents.read(str(geometry / "values.json"), documents.DEFS)["sets"]
+        assert handed["defs"] == {"frame": {"side": 1.0}, "layers": 4, "turns": 2.0}
+        assert type(handed["defs"]["layers"]) is int and type(handed["defs"]["turns"]) is float
+
+
+def test_defs_engine_holds_each_value_as_the_engine_was_given_it_beside_femkits_own(laplace, here):
+    """Fails if an observables script reading what the engine was given is not handed, under
+    `defs.engine`, each value as the engine was given it — in its row's unit, with its row's sign —
+    the engine's name, and the section of the input that names its group, beside femkit's own value
+    under `defs.conditions`; or if a line's `section` is other than the heading of the section holding
+    it, the one meaning a group's has (translation.md § 9's table: `defs.engine.conditions.<group>.
+    <parameter>` "each value as the engine was given it: in its unit, with its sign"; `defs.engine.lines`
+    "`section` (the heading of the input's section holding it, with its number, as for a group)"; ADR
+    0034 decision 11)."""
+    _right_normal_flux(laplace)
+    kit.rewrite(laplace / "observables" / "midpoint_potential" / "observe.py", "    centre = defs.side / 2",
+                "    centre = defs.side / 2 + 0 * defs.conditions.right.value * defs.engine.conditions.right.value"
+                " * len(defs.engine.name + defs.engine.groups.right.section) * len(defs.engine.lines)")
+    assert prepped().ok()
+    for folder in (run_folder(laplace) / "observe").iterdir():
+        (handed,) = documents.read(str(folder / "values.json"), documents.DEFS)["sets"]
+        defs = handed["defs"]
+        assert defs["conditions"]["right"]["value"] == 1e-09
+        assert defs["engine"]["conditions"]["right"]["value"] == -1e-09
+        assert defs["engine"]["name"] == "elmer"
+        solve = taken(laplace, folder, "solve")
+        (given,) = made_of(solve)["record"]["documents"]["writer_input"]
+        (flux,) = [line["values"][0]["handle"] for line in given["lines"]
+                   if line["key"] == "conditions.normal_flux.value"]
+        rows = {r["handle"]: r for r in json.loads((solve / "parameters.json").read_text())["rows"]}
+        assert defs["engine"]["groups"]["right"]["section"] == rows[flux]["section"]
+        on_right = [line["section"] for line in defs["engine"]["lines"] if line["group"] == "right"]
+        assert on_right == [rows[flux]["section"]]
+
+
+def taken(project: Path, folder: Path, kind: str) -> Path:
+    """The folder of the stage of ``kind`` the stage in ``folder`` takes from, itself or through a stage
+    it takes from in turn, as their records say (workflow.md § 4)."""
+    walking = [folder]
+    while walking:
+        held = made_of(walking.pop())["record"]["takes_from"]
+        for t in held.values():
+            found = run_folder(project) / t["kind"] / t["id"]
+            if t["kind"] == kind:
+                return found
+            walking.append(found)
+    raise AssertionError(f"{folder} takes from no {kind} stage")
+
+
+def test_a_zip_module_a_script_imports_is_part_of_what_its_stage_is_made_from(laplace, here):
+    """Fails if a zip module of the project's that a geometry script imports is not carried in its
+    stage's folder, or a read of `defs` inside it is not in the stage's values document; if changing
+    the module does not make the geometry anew, or a zip module no script imports makes anything
+    anew (models.md § 2: "A stage whose script imports one carries the zip in its folder"; "Its
+    record holds the zip by its SHA-256, since the stage is made from it"; translation.md § 9: "each
+    module of your own that the file imports ... the same way")."""
+    kit.zip_module(laplace, "shapes", {"shapes.py": "import project.definitions as defs\n\n\n"
+                                                    "def side():\n    return defs.frame.side\n"})
+    kit.rewrite(laplace / "components" / "square" / "geometry.py", "    side = defs.frame.side\n",
+                "    import shapes\n    side = shapes.side()\n")
+    assert prepped().ok()
+    (geometry,) = (run_folder(laplace) / "geometry").iterdir()
+    assert (geometry / "modules" / "shapes.zip").read_bytes() == (laplace / "modules" / "shapes.zip").read_bytes()
+    (handed,) = documents.read(str(geometry / "values.json"), documents.DEFS)["sets"]
+    assert handed["defs"] == {"frame": {"side": 1.0}}
+    before = ids()
+    kit.zip_module(laplace, "other", {"other.py": "X = 1\n"})
+    assert ids() == before
+    kit.zip_module(laplace, "shapes", {"shapes.py": "import project.definitions as defs\n\n\n"
+                                                    "def side():\n    return 1 * defs.frame.side\n"})
+    after = ids()
+    assert of_kind(after - before, "geometry") and of_kind(before - after, "geometry")
+
+
+def test_the_frame_read_whole_is_handed_every_length_in_a_geometry_as_in_an_observe_stage(laplace, here):
+    """Fails if a script reading `defs.frame` whole is not handed every length definition under it, in
+    the frame's unit — in a geometry stage as in an observe stage, by one rule — or is handed anything
+    else (translation.md § 9's table: "`defs.frame` read whole holds every one of them"; workflow.md
+    § 4)."""
+    with open(laplace / "project.toml", "a", encoding="utf-8") as f:
+        f.write('\n[definitions.gap]\ntype = "float"\nvalue = 500\nunit = "mm"\n')
+    kit.rewrite(laplace / "components" / "square" / "geometry.py", "    side = defs.frame.side\n",
+                "    frame = defs.frame\n    side = frame.side\n")
+    kit.rewrite(laplace / "observables" / "midpoint_potential" / "observe.py", "    centre = defs.side / 2",
+                "    centre = defs.frame.side / 2 + 0 * len(defs.frame)")
+    assert prepped().ok()
+    (geometry,) = (run_folder(laplace) / "geometry").iterdir()
+    (drawn,) = documents.read(str(geometry / "values.json"), documents.DEFS)["sets"]
+    assert drawn["defs"] == {"frame": {"side": 1.0, "gap": 0.5}}
+    for folder in (run_folder(laplace) / "observe").iterdir():
+        (handed,) = documents.read(str(folder / "values.json"), documents.DEFS)["sets"]
+        assert handed["defs"] == {"frame": {"side": 1.0, "gap": 0.5}}
+
+
+def test_a_material_in_a_grouping_folder_is_read_by_its_own_name(laplace, here):
+    """Fails if a material whose name holds the folder that groups it is read under
+    `defs.materials` other than by its own name alone — a finding in `project check`, or another name
+    in its stage's values document — so the check and the run name it two ways (translation.md § 9's
+    table: "A material is named by its own name alone, without `GLOBAL/` or the folder that groups
+    it")."""
+    grouped = laplace / "materials" / "gases"
+    grouped.mkdir()
+    (laplace / "materials" / "vacuum").rename(grouped / "vacuum")
+    kit.rewrite(laplace / "components" / "square" / "component.toml", 'material = "vacuum"',
+                'material = "gases/vacuum"')
+    observe = laplace / "observables" / "midpoint_potential" / "observe.py"
+    kit.rewrite(observe, "    centre = defs.side / 2",
+                "    centre = defs.side / 2 + 0 * defs.materials.vacuum.relative_permittivity")
+    assert [i.code for i in kit.run("project.check", project="laplace_square").issues
+            if i.severity == "error"] == []
+    assert prepped().ok()
+    for folder in (run_folder(laplace) / "observe").iterdir():
+        (handed,) = documents.read(str(folder / "values.json"), documents.DEFS)["sets"]
+        assert handed["defs"]["materials"] == {"vacuum": {"relative_permittivity": 1.0}}
+
+
+SLAB_OBSERVE = "observables/layer_potentials/observe.py"
+SLAB_COMPONENT = "components/slab/component.toml"
+#: The slab's assignments of its two bodies, as its template writes them.
+LOW, HIGH = (f'[assign.{body}]\n# the material, by name: the project\'s, else your global library\'s; `GLOBAL/<name>` '
+             f'for the library\'s\nmaterial = "{material}"\n' for body, material in (("low", "dielectric_1"),
+                                                                                    ("high", "dielectric_2")))
+
+
+def _assigned(slab: Path, low: str, high: str) -> None:
+    """The slab's bodies assigned ``low`` and ``high``, each a material with what follows it."""
+    kit.rewrite(slab / SLAB_COMPONENT, LOW, LOW.replace('material = "dielectric_1"\n', low))
+    kit.rewrite(slab / SLAB_COMPONENT, HIGH, HIGH.replace('material = "dielectric_2"\n', high))
+
+
+def two_values(slab: Path) -> str:
+    held = slab / "materials" / "dielectric_2" / "material.toml"
+    held.write_text(held.read_text() + '\n[properties.relative_permittivity.other]\nvalue = 6\nconvention = "real"\n'
+                    'source = "a test\'s own"\nrange = "all"\n')
+    _assigned(slab, 'material = "dielectric_2"\ndatasets = { relative_permittivity = "demo_value" }\n',
+              'material = "dielectric_2"\ndatasets = { relative_permittivity = "other" }\n')
+    return "dielectric_2"
+
+
+def two_names(slab: Path) -> str:
+    kit.rewrite(slab / "materials" / "dielectric_1" / "material.toml", "\nvalue = 1\n", "\nvalue = 4\n")  # one value
+    for folder, material in (("first", "dielectric_1"), ("second", "dielectric_2")):
+        (slab / "materials" / folder).mkdir()
+        (slab / "materials" / material).rename(slab / "materials" / folder / "glass")
+    _assigned(slab, 'material = "first/glass"\n', 'material = "second/glass"\n')
+    return "glass"
+
+
+@pytest.mark.parametrize("made", [two_values, two_names],
+                         ids=["one material with two values", "two materials of one name"])
+def test_a_value_no_single_number_stands_for_at_a_case_is_refused_where_a_script_reads_it(slab, here, made):
+    """Fails if a material's property a script reads under `defs.materials` that no single number stands
+    for at a case — one material with two values in two groups, two materials sharing their own name —
+    is handed as either value, rather than prep refusing that read, `not-handed`, its subject the
+    script, naming the chain (translation.md § 9: "A value no single number stands for at a case is
+    refused at prep, where a script reads it, `not-handed`, naming the chain, its subject the script";
+    models.md § 13)."""
+    material = made(slab)
+    chain = f"defs.materials.{material}.relative_permittivity"
+    kit.rewrite(slab / SLAB_OBSERVE, "    x, y = defs.interface / 2, defs.height / 2",
+                f"    x, y = defs.interface / 2, defs.height / 2 + 0 * {chain}")
+    assert [i.code for i in kit.run("project.check", project="slab").issues
+            if i.file == SLAB_OBSERVE or i.severity == "error"] == []
+    with pytest.raises(Refused) as preparing:
+        prepped("slab")
+    refused = preparing.value
+    assert (refused.code, refused.subject, kit.apart(refused.sentence, "read")) == (
+        "not-handed", "observables:layer_potentials@observe.py", [chain])
 
 
 def test_prep_notes_what_an_engine_does_not_take_and_writes_the_solve_all_the_same(laplace, here):

@@ -1438,7 +1438,9 @@ line heads its tables with its facts (§ 7.5):
     ([`api.md`](api.md) § 4.4).
   - `files` is each file it opens as, a
     `NodeFile {address, path, text, sha256, save}`. A `NodeFile` holds its text, as
-    the file holds it, and its SHA-256. The door reads them once, and a save
+    the file holds it, and its SHA-256. With the map, a script's also holds
+    its `keys`, the names under `defs` it can read (§ 8.3; not built yet,
+    plan § 4, checklist item 14e, step 7c). The door reads them once, and a save
     sends them back ([`projects.md`](projects.md) § 7). A part opens as its
     file; a component also as its contract and its script. An object has no
     file of its own: the page shows its part's, the node `part` names, so a
@@ -1525,13 +1527,15 @@ line heads its tables with its facts (§ 7.5):
   `key` is that value's key within the naming part's file, as a finding
   names it. A component's groups are its `out` ports. Every field naming a
   group of the component a study pairs is an `in` port, typed `group`, as
-  the component's are: a condition, a source, a recipe's size, a group an
-  observable takes. A group an observable takes is wired from the
-  component of each study its part reads. The part names its studies. Its
-  pairing is its own, whatever study is in view. A group a
-  physics or a recipe names is wired through the study's pairing
-  (`project graph --study S`, the page's study context). Without a study,
-  it is drawn unwired.
+  the component's are: a condition, a source, a recipe's size, a group a
+  script reads. A definition or a group a script reads is wired to the part
+  whose script reads it, from what femkit's static reader finds in the
+  script ([`models.md`](models.md) § 11.2). A group an observables part's
+  script reads is wired from the component of each study its part reads.
+  The part names its studies. Its pairing is its own, whatever study is in
+  view. A group a physics or a recipe names is wired through the study's
+  pairing (`project graph --study S`, the page's study context). Without a
+  study, it is drawn unwired.
 - `Box {address, label, kind, members, state, shows, actions}` is a grouping folder, a
   case's stages or the study's geometries
   ([`workflow.md`](workflow.md) §§ 3, 5). It is called "box" because
@@ -1918,7 +1922,13 @@ key's fragment carries `enum`, `unit`, `dimension` (base unit to power) and
 hover and its suggestions are these and nothing else
 ([ADR 0024](../decisions/0024-codemirror-text-editor.md)). With the map
 (plan § 4, T, "The map"), in a Python script the editor also offers the
-names under `defs` ([`translation.md`](translation.md) § 10). A file's
+names under `defs`, from their one list ([`translation.md`](translation.md)
+§ 10). A script's file carries them as its own keys, `NodeFile.keys`,
+built from that list by the builder `project defs` prints from: the names
+that script can read, a component's frame its own, the rest for the
+page's study context. Its node's keys stay its part file's. So the
+editor's suggestions are still a file's keys and nothing else. Not built yet (plan
+§ 4, checklist item 14e, step 7c). A file's
 language, TOML or Python, is the declaration's, by its name's pattern
 (`editor`).
 
@@ -2170,7 +2180,7 @@ The elements `Keys`, `Confirm` and `Busy` are not built yet: plan § 4, G.
 | `Graph` | a `Graph` | The node editor, for both drawings (§§ 2.2–2.4). A card is made from a graph node. It has a title bar in its group's colour, its kind's icon and its name. Its words are its node's, drawn as given (§§ 2.2, 7.6). A part's ports are always shown, one connector each, and its ports and objects are rows. A stage's card has no rows, and one connector each side at most, where every wire of that side meets: one wire joins two stages. Each connector stands on the edge facing its wires' other ends. An object kind `canvas.cards` names is a small card of its own. The graph's head is never drawn, but listed (the master list). A grouping folder's `Box` is a tag on the cards it holds, never a frame; a job's is none (§ 2.2). A node's note is one line under its name, after the declaration's pencil, cut short and whole on hover. The head's banner is fixed at the canvas's top-left while the canvas pans and zooms. The banner shows the part's name, note and facts, and each section's count. A fit stands the whole below the banner. The banner can be folded to the part's name. Each wire is on one card at each end. A card carries more than one of its node's wires only when its node has fewer cards than wires, and every card carries one before any takes a second. The shortest such assignment in all is chosen, and chosen again as cards move. Wires are smooth curves from connector to connector, those joining the same two drawn as one, coloured by their `type`, or in the plain wire colour where one carries several types, each ending at its input's triangle. Every marker is inside its card's border: an output is a round dot, and an input is a triangle pointing in. A legend shows the colours, each in the declaration's words. Every card is dragged freely, and the curves follow. The editor pans and zooms, and has a minimap. Clicking a wire lights every wire under the click and their ends, dims the rest, and says each file or reference they carry by the first `sentences.wire` template it fills. A second click lets them go. Selecting a card, or Tab to it, lights its wires and neighbours. The pointer passing over a card or a wire lights nothing (the person, 2026-11-27). |
 | `Inspector`, `Fact` | a `GraphNode`, a `Fact` | The selected node whole: its name, its state's word with its state's name beside it, and never its address; its note, whole; its text and its facts; a stage's run part and the line that opens its folder; its findings and its actions; what it is made from, each by what a person calls it (§§ 2.2, 7.6) |
 | `Parts` | a `Graph` | The master list beside the canvas. The graph's head stands at its head (`heads`), then every drawn card's node by its section. Each is in its category's look, with its state's word and its findings counted. A press selects it and brings its first card into view |
-| `TextEditor` | a `NodeFile` and its node's keys | A file's text, on CodeMirror 6 ([ADR 0024](../decisions/0024-codemirror-text-editor.md)). It is read-only where shown, and plain text where edited. It shows each finding at its line and key, and each key's help on hover. It suggests a key's allowed values, and the keys the part may hold, as the person types. The file is always exactly what was typed. Its save shows its plan, the change's impact, before it writes ([`workflow.md`](workflow.md) § 10) |
+| `TextEditor` | a `NodeFile` and its keys: its node's, or a script's own (§ 8.3) | A file's text, on CodeMirror 6 ([ADR 0024](../decisions/0024-codemirror-text-editor.md)). It is read-only where shown, and plain text where edited. It shows each finding at its line and key, and each key's help on hover. It suggests a key's allowed values, and the keys the part may hold, as the person types. The file is always exactly what was typed. Its save shows its plan, the change's impact, before it writes ([`workflow.md`](workflow.md) § 10) |
 | `Field` | a `Fill` | One request field, from its schema fragment: text, number, choice, boolean, list or record |
 | `Steps` | a list of steps | Steps under their headings. Each heading stands once, above the steps after it that share it. The steps are numbered on across headings ([`api.md`](api.md) § 3). This is the one way a list of steps is shown |
 | `Plan`, `Progress` | a `PlanAnswer`, the event log's fold (`LogState`) | A plan's steps, by `Steps`, each with its command, then its Preview and its findings. A run's steps as they go, by `Steps`, each said as its start line states it (§ 1), with the running step said |

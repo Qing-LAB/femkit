@@ -48,7 +48,7 @@ from femkit.core.errors import Refused
 from femkit.engines import form
 from femkit.engines.stages import documents
 from femkit.geometry import steps as geometry_steps
-from femkit.models import cases
+from femkit.models import cases, defs, scripts
 from femkit.models.observables import OBSERVABLE, OBSERVED
 from femkit.projects import door
 from femkit.projects.addresses import Address
@@ -299,9 +299,10 @@ def programs_in(templates: list[list[str] | None], registry: Mapping[str, Any]) 
 class Handing:
     """What building a stage's documents reads beside the stage (workflow.md § 5): the unit table;
     the artifact types; the programs; the artifact type of the run-status record (`stages.toml`'s
-    `status`); the study's formulation; the project
-    as opened — the part a stage brings, its files and its text; and the project's check, as its
-    folder's state allows it (`projects.state.checking`): the next step of a refusal here."""
+    `status`); the study's formulation, and every formulation by its name; each definition's unit's
+    dimension, and each declared an `int`; the project as opened — the part a stage brings, its files and its text, what its
+    script reads; and the project's check, as its folder's state allows it (`projects.state.checking`):
+    the next step of a refusal here."""
 
     units: Units
     artifacts: Mapping[str, Any]
@@ -310,6 +311,9 @@ class Handing:
     formulation: Any
     opened: door.Opened
     check: tuple[view.Action, ...]
+    formulations: Mapping[str, Any] = dataclasses.field(default_factory=dict)
+    dimensions: Mapping[str, Any] = dataclasses.field(default_factory=dict)
+    whole: frozenset[str] = frozenset()       # each definition declared an `int`, handed as a whole number
 
 
 def _number(held: cases.Exact | None) -> float | None:
@@ -317,7 +321,8 @@ def _number(held: cases.Exact | None) -> float | None:
 
 
 def _length(held: cases.Exact, unit: str, units: Units) -> float:
-    return float(units.convert(cases.quantity(held), unit))
+    """A length a case holds in a frame of ``unit``, by the one conversion (`cases.length_in`)."""
+    return cases.length_in(cases.quantity(held), unit, units)
 
 
 def _frame(s: Any) -> tuple[int, str, dict[str, int]]:
@@ -336,12 +341,20 @@ def _provenance(s: Any, h: Handing) -> dict[str, str]:
 
 
 def _inputs(s: Any, h: Handing) -> dict:
+    """The geometry's (geometry.md § 2; translation.md § 9): each value its script reads, by its name
+    under `defs` — a length under `frame`, in the frame's unit, a double; an angle in degrees, a number
+    as itself, each by its declared type, an `int` a whole number — what its stage's values document is
+    derived from (workflow.md § 4). Read from the case and the declared types alone, as `fed` reads it."""
     dimension, unit, _ = _frame(s)
-    values = {}
+    values: dict[str, Any] = {}
+    whole = getattr(h, "whole", frozenset())
     for name, held in s.case.component.inputs.items():
         q = cases.quantity(held)
-        values[name] = _length(held, unit, h.units) if q.dimension == LENGTH else float(q.value)
-    return documents.make(documents.INPUTS, definitions=values)
+        if q.dimension == LENGTH:
+            values.setdefault(documents.FRAME, {})[name] = _length(held, unit, h.units)
+        else:
+            values[name] = int(q.value) if name in whole else float(q.value)
+    return documents.make(documents.INPUTS, defs=values)
 
 
 def _contract(s: Any, h: Handing) -> dict:
@@ -378,25 +391,37 @@ def _read(s: Any, h: Handing) -> dict:
                           attributes=_provenance(s, h))
 
 
-def handed(value: Any) -> Any:
-    """A definition's value as an observe stage is handed it (models.md § 5.2): a whole number as one,
-    a real number as one, a complex one as its real and imaginary parts, `[real, imaginary]`, as
-    the project file writes it — each by its declared type; None for a value of none of them."""
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return value
-    if isinstance(value, complex):
-        return [value.real, value.imag]
-    return None
+def solve_of(s: Any) -> Any:
+    """The solve a stage takes its form's outputs from (workflow.md § 2.1): the one lookup, which an
+    observe stage's documents and its values document both take."""
+    return next(i.source for i in s.takes.values() if i.source.declared.sourced("outputs") == "form")
+
+
+def handed_whole(values: Mapping[str, Any], s: Any, layout: Any, check: tuple[view.Action, ...]) -> None:
+    """Refused, `not-handed`, where a value a stage's script reads has no single number at its case —
+    a definition that is an array, a material's table or model, one material with two values, two
+    materials of one name (`defs.Unhanded`) — naming the chain, its subject the script (models.md
+    § 13; translation.md § 9)."""
+    lacking = defs.unhanded(values)
+    if not lacking:
+        return
+    chain, why = lacking[0]
+    part = s.part
+    raise Refused(say("{script} of {part} reads {read}, which femkit cannot hand it at a case of {study}: {why}",
+                      script=layout.script(part.address.kind), part=part.address.name,
+                      read=f"{scripts.ALIAS}.{chain}", study=s.study.address.name, why=why),
+                  check, code=NOT_HANDED,
+                  subject=str(Address(part.address.kind, part.address.name, file=layout.script(part.address.kind))))
 
 
 def _observe(s: Any, h: Handing) -> dict:
     """An observe stage's (models.md § 10.1): each observable of the part it brings with its
     function, type and units, its `long_name` the comment above its table, else its name; each set
-    of the case's loop — one, unnamed, where it has none — with the values there of the definitions
-    they take — the case's own, each by its declared type (`handed`), refused at prep where one
-    cannot be handed; the loop's dimensions, each coordinate on it in SI (`_loop`); the solve's
+    of the case's loop — one, unnamed, where it has none — with the values there its script reads
+    under `defs` but those its engine was given, which its values document derives from its solve's
+    (translation.md § 9; workflow.md § 4) — the definitions its chains read by the one answer
+    (`scripts.definitions_read`), each by its declared type, refused at prep where one cannot be
+    handed (`handed_whole`); the loop's dimensions, each coordinate on it in SI (`_loop`); the solve's
     folder, the part's script as the layout fixes it, and the file's provenance — the study, the
     case's point and the engine, held once (workflow.md § 4), and the part; the script's SHA-256 its
     program adds, from the
@@ -405,24 +430,23 @@ def _observe(s: Any, h: Handing) -> dict:
     is handed as a placeholder, `{shared}` (workflow.md § 4; framework.md § 7.1)."""
     part, units = s.part, h.units
     table = h.opened.layout.objects[OBSERVABLE].keys
-    observables, taken = {}, set()
+    observables = {}
     for name, o in part.data.observables.items():
         observables[name] = {"function": o.function, "type": o.type, "units": units.si(units.unit(o.unit).dimension),
                              "declared_unit": o.unit,
                              "long_name": door.comment(h.opened, part, (*table, name)) or name,
                              "dims": {d: units.si(units.unit(u).dimension) for d, u in o.dims.items()},
                              "line": None}
-        taken |= set(o.takes.definitions)
+    read = [c for c in scripts.chains(h.opened, part) if c.split(".")[0] != documents.ENGINE]
+    taken = scripts.definitions_read(read, h.opened.layout.defs.tables,
+                                     [n for n, d in h.dimensions.items() if d == LENGTH])
     made = s.made_case
-    sets = [{"name": one.name, "defs": {name: handed(one.definitions.get(name)) for name in sorted(taken)}}
-            for one in made.sets]
-    lacking = list(dict.fromkeys(n for one in sets for n, v in one["defs"].items() if v is None))
-    if lacking:
-        raise Refused(say("the observables of {part} take {name}, which has no value at a case of {study} femkit can "
-                          "hand them: a whole number, a real or a complex one", part=part.address.name, name=lacking[0],
-                          study=s.study.address.name),
-                      h.check, code=NOT_HANDED, subject=str(Address(part.address.kind, part.address.name, ("observables",))))
-    solve = next(i.source for i in s.takes.values() if i.source.declared.sourced("outputs") == "form")
+    sets = [{"name": one.name, "defs": defs.chosen(defs.valued(
+        one.case, {n: v for n, v in one.definitions.items() if n in taken}, one.exact, h.dimensions, units,
+        h.formulations), read)} for one in made.sets]
+    for one in sets:
+        handed_whole(one["defs"], s, h.opened.layout, h.check)
+    solve = solve_of(s)
     script = h.opened.layout.script(part.address.kind)
     return documents.make(documents.OBSERVE, observables=observables, sets=sets, loop=_loop(made, h),
                           solve=f"{solve.kind}/{solve.id}", script=script,
@@ -459,8 +483,9 @@ def _coordinate(held: Any, unit: str | None, h: Handing) -> tuple[Any, str]:
         return str(held), "1"
 
 
-#: The code of prep's refusal of a definition an observable takes that cannot be handed to it.
+#: The code of prep's refusal of a definition a script reads that cannot be handed to it.
 NOT_HANDED = "not-handed"
+
 
 #: Each document a stage may be handed and its record holds, by its name (`documents.SHAPES`): what
 #: builds it. The solve's `parameters` comes from the form its write returns, built by prep, and its
@@ -486,16 +511,18 @@ def built(s: Any, h: Handing) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ a case's stages, by their records
 
-def fed(case: cases.Case, units: Units) -> dict[str, dict]:
+def fed(case: cases.Case, units: Units, whole: frozenset[str] = frozenset()) -> dict[str, dict]:
     """The documents ``case``'s geometry and mesh are handed (`FED`), each built from the case
-    alone, as their builders build them: the values that tell one case's stages from another's
-    (models.md § 5.1), never its ID, which no record holds (workflow.md § 4)."""
-    s, h = types.SimpleNamespace(case=case), types.SimpleNamespace(units=units)
+    alone — and ``whole``, each definition declared an `int` — as their builders build them: the values
+    that tell one case's stages from another's (models.md § 5.1), never its ID, which no record holds
+    (workflow.md § 4)."""
+    s, h = types.SimpleNamespace(case=case), types.SimpleNamespace(units=units, whole=whole)
     return {kind: BUILDERS[kind](s, h) for kind in FED}
 
 
 def of_case(records: Mapping[Any, Record], case: cases.Case, units: Units,
-            took: Callable[[Any, Took], Any], writer: Callable[[Record, cases.Case], Any] | None = None) -> set[Any]:
+            took: Callable[[Any, Took], Any], writer: Callable[[Record, cases.Case], Any] | None = None,
+            whole: frozenset[str] = frozenset()) -> set[Any]:
     """The stages of ``records`` that are ``case``'s (workflow.md § 4: "A case's stages are those whose
     values of what they are fed are the case's"): each whose own documents and those of every stage
     it takes from, each in turn, hold each of `FED`, each as the case's own — its geometry's, its
@@ -503,7 +530,7 @@ def of_case(records: Mapping[Any, Record], case: cases.Case, units: Units,
     it takes from, is the one ``writer`` gives for the case at every set of its loop, as its record
     holds it — so a solve on the same mesh with another loop is another case's — with every stage
     they take from. ``took`` gives the key of the stage a record takes from, by its `Took`."""
-    own = {k: persist.canonical_sha256(v) for k, v in fed(case, units).items()}
+    own = {k: persist.canonical_sha256(v) for k, v in fed(case, units, whole).items()}
     memo: dict[Any, tuple[dict[str, set[str]], bool] | None] = {}
 
     def held(key: Any) -> tuple[dict[str, set[str]], bool]:

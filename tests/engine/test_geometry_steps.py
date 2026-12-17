@@ -20,15 +20,15 @@ from tests.kit import DISK, ctx, inside, mesh, staged, template_geometry
 
 # The unit disk again, its script meshing it too at order 2 and writing MESH (geometry.md § 3); with
 # `forget`, its circle's group is taken out before the mesh is written.
-DISK_MESHED = DISK.replace("gmsh.write(sys.argv[2])\n", """gmsh.write(sys.argv[2])
+DISK_MESHED = DISK.replace("gmsh.write(sys.argv[1])\n", """gmsh.write(sys.argv[1])
 gmsh.option.setNumber("Mesh.MeshSizeMax", 0.2)
 gmsh.model.mesh.generate(2)
 gmsh.model.mesh.setOrder(2)
-if "forget" in sys.argv[4:]:
+if "forget" in sys.argv[3:]:
     gmsh.model.removePhysicalGroups([(1, t) for _, t in gmsh.model.getPhysicalGroups(1)])
 gmsh.option.setNumber("Mesh.MshFileVersion", 2.2)
 gmsh.option.setNumber("Mesh.Binary", 0)
-gmsh.write(sys.argv[3])
+gmsh.write(sys.argv[2])
 """)
 
 
@@ -87,13 +87,10 @@ def test_a_geometry_holding_more_dimensions_than_its_frame_fails_the_check(tmp_p
     """Fails if the geometry's check passes a geometry holding a volume under a 2-D frame —
     a drawing no physics of the frame means — or fails it for another reason than the pieces' and
     the frame's dimensions (geometry.md § 3)."""
-    (tmp_path / "geometry.py").write_text(
-        "import sys, gmsh\ngmsh.initialize()\nbox = gmsh.model.occ.addBox(0, 0, 0, 1, 1, 1)\n"
-        "gmsh.model.occ.synchronize()\n"
-        "gmsh.model.setPhysicalName(3, gmsh.model.addPhysicalGroup(3, [box]), 'domain')\n"
-        "gmsh.write(sys.argv[2])\ngmsh.finalize()\n")
-    write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={}))
-    assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], tmp_path).ok
+    assert kit.drawing(tmp_path, "import sys, gmsh\ngmsh.initialize()\nbox = gmsh.model.occ.addBox(0, 0, 0, 1, 1, 1)\n"
+                                 "gmsh.model.occ.synchronize()\n"
+                                 "gmsh.model.setPhysicalName(3, gmsh.model.addPhysicalGroup(3, [box]), 'domain')\n"
+                                 "gmsh.write(sys.argv[1])\ngmsh.finalize()\n", {}, "geometry.xao").ok
     result = check(tmp_path, documents.make("contract", dimension=2, groups={"domain": 3}, mesh=None))
     assert not result.ok
     reason = Sentence.of(json.loads((tmp_path / "checked.json").read_text())["reason"])
@@ -148,10 +145,8 @@ def test_a_mesh_the_script_writes_is_checked_for_every_promised_group(tmp_path):
     without its SHA-256 (geometry.md § 3: "After the script runs, the check finds each promised group
     in the mesh")."""
     contract = disk_contract() | {"mesh": 2}
-    (tmp_path / "geometry.py").write_text(DISK_MESHED)
-    write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
     for argv, passes in ((["forget"], False), ([], True)):
-        built = inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao", "mesh.msh", *argv], tmp_path)
+        built = kit.drawing(tmp_path, DISK_MESHED, {"radius": 1.0}, "geometry.xao", "mesh.msh", *argv)
         assert built.ok, built.stdout
         result = check(tmp_path, contract, "mesh.msh")
         assert result.ok == passes, result.stdout
@@ -167,9 +162,7 @@ def test_the_pass_through_passes_the_scripts_mesh_on_unchanged_and_maps_it_as_ev
     pass-through takes each promised group's dimension from the recipe document it is handed, never
     from `groups.json`"; § 5)."""
     contract = disk_contract() | {"mesh": 2}
-    (tmp_path / "geometry.py").write_text(DISK_MESHED)
-    write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
-    assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao", "given.msh"], tmp_path).ok
+    assert kit.drawing(tmp_path, DISK_MESHED, {"radius": 1.0}, "geometry.xao", "given.msh").ok
     assert check(tmp_path, contract, "given.msh").ok
     (tmp_path / "groups.json").unlink()
     write_json(tmp_path / "recipe.json", documents.make(
@@ -250,9 +243,7 @@ def test_a_group_of_points_netgen_keeps_none_of_in_2d_is_named_by_the_mesh_check
     named = '        name(1, sides, "sides")\n'   # the square, its first corner named too: a group of points
     corner = square.read_text().replace(named, named + '        name(0, [gmsh.model.getEntities(0)[0][1]], "corner")\n')
     assert "corner" in corner
-    (tmp_path / "geometry.py").write_text(corner)
-    write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={"side": 1.0}))
-    assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], tmp_path).ok
+    assert kit.drawing(tmp_path, corner, {"side": 1.0}, "geometry.xao").ok
     contract = documents.make("contract", dimension=2, groups={"domain": 2, "left": 1, "right": 1, "sides": 1,
                                                                "corner": 0}, mesh=None)
     assert check(tmp_path, contract).ok

@@ -1,9 +1,9 @@
-# The square (manual: 3 · Write each part): what geometry.py reads, the groups it promises, and
-# the material that fills its body. The physics, mesh recipe and observables name only these
+# The square (manual: 3 · Write each part): the frame geometry.py draws in, the groups it promises,
+# and the material that fills its body. The physics, mesh recipe and observables name only these
 # groups, so they work with any component that promises them.
 
-# the version of this file's format: one of `1`
-schema = 1
+# the version of this file's format: one of `2`
+schema = 2
 
 # your note about it, shown on its card on the page
 # note = ""
@@ -20,12 +20,8 @@ unit = "m"
 # the axis of revolution, in the drawing's plane: one of `x` or `y`
 # axis = "y"
 
-# what the script reads beside its own numbers
-[inputs]
-
-# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle` or `number`
-[inputs.definitions]
-side = "length"
+# the files the script reads beside its own numbers
+# [inputs]
 
 # the files the script reads, by path in the component's folder, each with its SHA-256
 # [inputs.files]

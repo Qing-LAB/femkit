@@ -66,20 +66,6 @@ def test_a_file_of_functions_is_read_without_running_it_each_signature_and_each_
     assert [p.text for p in allowed if p.apart] == ["numpy", "xarray", "math", "cmath"]
 
 
-def test_the_module_femkit_gives_is_read_as_its_alias_and_nothing_else_of_it():
-    """Fails if a file given a module of femkit's — `definitions.py`, `project.definitions` as `defs`
-    — may import it under another name, or if what each function reads of it, through each function
-    it calls, is not read; or if a file given none may import it (models.md § 3: "`project.definitions`
-    … reads each definition as `defs.<name>`")."""
-    text = ("import project.definitions as defs\nimport project.definitions as d\n\n\n"
-            "def inner():\n    return defs.side\n\n\ndef outer():\n    return inner() * defs.bias\n")
-    given = functions.read(text, name="definitions.py", modules=[], gives=("project.definitions", "defs"))
-    assert [(f.code, f.line) for f in given.faults] == [("bad-import", 2)]
-    assert given.reads("outer") == {"bias": 10, "side": 6}
-    alone = functions.read(text, name="observe.py", modules=["numpy"])
-    assert [f.code for f in alone.faults] == ["bad-import", "bad-import"]
-
-
 @pytest.mark.parametrize("kind, returned, kept", [
     ("int", 4, 4), ("int", 4.0, 4), ("float", 2, 2.0), ("float", 0.5, 0.5), ("complex", 1 + 2j, 1 + 2j),
     ("int", 2.5, None), ("float", float("nan"), None), ("complex", complex("inf"), None), ("float", True, None),

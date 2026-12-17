@@ -30,8 +30,8 @@ flowchart LR
     PH["physics/electrostatics.toml<br/>conditions on left, right, sides, middle"]
     ME["mesh/uniform.toml"]
     S["studies/potential_distribution.toml<br/>no engine: chosen at prep"]
-    OP["observables/layer_potentials/<br/>observables.toml + observe.py<br/>takes definitions"]
-    OE["observables/layer_energies/<br/>observables.toml + observe.py<br/>takes the groups low, high"]
+    OP["observables/layer_potentials/<br/>observables.toml + observe.py<br/>reads definitions"]
+    OE["observables/layer_energies/<br/>observables.toml + observe.py<br/>reads the groups low, high"]
     P -->|"components, studies"| C
     P --> S
     C -->|"reads length, height, interface"| P
@@ -229,7 +229,16 @@ unit = "V"
   `{ conda = "scikit-image", module = "skimage" }`; a package from pip
   always so: `{ pip = "example-tool", module = "example_tool" }`. A copy of
   the project carries them, and `femkit env install` installs them on each
-  machine (chapter 1).
+  machine (chapter 1). A module of your own goes in the project's
+  `modules/` folder as a zip file, `modules/<name>.zip`, holding the module
+  or its package; any script of the project may import it by its name, and
+  each stage that runs a script importing it carries it, so a change to it
+  makes that stage anew. Inside a package of yours, a module imports
+  another of it as Python lets it, `from . import shapes`. Name a module
+  otherwise than one every run already holds — a module of Python's
+  standard library, `project`, or femkit's own — or `project check` says
+  so at the zip, `reserved-name`. Any module of Python's standard library
+  is there for your geometry and observables scripts too.
 - `[definitions]`: the project's shared values, each by its name a small
   table — `type`, the number's kind (`int`, `float` or `complex`); `unit`,
   any unit femkit reads or a product of them (`nm`, `F/m`), `1` for a plain
@@ -352,10 +361,15 @@ def half_gap():
   unit; femkit does, both ways.
 - The file may hold only imports and functions. It may import what
   `model_prep`, the environment your functions run in, holds — numpy,
-  scipy, netCDF4 and xarray — and `math`, `cmath` and
-  `project.definitions`. `project check` reads it without running it, and
-  says at its line a `defs.<name>` naming no definition, a circle of
-  functions, a function the file lacks, or anything else at its top level.
+  scipy, netCDF4 and xarray — `math`, `cmath`, `project.definitions` and
+  a zip module of the project's `modules/` folder (above). `project check`
+  reads it without running it, and says at its line a `defs.<name>` naming
+  no definition (`no-such-definition`), a name of femkit's under `defs`,
+  such as `defs.frame.gap`, which this file cannot read (`read-not-here`:
+  it reads your definitions alone), a use of `defs` that is no chain of
+  names written out, such as `getattr(defs, name)` (`defs-not-a-chain`), a
+  circle of functions, a function the file lacks, or anything else at its
+  top level.
 - femkit runs your functions in `model_prep`, which the install sets up
   with the others (chapter 1). `project check` runs them to
   validate them and writes nothing; `study prep` runs them once for every
@@ -485,8 +499,8 @@ $ cat ~/femkit-projects/layers/components/slab/component.toml
 # The slab (manual: 3 · Write each part): what geometry.py reads, the groups it promises (two
 # bodies, the interface between them, and the outer sides), and the material that fills each body.
 
-# the version of this file's format: one of `1`
-schema = 1
+# the version of this file's format: one of `2`
+schema = 2
 
 # your note about it, shown on its card on the page
 # note = ""
@@ -503,14 +517,8 @@ unit = "m"
 # the axis of revolution, in the drawing's plane: one of `x` or `y`
 # axis = "y"
 
-# what the script reads beside its own numbers
-[inputs]
-
-# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle` or `number`
-[inputs.definitions]
-length = "length"
-height = "length"
-interface = "length"
+# the files the script reads beside its own numbers
+# [inputs]
 
 # the files the script reads, by path in the component's folder, each with its SHA-256
 # [inputs.files]
@@ -560,10 +568,7 @@ material = "dielectric_2"
   coordinates are zero; every point another file gives is measured from it.
   For a 2-D drawing that a physics treats as a body of revolution,
   `[frame.symmetry]` names the axis.
-- `[inputs.definitions]`: the project's definitions the script reads, each with
-  what it must be — `length`, `angle` or `number`. A length reaches the
-  script as a plain number in the frame's unit; an angle in degrees.
-  `[inputs.files]` lists files beside the script that it reads, each with
+- `[inputs.files]` lists files beside the script that it reads, each with
   its **SHA-256**: a 64-character fingerprint computed from the file's
   bytes, which changes if any byte of the file changes, so a file changed
   under its component is noticed.
@@ -583,10 +588,15 @@ material = "dielectric_2"
   looked for in the project's own `materials/` first, then in your material
   library; `GLOBAL/vacuum` names the library's explicitly (chapter 6).
 
-The script is yours: a full Python program, written as you like. femkit hands
-it its values in a small JSON file and names the file it writes; the
-script draws the shapes and names the groups, and — unless component.toml
-lists a mesh among its outputs — does not mesh:
+The script is yours: a full Python program, written as you like. It reads
+the project's definitions through `defs`, `import project.definitions as
+defs` — each length as `defs.frame.<name>`, a plain number in the frame's
+unit, and an angle or a number as `defs.<name>`, an angle in degrees — and
+femkit names the file it writes. femkit finds what the script reads in its
+code, so you list nothing: a read of a definition the project lacks, or of
+a length in metres as `defs.<name>`, is an error `project check` says at its
+line. The script draws the shapes and names the groups, and — unless
+component.toml lists a mesh among its outputs — does not mesh:
 
 <details>
 <summary>The slab's <code>geometry.py</code></summary>
@@ -599,23 +609,22 @@ layers that share the face between them. It names the groups component.toml prom
 `low` and `high`, the face `middle` between them, and the outer sides `left` (x = 0), `right`
 (x = length) and `sides` (the top and the bottom of both layers).
 
-femkit runs it as `python geometry.py INPUTS OUTPUT`. INPUTS is a JSON file, {"schema": 2,
-"definitions": {"length": 1.0, "height": 1.0, "interface": 0.5}}: each definition component.toml
-lists, a length in the frame's unit (metres here). OUTPUT is the file to write the geometry to,
-in the format its extension names. The script builds the shapes and names the groups; femkit
-meshes them next. To run it by hand, write an INPUTS file of your own.
+femkit runs it through its geometry program, which hands it the case's values under `defs` and
+OUTPUT, the file to write the geometry to, in the format its extension names. It reads the slab's
+lengths each as `defs.frame.<name>`, in the frame's unit (metres here). The script builds the shapes
+and names the groups; femkit meshes them next. Run by hand, it needs the module
+`femkit project stubs` writes, which is not built yet.
 """
 
-import json
 import sys
 
 import gmsh
 
+import project.definitions as defs
 
-def main(inputs: str, output: str) -> None:
-    with open(inputs) as f:
-        definitions = json.load(f)["definitions"]
-    length, height, interface = definitions["length"], definitions["height"], definitions["interface"]
+
+def main(output: str) -> None:
+    length, height, interface = defs.frame.length, defs.frame.height, defs.frame.interface
     if not 0 < interface < length or not height > 0:
         sys.exit(f"the interface must lie inside the slab, 0 < {interface} < {length}, "
                  f"and its height must be positive, not {height}")
@@ -675,26 +684,16 @@ def name(dimension: int, tags: list[int], group: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1])
 ```
 
 </details>
 
 femkit runs the script for each case of a study, and meshes what it draws,
 in the stages `study prep` writes: the geometry job draws it, and each case's job meshes it (chapter 7).
-You can also run it yourself, in a
-Python that has Gmsh's Python module — the `gmsh` environment, which femkit
-installs beside its engines, as `femkit-gmsh` (chapter 1): enter it first —
-with an inputs file of your own, in a folder outside the project, since
-femkit warns about any file in a project that is none of its parts
-(chapter 4):
-
-```bash
-conda activate femkit-gmsh
-mkdir -p ~/geometry-try && cd ~/geometry-try
-echo '{"schema": 2, "definitions": {"length": 1.0, "height": 1.0, "interface": 0.5}}' > inputs.json
-python ~/femkit-projects/layers/components/slab/geometry.py inputs.json geometry.xao
-```
+Its stage is handed the values the script reads, and nothing else, so a
+change to another definition redoes nothing. Running the script yourself
+with femkit's module is not ready yet.
 
 `geometry.xao` is the file femkit names for the script to write: the exact
 shapes — a straight side stays a line, a circle stays a circle — and their
@@ -724,10 +723,10 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `top` is no group the component promises
-      components/slab/component.toml, line 67: assign.top
+      components/slab/component.toml, line 61: assign.top
       one of: `"low"`, `"left"`, `"right"`, `"high"`, `"middle"` or `"sides"`
   x the study `potential_distribution` reads the relative permittivity of the body `high`, which this component assigns no material: assign it a material
-      components/slab/component.toml, line 59: assign
+      components/slab/component.toml, line 53: assign
 ```
 
 `one of:` lists the groups the component promises. femkit does not judge
@@ -746,8 +745,8 @@ at a potential (below) reads no property, so it needs none. Put it back:
 +[assign.high]
 ```
 
-Every key a component may hold — its frame, what its script reads and
-writes, its own mesh, and each group's material — is listed with its help
+Every key a component may hold — its frame, what its script writes, its
+own mesh, and each group's material — is listed with its help
 in the [parts' format page](../formats/parts.md).
 
 ## The physics — `physics/<name>.toml`
@@ -1348,13 +1347,13 @@ $ cat ~/femkit-projects/layers/observables/layer_potentials/observables.toml
 # observe.py from the case's solve. These functions do not read the solve yet, so no value is
 # computed yet; the benchmark's reference values name them (docs/science/electrostatics.md § 9.1).
 
-# the version of this file's format: one of `2`
-schema = 2
+# the version of this file's format: one of `3`
+schema = 3
 
 # your note about it, shown on its card on the page
 # note = ""
 
-# the studies it reads, by name; their components must have the groups it takes
+# the studies it reads, by name; their components must have the groups its script reads
 studies = ["potential_distribution"]
 
 # its observables, by name; each name is used once per study
@@ -1371,12 +1370,8 @@ unit = "V"
 # for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case: definitions, groups, the solve's results
-[observables.potential_low.takes]
-# the definitions it reads, by name, as `case.defs.<name>`, in SI units
-definitions = ["interface", "height"]
-# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
-# groups = ["low"]
+# the solve's results its function reads
+# [observables.potential_low.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 
@@ -1391,12 +1386,8 @@ unit = "V"
 # for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case: definitions, groups, the solve's results
-[observables.potential_middle.takes]
-# the definitions it reads, by name, as `case.defs.<name>`, in SI units
-definitions = ["interface", "height"]
-# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
-# groups = ["low"]
+# the solve's results its function reads
+# [observables.potential_middle.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 
@@ -1411,12 +1402,8 @@ unit = "V"
 # for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case: definitions, groups, the solve's results
-[observables.potential_high.takes]
-# the definitions it reads, by name, as `case.defs.<name>`, in SI units
-definitions = ["interface", "length", "height"]
-# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
-# groups = ["low"]
+# the solve's results its function reads
+# [observables.potential_high.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 ```
@@ -1428,13 +1415,13 @@ $ cat ~/femkit-projects/layers/observables/layer_energies/observables.toml
 # the solve yet, so no value is computed yet; the benchmark's reference values name them
 # (docs/science/electrostatics.md § 9.1).
 
-# the version of this file's format: one of `2`
-schema = 2
+# the version of this file's format: one of `3`
+schema = 3
 
 # your note about it, shown on its card on the page
 # note = ""
 
-# the studies it reads, by name; their components must have the groups it takes
+# the studies it reads, by name; their components must have the groups its script reads
 studies = ["potential_distribution"]
 
 # its observables, by name; each name is used once per study
@@ -1451,12 +1438,8 @@ unit = "J/m"
 # for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case: definitions, groups, the solve's results
-[observables.energy_low.takes]
-# the definitions it reads, by name, as `case.defs.<name>`, in SI units
-# definitions = ["interface"]
-# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
-groups = ["low"]
+# the solve's results its function reads
+# [observables.energy_low.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 
@@ -1471,12 +1454,8 @@ unit = "J/m"
 # for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case: definitions, groups, the solve's results
-[observables.energy_high.takes]
-# the definitions it reads, by name, as `case.defs.<name>`, in SI units
-# definitions = ["interface"]
-# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
-groups = ["high"]
+# the solve's results its function reads
+# [observables.energy_high.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 ```
@@ -1500,85 +1479,98 @@ groups = ["high"]
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_potentials/observe.py
 # The functions that compute this part's observables (manual: 3 · Write each part). Each takes
-# one argument, `case`: its solve's finished run, `case.run`; the definitions its `takes` names,
-# `case.defs.<name>`, in SI units; its groups, `case.groups.<name>`, each with its regions in the
-# mesh; and `case.study` and `case.engine`. It returns a number, in SI units. femkit runs this
-# file after each case's solve, in the `postprocess` environment. Reading the potential from the
-# solve is not written yet, so each function says what it would read and computes nothing.
+# one argument, `case`: its solve's finished run, `case.run`, and `case.study`. It reads every other
+# value through `defs`: the project's definitions, `defs.<name>`, in SI units. It returns a number,
+# in SI units. femkit runs this file after each case's solve, through its observe program, in the
+# `postprocess` environment; run by hand, it needs the module `femkit project stubs` writes, which
+# is not built yet. Reading the potential from the solve is not written yet, so each function says
+# what it would read and computes nothing.
+
+import project.definitions as defs
 
 
 def potential_low(case):
     """The potential halfway through the first layer, halfway up."""
-    x, y = case.defs.interface / 2, case.defs.height / 2          # in metres
+    x, y = defs.interface / 2, defs.height / 2                    # in metres
     raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
 
 
 def potential_middle(case):
     """The potential on the interface, halfway up."""
-    x, y = case.defs.interface, case.defs.height / 2              # in metres
+    x, y = defs.interface, defs.height / 2                        # in metres
     raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
 
 
 def potential_high(case):
     """The potential halfway through the second layer, halfway up."""
-    x, y = (case.defs.interface + case.defs.length) / 2, case.defs.height / 2   # in metres
+    x, y = (defs.interface + defs.length) / 2, defs.height / 2   # in metres
     raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
 ```
 
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_energies/observe.py
 # The functions that compute this part's observables (manual: 3 · Write each part). Each takes
-# one argument, `case`: its solve's finished run, `case.run`; the definitions its `takes` names,
-# `case.defs.<name>`, in SI units; its groups, `case.groups.<name>`, each with its regions in the
-# mesh; and `case.study` and `case.engine`. It returns a number, in SI units. femkit runs this
-# file after each case's solve, in the `postprocess` environment. Reading each layer's energy
-# from the solve is not written yet, so each function says what it would read and computes nothing.
+# one argument, `case`: its solve's finished run, `case.run`, and `case.study`. It reads every other
+# value through `defs`: each group in the engine's mesh, `defs.engine.groups.<name>`, with its
+# regions there. It returns a number, in SI units. femkit runs this file after each case's solve,
+# through its observe program, in the `postprocess` environment; run by hand, it needs the module
+# `femkit project stubs` writes, which is not built yet. Reading each layer's energy from the solve
+# is not written yet, so each function says what it would read and computes nothing.
+
+import project.definitions as defs
 
 
 def energy_low(case):
     """The field's energy in the first layer, per metre of depth."""
-    regions = case.groups.low.regions                             # the engine's own IDs of `low` in the case's mesh
+    regions = defs.engine.groups.low.regions                      # the engine's own IDs of `low` in the case's mesh
     raise NotImplementedError(f"the energy in the regions {regions} is read from the solve's output, which this function does not read yet")
 
 
 def energy_high(case):
     """The field's energy in the second layer, per metre of depth."""
-    regions = case.groups.high.regions                            # the engine's own IDs of `high` in the case's mesh
+    regions = defs.engine.groups.high.regions                     # the engine's own IDs of `high` in the case's mesh
     raise NotImplementedError(f"the energy in the regions {regions} is read from the solve's output, which this function does not read yet")
 ```
 
-Each function takes one argument, `case`, which holds what its `takes`
-names and where the solution is:
+Each function takes one argument, `case`, which holds where the solution is:
 
 - `case.run`: the folder of the case's finished solve, a Python
   `pathlib.Path`, holding what its engine wrote, which your function reads
   as it likes — the files are the engine's, and femkit reads none of them;
-- `case.defs.<name>`: each definition its `takes.definitions` names, at the
-  case's values, in SI units, as `definitions.py` reads `defs.<name>` — a
-  plain number;
-- `case.groups.<name>`: each group its `takes.groups` names: `.regions`,
-  the engine's own numbers for it in that case's mesh, a list of whole
-  numbers, and `.dimension`, its dimension, as the built geometry holds it;
 - `case.forms["form/nodes"]`: for a function whose `takes.forms` names it,
   the file of the solution at the mesh's nodes — each node's `x`, `y` (and
   in 3-D `z`) in metres and the field by its physics' name, `potential` —
   which xarray opens;
-- `case.study`, `case.engine`: the study, and the engine whose solve it
-  reads, by their names.
+- `case.study`: the study, by its name.
 
-`takes` is all a function may read of `case`: a function — or one it calls,
-handing it `case` — that reads a definition or a group its `takes` does not
-name is an error, said before anything runs.
+Every other value it reads through `defs`, as `definitions.py` and the
+geometry script do:
+
+- `defs.<name>`: each of the project's definitions, at the case's values,
+  in SI units — a plain number of its type;
+- `defs.groups.<name>`: each group the component promises, its `dimension`
+  and its `material`;
+- `defs.engine`: what the engine was given — its `name`; each group in the
+  engine's mesh, `defs.engine.groups.<name>.regions`, the engine's own
+  numbers for it in that case's mesh, a list; and each value of a condition
+  as the engine was given it, with its sign, such as
+  `defs.engine.conditions.right.value`;
+- `defs.conditions`, `defs.materials`, `defs.mesh`, `defs.numerics`: the
+  physics', the materials', the mesh recipe's and the study's values, in SI.
+
+femkit finds what a function reads in its code; a read naming nothing in
+the studies the part reads — a definition the project lacks, a group no
+component promises — is an error at its line, said before anything runs.
 
 It returns a number of its type in SI units, or an xarray DataArray over its
 `dims`; femkit checks what it returns against what `observables.toml`
 declares. `observe.py` may hold only imports and functions, and may import what
 `postprocess` holds — numpy, scipy, matplotlib, netCDF4, xarray and meshio —
-and the packages its project lists in `packages` (above). `project
-check` reads it without running it. Its functions run after each case's
-solve, in a stage of their own (chapter 7), and read what `takes` gives
-them — the definitions, the groups with their regions, and the standard
-forms of the solve's output: `form/nodes`, the solution at the mesh's
+the packages its project lists in `packages` (above), and any module of
+Python's standard library. `project check` reads it without running it.
+Its functions run after each case's solve, in a stage of their own
+(chapter 7), and read what `defs` holds and the standard forms of the
+solve's output its `takes` names: `form/nodes`, the solution at the mesh's
 nodes, which every engine's parser gives, so one `observe.py` serves every
 engine. The Laplace template's `potential_centre` reads the potential at
 the square's centre from it, interpolating between the nodes; this
@@ -1623,15 +1615,15 @@ $ femkit project check --project layers
 +function = "energy_low"
 ```
 
-A function reading what its `takes` does not name — the slab's length, here,
-where its height was meant:
+A function reading a definition the project does not have — its height,
+misspelled:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
  def potential_middle(case):
      """The potential on the interface, halfway up."""
--    x, y = case.defs.interface, case.defs.height / 2              # in metres
-+    x, y = case.defs.interface, case.defs.length / 2              # in metres
+-    x, y = defs.interface, defs.height / 2                        # in metres
++    x, y = defs.interface, defs.hieght / 2                        # in metres
 ```
 
 ```console
@@ -1647,26 +1639,27 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
-  x `potential_middle` reads `case.defs.length` (`observe.py`, line 17), but its `takes.definitions` lists no `length`: list in `takes` what the function reads
-      observables/layer_potentials/observables.toml, line 52: observables.potential_middle.takes.definitions
+  x `defs.hieght` names no definition; did you mean `defs.height`?
+      observables/layer_potentials/observe.py, line 20
+      one of: `height`, `interface`, `bias` or `length`
 ```
 
-Its `takes` names what it reads; here the function should read the height:
+femkit reads what the function reads in its code, and says it at its line,
+before anything runs:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
  def potential_middle(case):
      """The potential on the interface, halfway up."""
--    x, y = case.defs.interface, case.defs.length / 2              # in metres
-+    x, y = case.defs.interface, case.defs.height / 2              # in metres
+-    x, y = defs.interface, defs.hieght / 2                        # in metres
++    x, y = defs.interface, defs.height / 2                        # in metres
 ```
 
 An import of what `postprocess` does not hold, which no machine would have:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
- # solve is not written yet, so each function says what it would read and computes nothing.
-+
+ import project.definitions as defs
 +import skimage
 ```
 
@@ -1683,8 +1676,8 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
-  x `observe.py` imports `skimage`, and may import only the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy` and `xarray`; to import it, add its package to `packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs, or `{ pip = "NAME", module = "skimage" }` for a package from pip
-      observables/layer_potentials/observe.py, line 8
+  x `observe.py` imports `skimage`, and may import only `import project.definitions as defs`, the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy` and `xarray` and Python's standard library; to import it, add its package to `packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs, or `{ pip = "NAME", module = "skimage" }` for a package from pip
+      observables/layer_potentials/observe.py, line 10
 ```
 
 As the finding says, named in the project file — here by its conda name,
@@ -1718,8 +1711,7 @@ Take both back out:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
- # solve is not written yet, so each function says what it would read and computes nothing.
--
+ import project.definitions as defs
 -import skimage
 ```
 

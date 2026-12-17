@@ -159,13 +159,12 @@ A misspelled material name:
 +material = "dielectric2"
 ```
 
-An observable taking a group the slab does not promise:
+An observable reading a group the slab does not promise:
 
-<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observe.py -->
 ```diff
- # the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
--groups = ["low"]
-+groups = ["lower"]
+-    regions = defs.engine.groups.low.regions                      # the engine's own IDs of `low` in the case's mesh
++    regions = defs.engine.groups.lower.regions                    # the engine's own IDs of `low` in the case's mesh
 ```
 
 And a file of notes in the project's folder:
@@ -177,7 +176,7 @@ the finer study: does degree 2 change the energies?
 
 ```console
 $ femkit project check
-[project check] `layers`: 3 errors, 2 warnings; the first is the next step
+[project check] `layers`: 2 errors, 2 warnings; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -190,13 +189,11 @@ $ femkit project check
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x no material `dielectric2` in the project's `materials/` or the global library `~/femkit-projects/materials`; did you mean `dielectric_2`?
-      components/slab/component.toml, line 69: assign.high.material
+      components/slab/component.toml, line 63: assign.high.material
       right: `"dielectric_2"`
-  x `energy_low` reads `case.groups.low` (`observe.py`, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
-      observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
-  x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
-      observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
-      one of: `"low"`, `"left"`, `"middle"`, `"right"`, `"sides"` or `"high"`
+  x `defs.engine.groups.lower.regions` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
+      observables/layer_energies/observe.py, line 14
+      one of: `low`, `left`, `middle`, `right`, `sides` or `high`
   ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
       right: `["potential_distribution", "fine"]`
@@ -216,7 +213,7 @@ and gives the closest name it found as `right:`. Fix it:
 
 ```console
 $ femkit project check
-[project check] `layers`: 2 errors, 2 warnings; the first is the next step
+[project check] `layers`: 1 error, 2 warnings; the first is the next step
   section      part                          file                                           shows            state     engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -228,11 +225,9 @@ $ femkit project check
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x `energy_low` reads `case.groups.low` (`observe.py`, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
-      observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
-  x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
-      observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
-      one of: `"low"`, `"left"`, `"middle"`, `"right"`, `"sides"` or `"high"`
+  x `defs.engine.groups.lower.regions` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
+      observables/layer_energies/observe.py, line 14
+      one of: `low`, `left`, `middle`, `right`, `sides` or `high`
   ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
       right: `["potential_distribution", "fine"]`
@@ -240,19 +235,19 @@ $ femkit project check
       notes.txt
 ```
 
-Now the first two are the observable's group: its function reads
-`case.groups.low`, which its `takes` no longer names; and no study it reads
-pairs a component that promises `lower` — `one of:` listing the groups the
-slab does promise. The warning after it says the new study is not named in the
+Now the first is the observable's group: its function reads
+`defs.engine.groups.lower`, and no study the part reads pairs a component
+that promises `lower` — femkit finds what a script reads in its code, and
+says it at its line. The warning after it says the new study is not named in the
 project file, so it would never be used — never turned into calculations,
 which femkit calls **cases** (chapter 5) — and `right:` gives the whole list
 to write. The second warning is the notes file: femkit reads only the files
 a project is made of, and your own files go in `custom/`. Fix all three:
 
-<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observe.py -->
 ```diff
--groups = ["lower"]
-+groups = ["low"]
+-    regions = defs.engine.groups.lower.regions                    # the engine's own IDs of `low` in the case's mesh
++    regions = defs.engine.groups.low.regions                      # the engine's own IDs of `low` in the case's mesh
 ```
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
@@ -356,7 +351,7 @@ $ femkit project new square --from laplace_square --yes
 next -- check the new project:
     femkit project check --project square   # check it
 $ femkit project graph --project square
-[project graph] `square`: 24 nodes, 11 wires
+[project graph] `square`: 23 nodes, 11 wires
 description: Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating
   node                                                         kind                   shows       state     value   material  kind          cases `study prep` makes now  values                     unit
   project                                                      project                up to date  complete
@@ -366,7 +361,6 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   material:vacuum:properties.relative_permittivity             property
   component:square                                             component              up to date  complete
   component:square:frame                                       frame
-  component:square:inputs.definitions.side                     input
   component:square:groups.domain                               group
   component:square:groups.left                                 group
   component:square:groups.right                                group
@@ -384,18 +378,18 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   observables:midpoint_potential                               observables            up to date  complete
   observables:midpoint_potential:observables.potential_centre  observable: float
 
-  from                          to                                                           to port             written at
-  component:square              project                                                      components          project:components
-  study:potential_distribution  project                                                      studies             project:studies
-  project:definitions.side      component:square                                             inputs.definitions  component:square:inputs.definitions.side
-  material:vacuum               component:square:assign.domain                               material            component:square:assign.domain.material
-  project:definitions.bias      physics:electrostatics:conditions.right                                          physics:electrostatics:conditions.right.value
-  component:square              study:potential_distribution                                 component           study:potential_distribution:component
-  mesh:uniform                  study:potential_distribution                                 mesh                study:potential_distribution:mesh
-  physics:electrostatics        study:potential_distribution:steps.potential                 physics             study:potential_distribution:steps.potential.physics
-  mesh:uniform                  study:potential_distribution:axes."mesh:uniform:size"                            study:potential_distribution:axes."mesh:uniform:size"
-  study:potential_distribution  observables:midpoint_potential                               studies             observables:midpoint_potential:studies
-  project:definitions.side      observables:midpoint_potential:observables.potential_centre  takes.definitions   observables:midpoint_potential:observables.potential_centre.takes.definitions
+  from                          to                                                     to port     written at
+  component:square              project                                                components  project:components
+  study:potential_distribution  project                                                studies     project:studies
+  material:vacuum               component:square:assign.domain                         material    component:square:assign.domain.material
+  project:definitions.bias      physics:electrostatics:conditions.right                            physics:electrostatics:conditions.right.value
+  component:square              study:potential_distribution                           component   study:potential_distribution:component
+  mesh:uniform                  study:potential_distribution                           mesh        study:potential_distribution:mesh
+  physics:electrostatics        study:potential_distribution:steps.potential           physics     study:potential_distribution:steps.potential.physics
+  mesh:uniform                  study:potential_distribution:axes."mesh:uniform:size"              study:potential_distribution:axes."mesh:uniform:size"
+  study:potential_distribution  observables:midpoint_potential                         studies     observables:midpoint_potential:studies
+  project:definitions.side      component:square                                       frame.side  component:square@geometry.py
+  project:definitions.side      observables:midpoint_potential                         side        observables:midpoint_potential@observe.py
 ```
 
 Each line of the first table is one **node** — a part, or a thing inside
@@ -422,7 +416,7 @@ the study you name:
 
 ```console
 $ femkit project graph --project square --study potential_distribution
-[project graph] `square`: 24 nodes, 14 wires
+[project graph] `square`: 23 nodes, 14 wires
 description: Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating
   node                                                         kind                   shows       state     value   material  kind          cases `study prep` makes now  values                     unit
   project                                                      project                up to date  complete
@@ -432,7 +426,6 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   material:vacuum:properties.relative_permittivity             property
   component:square                                             component              up to date  complete
   component:square:frame                                       frame
-  component:square:inputs.definitions.side                     input
   component:square:groups.domain                               group
   component:square:groups.left                                 group
   component:square:groups.right                                group
@@ -450,21 +443,21 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   observables:midpoint_potential                               observables            up to date  complete
   observables:midpoint_potential:observables.potential_centre  observable: float
 
-  from                          from port  to                                                           to port             written at
-  component:square                         project                                                      components          project:components
-  study:potential_distribution             project                                                      studies             project:studies
-  project:definitions.side                 component:square                                             inputs.definitions  component:square:inputs.definitions.side
-  material:vacuum                          component:square:assign.domain                               material            component:square:assign.domain.material
-  project:definitions.bias                 physics:electrostatics:conditions.right                                          physics:electrostatics:conditions.right.value
-  component:square                         study:potential_distribution                                 component           study:potential_distribution:component
-  mesh:uniform                             study:potential_distribution                                 mesh                study:potential_distribution:mesh
-  physics:electrostatics                   study:potential_distribution:steps.potential                 physics             study:potential_distribution:steps.potential.physics
-  mesh:uniform                             study:potential_distribution:axes."mesh:uniform:size"                            study:potential_distribution:axes."mesh:uniform:size"
-  study:potential_distribution             observables:midpoint_potential                               studies             observables:midpoint_potential:studies
-  project:definitions.side                 observables:midpoint_potential:observables.potential_centre  takes.definitions   observables:midpoint_potential:observables.potential_centre.takes.definitions
-  component:square              left       physics:electrostatics:conditions.left                       left                physics:electrostatics:conditions.left
-  component:square              right      physics:electrostatics:conditions.right                      right               physics:electrostatics:conditions.right
-  component:square              sides      physics:electrostatics:conditions.sides                      sides               physics:electrostatics:conditions.sides
+  from                          from port  to                                                     to port     written at
+  component:square                         project                                                components  project:components
+  study:potential_distribution             project                                                studies     project:studies
+  material:vacuum                          component:square:assign.domain                         material    component:square:assign.domain.material
+  project:definitions.bias                 physics:electrostatics:conditions.right                            physics:electrostatics:conditions.right.value
+  component:square                         study:potential_distribution                           component   study:potential_distribution:component
+  mesh:uniform                             study:potential_distribution                           mesh        study:potential_distribution:mesh
+  physics:electrostatics                   study:potential_distribution:steps.potential           physics     study:potential_distribution:steps.potential.physics
+  mesh:uniform                             study:potential_distribution:axes."mesh:uniform:size"              study:potential_distribution:axes."mesh:uniform:size"
+  study:potential_distribution             observables:midpoint_potential                         studies     observables:midpoint_potential:studies
+  project:definitions.side                 component:square                                       frame.side  component:square@geometry.py
+  project:definitions.side                 observables:midpoint_potential                         side        observables:midpoint_potential@observe.py
+  component:square              left       physics:electrostatics:conditions.left                 left        physics:electrostatics:conditions.left
+  component:square              right      physics:electrostatics:conditions.right                right       physics:electrostatics:conditions.right
+  component:square              sides      physics:electrostatics:conditions.sides                sides       physics:electrostatics:conditions.sides
 ```
 
 On the page, the Project workspace draws this graph as its flowchart, and
@@ -489,41 +482,40 @@ flowchart LR
     subgraph n5box["component:square"]
         n5["square<br/>component"]
         n6["frame<br/>frame"]
-        n7["side<br/>input"]
-        n8["domain<br/>group"]
-        n9["left<br/>group"]
-        n10["right<br/>group"]
-        n11["sides<br/>group"]
-        n12["domain<br/>assignment"]
+        n7["domain<br/>group"]
+        n8["left<br/>group"]
+        n9["right<br/>group"]
+        n10["sides<br/>group"]
+        n11["domain<br/>assignment"]
     end
-    subgraph n13box["physics:electrostatics"]
-        n13["electrostatics<br/>physics"]
-        n14["left<br/>condition: potential"]
-        n15["right<br/>condition: potential"]
-        n16["sides<br/>condition: insulating"]
+    subgraph n12box["physics:electrostatics"]
+        n12["electrostatics<br/>physics"]
+        n13["left<br/>condition: potential"]
+        n14["right<br/>condition: potential"]
+        n15["sides<br/>condition: insulating"]
     end
-    n17["uniform<br/>mesh"]
-    subgraph n18box["study:potential_distribution"]
-        n18["potential_distribution<br/>study"]
-        n19["potential<br/>step: stationary"]
-        n20["numerics<br/>numerics"]
-        n21["size<br/>axis"]
+    n16["uniform<br/>mesh"]
+    subgraph n17box["study:potential_distribution"]
+        n17["potential_distribution<br/>study"]
+        n18["potential<br/>step: stationary"]
+        n19["numerics<br/>numerics"]
+        n20["size<br/>axis"]
     end
-    subgraph n22box["observables:midpoint_potential"]
-        n22["midpoint_potential<br/>observables"]
-        n23["potential_centre<br/>observable: float"]
+    subgraph n21box["observables:midpoint_potential"]
+        n21["midpoint_potential<br/>observables"]
+        n22["potential_centre<br/>observable: float"]
     end
     n5 -->|components| n0
-    n18 -->|studies| n0
-    n1 -->|inputs.definitions| n5
-    n3 -->|material| n12
-    n2 --> n15
-    n5 -->|component| n18
-    n17 -->|mesh| n18
-    n13 -->|physics| n19
-    n17 --> n21
-    n18 -->|studies| n22
-    n1 -->|takes.definitions| n23
+    n17 -->|studies| n0
+    n3 -->|material| n11
+    n2 --> n14
+    n5 -->|component| n17
+    n16 -->|mesh| n17
+    n12 -->|physics| n18
+    n16 --> n20
+    n17 -->|studies| n21
+    n1 -->|frame.side| n5
+    n1 -->|side| n21
 ```
 
 ## Editing a file on the page

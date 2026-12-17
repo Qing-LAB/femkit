@@ -18,7 +18,7 @@ def test_the_layered_capacitor_reference_follows_from_its_own_template():
     gives — the template's definitions `interface`, `length`, `height` and `bias`, the materials its
     component assigns to each layer, and, for each observable of its observables parts, where the
     science document places it: a potential halfway up, in the middle of the first layer, on the
-    interface, in the middle of the second; an energy over the group it takes — or names an
+    interface, in the middle of the second; an energy over the layer the table names — or names an
     observable no part gives — so a slip in the declaration, or in the template, would make every
     engine's proof fail, or pass wrongly (docs/science/electrostatics.md § 9.1; models.md § 2: "a
     test computes the reference from the template itself"; § 4.3: the reference names the parts'
@@ -43,12 +43,13 @@ def test_the_layered_capacitor_reference_follows_from_its_own_template():
     phi = lambda x: d * x / eps["low"] if x <= a else d * a / eps["low"] + d * (x - a) / eps["high"]  # noqa: E731
     width = {"low": a, "high": length - a}
     where = {"potential_low": a / 2, "potential_middle": a, "potential_high": (a + length) / 2}   # § 9.1's table
+    layer = {"energy_low": "low", "energy_high": "high"}                  # § 9.1's table: the layer it integrates
     observed = {name: o for p in opened.parts.values() if p.address.kind == "observables"
                 for name, o in p.data.observables.items()}
     expected = {}
     for name, o in observed.items():
-        if o.takes.groups:                                                # (1/2) eps E^2 over the layer's area
-            (group,) = o.takes.groups
+        if name in layer:                                                 # (1/2) eps E^2 over the layer's area
+            group = layer[name]
             expected[name] = eps0 * eps[group] * (d / eps[group]) ** 2 / 2 * width[group] * height
         else:
             expected[name] = phi(where[name])

@@ -28,17 +28,21 @@ from femkit.core import dirs, view
 from femkit.projects import door
 from femkit.core.schema import render
 
-#: The copied definition, and the cards whose inputs it feeds: the component's, and three rows of the
-#: observables part's.
-NODE, COMPONENT, OBSERVABLES = "project:definitions.interface", "component:slab", "observables:layer_potentials"
-LOW, HIGH = f"{OBSERVABLES}:observables.potential_low", f"{OBSERVABLES}:observables.potential_high"
+#: The copied definition, and the cards whose scripts read it, each wired from it (models.md § 11.2):
+#: the component's, and the two observables parts'.
+NODE, COMPONENT = "project:definitions.interface", "component:slab"
+POTENTIALS, ENERGIES = "observables:layer_potentials", "observables:layer_energies"
 
 
 @pytest.fixture
 def served(tmp_path):
-    """The layered capacitor template as the project `slab`, and a server started on a free port serving
-    it: its port and its token."""
-    copy_template(tmp_path / "projects", "layered_capacitor", "slab")
+    """The layered capacitor template as the project `slab`, its energies' script reading the interface
+    too — three scripts reading it — and a server started on a free port serving it: its port and its
+    token."""
+    project = copy_template(tmp_path / "projects", "layered_capacitor", "slab")
+    script = project / "observables" / "layer_energies" / "observe.py"
+    script.write_text(script.read_text().replace("    regions = defs.engine.groups.low.regions",
+                                                 "    regions = defs.engine.groups.low.regions, defs.interface"))
     return server_started()
 
 
@@ -137,11 +141,12 @@ def shared_out(scene: dict) -> tuple[dict[str, str], dict[str, int], float, floa
 
 
 def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
-    """Fails if, with two copies of a definition put beside two inputs of one card and the original
-    beside another card — then a copy put far from every input — a wire plugs into no card's slot, or
-    into slots of several cards, at either end; a card of the node stands idle while another carries two
-    or more of its wires, or carries two while the node has cards enough; or the wires land other than
-    on the assignment the rule names, the shortest in all — each copy taking the input beside it
+    """Fails if, with the original of a definition three scripts read put beside one card and a copy
+    beside another — then a second copy beside the third, then one far from every card — a wire plugs
+    into no card's slot, or into slots of several cards, at either end; a card of the node stands idle
+    while another carries two or more of its wires, or carries two while the node has cards enough; or
+    the wires land other than on the assignment the rule names, the shortest in all — each copy taking
+    the card beside it
     (web.md § 2.2, the person's rule: "Every wire attaches to exactly one card at each end. A card
     carries more than one of its node's wires only when its node has fewer cards than wires. Then
     every card carries at least one wire before any card takes a second. With enough cards, each card
@@ -176,38 +181,36 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
         tab.mouse.move(held[0] + x - at["x"], y, steps=8)                # a drag the page follows move by move
         tab.mouse.up()
 
-    def row(address: str) -> dict:
-        """Where the row of the object ``address`` stands on its card."""
-        return tab.evaluate(
-            "([id, name]) => { const rows = document.querySelectorAll("
-            "'.react-flow__node[data-id=\"' + id + '\"] .graph__row');"
-            "const r = [...rows].find(e => e.title && e.innerText.startsWith(name)).getBoundingClientRect();"
-            "return {left: r.left, top: r.top, height: r.height}; }", [OBSERVABLES, address.rsplit(".", 1)[-1]])
-
     box = lambda id_: card(id_).bounding_box()                      # noqa: E731
     width = box(NODE)["width"]
     gap = box(NODE)["height"]               # a card's own height apart: beside, never over, what it feeds
     slab = box(COMPONENT)
     moved(NODE, slab["x"] - width - gap, slab["y"])
-    low = made()
-    at = row(LOW)
-    moved(low, at["left"] - width - gap, at["top"] + at["height"] / 2)
-    high = made()
-    at = row(HIGH)
-    moved(high, at["left"] - width - gap, at["top"] + at["height"] / 2)
+    potentials = made()
+    at = box(POTENTIALS)
+    moved(potentials, at["x"] - width - gap, at["y"] + at["height"] / 2)
 
     starts, count, drawn, least = shared_out(settled(tab))
-    by_input = {key.split(">")[2]: c for key, c in starts.items()}
-    assert (by_input[LOW], by_input[HIGH], by_input[COMPONENT]) == (low, high, NODE)
-    assert sorted(count.values()) == [1, 1, 2]                    # four wires, three cards: each one, one two
+    by_card = {key.split(">")[2]: c for key, c in starts.items()}
+    assert by_card[COMPONENT] == NODE and by_card[POTENTIALS] == potentials
+    assert sorted(count.values()) == [1, 2]                       # three wires, two cards: each one, one two
     assert drawn == pytest.approx(least, abs=1)                   # within a pixel's rounding of the shortest
 
-    # A third copy, put down far from every input: four cards, four wires — one each, the far one too.
+    # A second copy beside the third card: three cards, three wires — one each.
+    energies = made()
+    at = box(ENERGIES)
+    moved(energies, at["x"] - width - gap, at["y"] + at["height"] / 2)
+    starts, count, drawn, least = shared_out(settled(tab))
+    by_card = {key.split(">")[2]: c for key, c in starts.items()}
+    assert (by_card[COMPONENT], by_card[POTENTIALS], by_card[ENERGIES]) == (NODE, potentials, energies)
+    assert count == {c: 1 for c in (NODE, potentials, energies)}
+
+    # A third copy, put down far from every card: four cards, three wires — each wire its own card.
     far = made()
     area = tab.locator(".graph__area").bounding_box()
     moved(far, area["x"] + area["width"] / 2, area["y"] + area["height"] - gap)
     starts, count, drawn, least = shared_out(settled(tab))
-    assert count == {c: 1 for c in (NODE, low, high, far)}
+    assert sorted(count.values()) == [0, 1, 1, 1]
     assert drawn == pytest.approx(least, abs=1)
 
 

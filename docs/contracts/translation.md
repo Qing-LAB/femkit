@@ -228,8 +228,8 @@ values. The reference renders it. The match, the writer input, the load check (�
 the names under `defs` (§ 10) all read it. No module writes a key's name,
 so a new key is data alone (§ 11): only femkit's own values, which femkit
 computes for each solve, are paired with their keys where the match makes
-them. Not built yet (plan § 4, checklist item 14e, step 7): the names under
-`defs`.
+them. Not built yet (plan § 4, checklist item 14e, step 7c): the list of the
+names under `defs` (§ 10).
 
 - A name is lowercase ASCII in `snake_case`: the name femkit declares the
   key by.
@@ -287,7 +287,9 @@ mesher's. "Result" is kept for how a run ended.
 
 - A level, an outcome and `"*"` are never a key's parameter or a choice.
 - The names femkit gives under `defs` (§ 9) are never the name of one of
-  your definitions. `project check` says so at the definition.
+  your definitions. `project check` says so at the definition,
+  `reserved-name`, the code it gives a physics named as a step's own entry
+  (below).
 - The keys the tables' layout gives a step, `kind`, `physics`,
   `takes_from` and `numerics` (§ 12.1), are never the name of a physics:
   each physics stands beside them under its step. `project check` says so
@@ -742,9 +744,9 @@ import project.definitions as defs
 | name | what it is |
 |---|---|
 | `defs.<name>` | each of your definitions, `[definitions]` in `project.toml`, at the case's values, whether written as a value or computed by a function. Each is in SI, an angle in degrees. An array is an xarray DataArray |
-| `defs.frame.<name>` | each of your definitions whose unit is a length, in the component frame's unit, as a geometry script builds in it |
+| `defs.frame.<name>` | each of your definitions whose unit is a length, in the component frame's unit, as a geometry script builds in it. `defs.frame` read whole holds every one of them |
 | `defs.constants.<name>` | the constants of the case's formulation |
-| `defs.materials.<material>.<property>` | each material's properties at the case, in SI |
+| `defs.materials.<material>.<property>` | each material's properties at the case, in SI, each as the match resolves it (§ 4). A material is named by its own name alone, without `GLOBAL/` or the folder that groups it |
 | `defs.groups.<group>.dimension`, `.material` | each group the component promises: its dimension, and the material that fills it |
 | `defs.conditions.<group>.kind`, `.<parameter>` | each condition of the physics, by its group |
 | `defs.sources.<name>.kind`, `.on`, `.<parameter>` | each source of the physics, by its name |
@@ -752,27 +754,43 @@ import project.definitions as defs
 | `defs.engine.name`, `defs.engine.units` | the engine whose solve the script reads, and the units its input is written in |
 | `defs.engine.groups.<group>.regions`, `.section` | the group in the engine's mesh: its regions as the engine names them (Elmer's whole numbers, NGSolve's region names), and the section of the input that names it, with its number, such as `Boundary Condition 2` |
 | `defs.engine.conditions.<group>.<parameter>`, and likewise `.sources`, `.materials` and `.constants` | each value as the engine was given it: in its unit, with its sign |
-| `defs.engine.lines` | each line of the engine's input: its `origin`, `group`, `section`, `keyword`, `value`, `translation` (its outcome) and `note` |
+| `defs.engine.lines` | each line of the engine's input: its `origin`, `group`, `section` (the heading of the input's section holding it, with its number, as for a group), `keyword`, `value`, `translation` (its outcome) and `note` |
 
 **Where each name can be read:**
 
 | script | it reads |
 |---|---|
 | `definitions.py` | `defs.<name>` |
-| `geometry.py` | `defs.<name>` of a definition that is no length, and no array; `defs.frame.<name>` for a length |
+| `geometry.py` | `defs.frame.<name>` for a length; `defs.<name>` of an angle or a number, never an array ([`geometry.md`](geometry.md) § 2) |
 | `translate.py` | every name but `defs.engine` |
-| `observe.py`, and a script you run by hand in a solve's or an observe stage's run | every name |
+| `observe.py` | every name |
+
+femkit declares this table once, beside each script's file in the
+project's layout, `femkit/data/project/layout.toml`; the static reader
+and the list (§ 10) read it there. A script you run by hand in an
+observe stage's run reads every name its folder's document holds.
+
+**A name read where its script cannot read it** is an error of
+`project check` at its line, `read-not-here`, before any job runs: a name
+the table does not give that script, such as `defs.frame.<name>` in
+`definitions.py`. Its message says where that name can be read, and, for a
+length, names `defs.frame.<name>`.
 
 - **A length in a geometry script is read in the frame's unit**, as
-  `defs.frame.<name>`. Reading it as `defs.<name>`, in metres, is a finding
-  at its line. So a geometry is never drawn at the wrong scale.
+  `defs.frame.<name>`. Reading it as `defs.<name>`, in metres, is
+  `read-not-here`. So a geometry is never drawn at the wrong scale. A
+  geometry script reads real numbers alone: a complex definition, read as
+  `defs.<name>`, as `defs.frame.<name>` or within `defs.frame` read whole,
+  is `read-not-here`. A definition declared `int` reaches it as a whole
+  number, any other as a real one, each by its declared type.
 - **`defs.engine` is one name for every engine**, so one `observe.py` reads
   every engine's solve of a study. A geometry script runs before an engine
   is chosen and serves every engine. A translator is engine-neutral
-  ([`workflow.md`](workflow.md) § 2.4). Neither reads `defs.engine`.
+  ([`workflow.md`](workflow.md) § 2.4). Neither reads `defs.engine`: a read
+  of it in either is `read-not-here`.
 - **An array is read where xarray is installed**: in `definitions.py`,
-  `translate.py` and `observe.py`. A read of one in `geometry.py` is a
-  finding at its line.
+  `translate.py` and `observe.py`. A read of one in `geometry.py` is
+  `read-not-here`.
 - **Your definitions need no row of their own.** A definition reaches an
   engine only through a key of yours that names it, such as
   `value = "bias"` on a condition, and that key has its row. A definition
@@ -782,37 +800,81 @@ import project.definitions as defs
   the study's name ([`models.md`](models.md) § 5.2).
 - **The names femkit gives** under `defs` are `frame`, `constants`,
   `materials`, `groups`, `conditions`, `sources`, `mesh`, `numerics` and
-  `engine`. A definition of yours never has one of these names.
+  `engine`. A definition of yours never has one of these names
+  (`reserved-name`, § 4).
 
 **What a script reads is read from its code.** femkit's one static reader
 of your scripts ([`framework.md`](framework.md) § 5) finds each read of
 `defs`, without running the script:
 
-- It reads the whole file, and each module of your project's own packages
-  that the file imports ([`models.md`](models.md) § 2), the same way.
+- It reads the whole file, and each module of your own that the file
+  imports, from a zip module in your project's `modules/` folder
+  ([`models.md`](models.md) § 2), the same way. A relative import in a
+  module of a package of yours, such as `from . import shapes`, names a
+  module of that package, read the same way. A function of the file that
+  calls a function of your module reads what that function reads, so the
+  order of computed definitions and their circles follow those calls
+  ([`models.md`](models.md) § 3). A finding there stands at the zip,
+  `modules/<name>.zip`, naming the module's path inside it and its line.
 - `defs` is imported as `import project.definitions as defs`, and read only
   as a chain of names written out, such as `defs.frame.gap` or
-  `defs.materials.oxide.relative_permittivity`. Any other use of it is a
-  finding at its line: `getattr(defs, name)`, `vars(defs)`, `defs` handed to
-  a function, another name for the module, or `from project.definitions
-  import gap`.
+  `defs.materials.oxide.relative_permittivity`. Any other use of it is an
+  error of `project check` at its line, `defs-not-a-chain`:
+  `getattr(defs, name)`, `vars(defs)`, `defs` handed to a function, another
+  name for the module, or `from project.definitions import gap`. It is
+  femkit's module only in a file that imports it so: in a file that does
+  not, or where a function takes or sets its own `defs`, the name is
+  yours.
+- **A chain that names nothing** is an error of `project check` at its
+  line, in every script, before any job runs. It is the finding
+  `definitions.py` gets for a definition it lacks: `no-such-definition` for
+  a `defs.<name>` or a `defs.frame.<name>` that names none of your
+  definitions; `not-promised` for a group, under any table, that the
+  component of a study the script reads does not promise, as for a group a
+  physics names ([`models.md`](models.md) § 5.1); and `no-such-name` for
+  another name that names nothing in a study the script reads, such as a
+  material no case of it records (one no body the physics reads is
+  assigned), or a condition or a source its physics does not hold. Each
+  names every study where the chain names nothing.
 - A stage's record holds the values its scripts read, and no others
   ([`workflow.md`](workflow.md) § 4). Changing another definition redoes
   nothing.
-- You no longer list what a script reads: a component's
-  `[inputs.definitions]` and an observable's `takes.definitions` and
-  `takes.groups` are withdrawn. An observable's `takes.forms` stays.
+- What a script reads is never listed in a file of yours. An observable
+  lists the standard forms it takes, `takes.forms`
+  ([`models.md`](models.md) § 5.2).
 
 **A stage is handed only what its scripts read.** Prep writes those values
-into the stage's folder, as its values document. The module
+into the stage's folder, as its values document, derived from the stage's
+record ([`workflow.md`](workflow.md) § 4). The module
 `project.definitions`, femkit's own and standard-library only, reads that
-document when a script imports it. A read the static reader did not find is
-not in the document, so it fails at once, naming the name. It never reads a
-value that the stage's record does not hold.
+document when a script imports it. It travels in femkit's zip, and
+femkit's program that runs a script of yours binds it before the script
+runs ([`jobs.md`](jobs.md) § 1.1). The module holds the names under
+`defs` alone: the one function that binds it is that program's, never a
+name of the module. A read the static reader did not find is
+not in the document, so it fails at once: the module raises Python's
+`AttributeError`, its `name` the chain read up to the first name the
+document does not hold, such as `frame.side`, and its message naming it. The script's run log carries it, as it carries every
+error of a script. The module never reads a value that the stage's record
+does not hold.
 
+- **A value no single number stands for at a case** is refused at prep,
+  where a script reads it, `not-handed`, naming the chain, its subject the
+  script ([`models.md`](models.md) § 13): one material with two values of a
+  property in the case, in two groups; two materials of the study that
+  share their own name; a definition that is no whole, real or complex
+  number there. A material's property that is a table or a model is no
+  single value either: a script is handed the value the match resolves
+  (§ 4), and where it resolves none, the read is refused the same way.
+  Today the match refuses such a property first, in every engine,
+  `unsupported` ([`models.md`](models.md) § 7).
 - **The run adds what only the run knows.** `defs.engine.groups.<group>.regions`
   comes from the mesh's report, which the run takes from the solve's run,
-  linked ([`geometry.md`](geometry.md) § 8).
+  linked ([`geometry.md`](geometry.md) § 8). Before it calls a function,
+  the run writes the values document its scripts read into its own run
+  folder: prep's, with what the run adds, a record of the run's own, as
+  `shared.json` is ([`jobs.md`](jobs.md) § 5.1). The stage's prepared copy
+  stays as prep wrote it.
 - **A script called once for each set of a loop**, `observe.py` and
   `translate.py`, holds only imports and functions at its top level
   ([`models.md`](models.md) § 5.2). femkit's program binds `defs` to each
@@ -823,51 +885,64 @@ value that the stage's record does not hold.
 - **Running a script by hand.** `femkit project stubs` writes the module
   into your project, `<project>/.femkit/python/project/definitions.py`
   (§ 10). With that folder on Python's path, the module reads `values.json`
-  in the folder you run in. A stage's run folder holds the one prep wrote.
+  in the folder you run in. A stage's run folder holds the one its run
+  read: the one prep wrote, with what the run added.
   Elsewhere you write your own, in the same form: its keys are the names
-  above, as the values document's format page lists them.
+  above, as the values document's format page lists them. Where the
+  document holds several sets, as an observe stage's does for a case's
+  loop, the module binds its first set. The stage's run script, run again,
+  binds each set in turn ([`models.md`](models.md) § 10.1).
 
 The values document's form is defined once, in the stages' documents
 module, `femkit/engines/stages/documents.py`, beside every other document
 that crosses into an environment ([`framework.md`](framework.md) § 5). Its
 owner is `femkit/engines/person/`, which runs every script of yours.
 
-Not built yet (plan § 4, checklist item 14e). Today `definitions.py` reads
-`defs.<name>`. A geometry script reads its values from a JSON file named on
-its command line, in the frame's unit, as its component's
-`[inputs.definitions]` lists them. `observe.py` reads `case.defs`,
-`case.groups` and `case.engine`, as its `takes` lists them
-([`models.md`](models.md) §§ 3, 5.2; [`geometry.md`](geometry.md) §§ 2–3).
+Not built yet: `femkit project stubs`, which writes the module into your
+project, and so running a script by hand with it (plan § 4, checklist item
+14e, step 7c; § 10); and a translator's `translate.py`, with its part kind
+(plan § 4, T).
 
 ## 10. Names offered while you edit
 
 femkit builds one list of every name under `defs`, from the keys, your
-`[definitions]`, and, for an engine, its map. Each name carries its type,
+`[definitions]` and every engine's map. Each name carries its type,
 its unit, the scripts that can read it (§ 9), and its one sentence. The
 list reaches you three ways:
 
 - **On the page.** The editor offers each `defs.` name as you type a
   script, and shows its sentence when you hover over it. It does the same
-  for the keys of your TOML files ([`web.md`](web.md) § 8.3). It offers in
-  each script the names that script can read.
+  for the keys of your TOML files. It offers in each script the names that
+  script can read, from the list `project defs` gives
+  ([`web.md`](web.md) § 8.3).
 - **In your own editor.** `femkit project stubs` writes the list as a
   Python stub file, `<project>/.femkit/python/project/definitions.pyi`,
-  beside the module itself (§ 9). An editor that reads Python stub files
-  completes `defs.` names and shows each sentence once
+  beside the module itself (§ 9). It holds the names of every study of
+  your project together, each once, with its sentence: the scripts that
+  can read it, and for a frame's length, each component's unit. An editor
+  that reads Python stub files completes `defs.` names and shows each
+  sentence once
   `<project>/.femkit/python` is on its Python path. One stub serves every
   script, so your editor offers every name; femkit's check says, at the
   line, a name read where it cannot be read. `project stubs` changes files,
   so it shows its plan and waits for your yes, as every command that
   changes files does ([`api.md`](api.md) § 3). The folder is femkit's,
   written again on each run, and never part of your project's data.
-- **On the command line.** `femkit project defs [--study S] [--engine E]`
-  prints the list. With `--study`, it adds the names of that study's
-  physics, mesh and numerics. The names under `defs.engine` are an
-  engine's, so they are listed only for the engine `--engine` names.
-  Without it, the list says that it leaves them out and why. It writes
-  nothing.
+- **On the command line.** `femkit project defs [--study S]` prints the
+  list. It writes nothing.
+  - Without `--study`, it lists the names that need no study: `defs.<name>`
+    of each of your definitions, and `defs.frame.<name>` of each length,
+    for each component in its own frame's unit. It says, by an `info`
+    finding, `study-unchosen`, its next step `project defs` with `--study`
+    asked, that a study adds the names of the physics, the materials, the
+    groups, the mesh, the numerics and the engine.
+  - With `--study`, it adds those names, for that study's component, its
+    physics, its mesh recipe and its numerics.
+  - The names under `defs.engine` are one name for every engine (§ 9), so
+    they are listed once, each with each engine's unit, as its map gives
+    it.
 
-Not built yet (plan § 4, checklist item 14e).
+Not built yet (plan § 4, checklist item 14e, step 7c).
 
 ## 11. An engine's files, and extending it
 

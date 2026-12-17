@@ -190,18 +190,18 @@ runs, so a run folder copied anywhere prints lines that work there
 
   | kind | context read |
   |---|---|
-  | geometry | the part's files it brings: the component's contract, its script and its declared files. It also reads the values of the definitions its contract declares, in the frame's unit, computed ones included, once they are built. The case records them, and is their one source ([`geometry.md`](geometry.md) § 2) |
+  | geometry | the part's files it brings: the component's contract, its script, its declared files, and each zip module of the project's its script imports. It also reads the values its script reads, as its values document (below), lengths in the frame's unit, computed ones included. The case records them, and is their one source ([`geometry.md`](geometry.md) § 2) |
   | mesh | the geometry stage's outputs its mesher reads, the recipe resolved, and the mesher's declaration |
   | convert | the outputs of the stage before it on the route that its converter reads, taken, and the converter's declaration. It reads the groups the conversion keeps, as the `handed` document, which its check holds the report to ([`geometry.md`](geometry.md) § 8) |
   | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `names` document, each group name the input uses with the engine's `[groups]` row, which the names check reads; the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`models.md`](models.md) § 9.1). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc`. A field's data comes with T |
   | translate | the output of the stage it takes from, taken; and the output translator's declaration and script, copied, as what the person brings is (T) |
-  | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read or a translate stage. Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read, and the `groups.json` of the geometry its mesh was made from (§ 2). It reads what each function's `takes` lists: the case's values of its definitions, its groups by name, the study and its engine. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1). The translate stages' outputs come with T |
+  | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read or a translate stage. Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), and each zip module of the project's its script imports. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1). The translate stages' outputs come with T |
   | every kind | the stage's kind, the environment its tool runs in (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2) |
 
   A stage whose kind runs the person's script is handed the values its
-  script reads, found in its code, as its values document
-  ([`translation.md`](translation.md) § 9). Not built yet (plan § 4,
-  checklist item 14e).
+  script reads, found in its code, as its values document, `values.json`,
+  derived from its record ([`translation.md`](translation.md) § 9;
+  [`workflow.md`](workflow.md) § 4).
 
   It writes the request (§ 2): the command and the check from the tool's
   declaration, a form's command among them, and Elmer's cut (§ 4, block
@@ -273,7 +273,10 @@ runs, so a run folder copied anywhere prints lines that work there
     refused when it loads.
   - For a program that runs the person's Python, its entry states
     `timeout`, the time limit of each call into it, its one home. The
-    monitor is an entry marked `every_run`: it goes with every run, and no
+    geometry's runner, `person/drawing.py`, which binds
+    `project.definitions` and runs a component's script whole
+    ([`geometry.md`](geometry.md) § 2), states none: the job's wall bounds
+    a geometry, as it always has. The monitor is an entry marked `every_run`: it goes with every run, and no
     stage names it.
   - **No entry names an environment.** A stage's program runs where its
     stage's tool runs, and an operation's program where the run layer's

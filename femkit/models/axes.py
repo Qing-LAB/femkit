@@ -45,11 +45,12 @@ from pydantic import BaseModel
 
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
-from femkit.core.schema import (QUANTITIES, DefinitionError, Measure, Number, closest, field_extras, key_path, meant,
-                                names_in, nearest, validate)
+from femkit.core.schema import (LENGTH, QUANTITIES, DefinitionError, Measure, Number, closest, field_extras, key_path,
+                                meant, names_in, nearest, validate)
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Dimension, Quantity, UnitError, decimal
 from femkit.engines.stages import documents
+from femkit.models import scripts
 from femkit.models.parts import ASSIGNMENT, DATASETS, contract, datasets, material, quantities, quantity_kind
 from femkit.projects import checking
 from femkit.projects.addresses import Address
@@ -569,7 +570,8 @@ def _handed_apart(c: Checking, study: ProjectPart) -> tuple[set[str], set[str]]:
     refs = {name: field_extras(f).get("ref") for name, f in type(data).model_fields.items()}
     component = c.opened.parts.get(str(Address(refs["component"], data.component)))
     k = contract(c.opened, component) if component is not None else None
-    inputs = set(k.inputs) if k is not None else set()
+    lengths = [n for n, d in c.dimensions.items() if d == LENGTH]
+    inputs = set(scripts.definitions_read(k.inputs, c.opened.layout.defs.tables, lengths)) if k is not None else set()
     recipe = c.opened.parts.get(str(Address(refs["mesh"], data.mesh)))
     named = {n for _, _, written in quantities(recipe.data) for n in names_in(written)} \
         if recipe is not None and recipe.data is not None else set()

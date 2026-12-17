@@ -134,13 +134,13 @@ def _stages(ctx: Context, rf: RunFolder, unread: list[Issue]) -> list[FoundStage
 
 
 def _case_stages(ctx: Context, staged: list[FoundStage], case: cases.Case,
-                 writer: Any = None) -> list[FoundStage]:
+                 writer: Any = None, whole: frozenset[str] = frozenset()) -> list[FoundStage]:
     """Of a study's stages, each a case's (workflow.md § 4): those fed its values — by their records,
     since no record names a case's ID, a solve's writer input among them, as ``writer`` gives it for
-    the case at each set of its loop (`identity.of_case`) — in each machine's run folder, in the
-    study's order."""
+    the case at each set of its loop (`identity.of_case`), ``whole`` each definition declared an `int`
+    — in each machine's run folder, in the study's order."""
     by = {f.key: f.held.record for f in staged}
-    mine = identity.of_case(by, case, catalogue.units(ctx), lambda key, t: (key[0], t.kind, t.id), writer)
+    mine = identity.of_case(by, case, catalogue.units(ctx), lambda key, t: (key[0], t.kind, t.id), writer, whole)
     return [f for f in staged if f.key in mine]
 
 
@@ -778,7 +778,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
         if _writes(does):
             req, files = writing.folder_of(ctx, p.placed[s.address], p.placed,
                                            writing.table(ctx, p.opened, p.part, s.kind), p.req.engine,
-                                           p.inputs.get(s.address))
+                                           p.inputs.get(s.address), p.inputs, p.opened)
             inputs = files if not now.facts.there else _disk(folder, req.inputs)
             w, issues = prepare.stage(ctx, p.machine, kind, folder, s.address, req, inputs, holder[s.address].folder)
             does = stage_state.tasks(ctx, now, changed=not now.facts.there or prepare.changed(ctx, w))
@@ -876,9 +876,10 @@ def made_anew(ctx: Context, derived: graph.Derived, rf: RunFolder, made: list[ca
     units = catalogue.units(ctx)
     points: dict[tuple[str, str], set[str]] = {k: set() for k in held}
     writer = graph.writer_of(ctx, derived.opened, derived.study)
+    whole = definitions.declared(derived.opened, ctx).whole
     for c in written.values():
         if not isinstance(c, str):
-            for k in identity.of_case(records, c, units, lambda key, t: (t.kind, t.id), writer):
+            for k in identity.of_case(records, c, units, lambda key, t: (t.kind, t.id), writer, whole):
                 points[k].add(point(c))
     now = {m.id: point(m.case) for m in made}
     serves: dict[str, set[str]] = {}
@@ -1603,7 +1604,7 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
             found_.append(FoundStage(rf.machine, h.record.kind, sid, folder=folder,
                                      held=identity.StageFile(schema=identity.SHAPE, record=h.record),
                                      seen=rf.stage(folder)))
-    chain = sorted(_case_stages(ctx, found_, held, writer)
+    chain = sorted(_case_stages(ctx, found_, held, writer, definitions.declared(opened, ctx).whole)
                    if not isinstance(held, str) else [], key=lambda f: (f.machine, order.index(f.kind)))
     engines = catalogue.engines(ctx)
     for f in chain:

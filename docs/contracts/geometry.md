@@ -28,8 +28,8 @@ The reasons are [ADR 0012](../decisions/0012-one-mesh-path.md) and
 
 | rule | § |
 |---|---|
-| Geometry is the person's: a full, working Python script with Gmsh, written as they like. femkit hands it its inputs as one JSON file, and names the file it writes. With the map (plan § 4, checklist item 14e), the script reads its inputs through `defs` ([`translation.md`](translation.md) § 9) | 2 |
-| A **contract** wraps the script. It states the inputs the script needs, checked before it runs, and the outputs it promises, checked after. A mesh is among the outputs when the script meshes too | 3 |
+| Geometry is the person's: a full, working Python script with Gmsh, written as they like. It reads its values through `defs`, which femkit hands it, and femkit names the file it writes ([`translation.md`](translation.md) § 9) | 2 |
+| A **contract** wraps the script. It states the files the script reads, checked before it runs, and the outputs it promises, checked after. A mesh is among the outputs when the script meshes too | 3 |
 | Downstream parts name only the **groups the contract promises**, so a pairing is checked before anything runs | 3 |
 | The geometry and the mesh are phases of the structure. The stages that realise them for an engine are its route's. Each stage is a tool's program, wrapped by a contract ([`workflow.md`](workflow.md)) | 4 |
 | Every mesh a mesher makes passes **one check**, whichever mesher made it: every promised group is in it by name, at its dimension, with elements. The mesher answers for the mesh's elements | 5 |
@@ -67,11 +67,10 @@ component that promises the groups it names
 
 The script is the person's. It is a full, working Python script that uses
 Gmsh, written as they like. It may import the modules of the environment
-it runs in and the packages its project lists (below). femkit
-never generates, parses or rewrites it. With the map (plan § 4, checklist item
-14e), femkit reads the script without running it, to find what it reads of
-`defs`, and it still never generates or rewrites it
-([`translation.md`](translation.md) § 9).
+it runs in, the packages and the zip modules its project holds, and the
+standard library (below). femkit never generates or rewrites it. femkit
+reads the script without running it, to find what it reads of `defs` and
+what it imports ([`translation.md`](translation.md) § 9).
 
 The script builds the shapes. It names the groups the rest of the project
 needs, which Gmsh calls physical groups. Then it writes the geometry.
@@ -82,16 +81,17 @@ engine's route starts from it.
 
 - **Its name is fixed**: `components/<c>/geometry.py`, beside its contract
   ([`projects.md`](projects.md) § 2). So no file names it.
-- **The hand-over.** femkit runs the script as
-  `python geometry.py INPUTS OUTPUT [MESH]`. It runs in its geometry
-  stage's run, in the environment the run layer's table names for the
-  geometry ([`jobs.md`](jobs.md)). The files its contract declares lie
-  beside it, at their paths from the component's folder (§ 3).
-  - `INPUTS` is one JSON file,
-    `{"schema": 2, "definitions": {"gap": 1.5, …}}`. It holds the value of
-    each definition the contract declares, as a JSON number: a length in
-    the frame's unit, an angle in degrees, and a number as itself. Each
-    value is the nearest double to the case's exact value.
+- **The hand-over.** The script is run as `python geometry.py OUTPUT
+  [MESH]`. It runs in its geometry stage's run, in the environment the run
+  layer's table names for the geometry ([`jobs.md`](jobs.md)). The files
+  its contract declares lie beside it, at their paths from the component's
+  folder (§ 3).
+  - It reads its values through `defs`, `import project.definitions as
+    defs`: a length as `defs.frame.<name>`, in the frame's unit, and an
+    angle or a number as `defs.<name>`, an angle in degrees. Each length is
+    the nearest double to the case's exact value. Its stage's folder holds
+    the values document prep wrote, the values it reads and no others
+    ([`translation.md`](translation.md) § 9).
   - `OUTPUT` is the path of the file the script writes, with
     `gmsh.write(OUTPUT)`: `geometry.xao`. Its extension, and so its format,
     is femkit's choice (§ 10), never the script's.
@@ -100,20 +100,27 @@ engine's route starts from it.
     Gmsh's MSH 2.2 as text. The script first sets `Mesh.MshFileVersion` to
     2.2 and `Mesh.Binary` to 0.
 
-  A script that hard-codes every size declares no definition, and finds
-  `definitions` empty. A person can run the script by hand the same way,
-  with an `INPUTS` file of their own. femkit's templates are written to this
-  hand-over. With the map (plan § 4, checklist item 14e), the script reads its
-  values through `defs`, in place of a JSON file named on its command line
-  ([`translation.md`](translation.md) § 9).
+  femkit runs the script through its program for a geometry script,
+  `person/drawing.py`, from the zip ([`jobs.md`](jobs.md) § 1.1), which
+  binds `project.definitions` to that document and runs the script as
+  Python runs a file, its arguments `OUTPUT [MESH]`. A script that
+  hard-codes every size reads nothing under `defs`. By hand,
+  `python geometry.py OUTPUT [MESH]` does the same, with the module
+  `project stubs` writes on Python's path (not built yet, plan § 4,
+  checklist item 14e, step 7c). femkit's templates are written to this
+  hand-over.
 - **What a script may import** is what its environment's definition lists
-  under `modules` (`femkit/data/environments/gmsh.toml` for `gmsh`), and
-  the packages its project lists in its project file's `[packages]`
-  ([`models.md`](models.md) § 2). A script that imports anything else stops
-  with Python's own message, in its run's log. The package is then added
-  to the project's list, a conda or a pip
-  package, or to the environment's definition. It is never installed into
-  the environment by hand ([`envs.md`](envs.md) § 3.6).
+  under `modules` (`femkit/data/environments/gmsh.toml` for `gmsh`), the
+  packages its project lists in its project file's `[packages]`, a zip
+  module of its project's `modules/` folder ([`models.md`](models.md) § 2),
+  `project.definitions` as `defs`, and any module of Python's standard
+  library. Its imports are held as `observe.py`'s and `definitions.py`'s
+  are, by the one static reader ([`models.md`](models.md) §§ 3, 5.2). An
+  import of anything else is `bad-import`, a finding of `project check` at
+  its line, before any job runs. The package is then added to the
+  project's list, a conda or a pip package, or to the environment's
+  definition. It is never installed into the environment by hand
+  ([`envs.md`](envs.md) § 3.6).
 - **Where a script starts.** A new component starts from one in femkit's
   project templates ([`projects.md`](projects.md) § 7): the Laplace
   square's rectangle, or the layered capacitor's two layers. A test runs
@@ -141,11 +148,6 @@ unit = "nm"                           # every number the script writes, and ever
 
 # [frame.symmetry]                    # for an axisymmetric 2-D physics:
 # axis = "y"                          # the axis of revolution, `x` or `y`
-
-[inputs.definitions]                  # the project's definitions the script reads, and what each must be
-gap        = "length"
-arm_length = "length"
-# opening  = "angle"
 
 [inputs.files]                        # files beside the script that it reads, by their path from this folder
 # "tip_profile.csv" = "…"             # with its SHA-256
@@ -189,25 +191,21 @@ Whole contracts, each key with its help, are the templates' components
   Only the script's own numbers are bare. Every coordinate written anywhere
   else in a project is a length with its unit ([`models.md`](models.md)
   § 3).
-- **The inputs are definitions**
+- **The values it reads are definitions**
   ([ADR 0021](../decisions/0021-definitions.md)), computed ones included.
-  They are taken from the case, which records each value it got. The script
-  receives each in the frame's unit, never in SI, because the drawing's
-  tolerances are lengths in its own unit.
+  femkit finds the definitions the script reads in its code
+  ([`translation.md`](translation.md) § 9). They are taken from the case,
+  which records each value it got. The script reads each length in the
+  frame's unit, never in SI, because the drawing's tolerances are lengths in
+  its own unit. A read naming no definition, or one the script cannot read,
+  is a finding of `project check` at its line, before any job.
 - **Inputs.**
-  - `[inputs.definitions]` names each project definition the script reads,
-    and what it must be: `length`, `angle` or `number`. Each is handed over
-    as § 2 says.
   - `[inputs.files]` names each file the script reads, by its path from the
     component's folder, with its SHA-256. The path is made of steps of
     letters, digits, `.`, `_` and `-`. No step starts with `.` or `-`, and
     no step is `..`. The door forms the path
     ([`projects.md`](projects.md) § 6). A file whose digest differs is a
     finding, and its right value is the digest the file has now.
-
-  With the map (plan § 4, checklist item 14e), `[inputs.definitions]` is
-  withdrawn: femkit finds the definitions the script reads in its code
-  ([`translation.md`](translation.md) § 9).
 - **Groups.** `[groups]` names each group the script promises, with its
   dimension: the frame's for a body, one less for a face, 1 for an edge in
   3-D, and 0 for a point. A dimension below 0 or above the frame's is a
@@ -221,12 +219,10 @@ Whole contracts, each key with its help, are the templates' components
   its script's. Every engine then starts its route from that mesh.
   The pass-through takes it on unchanged, under the mesh's check (§ 5), and
   its declared order is the mesh's ([`workflow.md`](workflow.md) § 2.3).
-- **Before the script runs**, femkit checks two things:
-  - every declared definition exists in the project and is what it is
-    declared to be: a gap is a length;
-  - every declared file is there and matches its SHA-256.
-
-  Otherwise the stage is refused, naming what is missing.
+- **Before the script runs**, femkit checks that every declared file is
+  there and matches its SHA-256, and that each definition the script reads
+  exists and is read where the script can read it (§ 2). Otherwise the
+  stage is refused, naming what is missing.
 - **After it runs**, femkit checks three things:
   - the file femkit named exists;
   - every promised group is in it, with its dimension, and is not empty;
@@ -443,10 +439,8 @@ The geometry stage's check writes what it found into `groups.json`:
 The pass-through takes each promised group's dimension from the recipe
 document it is handed, never from `groups.json` (§ 5;
 [`workflow.md`](workflow.md) § 2.3). An observe stage takes it from the
-geometry, linked, and hands
-each group's dimension to the person's script
-([`models.md`](models.md) § 5.2). With the map (plan § 4, checklist item 14e),
-the script reads it as `defs.groups.<group>.dimension`
+geometry, linked. A script reads each group's dimension as
+`defs.groups.<group>.dimension`, from its values document
 ([`translation.md`](translation.md) § 9).
 
 **A group's level is read from its dimension.** A group of the frame's
@@ -543,10 +537,9 @@ nothing copies it:
 - the solve takes it, linked, from the stage that wrote it. Its names
   check holds the group names its input uses to the names the report
   lists, before the engine starts ([`models.md`](models.md) § 9.1);
-- an observe stage hands it as `case.groups.<name>.regions`
-  ([`models.md`](models.md) § 5.2). With the map (plan § 4, checklist item
-  14e), the script reads it as `defs.engine.groups.<group>.regions`
-  ([`translation.md`](translation.md) § 9);
+- an observe stage's run adds it to its values document, and its script
+  reads it as `defs.engine.groups.<group>.regions`
+  ([`translation.md`](translation.md) § 9; [`models.md`](models.md) § 5.2);
 - a hook of the person's reads it in its run ([`models.md`](models.md)
   § 8.3).
 

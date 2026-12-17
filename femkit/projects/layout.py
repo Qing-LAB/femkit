@@ -128,6 +128,9 @@ class Folder(Model):
                                   "replacement moved aside, `moment` — with its path from this folder, each step "
                                   "it is formed from a placeholder of its own: `{study}/{machine}/{kind}/{id}`",
                                   json_schema_extra={"placeholders": sorted({s for f in FORMED.values() for s in f})})
+    modules: str | None = Field(default=None, description="for the person's folder of the project's own zip "
+                                "modules, the pattern of a zip module's name in it, `*.zip`: each a module any script "
+                                "may import; none for any other folder", json_schema_extra={"doc": "models.md § 2"})
     copies: list[str] = Field(default_factory=list, description="the project's folders each folder it forms holds as "
                               "they stood — in a demo's `replaced/`, each replacement's folder holding the run folders, "
                               "`runs` — their forms holding inside each copy as at the project's top",
@@ -165,7 +168,7 @@ class ObjectType(Model):
 
     part: str = Field(description="the part kind whose file holds it")
     table: str = Field(description="the table it lives in, as the part's file writes its keys: `conditions`, "
-                                   "`inputs.definitions`")
+                                   "`inputs.files`")
     named: bool = Field(description="whether it is a table of entries, each by its name; else the one object "
                                     "at `table`")
     typed: str | None = Field(default=None, description="the key of an entry holding its type: a condition's `kind`")
@@ -201,6 +204,41 @@ def held(value: Any, key: str) -> Any:
     return value.get(key) if isinstance(value, dict) else None
 
 
+#: The dimensions a definition read as `defs.<name>` may have where a script reads only some
+#: (translation.md § 9), by the word the layout names each by.
+DIMENSIONS = ("angle", "number")
+#: The table of the person's own definitions, as a script's reads name it.
+DEFINITIONS = "definitions"
+
+
+class ScriptReads(Model):
+    """What one script reads under `defs` (translation.md § 9): the tables it reads — `definitions`,
+    each of the person's, and each of femkit's — and, where it reads only some definitions as
+    `defs.<name>`, their dimensions, and whether only real numbers."""
+
+    reads: list[str] = Field(description="the tables it reads: `definitions`, each of yours, and femkit's own")
+    dimensions: list[Literal[DIMENSIONS]] | None = Field(default=None, description="the dimensions of a definition it "
+                                                         "reads as `defs.<name>`; none: any")
+    real: bool = Field(default=False, description="whether a definition it reads is a real number alone, never an "
+                                                  "array nor a complex one")
+    stdlib: bool = Field(default=False, description="whether it may import any module of Python's standard library",
+                         json_schema_extra={"doc": "models.md §§ 2, 5.2"})
+    functions: bool = Field(default=False, description="whether it holds only imports and functions, each femkit's "
+                                                       "program calls: no statement runs as the file is read",
+                            json_schema_extra={"doc": "models.md §§ 3, 5.2"})
+
+
+class Defs(Model):
+    """What the scripts read under `defs` (translation.md § 9): the names femkit gives, each a table,
+    and, beside each script's file, where each name can be read — the one declaration the static
+    reader's check and the names' list read."""
+
+    tables: list[str] = Field(default_factory=list, description="the names femkit gives under `defs`, each a table: "
+                                                                "no definition is named as one")
+    scripts: dict[str, ScriptReads] = Field(default_factory=dict, description="each script, by its file's name, with "
+                                                                              "what it reads; none: no script is read")
+
+
 class Layout(Model):
     """`project/layout.toml`: every part kind, every folder that holds no part, and the object types
     inside the parts (projects.md § 4). Its validation context may hold `schemas`, the keys the
@@ -228,6 +266,8 @@ class Layout(Model):
                        json_schema_extra={"doc": "projects.md § 4"})
     writers: dict[Writer, str] = Field(description="what a sentence says of each writer — who writes a file a copy "
                                                    "leaves out", json_schema_extra={"doc": "projects.md § 4"})
+    defs: Defs = Field(default_factory=Defs, description="the names femkit gives under `defs`, and where each "
+                       "script reads them", json_schema_extra={"doc": "translation.md § 9"})
 
     @model_validator(mode="after")
     def _whole(self, info: ValidationInfo) -> "Layout":
@@ -288,6 +328,16 @@ class Layout(Model):
         registered = (info.context or {}).get("schemas")
         problems += [(("kinds", k, "schema"), say("no package registered the schema {schema}", schema=v.schema_))
                      for k, v in self.kinds.items() if registered is not None and v.schema_ not in registered]
+        held = [f for f, v in self.folders.items() if v.modules is not None]
+        problems += [(("folders", f, "modules"), say("the project's own zip modules lie in one folder the person "
+                                                     "writes: {folders}", folders=held))
+                     for f in held if len(held) > 1 or self.folders[f].writer != "person"]
+        scripts = {f for v in self.kinds.values() for f in (*v.files, *v.optional)}
+        problems += [(("defs", "scripts", f), say("{file} is no file a part kind holds", file=f))
+                     for f in self.defs.scripts if f not in scripts]
+        problems += [(("defs", "scripts", f, "reads"), say("{table} is no table under {defs}", table=t, defs="defs"))
+                     for f, r in self.defs.scripts.items() for t in r.reads
+                     if t != DEFINITIONS and t not in self.defs.tables]
         refuse("Layout", problems)
         return self
 
@@ -369,12 +419,22 @@ class Layout(Model):
         kind's `brings`, and the file its program runs, are held to (definitions.md § 2.2)."""
         return {k: list(v.files) for k, v in self.kinds.items()}
 
-    def script(self, kind: str) -> str:
-        """The file of the person's Python a part of ``kind`` holds, by its fixed name — the one file
-        its row fixes beside its own (framework.md § 6): `observe.py` for an observables part, what
-        its check reads and the stage bringing it runs (projects.md § 4)."""
-        (held,) = self.kinds[kind].files
-        return held
+    def script(self, kind: str) -> str | None:
+        """The file of the person's Python a part of ``kind`` holds, by its fixed name (framework.md
+        § 6): the one its kind holds that the layout says what it reads of (`defs.scripts`) —
+        `definitions.py` for the project, `geometry.py` for a component, `observe.py` for an
+        observables part, what its check reads and the stage bringing it runs (projects.md § 4) —
+        else the one file its row fixes beside its own; none for a kind holding no script."""
+        k = self.kinds[kind]
+        declared = [f for f in (*k.files, *k.optional) if f in self.defs.scripts]
+        if declared:
+            return declared[0]
+        return k.files[0] if len(k.files) == 1 else None
+
+    def modules(self) -> tuple[str, str] | None:
+        """The person's folder of the project's own zip modules, with the pattern of a zip module's
+        name in it (models.md § 2); none where the layout declares none."""
+        return next(((f, v.modules) for f, v in self.folders.items() if v.modules is not None), None)
 
     def libraries(self) -> dict[str, str]:
         """Each kind the projects root holds a global library of, and that library's folder at the

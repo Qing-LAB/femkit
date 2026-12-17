@@ -22,9 +22,10 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(l
     `object`, with its kind within it, the files it opens as — an object its part's, by
     `part` — and, for a part, its state —
     or a reference a schema's `ref` annotation or a quantity's definition makes is no wire, typed as
-    the annotation types it, from what is named to the port of what names it — a definition the
-    component's script reads by its `inputs.definitions`, and one an observable takes by its
-    `takes.definitions`, among them (models.md § 11.2:
+    the annotation types it, from what is named to the port of what names it — a definition a part's
+    script reads under `defs`, as the static reader finds it, among them, to that part, its port and
+    its key the chain read (models.md § 11.2: "a wire runs from each definition and each group a
+    script reads to the part whose script reads it";
     "Ports are typed by the schema"; "The loader reads the same annotation, so the graph and the
     check cannot disagree"; web.md § 7.6: a wire "in one direction everywhere: from what gives or is
     named to what takes or names it" — a study into the observables part reading it; "A port is named
@@ -55,10 +56,9 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(l
                      ("project:definitions.bias", None, "physics:electrostatics:conditions.right", None, "definition",
                       "physics:electrostatics:conditions.right.value")}
     assert len([w for w in result.graph.wires if w.source == "project:definitions.bias" and w.target_port is None]) == 1
-    assert {(w.source, w.target, w.target_port, w.type) for w in result.graph.wires} >= {
-        ("project:definitions.side", "component:square", "inputs.definitions", "definition"),
-        ("project:definitions.side", "observables:midpoint_potential:observables.potential_centre", "takes.definitions",
-         "definition")}
+    assert {(w.source, w.target, w.target_port, w.type, w.key) for w in result.graph.wires} >= {
+        ("project:definitions.side", "component:square", "frame.side", "definition", "frame.side"),
+        ("project:definitions.side", "observables:midpoint_potential", "side", "definition", "side")}
     conditions = {a: [(p.name, p.side, p.accepts, p.names) for p in nodes[a].ports]
                   for a in nodes if a.startswith("physics:electrostatics:conditions.")}
     assert conditions == {f"physics:electrostatics:conditions.{g}": [(g, "in", ["group"], [g])]
@@ -132,8 +132,8 @@ def test_every_part_carries_one_word_and_one_with_an_error_needs_attention(slab)
     """Fails if a part's node carries no word of the vocabulary's closed list, or its word is not
     its state's as `part.toml` declares it — a part with an error *needs attention*, one checked
     whole *up to date* — or an object carries one (projects.md § 8; web.md § 7.6)."""
-    kit.rewrite(slab / "observables" / "layer_energies" / "observables.toml", 'groups = ["high"]',
-                'groups = ["higher"]')
+    kit.rewrite(slab / "observables" / "layer_energies" / "observe.py", "defs.engine.groups.high.regions",
+                "defs.engine.groups.higher.regions")
     nodes = {n.address: n for n in kit.run("project.graph", project="slab").graph.nodes}
     words = set(get_args(view.Shows))
     assert all(nodes[a].shows in words for a in READING)
@@ -305,28 +305,31 @@ def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_
     nodes = {n.address: n for n in graph.nodes}
     out = {p.name: (p.side, p.accepts) for p in nodes["component:slab"].ports if p.side == "out"}
     assert out == {g: ("out", ["group"]) for g in ("low", "high", "middle", "left", "right", "sides")}
-    group = {p.name: p.side for p in nodes["observables:layer_energies:observables.energy_low"].ports}
-    assert group["low"] == "in"
     assert not [w for w in graph.wires if w.source == "component:slab" and w.source_port is not None
                 and not w.target.startswith("observables:")]
 
 
-def test_each_group_an_observable_takes_is_wired_from_the_component_of_the_studies_it_reads(slab):
-    """Fails if, with no study in view, each group an observable takes is not wired from the
-    group's port on the component of the studies its part reads to its `takes.groups`: the part names its studies, so its pairing is its own (web.md § 7.6;
-    models.md § 11.2; the person's page, 2026-11-27: the layered capacitor's `energy_low` and `energy_high`)."""
+def test_each_group_a_script_reads_is_wired_from_the_component_of_the_studies_it_reads(slab):
+    """Fails if, with no study in view, each group an observables part's script reads under `defs` is
+    not wired from the group's port on the component of the studies its part reads to a port of the
+    part of its own, named by the group, its key the chain read: the part names its studies, so its
+    pairing is its own (models.md § 11.2: "a wire runs from each definition and each group a script
+    reads to the part whose script reads it, a group from the component of each study an observables
+    part reads"; web.md § 7.6; the person's page, 2026-11-27: the layered capacitor's `energy_low` and
+    `energy_high`)."""
     graph = kit.run("project.graph", project="slab").graph
-    wired = [(w.source_port, w.target, w.target_port) for w in graph.wires
+    wired = [(w.source_port, w.target, w.target_port, w.key) for w in graph.wires
              if w.source == "component:slab" and w.target.startswith("observables:")]
-    assert sorted(wired) == [("high", "observables:layer_energies:observables.energy_high", "high"),
-                             ("low", "observables:layer_energies:observables.energy_low", "low")]
+    assert sorted(wired) == [("high", "observables:layer_energies", "high", "engine.groups.high.regions"),
+                             ("low", "observables:layer_energies", "low", "engine.groups.low.regions")]
 
 
 def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
     """Fails if, with a study in view, a group its paired physics or recipe names, or an observables
     part reading it takes, is not wired from the component's port of that group to the port that
-    names it — each on the object the key naming it makes, named by its group — at the value that names
-    it (web.md § 7.6: "A port is named by its group"; "A group a physics or a recipe names is
+    names it — each on the object the key naming it makes, named by its group, a script's on its
+    part — at the value that names it, a script's at its file (web.md § 7.6: "A port is named by its
+    group"; "A group a physics or a recipe names is
     wired through the study's pairing (`project graph --study S`, the page's study context)";
     models.md §§ 5.1, 11.2)."""
     kit.rewrite(slab / "mesh" / "uniform.toml", "# growth = 0.5\n",
@@ -334,12 +337,12 @@ def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
     graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
     wired = {(w.source_port, w.target, w.target_port, w.address) for w in graph.wires
              if w.source == "component:slab" and w.source_port is not None}
-    conditions, energy = "physics:electrostatics:conditions", "observables:layer_energies:observables.energy"
+    conditions, energies = "physics:electrostatics:conditions", "observables:layer_energies"
     assert wired == {
         *((g, f"{conditions}.{g}", g, f"{conditions}.{g}") for g in ("left", "right", "sides", "middle")),
         ("middle", "mesh:uniform:sizes.middle", "middle", "mesh:uniform:sizes.middle"),
-        ("low", f"{energy}_low", "low", f"{energy}_low.takes.groups"),
-        ("high", f"{energy}_high", "high", f"{energy}_high.takes.groups")}
+        ("low", energies, "low", f"{energies}@observe.py"),
+        ("high", energies, "high", f"{energies}@observe.py")}
 
 
 # ------------------------------------------------------------------ a node's keys (web.md §§ 7.3, 8.3)
@@ -460,6 +463,7 @@ def test_each_reference_wire_says_the_key_that_names_it_within_its_file_as_a_fin
     cut the address's grammar itself (web.md § 7.6, `Wire.key`; core.md § 10, `Issue.key`)."""
     graph = kit.run("project.graph", project="laplace_square", study="potential_distribution").graph
     held = {(w.source, w.address): w.key for w in graph.wires if w.address}
-    assert held[("project:definitions.side", "component:square:inputs.definitions.side")] == "inputs.definitions.side"
+    assert held[("project:definitions.bias", "physics:electrostatics:conditions.right.value")] == \
+        "conditions.right.value"
     assert held[("mesh:uniform", 'study:potential_distribution:axes."mesh:uniform:size"')] == 'axes."mesh:uniform:size"'
     assert all(key for key in held.values())

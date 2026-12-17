@@ -1,20 +1,24 @@
-"""The one static reader of a file of the person's functions (framework.md § 5; models.md §§ 3,
-5.2): `definitions.py`, `observe.py` — read without running it, by Python's own `ast`.
+"""The one static reader of a script of the person's (framework.md § 5; models.md §§ 3, 5.2;
+translation.md § 9): `definitions.py`, a component's `geometry.py`, `observe.py` — read without
+running it, by Python's own `ast`.
 
-What it finds: each function at the file's top level, by its name — its line, how many positional
-arguments it takes (`arguments`, none for one taking others: `*args`, a keyword-only argument,
-`**kwargs`), each `<alias>.<name>` it reads of the module femkit gives it, each
-`<first argument>.<table>.<name>` it reads of the one object femkit hands it, for each table its
-caller names — an observable's `case.defs.<name>` and `case.groups.<name>` — and each name it calls —
-and each fault, at its line: `not-python`, a text Python does not read; `top-level`, a statement at
-its top level that is neither an import nor a function, which would run something as the file is
-read; `bad-import`, an import of anything but what it may import — the module femkit gives it, as
-the alias it must take, the modules its environment provides, and the ones always allowed beside
-them — each said with what would let the file import it, where its caller says what would. Each
-caller tells it the file's name, what it may import and the module it is given; the signature each
-function must have is the caller's to hold it to, by `arguments`, and what it reads
-of what it is handed to what it declares it takes, by `handed` — through each function of the file it
-calls, handed the same object first.
+What it finds: each read of `defs`, the module femkit gives every script, imported as `import
+project.definitions as defs` — a chain of names written out, `defs.frame.side`, anywhere in the file,
+its top level included, with its first line (`chains`), and those each function reads, through each
+of the file's functions it calls (`reads`); each function at the file's top level, by its name — its
+line, how many positional arguments it takes (`arguments`, none for one taking others: `*args`, a
+keyword-only argument, `**kwargs`) and each name it calls; each module of the person's own it imports,
+from a zip module of the project's (`own`, models.md § 2), read the same way (`within`); and each
+fault, at its line: `not-python`, a text Python does not read; `top-level`, where the file may hold
+only imports and functions (`definitions.py`, `observe.py`), a statement at its top level that is
+neither, which would run something as the file is read; `defs-not-a-chain`, any other use of `defs` —
+`getattr(defs, name)`, `vars(defs)`, `defs` handed to a function, set or named again, another name
+for the module, a name imported from it; `bad-import`, an import of anything but what it may import —
+the modules its environment provides, the ones always allowed beside them, any module of Python's
+standard library where its caller allows it, and its project's own — each said with what would let
+the file import it, where its caller says what would. Each caller tells it the file's name and what
+it may import; the signature each function must have, and which names under `defs` the file may
+read, are the caller's to hold it to (`arguments`, `chains`).
 
 Standard library only, and the message renderer, by which each fault says its sentence (core.md
 § 12): it runs in the control process, and beside femkit's programs inside an environment
@@ -26,7 +30,7 @@ from __future__ import annotations
 import ast
 import sys
 from dataclasses import dataclass, field
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Mapping
 
 try:                                     # femkit's own process
     from femkit.core.sentence import Sentence, say
@@ -40,10 +44,8 @@ class Function:
 
     line: int
     arguments: int | None          # how many positional arguments it takes; None for one taking others
-    reads: dict[str, int]          # each `<alias>.<name>` it reads of the module it is given, with its first line
+    reads: dict[str, int]          # each chain of `defs` it reads, `frame.side`, with its first line
     calls: frozenset[str]          # each name it calls as a function: the file's own among them
-    handed: dict[tuple[str, str], int] = field(default_factory=dict)   # each (table, name) it reads of its first
-                                                                         # argument, with its first line
 
     @property
     def takes(self) -> bool:
@@ -64,48 +66,87 @@ class Fault:
 
 @dataclass(frozen=True)
 class Written:
-    """A file of the person's functions read without running it: each function by its name, and
-    every fault."""
+    """A script of the person's read without running it: each function by its name, every chain of
+    `defs` it reads with its first line, each module of the person's own it imports, read the same way,
+    by its name, each name it binds to such a module or to a name of one, and every fault."""
 
     functions: dict[str, Function]
     faults: tuple[Fault, ...]
+    chains: dict[str, int] = field(default_factory=dict)
+    within: dict[str, "Written"] = field(default_factory=dict)
+    bound: dict[str, str] = field(default_factory=dict)     # each name it binds to a module of its own, or a
+                                                            # name of one: `helpers` → `helpers`, `halved` →
+                                                            # `helpers.halved`
 
     def reads(self, name: str) -> dict[str, int]:
-        """Every `<alias>.<name>` the function ``name`` reads, through each of the file's functions it
-        calls, with the first line reading it."""
-        return self._through(name, lambda f: f.reads)
-
-    def handed(self, name: str) -> dict[tuple[str, str], int]:
-        """Every `<table>.<name>` the function ``name`` reads of the object it is handed first,
-        through each of the file's functions it calls, with the first line reading it."""
-        return self._through(name, lambda f: f.handed)
-
-    def _through(self, name: str, of) -> dict:
-        """What ``of`` gives of the function ``name`` and of each of the file's functions it calls,
-        each with its first line."""
+        """Every chain of `defs` the function ``name`` reads, through each function it calls — of the
+        file, or of a module of the person's own it imports — with the first line reading it."""
         out: dict = {}
-        walking, seen = [name], set()
+        walking, seen = [(self, name)], set()
         while walking:
-            now = walking.pop()
-            if now in seen or now not in self.functions:
+            held, now = walking.pop()
+            if (id(held), now) in seen or now not in held.functions:
                 continue
-            seen.add(now)
-            for read_, line in of(self.functions[now]).items():
+            seen.add((id(held), now))
+            for read_, line in held.functions[now].reads.items():
                 out.setdefault(read_, line)
-            walking += sorted(self.functions[now].calls)
+            for call in sorted(held.functions[now].calls):
+                if call in held.functions:
+                    walking.append((held, call))
+                first, *rest = call.split(".")
+                if first in held.bound:
+                    module, _, function = ".".join([held.bound[first], *rest]).rpartition(".")
+                    if module in self.within:
+                        walking.append((self.within[module], function))
+        return out
+
+    def every(self) -> dict[str, int]:
+        """Every chain of `defs` the file reads, and each module of the person's own it imports in
+        turn: what its stage is handed (translation.md § 9)."""
+        out = dict(self.chains)
+        for module in self.within.values():
+            for chain, line in module.chains.items():
+                out.setdefault(chain, line)
         return out
 
 
 def read(text: str, *, name: str, modules: Iterable[str], gives: tuple[str, str] | None = None,
-         always: Iterable[str] = (), handed: Iterable[str] = (),
+         always: Iterable[str] = (), stdlib: bool = False, functions_only: bool = True,
+         own: Mapping[str, str] | None = None, packages: Iterable[str] = (),
          beyond: Callable[[str], Sentence] | None = None) -> Written:
-    """``text``, the file ``name`` of the person's functions, read without running it: each function
-    at its top level, with what it reads of each table ``handed`` names of the object it is handed
-    first; and each fault — a text Python does not read, a statement at its top level that is neither
-    an import nor a function, an import of anything but ``gives`` — femkit's module and the alias it
-    is imported as — ``modules``, those its environment provides, and ``always``: said with what
-    would be right, ``beyond`` of the top-level module it names, where its caller can say what would
-    let the file import it — `observe.py`'s, its project's packages (models.md § 5.2)."""
+    """``text``, the script ``name`` of the person's, read without running it: each function at its
+    top level; every chain of `defs` — ``gives``, femkit's module and the alias it is imported as — it
+    reads, anywhere, where it imports it so; and each fault — a text Python does not read; with
+    ``functions_only``, a statement at its top level that is neither an import nor a function; a use of
+    `defs` that is no chain of names; an import of anything but the module, ``modules`` — those its
+    environment provides — ``always``, any module of Python's standard library with ``stdlib``, and each
+    module of the person's own ``own`` holds, by its name, with its text — those of ``packages`` each a
+    package, against which a relative import inside it resolves: said with what would be right,
+    ``beyond`` of the top-level module it names, where its caller can say what would let the file import
+    it — its project's packages (models.md §§ 2, 5.2). Each module of ``own`` the file imports is read
+    the same way, into `within`."""
+    own, packages = dict(own or {}), frozenset(packages)
+    within: dict[str, Written] = {}
+    settings = dict(modules=modules, gives=gives, always=always, stdlib=stdlib, own=own, beyond=beyond)
+    found = _read_one(text, name=name, package=None, functions_only=functions_only, **settings)
+    walking = list(found[1])
+    while walking:
+        module = walking.pop(0)
+        if module in within or module not in own:
+            continue
+        package = module if module in packages else module.rpartition(".")[0]
+        held, more = _read_one(own[module], name=module, package=package, functions_only=False, **settings)
+        within[module] = held
+        walking += [m for m in more if m not in within]
+    return Written(found[0].functions, found[0].faults, found[0].chains, within, found[0].bound)
+
+
+def _read_one(text: str, *, name: str, package: str | None, modules: Iterable[str],
+              gives: tuple[str, str] | None, always: Iterable[str], stdlib: bool, functions_only: bool,
+              own: Mapping[str, str], beyond: Callable[[str], Sentence] | None) -> tuple[Written, list[str]]:
+    """One file read (`read`), and each module of the person's own it imports, by its name. ``package``
+    is the package of a module of the person's own, against which a relative import in it resolves;
+    none for a script, in which a relative import is no import it may make."""
     modules, always = sorted(modules), list(always)
     allowed = {*modules, *always}
     module, alias = gives if gives is not None else (None, None)
@@ -113,39 +154,147 @@ def read(text: str, *, name: str, modules: Iterable[str], gives: tuple[str, str]
         tree = ast.parse(text)
     except SyntaxError as exc:
         return Written({}, (Fault(exc.lineno, "not-python", say("{file} does not read as Python: {why}", file=name,
-                                                                 why=Sentence.plain(exc.msg or ""))),))
+                                                                 why=Sentence.plain(exc.msg or ""))),)), []
+    gives_it = module is not None and any(isinstance(n, ast.Import) and any(a.name == module and a.asname == alias
+                                                                            for a in n.names) for n in ast.walk(tree))
+    held_alias = alias if gives_it else None          # `defs` is femkit's module only where the file imports it so
     functions: dict[str, Function] = {}
     faults: list[Fault] = []
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and not node.decorator_list:
-            functions[node.name] = _function(node, alias, frozenset(handed))
-        elif not isinstance(node, (ast.Import, ast.ImportFrom)):
+            functions[node.name] = _function(node, held_alias)
+        elif functions_only and not isinstance(node, (ast.Import, ast.ImportFrom)):
             line = node.decorator_list[0].lineno if getattr(node, "decorator_list", None) else node.lineno
             faults.append(Fault(line, "top-level", say("{file} may hold only imports and functions, and this runs "
                                                        "something when the file is read", file=name)))
-    said = _said(module, alias, modules, always)
+    said = _said(module, alias, modules, always, stdlib)
+    imported: list[str] = []
+    bound: dict[str, str] = {}
+
+    def lets(imported_: str) -> bool:
+        top = imported_.split(".")[0]
+        return top in allowed or (stdlib and top in sys.stdlib_module_names) or _owned(imported_, own) is not None
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
-                if module is not None and a.name == module and a.asname != alias:
-                    faults.append(Fault(node.lineno, "bad-import", say("{file} imports {module} as {line}, and reads "
-                                                                       "each of its values as {read}", file=name,
-                                                                       module=module, line=f"import {module} as {alias}",
-                                                                       read=f"{alias}.<name>"),
-                                        right=f"import {module} as {alias}"))
-                elif a.name != module and a.name.split(".")[0] not in allowed:
+                if module is not None and (a.name == module or a.name == module.split(".")[0]
+                                           or a.name.startswith(module + ".")):
+                    if a.name != module or a.asname != alias:
+                        faults.append(_not_a_chain(node.lineno, name, module, alias))
+                elif lets(a.name):
+                    imported += _owned_all(a.name, own)
+                    if _owned_all(a.name, own):
+                        bound[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+                else:
                     faults.append(Fault(node.lineno, "bad-import", say("{file} imports {imported}, and may import only "
                                                                        "{allowed}{right}", file=name, imported=a.name,
                                                                        allowed=said, right=_right(a.name, beyond))))
         elif isinstance(node, ast.ImportFrom):
-            source = node.module or ""
-            if node.level or source.split(".")[0] not in allowed:
-                right = _right(source, beyond) if not node.level else say("")
+            source = _resolved(node, package)
+            if module is not None and not node.level and (source == module or source == module.split(".")[0]
+                                                          or source.startswith(module + ".")):
+                faults.append(_not_a_chain(node.lineno, name, module, alias))
+            elif source is None or (node.level and not _owned_all(source, own)
+                                    and not any(f"{source}.{a.name}" in own for a in node.names)) \
+                    or not (node.level or lets(source)):
+                shown = f"{'.' * node.level}{node.module or ''}"
+                right = _right(node.module or "", beyond) if not node.level else say("")
                 faults.append(Fault(node.lineno, "bad-import", say("{file} imports from {imported}, and may import "
                                                                    "only {allowed}{right}", file=name,
-                                                                   imported=f"{'.' * node.level}{source}", allowed=said,
-                                                                   right=right)))
-    return Written(functions, tuple(faults))
+                                                                   imported=shown, allowed=said, right=right)))
+            else:
+                imported += _owned_all(source, own)
+                for a in node.names:
+                    if (m := _owned(f"{source}.{a.name}", own)) is not None:
+                        imported.append(m)
+                    if _owned_all(source, own) or m is not None:
+                        bound[a.asname or a.name] = f"{source}.{a.name}"
+    chains, others = _chains(tree, held_alias)
+    faults += [_not_a_chain(line, name, module, alias) for line in others]
+    return Written(functions, tuple(faults), chains, {}, bound), list(dict.fromkeys(imported))
+
+
+def _resolved(node: ast.ImportFrom, package: str | None) -> str | None:
+    """The module an import from names: as written, or, for a relative import inside a module of the
+    person's own, against its ``package``; none for a relative import anywhere else, or one reaching
+    above its top package."""
+    if not node.level:
+        return node.module or ""
+    if not package:
+        return None
+    parts = package.split(".")
+    if node.level - 1 >= len(parts):
+        return None
+    base = parts[:len(parts) - (node.level - 1)]
+    return ".".join([*base, *([node.module] if node.module else [])])
+
+
+def _owned(imported: str, own: Mapping[str, str]) -> str | None:
+    """The module of the person's own ``imported`` names, by its name in ``own``; None for none."""
+    return imported if imported in own else None
+
+
+def _owned_all(imported: str, own: Mapping[str, str]) -> list[str]:
+    """Each module of the person's own an import of ``imported`` runs: it, and each package above it."""
+    parts = imported.split(".")
+    return [m for i in range(1, len(parts) + 1) if (m := ".".join(parts[:i])) in own]
+
+
+def _not_a_chain(line: int | None, file: str, module: str | None, alias: str | None) -> Fault:
+    """A use of `defs` that is no chain of names written out, at its line (translation.md § 9)."""
+    return Fault(line, "defs-not-a-chain", say("{file} reads {module} other than as a chain of names written out; "
+                                               "import it as {line} and read each value as {read}", file=file,
+                                               module=module, line=f"import {module} as {alias}",
+                                               read=f"{alias}.<name>.<name>"),
+                 right=f"import {module} as {alias}")
+
+
+def _chains(tree: ast.AST, alias: str | None) -> tuple[dict[str, int], list[int]]:
+    """Every chain of names read of ``alias`` in ``tree``, each by its names joined, `frame.side`, with
+    its first line; and the line of each other use of it (translation.md § 9) — none inside a function
+    whose own parameter or variable is named ``alias``, which is the person's own there."""
+    chains: dict[str, int] = {}
+    others: list[int] = []
+    if alias is None:
+        return chains, others
+
+    def shadows(scope: ast.AST) -> bool:
+        a = scope.args
+        params = {x.arg for x in (*a.posonlyargs, *a.args, *a.kwonlyargs, *(p for p in (a.vararg, a.kwarg) if p))}
+        if alias in params:
+            return True
+        if isinstance(scope, ast.Lambda):
+            return False
+        inner = list(ast.walk(scope))
+        declared = any(isinstance(n, (ast.Global, ast.Nonlocal)) and alias in n.names for n in inner)
+        stored = any(isinstance(n, ast.Name) and n.id == alias and isinstance(n.ctx, ast.Store) for n in inner) or \
+            any(isinstance(n, (ast.Import, ast.ImportFrom)) and any((x.asname or x.name.split(".")[0]) == alias
+                                                                     for x in n.names) for n in inner)
+        return stored and not declared
+
+    def visit(node: ast.AST) -> None:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) and shadows(node):
+            return
+        if isinstance(node, ast.Attribute):
+            names, held = [], node
+            while isinstance(held, ast.Attribute):
+                names.append(held.attr)
+                held = held.value
+            if isinstance(held, ast.Name) and held.id == alias:
+                if isinstance(node.ctx, ast.Load):
+                    chains.setdefault(".".join(reversed(names)), node.lineno)
+                else:
+                    others.append(node.lineno)
+                return
+        if isinstance(node, ast.Name) and node.id == alias:
+            others.append(node.lineno)
+            return
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    visit(tree)
+    return chains, sorted(set(others))
 
 
 def _right(imported: str, beyond: Callable[[str], Sentence] | None) -> Sentence:
@@ -157,35 +306,35 @@ def _right(imported: str, beyond: Callable[[str], Sentence] | None) -> Sentence:
         else say("")
 
 
-def _said(module: str | None, alias: str | None, modules: list[str], always: list[str]) -> Sentence:
+def _said(module: str | None, alias: str | None, modules: list[str], always: list[str], stdlib: bool) -> Sentence:
     """What a file may import, a sentence's part: the line that imports the module femkit gives it,
-    the modules its environment provides, and those always allowed."""
+    the modules its environment provides, those always allowed, and Python's standard library."""
     parts = [say("{line}", line=f"import {module} as {alias}")] if module is not None else []
     if modules or always:                    # one list, the renderer's one join (core.md § 12)
         parts.append(say("the modules {modules}", modules=[*modules, *always]))
+    if stdlib:
+        parts.append(say("Python's standard library"))
     return say("{parts}", parts=parts) if parts else say("nothing")
 
 
-def _function(node: ast.FunctionDef, alias: str | None, tables: frozenset[str]) -> Function:
+def _function(node: ast.FunctionDef, alias: str | None) -> Function:
     """A function as read without running it: its line, how many positional arguments it takes,
-    each `<alias>.<name>` it reads, each `<first argument>.<table>.<name>` it reads of one of
-    ``tables``, and each name it calls."""
+    each chain of ``alias`` it reads, and each name it calls — a module's function by its dotted name,
+    `helpers.halved`."""
     a = node.args
-    first = (a.posonlyargs + a.args)[0].arg if a.posonlyargs + a.args else None
-    reads: dict[str, int] = {}
-    handed: dict[tuple[str, str], int] = {}
-    calls: set[str] = set()
-    for inner in ast.walk(node):
-        if not isinstance(inner, ast.Attribute):
-            if isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name):
-                calls.add(inner.func.id)
-            continue
-        if alias is not None and isinstance(inner.value, ast.Name) and inner.value.id == alias:
-            reads.setdefault(inner.attr, inner.lineno)
-        held = inner.value
-        if first is not None and isinstance(held, ast.Attribute) and held.attr in tables \
-                and isinstance(held.value, ast.Name) and held.value.id == first:
-            handed.setdefault((held.attr, inner.attr), inner.lineno)
+    calls = {name for inner in ast.walk(node) if isinstance(inner, ast.Call)
+             and (name := _called(inner.func)) is not None}
+    reads, _ = _chains(node, alias)
     others = bool(a.vararg or a.kwonlyargs or a.kwarg)
     return Function(line=node.lineno, arguments=None if others else len(a.posonlyargs) + len(a.args),
-                    reads=reads, calls=frozenset(calls), handed=handed)
+                    reads=reads, calls=frozenset(calls))
+
+
+def _called(func: ast.AST) -> str | None:
+    """The name a call names, dotted where it names a function of a module, `helpers.halved`; none for a
+    call of anything else."""
+    names = []
+    while isinstance(func, ast.Attribute):
+        names.append(func.attr)
+        func = func.value
+    return ".".join([func.id, *reversed(names)]) if isinstance(func, ast.Name) else None

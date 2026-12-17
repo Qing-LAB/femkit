@@ -1,8 +1,8 @@
 # The slab (manual: 3 · Write each part): what geometry.py reads, the groups it promises (two
 # bodies, the interface between them, and the outer sides), and the material that fills each body.
 
-# the version of this file's format: one of `1`
-schema = 1
+# the version of this file's format: one of `2`
+schema = 2
 
 # your note about it, shown on its card on the page
 # note = ""
@@ -19,14 +19,8 @@ unit = "m"
 # the axis of revolution, in the drawing's plane: one of `x` or `y`
 # axis = "y"
 
-# what the script reads beside its own numbers
-[inputs]
-
-# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle` or `number`
-[inputs.definitions]
-length = "length"
-height = "length"
-interface = "length"
+# the files the script reads beside its own numbers
+# [inputs]
 
 # the files the script reads, by path in the component's folder, each with its SHA-256
 # [inputs.files]

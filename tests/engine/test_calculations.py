@@ -146,8 +146,8 @@ ONE_MESH = '[axes."mesh:uniform:size"]\nvalues = [0.1]\nunit = "m"\n'
 BIASES = '[axes."project:definitions.bias"]\nvalues = [1, 2]\nunit = "V"\n'
 #: An observable that reads the bias of the set it is called at: the centre's potential over it.
 OVER_BIAS = ('\n[observables.centre_over_bias]\nfunction = "centre_over_bias"\ntype = "float"\nunit = "1"\n\n'
-             '[observables.centre_over_bias.takes]\ndefinitions = ["side", "bias"]\nforms = ["form/nodes"]\n',
-             "\n\ndef centre_over_bias(case):\n    return potential_centre(case) / case.defs.bias\n")
+             '[observables.centre_over_bias.takes]\nforms = ["form/nodes"]\n',
+             "\n\ndef centre_over_bias(case):\n    return potential_centre(case) / defs.bias\n")
 #: The check of one set's form, as `FIELD`, its potential held to φ = bias · x, the bias its argument.
 FIELD_AT = FIELD.replace("print(json.dumps(", "bias = float(sys.argv[2])\nprint(json.dumps(").replace(
     "numpy.abs(phi - x)", "numpy.abs(phi - bias * x)")

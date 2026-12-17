@@ -710,9 +710,12 @@ def test_a_converter_hands_the_groups_of_the_levels_it_keeps():
     ("geometry", {"documents": ["inputs", "drawing"]}, "geometry.documents"),    # no such document
     ("geometry", {"check": ["{python}", "nowhere.py", "{contract}"]}, "geometry.check"),   # no stage program
     ("geometry", {"check": ["check_geometry.py", "{contract}"]}, "geometry.check"),      # not on its own python
-    ("geometry", {"program": ["{python}", "geometry.py", "{inputs}", "{output}", "{shape}"]}, "geometry.program"),
-    ("geometry", {"program": ["{python}", "geometry.py", "{inputs}", "{output}", "{mesh}"]}, "geometry.program"),
-    ("geometry", {"program": ["{python}", "geometry.py", "{inputs}", "{output?}", "{mesh?}"]}, "geometry.program"),
+    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{output}",
+                              "{shape}"]}, "geometry.program"),
+    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{output}",
+                              "{mesh}"]}, "geometry.program"),
+    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{output?}",
+                              "{mesh?}"]}, "geometry.program"),
     ("geometry", {"program": None}, "geometry.program"),                         # its own tool, with no program
     ("geometry", {"asked": {"brep": "geometry/brep", "outputs": "mesh/msh-2.2"}}, "geometry.asked.outputs"),
 ])

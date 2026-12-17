@@ -50,13 +50,13 @@ from femkit.core import persist, text, view
 from femkit.core.operations import Context
 from femkit.core.errors import Refusal, Refused, Unstated
 from femkit.core.issues import Issue
-from femkit.core.schema import QUANTITIES, Measure, Model, field_extras, key_path, names_in, parse_text
+from femkit.core.schema import LENGTH, QUANTITIES, Measure, Model, field_extras, key_path, names_in, parse_text
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.core.units import Quantity, UnitError, Units, decimal
 from femkit.geometry.component import Frame
 from femkit.geometry.recipe import Recipe
 from femkit.materials.material import FORMS
-from femkit.models import axes
+from femkit.models import axes, scripts
 from femkit.models import definitions as defined
 from femkit.models.parts import (PROPERTY, Contract, Parameterized, called, contract, datasets, material,
                                  quantities, table)
@@ -96,6 +96,13 @@ def quantity(held: Any) -> Quantity | None:
     if not isinstance(held, Exact):
         return None
     return Quantity(Fraction(held.value), tuple(sorted(held.dimension.items())))
+
+
+def length_in(q: Quantity, unit: str, units: Any) -> float:
+    """A length as a script reads it in a frame of ``unit``: converted from its exact value, then the
+    nearest double (geometry.md § 2) — the one conversion, for a geometry's values and an observables
+    script's `defs.frame` alike."""
+    return float(units.convert(q, unit))
 
 
 def plain(tree: Any) -> Any:
@@ -213,7 +220,8 @@ class Drawing(Model):
     frame: CaseFrame = Field(description="its frame: its dimension and its unit, and, for an axisymmetric physics, "
                                          "the axis it is revolved about", json_schema_extra={"doc": "geometry.md § 3"})
     inputs: dict[str, Exact] = Field(description="the value of each definition its script reads, by the "
-                                                 "definition's name")
+                                                 "definition's name, as femkit's static reader finds its reads",
+                                     json_schema_extra={"doc": "translation.md § 9"})
     files: dict[str, str] = Field(description="each of its files — its script's among them — by its name, with its "
                                               "SHA-256")
     groups: dict[str, str] = Field(description="each group it promises, with its dimension")
@@ -239,8 +247,8 @@ class CaseAssignment(Model):
 
 
 class CaseComponent(Drawing):
-    """The component in a case (models.md § 5.3): its frame, the values of the inputs its contract
-    declares, each of its files with its SHA-256 — its script's among them — its promised groups,
+    """The component in a case (models.md § 5.3): its frame, the values its script reads, as femkit's
+    static reader finds its reads, each of its files with its SHA-256 — its script's among them — its promised groups,
     and each assigned group's material with the dataset of every property the steps' physics
     read."""
 
@@ -405,13 +413,15 @@ def _component(c: Checking, k: Contract, applied: axes.Applied, read: list[tuple
     (plan § 4, M9) — `project check` has said so at the assignment (`study.py`)."""
     where = k.part.address
     inputs = {}
-    for name in k.inputs:
+    lengths = [n for n, q in applied.definitions.items() if q.dimension == LENGTH]
+    for name in scripts.definitions_read(k.inputs, c.opened.layout.defs.tables, lengths):
         if name in applied.waits:
             raise Waits([name])
         if name not in applied.definitions:
             raise Unstated(say("{where} reads the definition {name}, whose value is not at hand at this point",
                                where=str(where), name=name),
-                           code="definition-unresolved", subject=f"{where}:inputs.definitions.{name}")
+                           code="definition-unresolved",
+                           subject=str(Address(where.kind, where.name, file=c.opened.layout.script(where.kind))))
         inputs[name] = exact(applied.definitions[name])
     assign = {}
     for group, assigned in k.assign.items():
@@ -451,6 +461,7 @@ class MadeSet:
     point: dict[str, Any]
     case: Case
     definitions: dict[str, defined.Plain] = field(default_factory=dict)
+    exact: dict[str, Quantity] = field(default_factory=dict)       # each real definition there, exactly, in SI
 
 
 @dataclass(frozen=True)
@@ -636,7 +647,7 @@ def _looped(c: Checking, study: ProjectPart, members: list[tuple[Valued, Case]],
     point = {k: first.point[k] for k in making}
     if not looping:
         case = first.model_copy(update={"point": point, "loop": []})
-        return case, (MadeSet(None, {}, case, dict(members[0][0].plain)),)
+        return case, (MadeSet(None, {}, case, dict(members[0][0].plain), dict(members[0][0].applied.definitions)),)
     distinct: dict[str, tuple[Valued, Case]] = {}
     for v, built in members:
         distinct.setdefault(persist.canonical_sha256(_json(built)["point"]), (v, built))
@@ -657,7 +668,8 @@ def _looped(c: Checking, study: ProjectPart, members: list[tuple[Valued, Case]],
         loop.append(row)
     case = Case.model_validate({**_json(first), "point": {k: _json(first)["point"][k] for k in making}, "loop": loop})
     return case, tuple(MadeSet(axes.label(c, study, {a: v.point[a] for a in looping}),
-                               {a: v.point[a] for a in looping}, at_set(case, n), dict(v.plain))
+                               {a: v.point[a] for a in looping}, at_set(case, n), dict(v.plain),
+                               dict(v.applied.definitions))
                        for n, (v, _) in enumerate(held))
 
 

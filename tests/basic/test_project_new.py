@@ -49,7 +49,8 @@ def test_a_copy_of_a_project_takes_what_the_person_writes_and_names_each_file_it
     or a run writes once (projects.md § 7: "What it copies"; § 4: the editor's own files)."""
     kit.apply("project.new", name="source", source="layered_capacitor")
     source = root / "source"
-    kit.rewrite(source / "components/slab/component.toml", "[inputs]\n", '[inputs]\nfiles = { "data/tip.csv" = "x" }\n')
+    kit.rewrite(source / "components/slab/component.toml", "# [inputs]\n",
+                '[inputs]\nfiles = { "data/tip.csv" = "x" }\n')
     theirs = {"components/slab/data/tip.csv": "x,y\n", "custom/solver.sif": "! mine\n", "custom/deep/note.txt": "n\n",
               "studies/sweeps/later.toml": "schema = 1\n"}
     written = {".femkit/view.json": "{}", "cases/abc/case.json": "{}", "cases/def/case.json": "{}", "runs/r1/run.log": "",

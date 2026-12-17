@@ -4,23 +4,22 @@ layers that share the face between them. It names the groups component.toml prom
 `low` and `high`, the face `middle` between them, and the outer sides `left` (x = 0), `right`
 (x = length) and `sides` (the top and the bottom of both layers).
 
-femkit runs it as `python geometry.py INPUTS OUTPUT`. INPUTS is a JSON file, {"schema": 2,
-"definitions": {"length": 1.0, "height": 1.0, "interface": 0.5}}: each definition component.toml
-lists, a length in the frame's unit (metres here). OUTPUT is the file to write the geometry to,
-in the format its extension names. The script builds the shapes and names the groups; femkit
-meshes them next. To run it by hand, write an INPUTS file of your own.
+femkit runs it through its geometry program, which hands it the case's values under `defs` and
+OUTPUT, the file to write the geometry to, in the format its extension names. It reads the slab's
+lengths each as `defs.frame.<name>`, in the frame's unit (metres here). The script builds the shapes
+and names the groups; femkit meshes them next. Run by hand, it needs the module
+`femkit project stubs` writes, which is not built yet.
 """
 
-import json
 import sys
 
 import gmsh
 
+import project.definitions as defs
 
-def main(inputs: str, output: str) -> None:
-    with open(inputs) as f:
-        definitions = json.load(f)["definitions"]
-    length, height, interface = definitions["length"], definitions["height"], definitions["interface"]
+
+def main(output: str) -> None:
+    length, height, interface = defs.frame.length, defs.frame.height, defs.frame.interface
     if not 0 < interface < length or not height > 0:
         sys.exit(f"the interface must lie inside the slab, 0 < {interface} < {length}, "
                  f"and its height must be positive, not {height}")
@@ -80,4 +79,4 @@ def name(dimension: int, tags: list[int], group: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1])

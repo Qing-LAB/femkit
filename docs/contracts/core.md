@@ -569,6 +569,9 @@ def zip_bytes(files) -> bytes                          # the zip of files, {POSI
                                                         # stored and dated alike, so the same files make the same
                                                         # bytes wherever they are made: femkit's zip of programs
                                                         # (jobs.md § 1.1)
+def zip_members(data) -> dict | None                   # each file a zip holds, {POSIX path: bytes}, in its order:
+                                                        # the one reader of a zip; None for bytes that are no zip —
+                                                        # a project's own zip modules (models.md § 2)
 def replace_folder(fresh, path) -> None                # fresh takes path's place whole: the old moved aside, fresh
                                                         # renamed in, the old removed; never a half of either
 def unpack_single(archive, path) -> bool               # a gzipped tar's one top folder becomes path, whole

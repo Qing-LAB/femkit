@@ -21,10 +21,12 @@ wire's other end: the wire says it (web.md § 7.6). The graph names the node hea
 project's own part (`heads`).
 
 Every wire runs one way, from what is named to what names it (web.md § 7.6): each name a field
-cites, to the port of that field; each definition a quantity names; each axis of a study from what
-it varies — the node its address lies in — and each axis to each group of axes that step together
-naming it. A group is no node: a part that names the studies it reads — an observables part — has
-each group it names wired from the component of each study it reads; with a study in view, each
+cites, to the port of that field; each definition a quantity names; each definition a part's script
+reads under `defs`, as femkit's static reader finds it (`scripts.chains`), to that part, its port
+and its key the chain read (models.md § 11.2); each axis of a study from what it varies — the node
+its address lies in — and each axis to each group of axes that step together naming it. A group is
+no node: a part that names the studies it reads — an observables part — has each group it or its
+script names wired from the component of each study it reads; with a study in view, each
 group a part the study pairs names is wired from the component's port of that group to the port
 naming it, at the value that names it; with none, the groups a physics or a recipe names stay
 unwired. The person's grouping folders are boxes around their parts. A global library's material
@@ -40,12 +42,12 @@ from typing import Mapping
 
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
-from femkit.core.schema import QUANTITIES, Measure, names_in, references
+from femkit.core.schema import LENGTH, QUANTITIES, Measure, names_in, references
 from femkit.core.sentence import say
 from femkit.core.states import Seen
 from femkit.core.view import FOLDER, IN, OBJECT, OUT, PART, Box, Fact, NodeFile, Graph, GraphNode, GraphPort, Wire
 from femkit.materials.assign import GROUP
-from femkit.models import axes, study as studies
+from femkit.models import axes, scripts, study as studies
 from femkit.models.parts import contract, quantities
 from femkit.projects import checking, door, names
 from femkit.projects.addresses import Address
@@ -170,10 +172,10 @@ def _boxes(opened: Opened, parts: list[ProjectPart]) -> list[Box]:
     return list(boxes.values())
 
 
-#: A field naming a group, by the part holding it and its key: the node and the port it lies on — the
-#: group's own — its `ref` type, the group's name, and the address of the value that names it.
-Naming = tuple[str, str, str, str, str]
-
+#: A field naming a group, by the part holding it and its key — or a chain its script reads: the node
+#: and the port it lies on — the group's own — its `ref` type, the group's name, the address of the
+#: value that names it, and its key within its file — the chain read, for a script's.
+Naming = tuple[str, str, str, str, str, str]
 
 def _wired(c: Checking, study: ProjectPart, naming: dict[tuple[str, tuple[str, ...]], Naming],
            ports: dict[str, dict[tuple[str, str], GraphPort]], parts: set[str]) -> dict[tuple[str, str, str], Wire]:
@@ -186,10 +188,10 @@ def _wired(c: Checking, study: ProjectPart, naming: dict[tuple[str, tuple[str, .
         return {}
     component = str(holder.address)
     wires = {}
-    for (part, _), (node, port, ref, group, at) in naming.items():
-        if part in parts - {component} and group in k.groups and (component, node, at) not in wires:
-            wires[(component, node, at)] = Wire(source=component, source_port=group, target=node, target_port=port,
-                                                type=ref, address=at, key=_key(part, at))
+    for (part, _), (node, port, ref, group, at, key) in naming.items():
+        if part in parts - {component} and group in k.groups and (component, node, port, at) not in wires:
+            wires[(component, node, port, at)] = Wire(source=component, source_port=group, target=node,
+                                                      target_port=port, type=ref, address=at, key=key)
     return wires
 
 
@@ -255,7 +257,7 @@ def build(c: Checking, issues: list[Issue], states: dict[str, Seen], facts: Mapp
                 node = _owner(addresses, at if how == "key" else written) or str(part.address)   # port of its own
                 port = ports.setdefault(node, {}).setdefault((name, IN), GraphPort(
                     name=name, label=name, side=IN, accepts=[ref], names=[name]))
-                naming[(str(part.address), keys)] = (node, port.name, ref, name, at)
+                naming[(str(part.address), keys)] = (node, port.name, ref, name, at, _key(str(part.address), at))
                 continue
             node = _owner(addresses, written) or str(part.address)
             port_name = written[len(node):].lstrip(":.") or field[-1]
@@ -283,6 +285,7 @@ def build(c: Checking, issues: list[Issue], states: dict[str, Seen], facts: Mapp
                     wires.setdefault((source, target, written), Wire(source=source, target=target, type=DEFINITION,
                                                                      address=written,
                                                                      key=_key(str(part.address), written)))
+    _read(c, parts, naming, ports, wires, by_address)
     paired = _paired(c, study, naming, ports)
     held_issues: dict[str, list[Issue]] = {}
     loose: list[Issue] = []
@@ -293,6 +296,47 @@ def build(c: Checking, issues: list[Issue], states: dict[str, Seen], facts: Mapp
                                   "ports": list(ports.get(n.address, {}).values())}) for n in nodes]
     return Graph(nodes=nodes, wires=[*wires.values(), *paired], boxes=_boxes(opened, parts),
                  heads=heads(opened)), loose
+
+
+def _read(c: Checking, parts: list[ProjectPart], naming: dict, ports: dict[str, dict[tuple[str, str], GraphPort]],
+          wires: dict, by_address: Mapping[str, object]) -> None:
+    """What each part's script reads under `defs`, as femkit's static reader finds it (models.md § 11.2;
+    translation.md § 9), wired to that part, never from a list the person writes: each definition it
+    reads (`scripts.definitions_of`: `defs.<name>`, `defs.frame.<name>`, every length for `defs.frame`
+    whole), from the definition's node; each group it reads, a port of its own named by the group, which
+    the pairing wires from the component of each study the part reads (`_paired`). Each port its
+    part's, typed as the name read; each key the chain read. The project's own script reads the
+    definitions alone, among which no wire runs."""
+    opened = c.opened
+    project = opened.layout.objects.get(DEFINITION)
+    tables = opened.layout.defs.tables
+    lengths = [n for n, d in c.dimensions.items() if d == LENGTH]
+    for part in parts:
+        if part.data is None or part.address.kind == opened.layout.project_kind:
+            continue
+        file = opened.layout.script(part.address.kind)
+        if file is None:
+            continue
+        node, at = str(part.address), str(Address(part.address.kind, part.address.name, file=file))
+        for chain in scripts.chains(opened, part):
+            names = chain.split(".")
+            grouped = next((len(g) for g in scripts.GROUPED if tuple(names[:len(g)]) == g and len(names) > len(g)),
+                           None)
+            if grouped is not None:
+                group = names[grouped]
+                port = ports.setdefault(node, {}).setdefault((group, IN), GraphPort(
+                    name=group, label=group, side=IN, accepts=[GROUP], names=[group]))
+                naming.setdefault((node, (scripts.ALIAS, group)), (node, port.name, GROUP, group, at, chain))
+                continue
+            read = scripts.definitions_of(chain, tables, lengths) if project is not None else []
+            for name in read:
+                source = str(Address(project.part, None, (*project.keys, name)))
+                if source in by_address:
+                    label = name if read == [name] else chain
+                    ports.setdefault(node, {}).setdefault((chain, IN), GraphPort(name=chain, label=label, side=IN,
+                                                                                   accepts=[DEFINITION]))
+                    wires.setdefault((source, node, chain), Wire(source=source, target=node, target_port=chain,
+                                                                 type=DEFINITION, address=at, key=chain))
 
 
 def heads(opened: Opened) -> str:

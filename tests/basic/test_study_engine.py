@@ -120,8 +120,6 @@ OBSERVABLES, SCRIPT = f"{PART}/observables.toml", f"{PART}/observe.py"
      (OBSERVABLES, "observables.potential_centre.function")),
     (SCRIPT, "def potential_centre(case):", "def potential_centre(case, where):", "takes-arguments",
      (OBSERVABLES, "observables.potential_centre.function")),
-    (OBSERVABLES, 'definitions = ["side"]', 'definitions = ["sid"]', "no-such-definition",
-     (OBSERVABLES, "observables.potential_centre.takes.definitions")),
     (OBSERVABLES, 'unit = "V"', 'unit = "Volt"', "bad-unit", (OBSERVABLES, "observables.potential_centre.unit")),
     (OBSERVABLES, 'type = "float"', 'type = "int"', "bad-unit", (OBSERVABLES, "observables.potential_centre.unit")),
     (SCRIPT, "def potential_centre(case):", "THRESHOLD = 1\n\n\ndef potential_centre(case):", "top-level",
@@ -129,48 +127,57 @@ OBSERVABLES, SCRIPT = f"{PART}/observables.toml", f"{PART}/observe.py"
 ])
 def test_an_observables_part_is_checked_before_anything_runs(laplace, file, old, new, code, where):
     """Fails if an observables part naming a study the project lacks, an observable whose function
-    `observe.py` lacks or that takes other than one argument, which takes a definition the project
-    lacks, whose unit does not read or an `int`'s that is not `1`, or an `observe.py` running a
-    statement at its top level, is not a finding at its key or line — `observe.py` read without
-    running it (models.md § 5.2: "a study `studies` names that the project does not have"; "a
-    `function` that `observe.py` lacks, or one that does not take one argument"; "a definition
-    `takes` names that the project does not have"; "a `type` or `unit` a typed value could not
-    have"; "A statement at its top level that is neither an import nor a function is a finding";
-    § 3: "an `int` takes `"1"` alone")."""
+    `observe.py` lacks or that takes other than one argument, whose unit does not read or an `int`'s
+    that is not `1`, or an `observe.py` running a statement at its top level, is not a finding at its
+    key or line — `observe.py` read without running it (models.md § 5.2: "a study `studies` names that
+    the project does not have"; "a `function` that `observe.py` lacks, or one that does not take one
+    argument"; "a `type` or `unit` a typed value could not have"; "A statement at its top level that
+    is neither an import nor a function is a finding"; § 3: "an `int` takes `"1"` alone")."""
     kit.rewrite(laplace / file, old, new)
     assert at(checked(), code, *where), [(i.code, i.file, i.key) for i in checked().issues]
 
 
-def test_an_observables_part_may_import_what_its_project_declares(laplace):
-    """Fails if `observe.py` may import a module no package its project lists gives, or may not
-    import one its project lists, by the name the project states it is imported by (models.md
-    § 5.2: what `observe.py` may import is "the modules of the packages its project's one
-    `[packages]` list holds, conda's or pip's, each by the name the project states it is imported
-    by")."""
-    kit.rewrite(laplace / f"{PART}/observe.py", "def potential_centre(case):",
-                "import skimage\nimport example_tool\n\n\ndef potential_centre(case):")
-    assert at(checked(), "bad-import", f"{PART}/observe.py")
+GEOMETRY = "components/square/geometry.py"
+
+
+@pytest.mark.parametrize("script, before", [
+    (SCRIPT, "def potential_centre(case):"),
+    (GEOMETRY, "import gmsh\n"),
+], ids=["observe.py", "geometry.py"])
+def test_a_script_may_import_what_its_environment_provides_its_project_declares_and_the_standard_library(
+        laplace, script, before):
+    """Fails if a script of the person's — `observe.py` or a component's `geometry.py` — may import a
+    module neither its environment provides, nor a package its project lists, nor a zip module of its
+    project's `modules/` folder holds, nor Python's standard library — a finding at its line — or may
+    not import one of them: one its project lists, by the name the project states it is imported by;
+    a module a zip module holds; any module of the standard library (models.md §§ 2, 5.2; geometry.md
+    § 2: "An import of anything else is `bad-import`, a finding of `project check` at its line";
+    ADR 0037 decision 3, amended by the person, 2026-12-16)."""
+    imports = "import skimage\nimport example_tool\nimport json\nimport itertools\nimport shapes\n"
+    kit.rewrite(laplace / script, before, imports + before)
+    line = (laplace / script).read_text().splitlines().index("import skimage") + 1
+    assert {(i.file, i.line) for i in at(checked(), "bad-import")} == {
+        (script, line), (script, line + 1), (script, line + 4)}
+    kit.zip_module(laplace, "shapes", {"shapes.py": "SQUARE = 4\n"})
     kit.packages_listed(laplace, '[{ conda = "scikit-image", module = "skimage" }, '
                                  '{ pip = "example-tool", module = "example_tool" }]')
-    assert not at(checked(), "bad-import", f"{PART}/observe.py")
+    assert not at(checked(), "bad-import")
 
 
 def test_a_forbidden_import_in_observe_py_says_what_would_be_right(laplace):
     """Fails if an import `observe.py` may not make is not a finding at its line that says what would
     be right — its package named in the project file's one `packages` list, with the line to write —
-    or a module of Python's own standard library, which no package brings, or a script whose
-    environment takes no project's packages, `definitions.py`, is told so (models.md §§ 2, 5.2;
-    core.md § 10: a finding says what would be right)."""
+    or a module of Python's own standard library `definitions.py` may not import, which no package
+    brings, or a package for a script whose environment takes no project's packages,
+    `definitions.py`, is told so (models.md §§ 2, 3, 5.2; core.md § 10: a finding says what would be
+    right)."""
     kit.rewrite(laplace / SCRIPT, "def potential_centre(case):",
-                "import skimage.filters\nimport os\n\n\ndef potential_centre(case):")
-    found = {(laplace / SCRIPT).read_text().splitlines()[i.line - 1]: i for i in at(checked(), "bad-import", SCRIPT)}
-    assert set(found) == {"import skimage.filters", "import os"}
-    said = kit.apart(found["import skimage.filters"].sentence)
-    assert 'packages = ["skimage"]' in said
-    assert not [s for s in kit.apart(found["import os"].sentence) if "packages" in s]
-    kit.rewrite(laplace / "definitions.py", "import numpy as np", "import numpy as np\nimport skimage")
-    (other,) = at(checked(), "bad-import", "definitions.py")
-    assert not [s for s in kit.apart(other.sentence) if "packages" in s]
+                "import skimage.filters\n\n\ndef potential_centre(case):")
+    (found,) = at(checked(), "bad-import", SCRIPT)
+    assert 'packages = ["skimage"]' in kit.apart(found.sentence)
+    kit.rewrite(laplace / "definitions.py", "import numpy as np", "import numpy as np\nimport skimage\nimport os")
+    others = at(checked(), "bad-import", "definitions.py")
+    assert len(others) == 2 and not [s for i in others for s in kit.apart(i.sentence) if "packages" in s]
 
 
 def test_two_parts_reading_one_study_name_an_observable_once(laplace):
@@ -224,7 +231,7 @@ def test_a_finding_in_observe_py_is_its_parts(laplace):
     """Fails if a finding in an observables part's `observe.py` — an import it may not make — is not
     counted by the part's state, which reads `errors`, and held by its node in the graph: a file of
     a part, `<part>@<file>`, is the part's (projects.md §§ 5, 8; core.md § 10)."""
-    kit.rewrite(laplace / SCRIPT, "def potential_centre(case):", "import os\n\n\ndef potential_centre(case):")
+    kit.rewrite(laplace / SCRIPT, "def potential_centre(case):", "import skimage\n\n\ndef potential_centre(case):")
     result = checked()
     (found,) = at(result, "bad-import", SCRIPT)
     assert found.subject == "observables:midpoint_potential@observe.py"
@@ -234,37 +241,23 @@ def test_a_finding_in_observe_py_is_its_parts(laplace):
     assert [i.code for i in node.issues] == ["bad-import"]
 
 
-def test_an_observables_check_is_one_finding_per_key_and_code_naming_every_study_it_reads(laplace):
-    """Fails if a group an observable takes that the component of the studies the part reads does
-    not promise — two groups, two studies — is said more than once at its `takes.groups`, or its one
-    message does not name each group and each study (core.md § 10: "One problem is one finding. A
-    check says it once per key and code"; models.md § 5.2; the person, 2026-11-27)."""
+def test_an_observables_check_is_one_finding_per_line_and_code_naming_every_study_it_reads(laplace):
+    """Fails if a group `observe.py` reads under `defs` that the component of the studies the part
+    reads does not promise — two studies — is said more than once at its line, or its one message
+    does not name each study (core.md § 10: "One problem is one finding. A check says it once per key
+    and code"; translation.md § 9: "Each names every study where the chain names nothing"; models.md
+    § 5.2; the person, 2026-11-27)."""
     (laplace / "studies" / "second.toml").write_text((laplace / STUDY).read_text())
     for file in ("project.toml", OBSERVABLES):
         kit.rewrite(laplace / file, 'studies = ["potential_distribution"]',
                     'studies = ["potential_distribution", "second"]')
-    kit.rewrite(laplace / OBSERVABLES, '# groups = ["left"]', 'groups = ["top", "bottom"]')
-    (found,) = at(checked(), "not-promised", OBSERVABLES, "observables.potential_centre.takes.groups")
-    assert {"top", "bottom", "potential_distribution", "second"} <= set(kit.apart(found.sentence))
-
-
-@pytest.mark.parametrize("old, new, key", [
-    ("    centre = case.defs.side / 2", "    centre = case.defs.side / 2 + 0 * case.defs.bias",
-     "observables.potential_centre.takes.definitions"),
-    ("    centre = case.defs.side / 2", "    centre = case.defs.side / 2 + 0 * len(case.groups.left.regions)",
-     "observables.potential_centre.takes.groups"),
-    ("def potential_centre(case):", "def lookup(case):\n    return case.defs.bias\n\n\n"
-     "def potential_centre(case):\n    lookup(case)",
-     "observables.potential_centre.takes.definitions"),          # a function it calls, handed `case`
-])
-def test_a_function_reading_what_its_takes_does_not_list_is_a_finding_before_any_solve(laplace, old, new, key):
-    """Fails if an observable's function — or a function of `observe.py` it calls, handed `case` —
-    reading `case.defs.<name>` or `case.groups.<name>` that its `takes` does not list is not a finding
-    at that `takes` key before anything runs, read without running the file: `takes` is the one
-    statement of what it uses (models.md § 5.2: "and nothing else"; conventions.md § 7)."""
-    kit.rewrite(laplace / SCRIPT, old, new)
-    (found,) = at(checked(), "not-taken", OBSERVABLES, key)
-    assert found.severity == "error" and {"bias", "left"} & set(kit.apart(found.sentence))
+    kit.rewrite(laplace / SCRIPT, "    centre = defs.side / 2",
+                "    centre = defs.side / 2 + defs.groups.top.dimension")
+    line = next(n for n, text in enumerate((laplace / SCRIPT).read_text().splitlines(), 1)
+                if "defs.groups.top.dimension" in text)
+    (found,) = at(checked(), "not-promised", SCRIPT)
+    assert found.line == line and found.severity == "error"
+    assert {"potential_distribution", "second"} <= set(kit.apart(found.sentence))
 
 
 def test_a_second_step_is_refused_until_steps_are_built(laplace, this_machine):

@@ -7,13 +7,13 @@ of the project's `definitions.py`.
   `femkit/models/typed.py`) — its `type` and its `unit`, the one rule of which is `unit_said`'s —
   and exactly one of `value`, a number of its type — a complex one `[real, imaginary]` — and
   `function`, the function that computes it.
-- **`definitions.py`, read without running it** (`read`, by the one static reader of a file of the
-  person's functions, `femkit/engines/person/functions.py`): its top level
-  holds only imports and functions; it imports only `project.definitions`, as `defs`, the modules
-  `model_prep` declares it provides, and `math` and `cmath`; each function's line, whether it
-  takes arguments, each `defs.<name>` it reads and each of the file's functions it calls — so each
-  computed definition's reads, through every function it calls, give their order and their
-  circles (`declared`).
+- **`definitions.py`, read without running it** (by the one static reader of a script of the
+  person's, `femkit/models/scripts.py`): its top level holds only imports and functions; it imports
+  only `project.definitions`, as `defs`, the modules `model_prep` declares it provides, `math` and
+  `cmath`, and the project's own zip modules; each function's line, whether it takes arguments, each
+  `defs.<name>` it reads and each of the file's functions it calls — so each computed definition's
+  reads, through every function it calls, give their order and their circles (`declared`). It reads
+  the person's definitions alone: a name of femkit's tables under `defs`, `read-not-here`.
 - **Resolved** (`declared`, `defined`): every constant in SI, exactly — an angle in degrees
   (core.md § 11) — and the computed ones in their order; for the check frame, every real value at
   hand by name, the computed ones computed where the operation computes them (`defined`).
@@ -24,10 +24,12 @@ of the project's `definitions.py`.
   use (§ 3.3), handed the document the program defines and its JSON lines read through `persist`,
   once per distinct request: its values kept in femkit's cache by the SHA-256 of what they rest
   on — `definitions.py`, the `[definitions]` table and the sets of constants, and the study they
-  are kept for — so a plan's preview and its apply run it once (api.md § 3). Each result is
+  are kept for, and each zip module of the project's it imports — so a plan's preview and its apply
+  run it once (api.md § 3). Each result is
   recorded as returned, by the one check of a typed value; a case reads it exactly. The program
   writes them through the one store's writer, with their metadata, what they rest on — the study,
-  the SHA-256 of `definitions.py` and of the `[definitions]` table — and their provenance, never
+  the SHA-256 of `definitions.py`, of each zip module it imports and of the `[definitions]` table —
+  and their provenance, never
   compared: the environment that computed them with its install fingerprint, and when (`KeptValues`,
   read by the one reader, `persist.read_record`, core.md § 4).
 - **Kept** (`Keeping`): a study's values as `study prep` keeps them, `computed/<study>/definitions.nc`,
@@ -39,7 +41,8 @@ of the project's `definitions.py`.
 
 Its findings, each an `Issue` (core.md § 10):
 - at the definition's key, `definitions.<name>`: `bad-name`, a name a function cannot read as
-  `defs.<name>`; `value-or-function`, both or neither; `definition-circle`, definitions whose
+  `defs.<name>`; `reserved-name`, a name femkit gives a table under `defs` (translation.md § 4);
+  `value-or-function`, both or neither; `definition-circle`, definitions whose
   functions read each other in a circle; `function-failed`, a function that raised, returned no
   finite number of its type — an `int` a whole number, however written — or ran past the time
   limit — its file and line said;
@@ -51,8 +54,10 @@ Its findings, each an `Issue` (core.md § 10):
   functions the choices;
 - at `definitions.py` and its line: `not-python`, a text Python does not read; `top-level`, a
   statement at its top level that is neither an import nor a function; `bad-import`, an import of
-  anything else; `takes-arguments`, a definition's function that takes any; `no-such-definition`,
-  a `defs.<name>` naming no definition; `function-failed`, the file failing as it is imported;
+  anything else; `defs-not-a-chain`, a use of `defs` that is no chain of names; `takes-arguments`, a
+  definition's function that takes any; `no-such-definition`, a `defs.<name>` naming no definition;
+  `read-not-here`, a name of femkit's tables under `defs`; `function-failed`, the file failing as it
+  is imported;
 - the refusal of the one door into `model_prep`, its code and subject (error): a project with a
   computed definition, checked where `model_prep`'s state does not allow its use — `not-allowed`,
   with that state's own next steps, or the lock's `held` while another command holds it (envs.md
@@ -80,7 +85,6 @@ from femkit.core.sentence import Sentence, in_file, lines, say, toml_line
 from femkit.core.units import Dimension, Quantity, Units
 from femkit.definitions import catalogue
 from femkit.engines.person import definitions as program
-from femkit.engines.person import functions as reader
 from femkit.engines.person.functions import Fault, Written
 from femkit.engines.person.values import SCHEMA
 from femkit.envs import inside
@@ -90,15 +94,17 @@ from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Defined, at_line, scripts
 from femkit.projects.door import Held, Opened
 from femkit.projects.schemas import NOTE, Note
+from femkit.models import scripts as reader
 from femkit.models.typed import Typed, unit_said
 
 #: femkit's program that runs a project's `definitions.py`, by its name in `programs.toml`, which
 #: declares its time limit; the run layer's table runs it in `model_prep` (models.md § 3; envs.md
 #: § 5; jobs.md § 1.3).
 DEFINITIONS = "definitions"
-#: How `definitions.py` imports `project.definitions`, and the modules it may import beside it and
-#: those `model_prep` declares (models.md § 3).
-FILE, MODULE, ALIAS = "definitions.py", "project.definitions", "defs"
+#: The file of the project's computed definitions' functions, the name `defs` is read by in it, and the
+#: modules it may import beside `project.definitions`, its project's own and those `model_prep` declares
+#: (models.md § 3).
+FILE, ALIAS = "definitions.py", reader.ALIAS
 ALWAYS = ("math", "cmath")
 Plain = int | float | complex          # a value as a function reads it, and returns it: in SI
 
@@ -120,16 +126,6 @@ class Definition(Typed):
     note: Note = None
 
 
-# ------------------------------------------------------------------ definitions.py, read without running it
-
-def read(text: str, modules: Iterable[str]) -> Written:
-    """``text``, a project's `definitions.py`, read without running it (models.md § 3) by the one
-    static reader of a file of the person's functions (`functions.read`): it may import
-    `project.definitions` as `defs`, ``modules`` — those `model_prep` provides — `math` and
-    `cmath`."""
-    return reader.read(text, name=FILE, modules=modules, gives=(MODULE, ALIAS), always=ALWAYS)
-
-
 # ------------------------------------------------------------------ the definitions, resolved
 
 @dataclass(frozen=True)
@@ -138,7 +134,8 @@ class Declared:
     table; each definition's unit's dimension, where it reads; each real constant in SI exactly,
     each complex one as its real and imaginary parts, both exact; the computed ones that can be
     computed, in their order, each with every computed one it reads; `definitions.py` as held and
-    as read; each name with a finding of its own, or resting on one; and every finding."""
+    as read, and the zip modules of the project's it imports, by their paths; each name with a finding of
+    its own, or resting on one; and every finding."""
 
     table: dict[str, Definition] = field(default_factory=dict)
     dimensions: dict[str, Dimension] = field(default_factory=dict)
@@ -149,14 +146,21 @@ class Declared:
     reads: dict[str, tuple[str, ...]] = field(default_factory=dict)     # every definition a computed one reads
     held: Held | None = None
     written: Written | None = None
+    zips: dict[str, str] = field(default_factory=dict)      # each zip module it imports, by its path: its SHA-256
     broken: frozenset[str] = frozenset()
     issues: tuple[Issue, ...] = ()
+
+    @property
+    def whole(self) -> frozenset[str]:
+        """Each definition declared an `int`: what a script is handed as a whole number, `constants` as
+        a function reads it (translation.md § 9)."""
+        return frozenset(n for n, t in self.table.items() if t.type == "int")
 
     def constants(self, at: Mapping[str, Quantity] | None = None) -> dict[str, Plain]:
         """A set of the constants as a function reads them, each a plain number of its type in
         SI: as written, but each ``at`` gives — a point's — in its place."""
         given = {**self.exact, **(at or {})}
-        out: dict[str, Plain] = {n: (int(q.value) if self.table[n].type == "int" else float(q.value))
+        out: dict[str, Plain] = {n: (int(q.value) if n in self.whole else float(q.value))
                                  for n, q in given.items() if n in self.table and n not in self.broken}
         out |= {n: complex(float(r), float(i)) for n, (r, i) in self.complexes.items()}
         return dict(sorted(out.items()))
@@ -215,7 +219,13 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
     dimensions: dict[str, Dimension] = {}
     exact: dict[str, Quantity] = {}
     complexes: dict[str, tuple[Fraction, Fraction]] = {}
+    tables = opened.layout.defs.tables
     for name, d in table.items():
+        if name in tables:
+            finding(name, code="reserved-name",
+                    sentence=say("{name} is a name femkit gives under {defs}: {read} is its table, never a "
+                                 "definition; give the definition another name", name=name, defs=ALIAS,
+                                 read=f"{ALIAS}.{name}"))
         if not name.isidentifier() or keyword.iskeyword(name):
             finding(name, code="bad-name", sentence=say("{name} cannot be read as {read}: use letters, digits and "
                                                         "{mark}, not starting with a digit, and no Python keyword",
@@ -245,16 +255,15 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
             else:
                 exact[name] = Quantity(held_value * one.value, one.dimension)
     held_file = held(opened)
-    script = None
-    if held_file is not None:
-        try:
-            script = read(held_file.data.decode("utf-8"), provided(ctx))
-        except UnicodeDecodeError as exc:
-            script = Written({}, (Fault(None, "not-python", say("{file} is not UTF-8 text, from byte {at}",
-                                                                file=held_file.name, at=exc.start + 1)),))
-        found += [at_line(opened, held_file, f) for f in script.faults]
+    part = opened.parts.get(str(Address(kind, None)))
+    read = reader.read(opened, part, modules=provided(ctx), always=ALWAYS) if part is not None and held_file \
+        else None
+    script = read.written if read is not None else None
+    if read is not None:
+        found += list(reader.faults(opened, read))
     functions = script.functions if script is not None else {}
-    runs = script is not None and not script.faults        # a file with a fault runs nothing
+    runs = script is not None and not script.faults and not any(w.faults for w in script.within.values())
+                                                           # a file with a fault runs nothing
     for name, d in table.items():
         if d.function is None or d.value is not None:
             continue
@@ -270,15 +279,10 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                                                               "it reads definitions as {read}", function=d.function,
                                                               name=name, read=f"{ALIAS}.<name>"))))
             broken.add(name)
-    for fname, function in functions.items():
-        for read_, line in function.reads.items():
-            if read_ not in table:
-                found.append(at_line(opened, held_file, Fault(line, "no-such-definition",
-                                                              say("{read} names no definition{meant}",
-                                                                  read=f"{ALIAS}.{read_}",
-                                                                  meant=meant(read_, table,
-                                                                              shown=lambda n: f"{ALIAS}.{n}")))))
-    reads = {n: list(script.reads(d.function)) for n, d in table.items()
+    if read is not None:                    # each chain held to its row of `[defs.scripts]`, as every script's
+        found += list(reader.held_to(opened, read, defined=table, dimensions=dimensions,
+                                     complexes=[n for n, d in table.items() if d.type == "complex"]))
+    reads = {n: list(dict.fromkeys(r.split(".")[0] for r in script.reads(d.function))) for n, d in table.items()
              if d.function is not None and d.value is None and script is not None and d.function in functions}
     broken |= {n for n, r in reads.items() if set(r) - set(table)}     # it reads what no definition is
     order, circles = _ordered(reads)
@@ -291,7 +295,9 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                     order=tuple(n for n in order if n not in resting),
                     needs={n: tuple(r for r in _all(reads, n) if r in reads) for n in order},
                     reads={n: tuple(_all(reads, n)) for n in reads},
-                    held=held_file, written=script, broken=frozenset(resting), issues=tuple(found))
+                    held=held_file, written=script, broken=frozenset(resting), issues=tuple(found),
+                    zips={z: persist.digest(opened.modules[z]) for z in reader.zips(opened, part)}
+                    if read is not None else {})
 
 
 def _typed(d: Definition) -> Any:
@@ -384,7 +390,8 @@ def defined(opened: Opened, ctx: Context, *, compute: bool) -> Defined:
     real = {n for n, t in d.table.items() if t.type != "complex"}
     functions = {name: f.takes for name, f in d.written.functions.items()} if d.written is not None else {}
     return Defined(values=values, dimensions=dict(d.dimensions), unresolved=frozenset(real - set(values)),
-                   complex=frozenset(set(d.table) - real), issues=tuple(issues), functions=functions,
+                   complex=frozenset(set(d.table) - real), whole=d.whole,
+                   issues=tuple(issues), functions=functions,
                    reads=dict(d.reads), axes=found_axes, axis_failures=failed_axes)
 
 
@@ -465,9 +472,11 @@ def attributes(ctx: Context, d: Declared, study: str | None, axes: Mapping[str, 
     """What a study's values rest on now, as their file's attributes say it (models.md § 3): the
     study they are kept for — none for `project check`'s, which keeps nothing — its axes' functions,
     each axis by its address, ``axes``; and the SHA-256 of `definitions.py`, the script that
-    computes them, and of the `[definitions]` table."""
+    computes them, of each zip module of the project's it imports, and of the `[definitions]` table."""
     return RestsOn(study=study or "", axes=json.dumps(dict(axes or {}), sort_keys=True),
-                   script_sha256=d.held.sha256 if d.held is not None else "", definitions_sha256=digest(d))
+                   script_sha256=d.held.sha256 if d.held is not None else "",
+                   modules_sha256=persist.canonical_sha256(d.zips) if d.zips else "",
+                   definitions_sha256=digest(d))
 
 
 def provenance(ctx: Context) -> dict[str, str]:
@@ -501,6 +510,9 @@ class RestsOn(Model):
     study: str = Field(description="the study it is kept for; none for a run that keeps nothing")
     axes: str = Field(description="its axes' functions, each axis by its address, as JSON")
     script_sha256: str = Field(description="the SHA-256 of `definitions.py`, the script that computed it")
+    modules_sha256: str = Field(default="", description="the SHA-256 of the zip modules of the project's "
+                                "`definitions.py` imports, each by its path, as canonical JSON; none where it "
+                                "imports none")
     definitions_sha256: str = Field(description="the SHA-256 of the project file's `[definitions]` table")
 
 
@@ -658,7 +670,8 @@ class Computing:
         persist.remove(work)
         handed = {**document, "attributes": {**document["attributes"], **provenance(self.ctx)}}
         persist.write_folder(work, {self.d.held.name: self.d.held.data,
-                                    "document.json": persist.json_text(handed).encode("utf-8")})
+                                    "document.json": persist.json_text(handed).encode("utf-8"),
+                                    **reader.carried(self.opened, self.d.zips)})
         declared, running = inside.program(self.ctx, DEFINITIONS), environment(self.ctx)
         where = inside.entered(self.ctx, running)
         result = where.run(where.program(declared, "document.json", "values.nc"), declared=declared, cwd=work,

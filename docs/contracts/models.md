@@ -92,7 +92,8 @@ project. This contract adds the following.
   - the documents of the geometry and mesh stages: the geometry's record,
     a mesh's region map and an engine's mesh report;
   - the proof record (§ 6.3);
-  - the script's inputs ([`geometry.md`](geometry.md) § 2).
+  - a stage's values document, what a script of the person's reads under
+    `defs` ([`translation.md`](translation.md) § 9).
 
   Every part's file the person writes states it too, as its first key,
   `schema`. It is the number of its part kind's shape, which its schema
@@ -135,7 +136,8 @@ project. This contract adds the following.
     package is installed by the environment's own pip, after the manager's
     solve ([`envs.md`](envs.md) § 3.6).
   - `observe.py`'s imports are checked against the environment's modules
-    and its own project's packages, before any solve (§ 5.2).
+    and its own project's packages, before any solve (§ 5.2), and so are a
+    geometry script's, before any job ([`geometry.md`](geometry.md) § 2).
   - A stage's record holds no project's packages: they are how its
     environment is installed, never what the stage is made from. So no
     package makes a stage anew ([`workflow.md`](workflow.md) § 4;
@@ -143,6 +145,20 @@ project. This contract adds the following.
   - A proof never rests on them (§ 6.3).
 
   How the packages are installed is [`envs.md`](envs.md) § 3.6.
+- **A module of the project's own** comes as a zip module in the project's
+  `modules/` folder, `modules/<name>.zip` ([`projects.md`](projects.md)
+  § 2; [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+  decision 3). Every script of the project may import it, by the name of
+  the module it holds. A stage whose script imports one carries the zip in
+  its folder, on Python's path where femkit's program runs the script. Its
+  record holds the zip by its SHA-256, since the stage is made from it
+  ([`workflow.md`](workflow.md) § 4). The kept values of the computed
+  definitions rest on each zip module `definitions.py` imports too (§ 3).
+  A module named as one a run of a script already holds, which the run
+  would import in its place, is an error of `project check` at the zip,
+  `reserved-name`, naming the module: a module of Python's standard
+  library, `project`, femkit's package, or a module of femkit's that the
+  program running the script carries (`programs.toml`).
 - **A case is named by its content**, its ID (§ 5.3), within its study.
   `{value = 500, unit = "nm"}` and `{value = 0.5, unit = "µm"}` give the
   same ID. Renaming a group or a material changes the case and its ID. The
@@ -213,30 +229,37 @@ def half_gap():
     return defs.gap / 2
 ```
 
-- **`project.definitions` is femkit's.** It is built in memory at each
-  call, and it is never a file of the project. It holds every definition as
-  a plain number of its type, in SI, an angle in degrees, as
+- **`project.definitions` is femkit's.** It is one module, in femkit's
+  zip, and never a file of the project; femkit's definitions program binds
+  it, by the one binding function, at each call. It holds every definition
+  as a plain number of its type, in SI, an angle in degrees, as
   [`core.md`](core.md) § 11 converts it. The computed ones come in the
   order their reads of `defs.<name>` give. A function takes no arguments,
   reads each definition as `defs.<name>`, and returns a plain number of its
-  definition's type, in SI. The person's code never converts a unit. With
-  the map (plan § 4, checklist item 14e), every script of the person's reads its
-  values this one way, as `project.definitions`
-  ([`translation.md`](translation.md) § 9).
+  definition's type, in SI. The person's code never converts a unit. Every
+  script of the person's reads its values this one way, as
+  `project.definitions` ([`translation.md`](translation.md) § 9).
 - **Checked before anything runs.** Each of these is a finding at the
   definition or at the line:
   - a definition with both or neither of `value` and `function`;
   - a value not of its type. An `int` holds a whole number. A `float` may
     be written `10`, and is a double;
   - a unit outside the table;
-  - a `defs.<name>` naming no definition;
+  - a `defs.<name>` naming no definition, `no-such-definition`, as every
+    script gets it for such a read; a name of femkit's tables, which it
+    cannot read, `read-not-here`; and a use of `defs` that is no chain of
+    names, `defs-not-a-chain` ([`translation.md`](translation.md) § 9);
   - a circle of definitions;
   - a function the file lacks;
+  - another name for `project.definitions`, or a name imported from it, is
+    `defs-not-a-chain`, never `bad-import`
+    ([`translation.md`](translation.md) § 9);
   - an import of anything but `project.definitions`, `math`, `cmath` and
     the modules `model_prep`'s definition declares it provides: numpy,
     scipy, netCDF4, and xarray, for a definition that is an array
     ([`envs.md`](envs.md) § 3.2). That definition is the one
-    list of them;
+    list of them; and a zip module of the project's `modules/` folder (§ 2),
+    which the definitions program puts on Python's path;
   - anything at the file's top level but imports and functions.
 
   The file is read without running it, by the one static reader of a file
@@ -382,7 +405,8 @@ def half_gap():
     value is in SI, with its metadata;
   - what the values rest on: the study they are kept for, its axes'
     functions among it; the SHA-256 of `definitions.py`, the script that
-    computed them, said once; and the
+    computed them, said once, and of each zip module of the
+    project's it imports (§ 2); and the
     SHA-256 of the `[definitions]` table. Every reader compares these
     before using the file. A mismatch is stale, and a stale file is never
     used silently. So the values are computed again only when the
@@ -548,7 +572,8 @@ sides = { kind = "insulating" }
 ```
 
 Its component's contract is [`geometry.md`](geometry.md) § 3's. It has
-`dimension = 2` and `unit = "m"`, and `side` is its one input. Its groups
+`dimension = 2` and `unit = "m"`. Its `geometry.py` reads one definition,
+`side`, as `defs.frame.side`, in metres. Its groups
 are `domain = 2`, and `left`, `right` and `sides`, each `1`.
 `[assign.domain]` names `material = "vacuum"`.
 
@@ -1097,9 +1122,10 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
   file that needs changing**, at the key that names what is wrong. Its
   findings are:
   - a group the component does not promise, at the physics' or the
-    recipe's key naming it. For a group an observables part takes that the
-    component of a study it reads does not promise, the finding is at the
-    observable's `takes.groups` (§ 5.2). Its choices are the groups the
+    recipe's key naming it. For a group an observables part's script reads
+    that the component of a study it reads does not promise, the finding is
+    at the line of the script that reads the group
+    ([`translation.md`](translation.md) § 9). Its choices are the groups the
     component promises, and the closest is offered ("did you mean
     `sides`?");
   - a condition or a source on a group of a level its kind does not stand
@@ -1200,24 +1226,26 @@ holds its file, `observables.toml`, and its script, `observe.py`
 [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
 It reads studies after they solve, since a study names no observables, and
 it ranks after them ([`projects.md`](projects.md) § 4). Each observable is
-a typed value, declared as a definition is (§ 3): what it takes and what it
-gives. Its function in `observe.py` computes it. There is no observable
-without its function. Every part's `observe.py` runs where the run layer's
+a typed value, declared as a definition is (§ 3): the standard forms it
+takes and what it gives. Its function in `observe.py` computes it, reading
+every other value through `defs` ([`translation.md`](translation.md) § 9).
+There is no observable without its function. Every part's `observe.py` runs
+where the run layer's
 table runs femkit's observe program, which the part does not name
 ([`jobs.md`](jobs.md)). `observables.toml` holds:
 
 | key | holds |
 |---|---|
-| `schema` | The shape of the file, `2` (§ 2) |
-| `studies` | The studies it reads, by name: any whose components promise the groups it takes (below) |
-| `observables.<name>` | Each observable, by its name, its help the comment above its table. `function` is the name of its function in `observe.py`. `takes` is what the function uses. Its `definitions` are the project's definitions, by name (§ 3). Its `groups` are groups of the components of the studies it reads, by name ([`geometry.md`](geometry.md) § 3). Its `forms` are the standard forms of the solve's output it reads, each by the artifact type an output translator gives ([`workflow.md`](workflow.md) § 2.4); these come with T. What it gives is a typed value: `type` and `unit`, and, for an array over the case's own dimensions, `dims`. `dims` names each dimension with its coordinate's unit (`dims = { x = "nm" }`, a profile along a line) (§ 3; [ADR 0021](../decisions/0021-definitions.md)). That value is what its function returns at one set of its case's loop. femkit adds the loop's dimensions (§ 10.1), so a spectrum is an observable |
+| `schema` | The shape of the file, `3` (§ 2) |
+| `studies` | The studies it reads, by name: any whose components promise the groups its script reads (below) |
+| `observables.<name>` | Each observable, by its name, its help the comment above its table. `function` is the name of its function in `observe.py`. `takes.forms` are the standard forms of the solve's output it reads, each by the artifact type an output translator gives ([`workflow.md`](workflow.md) § 2.4); these come with T. What it gives is a typed value: `type` and `unit`, and, for an array over the case's own dimensions, `dims`. `dims` names each dimension with its coordinate's unit (`dims = { x = "nm" }`, a profile along a line) (§ 3; [ADR 0021](../decisions/0021-definitions.md)). That value is what its function returns at one set of its case's loop. femkit adds the loop's dimensions (§ 10.1), so a spectrum is an observable |
 
 Two parts of the layered capacitor's template, each reading its one study,
 in short:
 
 ```toml
 # observables/layer_potentials/observables.toml
-schema = 2
+schema = 3
 studies = ["potential_distribution"]    # the studies it reads
 
 # the potential on the interface, halfway up
@@ -1225,14 +1253,11 @@ studies = ["potential_distribution"]    # the studies it reads
 function = "potential_middle"
 type = "float"
 unit = "V"
-
-[observables.potential_middle.takes]
-definitions = ["interface", "height"]
 ```
 
 ```toml
 # observables/layer_energies/observables.toml
-schema = 2
+schema = 3
 studies = ["potential_distribution"]
 
 # the field's energy in the first layer, per metre of depth
@@ -1240,9 +1265,6 @@ studies = ["potential_distribution"]
 function = "energy_low"
 type = "float"
 unit = "J/m"
-
-[observables.energy_low.takes]
-groups = ["low"]
 ```
 
 - **What a function is handed.** `observe.py` holds a function per
@@ -1254,19 +1276,20 @@ groups = ["low"]
   | attribute | holds |
   |---|---|
   | `case.run` | The solve run it reads: its folder, a `pathlib.Path`. It is the solve's newest finished run when its observe stage's run opened, or the run `--from` named. Its run recorded it. For a case with a loop, it is the folder of the set it is called at. The files its form says the solve writes lie there, each checked by its SHA-256 before the script runs ([`jobs.md`](jobs.md) § 2; [`workflow.md`](workflow.md) § 5) |
-  | `case.defs.<name>` | Each definition its `takes.definitions` names, at the case's point and at the set of its loop it is called at. Each is in SI, as `definitions.py` reads `defs.<name>` (§ 3). Each is a plain number of its type, or an xarray DataArray where the definition is an array |
-  | `case.groups.<name>` | Each group its `takes.groups` names. `.regions` is the group's regions as the engine names them in the mesh that solve read: Elmer's whole numbers, NGSolve's region names. It is a list, as the engine's mesh report holds them, the one home of them ([`geometry.md`](geometry.md) § 8). `.dimension` is its dimension, as the geometry stage's check recorded it in `groups.json` ([`geometry.md`](geometry.md) § 7). femkit's observe program reads each from the report, and from the `groups.json` its stage takes from the solve run, linked. So both are of the very mesh that run read ([`workflow.md`](workflow.md) § 2.2) |
-  | `case.study`, `case.engine` | The study, and the engine whose solve of the case it reads, each by its name, as text |
+  | `case.study` | The study, by its name, as text |
   | `case.forms["<form>"]` | Each standard form its `takes.forms` names, by that declared name: `case.forms["form/nodes"]`. It is a mapping, since a form's name holds a `/`, which no attribute takes. Each form is the file of the set it is called at, a `pathlib.Path` in its run, that its read stage or translate stage wrote. Each is checked by its SHA-256 ([`workflow.md`](workflow.md) §§ 2.2, 2.4). Each field in it is named by the formulation's declared name, such as `potential`, electrostatics' `unknown`, never by an engine's. So one script reads every engine's solves. This comes with T |
 
-  The object holds nothing else. `takes` is the one statement of what a
-  function uses, and `project check` holds each function to it. The static
-  reader tracks each `case.defs.<name>` and `case.groups.<name>` that a
-  function reads. It tracks the function's own reads, and its reads
-  through a function of the file it calls, handing it `case` first. A read
-  its `takes` does not list is a finding, `not-taken`, at that `takes` key,
-  before any solve ([`../process/conventions.md`](../process/conventions.md)
-  § 7).
+  The object holds nothing else. Every other value the function reads
+  through `defs`, as every script reads it: the project's definitions, in
+  SI, at the case's point and at the set of its loop it is called at, each
+  a plain number of its type; each group of the component, its `dimension`
+  and its `material`; and what the engine was given, `defs.engine`, each
+  group's regions in the engine's mesh among it, the one home of which is
+  the engine's mesh report ([`geometry.md`](geometry.md) § 8). femkit's
+  observe program binds `defs` to each set's values before it calls a
+  function. What the script reads is read from its code: a read of `defs`
+  naming nothing in a study the part reads is a finding at its line, before
+  any solve ([`translation.md`](translation.md) § 9).
 
   The engine writes its own files in its run. An output translator turns
   one into a standard form, where a part names one. The script reads what
@@ -1274,20 +1297,17 @@ groups = ["low"]
   itself reads nothing inside the solver's data. It neither samples,
   converts nor verifies it (§ 10.1).
 
-  With the map (plan § 4, checklist item 14e), `case.defs`, `case.groups`,
-  `case.engine`, `takes.definitions`, `takes.groups` and the finding
-  `not-taken` give way to `defs`, read as every script reads it, and
-  `case` keeps `run`, `forms` and `study`
-  ([`translation.md`](translation.md) § 9).
-
   The two observables above, in short, each in its part's `observe.py`:
 
   ```python
   # observables/layer_potentials/observe.py
+  import project.definitions as defs
+
+
   def potential_middle(case):
       """The potential on the interface, halfway up."""
-      x, y = case.defs.interface, case.defs.height / 2             # in SI, as definitions.py reads them
-      return float(potential_at(case.run, case.engine, x, y))      # a float, in V, as declared
+      x, y = defs.interface, defs.height / 2                       # in SI, as definitions.py reads them
+      return float(potential_at(case.run, defs.engine.name, x, y)) # a float, in V, as declared
 
 
   def potential_at(run, engine, x, y): ...     # the person's own reader of each engine's files in its run
@@ -1295,10 +1315,13 @@ groups = ["low"]
 
   ```python
   # observables/layer_energies/observe.py
+  import project.definitions as defs
+
+
   def energy_low(case):
       """The field's energy in the first layer, per metre of depth."""
-      return float(sum(energy_in(case.run, case.engine, region)    # in J/m, as declared
-                       for region in case.groups.low.regions))      # the engine's own IDs of `low` here
+      return float(sum(energy_in(case.run, defs.engine.name, region)    # in J/m, as declared
+                       for region in defs.engine.groups.low.regions))    # the engine's own IDs of `low` here
 
 
   def energy_in(run, engine, region): ...      # the person's own reader of each engine's files in its run
@@ -1320,7 +1343,9 @@ groups = ["low"]
     provides, since a study names no engine;
   - the modules of the packages its project's one `[packages]` list holds,
     conda's or pip's, each by the name the project states it is imported by
-    (§ 2).
+    (§ 2), and a zip module of the project's `modules/` folder (§ 2);
+  - `project.definitions`, as `defs` ([`translation.md`](translation.md)
+    § 9), and any module of Python's standard library.
 
   It is never a package installed into the environment by hand. An import
   of anything else is a finding at its line, before any solve. The file is
@@ -1332,8 +1357,8 @@ groups = ["low"]
   [`api.md`](api.md) § 6). A finding in `observe.py` is its part's: its subject is the
   file's address, `observables:<o>@observe.py`
   ([`projects.md`](projects.md) § 5). It counts in the part's state.
-- **The studies it reads** are any whose components promise the groups it
-  takes. So one part serves the bowtie's convergence and sweep studies
+- **The studies it reads** are any whose components promise the groups its
+  script reads. So one part serves the bowtie's convergence and sweep studies
   alike. It reads each solve of their cases, whatever engine solved it, in
   one of two ways. It reads a standard form that every engine's output
   reaches through output translators, or the person writes its script to
@@ -1345,9 +1370,10 @@ groups = ["low"]
   - a `function` that `observe.py` lacks, or one that does not take one
     argument. The file is read without running it, by the one static
     reader that `definitions.py` is read by (§ 3), told this signature;
-  - a definition `takes` names that the project does not have;
-  - a read of `case` its `takes` does not list (above);
-  - a group a component of the studies it reads does not promise (§ 5.1);
+  - a read of `defs` naming nothing in a study it reads, at its line: a
+    definition the project lacks, a group a component of the studies it
+    reads does not promise (§ 5.1), any other name naming nothing
+    ([`translation.md`](translation.md) § 9);
   - a form no output translator gives;
   - a `type` or `unit` a typed value could not have (§ 3);
   - an import outside what it may import (above).
@@ -1406,11 +1432,15 @@ one judged unreached at prep, come with T.
   of them (§ 5.2).
 - **`case.json`** holds `schema`, `component`, `steps`, `mesh`, `numerics`,
   `point` and `loop`, each resolved:
-  - `component`: its geometry script's SHA-256, the values of the inputs
-    its contract declares, and each declared file's SHA-256
-    ([`geometry.md`](geometry.md) § 3). It also holds its frame (its
+  - `component`: its geometry script's SHA-256, the values its script
+    reads, as femkit's static reader finds them
+    ([`translation.md`](translation.md) § 9), and each declared file's
+    SHA-256 ([`geometry.md`](geometry.md) § 3). It also holds its frame (its
     dimension and unit), its promised groups, and its assignment with each
-    dataset's name and content ([`materials.md`](materials.md) § 6);
+    dataset's name and content ([`materials.md`](materials.md) § 6). So a
+    script reading one more definition makes the case, and its stages,
+    anew, as a stage's record holds the values its scripts read
+    ([`workflow.md`](workflow.md) § 4);
   - `steps`: each step by its name, with its kind, its physics, and what it
     takes from another step. Of the physics' `meaning`, only the
     component's dimension's is held;
@@ -2647,8 +2677,10 @@ stage of its route.
 
 The stage that makes the engine's mesh writes the report of each group's
 regions it keeps, as the engine names them. The solve's names check reads
-the report. An observe stage hands it as `case.groups.<name>.regions`. The
-stage's own check holds it to the engine's mesh. The solve's run takes the
+the report. An observe stage's run adds it to its values document, where its
+script reads it as `defs.engine.groups.<group>.regions`
+([`translation.md`](translation.md) § 9). The stage's own check holds it to
+the engine's mesh. The solve's run takes the
 engine's mesh and the report when it opens, linked. Its input names groups,
 so prep writes it whether or not any meshing stage has run (§ 9.1).
 
@@ -2786,17 +2818,18 @@ proofs it records (`env-<name>`), since it writes into the prefix.
     files the solve's form says it writes, each by the SHA-256 that run's
     check recorded, never the folder whole ([`jobs.md`](jobs.md); decision
     9). It takes the engine's mesh report, and the geometry's `groups.json`,
-    that the solve run read, through its record. It takes
-    what each function's `takes` names: the standard forms its translate
-    stages wrote, the case's values of its definitions, and the groups. The
-    groups come with their dimensions, as `groups.json` records them, and
-    their regions in the engine's mesh, from the report. Each function is
-    handed them as `case` (§ 5.2).
+    that the solve run read, through its record. It takes the standard forms
+    its part's `takes.forms` names, which its translate stages wrote. Its
+    values document holds what its script reads under `defs`, at each set
+    of the case's loop; its run adds each group's regions in the engine's
+    mesh, from the report ([`translation.md`](translation.md) § 9). Each
+    function is handed the run as `case` (§ 5.2).
   - **Its program** is femkit's. It runs the part's `observe.py` in its
     environment, in one process with its time limit, and records the
     script's hash. It calls each observable's function once for each set
-    of the case's loop, with `case` holding the case's values and the
-    solve's files at that set. It checks what each returns (§ 5.2).
+    of the case's loop, `defs` bound to that set's values and `case`
+    holding the solve's files at that set. It checks what each returns
+    (§ 5.2).
   - **Its outputs** are each observable's typed value over the loop's
     dimensions. Each loop axis is one dimension, named as a case's label
     names it ([`workflow.md`](workflow.md) § 7, step 6), with its values in
@@ -3085,11 +3118,16 @@ own.
   - Inside a physics: its groups, and the conditions and sources on them.
   - Inside a study: its axes, each wired to what it varies (the
     definition, the recipe's value), and its groups that step together.
-  - Inside an observables part: each observable, what it takes (its
-    definitions and groups, each wired as any reference), and what it
-    gives, its type and unit. Each group an observables part takes is wired
-    from the component of each study it reads. Its pairing is its own,
-    whatever study is in view.
+  - Inside an observables part: each observable, the standard forms it
+    takes, and what it gives, its type and unit.
+  - What a script reads is wired from what femkit's static reader finds in
+    it, never from a list the person writes
+    ([`translation.md`](translation.md) § 9): a wire runs from each
+    definition and each group a script reads to the part whose script reads
+    it, a group from the component of each study an observables part reads.
+    Its pairing is its own, whatever study is in view. Its `in` port is that
+    part's, typed as the name read, `definition` or `group`, and its `key`
+    is the chain read, such as `frame.side`.
 - **Ports are typed by the schema.** A field that refers to another part
   or a group carries its target type as a schema annotation
   ([`core.md`](core.md) § 2): `group`, `material`, `definition`. It becomes
@@ -3152,8 +3190,8 @@ Each row's kind is one of two things. Where a command refuses, it is a
 refusal's kind ([`core.md`](core.md) § 9). Where `project check` or prep's
 plan finds it, it is a finding's severity ([`core.md`](core.md) § 10). Each
 comes with its code. A defect is femkit's own code failing: an exception,
-exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (M8) or (M9) is not
-built yet (plan § 4).
+exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (M8) or (M9) is not built yet
+(plan § 4).
 
 | refused | kind · code | names | what resolves it |
 |---|---|---|---|
@@ -3164,15 +3202,18 @@ built yet (plan § 4).
 | `result compare` naming one engine twice | `UsageError` · `same-engine` (T) | `--engine` | two engines |
 | `study prep --engine` with an engine whose route makes no mesh at a geometry order of the study's cases, such as a component's own mesh at order 2 in NGSolve | `Refused` · `has-findings`, carrying the error `no-input` | the study's `mesh` | an engine whose route realises it, as `study list` shows them |
 | a study holding a second step, while one step a study is all that is built | error · `not-built` | the step | one step |
-| a step naming a physics `kind`, `physics`, `takes_from` or `numerics` ([`translation.md`](translation.md) § 4) | error · `reserved-name` | the step's `physics` | another name for the physics |
+| a step naming a physics `kind`, `physics`, `takes_from` or `numerics` ([`translation.md`](translation.md) § 4); a definition bearing a name femkit gives under `defs`, such as `frame` or `mesh` ([`translation.md`](translation.md) §§ 4, 9) | error · `reserved-name` | the step's `physics`; the definition, `definitions.<name>` | another name for the physics; another name for the definition |
 | prepping a study while a part it uses has an error. The study meanwhile reads *needs attention*, naming the part, and offers no prep (§ 5.1) | `Refused` · `has-findings` | the part | the part's file, as its finding says |
 | prepping a study while a part it uses does not load. The study meanwhile reads *needs attention* too (§ 5.1) | `UsageError` · `unloadable`, the door's one refusal ([`projects.md`](projects.md) § 6) | the part | the part's file |
 | a study an observables part reads that states no `[observe]` | error · `resource-unstated`, found by `project check` | the study, naming the part | `[observe.resources]`, stated (§ 5.1) |
-| a group a physics or a recipe names that the paired component does not promise, or that an observable takes that a component of its studies does not | error · `not-promised` | the group | the group promised, or another pairing |
+| a group a physics or a recipe names that the paired component does not promise; one a script reads, under any table, that the component of a study it reads does not promise | error · `not-promised` | the group; for a script, its line | the group promised, or another pairing |
 | a body the component promises and assigns no material, where the study's formulation reads a property and the body is not held (§ 5.1; [`materials.md`](materials.md) § 6) | error · `unassigned` | the component's `assign`, once, naming the body, the properties read and each study that reads it | a material assigned to the body |
 | a condition or a source on a group of a level its kind does not stand on, as its formulation declares (§§ 4.3, 5.1) | error · `wrong-level` | the physics' key naming the group, once, naming each study where it is wrong with its component, where the kind stands and what the group is | a group the component promises at a level the kind stands on |
 | an element family that builds another function space than the unknown of a formulation the study's steps solve (§ 6.4) | error · `wrong-element` | the study's `numerics.element.family` | a family that builds that space |
-| an observables part naming a study the project lacks; an observable whose function `observe.py` lacks or takes other than one argument, which takes a definition the project lacks, whose function reads of `case` what its `takes` does not list, or whose `type` or `unit` a typed value could not have; an import `observe.py` may not make; two parts reading one study that name one observable alike. With the map (plan § 4, checklist item 14e), `not-taken` goes, since an observable no longer lists what it reads ([`translation.md`](translation.md) § 9) | error · `no-such-part`, `no-such-function`, `takes-arguments`, `no-such-definition`, `not-taken`, `bad-unit`, `bad-import`, `observable-twice` | the part's key; the later part's observable | the study, the function, the definition, the read listed in `takes`, another name, as the finding names them |
+| an observables part naming a study the project lacks; an observable whose function `observe.py` lacks or takes other than one argument, or whose `type` or `unit` a typed value could not have; an import `observe.py` may not make; two parts reading one study that name one observable alike | error · `no-such-part`, `no-such-function`, `takes-arguments`, `bad-unit`, `bad-import`, `observable-twice` | the part's key; the later part's observable; for an import, the script's line | the study, the function, another name, as the finding names them |
+| a read of `defs`, in any script, that names nothing: none of the project's definitions, as `defs.<name>` or `defs.frame.<name>`; or another name that names nothing in a study the script reads, such as a material no case of it records, or a condition or a source its physics does not hold; each naming every such study ([`translation.md`](translation.md) § 9) | error · `no-such-definition`, `no-such-name` | the script's line | the definition; a name the table holds |
+| a name a script reads where it cannot read it, such as a length read as `defs.<name>` or `defs.engine` read in a geometry script; a use of `defs` that is no chain of names written out, such as `getattr(defs, name)` or another name for the module ([`translation.md`](translation.md) § 9) | error · `read-not-here`, `defs-not-a-chain` | the script's line | the script where the name can be read, and for a length `defs.frame.<name>`; a chain of names written out |
+| an import a geometry script may not make ([`geometry.md`](geometry.md) § 2) | error · `bad-import` | the script's line | the module's package in the project's `[packages]`, or in the environment's definition |
 | a standard form an observable takes that no output translator gives | error · `no-such-form` (T) | `takes.forms` | a form a translator gives |
 | a standard form an observable takes that no chain of output translators reaches from what a solve's form says it writes. It is not refused: that part's observe stages in that engine are held back, `held_back`, and prep exits 0 | warning of prep's plan · `form-unreached` (T) | `takes.forms`, naming the engine and the stages it holds back | an output translator, or another engine |
 | an observables part with an error, at prep. It is not refused: its own observe stages are held back, `held_back`, and prep exits 0 (§ 5.2) | warning of prep's plan · `part-errors` (T) | the part, naming the stages it holds back | the part's file, as `project check` says |
@@ -3185,7 +3226,7 @@ built yet (plan § 4).
 | a convention the formulation requires, left unchosen | error · `no-convention` (M9) | the convention | `conventions` |
 | an axis varying anything but a definition written as its value, a mesh recipe's value, numerics or a material dataset | error · `bad-axis` | the axis | a definition |
 | an axis's unit missing where what it varies has a dimension, one that does not read or is of another dimension, or one stated where what it varies has none | error · `bad-axis-unit` | the axis's `unit` | the unit what it varies is written in |
-| a definition an observables part takes with no value femkit can hand its script at a case: neither a whole number, nor a real, nor a complex one (§ 5.2) — an array comes with plan § 4, T, slice 4 | `Refused` · `not-handed`, at prep | the observables part, `observables` | `project check`; the definition written as one number |
+| a value a script reads under `defs` that no single number stands for at a case: a definition that is neither a whole number, nor a real, nor a complex one; one material with two values of a property in the case; two materials of the study sharing their own name; a material's property the match resolves no single value of ([`translation.md`](translation.md) § 9) — an array comes with plan § 4, T, slice 4 | `Refused` · `not-handed`, at prep, naming the chain it reads | the script, such as `observables:<o>@observe.py` | `project check`; the definition written as one number; one value of the material in the case; one name for each material |
 | an axis's value its target refuses: a text where a number belongs, a dataset its material does not hold | error · `bad-axis-value` | the axis's `values` | a number; for a dataset, the datasets its material holds |
 | a group stepping together that names an address no axis of the study has, an axis in two groups, or axes holding different numbers of values | error · `together-unknown`, `together-twice`, `together-lengths` | the group, `together.<name>` | an axis's address; one group; as many values each |
 | an `unsupported` line no customization covers, at prep: a line whose row says so ([`translation.md`](translation.md) § 5). It is not refused: the solves it concerns are held back, `held_back`, every other stage is written, and prep exits 0 (§ 7) | warning of prep's plan · `match-open`, one per such line | the line's origin, naming its row's reason and each solve it holds back | the held-back solve's next steps ([`jobs.md`](jobs.md) § 5.5) |

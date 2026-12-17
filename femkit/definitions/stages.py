@@ -81,7 +81,8 @@ def _shaped(name: str, shape: dict, doc: str | None = None) -> type[Model]:
 
 def _typed(shape: Any, name: str) -> Any:
     """The type a documents' shape describes (`documents.SHAPES`): one of a tuple's shapes; null; a
-    finite number; a whole number, a text, a truth; a list of one shape; an object keyed by names,
+    finite number; any JSON value (`documents.ANY`); a whole number, a text, a truth; a list of one
+    shape; an object keyed by names,
     each value of one shape (`documents.Each`); an object of exactly its keys, its own model."""
     if isinstance(shape, tuple):
         return Union[tuple(_typed(s, name) for s in shape)]
@@ -89,6 +90,8 @@ def _typed(shape: Any, name: str) -> Any:
         return type(None)
     if shape is documents.NUMBER:
         return _NUMBER
+    if shape is documents.ANY:
+        return Any
     if shape in (int, str, bool):
         return {int: StrictInt, str: StrictStr, bool: StrictBool}[shape]
     if isinstance(shape, list):
@@ -533,6 +536,10 @@ def _kind_references(kind: StageKind, whole_: "Stages", context: Mapping[str, An
             problems.append(((field,), say("{program} is none of femkit's programs in `programs.toml`, nor a file every "
                                            "{part} holds", program=runs, part=kind.brings) if own else
                              say("{program} is none of femkit's programs in `programs.toml`", program=runs)))
+        elif field == "program" and kind.brings is not None and parts is not None:
+            # the script of the person's a program of femkit's runs: a file every part of the kind holds
+            problems += [((field,), say("{file} is no file every {part} holds", file=a, part=kind.brings))
+                         for a in template[runs_at(template) + 1:] if not is_placeholder(a) and a not in own]
     return problems
 
 

@@ -97,6 +97,35 @@ rank = 5
 section = "Results"
 manual = "3-write-each-part.md"
 
+# ------------------------------------------------------------------ what each script reads under `defs`
+#
+# The names femkit gives under `defs`, each a table (translation.md § 9): no definition of the
+# person's is named as one. And where each name can be read, beside each script's file: the tables it
+# reads — `definitions`, each of the person's definitions as `defs.<name>`, and each of femkit's —
+# and, where a script reads only some definitions as `defs.<name>`, the dimensions they may have,
+# `angle` or `number`, a real number never an array or a complex one (`real`). Beside it, whether
+# it may import any module of Python's standard library (the person, 2026-12-16; models.md § 2), and
+# whether it holds only imports and functions, each femkit's program calls (`functions`).
+
+[defs]
+tables = ["frame", "constants", "materials", "groups", "conditions", "sources", "mesh", "numerics", "engine"]
+
+[defs.scripts."definitions.py"]
+reads = ["definitions"]
+functions = true
+
+[defs.scripts."geometry.py"]
+reads = ["definitions", "frame"]
+dimensions = ["angle", "number"]
+real = true
+stdlib = true
+
+[defs.scripts."observe.py"]
+reads = ["definitions", "frame", "constants", "materials", "groups", "conditions", "sources", "mesh", "numerics",
+         "engine"]
+stdlib = true
+functions = true
+
 # ------------------------------------------------------------------ the folders that hold no part
 #
 # What the door forms inside one — a case's file, a stage's folder, a job's folder, a
@@ -106,6 +135,13 @@ manual = "3-write-each-part.md"
 [folders.custom]
 writer = "person"
 moves = "yes"
+
+# The project's own Python modules, each a zip module, `modules/<name>.zip`, holding a module or a
+# package any script of the project may import by its name (models.md § 2).
+[folders.modules]
+writer = "person"
+moves = "yes"
+modules = "*.zip"
 
 [folders.cases]
 writer = "femkit"
@@ -158,11 +194,6 @@ named = true
 part = "component"
 table = "frame"
 named = false
-
-[objects.input]
-part = "component"
-table = "inputs.definitions"
-named = true
 
 [objects.input_file]
 part = "component"

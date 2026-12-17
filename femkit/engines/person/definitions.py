@@ -21,9 +21,11 @@ formed (models.md §§ 3, 5.1); and `attributes`, the file's provenance — the 
 the script that computes them, of the project file's `[definitions]` table, and the environment
 with its install fingerprint — which VALUES carries as its own attributes, beside its `schema`.
 
-For each set it builds `project.definitions` — a module holding every constant of the set, then
-each computed definition as its function returns it, in their order — imports the person's file
-once, and calls each function. Each axis's function is called once, at the constants as written,
+For each set it binds `project.definitions` by the one binding function (`binding.bind`,
+translation.md § 9) to every constant of the set, then each computed definition as its function
+returns it, in their order — each zip module of the project's own the file imports, copied beside
+the document under `modules/`, on Python's path (models.md § 2) — imports the person's file once, and
+calls each function. Each axis's function is called once, at the constants as written,
 with every computed definition it reads there; what it returns is held as a list of finite numbers,
 never empty. Each result is held to its definition's type by the one check of a
 typed value (`values.checked`), as the project file's check holds a value written. Every value
@@ -64,11 +66,12 @@ import types
 
 from femkit.core import clock
 from femkit.core.sentence import Sentence, returned, say
+from femkit.engines.person import binding
 from femkit.engines.person import values as typed
 from femkit.engines.person.values import Failed
 
 DOCUMENT = 3                   # the shape of the document femkit hands it
-SHAPE = 5                      # the shape of the file of values, its `schema` (models.md § 2)
+SHAPE = 6                      # the shape of the file of values, its `schema` (models.md § 2)
 DIMENSION = "set"
 #: The attribute saying when the values were computed, by the name the ACDD conventions give it:
 #: provenance alone, never compared (models.md § 3).
@@ -112,12 +115,9 @@ def where(exc: BaseException, file: str, line: int | None) -> int | None:
     return frames[-1].lineno if frames else line
 
 
-def imported(file: str, defs: types.ModuleType) -> types.ModuleType:
-    """The person's file, imported once, `project.definitions` the module ``defs``."""
-    package = types.ModuleType("project")
-    package.__path__ = []
-    package.definitions = defs
-    sys.modules["project"], sys.modules["project.definitions"] = package, defs
+def imported(file: str, held: dict) -> types.ModuleType:
+    """The person's file, imported once, `project.definitions` bound to ``held``."""
+    binding.bind(held)
     spec = importlib.util.spec_from_file_location("definitions", file)
     module = importlib.util.module_from_spec(spec)
     try:
@@ -154,9 +154,9 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict], dict[str
     """Each set's values — every constant and every computed definition — every failure, and each
     computed axis's values, by its key."""
     declared, order = document["definitions"], document["order"]
-    defs = types.ModuleType("project.definitions")
+    current: dict = {}
     try:
-        module = imported(file, defs)
+        module = imported(file, current)
     except Failed as exc:
         return [], [{"definition": None, "point": None, "line": exc.line, "reason": exc.reason.data()}], {}
     values, failures, failed_once = [], [], set()
@@ -165,8 +165,8 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict], dict[str
         """Every constant of ``constants`` and each computed definition as its function returns it
         there, ``defs`` holding them; and the names that failed there."""
         held = {name: number(declared[name]["type"], value) for name, value in constants.items()}
-        defs.__dict__.clear()
-        defs.__dict__.update(__name__="project.definitions", **held)
+        current.clear()
+        current.update(held)
         failed: set[str] = set()
         for name in order:
             spec = declared[name]
@@ -183,7 +183,7 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict], dict[str
                     failures.append({"definition": name, "point": point, **failed_at(exc, file, spec["line"])})
                 failed_once.add(name)
                 continue
-            setattr(defs, name, held[name])
+            current[name] = held[name]
         return held, failed
 
     axes: dict[str, list] = {}
@@ -244,6 +244,7 @@ def main(argv: list[str]) -> int:
         return 2
     sys.dont_write_bytecode = True           # the person's file is only read: nothing is cached beside it
     document = read(argv[0])
+    binding.put_on_path(os.path.dirname(os.path.abspath(argv[0])))
     file = os.path.abspath(os.path.join(os.path.dirname(argv[0]), document["file"]))
     values, failures, axes = compute(document, file)
     tell({FAILURES: failures})

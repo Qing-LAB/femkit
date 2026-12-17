@@ -118,6 +118,7 @@ What each place holds is decided by the contract that owns it:
 | `mesh/<r>.toml` | One mesh recipe, on named groups | [`geometry.md`](geometry.md) § 6 |
 | `studies/<s>.toml` | One study: the parts it pairs, what varies, its jobs' resources | [`models.md`](models.md) § 5 |
 | `observables/<o>/` | One observables part: `observables.toml`, the studies it reads and each observable, and `observe.py`, a function for each observable | [`models.md`](models.md) § 5.2 |
+| `modules/` | Zip modules of the project's own, each `<name>.zip`, holding a Python module or package its scripts may import beyond their environment. Every script of the project may import one | [`models.md`](models.md) § 2; [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 3 |
 | `custom/` | Customization files | [`models.md`](models.md) § 8 |
 | `cases/` | Each resolved case of a study | [`models.md`](models.md) § 5.3 |
 | `computed/` | A study's computed definitions' values, kept, and prep's record of each stage it held back, `held_back.json` | [`models.md`](models.md) § 3; [`workflow.md`](workflow.md) § 6 |
@@ -161,14 +162,14 @@ every project, written by `project stubs`
 | physics | `physics/<p>.toml` | group names; definitions; materials: the medium beyond an open boundary, and a source's background |
 | mesh recipe | `mesh/<r>.toml` | group names; definitions |
 | study | `studies/<s>.toml` | one component, one or more physics for each step, a mesh recipe; definitions |
-| observables part | `observables/<o>/observables.toml` and its script | the studies it reads; definitions; group names of their component |
+| observables part | `observables/<o>/observables.toml` and its script | the studies it reads; the definitions and the group names of their component its script reads |
 | analysis | `analyses/<a>.toml` | studies and their results |
 | material | `materials/<m>/material.toml` | nothing |
 
-With the map (plan § 4, checklist item 14e), a component's `[inputs.definitions]`
-and an observable's `takes.definitions` and `takes.groups` go, with the
-citations they make, because what a script reads is read from its code
-([`translation.md`](translation.md) § 9).
+What a script reads is read from its code, never listed in a part's file
+([`translation.md`](translation.md) § 9). The graph draws what a script
+reads from what femkit's static reader finds there
+([`models.md`](models.md) § 11.2).
 
 With T, the person's own output translators join as a part kind,
 `translator`: `translators/<t>/translator.toml`, beside its `translate.py`.
@@ -192,8 +193,8 @@ More rules:
   ([`geometry.md`](geometry.md) § 3). A physics and a mesh recipe name
   groups, never a component. So each serves every component that promises
   what it names: a sharp-tipped bowtie, a rounded one, a 2-D cross-section.
-  An observables part takes groups of the component that the studies it
-  reads pair. A study pairs them, and `project check` checks the pairing
+  An observables part's script reads groups of the component that the
+  studies it reads pair. A study pairs them, and `project check` checks the pairing
   from the contracts as soon as the study is written. A group the physics
   needs that the component does not promise is a finding at the key that
   names the group, in the file that names it ([`models.md`](models.md)
@@ -279,7 +280,7 @@ keeps its rules and draws no second copy of it.
 
 - **A folder that holds no part** is femkit's or a run's: `cases/`,
   `computed/`, `runs/`, `results/`, `.femkit/`, and in a demo `replaced/`.
-  Or it is the person's own: `custom/` and, with T, `data/`. Its files are never read as
+  Or it is the person's own: `custom/`, `modules/`, and, with T, `data/`. Its files are never read as
   parts, and none of them is a stray finding. Each such folder declares its
   writer.
 - **What the door forms inside such a folder** is declared there, in
@@ -317,6 +318,18 @@ keeps its rules and draws no second copy of it.
   that `listed` names: its studies ([`web.md`](web.md) § 8.6). The framework
   names no part kind. A package finds the kind that its own schema is by the
   schema's key (`Layout.kind_of`).
+- **What each script reads under `defs`**, `[defs]`: the names of femkit's
+  tables under `defs`, and for each script's file, beside it, the tables it
+  may read, the dimensions of the definitions it may read as
+  `defs.<name>`, whether it reads real numbers alone, whether it may import
+  Python's standard library, and whether its top level holds only imports
+  and functions ([`translation.md`](translation.md) § 9). The static reader,
+  the check of what a script reads and the list of names offered while the
+  person edits read it there, and no code holds a second copy.
+- **The project's own zip modules** lie in the one folder the person
+  writes that declares `modules`, the pattern of their files,
+  `modules/*.zip` ([`models.md`](models.md) § 2). The door finds them by
+  it.
 - **A part kind that reads another's parts** declares the relation,
   `reads`: the field of its schema that names the parts it reads, by their
   names. The observables kind declares `reads = "studies"`. So which parts
@@ -662,7 +675,7 @@ written, `machine-in-name`, naming the study and the machine.
   - Its plan rests on each copied file's digest. If one changes before the
     copy is applied, the copy is refused, `PlanStale`, and nothing is made.
   - **What it copies** is what the layout declares the person writes (§ 4):
-    the project file, every part, and `custom/`. A folder part is copied
+    the project file, every part, `custom/` and `modules/`. A folder part is copied
     with the files its kind fixes and its own file declares. It never
     copies `.femkit/`, `cases/`, `runs/`, `results/` or `replaced/`, which
     femkit or a run writes. It never copies a stray file, which nothing
@@ -971,7 +984,8 @@ written, `machine-in-name`, naming the study and the machine.
     folder of the project they pick.
     - The folder may be any folder that the layout declares as the
       person's: the project's own folder, a part kind's folder (so a remote
-      project can gain a new part), a part's folder, `data/` or `custom/`
+      project can gain a new part), a part's folder, `data/`, `custom/` or
+      `modules/`
       (§§ 2, 4). The folder field's choices are the server's, from the
       project's state (`Fill` choices, [`web.md`](web.md) § 7.2).
     - The file's name is one step of a file's path, by § 6's rule: letters,
@@ -1051,7 +1065,7 @@ written, `machine-in-name`, naming the study and the machine.
     file writes it, `persist.commented_text`.
   - **Which keys carry it**: every key whose name the schema fixes, and
     every table header that ends in one. So each table the schema names is
-    written as its own header, `[inputs]` before `[inputs.definitions]`. No
+    written as its own header, `[outputs]` before `[outputs.mesh]`. No
     key the schema names is written inside an inline table, except a
     quantity's `{value, unit}`, which is written on its key's line. A key
     whose name the person chooses (a group, a definition, a material, an

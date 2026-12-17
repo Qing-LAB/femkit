@@ -198,9 +198,25 @@ modules = ["stages/report.py"]
 describe = "Elmer's parser: the status of a solve from its log, and the read of its VTU (models.md § 9.1)"
 modules = ["form.py", "parsing.py"]
 
+["person/project/__init__.py"]
+describe = "the package of the one module every script of the person's imports, project.definitions (translation.md § 9)"
+
+["person/project/definitions.py"]
+describe = "project.definitions, the values a script of the person's reads through defs: those its stage was handed, or, run by hand, the values document where it runs (translation.md § 9)"
+
+["person/binding.py"]
+describe = "the one function that binds project.definitions to the values a script of the person's is handed, and the project's zip modules on Python's path (translation.md § 9; models.md § 2)"
+modules = ["person/project/__init__.py", "person/project/definitions.py"]
+
+["person/drawing.py"]
+describe = "runs a component's geometry.py, project.definitions bound to its stage's values document (geometry.md § 2)"
+modules = ["person/binding.py"]
+# No time limit: the job's wall bounds a geometry, as it always has; a large one takes as long as
+# the machine needs (jobs.md § 1.1).
+
 ["person/observing.py"]
 describe = "runs an observables part's observe.py on a case's finished solve (models.md § 10.1)"
-modules = ["person/values.py"]
+modules = ["person/values.py", "person/binding.py"]
 # One call of a function of the person's on a small case's files: the limit femkit has kept for it,
 # not measured — a function past it fails its observe stage's run, naming the observable.
 timeout = 600

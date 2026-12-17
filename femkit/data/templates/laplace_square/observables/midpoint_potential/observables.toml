@@ -2,13 +2,13 @@
 # case by its function in observe.py, from the solve's values at the mesh's nodes, which every
 # engine gives. It is half the bias, exactly, at any mesh.
 
-# the version of this file's format: one of `2`
-schema = 2
+# the version of this file's format: one of `3`
+schema = 3
 
 # your note about it, shown on its card on the page
 # note = ""
 
-# the studies it reads, by name; their components must have the groups it takes
+# the studies it reads, by name; their components must have the groups its script reads
 studies = ["potential_distribution"]
 
 # its observables, by name; each name is used once per study
@@ -25,11 +25,7 @@ unit = "V"
 # for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case: definitions, groups, the solve's results
+# the solve's results its function reads
 [observables.potential_centre.takes]
-# the definitions it reads, by name, as `case.defs.<name>`, in SI units
-definitions = ["side"]
-# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
-# groups = ["left"]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 forms = ["form/nodes"]

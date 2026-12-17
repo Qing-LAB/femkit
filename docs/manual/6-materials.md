@@ -393,9 +393,9 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x the dataset `ellipsometry` of `film` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
-      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 61: assign.high.datasets.relative_permittivity
   x the step `potential` of `potential_distribution` is a stationary calculation, which supplies no variable, and the dataset `ellipsometry` of `film` varies with the wavelength: use a `value` of the relative permittivity at zero frequency, its range `all`; no step femkit has yet supplies the wavelength
-      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 61: assign.high.datasets.relative_permittivity
 ```
 
 Two errors, at the same key. The film's data is a refractive index, which no
@@ -445,10 +445,10 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x the dataset `handbook` of `glass` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
-      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 61: assign.high.datasets.relative_permittivity
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
   x the dataset `handbook` of `glass` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
-      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 61: assign.high.datasets.relative_permittivity
 [study prep] refused: `study:potential_distribution` uses `component:slab`, which has a problem
 next -- instead:
     femkit project check --project layers   # check it
@@ -499,7 +499,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x the relative permittivity of `dielectric_2` has several datasets: name the one to use
-      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 61: assign.high.datasets.relative_permittivity
       one of: `"demo_value"` or `"measured"`
 ```
 
@@ -589,7 +589,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `Global/vacuum` is not a material's name: `Global` is not `GLOBAL`: a name is in lowercase, and `GLOBAL/`, which names the global library's, alone is in capitals; did you mean `GLOBAL/vacuum`?
-      components/slab/component.toml, line 63: assign.low.material
+      components/slab/component.toml, line 57: assign.low.material
       right: `"GLOBAL/vacuum"`
 ```
 
@@ -1078,7 +1078,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml             up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml           up to date       complete
   x the step `potential` of `potential_distribution` is a stationary calculation, which supplies no variable, and the dataset `malitson` of `GLOBAL/fused_silica` varies with the wavelength: use a `value` of the relative permittivity at zero frequency, its range `all`; no step femkit has yet supplies the wavelength
-      components/slab/component.toml, line 61: assign.low.datasets.relative_permittivity
+      components/slab/component.toml, line 55: assign.low.datasets.relative_permittivity
 ```
 
 Taking optical data at a wavelength — a frequency-domain study — is not

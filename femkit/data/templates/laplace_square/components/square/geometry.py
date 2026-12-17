@@ -2,22 +2,22 @@
 its lower-left corner at the frame's origin, with the groups component.toml promises: the body
 `domain`, and its sides `left` (x = 0), `right` (x = side) and `sides` (the top and the bottom).
 
-femkit runs it as `python geometry.py INPUTS OUTPUT`. INPUTS is a JSON file, {"schema": 2,
-"definitions": {"side": 1.0}}: each definition component.toml lists, a length in the frame's
-unit (metres here). OUTPUT is the file to write the geometry to, in the format its extension
-names. The script builds the shapes and names the groups; femkit meshes them next. To run it by
-hand, write an INPUTS file of your own.
+femkit runs it through its geometry program, which hands it the case's values under `defs` and
+OUTPUT, the file to write the geometry to, in the format its extension names. It reads the square's
+side as `defs.frame.side`, in the frame's unit (metres here). The script builds the shapes and names
+the groups; femkit meshes them next. Run by hand, it needs the module `femkit project stubs` writes,
+which is not built yet.
 """
 
-import json
 import sys
 
 import gmsh
 
+import project.definitions as defs
 
-def main(inputs: str, output: str) -> None:
-    with open(inputs) as f:
-        side = json.load(f)["definitions"]["side"]
+
+def main(output: str) -> None:
+    side = defs.frame.side
     if not side > 0:
         sys.exit(f"the square's side must be positive, not {side}")
 
@@ -57,4 +57,4 @@ def name(dimension: int, tags: list[int], group: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1])

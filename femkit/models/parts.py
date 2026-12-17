@@ -29,10 +29,11 @@ from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking
 from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.layout import held
+from femkit.models import scripts
 
 #: The object types this package reads of other parts, by their names in the layout, beside those
 #: the materials package reads of a component and a material (`femkit/materials/assign.py`).
-FRAME, INPUT, SIZE = "frame", "input", "size"
+FRAME, SIZE = "frame", "size"
 DIMENSION = "dimension"               # the frame's key stating the geometry's dimension (geometry.md § 3)
 SYMMETRY, AXIS = "symmetry", "axis"   # the frame's axis of revolution, as its file writes it (geometry.md § 3)
 
@@ -91,7 +92,8 @@ class Contract:
     dimension: int | None         # the frame's dimension: 2 or 3
     axis: str | None              # the axis it is revolved about, for an axisymmetric physics
     groups: dict[str, int]        # each promised group, with its dimension
-    inputs: dict[str, Any]        # each project definition the script reads, with what it must be
+    inputs: dict[str, int]        # each chain its script reads under `defs`, with its first line; which
+                                  # definitions they read, `scripts.definitions_read` (translation.md § 9)
     assign: dict[str, Assigned]   # each assigned group's material
 
 
@@ -106,7 +108,7 @@ def contract(opened: Opened, part: ProjectPart) -> Contract | None:
               for g, v in objects(opened, part, ASSIGNMENT).items()}
     axis = held(held(frame, SYMMETRY), AXIS)
     return Contract(part=part, frame=frame, dimension=integer(held(frame, DIMENSION)),
-                    axis=axis if isinstance(axis, str) else None, groups=groups, inputs=objects(opened, part, INPUT),
+                    axis=axis if isinstance(axis, str) else None, groups=groups, inputs=scripts.chains(opened, part),
                     assign=assign)
 
 

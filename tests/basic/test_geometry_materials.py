@@ -87,27 +87,6 @@ def test_a_group_of_a_dimension_its_frame_lacks_is_a_finding(slab, frame, dimens
                               tuple(str(d) for d in range(int(frame) + 1)))]
 
 
-DEF = ('[definitions.bias]', '[definitions.broken]\ntype = "float"\nvalue = 1\nunit = "furlong"\n\n[definitions.bias]')
-
-
-def test_each_definition_the_script_reads_is_the_projects_and_what_the_contract_declares(slab):
-    """Fails if a definition the script reads that the project does not define is not a finding
-    naming the project's definitions, or one that is not what the contract declares it to be is not
-    a finding whose right value is what it is; or if one whose own unit does not read, or any while
-    the project file does not load, is a finding on the component (geometry.md § 3: "every declared
-    definition exists in the project and is what it is declared to be"; models.md § 3)."""
-    kit.rewrite(slab / "project.toml", *DEF)
-    kit.rewrite(slab / COMPONENT, 'height = "length"\n',
-                'height = "angle"\ngap = "length"\nbias = "number"\nbroken = "length"\n')
-    assert checked(slab) == [
-        ("wrong-dimension", COMPONENT, "inputs.definitions.height", '"length"', ()),
-        ("no-such-definition", COMPONENT, "inputs.definitions.gap", None,
-         ('"bias"', '"height"', '"length"', '"interface"', '"broken"')),          # the nearest `gap` first
-        ("wrong-dimension", COMPONENT, "inputs.definitions.bias", None, ())]
-    kit.rewrite(slab / "project.toml", "[definitions]\n", "[definitions\n")
-    assert checked(slab) == []
-
-
 def test_a_declared_file_whose_digest_differs_is_a_finding_whose_right_value_is_its_digest(slab):
     """Fails if a file the script reads whose SHA-256 is not the one its contract declares is not a
     finding whose right value is the digest it has now, or one whose digest matches is, or one
@@ -235,6 +214,9 @@ def test_a_property_holding_several_datasets_names_the_one_used_and_each_name_is
 
 
 # ------------------------------------------------------------------ the mesh recipe
+
+DEF = ('[definitions.bias]', '[definitions.broken]\ntype = "float"\nvalue = 1\nunit = "furlong"\n\n[definitions.bias]')
+
 
 def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(slab):
     """Fails if a recipe's size, or a size on a group, that is no length — a plain number among

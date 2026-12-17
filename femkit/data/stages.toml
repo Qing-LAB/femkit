@@ -49,18 +49,20 @@ plan = true
 [steps.observables]
 kinds = ["read", "observe"]
 
-# The component's script builds the geometry (geometry.md § 2), and its contract's check judges it
-# (§ 3), writing what the geometry holds into `groups.json` (§ 7). It reads no stage's output.
+# The component's script builds the geometry (geometry.md § 2), run by femkit's program for it, which
+# binds `project.definitions` to the stage's values document, derived from its `inputs`; and its
+# contract's check judges it (§ 3), writing what the geometry holds into `groups.json` (§ 7). It reads
+# no stage's output.
 [kinds.geometry]
 description = "the component's script builds the geometry, then femkit checks it against component.toml"
 section = "Component"
-documents = { inputs = "inputs.json", contract = "contract.json" }
+documents = { inputs = "inputs.json", contract = "contract.json", defs = "values.json" }
 brings = "component"
 per = ["case"]
 inputs = {}
 outputs = { output = "geometry/xao", groups = "geometry/groups", brep = "geometry/brep" }
 asked = { mesh = "mesh/msh-2.2" }
-program = ["{python}", "geometry.py", "{inputs}", "{output}", "{mesh?}"]
+program = ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{output}", "{mesh?}"]
 check = ["{python}", "{zip}", "stages/check_geometry.py", "{contract}", "{output}", "{groups}", "{brep}",
          "{checked}", "{outputs}", "{mesh?}"]
 
@@ -123,18 +125,18 @@ check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked
 
 # Each observables part's script computes its observables from a case's finished solve, where the
 # run layer's table runs femkit's observe program, which the part names not (models.md § 5.2). The
-# standard forms its part takes come from their stages' newest runs, and the solve's files, the
-# engine's mesh report and the geometry's groups take from the runs they were taken from: of the
-# very solve run the form was read from, and the mesh that run read (ADR 0027 decision 9).
+# standard forms its part takes come from their stages' newest runs, and the solve's files and the
+# engine's mesh report take from the runs they were taken from: of the very solve run the form was
+# read from, and the mesh that run read (ADR 0027 decision 9).
 [kinds.observe]
 description = "your observe.py computes the case's observables from its finished solve"
 section = "Results"
-documents = { observe = "observe.json" }
+documents = { observe = "observe.json", defs = "values.json" }
 brings = "observables"
 per = ["case", "engine", "reader"]
-inputs = { forms = { source = "brings" }, outputs = { source = "solve", takes_from = "forms" }, report = { type = "mesh/report", takes_from = "forms" }, groups = { type = "geometry/groups", takes_from = "forms" } }
+inputs = { forms = { source = "brings" }, outputs = { source = "solve", takes_from = "forms" }, report = { type = "mesh/report", takes_from = "forms" } }
 outputs = { values = "observe/values" }
-program = ["{python}", "{zip}", "person/observing.py", "{observe}", "{values}", "{returned}", "{shared}"]
+program = ["{python}", "{zip}", "person/observing.py", "{observe}", "{defs}", "{values}", "{returned}", "{shared}"]
 by_role = true
 check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
 

@@ -14,9 +14,14 @@ one, passes it by; Python imports it all the same, as a namespace package.
 The documents, each `{"schema": <its number>, …}` — 1, but where `SCHEMAS` names another — and
 the fields below:
 
-- `inputs` — `inputs.json`, what the person's script is handed (geometry.md § 2), schema 2:
-  `definitions`, each declared definition's value as a number, a length in the frame's unit, an
-  angle in degrees;
+- `inputs` — `inputs.json`, the values a component's geometry script reads, as its stage's record
+  holds them (geometry.md § 2; workflow.md § 4), schema 3: `defs`, each by its name under `defs` — a
+  length under `frame`, in the frame's unit; an angle in degrees; a number as itself;
+- `defs` — `values.json`, the values document: what a script of the person's reads through `defs`
+  (translation.md § 9), derived from its stage's record when prep writes the folder and never a part
+  of it (workflow.md § 4): `sets`, each set of the case's loop — one, unnamed, where it has none — with
+  its `name` and its `defs`, each name a script reads under `defs`, a table of names an object, a
+  complex number `{"complex": [real, imaginary]}`;
 - `contract` — `contract.json`, what the geometry stage's check is handed (geometry.md § 3): the
   frame's `dimension`, the `groups` it promises, each with its dimension, and `mesh`, the geometry
   order of the mesh the script writes too where the contract declares one (null where it does
@@ -47,10 +52,10 @@ the fields below:
 - `read` — `read.json`, what a parser's read is handed: the formulation's `field` and its
   `unit`, the frame's `dimension`, the standard `form` it gives and the file's `attributes`, the
   case's point, never its ID;
-- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 6:
+- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 7:
   among it `sets`, each set of the case's loop — one, unnamed, for a case with none — with `defs`,
-  each definition its observables take there by its declared type — a whole number, a real number,
-  a complex one as `[real, imaginary]` — and `loop`, each dimension of the loop in order, each
+  each value its script reads there but those its engine was given, in the values document's form,
+  which the stage's record holds; and `loop`, each dimension of the loop in order, each
   coordinate on it with its values in SI and its unit (models.md § 10.1); the `attributes` its file
   says it applies to, its provenance — the study, the case's point and the engine, held once
   (workflow.md § 4) — and its part; never its program's time
@@ -140,6 +145,17 @@ NUMBER = float
 #: run-status record.
 INPUTS, CONTRACT, RECIPE, HANDED, NAMES, PARAMETERS, READ, OBSERVE = (
     "inputs", "contract", "recipe", "handed", "names", "parameters", "read", "observe")
+#: The values document, what a script of the person's reads through `defs` (translation.md § 9):
+#: derived from its stage's record as prep writes the folder, no part of it (workflow.md § 4).
+DEFS = "defs"
+#: Two of femkit's tables under `defs`, by the names the layout's `[defs]` gives them
+#: (translation.md § 9): a geometry's lengths in its frame's unit, and what the engine was given —
+#: named here once for the programs in a job, which read the values document by them, and for
+#: femkit's own process.
+FRAME, ENGINE = "frame", "engine"
+#: Where a stage's folder holds each zip module of the project's its script imports, by its name,
+#: `modules/<name>.zip`, which femkit's program for the script puts on Python's path (models.md § 2).
+MODULES = "modules"
 GROUPS, REGIONS, REPORT, STATUS = "groups", "regions", "report", "status"
 #: The records a stage's run holds (jobs.md §§ 2, 5.1), each a document of this module's: its
 #: check's verdict and, when passed, each output's SHA-256, each written by `judged`; what its
@@ -152,8 +168,8 @@ CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED = "checked", "outputs", "ret
 SETS = "sets"
 RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS)
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
-SCHEMAS: dict[str, int] = {INPUTS: 2, CONTRACT: 3, GROUPS: 4, RECIPE: 2, REGIONS: 2, REPORT: 3, NAMES: 2, PARAMETERS: 2,
-                           CHECKED: 3, OBSERVE: 6, RETURNED: 2, STATUS: 2, ENDED: 2}
+SCHEMAS: dict[str, int] = {INPUTS: 3, CONTRACT: 3, GROUPS: 4, RECIPE: 2, REGIONS: 2, REPORT: 3, NAMES: 2, PARAMETERS: 2,
+                           CHECKED: 3, OBSERVE: 7, RETURNED: 2, STATUS: 2, ENDED: 2}
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
@@ -164,10 +180,15 @@ SENTENCE = {"template": str, "values": Each([{"text": str, "apart": bool}])}
 #: (jobs.md § 5.1).
 CODED = {"code": str, "sentence": SENTENCE}
 DIMENSIONS = Each(int)   # each group by name, with its dimension
+#: Any JSON value of finite numbers: a value a script reads under `defs`, whatever its table holds.
+ANY = object()
+#: What a script reads under `defs` at one set, by name (translation.md § 9).
+NAMED = Each(ANY)
 
 #: Each document's shape, by its name.
 SHAPES = {
-    INPUTS: {"definitions": Each(NUMBER)},
+    INPUTS: {"defs": NAMED},
+    DEFS: {"sets": [{"name": (str, None), "defs": NAMED}]},
     CONTRACT: {"dimension": int, "groups": DIMENSIONS, "mesh": (int, None)},
     GROUPS: {"dimension": int, "groups": Each({"dimension": int, "pieces": [PIECE]}),
              "unpromised": [{"name": str, "dimension": int, "pieces": [PIECE]}]},
@@ -187,7 +208,7 @@ SHAPES = {
            "attributes": Each(str)},
     OBSERVE: {"observables": Each({"function": str, "type": str, "units": str, "declared_unit": str,
                                    "long_name": str, "dims": Each(str), "line": (int, None)}),
-              "sets": [{"name": (str, None), "defs": Each((NUMBER, [NUMBER]))}],
+              "sets": [{"name": (str, None), "defs": NAMED}],
               "loop": [{"dimension": str, "coordinates": Each({"values": [(NUMBER, str)], "units": str})}],
               "solve": str, "script": str,
               "attributes": {"schema": int, "study": str, "point": str, "engine": str, "part": str}},
@@ -387,6 +408,8 @@ def called(dimension: int, frame: int) -> str | None:
 def _wrong(value, shape, at: str) -> Sentence | None:
     """Where ``value`` first departs from ``shape``, a sentence naming the place by its key path,
     `key`; None when it does not."""
+    if shape is ANY:
+        return _finite(value, at)
     if isinstance(shape, tuple):
         if any(_wrong(value, s, at) is None for s in shape):
             return None
@@ -412,6 +435,18 @@ def _wrong(value, shape, at: str) -> Sentence | None:
         return say("{key} lacks {keys}", key=at, keys=missing) if missing else \
             say("{key} holds {keys}, no key of it", key=at, keys=extra)
     return next((w for k, s in shape.items() if (w := _wrong(value[k], s, f"{at}.{k}"))), None)
+
+
+def _finite(value, at: str) -> Sentence | None:
+    """Where a JSON value first holds a number that is not finite, a sentence naming the place; None
+    when every number in it is."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return _not(at, value, "a finite number")
+    if isinstance(value, list):
+        return next((w for i, v in enumerate(value) if (w := _finite(v, f"{at}[{i}]"))), None)
+    if isinstance(value, dict):
+        return next((w for k, v in value.items() if (w := _finite(v, f"{at}.{k}"))), None)
+    return None
 
 
 def _not(at: str, value, wanted: str) -> Sentence:

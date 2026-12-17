@@ -73,6 +73,28 @@ class Defect(RuntimeError):
 #: The code of prep's refusal of a line femkit cannot write in its engine's input while the stages are
 #: derived, its outcome's word (models.md § 7).
 UNSUPPORTED = form.UNSUPPORTED
+#: How a handed value's handle is written (models.md § 9.1): the kind of what it states — `condition`,
+#: `source`, `material`, `constant`, `group` — then each name it is named by, each after `:`. The one
+#: home of that grammar, which forms a handle (`handle`) and reads one (`handled`).
+SEPARATOR = ":"
+
+
+def handle(kind: str, *names: str) -> str:
+    """The handle of a value of ``kind`` named by ``names``: `condition:right:value`."""
+    return SEPARATOR.join((kind, *names))
+
+
+def handled(held: str) -> tuple[str, ...]:
+    """A handle read back (`handle`): its kind, then each name, `("condition", "right", "value")`."""
+    return tuple(held.split(SEPARATOR))
+
+
+def valued(dataset: Any) -> Quantity | None:
+    """A property's value at a case, as the match resolves it (materials.md § 6): its dataset's one
+    value, exact; none where the dataset holds a table or a model, which gives no single value there.
+    The one resolution, which the match and what a script is handed under `defs` both read."""
+    value = getattr(dataset.data, "value", None)
+    return cases.quantity(value) if value is not None else None
 
 
 # ------------------------------------------------------------------ a case's lines, before any engine
@@ -190,7 +212,7 @@ def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], 
         out += _numerics(case, keys[NUMERICS], study_at, of_step)
         if formulation not in {c.formulation for c in constants}:      # each formulation's constants, once
             constants += [Stated(f"constants.{name}", f"formulation:{formulation}:constants.{name}",
-                                 (Given(f"constant:{name}", units.measure(c.value),
+                                 (Given(handle("constant", name), units.measure(c.value),
                                         f"formulation:{formulation}:constants.{name}"),),
                                  formulation=formulation, convention=f"{name} = value (femkit)")
                           for name, c in f.constants.items()]
@@ -202,10 +224,9 @@ def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], 
             at = str(Address(component_at.kind, component_at.name, ("assign", group)))
             for prop, ds in sorted(a.properties.items()):
                 if prop in f.properties:
-                    value = getattr(ds.data, "value", None)
                     properties.append(Stated(
                         f"properties.{prop}", at,
-                        (Given(f"material:{group}:{prop}", cases.quantity(value) if value is not None else None,
+                        (Given(handle("material", group, prop), valued(ds),
                                f"{Address('material', a.material)}, its dataset {ds.dataset}"),),
                         group=group, level=documents.placed(groups[group], frame), convention=f"{prop} = value (femkit)",
                         **placed))
@@ -216,12 +237,12 @@ def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], 
         written = part.data
         for group, c in sorted(physics.conditions.items()):
             conditions += _kind(f"conditions.{c.kind}", part.address, ("conditions", group), c,
-                                written.conditions[group].model_extra or {}, f"condition:{group}",
+                                written.conditions[group].model_extra or {}, ("condition", group),
                                 _convention(c.kind, f.conditions[c.kind].defines), group,
                                 documents.placed(groups[group], frame), placed)
         for name, s in sorted(physics.sources.items()):
             sources += _kind(f"sources.{s.kind}", part.address, ("sources", name), s,
-                             written.sources[name].model_extra or {}, f"source:{name}",
+                             written.sources[name].model_extra or {}, ("source", name),
                              _convention(s.kind, f.sources[s.kind].defines), s.on,
                              documents.placed(groups[s.on], frame), placed)
     grouped = [*properties, *unspecified, *conditions, *sources]
@@ -231,10 +252,12 @@ def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], 
                  lines=tuple([*out, *constants, *grouped]))
 
 
-def _kind(key: str, part: Address, at: tuple[str, str], entry: Any, written: Mapping[str, Any], handle: str,
-          convention: str, group: str, level: str | None, placed: Mapping[str, str]) -> list[Stated]:
+def _kind(key: str, part: Address, at: tuple[str, str], entry: Any, written: Mapping[str, Any],
+          named: tuple[str, str], convention: str, group: str, level: str | None,
+          placed: Mapping[str, str]) -> list[Stated]:
     """A condition's or a source's lines: one for each parameter its kind lists, by its map key and its
-    origin — a kind with none its key alone, named by its own address."""
+    origin, its value's handle ``named`` and the parameter (`handle`) — a kind with none its key alone,
+    named by its own address."""
     params = entry.model_extra or {}
     if not params:
         return [Stated(key, str(Address(part.kind, part.name, at)), group=group, level=level, convention=convention,
@@ -243,7 +266,7 @@ def _kind(key: str, part: Address, at: tuple[str, str], entry: Any, written: Map
     for p, q in params.items():
         said = _said(Address(part.kind, part.name, (*at, p)), written.get(p))
         out.append(Stated(f"{key}.{p}", str(Address(part.kind, part.name, (*at, p))),
-                          (Given(f"{handle}:{p}", cases.quantity(q), said),), group=group, level=level,
+                          (Given(handle(*named, p), cases.quantity(q), said),), group=group, level=level,
                           convention=convention, **placed))
     return out
 
@@ -276,17 +299,17 @@ def _numerics(case: cases.Case, t: KeyTable, study: Address, placed: Mapping[str
         def at(*more: str) -> str:
             return str(Address(study.kind, study.name, (t.field, *path, *more)))
 
-        def handle(*more: str) -> str:
-            return f"{NUMERICS}:{'.'.join((*path, *more))}"
+        def numeric(*more: str) -> str:
+            return handle(NUMERICS, ".".join((*path, *more)))
 
         if key.fields is not None:                   # one line of the joined choice, each field a value
-            given = tuple(Given(handle(f), getattr(value, f) if words is not None else _whole(getattr(value, f)), at(f))
+            given = tuple(Given(numeric(f), getattr(value, f) if words is not None else _whole(getattr(value, f)), at(f))
                           for f, words in zip(key.fields, key.parts))
             out.append(Stated(name, at(), given, choice=JOINED.join(str(g.value) for g in given), **placed))
         elif key.choices is not None:
-            out.append(Stated(name, at(), (Given(handle(), value, at()),), choice=value, **placed))
+            out.append(Stated(name, at(), (Given(numeric(), value, at()),), choice=value, **placed))
         else:
-            out.append(Stated(name, at(), (Given(handle(), float(Fraction(value)), at()),), **placed))
+            out.append(Stated(name, at(), (Given(numeric(), float(Fraction(value)), at()),), **placed))
     return out
 
 
@@ -348,7 +371,7 @@ def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifac
                                                   "placed", share=mesh[1])))],
               SCALING: [Given(SCALING, scaling, f"{Address(lines.component.kind, lines.component.name, ('frame', 'unit'))}"
                                                 f": {lines.unit} to the engine's length unit, {eu['length']}")],
-              RESULTS: [Given(f"writes:{t}", artifacts[t].file,
+              RESULTS: [Given(handle("writes", t), artifacts[t].file,
                               f"the file of {t}, {artifacts[t].file}, as artifacts.toml declares it") for t in writes]}
     own = [Stated(f"femkit.{name}", g.said, (g,)) for (name,), _ in definition.declared.femkit.flat()
            for g in femkit.get(name) or _missing(name)]
@@ -491,7 +514,7 @@ def _line(m: Matching, definition: Engine, engine: str, units: Units, lines: Lin
     values = []
     if s.unspecified:
         u, prop = row.unspecified, s.key.split(".", 1)[1]
-        values.append(form.Value(handle=f"material:{s.group}:{prop}", value=float(u.value), unit=row.unit or "1",
+        values.append(form.Value(handle=handle("material", s.group, prop), value=float(u.value), unit=row.unit or "1",
                                  origin=f"the placeholder of {engine}'s map, the {prop} of {s.group} unspecified: "
                                         f"the physics holds {s.group}, so it reads none there; {u.why}"))
     for g in s.values:
@@ -515,7 +538,7 @@ def _groups(lines: Lines, placed: list[form.Line]) -> tuple[form.Group, ...]:
     named = {line.group for line in placed if line.group is not None}
     at = lines.component
     return tuple(form.Group(name=g, dimension=d, level=documents.placed(d, lines.dimension),
-                            value=form.Value(handle=f"group:{g}", value=g, unit="1",
+                            value=form.Value(handle=handle("group", g), value=g, unit="1",
                                              origin=str(Address(at.kind, at.name, ("groups", g)))))
                  for g, d in lines.groups.items() if g in named)
 
@@ -542,7 +565,7 @@ def _fixed(definition: Engine, maps: Mapping[str, Any], lines: Lines, choices: M
             stated_ = tuple(f.stated) if isinstance(f.stated, list) else f.stated
             out += [form.Line(key="fixed", made=form.FIXED,
                               row=form.MapRow(outcome="exact", section=f.section, keyword=f.keyword, word=f.word),
-                              values=(form.Value(handle=f"fixed:{f.section}.{f.keyword}", value=stated_, unit="1",
+                              values=(form.Value(handle=handle("fixed", f"{f.section}.{f.keyword}"), value=stated_, unit="1",
                                                  origin=f"the engine's fixed line: {f.why}"),), step=step,
                               physics=physics)
                     for step, physics in _placements(definition, f.section, lines, formulation)]
@@ -561,7 +584,7 @@ def _defaults(definition: Engine, maps: Mapping[str, Any], lines: Lines, choices
                 continue
             out += [(d, form.Line(key=f"defaults.{name}", made=form.DEFAULT,
                                   row=form.MapRow(outcome="exact", section=d.section, keyword=d.keyword, word=d.word),
-                                  values=(form.Value(handle=f"default:{name}", value=d.stated, unit="1",
+                                  values=(form.Value(handle=handle("default", name), value=d.stated, unit="1",
                                                      origin=f"the engine's default: {d.why}"),),
                                   step=step, physics=physics))
                     for step, physics in _placements(definition, d.section, lines, formulation)]

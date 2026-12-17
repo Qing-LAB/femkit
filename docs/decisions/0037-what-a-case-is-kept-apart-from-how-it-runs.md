@@ -144,7 +144,11 @@ rule: "when a machine is set for a job, it is set, no changing".
    stage changes no file of the person's. A script's extra modules come
    as conda or pip packages in its environment, or as a zip module under
    the scripts folder. *Why:* the person's "one env per engine", as it was
-   corrected the same evening, and their "zip module" rule.
+   corrected the same evening, and their "zip module" rule. *Amended
+   2026-12-16, the person's answers:* the zip modules lie in one folder at
+   the project's root, `modules/`, and every script may import them;
+   `geometry.py` and `observe.py` may import any module of Python's
+   standard library.
 4. **The whole sequence runs on its own.** A study has two kinds of job:
    its geometry job, and one job for each case. A job is a job folder and
    its script, `job.sh`, which runs its stages' run scripts, `run.sh`, in

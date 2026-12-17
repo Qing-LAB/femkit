@@ -77,6 +77,7 @@ address.
 
 from __future__ import annotations
 
+import fnmatch
 import io
 import os
 import re
@@ -176,6 +177,10 @@ class Opened:
                                                                          # by its path and its model, once
     as_is: "Opened | None" = None                                 # where it is built from another side's bytes
                                                                   # with a text in place (`with_texts`), that side
+    modules: dict[str, bytes] = field(default_factory=dict)       # each zip module of the project's own,
+                                                                  # `modules/<name>.zip`, by its path (models.md § 2)
+    read: dict[Any, Any] = field(default_factory=dict)            # what is read once of it, by its reader's key:
+                                                                  # each script of the person's (`models.scripts`)
 
     def part(self, address: Address) -> ProjectPart:
         found = self.parts.get(str(address.part))
@@ -407,7 +412,8 @@ class _Bytes:
         def full(shown: str) -> Path:
             return Path(shown) if Path(shown).is_absolute() else opened.project.path(shown)
 
-        return cls(held={full(h.file): h.data for h in opened.held.values()},
+        return cls(held={**{full(h.file): h.data for h in opened.held.values()},
+                         **{full(f): data for f, data in opened.modules.items()}},
                    texts={full(f): t for f, t in opened.texts.items()})
 
     def text(self, path: Path) -> str | None:
@@ -426,6 +432,13 @@ def _opened(project: Project, ctx: Context, layout: Layout, files: list[str], re
     found, stray, inside = _classify(layout, files)
     opened = Opened(project=project, layout=layout, files=tuple(files), outputs={} if outputs is None else outputs,
                     cases={})
+    zips = layout.modules()
+    for f in files if zips is not None else ():   # each zip module of the project's own, read once (models.md § 2)
+        rel = PurePosixPath(f)
+        if len(rel.parts) == 2 and rel.parts[0] == zips[0] and fnmatch.fnmatchcase(rel.name, zips[1]):
+            held = read.bytes(project.path(f))
+            if held is not None:
+                opened.modules[f] = held
     context = {"units": catalogue.units(ctx)}
     for file, (kind, name) in sorted(found.items(), key=lambda item: layout.chain(*item[1])):   # the chain's order
         _load(opened, project, file, Address(kind, name), inside.get(file, []), context, given, read)

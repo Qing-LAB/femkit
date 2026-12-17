@@ -125,6 +125,7 @@ class Defined:
     dimensions: Mapping[str, Dimension] = field(default_factory=dict)
     unresolved: frozenset[str] = frozenset()
     complex: frozenset[str] = frozenset()
+    whole: frozenset[str] = frozenset()          # each declared an `int`: a whole number, handed as one
     issues: tuple[Issue, ...] = ()
     functions: Mapping[str, bool] = field(default_factory=dict)   # each function of definitions.py: takes arguments?
     reads: Mapping[str, tuple[str, ...]] = field(default_factory=dict)   # each computed one: every one it reads
@@ -137,10 +138,13 @@ class Running:
     """Where a part's script runs: the place the run layer's table gives the stage kind that brings
     the part — an environment's name, or `engine` — and the modules it may import there: what that
     environment provides, or, for `engine`, what every engine's environment provides, since a study
-    names no engine (jobs.md § 1.3; models.md § 5.2)."""
+    names no engine (jobs.md § 1.3; models.md § 5.2); and the modules femkit's program that runs the
+    script holds in that run, read from its chain in the registry of programs, which no zip module of the
+    project's may be named as (models.md § 2)."""
 
     environment: str
     modules: frozenset[str]
+    held: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -214,6 +218,7 @@ class Checking:
     unresolved: frozenset[str]           # each whose value is not: its own finding, or the run, says why
     complex: frozenset[str]              # each complex one: no field of a real number names it
     issues: tuple[Issue, ...]            # what resolving them found
+    whole: frozenset[str] = frozenset()  # each declared an `int`: a whole number, handed to a script as one
     known: bool = True                   # whether the definitions are known: the project file loads
     functions: Mapping[str, bool] = field(default_factory=dict)   # each function of definitions.py, by its name:
                                          # whether it takes arguments (models.md § 3)
@@ -243,6 +248,7 @@ class Checking:
                    definitions=dict(defined.values),
                    dimensions=dict(defined.dimensions),
                    unresolved=frozenset(defined.unresolved), complex=frozenset(defined.complex),
+                   whole=frozenset(defined.whole),
                    issues=tuple(defined.issues), known=project is not None and project.data is not None,
                    functions=dict(defined.functions), reads=dict(defined.reads), axes=dict(defined.axes),
                    axis_failures=dict(defined.axis_failures))

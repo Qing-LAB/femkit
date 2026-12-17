@@ -266,12 +266,13 @@ has not given yet; such an item is built only after it.
 14e. [ ] The map: § 4, T, "The map" ([ADR 0034](../decisions/0034-the-translation-is-a-map.md)),
     with revision 5 and [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
     decision 5:
-    - `defs`, what a geometry or an observables script reads
-      (`translation.md` §§ 9–10), as § 4, T, "The map" says; the
-      script-definitions test goes with it.
+    - the names under `defs` while the person edits (`translation.md`
+      § 10), as § 4, T, "The map" says: the one list, built on
+      `models/defs.py`'s names; `project defs`; `project stubs`, and with it
+      running a script by hand; the page's editor offering the names.
 
     Its steps, in series, each landed alone:
-    7. `defs`. M.
+    7c. The names while editing. M.
     Before slice 2. L.
 
 15. [ ] Slice 2: a component's own mesh in NGSolve, and `result compare`;
@@ -555,24 +556,12 @@ broke for NGSolve is answered in the map's shape (`translation.md` § 6.2).
   is derived from the record's parts, each document naming the parts its
   values are read from, once the documents hold only those values. Today
   `graph.py` builds it by hand beside the record (`workflow.md` § 3).
-- *`defs`*: the values document in `engines/stages/documents.py`; the
-  module `project.definitions` and its one binding function; the static
-  reader reading whole files, the project's own modules and chains of names;
-  `defs.frame` and `defs.engine`; `[inputs.definitions]`,
-  `takes.definitions`, `takes.groups` and `case.engine` withdrawn; the
-  templates' geometry and observables scripts rewritten to read `defs`. The
-  static reader holds a geometry script's imports to what its environment
-  provides and its project's `[packages]`, as it holds `observe.py`'s, so
-  `project check` finds such an import before any job runs.
 - *Names while editing*: the one list, the page's editor offering it,
   `project stubs` and `project defs`, with their rows in `groups.toml`.
 - *The contracts* ADR 0034's consequences name, the manual's chapters 3, 4,
   5 and 7, and `schema docs` run again.
 - *Tests*: `translation.md` § 8's — every map loads, a changed value changes
-  the input, no key that no engine reads, each checked row's run — and the
-  static reader's: a length read as `defs.<name>` in a geometry script, a
-  read that is no chain of names, and a stage failing at once on a read the
-  reader did not find.
+  the input, no key that no engine reads, each checked row's run.
 
 *Acceptance.* The Laplace and layered demos run through the chain as
 before, prep, launch, check and read: in Elmer, and in NGSolve through
@@ -752,9 +741,7 @@ reaches read against its code by the review with nothing left differing.
   every engine's route starting from it — as `geometry.md` § 3 now writes it, where a
   recipe's `mesher = "given"` chose it before; where a definition that is an array may
   be cited beyond a field that accepts data — a geometry's inputs, an axis
-  (`models.md` § 3); the standard library's modules in `observe.py` — `os`,
-  `pathlib`, `json` — which `models.md` § 5.2 does not allow, a script
-  reading an engine's files by their names alone; and the formula's
+  (`models.md` § 3); and the formula's
   dimension rule (`core.md` § 11.1), which refuses a function of a length —
   the person's own example, `sin(pi*x)*sin(pi*y)`, is written
   `rho0 * sin(pi*x/side) * sin(pi*y/side)`, its amplitude and its length

@@ -45,8 +45,10 @@ from femkit.definitions.stages import file_of
 #: A program's name: the key a caller reads it by.
 NAME = r"[a-z][a-z0-9_-]*"
 #: A program's path from `femkit/engines/` — or the one path the rule admits outside it — the key of
-#: one a stage's job runs, and the shape of every module it runs with (workflow.md § 2.1).
-PATH = r"[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*)*\.py"
+#: one a stage's job runs, and the shape of every module it runs with (workflow.md § 2.1): a package's
+#: own module, `__init__.py`, among them, as the package a script of the person's imports,
+#: `project.definitions`, holds one (translation.md § 9).
+PATH = r"[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*)*(?:/__init__)?\.py"
 #: The paths outside `femkit/engines/` the path rule admits, from the femkit package: the
 #: standard-library modules every program a run carries has (framework.md § 1).
 OUTSIDE = ("core/process.py", "core/clock.py", "core/sentence.py")

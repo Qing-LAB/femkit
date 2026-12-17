@@ -696,6 +696,18 @@ def packages_listed(project: Path, entries: str) -> None:
     file.write_text(f"{text[:at]}\npackages = {entries}\n{text[at:]}", encoding="utf-8")
 
 
+def zip_module(project: Path, name: str, members: dict[str, str]) -> Path:
+    """A zip module of the project at ``project``'s own, `modules/<name>.zip`, holding ``members``, each
+    file by its path inside the zip with its text, as the person makes one (models.md § 2)."""
+    import zipfile
+    held = project / "modules"
+    held.mkdir(exist_ok=True)
+    with zipfile.ZipFile(held / f"{name}.zip", "w") as z:
+        for member, text in members.items():
+            z.writestr(member, text)
+    return held / f"{name}.zip"
+
+
 def lines(held: dict):
     """A case's lines, before any engine, as an engine's parser's `write` fixture states them — the
     fields of `models.inputs.Lines`, each value a quantity where it is written `{value, unit}`, read by
@@ -1206,42 +1218,61 @@ def importable(path: str, work: Path) -> dict[str, str]:
 
 def template_geometry(template: str, work: Path) -> dict:
     """The one component of the project template ``template`` built in ``work`` by its own script
-    inside the `gmsh` environment, as the geometry stage runs it (geometry.md § 2) — each length it
-    reads in its frame's unit, the nearest double — into `geometry.xao`. Returns its contract as
-    the stage's check is given it, a `contract` document (`femkit/engines/stages/documents.py`)."""
+    inside the `gmsh` environment, as the geometry stage runs it (geometry.md § 2): femkit's program
+    for it, from femkit's zip, handed the values document prep derives for the template's first case —
+    each length it reads under `defs.frame`, in its frame's unit — into `geometry.xao`. Returns its
+    contract as the stage's check is given it, a `contract` document
+    (`femkit/engines/stages/documents.py`)."""
     from femkit.engines.stages import documents
+    from femkit.jobs import writing
+    from femkit.models import cases, definitions
+    from femkit.workflow import identity
     c = ctx()
     project = opened(catalogue.templates(c)[template])
     (part,) = [p for p in project.parts.values() if p.address.kind == "component"]
-    from femkit.models import definitions
-    frame = part.data.frame
+    (study,) = [p for p in project.parts.values() if p.address.kind == "study"]
     checked = checking.Checking.of(project, c, definitions.defined(project, c, compute=False))
-    assert set(part.data.inputs.definitions.values()) <= {"length"}, "the templates' scripts read lengths only"
-    write_json(work / "inputs.json", documents.make("inputs", definitions={
-        name: float(checked.units.convert(checked.definitions[name], frame.unit))
-        for name in part.data.inputs.definitions}))
+    d = definitions.declared(project, c)
+    made, _ = cases.made(checked, study, cases.values(checked, study, definitions.Keeping(c, project, d,
+                                                                                           study.address.name)))
+    inputs = identity.fed(made[0].case, catalogue.units(c))[documents.INPUTS]
+    write_json(work / "values.json", writing.drawn(inputs))
     (work / "geometry.py").write_bytes(project.held_by(part.address)["geometry.py"].data)
-    built = inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], work)
+    built = inside("gmsh", ["python", *staged("person/drawing.py", work), "geometry.py", "values.json",
+                            "geometry.xao"], work)
     assert built.ok, built.stdout
-    return documents.make("contract", dimension=frame.dimension, groups=dict(part.data.groups),
+    return documents.make("contract", dimension=part.data.frame.dimension, groups=dict(part.data.groups),
                           mesh=part.data.outputs.mesh.order if part.data.outputs.mesh else None)
 
 
-# A unit disk, a script of the test's own written to the hand-over (geometry.md § 2): the body
-# `body`, its circle `rim`.
+# A unit disk, a script of the test's own written to the hand-over (geometry.md § 2): its radius read
+# as `defs.frame.radius`; the body `body`, its circle `rim`.
 DISK = """
-import json, sys
+import sys
 import gmsh
-radius = json.load(open(sys.argv[1]))["definitions"]["radius"]
+import project.definitions as defs
+radius = defs.frame.radius
 gmsh.initialize()
 disk = gmsh.model.occ.addDisk(0, 0, 0, radius, radius)
 gmsh.model.occ.synchronize()
 rim = [tag for _, tag in gmsh.model.getBoundary([(2, disk)], oriented=False)]
 gmsh.model.setPhysicalName(2, gmsh.model.addPhysicalGroup(2, [disk]), "body")
 gmsh.model.setPhysicalName(1, gmsh.model.addPhysicalGroup(1, rim), "rim")
-gmsh.write(sys.argv[2])
+gmsh.write(sys.argv[1])
 gmsh.finalize()
 """
+
+
+def drawing(work: Path, script: str, frame: dict, *outputs: str):
+    """``script``, a geometry script of the test's own, run in ``work`` inside the `gmsh` environment as
+    the geometry stage runs one (geometry.md § 2): by femkit's program for it, from femkit's zip, handed
+    a values document whose one set holds ``frame``, each length under `defs.frame`, its arguments
+    ``outputs``. Its result."""
+    from femkit.engines.stages import documents
+    (work / "geometry.py").write_text(script)
+    write_json(work / "values.json", documents.make(documents.DEFS, sets=[{"name": None, "defs": {"frame": frame}}]))
+    return inside("gmsh", ["python", *staged("person/drawing.py", work), "geometry.py", "values.json", *outputs],
+                  work)
 
 
 def disk(work: Path) -> dict:
@@ -1249,9 +1280,7 @@ def disk(work: Path) -> dict:
     geometry stage runs a script (geometry.md § 2), into `geometry.xao`. Returns its contract, a
     `contract` document: the body `body`, its circle `rim`."""
     from femkit.engines.stages import documents
-    (work / "geometry.py").write_text(DISK)
-    write_json(work / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
-    assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], work).ok
+    assert drawing(work, DISK, {"radius": 1.0}, "geometry.xao").ok
     return documents.make("contract", dimension=2, groups={"body": 2, "rim": 1}, mesh=None)
 
 

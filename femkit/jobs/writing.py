@@ -29,14 +29,17 @@ its record (workflow.md § 4).
 
 Each document a stage is handed is the one its record holds, built by identity's builders
 (`identity.built`) from the listed context alone; a solve's `parameters`, derived from its writer
-input through its engine's write, is written beside them and is no part of its record.
+input through its engine's write, is written beside them and is no part of its record; so is a
+stage's values document, what its script reads under `defs`, derived from its record and those of the
+stages it takes from — a geometry's from its `inputs`, an observe stage's from its sets and what its
+solve's engine was given (`values_of`; workflow.md § 4; translation.md § 9).
 """
 
 from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Mapping
 
 from femkit.core import persist, states, text, view
@@ -46,6 +49,7 @@ from femkit.core.schema import render, render_arguments
 from femkit.core.sentence import Sentence, parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
+from femkit.definitions import stages as stages_definition
 from femkit.definitions.stages import ENGINE, RANKS, ZIP
 from femkit.engines import form as forms
 from femkit.engines.stages import documents
@@ -53,7 +57,7 @@ from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folders, layout, prepare, stages
 from femkit.jobs.request import PYTHON, SETS, SHARE, JobRequest, NextStep, Resources, wall_seconds
 from femkit.jobs.script import MARK, NextLine, SETS as SETS_PROGRAM
-from femkit.models import axes, cases
+from femkit.models import axes, cases, defs as model_defs, scripts
 from femkit.models import definitions as project_definitions
 from femkit.models import inputs as solving
 from femkit.projects import checking, door, state as part_state
@@ -116,15 +120,34 @@ def _running(ctx: Context) -> dict[str, checking.Running]:
     """For each part kind a stage kind brings, where the run layer's table runs that kind, with the
     modules it may import there — what that environment provides, or, for `engine`, what every
     engine's environment provides (jobs.md § 1.3; models.md § 5.2): the one home of where a part's
-    script runs, never an environment's own name or flags."""
+    script runs, never an environment's own name or flags — and the modules femkit's program that runs
+    the script holds in its run, read from its chain in the registry of programs (`held`)."""
     environments, tools, out = catalogue.environments(ctx), catalogue.tools(ctx), {}
     for name, kind in catalogue.stages(ctx).kinds.items():
         place = tools.kinds[name].runs if kind.brings is not None and name in tools.kinds else None
         named = [r.environment for r in tools.engines.values()] if place == ENGINE else [place] if place else []
         if named and all(e in environments for e in named):
             out[kind.brings] = checking.Running(place, frozenset.intersection(
-                *(frozenset(environments[e].provides.modules) for e in named)))
+                *(frozenset(environments[e].provides.modules) for e in named)), held(ctx, kind))
     return out
+
+
+def held(ctx: Context, kind: Any) -> frozenset[str]:
+    """The module names femkit's program that runs a stage kind's script holds in its run: each module
+    of femkit's zip its chain carries, by the name it imports as — a package by its folder's — read
+    from the one registry of programs (`prepare.femkit_code`; jobs.md § 1.1); none for a kind whose
+    program is no program of femkit's."""
+    registry = catalogue.programs(ctx)
+    if not isinstance(kind.program, list):
+        return frozenset()
+    entry = stages_definition.ran(kind.program)
+    if entry not in registry:
+        return frozenset()
+    out = set()
+    for path in prepare.femkit_code(ctx, [entry]):
+        p = PurePosixPath(path)
+        out.add(p.parent.name if p.stem == "__init__" else p.stem)
+    return frozenset(out)
 
 
 def for_checks() -> checking.ScriptsAnswer:
@@ -160,13 +183,16 @@ class SolveInput:
 
 
 def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Resources, engine: str,
-              given: list[SolveInput] | None = None) -> tuple[JobRequest, dict[str, bytes]]:
+              given: list[SolveInput] | None = None, solves: Mapping[str, list[SolveInput]] | None = None,
+              opened: Opened | None = None) -> tuple[JobRequest, dict[str, bytes]]:
     """The stage folder of the stage ``placed`` places, its kind asking the study's resource table
     ``table``, in a study prepared for ``engine`` (jobs.md § 1.1), each stage it takes from placed as
     ``on`` places it: its request, and every file beside it, by its name there. A solve of a case with a loop holds one input for each set, with its own parameters, in
     `sets/<name>/`, and names its sets; a stage reading it takes each set's files, each by its role
     below its set, and gives each set's outputs in the set's folder of its run (jobs.md § 5.6;
-    models.md § 9.1)."""
+    models.md § 9.1). Its values document is derived from its record (`values_of`), an observe stage's
+    with what its solve's engine was given, its input among ``solves`` — none for one held back — as its
+    script in the project ``opened`` reads it."""
     s = placed.stage
     kind, artifacts = s.declared, catalogue.artifacts(ctx)
     registry, files_ = catalogue.programs(ctx), layout.read_once(ctx)
@@ -174,6 +200,8 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     built = {d: persist.json_text(s.documents[d]).encode("utf-8") for d in docs if d in s.documents}
     if documents.NAMES in docs and s.handed is not None:
         built[documents.NAMES] = persist.json_text(names_of(ctx, s, engine)).encode("utf-8")
+    if documents.DEFS in docs:
+        built[documents.DEFS] = persist.json_text(values_of(ctx, s, engine, solves or {}, opened)).encode("utf-8")
     by_set: dict[str, bytes] = {}
     if given is not None and documents.PARAMETERS in docs:
         held = {n: persist.json_text(documents.make(documents.PARAMETERS, rows=forms.rows(g.form))).encode()
@@ -270,6 +298,42 @@ def names_of(ctx: Context, s: Made, engine: str) -> dict:
     note = Sentence.plain(row.note) if row.note else solving.not_checked(engine) if row.checked is None else None
     return documents.make(documents.NAMES, names=sorted({g.name for h in s.handed for g in h.groups}),
                           shared={"note": note.data() if note is not None else None})
+
+
+def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[SolveInput]],
+              opened: Opened | None) -> dict:
+    """A stage's values document (translation.md § 9; workflow.md § 4): what its script reads under
+    `defs`, at each set of its case's loop, derived from its record — a geometry's from its `inputs`;
+    an observe stage's from its sets, each with what its solve's engine was given at that set, as its
+    script reads it, from the solve's writer input and the input its engine's write made of it, each
+    group's `regions` its run's to add (`defs.engine`) — none where its solve is held back, which no
+    input was written for."""
+    if documents.INPUTS in s.documents:
+        return drawn(s.documents[documents.INPUTS])
+    held = s.documents[documents.OBSERVE]
+    solve = identity.solve_of(s)
+    given = solves.get(solve.address)
+    read = [c for c in (scripts.chains(opened, s.part) if opened is not None else ())
+            if c.split(".")[0] == documents.ENGINE]
+    case = s.made_case.case
+    units = catalogue.engines(ctx)[engine].units
+    sets = []
+    for i, one in enumerate(held["sets"]):
+        values = dict(one["defs"])
+        if given is not None and read:
+            engine_values = model_defs.chosen({documents.ENGINE: model_defs.engine(
+                engine, units, solve.handed[i], given[i].form, case)}, read)
+            identity.handed_whole(engine_values, s, opened.layout, tuple(part_state.checking(
+                ctx, opened.project.root, opened.layout, opened.project, opened)))
+            values |= engine_values
+        sets.append({"name": one["name"], "defs": values})
+    return documents.make(documents.DEFS, sets=sets)
+
+
+def drawn(inputs: dict) -> dict:
+    """A geometry stage's values document, derived from its `inputs` (workflow.md § 4): its one set,
+    the values its script reads (translation.md § 9; geometry.md § 2)."""
+    return documents.make(documents.DEFS, sets=[{"name": None, "defs": inputs["defs"]}])
 
 
 def _names_in(argument: str) -> set[str]:

@@ -291,7 +291,10 @@ such that user would have the right hint when he edits the script?"
     translation.md, § 2's row, rules 4 and 6, and § 5's rows, in this
     change; § 6's lists with the build;
   - [`models.md`](../contracts/models.md) §§ 3 (the module), 5.2 (`case`,
-    `takes`, `not-taken`), 6 (abilities become the map; `case match` and
+    `takes`, `not-taken`), 5.3 (a case holds of its component the values
+    its script reads, as the static reader finds them, so a script reading
+    one more definition makes the case and its stages anew), 6 (abilities
+    become the map; `case match` and
     `study match`), 7, 9.1 (what the grammar is handed), 10.1 (fidelity with
     `left_out` and unchecked lines), 11.1, 12 and 13;
   - [`geometry.md`](../contracts/geometry.md) §§ 2–3 (the JSON of inputs and

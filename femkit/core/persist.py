@@ -363,6 +363,16 @@ def zip_stream(entries: Iterable[ZipEntry], cut: Callable[[Path, int], None] | N
     yield struct.pack("<IHHHHIIH", 0x06054B50, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
 
 
+def zip_members(data: bytes) -> dict[str, bytes] | None:
+    """Each file a zip holds, by its POSIX path in it, with its bytes, in the zip's order (core.md
+    § 4): the one reader of a zip, beside its one writer; None for bytes that are no zip."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            return {name: z.read(name) for name in z.namelist() if not name.endswith("/")}
+    except (zipfile.BadZipFile, OSError):
+        return None
+
+
 def zip_bytes(files: Mapping[str, bytes]) -> bytes:
     """The zip of ``files``, each by its POSIX path in it with its bytes, in their order (core.md
     § 4): each stored, readable by all, and dated alike, the first moment a zip can hold — so the same

@@ -67,7 +67,7 @@ from femkit.definitions.engines import Engine, Route, composed, mesh_route, stag
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, ConceptualStep, StageKind, Stages, is_placeholder
 from femkit.engines import form, parsing
 from femkit.engines.stages import documents
-from femkit.models import axes, cases, inputs as solving, study as studies
+from femkit.models import axes, cases, inputs as solving, scripts, study as studies
 from femkit.models.parts import called
 from femkit.projects import door, state as part_state
 from femkit.projects.addresses import Address, Stage as StageAddress
@@ -388,7 +388,8 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     handing = identity.Handing(units=units, artifacts=k.artifacts, programs=k.programs,
                                status=k.stages.status,
                                formulation=formulation, opened=opened,
-                               check=tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)))
+                               check=tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
+                               formulations=c.formulations, dimensions=c.dimensions, whole=c.whole)
     readers, read_after = _readers(opened, study), _read_after(k, given)
     held = [r for r in readers if part_state.errors(opened, r, found)]
     readers = [r for r in readers if r not in held]
@@ -415,8 +416,9 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                  *([str(part.address)] if part is not None else []),
                  *([str(recipe.address)] if realises else []), *(origin if handed is not None else []),
                  str(study.address)]
-        brings = {h.name: h.data for h in opened.held_by(part.address).values()} \
-            if part is not None and kind.brings is not None else {}
+        brings = {**{h.name: h.data for h in opened.held_by(part.address).values()},
+                  **scripts.carried(opened, scripts.zips(opened, part))} \
+            if part is not None and kind.brings is not None else {}   # its files, each zip module its script imports
         probe = Made(kind=kind_name, declared=kind,
                      program=_program(kind, tool), check=_check(kind, tool),
                      before=kind.before, record=None, id="", address="", gives=gives, asked=asked,

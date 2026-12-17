@@ -51,8 +51,8 @@ def laplace(tmp_path) -> Path:
         f.write(HALF[0])
     with open(folder / "definitions.py", "a") as f:
         f.write(HALF[1])
-    kit.rewrite(folder / "components" / "square" / "component.toml", 'side = "length"',
-                'side = "length"\nhalf = "length"')
+    kit.rewrite(folder / "components" / "square" / "geometry.py", "    side = defs.frame.side\n",
+                "    side = defs.frame.side + 0 * defs.frame.half\n")
     study = folder / "studies" / "potential_distribution.toml"
     text = study.read_text()
     start = text.index('[axes."mesh:uniform:size"]')
@@ -80,6 +80,8 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
     loops"; "when they were computed, `date_created` … None of it is ever compared";
     "A plan runs them once, cached in femkit's cache by what they rest on"; "Each case records the
     values it got. That record is the one source of a case's values, a geometry script's included";
+    § 5.3: a case holds of its component "the values its script reads, as femkit's static reader finds
+    them";
     workflow.md § 7)."""
     from femkit.models import definitions
     with open(laplace / "studies" / "potential_distribution.toml", "a") as f:   # the bias, each case's loop
@@ -102,6 +104,36 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
     assert sorted(Fraction(h["value"]) for h in inputs) == [Fraction(1, 2), 1, Fraction(3, 2)]
     again = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)[1]
     assert not [s for s in again.steps if s.id.startswith("definitions:")] and runs_kept() == ran
+
+
+def test_kept_values_rest_on_each_zip_module_definitions_py_imports(laplace):
+    """Fails if the study's kept values, computed by a function of `definitions.py` that calls a module
+    of the project's own zip module, still read as in sync once that module changes — so prep would
+    use the old values without saying so — or prep does not compute them again, the new value reaching
+    the cases (models.md § 3: what the kept values rest on, "the SHA-256 of `definitions.py`, the script
+    that computed them, said once, and of each zip module of the project's it imports"; "a stale file
+    is never used silently"; § 2: a zip module of `modules/`)."""
+    from femkit.models import definitions
+    kit.zip_module(laplace, "helpers", {"helpers.py": "def halved(x):\n    return x / 2\n"})
+    kit.rewrite(laplace / "definitions.py", "import numpy as np\n", "import numpy as np\nimport helpers\n")
+    kit.rewrite(laplace / "definitions.py", "return defs.side / 2", "return helpers.halved(defs.side)")
+    kept = laplace / "computed" / "potential_distribution" / "definitions.nc"
+
+    def halves() -> list[float]:
+        held = persist.read_record(kept, definitions.KeptValues)
+        assert held.reads, held.problem
+        return [v["half"] for v in held.value.entries()]
+
+    kit.apply("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
+    assert halves() == [0.5, 1.0, 1.5]
+    kit.zip_module(laplace, "helpers", {"helpers.py": "def halved(x):\n    return x / 4\n"})
+    plan = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)[1]
+    assert [s for s in plan.steps if s.id.startswith("definitions:")]
+    kit.apply("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
+    assert halves() == [0.25, 0.5, 0.75]
+    inputs = [json.loads(f.read_text())["component"]["inputs"]["half"]
+              for f in (laplace / "cases" / "potential_distribution").glob("*/case.json")]
+    assert {Fraction(1, 4), Fraction(1, 2), Fraction(3, 4)} <= {Fraction(h["value"]) for h in inputs}
 
 
 def test_readers_take_computed_values_kept_in_sync_and_otherwise_the_cases_wait(laplace):

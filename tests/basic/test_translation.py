@@ -579,24 +579,37 @@ def test_a_report_missing_a_handed_group_fails_the_conversion(tmp_path):
     assert _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "1"}).returncode == 1
 
 
-def test_the_observe_program_hands_each_group_its_regions_and_its_dimension(tmp_path):
-    """Fails if femkit's observe program does not hand the person's functions each group with its
-    regions from the engine's mesh report and its dimension from the `groups.json` of the geometry
-    that mesh was made from (models.md § 5.2: `case.groups.<name>`; geometry.md § 7)."""
-    kit.staged("person/observing.py", tmp_path)
-    _write(tmp_path / "shared.json", documents.SHARED, shares=[])
-    _write(tmp_path / "report.json", "report", groups=_report({"domain": 2, "left": 1}))
-    piece = {"dimension": 1, "tag": 1, "centre": [0.0, 0.5, 0.0], "measure": 1.0}
-    _write(tmp_path / "groups.json", "groups", dimension=2, unpromised=[], groups={
-        "domain": {"dimension": 2, "pieces": [piece | {"dimension": 2}]}, "left": {"dimension": 1, "pieces": [piece]}})
-    told = subprocess.run([sys.executable, "-c", "import json, observing\n"
-                           "case = observing.case_of({'solve': 'solve', 'attributes': {'study': 's', 'engine': 'elmer'}}, "
-                           "'shared.json', {'report': 'report.json', 'groups': 'groups.json'}, "
-                           "{'name': None, 'defs': {}})\n"
-                           "print(json.dumps({n: [g.regions, g.dimension] for n, g in vars(case.groups).items()}))"],
-                          cwd=tmp_path, capture_output=True, text=True,
-                          env={**os.environ, **kit.importable("person/observing.py", tmp_path)})
-    assert told.returncode == 0 and json.loads(told.stdout) == {"domain": [[1], 2], "left": [[2], 1]}, told.stderr
+def test_the_observe_program_binds_defs_to_each_set_and_each_groups_regions_from_its_runs_report(tmp_path):
+    """Fails if femkit's observe program, started from femkit's zip as a run starts it, does not bind
+    `defs` to the set each call is at, or does not add each group's regions from the engine's mesh
+    report its run took under `defs.engine.groups`, writing them into its run's values document
+    (translation.md § 9: "femkit's program binds `defs` to each set's values before it calls a
+    function"; "The run adds what only the run knows ... the run writes the values document its
+    scripts read into its own run folder: prep's, with what the run adds"). The function says what it
+    read by refusing, so no value is written."""
+    work = tmp_path / "observe"
+    work.mkdir()
+    started = kit.staged("person/observing.py", work)
+    (work / "observe.py").write_text("import project.definitions as defs\n\n\n"
+                                     "def seen(case):\n"
+                                     "    raise ValueError(f'{defs.bias} {defs.engine.groups.left.regions}')\n")
+    _write(work / "shared.json", documents.SHARED, shares=[])
+    _write(work / "report.json", "report", groups=_report({"domain": 1, "left": 2}))
+    _write(work / "observe.json", "observe", observables={"seen": {
+        "function": "seen", "type": "float", "units": "V", "declared_unit": "V", "long_name": "seen", "dims": {},
+        "line": None}}, sets=[{"name": "one", "defs": {"bias": 1.0}}, {"name": "two", "defs": {"bias": 2.0}}],
+        loop=[], solve="solve/x", script="observe.py",
+        attributes={"schema": 2, "study": "s", "point": "", "engine": "elmer", "part": "observables:p"})
+    held = {"engine": {"groups": {"left": {"section": "Boundary Condition 1", "regions": None}}}}
+    _write(work / "values.json", documents.DEFS, sets=[{"name": "one", "defs": {"bias": 1.0, **held}},
+                                                      {"name": "two", "defs": {"bias": 2.0, **held}}])
+    ran = subprocess.run([sys.executable, *started, "observe.json", "values.json", "values.nc", "returned.json",
+                          "shared.json", "report=report.json"], cwd=work, capture_output=True, text=True, timeout=60)
+    assert ran.returncode == 0, ran.stderr
+    refused = documents.read(str(work / "returned.json"), "returned")["refused"]
+    assert [r["why"]["values"]["said"][0]["text"] for r in refused] == ["ValueError: 1.0 [2]", "ValueError: 2.0 [2]"]
+    written = documents.read(str(work / "values.json"), documents.DEFS)["sets"]
+    assert [one["defs"]["engine"]["groups"]["left"]["regions"] for one in written] == [[2], [2]]
 
 
 def test_the_observe_program_hands_a_standard_form_by_its_name_whose_name_holds_a_slash(tmp_path):
@@ -615,8 +628,10 @@ def test_the_observe_program_hands_a_standard_form_by_its_name_whose_name_holds_
         "function": "seen", "type": "float", "units": "V", "declared_unit": "V", "long_name": "seen", "dims": {},
         "line": None}}, sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x",
         script="observe.py", attributes={"schema": 2, "study": "s", "point": "", "engine": "elmer", "part": "observables:p"})
-    ran = subprocess.run([sys.executable, *started, "observe.json", "values.nc", "returned.json", "shared.json",
-                          "forms.form/nodes=nodes.nc"], cwd=work, capture_output=True, text=True, timeout=60)
+    _write(work / "values.json", documents.DEFS, sets=[{"name": None, "defs": {}}])
+    ran = subprocess.run([sys.executable, *started, "observe.json", "values.json", "values.nc", "returned.json",
+                          "shared.json", "forms.form/nodes=nodes.nc"], cwd=work, capture_output=True, text=True,
+                         timeout=60)
     assert ran.returncode == 0, ran.stderr
     (refused,) = documents.read(str(work / "returned.json"), "returned")["refused"]     # it says the forms it was handed
     assert refused["why"]["values"]["said"][0]["text"] == "ValueError: form/nodes"
