@@ -40,7 +40,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from femkit.core import persist, states, text, view
 from femkit.core.errors import Unstated, UsageError
@@ -190,18 +190,18 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     ``on`` places it: its request, and every file beside it, by its name there. A solve of a case with a loop holds one input for each set, with its own parameters, in
     `sets/<name>/`, and names its sets; a stage reading it takes each set's files, each by its role
     below its set, and gives each set's outputs in the set's folder of its run (jobs.md § 5.6;
-    models.md § 9.1). Its values document is derived from its record (`values_of`), an observe stage's
-    with what its solve's engine was given, its input among ``solves`` — none for one held back — as its
-    script in the project ``opened`` reads it."""
+    models.md § 9.1). Each document derived from its record is built by its kind's builder (`DERIVED`):
+    its values document (`values_of`), an observe stage's with what its solve's engine was given, its
+    input among ``solves`` — none for one held back — as its script in the project ``opened`` reads it;
+    a solve's names (`names_of`); and a read's or an observe stage's attributes document
+    (`identity.attributes_of`)."""
     s = placed.stage
     kind, artifacts = s.declared, catalogue.artifacts(ctx)
     registry, files_ = catalogue.programs(ctx), layout.read_once(ctx)
     docs = dict(kind.documents)
     built = {d: persist.json_text(s.documents[d]).encode("utf-8") for d in docs if d in s.documents}
-    if documents.NAMES in docs and s.handed is not None:
-        built[documents.NAMES] = persist.json_text(names_of(ctx, s, engine)).encode("utf-8")
-    if documents.DEFS in docs:
-        built[documents.DEFS] = persist.json_text(values_of(ctx, s, engine, solves or {}, opened)).encode("utf-8")
+    built |= {d: persist.json_text(held).encode("utf-8") for d in docs if d in DERIVED
+              and (held := DERIVED[d](Deriving(ctx, s, engine, solves or {}, opened))) is not None}
     by_set: dict[str, bytes] = {}
     if given is not None and documents.PARAMETERS in docs:
         held = {n: persist.json_text(documents.make(documents.PARAMETERS, rows=forms.rows(g.form))).encode()
@@ -287,6 +287,29 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
                  "takes_from": [folders.from_here(placed.folder, on[x.address].folder) for x in i.takes_from]}
                 for r, i in s.takes.items() for role, file in taken(r, i)])
     return request, {**files, **identity.kept(ctx, s.record)}
+
+
+@dataclass(frozen=True)
+class Deriving:
+    """What a document derived from a stage's record is built from when prep writes its folder
+    (workflow.md § 4): the context, the stage, the engine, each solve's input by its address, and the
+    project as opened."""
+
+    ctx: Context
+    stage: Made
+    engine: str
+    solves: Mapping[str, list[SolveInput]]
+    opened: Opened | None
+
+
+#: Each document derived from a stage's record as prep writes its folder, by its name (workflow.md
+#: § 4), beside the builders of the documents its record holds (`identity.BUILDERS`): what builds it —
+#: none where the stage has none, as a solve whose write was handed nothing.
+DERIVED: dict[str, Callable[[Deriving], dict | None]] = {
+    documents.NAMES: lambda d: names_of(d.ctx, d.stage, d.engine) if d.stage.handed is not None else None,
+    documents.DEFS: lambda d: values_of(d.ctx, d.stage, d.engine, d.solves, d.opened),
+    documents.ATTRIBUTES: lambda d: identity.attributes_of(d.stage, d.opened, catalogue.units(d.ctx)),
+}
 
 
 def names_of(ctx: Context, s: Made, engine: str) -> dict:

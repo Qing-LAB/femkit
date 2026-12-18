@@ -12,7 +12,7 @@ from typing import Any, Iterable, Sequence
 
 from femkit.core.commandline import declared
 from femkit.core.issues import Issue
-from femkit.core.sentence import LONG, Sentence, from_home, one_of, say, typed
+from femkit.core.sentence import LONG, Sentence, from_home, numeral, one_of, say, typed
 from femkit.core.view import (OUT, Action, Box, Code, Column, Graph, GraphNode, GraphPort, Next, Report, Table, Text,
                               Wire, column, entered)
 
@@ -105,7 +105,7 @@ def choices(values: Sequence[str]) -> Sentence:
     if len(values) - len(shown) == 1:
         shown = list(values)
     rest = len(values) - len(shown)
-    more = [say(declared().words.more, count=say(str(rest)))] if rest else []
+    more = [say(declared().words.more, count=numeral(rest))] if rest else []
     return say(declared().words.choices, values=one_of([*shown, *more]))
 
 
@@ -119,7 +119,7 @@ def findings(issues: Iterable[Issue]) -> list[str]:
         out.append(f"  {getattr(held.marks, issue.severity)} {issue.message}")
         if issue.file is not None:
             out.append(f"  {PAD}{path(issue.file)}"
-                       + (f", {say(words.at_line, line=say(str(issue.line)))}" if issue.line else "")
+                       + (f", {say(words.at_line, line=numeral(issue.line))}" if issue.line else "")
                        + (f": {issue.key}" if issue.key else ""))
         if issue.right is not None:
             out.append(f"  {PAD}{say(words.right, value=issue.right)}")
@@ -130,10 +130,16 @@ def findings(issues: Iterable[Issue]) -> list[str]:
 
 
 def rows(shown: Table) -> list[str]:
-    """A table as the command line writes it (web.md § 7.5): its rows under its columns' labels, an
-    action in a cell as every step is written (`Action.__str__`)."""
-    cells = [[str(row.get(c.key, "")) for c in shown.columns] for row in shown.rows]
+    """A table as the command line writes it (web.md § 7.5): its rows under its columns' labels, each
+    cell printed as its report wrote it, an action in a cell as every step is written
+    (`Action.__str__`)."""
+    cells = [[_printed(row.get(c.key, "")) for c in shown.columns] for row in shown.rows]
     return table([[c.label for c in shown.columns]] + cells) if shown.rows else []
+
+
+def _printed(written: str | Action) -> str:
+    """A cell as its report wrote it: its text as it is, an action as every step is written."""
+    return written if isinstance(written, str) else str(written)
 
 
 def kind_of(node: GraphNode) -> str:

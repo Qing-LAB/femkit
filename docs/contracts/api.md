@@ -158,6 +158,18 @@ class Outcome(Result):                    # the result of apply
 - `report` is built only from fields of the model, and decides nothing. The
   command line writes it as text, and the page draws it. The report is part
   of the result's JSON.
+- **A result's fields hold data; its report makes the text.** A number is
+  held as a number, with the unit it is in, and a name as a name. The
+  report writes each, a number by the one writer of a number and a
+  sentence by the message renderer ([`core.md`](core.md) § 12). Two kinds
+  of field are text by their models: a graph's card facts, what the
+  operation that draws a card says of it ([`web.md`](web.md) § 7.6), and a
+  step's description (§ 3). Each number in them is written by the same one
+  writer. Not built yet (plan § 4, 14m): these fields still hold text,
+  `study prep`'s computed values (`PrepValue.at` and `.values`), the point
+  of `case list`'s rows (`CaseRow.point`) and of `case show`
+  (`CaseShow.point`), and a run's outcome in `case show`
+  (`ShownRun.outcome`).
 - A result field carries a description, as a request field does. The JSON a
   program reads is `model_dump(mode="json")`, and nothing else.
 - An operation whose answer is a verdict (`doctor`: ready or not) overrides
@@ -748,6 +760,8 @@ written by [`../README.md`](../README.md) § 3.2.
   forms each value by its type, in every layer that writes one
   ([`core.md`](core.md) § 12).
 - **Rows are aligned columns.** A note about a row follows it, after `#`.
+  Each cell is printed as its report wrote it ([`web.md`](web.md) § 7.5),
+  never as `str()` of a value.
 - **A finding** is one line, marked `x` (error), `!` (warning) or `-`
   (info). Each mark is the command line's declaration's (`commandline.toml`,
   `[marks]`). Indented under it come:

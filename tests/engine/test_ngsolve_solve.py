@@ -224,10 +224,14 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     status = parsing.shared(catalogue.stages(c).status)
     documents.write(str(work / "read.json"), "read", documents.make(
         "read", field=formulation.unknown.name, unit=formulation.unknown.unit, dimension=2,
-        form=artifacts[form_type].form.model_dump(mode="json"), status=status, attributes={"engine": "ngsolve"}))
+        form=artifacts[form_type].form.model_dump(mode="json"), status=status,
+        attributes={"study": "s", "point": {}, "engine": "ngsolve"}))
+    documents.write(str(work / "attributes.json"), documents.ATTRIBUTES, documents.make(
+        documents.ATTRIBUTES, file={"engine": "ngsolve"}, variables={}, coordinates={}))
     documents.write(str(work / "report.json"), "report", documents.make("report", groups={
         g: {"regions": [g], "elements": 1} for g in LINES["groups"]}))
-    read = inside("postprocess", ["python", zip_, parser, "read", "read.json", "nodes.nc", "returned.json",
+    read = inside("postprocess", ["python", zip_, parser, "read", "read.json", "attributes.json", "nodes.nc",
+                                  "returned.json",
                                   f"{parsing.shared(p.NODES)}=nodes.npz", f"{status}=status.json",
                                   f"{parsing.REPORT}=report.json"], work)
     assert read.ok, read.stdout

@@ -31,7 +31,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import (PAGE_ALONE, Context, FileOutcome, Outcome, Plan, Result, Step, operation,
                                     run_steps)
 from femkit.core.schema import Model, none_of
-from femkit.core.sentence import Sentence, lines, say, spoken
+from femkit.core.sentence import Sentence, lines, numeral, say, spoken
 from femkit.definitions import catalogue
 from femkit.projects import demos, door, location, names, state
 from femkit.projects import layout as layouts
@@ -370,7 +370,7 @@ class DemosOutcome(Outcome):
     def report(self) -> view.Report:
         done = self.status == "done"
         placed, replaced = (sum(d.task == how for d in self.demos) for how in (state.PLACE, state.REPLACE))
-        counted = dict(placed=say(text.count(placed, "demo")), replaced=say(str(replaced)), root=Path(self.root))
+        counted = dict(placed=say(text.count(placed, "demo")), replaced=numeral(replaced), root=Path(self.root))
         said = (reports.line(PROJECT_DEMOS, "placed", **counted) if done else
                 reports.line(PROJECT_DEMOS, "to_place", **counted) if self.status == "planned"
                 else reports.line(PROJECT_DEMOS, "not_placed"))
@@ -716,7 +716,7 @@ class ArchiveOutcome(FileOutcome):
 
     @property
     def report(self) -> view.Report:
-        held = dict(name=self.name, files=say(text.count(self.files, "file")), size=say(str(self.size)))
+        held = dict(name=self.name, files=say(text.count(self.files, "file")), size=numeral(self.size))
         said = reports.line(PROJECT_ARCHIVE, {"done": "stored", "planned": "to_store"}.get(self.status, "not_made"),
                             **held)
         return view.Report(blocks=[
@@ -869,7 +869,7 @@ class UploadOutcome(Outcome):
     def report(self) -> view.Report:
         how = reports.said(PROJECT_UPLOAD, "replacing" if self.replaces else "new")
         said = reports.line(PROJECT_UPLOAD, {"done": "wrote", "planned": "to_write"}.get(self.status, "not_written"),
-                            file=self.file, project=self.project, size=say(str(self.size)), how=how)
+                            file=self.file, project=self.project, size=numeral(self.size), how=how)
         return view.Report(blocks=[view.Text(text=said), *([view.Next(label=reports.line(PROJECT_UPLOAD, "then"),
                                                                      actions=self.next)] if self.next else [])])
 

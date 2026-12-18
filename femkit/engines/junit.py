@@ -11,9 +11,9 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 try:                                     # femkit's own process, or a check run with its checkout
-    from femkit.core.sentence import Sentence, say
+    from femkit.core.sentence import Sentence, numeral, say
 except ImportError:                      # beside it
-    from sentence import Sentence, say
+    from sentence import Sentence, numeral, say
 
 if TYPE_CHECKING:
     from femkit.engines import Output
@@ -63,7 +63,7 @@ def read(output: Output) -> dict:
     expected = Counter(_case(n) for n in relative_nodes(nodes)[1])
     if observed != expected:
         def tally(tests: Counter) -> list:
-            return [say("{test} ({count}×)", test=name, count=say(str(n))) if n > 1 else name
+            return [say("{test} ({count}×)", test=name, count=numeral(n)) if n > 1 else name
                     for name, n in sorted(tests.items())]
         raise ValueError(say("the report holds {observed}, not the named tests {expected}", observed=tally(observed),
                              expected=tally(expected)))

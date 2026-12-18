@@ -21,6 +21,7 @@ from tests.kit import laplace  # noqa: F401 -- a fixture
 from femkit.core import clock, dirs, persist, reading
 from femkit.core.units import Quantity
 from femkit.engines.person import definitions as program
+from femkit.engines.person import values as store
 from femkit.engines.person.values import SCHEMA
 from femkit.models import definitions
 from femkit.projects import checking
@@ -274,8 +275,7 @@ def test_a_read_resting_on_kept_values_starts_no_process_and_gives_a_tag(laplace
         for name, spec in document["definitions"].items():
             v = ds.createVariable(name, "f8", (program.DIMENSION,))
             v[:] = [values[name]]
-            v.setncatts({"units": spec["units"], "declared_unit": spec["declared_unit"],
-                         "long_name": spec["long_name"], "declared_type": spec["type"]})
+            v.setncatts({**spec["attributes"], store.DECLARED_TYPE: spec["type"]})
         ds.setncatts({SCHEMA: program.SHAPE, **document["attributes"], **definitions.provenance(ctx),
                       program.CREATED: clock.stamp()})
     with reading.recorded() as rests:

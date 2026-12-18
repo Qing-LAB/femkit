@@ -47,13 +47,13 @@ import numpy
 from netgen import meshing
 
 if __package__:                              # femkit's own tree: the modules as femkit holds them
-    from femkit.core.sentence import say
+    from femkit.core.sentence import numeral, say
     from femkit.engines import reporting
     from femkit.engines.program import tables
 else:                                        # in a run, the modules beside it
     import reporting
     import tables
-    from sentence import say
+    from sentence import numeral, say
 
 #: The step kinds a step's solve takes, by the tables' word for each.
 STATIONARY = "stationary"
@@ -99,7 +99,7 @@ def mesh(case: dict):
     made = ngsolve.Mesh(held)
     if made.dim != dimension:
         raise ValueError(say("the mesh {file} is {dimension}-D; the tables say {stated}-D", file=file,
-                             dimension=say(str(made.dim)), stated=say(str(dimension))))
+                             dimension=numeral(made.dim), stated=numeral(dimension)))
     _used(section, tables.MESH, file)
     _used(section, tables.DIMENSION, made.dim)
     _used(section, tables.SCALING, scaling)          # Netgen's mesh keeps no factor: as handed

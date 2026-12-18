@@ -368,7 +368,7 @@ def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifac
     formulations = list(dict.fromkeys(p.formulation for s in lines.steps for p in s.physics))
     maps = {f: definition.maps[f] for f in formulations}
     writes = tuple(dict.fromkeys(t for m in maps.values() for t in m.writes))
-    scaling = float(units.in_base(units.unit(lines.unit), eu))
+    scaling = units.nearest_in_base(units.unit(lines.unit), eu)
     femkit = {MESH: [Given(MESH, mesh[0], str(say("the name the solve's run reads its mesh by: its share {share}, "
                                                   "placed", share=mesh[1])))],
               SCALING: [Given(SCALING, scaling, f"{Address(lines.component.kind, lines.component.name, ('frame', 'unit'))}"
@@ -521,9 +521,9 @@ def _value(g: Given, row: Row, units: Units, eu: Mapping[str, str], s: Stated, e
     if not isinstance(g.value, Quantity):
         return g.value, row.unit or "1"
     if row.unit is None:
-        return float(units.in_base(g.value, eu)), written_in(row, units.si(g.value.dimension))
+        return units.nearest_in_base(g.value, eu), written_in(row, units.si(g.value.dimension))
     try:
-        return float(units.convert(g.value, row.unit)), row.unit
+        return units.nearest(g.value, row.unit), row.unit
     except UnitError as exc:
         raise Refused(say("{origin}: femkit writes {engine}'s {keyword} in {unit}, and {why}", origin=Sentence.plain(g.said),
                           engine=engine, keyword=row.keyword, unit=row.unit, why=exc.sentence), code=UNSUPPORTED,
@@ -539,7 +539,7 @@ def _line(m: Matching, definition: Engine, engine: str, units: Units, lines: Lin
     of a step whose row's section is written for each physics is placed for each physics of its step."""
     s, row = m.line, m.row
     if row is None:                       # a level the route drops: no row, its values in the engine's base units
-        values = tuple(form.Value(handle=g.handle, value=float(units.in_base(g.value, definition.units)),
+        values = tuple(form.Value(handle=g.handle, value=units.nearest_in_base(g.value, definition.units),
                                   unit=units.si(g.value.dimension), origin=g.said) if isinstance(g.value, Quantity)
                        else form.Value(handle=g.handle, value=g.value, unit="1", origin=g.said)
                        for g in s.values if g.value is not None)

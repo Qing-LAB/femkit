@@ -21,7 +21,7 @@ from typing import Any, Iterable
 from pydantic import Field, PrivateAttr, model_validator
 
 from femkit.core.schema import Measure, Model, meant, nearest, refuse
-from femkit.core.sentence import Sentence, in_file, number_text, say, spoken
+from femkit.core.sentence import Complex, Sentence, in_file, number_text, say, spoken, stored
 
 
 class UnitError(ValueError):
@@ -186,12 +186,6 @@ _INTEGER = re.compile(r"\d+")
 _SIGNED = re.compile(rf"[-+]?{NUMBER}")
 
 
-def decimal(value: Fraction) -> str:
-    """``value`` for a person, still exact: its decimal where it has one — `1/40` is `0.025` —
-    else `p/q`, as `1/3`; the inverse of `number` where the decimal exists."""
-    return number_text(Fraction(value)) or str(value)
-
-
 def number(text: str) -> Fraction:
     """A decimal number alone, a sign before it where it has one — `-0.25`, `1.602176634e-19` —
     read exactly, never through a binary float: a cell of a material's table (materials.md § 3),
@@ -341,6 +335,8 @@ class Units:
 
     def __init__(self, table: UnitTable):
         self._symbols = table._symbols    # built when the table loaded and validated itself
+        self._bare = {prefix + symbol: symbol for symbol, entry in table.units.items() if entry.prefixes
+                      for prefix in table.prefixes}       # each prefixed symbol, by the symbol it prefixes
         self._canonical = {((name, 1),): symbol for name, symbol in table.dimensions.items()}
         self._of: dict[Dimension, list[str]] = {}
 
@@ -377,35 +373,48 @@ class Units:
                                     text=text))
         return found
 
-    def shown(self, quantity: Quantity, display: Iterable[str] = ()) -> str:
-        """``quantity`` as a person reads it — the one formatter wherever a value is shown (core.md
-        § 11; models.md § 5): in the first unit of ``display``, a study's display units, that
-        measures its dimension, else in its canonical unit — SI, an angle in degrees — exactly: its
-        decimal where it has one, else `p/q` (`decimal`); a plain number bare. A display unit the
-        table does not read is passed by: the study's check says so."""
+    def shown(self, quantity: Quantity, display: Iterable[str] = (), declared: str | None = None) -> str:
+        """``quantity`` for a person (core.md § 11): in the unit `displayed` gives — the first of
+        ``display`` that measures its dimension, else its canonical unit as `coherent` spells it from
+        ``declared``, the unit it was declared in — written by the one writer of a number,
+        `sentence.number_text`: `5 nm`, `1/3 m`, a plain number bare. Which list each value is shown
+        with is models.md § 3's."""
+        unit = self.displayed(quantity.dimension, display, declared)
+        return number_text(quantity.value / self.unit(unit).value, unit)
+
+    def displayed(self, dimension: Dimension, display: Iterable[str] = (), declared: str | None = None) -> str:
+        """The unit a value of ``dimension`` shows in (core.md § 11): the first unit of ``display``
+        that measures it — a unit the table does not read passed by, the study's check saying so —
+        else its canonical unit as `coherent` spells it from ``declared``: `V` for a value declared in
+        volts or in millivolts, `1` for a plain number."""
         for unit in display:
             try:
                 one = self.unit(unit)
             except UnitError:
                 continue
-            if one.dimension == quantity.dimension:
-                return decimal(quantity.value / one.value) + ("" if unit == "1" else f" {unit}")
-        return f"{decimal(quantity.value)} {self.si(quantity.dimension)}" if quantity.dimension else \
-            decimal(quantity.value)
+            if one.dimension == dimension:
+                return unit
+        return self.coherent(declared, dimension)
 
-    def coherent(self, written: str | None, dimension: Dimension) -> str:
-        """The unit a value of ``dimension`` in SI is said in (core.md § 11): ``written``, the unit its
-        declaration writes, where that is exactly one coherent SI unit of the dimension — `V`, `F/m`;
-        else the SI unit of the dimension, as `si` writes it — a value declared in `mV` among them; `1`
-        for a plain number. The one rule of a unit beside a value in SI: a loop's coordinate, a name
-        under `defs`."""
-        if written is not None:
+    def coherent(self, declared: str | None, dimension: Dimension) -> str:
+        """The unit a value of ``dimension`` in SI is said in (core.md § 11): ``declared``, the unit its
+        declaration writes, with each SI prefix dropped from it where its unprefixed symbol is coherent,
+        where that is exactly one coherent SI unit of the dimension — `V` for `V` and for `mV`, `m` for
+        `nm`, `F/m` for `uF/m`, `kg` as it is; else the SI unit of the dimension, as `si` writes it; `1`
+        for a plain number. The one spelling of a value's SI unit: every `units` the one store writes,
+        a name under `defs`, and a value shown where no display unit measures it."""
+        if declared is not None:
+            bare = declared
+            for token in reversed(_tokens(declared)):          # from the end, so each place stays where it was
+                held = self._bare.get(token.text) if token.kind == "name" else None
+                if held is not None and self._symbols[held].value == 1:
+                    bare = bare[:token.start] + held + bare[token.end:]
             try:
-                one = self.unit(written)
+                one = self.unit(bare)
             except UnitError:
                 one = None
             if one is not None and one.value == 1 and one.dimension == dimension:
-                return written
+                return bare
         return self.si(dimension)
 
     def si(self, dimension: Dimension) -> str:
@@ -420,6 +429,36 @@ class Units:
             raise UnitError(say("a value of dimension {dimension} is not in {unit}, of dimension {other}",
                                 dimension=_show(quantity.dimension), unit=unit, other=_show(one.dimension)))
         return quantity.value / one.value
+
+    def in_si(self, value: Fraction | Complex, unit: str) -> Fraction | Complex:
+        """A number written in ``unit``, in its dimension's canonical units, exactly — a complex one,
+        a `Complex`, part by part: the one conversion of a written number into SI where no quantity
+        form holds it, a definition's complex value among them (core.md § 11)."""
+        one = self.unit(unit).value
+        return Complex(value.re * one, value.im * one) if isinstance(value, Complex) else Fraction(value) * one
+
+    def nearest(self, quantity: Quantity, unit: str) -> float:
+        """The quantity's value in ``unit`` (`convert`), as the nearest double: the one step that turns
+        an exact value into the double a program is handed — a length a script reads in its frame's
+        unit among them (core.md § 11; geometry.md § 2)."""
+        return float(self.convert(quantity, unit))
+
+    def nearest_in_base(self, quantity: Quantity, base: Mapping[str, str]) -> float:
+        """The quantity's value in the base units ``base`` names (`in_base`), as the nearest double: the
+        one step from exact to double for a value an engine's write is handed in its base units (core.md
+        § 11)."""
+        return float(self.in_base(quantity, base))
+
+    def between(self, value: Any, held: str, unit: str) -> float | complex:
+        """A number the one store holds in the unit ``held``, in ``unit`` (core.md § 11): read exactly
+        by the one rule of a stored number (`sentence.stored`), then `nearest`; a complex one part by
+        part."""
+        one = self.unit(held)
+        exact = stored(value)
+        if isinstance(exact, Complex):
+            return complex(self.nearest(Quantity(exact.re * one.value, one.dimension), unit),
+                           self.nearest(Quantity(exact.im * one.value, one.dimension), unit))
+        return self.nearest(Quantity(exact * one.value, one.dimension), unit)
 
     def megabytes(self, count: int) -> int:
         """``count`` megabytes in bytes, the one meaning of a megabyte (`MEGABYTE`; core.md § 11): no

@@ -67,8 +67,8 @@ from femkit.core.text import count
 from femkit.core.issues import Issue
 from femkit.core.schema import (SHA256, DeclaredKey, Measure, Measured, Model, NumberOrName, as_quantity,
                                 as_reference, closest, field_extras, matching, written_keys)
-from femkit.core.units import Dimension, Quantity, UnitError, Units, decimal, number
-from femkit.core.sentence import Sentence, in_file, one_of, say, spoken
+from femkit.core.units import Dimension, Quantity, UnitError, Units, number
+from femkit.core.sentence import Sentence, in_file, number_text, numeral, one_of, say, spoken
 from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion, DispersionModel, Parameter
 from femkit.definitions.properties import Property
 from femkit.projects.checking import Checking, Registration
@@ -192,7 +192,7 @@ class TableError(ValueError):
 
     def __init__(self, line: int, why: Sentence):
         self.line, self.why = line, why
-        self.sentence = say("line {line}: {why}", line=say(str(line)), why=why)
+        self.sentence = say("line {line}: {why}", line=numeral(line), why=why)
         super().__init__(self.sentence)
 
 
@@ -455,7 +455,7 @@ def parameters(held: Modelled, model: DispersionModel, units: Units,
             continue
         for i, term in enumerate(terms, start=1):
             each, found = _walk(held.model, model.sums[key].parameters, term, units, dispersion,
-                                say("term {n} of {key}", n=say(str(i)), key=key))
+                                say("term {n} of {key}", n=numeral(i), key=key))
             sums[key].append(each)
             faults += [f._replace(keys=(key,)) for f in found]
     order = list(held.parameters)
@@ -539,8 +539,7 @@ def extent(held: TableDataset, table: Rows, span: Span | None, units: Units, dis
     unit."""
     unit = held.variable.unit
     first, last = table.points[0][0], table.points[-1][0]
-    rows_said = say("its rows run from {first} to {last}", first=f"{decimal(first)} {unit}",
-                    last=f"{decimal(last)} {unit}")
+    rows_said = say("its rows run from {first} to {last}", first=number_text(first, unit), last=number_text(last, unit))
     if held.range == "all":
         return DatasetFault(("range",), "outside-table", say("a table is never extrapolated, so its range cannot be "
                                                              "{all}: {rows}", all="all", rows=rows_said))

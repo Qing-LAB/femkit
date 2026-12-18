@@ -24,6 +24,7 @@ from typing import BinaryIO, Callable
 
 from femkit.core import dirs, locks, persist
 from femkit.core.process import Child, Identity, identify
+from femkit.core.sentence import number_text
 from femkit.server import protocol
 from femkit.server.protocol import Listen, LogRoll, Pidfile, event_line
 
@@ -141,7 +142,7 @@ def supervise(listen: Listen, fd: int, python: str, module: str, enter: str, sta
             now = time.monotonic()
             deaths.append(now)
             if protocol.flapping(deaths, now):
-                note(f"web process died by signal {-code}, the second time within {protocol.FLAP_WINDOW:g} s: "
+                note(f"web process died by signal {-code}, the second time within {number_text(protocol.FLAP_WINDOW, "s")}: "
                      "giving up")
                 return 1
             note(f"web process died by signal {-code}: starting a new one")

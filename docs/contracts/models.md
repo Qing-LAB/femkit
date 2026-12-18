@@ -195,7 +195,9 @@ Each is a table of these keys:
   ([`projects.md`](projects.md) § 2).
 
 A written value is read exactly. A computed one is recorded as its function
-returned it:
+returned it. femkit reads it back exactly by the one rule of a number the
+store holds, as its shortest decimal, so a value computed as `0.1` reads as
+a written `0.1` does ([`core.md`](core.md) § 12, `stored`). For example:
 
 ```toml
 [definitions.gap]
@@ -294,9 +296,11 @@ def half_gap():
     states its dimension, which is the person's promise, and shows it
     ([ADR 0021](../decisions/0021-definitions.md) decision 4).
   - One check holds what a function returns to its declaration: its type,
-    its dimensions by name, a coordinate for each, and every value finite.
-    It runs before anything is written. No check reads a value's
-    dimension.
+    its dimensions by name, a coordinate for each and no other, and every
+    value finite. A coordinate the declaration does not name is refused at
+    the function's line, naming it: xarray keeps one that a selection
+    leaves, such as `y` after `.sel(y=0.5)`. The check runs before
+    anything is written. No check reads a value's dimension.
   - A definition may be an array. It declares its `dims`, as an observable
     does: each named dimension with its coordinate's unit. Its function
     returns a DataArray over exactly them, built with xarray, which
@@ -331,20 +335,84 @@ def half_gap():
     of its own, with one thread.
 
   The file's metadata is in the file, by the CF conventions, never in a
-  file beside it. So the numbers and their description cannot drift apart:
-  - Each variable carries its `units`, the SI unit its values are in, and
-    its `declared_unit`. Its description is its `long_name`: the comment
-    above its table, else its name. It carries its declared type and its
-    dimensions, and each coordinate carries its `units`.
+  file beside it. So the numbers and their description cannot drift apart.
+  - **One vocabulary.** The names the store writes its attributes under,
+    each below, have one home: the one writer, `engines/person/values.py`.
+    When it loads, the writer imports only the standard library and the
+    message renderer, and numpy and xarray only where it writes. So its
+    names travel with it to every environment that writes the store, in
+    femkit's zip where a run carries it, and femkit's own process imports
+    them from it ([`framework.md`](framework.md) § 1). Every reader reads by
+    its names, and so does femkit's process where it builds what the writer
+    is handed.
+    A document that hands the writer a variable hands each variable's
+    attributes, and each coordinate's, as one table keyed by those names.
+    The document's shape names the table, never a name inside it. Two do:
+    the observe stage's attributes document, `attributes.json`, which prep
+    derives when it writes the folder and which is no part of the stage's
+    record ([`workflow.md`](workflow.md) § 4); and the document femkit's
+    definitions program is handed.
+  - Each variable carries its `units`, the unit its values are in: SI,
+    spelt as [`core.md`](core.md) § 11's `coherent` spells it, `V` where
+    it was declared in volts. It carries its `declared_unit`, the unit it
+    was declared in. Its description is its `long_name`: the comment above
+    its table, else its name. It carries its declared type,
+    `declared_type`, and its dimensions.
+  - **A coordinate**, by the CF conventions, is a variable that a dimension
+    of the file is named as, or that another variable's `coordinates`
+    names. The coordinates along one dimension of a variable are that
+    dimension's own, where the file has one. Else they are each coordinate
+    the variable's `coordinates` names that lies along that dimension
+    alone, in the order it lists them. This is the one rule of which
+    variables are coordinates, beside the vocabulary in the writer. Every
+    reader takes it from there.
+  - Each coordinate carries its `units`, spelt the same way, and its
+    `declared_unit`, the unit it was declared in. In a case's observables
+    (§ 10.1), a dimension that `dims` names is declared in the unit `dims`
+    gives it. A dimension of the case's loop is declared in the unit its
+    axis is written in: `1` for an axis of names. An axis that states no
+    unit holds its values in SI (§ 5.1), and is declared in the SI unit of
+    what it varies, spelt by `coherent` from the unit that is written in:
+    `V` for a definition written in volts. Every dimension of an
+    observable has a coordinate along it.
+  - The writer writes each variable's `coordinates` itself, in the order it
+    is handed them: a group stepping together's axes in the order
+    `[together]` lists them (§ 5.1). xarray, left to choose, writes them in
+    alphabetical order (measured with xarray 2026.12.0, the version
+    `postprocess` held on 2026-12-17; xarray is not pinned).
   - The file carries its `schema`, which the reader checks.
   - The file carries its provenance as global attributes. They say what it
     applies to: the study, and, for a case's results, the case's point, the
     engine, the environment and the run. The case's point is its values of
     the axes that make cases, never its ID, which its loop changes
-    (§ 5.3). They name neither the environment nor the run yet, which a
+    (§ 5.3). A stage's record holds the point as data, each axis's value
+    as the case holds it, by the axis's address, and never spelt, so
+    respelling a value remakes no stage; only where the file is written is
+    it spelt, each value as its study writes it, in its file's form, a
+    dataset's name as itself ([`core.md`](core.md) § 4, `file_number`;
+    [`workflow.md`](workflow.md) § 4). They name neither the environment nor the run yet, which a
     stage's documents never carry and only the run knows (plan § 4, T). They also hold the SHA-256 of the script that computed it
     ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
     decision 6).
+
+  **Read by one typed model.** Every variable the reader reads is held by
+  one typed model of a stored variable, in `femkit/models/typed.py`: its
+  dimensions, its attributes by the writer's names, and its values. Each
+  file's model builds on it: a study's kept values (below) and a case's
+  observables (§ 10.1). It reads the coordinates by the writer's one rule.
+  A file missing what its `schema` promises does not read, and the reader
+  says why, `unreadable` (§ 13; [`core.md`](core.md) § 4):
+  - a variable without its `units` or its `declared_unit`;
+  - a variable that is no coordinate without its `long_name` or its
+    `declared_type`;
+  - in a case's observables, a dimension of an observable with no
+    coordinate along it.
+
+  No reader puts a unit in place of one that is missing, and none shows a
+  dimension by its place ([`../process/conventions.md`](../process/conventions.md)
+  §§ 2, 3: no old formats; refuse, do not guess). Each number is read
+  exactly by the one rule of a number the store holds
+  ([`core.md`](core.md) § 12, `stored`).
 - **The functions run** where the run layer's table runs the person's
   definitions, `model_prep` ([`jobs.md`](jobs.md) § 1.3), a default
   environment femkit declares. It holds numpy, scipy, the netCDF4 library
@@ -386,9 +454,11 @@ def half_gap():
   `project check` computes the constants as written, as one set. Prep
   computes every point of the study's cases and every set of their loops
   (§ 5.1). An axis's values from its `function` are kept with them, each
-  axis by its address, a variable along a dimension of its own, in SI, each
-  value read as its shortest decimal, as a written value is (`0.1`, never
-  the binary double's full expansion); every
+  axis by its address, a variable along a dimension of its own, in SI, its
+  `units` the SI unit of what it varies as `coherent` spells it, each
+  value read back by the one rule of a number the store holds, as a
+  written value is (`0.1`, never the double's whole binary expansion;
+  [`core.md`](core.md) § 12, `stored`); every
   reader that runs no function reads them there: before a prep, that
   axis's cases wait for it, as cases resting on a computed value do. A
   project with no computed definition keeps no file and needs no
@@ -456,10 +526,24 @@ itself: there it reads no property ([`materials.md`](materials.md) § 6).
   angles, so that a written angle stays exact. It is held as an exact
   rational (§ 5.3). femkit converts each value into the units an engine's
   definition declares before the engine's input writer is handed it, so no
-  engine converts one (§ 9.1). Conversion for display happens only at a
-  surface, in the study's display units. Unknown keys are refused. The
-  grammar, the unit table and the canonical units are
-  [`core.md`](core.md) § 11's.
+  engine converts one (§ 9.1). Unknown keys are refused. The grammar, the
+  unit table and the canonical units are [`core.md`](core.md) § 11's.
+- **Shown to a person.** A value is converted for a person only where it
+  is shown, at a surface. Each number is written by the one way, a complex
+  one as its real and imaginary parts, then the one unit, `1.5 - 0.25i V`
+  ([`core.md`](core.md) § 12, `number_text`). Which unit each value shows in is
+  said here alone:
+  - an observable's value, and a value a case holds, in the first of the
+    study's display units that measures its dimension (§ 5.1, `display`);
+  - a coordinate of an array, in the unit it was declared in (the one
+    store, above): with `dims = { x = "nm" }`, a coordinate the store holds as
+    `5e-09 m` shows as `5 nm`;
+  - a definition's value, in the unit it was declared in;
+  - an axis's value, as its study writes it, in its axis's unit.
+
+  Where no display unit measures a value's dimension, it shows in its
+  canonical unit, spelt as `coherent` spells it from the unit it was
+  declared in ([`core.md`](core.md) § 11).
 - **A value varying in space**, such as a source's density or a boundary's
   value that changes along it, is written in one of two forms beside a
   constant, where its field accepts that form
@@ -1049,7 +1133,7 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
 | `solve` | What belongs to the solve, whatever engine solves. `resources` is what each of its solves and their reads asks for one set of the case's loop ([`jobs.md`](jobs.md) §§ 1.2, 2; [`workflow.md`](workflow.md) § 5). It is stated, never derived. It is required, as `[meshing]` is, because every prep names an engine and writes the study's solves. So a study stating no `[solve]` does not load, and `project check` says so at the study's file: "`solve` is missing". Where its solves run is the run layer's: the engine's environment, or its GPU environment where these resources ask GPUs ([`jobs.md`](jobs.md)). What only one engine has goes under that engine's name, `[solve.<engine>]`, and applies only when that engine solves. That is its engine-only options (§ 6.4), its customizations (§ 8) and its truncation of each radiation boundary. A truncation is an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`geometry.md`](geometry.md) § 8). Each may be limited by axis values where it says so, to the cases, or the sets of a case's loop, whose values it names. These are not built yet, and this is said here once. Engine-only options and customizations join with M8, and truncations with M9. Until then `[solve]` holds `resources` alone |
 | `meshing` | `resources` alone: what its geometries, and the engine's meshing and conversion stages, ask in each engine ([ADR 0022](../decisions/0022-one-prep-step.md) decision 10, as [ADR 0032](../decisions/0032-one-job-per-case.md) decision 9 amends it; [`workflow.md`](workflow.md) § 5). It is stated, never derived. It holds nothing of an engine's |
 | `observe` | `resources` alone: what its translate and observe stages ask in each engine, for one set of the case's loop ([`workflow.md`](workflow.md) § 5). It is stated where an observables part reads the study, and it is never derived or defaulted. A study that an observables part reads, and that states none, is an error of `project check` at the study, `resource-unstated`, naming the part. So prep, which refuses it (`has-findings`), never refuses it without `project check` saying where ([`workflow.md`](workflow.md) § 7; [ADR 0027](../decisions/0027-the-translation.md) decision 6) |
-| `display` | A list of units. A value shows in the first listed unit of its dimension, else in its canonical unit (`["nm"]` for a nanogap) |
+| `display` | A list of units, the study's display units (`["nm"]` for a nanogap). Which values show in them, and in which unit a value shows where none measures its dimension, is § 3's ("Shown to a person") |
 
 - **No key names an engine.** The engine is chosen when the study is
   solved, `femkit study prep STUDY --engine ENGINE`. A study's file that
@@ -1336,12 +1420,32 @@ unit = "J/m"
 - **What femkit checks is what a function returns.** It must return a
   typed value (§ 3): a plain number of its declared type, or an xarray
   DataArray of it with exactly the dimensions its `dims` names, each with
-  its coordinate, in SI. The one check holds it before the one store writes
+  its coordinate and no other coordinate, in SI. The one check holds it before the one store writes
   it, as it holds a definition's result. Its dimension is the person's
   promise, written as its unit, as a definition's is. Each of these is
   refused: a value that does not match its declaration or is not finite, an
   exception, and a call past the time limit. Its observe stage's run then
   fails, naming the observable and the case.
+- **One dimension, one set of coordinates and one unit in a part.** A
+  part's observables share one file, `observables.nc`, so a dimension two
+  of them lie over has one coordinate there, in one unit (the person,
+  2026-12-17).
+  - Its unit is held before anything runs: a later observable whose `dims`
+    gives a dimension another unit than an earlier one gave it is an error,
+    `dimension-two-units` (below).
+  - A dimension of a study's loop has its coordinate and its unit in the
+    file already (§ 10.1). So a `dims` dimension named as a loop dimension
+    of a study the part reads is an error too, `dimension-of-loop`
+    (below).
+  - Its values are held once the functions have run, before anything is
+    written, by the one check of a typed value
+    (`engines/person/values.py`): two observables returned with different
+    coordinates along one dimension are refused. The refusal is recorded
+    in the run's `returned`, naming both observables and the dimension,
+    and the observe stage's run fails. The writer is never handed such
+    arrays. xarray, left to itself, joins them and fills the gaps with NaN
+    (measured with xarray 2026.12.0, the version `postprocess` held on
+    2026-12-17).
 - **What `observe.py` may import** is:
   - what the environment it runs in declares it provides: for
     `postprocess`, numpy, scipy, matplotlib, netCDF4, xarray and meshio.
@@ -1382,6 +1486,14 @@ unit = "J/m"
     ([`translation.md`](translation.md) § 9);
   - a form no output translator gives;
   - a `type` or `unit` a typed value could not have (§ 3);
+  - a dimension two of its observables name in two units,
+    `dimension-two-units`, at the later observable's
+    `observables.<name>.dims.<dimension>`, in the file's order. It names the earlier observable and the unit it gave,
+    which is its right value. Each later observable that gives it another
+    unit than the first is one finding;
+  - a `dims` dimension named as a dimension of the loop of a study it
+    reads, `dimension-of-loop`, at `observables.<name>.dims.<dimension>`,
+    naming each such study;
   - an import outside what it may import (above).
 
   Whether each form it takes is reached from what a solve writes is judged
@@ -2839,9 +2951,13 @@ proofs it records (`env-<name>`), since it writes into the prefix.
   - **Its outputs** are each observable's typed value over the loop's
     dimensions. Each loop axis is one dimension, named as a case's label
     names it ([`workflow.md`](workflow.md) § 7, step 6), with its values in
-    SI as the coordinate. A group stepping together is one dimension, named
-    by the group, and each of its axes is a coordinate on it
-    ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 4).
+    SI as the coordinate, and the unit its axis is written in as the
+    coordinate's declared unit (§ 3). A group stepping together is one
+    dimension, named by the group, and each of its axes is a coordinate on
+    it, in the order `[together]` lists them
+    ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 4). The
+    loop's dimensions come first, in the order the study crosses them, then
+    the observable's own.
     The outputs are kept in its run as the case's results, `observables.nc`,
     by the one store of typed values (§ 3). Beside them is what the solve's
     run records: its truncation, the mesh's key, whether it finished and
@@ -3017,26 +3133,59 @@ case's solve and read (§ 10.1).
   A stage keyed by its engine carries it in every action it offers, so its
   next steps never ask it again (`Binding.values`, [`core.md`](core.md)
   § 7).
-- **What `result show` shows** (decision 13). For one case, it shows a row
-  for each observable of each part reading the study, in the reading
-  order. Each row gives:
+- **What `result show` shows** (decision 13). Its outcome is data: every
+  value, every coordinate and every unit it holds is a number or a name,
+  never a text written for a person. Only its report writes them, each
+  number by the one way, a complex one `1.5 - 0.25i V`
+  ([`core.md`](core.md) § 12, `number_text`; [`api.md`](api.md) § 2.3). It
+  reads `observables.nc` by the one reader and its typed model
+  ([`core.md`](core.md) § 4; § 3). It reads each number by the one rule of
+  a number the store holds, `stored`, and converts it by the one
+  conversion between two units, `between` ([`core.md`](core.md) §§ 12,
+  11). It
+  changes nothing.
+
+  For one case, it holds a row for each observable of each part reading
+  the study, in the reading order. Each row holds:
+  - the case's point: each axis's value, a number with the unit its axis
+    is written in, or a name;
   - its name;
-  - its value in the study's display units ([`core.md`](core.md) § 11);
-  - its unit;
-  - its solve's outcomes (§ 10.1);
+  - its value, a number, and the unit it is in, the one § 3 shows an
+    observable's value in. A complex value is its real and imaginary
+    parts, `[real, imaginary]`, as a definition writes one (§ 3);
+  - for an array, in place of a value, the dimensions it lies over, in
+    their order;
+  - its solve's outcomes, as its record holds them (§ 10.1), which the
+    report says in words by the one function that says them,
+    `identity.outcomes_said` ([`translation.md`](translation.md) § 5);
   - whether its solve converged, a column of its own (§ 9.1).
 
-  A number shows as itself. A complex number shows as its real and
-  imaginary parts, in the one unit. An array over the case's own dimensions
-  shows as a table of its own under the row: a column for each dimension's
-  coordinate, in its unit, and one for the value. It is the whole array,
-  never a sample of it, read from `observables.nc` by the one reader
-  ([`core.md`](core.md) § 4). Without a case, it shows a row for each case
-  of the study the engine has solved: its axis values, and each
-  number-valued observable as a column, with an array named with the case
-  to show it. A case the engine has not solved, or whose observe stage has
-  not run, is named with its stage's state, never shown empty. It changes
-  nothing.
+  An array over the case's own dimensions is held whole, as a table of its
+  own under the rows, never a sample of it:
+  - its heading names the observable, the case and the dimensions it lies
+    over, as its row names them;
+  - it has a column for each coordinate along each dimension, in the
+    dimensions' order, by the store's one rule (§ 3): a dimension's own
+    coordinate, or, for a group of axes stepping together, each of its axes,
+    in the order `[together]` lists them, so each row says the values that
+    gave it. Each column is named by its coordinate, its help one of the
+    operation's own lines ([`web.md`](web.md) § 7.5);
+  - it has one column for the value.
+
+  Each point is held as data: each coordinate a number in the unit it was
+  declared in, or a name as itself, and the value a number in its row's
+  unit, each column's unit beside it. With `dims = { x = "nm" }`, a
+  coordinate the store holds as `5e-09 m` is the number 5 in `nm`, and
+  shows as `5 nm`.
+
+  Without a case, it holds a row for each case of the study the engine has
+  solved: its point, as data, and each observable as a column named by it
+  ([`web.md`](web.md) § 7.5), whose cell holds the observable's value in
+  its unit, or, for an array, the dimensions it lies over. A case with an
+  array has a next step that shows it alone, whole. A case the engine has
+  not solved, or whose observe stage has not run, is named with its
+  stage's state, never shown empty. A case whose observables do not read
+  is named with the finding that says why, `unreadable`, on its row (§ 13).
 - **What `result compare` does** (decision 13). Its request is a study, its
   first argument, and two engines, `--engine A --engine B`. It reads each
   case's observables in each engine, by the one reader. It pairs the two
@@ -3045,7 +3194,8 @@ case's solve and read (§ 10.1).
   case, in the study's order, and, for each case, through each number-valued
   observable of each part reading the study, in the reading order. It holds:
   - the observable's name;
-  - A's value and B's, in the study's display units;
+  - A's value and B's, each a number in the unit § 3 shows it in, held as
+    `result show` holds a value;
   - their difference, A − B, in that unit, and its relative size,
     |A − B| / max(|A|, |B|), a complex value's by its modulus;
   - each side's outcomes (§ 10.1), whether its solve converged, its
@@ -3180,6 +3330,7 @@ text editor ([`web.md`](web.md)).
 | `formulation verify`, `result show`, `result compare`, analyses | `femkit/results/`, a domain after `models`, since it reads runs |
 | formulations, the property list, dispersion models, the meshers and converters, the project layout | `femkit/data/`, under schema ([`definitions.md`](definitions.md) § 1) |
 | units: the grammar, exact values, the unit table | `femkit/core/units.py`, `femkit/data/units.toml` ([`core.md`](core.md) § 11) |
+| a typed value's declaration, and the one typed model of a stored variable that each file of the one store is read by | `femkit/models/typed.py` (§ 3); the store's vocabulary and its rule of coordinates in its one writer, `femkit/engines/person/values.py` |
 | an engine's map, its route, and what holds for every formulation it solves | `femkit/data/engines/<engine>/`, its files listed once in [`translation.md`](translation.md) § 11; its extension points and engine-only options come with M8 |
 | the documents crossing into an environment | `femkit/engines/`, standard library only. The stages' documents are in `femkit/engines/stages/documents.py` (§ 9.1) |
 | an engine's code: its parser, `parser.py`, which knows its engine's formats, by the one API of `femkit/engines/parsing.py` (§ 9.1), and the rest of its files | `femkit/engines/<engine>/`, its files listed once in [`translation.md`](translation.md) § 11 |
@@ -3226,7 +3377,11 @@ exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (M8) or (M9) is not built 
 | a standard form an observable takes that no chain of output translators reaches from what a solve's form says it writes. It is not refused: that part's observe stages in that engine are held back, `held_back`, and prep exits 0 | warning of prep's plan · `form-unreached` (T) | `takes.forms`, naming the engine and the stages it holds back | an output translator, or another engine |
 | an observables part with an error, at prep. It is not refused: its own observe stages are held back, `held_back`, and prep exits 0 (§ 5.2) | warning of prep's plan · `part-errors` (T) | the part, naming the stages it holds back | the part's file, as `project check` says |
 | two chains of output translators reaching one standard form from one artifact type: the person's with femkit's, or the person's among themselves | error · `chain-twice` (T), found by `project check` | the later translator's `gives` | one chain |
-| an observable's function returning what is not a finite number of its declared type, raising, or running past its time limit, when its observe stage runs | its run `failed`, its check's reason | the observable and the case | the function |
+| an observable's function returning what is not a finite number of its declared type, or an array with a coordinate its declaration does not name; raising; or running past its time limit, when its observe stage runs | its run `failed`, its check's reason | the observable and the case; for a coordinate, its name and the function's line | the function |
+| a dimension two observables of one part name in two units: the later observable's `dims` gives it another unit than an earlier one gave it (§ 5.2) | error · `dimension-two-units`, found by `project check` | the part, at the later observable's `observables.<name>.dims.<dimension>`, naming the earlier observable and its unit | one unit for the dimension in the part: the earlier one's, the finding's right value |
+| an observable's `dims` naming a dimension of the loop of a study its part reads (§ 5.2) | error · `dimension-of-loop`, found by `project check` | the part, at `observables.<name>.dims.<dimension>`, naming each such study | another name for the dimension |
+| two observables of one part returned with different coordinates along one dimension, when its observe stage runs (§ 5.2) | its run `failed`, the one check's refusal recorded in `returned`, before anything is written | both observables, the dimension and the case | the functions, returning one set of coordinates for the dimension |
+| a file of the one store missing what its `schema` promises: a variable's `units` or `declared_unit`, a value's `long_name` or `declared_type`, a dimension of an observable with no coordinate along it (§ 3) | warning · `unreadable`, as a stage's record that does not read is ([`workflow.md`](workflow.md) § 4): for a case's observables, on that case's row of `result show`, its sentence the reader's reason; for a study's kept values, they are not kept, `not-kept`, and prep computes them again | the observe stage, by its address, naming the file and what it lacks; for kept values, the study | none: femkit's writer, its own |
 | an open problem without `radiation`, or a radiation boundary without a truncation in the study's `[solve]` | error · `no-radiation`, `no-truncation` (M9) | the group | a `radiation` entry, a truncation |
 | a material property without source, convention or range; a case outside a property's range | error · `no-source`, `out-of-range` | the material and property | the missing field; a case inside the range |
 | a formulation, condition, source or truncation kind not declared | error · `no-such-formulation`, `no-such-kind` | the ID and the declared ones | a declared kind |

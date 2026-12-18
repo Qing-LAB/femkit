@@ -20,9 +20,9 @@ with it in a job (framework.md § 1).
 """
 
 try:                                     # femkit's own process
-    from femkit.core.sentence import Sentence, say
+    from femkit.core.sentence import Sentence, number_text, numeral, say
 except ImportError:                      # in a run: beside it
-    from sentence import Sentence, say
+    from sentence import Sentence, number_text, numeral, say
 
 
 def carried(groups: dict, shapes: dict, tolerance: float, extent: float) -> tuple[dict, list[Sentence]]:
@@ -41,11 +41,11 @@ def carried(groups: dict, shapes: dict, tolerance: float, extent: float) -> tupl
             if len(same) == 1:
                 names.setdefault((d, same[0]), []).append(name)
                 continue
-            centre = ", ".join(f"{x:.12g}" for x in piece["centre"])
+            centre = ", ".join(number_text(x) for x in piece["centre"])
             problems.append(say("{group}'s {dimension}-D piece {tag}, centre {centre} and measure {measure}, is the "
                                 "same as {count} of the {dimension}-D shapes the mesher read", group=name,
-                                dimension=say(str(d)), tag=piece["tag"], centre=f"({centre})",
-                                measure=f"{piece['measure']:.12g}", count=say(str(len(same) or "none"))))
+                                dimension=numeral(d), tag=piece["tag"], centre=f"({centre})",
+                                measure=number_text(piece["measure"]), count=numeral(len(same)) if same else say("none")))
     return names, problems
 
 

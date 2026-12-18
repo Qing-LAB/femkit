@@ -13,7 +13,7 @@ from typing import Any
 
 from femkit.core import process
 from femkit.core.operations import Context
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, numeral, say
 from femkit.definitions.models import SchedulerKind, Where
 
 GPU_QUERY = ("nvidia-smi", "--query-gpu=name,compute_cap,memory.total", "--format=csv,noheader,nounits")
@@ -64,7 +64,7 @@ def detect_scheduler(kinds: dict[str, SchedulerKind], submit_declared: bool = Fa
                           else say("{submit} is on PATH", submit=kinds[found[0]].commands["submit"]))
     plain = [name for name, kind in kinds.items() if not kind.commands]
     if len(plain) != 1:   # never one: 0 or 2+
-        return None, say("{n} kinds have no commands; cannot tell which applies", n=say(str(len(plain))))
+        return None, say("{n} kinds have no commands; cannot tell which applies", n=numeral(len(plain)))
     return plain[0], say("no scheduler's commands are on PATH")
 
 

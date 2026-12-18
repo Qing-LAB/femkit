@@ -18,7 +18,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Ask, Context, Empty, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core import persist
 from femkit.core.schema import DefinitionError, Model, key_path
-from femkit.core.sentence import Sentence, command_words, say, toml_line
+from femkit.core.sentence import Sentence, command_words, numeral, say, toml_line
 from femkit.config.requests import EMPTIES, OPTION_KEYS, PathRequest, SetRequest, ShowRequest, ThemeRequest
 from femkit.config.requests import CONFIG_INIT, CONFIG_PATH, CONFIG_SET, CONFIG_SHOW, CONFIG_THEME
 from femkit.definitions import theme as themes
@@ -148,7 +148,7 @@ def _wrong(req, k: settings.Key) -> Sentence | None:
         return say("no value given for {key}", key=k.dotted)
     if len(req.value) > 1 and not k.many:
         return say("{key} takes one value, and {n} were given: {given}; a value with spaces goes in quotes",
-                   key=k.dotted, n=say(str(len(req.value))), given=command_words(req.value))
+                   key=k.dotted, n=numeral(len(req.value)), given=command_words(req.value))
     return None
 
 

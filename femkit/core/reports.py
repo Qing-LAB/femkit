@@ -15,7 +15,7 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, Field, ValidationInfo, model_validator
 
 from femkit.core import dirs
-from femkit.core.schema import Model, load_toml, refuse
+from femkit.core.schema import Model, field_extras, load_toml, refuse
 from femkit.core.sentence import parsed, say
 
 #: femkit's own report lines, in `femkit/data/`.
@@ -39,7 +39,9 @@ Line = Annotated[str, AfterValidator(_template)]
 class Reports(Model):
     """`femkit/data/reports.toml`: femkit's own report lines, keyed by operation (web.md § 7.7). Its
     validation context may hold `operations`, each registered operation by its name, as `schema
-    check` gives them: given, each table names one."""
+    check` gives them: given, each table names one; and `results`, each operation's result model by
+    its name: given, each field of a model its result holds that declares `column` — a column for
+    each name it holds — names a line of that operation's (web.md § 7.5)."""
 
     schema_: Literal[1] = Field(alias="schema", description="this file's shape; raised when it changes")
     lines: dict[str, dict[str, Line]] = Field(description="each operation's own lines, by the operation's name, "
@@ -53,7 +55,42 @@ class Reports(Model):
         if operations is not None:
             refuse("Reports", [(("lines", name), say("{name} is no operation's name", name=name))
                                for name in self.lines if name not in operations])
+        results = (info.context or {}).get("results") or {}
+        refuse("Reports", [(("lines", name), say("{model}'s field {field} takes its columns' help from the line {line} "
+                                                 "of {name}, which it does not hold", model=model.__name__, field=field,
+                                                 line=line, name=name))
+                           for name, result in results.items() for model, field, line in columns(result)
+                           if line not in self.lines.get(name, {})])
         return self
+
+
+#: What a field declares where it holds many names, each a column of its own: the key of its columns'
+#: help among its operation's lines (web.md § 7.5).
+COLUMN = "column"
+
+
+def columns(model: type) -> list[tuple[type, str, str]]:
+    """Each field of ``model``, and of each model its fields hold, that declares `column`: the model,
+    the field's name and the line's key (web.md § 7.5)."""
+    from pydantic import BaseModel
+    out, seen, walking = [], set(), [model]
+    while walking:
+        held = walking.pop()
+        if held in seen:
+            continue
+        seen.add(held)
+        for name, f in held.model_fields.items():
+            line = field_extras(f).get(COLUMN)
+            if line is not None:
+                out.append((held, name, line))
+            walking += [t for t in _types(f.annotation) if isinstance(t, type) and issubclass(t, BaseModel)]
+    return out
+
+
+def _types(annotation: Any) -> list[Any]:
+    """Every type an annotation names, through its arguments: `list[Row]`, `dict[str, Row]`, `Row | None`."""
+    from typing import get_args
+    return [annotation, *(t for a in get_args(annotation) for t in _types(a))]
 
 
 def load(root: Path, context: dict[str, Any] | None = None) -> Reports:

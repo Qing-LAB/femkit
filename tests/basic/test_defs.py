@@ -226,13 +226,6 @@ def test_femkits_names_under_defs_for_a_study_are_the_layouts_tables(laplace):
 
 # ------------------------------------------------------------------ the names offered while you edit
 
-def si(unit: str) -> str:
-    """``unit``'s dimension in SI, as femkit writes it where no coherent unit is written (core.md § 11)."""
-    from femkit.definitions import catalogue
-    units = catalogue.units(kit.ctx())
-    return units.si(units.unit(unit).dimension)
-
-
 def _listed(project: str = "laplace_square", **study: str) -> tuple[dict, list]:
     """`project defs` of the project: each name it lists, by its chain under `defs`, and its findings."""
     listed = kit.run("project.defs", project=project, **study)
@@ -252,7 +245,7 @@ def test_project_defs_gives_each_name_with_its_type_its_unit_and_the_scripts_tha
     assert (side.type, side.unit, side.scripts) == ("float", "m", ["definitions.py", "observe.py"])
     assert (frame.type, frame.units, frame.scripts) == ("float", {"square": "cm"}, ["geometry.py", "observe.py"])
     assert (bias.type, bias.unit, bias.scripts) == ("float", "V", ["definitions.py", "observe.py"])
-    assert names["small"].unit == si("mV")              # no coherent SI unit as written: its dimension's, in SI
+    assert names["small"].unit == "V"              # its declared unit, its prefix dropped: coherent (core.md § 11)
     assert set(names) == {"side", "bias", "small", "frame.side"}         # nothing a study adds
     assert all(n.sentence for n in names.values())
     (said,) = [i for i in issues if i.code == "study-unchosen"]

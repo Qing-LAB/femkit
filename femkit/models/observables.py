@@ -18,6 +18,10 @@ Its findings, each at its key, once per key and code however many values or stud
   functions the choices; `takes-arguments` (error), one that does not take one argument;
 - at `observables.<n>.unit`, or `observables.<n>.dims.<d>`: `bad-unit` (error), a unit that does
   not read, or an `int`'s that is not `1`;
+- at `observables.<n>.dims.<d>` (error), one dimension one unit in the part, whose observables share
+  one file (models.md § 5.2): `dimension-two-units`, a later observable giving a dimension another
+  unit than the first gave it, that unit its right value; `dimension-of-loop`, a dimension named as
+  one of the loop of a study it reads, which the file holds already;
 - at `observables.<n>`: `observable-twice` (error), a name each part reading one of its studies
   before it, in the reading order (projects.md § 4), gives an observable too;
 - at `observe.py` and its line: `not-python`, `top-level`, `defs-not-a-chain`, `bad-import` (error),
@@ -43,7 +47,7 @@ from femkit.core.schema import field_extras, Model, as_quantity, as_reference, c
 from femkit.core.units import UnitError
 from femkit.core.sentence import lines, say
 from femkit.engines.person import functions
-from femkit.models import defs
+from femkit.models import axes, defs
 from femkit.models.parts import cited
 from femkit.models.study import cites
 from femkit.models.typed import Typed, unit_said
@@ -56,7 +60,7 @@ KEY = "models.observables"   # the key the layout names this schema by (projects
 OBSERVABLE = "observable"    # its object type, whose table the layout's declaration names (projects.md § 4)
 #: The shape of a case's observables' file, `observables.nc`, its `schema` attribute (models.md §§ 2,
 #: 10.1): written by the observe stage from its document, held on read by the results domain.
-OBSERVED = 2
+OBSERVED = 3
 ARGUMENTS = 1                # an observable's function takes one argument, `case` (models.md § 5.2)
 
 Name = Annotated[str, Field(pattern=whole(STEP))]   # an observable's name: one step of the name rule
@@ -136,7 +140,34 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
                 yield c.issue(part, *at, "dims", dim, code="bad-unit",
                               sentence=say("the unit of {name}'s coordinate {dim} does not read: {why}", name=name,
                                            dim=dim, why=exc.sentence))
+    yield from _dimensions(c, part, data, table)
     yield from _twice(c, part, data, table)
+
+
+def _dimensions(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:
+    """One dimension, one unit in a part (models.md § 5.2), its observables sharing one file: each
+    later observable whose `dims` gives a dimension another unit than the first gave it,
+    `dimension-two-units`, at its `dims.<dimension>`, in the file's order, naming the first and its
+    unit, its right value; and each `dims` dimension named as a dimension of the loop of a study the
+    part reads, whose coordinate and unit the file holds already, `dimension-of-loop`, naming each such
+    study."""
+    first: dict[str, tuple[str, str]] = {}
+    for name, o in data.observables.items():
+        for dim, unit in o.dims.items():
+            earlier, given = first.setdefault(dim, (name, unit))
+            if earlier != name and given != unit:
+                yield c.issue(part, *table, name, "dims", dim, code="dimension-two-units", right=given,
+                              sentence=say("{dimension} is in {unit} here and in {given} in {earlier}; the part's "
+                                           "observables share one file, where a dimension has one unit",
+                                           dimension=dim, unit=unit, given=given, earlier=earlier))
+    looped = [(study.address.name, {d for d, _ in axes.loop(c, study)}) for study in reads(c, part)]
+    for name, o in data.observables.items():
+        for dim in o.dims:
+            studies = [study for study, dims in looped if dim in dims]
+            if studies:
+                yield c.issue(part, *table, name, "dims", dim, code="dimension-of-loop",
+                              sentence=say("{dimension} is a dimension of the loop of {studies}, which the file holds "
+                                           "already: give it another name", dimension=dim, studies=studies))
 
 
 def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]

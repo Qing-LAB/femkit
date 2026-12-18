@@ -183,26 +183,12 @@ def test_a_table_that_reads_a_text_two_ways_or_states_a_wrong_unit_does_not_load
     assert at in [path for path, _ in caught.value.problems]
 
 
-@pytest.mark.parametrize("value, shown", [(Fraction(1, 40), "0.025"), (Fraction(-3, 2), "-1.5"), (Fraction(5), "5"),
-                                          (Fraction(-1, 40), "-0.025"), (Fraction(1, 10**6), "0.000001"),
-                                          (Fraction(1, 3), "1/3"), (Fraction(-2, 7), "-2/7")])
-def test_a_value_is_shown_as_its_exact_decimal_where_it_has_one(value, shown):
-    """Fails if a value a case holds is shown other than exactly — its decimal where its
-    denominator has no prime but 2 and 5, else `p/q` — or its decimal does not read back as the
-    same value (core.md § 11: `decimal`, "a value for a person, exactly: its decimal where it has
-    one, else p/q"; "Every operation keeps it exact")."""
-    from femkit.core.units import decimal, number
-    assert decimal(value) == shown
-    if "/" not in shown:
-        assert number(shown) == value
-        assert persist.exact_number(shown) == value and sentence.toml_line(value) == shown
-
-
 def test_a_value_is_shown_in_the_first_display_unit_of_its_dimension_else_its_canonical_one():
     """Fails if a value shown to a person is not in the first of a study's display units that
     measures its dimension — or, with none, in its canonical unit, exactly — or a plain number is
-    given a unit (core.md § 11: "Only a surface shows a value to a person: in a study's display
-    units, or else in its canonical unit"; `shown`; models.md § 5, `display`)."""
+    given a unit (core.md § 11: "`Units.shown` shows a quantity in the unit `displayed` gives: the
+    first unit of the list it is handed that measures the quantity's dimension, else its canonical
+    unit"; models.md § 3, "Shown to a person")."""
     from femkit.core.units import number
     units = catalogue.units(kit.ctx())
     gap = Quantity(Fraction(5, 10**9), (("length", 1),))
@@ -215,3 +201,17 @@ def test_a_value_is_shown_in_the_first_display_unit_of_its_dimension_else_its_ca
     assert read(units.shown(gap, ["V", "nm", "um"])) == (gap.value, "nm")      # the first that measures a length
     assert read(units.shown(gap)) == read(units.shown(gap, ["V"])) == (gap.value, units.si(gap.dimension))
     assert number(units.shown(Quantity(Fraction(3, 2)), ["nm"])) == Fraction(3, 2)   # bare: no unit
+
+
+@pytest.mark.parametrize("declared, said", [("V", "V"), ("mV", "V"), ("nm", "m"), ("uF/m", "F/m"), ("kg", "kg"),
+                                            ("eV", None)])
+def test_a_values_si_unit_is_its_declared_unit_with_its_prefixes_dropped_where_that_is_coherent(declared, said):
+    """Fails if the SI unit a value declared in ``declared`` is said in is not that unit with each SI
+    prefix dropped where its unprefixed symbol is coherent — `V` for `mV`, `m` for `nm`, `F/m` for
+    `uF/m`, `kg` as it is — or, where no such unit is coherent, the SI unit of its dimension (core.md
+    § 11, `coherent`: "each SI prefix dropped where its unprefixed symbol is coherent, where that is
+    one coherent SI unit of its dimension ... else `si`'s")."""
+    units = catalogue.units(kit.ctx())
+    dimension = units.unit(declared).dimension
+    assert units.coherent(declared, dimension) == (said or units.si(dimension))
+    assert units.unit(units.coherent(declared, dimension)) == Quantity(Fraction(1), dimension)

@@ -51,7 +51,7 @@ from femkit.core import persist
 from femkit.core.text import count
 from femkit.core.persist import Inline, CommentedKey, commented_text
 from femkit.core.schema import Declared, Model, allowed, declared_by, described, field_named, pointer
-from femkit.core.sentence import Sentence, one_of, say, spoken
+from femkit.core.sentence import Sentence, numeral, one_of, say, spoken
 from femkit.core.units import Quantity, UnitError, Units, number
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.importers import Importer, ModelRecord, TableRecord, property_of
@@ -273,16 +273,16 @@ def _table(record: dict[str, Any], mapping: TableRecord, variable: str, read: Ca
     for i, cells in enumerate(lines, 1):
         if len(cells) != width:
             raise refused("bad-value", say("row {row} of its {key} holds {count}, not {width}: the {variable}, then "
-                                           "{columns}", row=say(str(i)), key=mapping.data,
-                                           count=say(count(len(cells), "number")), width=say(str(width)),
+                                           "{columns}", row=numeral(i), key=mapping.data,
+                                           count=say(count(len(cells), "number")), width=numeral(width),
                                            variable=spoken(variable), columns=list(mapping.columns)))
         for cell in cells:
-            read(cell, say("a value of row {row} of its {key}", row=say(str(i)), key=mapping.data))
+            read(cell, say("a value of row {row} of its {key}", row=numeral(i), key=mapping.data))
     out = "".join(",".join(row) + "\n" for row in [[variable, *mapping.columns], *lines]).encode("utf-8")
     try:
         rows(out, mapping.convention)
     except TableError as exc:
-        raise refused("bad-value", say("row {row} of its {key}: {why}", row=say(str(exc.line - 1)), key=mapping.data,
+        raise refused("bad-value", say("row {row} of its {key}: {why}", row=numeral(exc.line - 1), key=mapping.data,
                                        why=exc.why)) from None
     return out, [lines[0][0], lines[-1][0]]
 

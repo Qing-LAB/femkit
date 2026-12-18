@@ -28,7 +28,7 @@ import tomlkit
 
 from femkit.core.errors import PlanStale, Refused, UsageError
 from femkit.core.paths import nearest_existing
-from femkit.core.sentence import BARE, Sentence, number_text, say, toml_line
+from femkit.core.sentence import BARE, Sentence, say, toml_line
 
 PRIVATE_FILE = 0o600
 PRIVATE_DIR = 0o700
@@ -900,8 +900,8 @@ def _inline(value: Any) -> Any:
         array.extend(_inline(v) for v in value)
         return array
     if isinstance(value, (Fraction, Decimal)):     # an exact number, as the TOML number it is
-        text = str(value) if isinstance(value, Decimal) and value.is_finite() else number_text(Fraction(value))
-        if text is None:
+        text = str(value) if isinstance(value, Decimal) and value.is_finite() else toml_line(Fraction(value))
+        if "/" in text:
             raise ValueError(f"{value} has no decimal, and a TOML number is written as one")
         if not any(mark in text for mark in ".eE"):            # a decimal as written: `1.9370`, `1E-9`
             return tomlkit.items.Integer(int(text), tomlkit.items.Trivia(), text)

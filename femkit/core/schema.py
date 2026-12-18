@@ -27,7 +27,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 from femkit.core import dirs, persist
 from femkit.core.errors import Refusal
 from femkit.core.markdown import headings
-from femkit.core.sentence import (BARE, Placeholder, Sentence, in_file, lines, one_of, parsed, say, spoken,
+from femkit.core.sentence import (BARE, Placeholder, Sentence, in_file, lines, numeral, one_of, parsed, say, spoken,
                                    toml_line)
 
 if TYPE_CHECKING:
@@ -485,7 +485,7 @@ def not_toml(text: str, exc: tomllib.TOMLDecodeError) -> Problem:
             last = entries[-1]
             first = next((e for e in entries if e.path == last.path and e.line < last.line), None)
             both = " (lines {first} and {last})" if first else ""
-            at = {"first": say(str(first.line)), "last": say(str(last.line))} if first else {}   # places, in words
+            at = {"first": numeral(first.line), "last": numeral(last.line)} if first else {}   # places, in words
             if last.header and (first is None or first.header):
                 return Problem(key_path(last.path), say("the table {header} is written twice" + both,
                                                         header=f"[{key_path(last.path)}]", **at), line=last.line)

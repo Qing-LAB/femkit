@@ -33,7 +33,7 @@ Importing any core module reads no file, probes nothing and starts nothing.
 | `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it. It also offers the checkout femkit runs from, its install script, and how femkit starts its own Python programs | 3 |
 | `homerule` | the schema of the home's rule, `home.toml`, which is `HomeRule` with its folders, `HomeFolders`, and its one load, `load(root)`. `VARIABLE` is the pattern of the variable's name it holds. `dirs` reads the rule by it, and so does the catalogue, for `schema check` | 3 |
 | `clock` | how femkit writes a moment, `stamp`: in UTC, as ISO 8601, to the second. Every record, event log and server log line writes moments so, and so do a study's kept values, in their `date_created` ([`models.md`](models.md) § 3). Its one reader, `from_stamp`, reads such a moment back from a record, as a job's start is read against its wall ([`jobs.md`](jobs.md) § 5.1, rule 4). It also offers the one moment for a name, `moment_name`: UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`, safe in any file system, and its one reader, `from_name`. An operation's folder, a trash entry and a demo's `replaced/<moment>/` are named by it. Each such moment is taken when its step runs, and a plan never holds one ([`api.md`](api.md) § 3). The module uses the standard library only, by design, because the supervisor and a program inside an environment write moments too. It travels beside each program a run carries, as `process` does ([`framework.md`](framework.md) § 1), so that program writes moments by it too | 6 |
-| `sentence` | the message renderer: a sentence a person reads, held as its template and its values, each value formed by its type. It also holds the placeholder grammar's one reader, `parsed`. It uses the standard library alone, lies below every other module of the core, and travels beside each program a run carries | 12 |
+| `sentence` | the message renderer: a sentence a person reads, held as its template and its values, each value formed by its type. It also holds the placeholder grammar's one reader, `parsed`; the one exact complex number, `Complex`; the one reading of a number the store holds, `stored`; the one writer of a number a person reads, `number_text`, with its form in words, `numeral`; and the one writer of a number with its unit that a file's text names, `file_number`. It uses the standard library alone, lies below every other module of the core, and travels beside each program a run carries | 12 |
 | `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or a tree. `nearest_existing(path)`: where a place not made yet would be made | 3 |
 | `schema` | `Model`, the loader and `DefinitionError`. Each `Problem`, said in plain words with what would be right. The placeholder grammar. A field's help, and the check that holds a template to it. The one reading of what a name most likely meant, `nearest` and `meant`: "did you mean `x`?", and `closest`, the names that would do, the closest first | 2 |
 | `persist` | every write. It writes atomic files and streams, appends, copies and removes. It writes a new folder whole, empties or replaces a folder whole, and unpacks an archive. It reads and writes TOML and JSON, and reads a TOML text's keys with the comments above them | 4 |
@@ -46,9 +46,9 @@ Importing any core module reads no file, probes nothing and starts nothing.
 | `units` | the unit table's schema, `Quantity` and `Units`. One grammar reads a quantity, a unit and an expression of named quantities, and converts between units. Beside it lies the grammar of a formula of a value varying in space, `Units.formula`, not built yet (§ 11.1) | 11, 11.1 |
 | `text` | how each of these is shown: a value as a person types it (`show`), a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block. A sentence, and each value in it, is the message renderer's (§ 12) | [`api.md`](api.md) § 4.4 |
 | `markdown` | `headings(text)` gives a Markdown document's headings, each a `Heading` with its link anchor, and `anchor(title)` gives one title's anchor, by GitHub's rule. A formulation's section check, the document viewer and a field's own section of the manual (`schema.section`) read it, so a section named in data or on a field always agrees with its anchor. `plain(text, link)` turns a Markdown text into one line of plain text, writing each link as `link` writes it: an importer's citation is made so ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
-| `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field` and `Table`. Every next step is an `Action`. A help's place in the manual is a `Chapter`, which `explained` alone reads from a field's own `manual`. `Verb` is an operation's name with its request model and its manual chapter, one per name. The module also holds the verbs femkit's start hands down, through `provide` and `verb` ([`api.md`](api.md) §§ 2, 6) | [`web.md`](web.md) § 7 |
+| `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field` and `Table`. Every next step is an `Action`. `column` is the one maker of a table's column: a field's, or one for each name a field holds ([`web.md`](web.md) § 7.5). A help's place in the manual is a `Chapter`, which `explained` alone reads from a field's own `manual`. `Verb` is an operation's name with its request model and its manual chapter, one per name. The module also holds the verbs femkit's start hands down, through `provide` and `verb` ([`api.md`](api.md) §§ 2, 6) | [`web.md`](web.md) § 7 |
 | `commandline` | the one mapping between a request's fields and a command's arguments, both ways. The command line parses by it, and an `Action` is written as a command by it. `contradicting` is the one sentence for two options that clash, each named as the person gave it, and `neither` the one for none given of two a request takes one of, each named as the person types it, with its value (§ 9). The module also reads the command line's own declaration, `commandline.toml`, which holds its own options and words, by its model, `CommandLine`, once (`declared()`) | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
-| `reports` | each result's own report lines and the headings its next steps stand under, `femkit/data/reports.toml`, keyed by operation, by its model, `Reports`, read once (`declared()`): a report is built from its fields alone, with no context ([`api.md`](api.md) § 2.4). `said` and `line` fill a line's values by the message renderer (§ 12) | [`web.md`](web.md) § 7.7 |
+| `reports` | each result's own report lines, the headings its next steps stand under and the help of each column its report names by data ([`web.md`](web.md) § 7.5), `femkit/data/reports.toml`, keyed by operation, by its model, `Reports`, read once (`declared()`): a report is built from its fields alone, with no context ([`api.md`](api.md) § 2.4). `said` and `line` fill a line's values by the message renderer (§ 12) | [`web.md`](web.md) § 7.7 |
 | `operations` | `Context`, `Plan`, `Step`, `Result`, `Outcome`, `Observer`, `operation` and `run_steps`. The one refusal of a bad request, at its one door, `Operation.request_from`: `refused`, and `paired` for what its fields declare of each other (§ 2). Also an operation's address and its folder | [`api.md`](api.md), § 6 |
 | `reading` | what a read rests on, observed as it runs: `recorded()`, each file one request opens and each folder it lists, by the interpreter's audit events, with their times and sizes; `looked` and `until`, what no event shows, each added by the one place that does it; and `RestsOn.still()`, whether all of it still stands, by times and sizes alone, opening no file | [`api.md`](api.md) § 2.4 |
 
@@ -474,7 +474,9 @@ one door for netCDF in the control process.
   xarray, as one model describes it. The model covers its global attributes,
   and each variable's dimensions, attributes and values. Each value is a
   plain number of its stored type. A complex value follows netCDF4's complex
-  convention.
+  convention. A reader that needs a value as an exact number reads it by
+  `sentence.stored`, the one rule (§ 12). Each file's model builds on the one
+  typed model of a stored variable ([`models.md`](models.md) § 3).
 - Its `schema` attribute is held to its model, as a record's `schema` is. A
   file that is no netCDF, or that states another shape, is there and does
   not read.
@@ -593,8 +595,8 @@ class Read: there, value, problem; reads               # its answer: there or no
                                                        # read; `reads` when there with no problem
 NETCDF_LOCK                                            # held around every call into the netCDF-C library
 def read_document(path, empty="") -> TOMLDocument     # a TOML file to edit, its comments and order kept
-def exact_number(text) -> Decimal | float              # a TOML float's text, as the exact decimal it states
-def number_text(value: Fraction) -> str | None         # an exact number's decimal text, which exact_number reads back
+def exact_number(text) -> Decimal | float              # a TOML float's text, as the exact decimal it states;
+                                                       # it reads back a number in its file's form (below)
 def toml_document(text) -> TOMLDocument                # a TOML text, as read_document reads a file: the door's
                                                        # text a person typed, never parsed elsewhere
 def write_document(path, doc) -> Path                  # atomic
@@ -667,6 +669,24 @@ These rules hold for every file:
   returns.
 - Every read of a file femkit declares or writes goes through these
   functions too: `read_text`, `read_bytes`, `read_json`, `sha256`.
+- **A file keeps each value in its own type.** A file femkit writes, TOML,
+  JSON or the one store, is data, never text for a person. Each value is
+  written in its file's form, by these functions alone:
+  - a whole number as a whole number, in its digits, `12000`;
+  - a double as the decimal Python writes for it, which reads back as the
+    same double, `0.1`;
+  - an exact number as its exact decimal, which `exact_number` reads back
+    as the same number. TOML has no `p/q`, so a number with no decimal is
+    refused;
+  - in the one store, each value in its stored type
+    ([`models.md`](models.md) § 3).
+
+  A value on one line, as its file writes it, is written by the same form
+  (`sentence.toml_line`). A number with its unit that a file's text names,
+  such as a case's point in a stored file's provenance or a case's label,
+  is written by the same form too, its unit after it
+  (`sentence.file_number`). The rule by which a number is written for a
+  person (`sentence.number_text`, § 12) never reaches a file.
 
 ## 5. Locks — `core/locks.py`
 
@@ -1338,14 +1358,27 @@ class Units:
                                                                    # included
     def unit(self, text: str) -> Quantity                         # a unit, or a product of them; `1` a plain number
     def si(self, dimension) -> str                                 # a dimension's SI unit, as a definition reads it
-    def coherent(self, written, dimension) -> str                  # the unit a value in SI is said in: the one its
-                                                   # declaration writes where that is one coherent SI unit of
-                                                   # its dimension, `V`, `F/m`; else `si`'s — a loop's
-                                                   # coordinate, a name under `defs`
+    def coherent(self, declared, dimension) -> str                 # the unit a value in SI is said in: the one its
+                                                   # declaration writes, each SI prefix dropped where its
+                                                   # unprefixed symbol is coherent, where that is one coherent
+                                                   # SI unit of its dimension, `V` for `mV`, `m` for `nm`, `F/m`
+                                                   # for `uF/m`; else `si`'s. The one spelling of a value's SI
+                                                   # unit: every `units` the one store writes, a name under
+                                                   # `defs`, and a value shown where no display unit measures it
     def measure(self, written, names=None) -> Quantity | list      # the one reader of the quantity form: `{value,
                                                    # unit}`, a plain number, or a definition's name from `names`.
                                                    # A text is an error whose right is the table to write
     def convert(self, quantity: Quantity, unit: str) -> Fraction   # its value in that unit
+    def between(self, value, held: str, unit: str) -> float | complex
+                                                   # a number the store holds in the named unit `held`, in the
+                                                   # named unit `unit`: read by `sentence.stored`, then `nearest`;
+                                                   # a complex one part by part
+    def nearest(self, quantity: Quantity, unit: str) -> float      # its value in that unit, `convert`'s, as the
+                                                   # nearest double: what a script and `between` are handed
+    def nearest_in_base(self, quantity: Quantity, base) -> float   # `in_base`'s value as the nearest double: what an
+                                                   # engine's write is handed in its base units
+    def in_si(self, value: Fraction | Complex, unit: str)         # a number written in `unit`, in its canonical units,
+                                                   # exactly; a `Complex` part by part: a definition's value
     def megabytes(self, count: int) -> int                         # ``count`` megabytes in bytes: the one megabyte
     def in_base(self, quantity: Quantity, base) -> Fraction        # its value in a set of base units: each base
                                                    # dimension's unit, as an engine's definition declares them.
@@ -1353,11 +1386,14 @@ class Units:
                                                    # names one (§ 11.1)
     def canonical(self, dimension) -> str | None                   # a base dimension's canonical unit: `m`
     def of(self, dimension) -> list[str]                           # every symbol of it, prefixed ones included
-    def shown(self, quantity, display=()) -> str                   # a value for a person, in the first unit of
-                                                   # `display` its dimension has, else its canonical unit
+    def shown(self, quantity, display=(), declared=None) -> str    # a quantity for a person: in the unit
+                                                   # `displayed` gives, written by `sentence.number_text`
+    def displayed(self, dimension, display=(), declared=None) -> str
+                                                   # the unit a value of that dimension shows in: the first unit
+                                                   # of `display` that measures it, else its canonical unit as
+                                                   # `coherent(declared, dimension)` spells it
 
 def number(text: str) -> Fraction              # one decimal number, as the grammar reads it, exactly: a table's cell
-def decimal(value: Fraction) -> str            # a value for a person, exactly: its decimal where it has one, else p/q
 class UnitError(ValueError)                    # names the text, and what in it is wrong
 ```
 
@@ -1404,7 +1440,10 @@ engine's `engine.toml` declares them instead
   operation keeps it exact. A value is held in its dimension's canonical
   unit. That is coherent SI, with plane angle a base dimension of its own,
   held in degrees, so that a written angle stays exact. A radian would need
-  π, and the table has none.
+  π, and the table has none. A complex number is held exactly as a
+  `Complex`, and a number the one store holds is read exactly by one rule,
+  `stored`: both are the message renderer's, since every program a run
+  carries needs them too (§ 12).
 - **One grammar** reads a unit, such as `"F/m"`, `"W/m^2"` or `"C^2/(N
   m^2)"`, and nothing else. It reads unit symbols; `*`, `/` and
   juxtaposition (`kg m/s^2`), left to right; parentheses; and `^` with an
@@ -1448,8 +1487,23 @@ engine's `engine.toml` declares them instead
 
   Raised inside a schema validator, a `UnitError` is that field's problem
   (§ 2).
-- Only a surface shows a value to a person: in a study's display units, or
-  else in its canonical unit ([`models.md`](models.md) § 5).
+- **Converted one way.** `convert` is the one conversion of an exact
+  quantity into a named unit, and `in_si` of a written number, a complex
+  one part by part, into its canonical units. `nearest` is `convert`, then
+  the nearest double: the one step that turns an exact value into the
+  double a program is handed. A length a script reads in its frame's unit
+  is one ([`geometry.md`](geometry.md) § 2). `nearest_in_base` is its twin
+  for a value an engine's write is handed in its base units (`in_base`). `between` is the one conversion of a
+  number the store holds in one named unit into another: read exactly by
+  `sentence.stored` (§ 12), then `nearest`; a complex one part by part.
+- **Shown in one unit, written one way.** Only a surface shows a value to a
+  person. `Units.shown` shows a quantity in the unit `displayed` gives: the
+  first unit of the list it is handed that measures the quantity's
+  dimension, else its canonical unit, as `coherent` spells it from the unit
+  it was declared in: `V` for a value declared in `mV`. It writes it by the one writer of a number,
+  `sentence.number_text` (§ 12). Which list each value is shown with, a
+  study's display units or the unit it was declared in, is
+  [`models.md`](models.md) § 3's.
 
 ### 11.1 A field's formula — a value varying in space
 
@@ -1609,6 +1663,19 @@ def toml_line(value), from_home(path), word(w), typed(words)
                                                  # a word of a command line, a command line's words
 Placeholder, parsed, PLACEHOLDER                 # the grammar's one reader (§ 2.1), and its pattern, which
                                                  # the page reads from the bundle's grammar (web.md § 8.1)
+
+@dataclass(frozen=True)
+class Complex:                                   # an exact complex number, with exact arithmetic: a material's
+    re: Fraction                                 # complex data, a definition's complex value, a complex number
+    im: Fraction = Fraction(0)                   # the store holds
+def stored(value: int | float | complex) -> Fraction | Complex
+                                                 # a number the one store holds, read exactly (below)
+def number_text(value, unit: str = "1") -> str  # the one writer of a number a person reads: `0.025`, `1/3`, `5 nm`,
+                                                 # `1.5 - 0.25i V` (below)
+def numeral(value, unit: str = "1") -> Sentence  # a number as words of a sentence, by number_text, never set
+                                                 # apart: a line's number, a count (below)
+def file_number(value, unit=None, gap=" ") -> str  # a number with its unit a file's text names, in its file's
+                                                 # form (§ 4): a case's point in a file's provenance, a label
 ```
 
 A sentence a person reads is made here: a refusal's (§ 9), a finding's
@@ -1652,8 +1719,10 @@ carries.
   | the value | its form | an example |
   |---|---|---|
   | a name or a word, a `str`: a key, a part's, a group's or a project's name, an option, a word the person typed | as it is, set apart | `` `bowtie` `` |
-  | a quantity, the text `Units.shown` writes (§ 11) | as a name is | `` `0.1 m` `` |
-  | a value from a file, by `in_file`; a number, a table, `true` or `false`, by its type | as its file writes it, TOML on one line, set apart; cut | `` `{value = 0.1, unit = "m"}` ``, `` `"bias"` ``, `` `4` `` |
+  | a number in its unit, the text `number_text` writes with the unit, `Units.shown`'s among it | as a name is | `` `0.1 m` ``, `` `1.5 - 0.25i V` `` |
+  | a number, by its type: an `int`, a `float`, a `Decimal`, a `Fraction`, a `Complex` | by `number_text`, set apart; cut | `` `4` ``, `` `0.1` ``, `` `1.5 - 0.25i` `` |
+  | a number in words, by `numeral`: a line's number, a count, a time | by `number_text`, never set apart | line 12; 3 of the shapes |
+  | a value from a file, by `in_file`; a table, `true` or `false`, by its type | as its file writes it, TOML on one line, each number in it in its file's form (§ 4), never by `number_text`, set apart; cut | `` `{value = 0.1, unit = "m"}` ``, `` `"bias"` ``, `` `{value = 12000, unit = "m"}` `` |
   | a path, a `Path` | from `~` where it lies under the home folder, set apart | `` `~/projects/bowtie` `` |
   | a command line's words, by `command_words` | as a person types them: each word quoted for the shell only where it needs it, the words joined by spaces, set apart | `` `module load mamba` `` |
   | a value a person's Python returned, by `returned` | as Python writes it, on one line, set apart; cut | `` `array([1., 2.])` `` |
@@ -1673,6 +1742,58 @@ carries.
     value so outside a sentence ([`api.md`](api.md) § 4.4). A finding's
     `right` and `choices` are written by the form of a value from a file
     (§ 10), and `persist` writes a value on one line by that form too.
+- **Numbers, read and written one way.** Every program a run carries
+  reads and writes numbers as femkit does, so the one reading of a stored
+  number, the one exact complex number and the one writer of a number a
+  person reads lie here, beside the renderer that forms every value.
+  - **A complex number is held exactly** as a `Complex`: its real and
+    imaginary parts, each an exact rational, with exact arithmetic. It is
+    the one exact complex number in femkit. A material's complex data is
+    computed in it ([`materials.md`](materials.md) § 6), and a
+    definition's complex value, written `[real, imaginary]`, is held as one
+    ([`models.md`](models.md) § 3).
+  - **A number the one store holds is read one way**, by `stored`. A whole
+    number is itself. A double is read as its shortest decimal, exactly:
+    the decimal Python's `repr` writes, the shortest that reads back as the
+    same double. So the double nearest 0.1 is read as `1/10`, never as its
+    whole binary expansion. A complex number is read part by part, as a
+    `Complex`. The basis: that decimal reads back as the same double, so it
+    loses nothing the double holds, and a value written as `0.1`, or
+    computed as `5e-09`, reads as the decimal it was. Every reader of the
+    store reads its numbers by it ([`models.md`](models.md) § 3).
+  - **A number a person reads is written one way**, by `number_text`,
+    wherever femkit writes one for a person: in a sentence (above); in a
+    report's line or a table's cell ([`api.md`](api.md) § 2.3;
+    [`web.md`](web.md) § 7.5); in a card's fact and a step's description.
+    It never writes a number into a file: a file keeps each value in its
+    own type, by `persist`'s forms (§ 4). It writes:
+    - a whole number by its type, an `int`, such as a count, always in its
+      plain digits, at any size: `25000` elements, never `2.5e+04` (the
+      person, 2026-12-17: "plain digits for counts");
+    - every other number, a measured value, exactly, in its shortest form,
+      by its size whatever its fractional part: a plain decimal where its
+      size is from 0.0001 up to below 10 000, `0.025`, `1500.5`, `200 Hz`,
+      `2000 Hz`; with an exponent from 10 000 up and below 0.0001, as
+      Python writes one, `2.50005e+04`, `2e+14 Hz`, `2.5e+04 V/m` for a
+      value written `2.5e4`, `1e-09`, `1.602176634e-19`. Its digits always
+      read back as exactly the number held (the person, 2026-12-17: "use
+      the exponent form, scientific notion when it makes sense"; "i think
+      beyond a couple of thousands human eye would not be able to make
+      sense at first glance"; "by type, but when big numbers come in,
+      scientific notion makes more sense"; "it reads better when we say
+      200Hz or 2000Hz, so type is not the only thing");
+    - an exact number with no decimal as `p/q`, `1/3`;
+    - a double as `stored` reads it, so as its shortest decimal, written
+      the same way: `0.1`, `1e-09`;
+    - a complex number as its real part, then `+` or `-` and the size of
+      its imaginary part, followed by `i`: `1.5 - 0.25i`, and `(1/7)i` for
+      an imaginary part with no decimal (the person, 2026-12-17);
+    - then its unit, after a space: `5 nm`, `1.602176634e-19 C`,
+      `1.5 - 0.25i V`. A plain number's unit, `1`, is never written: `2`.
+
+    Which unit a value is written in is not the writer's to choose: a
+    quantity's is `Units.shown`'s (§ 11), and a value of the models
+    domain's is [`models.md`](models.md) § 3's.
 - **One cut length.** `LONG` is 60 characters. A value from a file, or one a
   person's Python returned, that is longer is cut to it inside a sentence,
   its last character `…`.
@@ -1726,8 +1847,8 @@ carries.
   - It is declared in `programs.toml` with `beside`, as `process` and
     `clock` are, so it travels beside every program a run carries
     ([`framework.md`](framework.md) § 1).
-  - So a stage program, an engine's parser and femkit itself form a value
-    one way, and a run's log reads the same when a job runs with no femkit.
+  - So a stage program, an engine's parser and femkit itself form a value,
+    and read and write a number, one way, and a run's log reads the same when a job runs with no femkit.
 - **The format pages are documents, not sentences.** Their generator
   writes a value as Markdown code itself
   ([`definitions.md`](definitions.md) § 2.3).

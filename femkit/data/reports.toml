@@ -208,6 +208,12 @@ changed_many = "{cases} of {study} no longer made hold material data that change
 results = "{study} in {engine}: {cases} with results"
 array = "{observable} of {case}, over {over}"
 more = "to see more"
+# a case's array, in place of its value: the dimensions it lies over
+over = "over {dimensions}"
+# the help of a column named by data: an observable's in the table of every case, and an array's
+# coordinate's in its own table
+observable = "the observable {name}: its value in each case, in {unit}"
+coordinate = "the coordinate {name} of each point, in {unit}"
 
 [lines."config.path"]
 home = "femkit's home: {home}   # chosen by {chosen}"

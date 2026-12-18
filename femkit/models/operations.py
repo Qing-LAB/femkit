@@ -118,7 +118,7 @@ def facts(whole: Checked, ctx: Context) -> dict[str, list[view.Fact]]:
     if o is None:
         return out
     d = definitions.declared(whole.opened, ctx)
-    values = {**d.constants(), **{n: float(q.value) for n, q in whole.c.definitions.items()}}
+    values = {**d.constants(), **d.complexes, **{n: q.value for n, q in whole.c.definitions.items()}}  # exact, as held
     return out | {str(Address(o.part, None, (*o.keys, n))): [
         view.Fact(label=shown.value, value=definitions.shown(whole.c.units, d, n, v))]
         for n, v in values.items() if n in d.table}

@@ -34,7 +34,7 @@ from femkit.envs import fingerprints, layout, manager
 
 from femkit.core.persist import read_record
 from femkit.core.schema import none_of
-from femkit.core.sentence import Sentence, lines, say
+from femkit.core.sentence import Sentence, lines, numeral, say
 from femkit.envs.records import ChecksRecord, Manifest
 from femkit.envs.requests import ENV_LIST, LogRequest
 
@@ -163,7 +163,7 @@ class EnvFacts:
         absent = self.opt_in_absent
         if not absent or self.prefix_kind != "environment":
             return None
-        return say("{name} lacks {n} of its {tools}: {items}", name=self.name, n=say(str(len(absent))),
+        return say("{name} lacks {n} of its {tools}: {items}", name=self.name, n=numeral(len(absent)),
                    tools=say(text.count(len(self.opt_in_present), "developer tool")), items=opt_in_said(absent))
 
     @property

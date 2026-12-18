@@ -8,15 +8,14 @@ of the one store.
 DOCUMENT is the JSON document femkit writes for one run, in the shape `document` gives it — the
 one home of that shape, which femkit's control side builds it by: its `schema`; `file`, the
 person's `definitions.py`, as femkit read it, copied beside the document; `definitions`, each
-definition by its name — its `type` (`int`, `float` or `complex`), `units`, its SI unit as text,
-`declared_unit`, its unit as the project file declares it, `long_name`, what it is — the comment
-above its table, else its name — and, for a computed one, `function`, the function that computes
-it, its `line` in the file, and `needs`, the computed definitions it reads, through any function it
-calls; `order`, the computed ones in the order their reads give; `sets`, each set of the constants,
-every constant by its name with its value in SI — a number of its type, a complex one `[real,
-imaginary]`; `axes`, each axis whose `function` returns its values, by its key — its function, its
-`line`, `needs`, the computed definitions it reads, and `units`, the SI unit of what it varies —
-and `written`, the constants as written, which those functions are called at, before any point is
+definition by its name — its `type` (`int`, `float` or `complex`) and its `attributes`, the table
+the one store's writer puts on it, by the store's names (`values.UNITS` and the rest; models.md § 3,
+"One vocabulary"), and, for a computed one, `function`, the function that computes it, its `line` in
+the file, and `needs`, the computed definitions it reads, through any function it calls; `order`,
+the computed ones in the order their reads give; `sets`, each set of the constants, every constant
+by its name with its value in SI — a number of its type, a complex one `[real, imaginary]`; `axes`,
+each axis whose `function` returns its values, by its key — its function, its `line`, `needs`, the
+computed definitions it reads, and its `attributes`, as a definition's — and `written`, the constants as written, which those functions are called at, before any point is
 formed (models.md §§ 3, 5.1); and `attributes`, the file's provenance — the study, the SHA-256 of `definitions.py`,
 the script that computes them, of the project file's `[definitions]` table, and the environment
 with its install fingerprint — which VALUES carries as its own attributes, beside its `schema`.
@@ -44,7 +43,7 @@ With no failure it writes VALUES whole, through the one store's writer (`values.
 VALUES (models.md § 3, "The kept values"): along one dimension, `set`, one entry per set; one
 variable per constant and per computed definition, of its declared type — a complex one by
 netCDF4's complex convention — each with its metadata; one variable per computed axis, by its key,
-along a dimension of its own, its values in SI; the file's `schema`, `SHAPE`, the
+along a dimension of its own, its values in SI, each with the attributes the document hands it; the file's `schema`, `SHAPE`, the
 document's attributes, as its own, and `date_created`, when it computed them, as femkit writes a
 moment (`clock.stamp`): provenance alone, never compared.
 
@@ -70,8 +69,8 @@ from femkit.engines.person import binding
 from femkit.engines.person import values as typed
 from femkit.engines.person.values import Failed
 
-DOCUMENT = 3                   # the shape of the document femkit hands it
-SHAPE = 6                      # the shape of the file of values, its `schema` (models.md § 2)
+DOCUMENT = 4                   # the shape of the document femkit hands it
+SHAPE = 7                      # the shape of the file of values, its `schema` (models.md § 2)
 DIMENSION = "set"
 #: The attribute saying when the values were computed, by the name the ACDD conventions give it:
 #: provenance alone, never compared (models.md § 3).
@@ -229,11 +228,9 @@ def write(path: str, document: dict, values: list[dict], axes: dict[str, list]) 
     key, in SI; the document's attributes the file's, beside its `schema` and `date_created`, this
     moment — when they were computed."""
     variables = {name: {"type": spec["type"], "dims": (DIMENSION,), "values": [v[name] for v in values],
-                        "units": spec["units"], "declared_unit": spec["declared_unit"],
-                        "long_name": spec["long_name"]}
+                        "attributes": spec["attributes"]}
                  for name, spec in document["definitions"].items()}
-    variables |= {key: {"type": "float", "dims": (key,), "values": axes[key], "units": spec["units"],
-                        "declared_unit": spec["units"], "long_name": key}
+    variables |= {key: {"type": "float", "dims": (key,), "values": axes[key], "attributes": spec["attributes"]}
                   for key, spec in document["axes"].items()}
     typed.write(path, variables, {typed.SCHEMA: SHAPE, **document["attributes"], CREATED: clock.stamp()})
 

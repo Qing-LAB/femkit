@@ -52,7 +52,7 @@ from femkit.core.errors import Refusal, Refused, Unstated
 from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, QUANTITIES, Measure, Model, field_extras, key_path, names_in, parse_text
 from femkit.core.sentence import Sentence, say, spoken
-from femkit.core.units import Quantity, UnitError, Units, decimal
+from femkit.core.units import Quantity, UnitError, Units
 from femkit.geometry.component import Frame
 from femkit.geometry.recipe import Recipe
 from femkit.materials.material import FORMS
@@ -96,13 +96,6 @@ def quantity(held: Any) -> Quantity | None:
     if not isinstance(held, Exact):
         return None
     return Quantity(Fraction(held.value), tuple(sorted(held.dimension.items())))
-
-
-def length_in(q: Quantity, unit: str, units: Any) -> float:
-    """A length as a script reads it in a frame of ``unit``: converted from its exact value, then the
-    nearest double (geometry.md § 2) — the one conversion, for a geometry's values and an observables
-    script's `defs.frame` alike."""
-    return float(units.convert(q, unit))
 
 
 def plain(tree: Any) -> Any:
@@ -596,13 +589,9 @@ def made(c: Checking, study: ProjectPart, valued: list[Valued]) -> tuple[list[Ma
     one point are one case, and of one set one set (models.md §§ 5.1, 5.3) — what `study prep`'s
     cases step decides (workflow.md § 7); and each point whose case rests on a computed definition
     not at hand there, which waits, with every other point of its case."""
-    units = axes.crossed(study)
-    making = [a for unit in units if axes.makes_cases(c, study, unit) for a in unit]
-    looping = [a for unit in units for a in unit if a not in making]
-    short = axes.short_names(list(study.data.axes))
-    dims = tuple((short[unit[0]] if len(unit) == 1 else next(n for n, g in study.data.together.items()
-                                                             if set(unit) <= set(g.axes)),
-                  tuple((short[a], a) for a in unit)) for unit in units if unit[0] in looping)
+    dims = axes.loop(c, study)
+    looping = [a for _, coordinates in dims for _, a in coordinates]
+    making = [a for unit in axes.crossed(study) for a in unit if a not in looping]
     groups: dict[str, list[tuple[Valued, Case]]] = {}
     held_back: dict[str, list[Valued]] = {}
     waiting: list[Valued] = []
@@ -767,9 +756,9 @@ def at_point(point: dict[str, Any]) -> str:
 
 
 def as_written(value: Any) -> str:
-    """An axis value as the study writes it: a number its exact decimal, with its axis's unit where
-    it states one — `0.1 m` — a dataset's name as itself."""
-    return axes.shown_value(value)
+    """An axis value as the study writes it, in its axis's unit where it states one, by the one
+    writer of an axis's value (`axes.value_said`) — `0.1 m` — a dataset's name as itself."""
+    return axes.value_said(value)
 
 
 def now(c: Checking, part: ProjectPart | None, written: dict[str, Case | str], making: set[str]
@@ -927,9 +916,27 @@ def _said(value: Any, units: Units) -> str:
     return shown(value, units)
 
 
-def shown(value: Any, units: Units, display: Iterable[str] = ()) -> str:
-    """A value a case holds, for a person, by the core's one formatter (`Units.shown`): a quantity
-    in the first of ``display`` — its study's display units — of its dimension, else in its
-    canonical unit, exactly, its decimal where it has one — `0.1 m` — else `p/q`, `1/3 m`."""
+def shown(value: Any, units: Units, display: Iterable[str] = (), declared: str | None = None) -> str:
+    """A value a case holds, for a person (models.md § 3, "Shown to a person"): a quantity by the
+    core's one formatter (`Units.shown`), in the first of ``display`` of its dimension, else in its
+    canonical unit as `coherent` spells it from ``declared``, the unit it was declared in, `0.1 m`,
+    `1/3 m`; any other value as an axis's value is written (`axes.value_said`), a number by the one
+    writer of a number, a name as itself."""
     q = quantity(value)
-    return units.shown(q, display) if q is not None else str(value)
+    return units.shown(q, display, declared) if q is not None else axes.value_said(value)
+
+
+def point_shown(c: Checking, study: ProjectPart, point: dict[str, Any]) -> dict[str, str]:
+    """A case's point as it holds it, for a person, by the one rule of an axis's value (models.md § 3:
+    "an axis's value, as its study writes it, in its axis's unit"): each value in the unit its axis is
+    written in, or, for an axis that states none, in the SI unit of what it varies, spelt by
+    `coherent` from the unit that is written in (`axes.dimension`) — as `case list`, `case show` and
+    `result show` say it, each axis by its address (`at_point` joins them)."""
+    said = {}
+    for key, value in point.items():
+        axis = study.data.axes.get(key) if study.data is not None else None
+        found = axes.target(c, study, key) if axis is not None else None
+        held = axes.dimension(c, found) if isinstance(found, axes.Varied) else None
+        said[key] = shown(value, c.units, (axis.unit,) if axis is not None and axis.unit else (),
+                          held[1] if held is not None else None)
+    return said

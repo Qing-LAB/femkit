@@ -22,6 +22,7 @@ import subprocess
 import threading
 import time
 import tomllib
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,7 @@ from femkit.core.operations import SilentObserver
 from femkit.core.schema import described
 from femkit.core.sentence import Piece, say
 from femkit.definitions import catalogue
+from femkit.engines.person import values as store
 from femkit.engines.stages import documents
 from femkit.jobs import record, runs
 from femkit.jobs.request import Resources
@@ -119,6 +121,17 @@ def folder_of(node) -> Path:
     as the shell splits it: on this machine its full path; on another, its path from the project's
     folder, where that machine's line is typed."""
     return Path(shlex.split(node.opens.shell)[-1]).expanduser()
+
+
+def test_a_cases_label_writes_each_value_as_the_study_writes_it_never_as_a_person_reads_a_number(laplace):
+    """Fails if a case's label — its job's name and its folder's — writes an axis's value otherwise
+    than as the study writes it, in its file's form: `0.00005`, never the `5e-05` a person reads, so a
+    label changes with no change to the study (workflow.md § 7, step 6: "Each axis is written ... with
+    its value and its unit as the study writes it"; core.md § 4: a case's label is written by
+    `file_number`)."""
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", "values = [0.1, 0.05, 0.025]",
+                "values = [0.00005, 25000.5]")
+    assert {b.label for b in flow().graph.boxes} >= {"size-0.00005m", "size-25000.5m"}
 
 
 def by_kind(result) -> dict[str, list]:
@@ -564,17 +577,22 @@ def test_an_edit_to_the_observe_programs_entry_makes_no_stage_anew(laplace, here
     (work / "observe.py").write_text("import time\n\n\ndef slow(case):\n    time.sleep(3)\n    return 1.0\n")
     persist.write_json(work / "shared.json", documents.make(documents.SHARED, shares=[]))
     persist.write_json(work / "observe.json", documents.make(
-        "observe", observables={"slow": {"function": "slow", "type": "float", "units": "V", "declared_unit": "V",
-                                         "long_name": "slow", "dims": {}, "line": None}},
+        documents.OBSERVE, observables={"slow": {"function": "slow", "type": "float", "unit": "V", "dims": {},
+                                                 "line": None}},
         sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x",
-        script="observe.py", attributes={"schema": 2, "study": "potential_distribution", "point": "",
-                                         "engine": "elmer", "part": "observables:midpoint_potential"}))
+        script="observe.py", attributes={"study": "potential_distribution", "point": {}, "engine": "elmer",
+                                         "part": "observables:midpoint_potential"}))
+    persist.write_json(work / "attributes.json", documents.make(
+        documents.ATTRIBUTES, file={store.SCHEMA: 3, "study": "potential_distribution", "point": "", "engine": "elmer",
+                                    "part": "observables:midpoint_potential"},
+        variables={"slow": {store.UNITS: "V", store.DECLARED_UNIT: "V", store.LONG_NAME: "slow"}}, coordinates={}))
     persist.write_json(work / "values.json", documents.make(documents.DEFS, sets=[{"name": None, "defs": {}}]))
-    ran = subprocess.run([sys.executable, *started, "observe.json", "values.json", "values.nc", "returned.json",
-                          "shared.json"], cwd=work, capture_output=True, text=True, timeout=60)
+    ran = subprocess.run([sys.executable, *started, "observe.json", "attributes.json", "values.json", "values.nc",
+                          "returned.json", "shared.json"], cwd=work, capture_output=True, text=True, timeout=60)
     assert ran.returncode == 0, ran.stderr
     (refused,) = documents.read(str(work / "returned.json"), "returned")["refused"]
-    assert refused["what"] == "slow" and refused["why"]["values"]["limit"][0]["text"] == "1 s"
+    assert refused["what"] == "slow"
+    assert kit.number_read(refused["why"]["values"]["limit"][0]["text"], "s") == 1
 
 
 def stage_environments(project: Path) -> dict[tuple[str, str | None], set[str]]:
@@ -1571,17 +1589,18 @@ def test_readers_of_a_studys_stages_write_no_input_and_prep_writes_each_once(lap
 
 
 def test_an_observables_long_name_is_the_comment_above_its_table(laplace, here):
-    """Fails if the `long_name` an observe stage hands the one store for an observable is anything
-    but the comment the person wrote above its table — its name only where none is written
-    (models.md § 3: "Its description is its `long_name`: the comment above its table, else its
-    name")."""
+    """Fails if the `long_name` an observe stage's attributes document hands the one store for an
+    observable is anything but the comment the person wrote above its table — its name only where none
+    is written (models.md § 3: "Its description is its `long_name`: the comment above its table, else
+    its name"; workflow.md § 4: its attributes document "derived ... from its `observe` document and its
+    part's `observables.toml`")."""
     prepped()
     (observe, *_) = by_kind(flow())["observe"]
     folder = door.stage_folder(kit.opened(laplace), "potential_distribution", "local", "observe",
                                observe.address.split("/")[-1])
-    held = json.loads((folder / "observe.json").read_text())["observables"]
-    assert held["potential_centre"]["long_name"] == "the potential at the square's centre: half the bias, exactly, at " \
-                                                    "any mesh"
+    held = documents.read(str(folder / "attributes.json"), documents.ATTRIBUTES)["variables"]
+    assert held["potential_centre"][store.LONG_NAME] == "the potential at the square's centre: half the bias, exactly, " \
+                                                       "at any mesh"
 
 
 def test_an_observe_stages_document_holds_its_study_and_its_engine_once(laplace, here):
@@ -2463,7 +2482,7 @@ def test_a_solves_and_a_mesh_stages_card_says_their_outcomes_as_case_show_says_t
     assert lined and all(not [f for f in n.facts if f.label == label] for n in nodes if n not in lined)
     for n in lined:
         o = identity.outcomes(record_of(laplace, n), definition)
-        assert [f.value for f in n.facts if f.label == label] == [identity.outcomes_said(o, engine)], n.address
+        assert [f.value for f in n.facts if f.label == label] == [str(identity.outcomes_said(o, engine))], n.address
     assert all(reached(identity.outcomes(record_of(laplace, n), definition)) for n in lined if n.kind == "solve")
 
 
@@ -2499,9 +2518,13 @@ def test_a_stages_record_holds_nothing_of_how_it_runs_nor_a_sentence_or_path_of_
     """Fails if a stage's record names the environment it runs in or its machine, or a solve's
     writer input holds a sentence femkit writes beside a value — an origin, a default's reason — or
     the form's schema, or a read's or an observe stage's documents name the environment or a path of
-    femkit's code (workflow.md § 4: "It holds no environment, machine, process count, thread or GPU,
-    no sentence of femkit's, and no code path or schema version of femkit's"; ADR 0037 decision
-    1)."""
+    femkit's code, or the observe stage's document holds the one store's spelling of what it declares
+    — a unit's SI spelling, a description (workflow.md § 4: "It holds no environment, machine, process
+    count, thread or GPU, no sentence of femkit's, and no code path or schema version of femkit's"; "It
+    never holds the one store's spelling of them, which is femkit's code: a unit's SI spelling, a
+    description, an attribute's name"; ADR 0037 decision 1), or a read's or an observe stage's holds
+    the case's point otherwise than as data, each axis's value as the case holds it, or a file's shape
+    ("The point is data ... No shape of a file the stage writes is among them either")."""
     prepped()
     for kind in ("geometry", "mesh", "convert", "solve", "read", "observe"):
         for folder in (run_folder(laplace) / kind).iterdir():
@@ -2511,7 +2534,16 @@ def test_a_stages_record_holds_nothing_of_how_it_runs_nor_a_sentence_or_path_of_
     (given,) = made_of(solve)["record"]["documents"]["writer_input"]
     assert given["groups"] and not {"origin", "schema"} & set(_walk(given))
     (observe, *_) = sorted((run_folder(laplace) / "observe").iterdir())
-    assert "environment" not in made_of(observe)["record"]["documents"]["observe"]["attributes"]
+    held = made_of(observe)["record"]["documents"]["observe"]
+    assert "environment" not in held["attributes"]
+    assert not {store.UNITS, store.LONG_NAME} & set(_walk(held))     # the one store's spelling: femkit's code
+    for kind in ("read", "observe"):                                   # the point as data, and no file's shape
+        for folder in (run_folder(laplace) / kind).iterdir():
+            given = made_of(folder)["record"]["documents"][kind]["attributes"]
+            (size,) = given["point"].values()
+            assert store.SCHEMA not in given and isinstance(size, dict), (kind, given)
+            assert (size["dimension"], Fraction(size["value"]) in {Fraction(1, 10), Fraction(1, 20), Fraction(1, 40)}) \
+                == ({"length": 1}, True), (kind, given)
 
 
 #: A sentence femkit writes beside a value, reworded in Elmer's map, by what it is: the reason of one of
@@ -3119,7 +3151,7 @@ def test_result_show_of_a_prepped_study_with_no_result_yet_shows_each_cases_stat
     kit.apply("study.prep", project="laplace_square", study="potential_distribution", engine="elmer")
     shown = kit.run("result.show", project="laplace_square", study="potential_distribution", engine="elmer")
     assert len({r.case for r in shown.rows}) == 3
-    assert all(r.value == "" and r.state for r in shown.rows)
+    assert all(r.value is None and r.state for r in shown.rows)
 
 
 # ------------------------------------------------------------------ what one read reads (api.md § 2.4)

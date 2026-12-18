@@ -160,7 +160,7 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
     issues = _benchmark_issues(cat, ctx) + _template_issues(cat) + _resource_issues(cat, root) + _schema_key_issues(cat, root)
     beside = [(lambda: catalogue.load_states(root, {"operations": {n: op.request for n, op in ops.items()}})),
               lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
-              lambda: reports.load(root, {"operations": frozenset(ops)}),
+              lambda: reports.load(root, {"operations": frozenset(ops), "results": {n: op.result for n, op in ops.items()}}),
               lambda: layouts.read(root),
               lambda: catalogue.load_stages(root, layouts.read(root).fixed(), {n: op.request for n, op in ops.items()}),
               lambda: themes.load(root), lambda: themes.load_preset(root),

@@ -31,70 +31,16 @@ has its code and the subject it is about, the dataset's address as its caller na
 from __future__ import annotations
 
 import bisect
-from dataclasses import dataclass
-from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Callable, Mapping
 
 from femkit.core.errors import Refused, Unstated
-from femkit.core.sentence import one_of, say, spoken
-from femkit.core.units import Quantity, UnitError, Units, decimal
+from femkit.core.sentence import Complex, number_text, one_of, say, spoken
+from femkit.core.units import Quantity, UnitError, Units
 from femkit.definitions.dispersion import REAL, Convention, Dispersion
 from femkit.definitions.properties import Property
 from femkit.materials.material import (DatasetFault, Modelled, Rows, Span, TableDataset, ValueDataset, bounds, faults,
                                        key_said, measured, model_of, parameters, rows)
-
-
-@dataclass(frozen=True)
-class Complex:
-    """An exact complex number: its real and imaginary parts, each a rational."""
-
-    re: Fraction
-    im: Fraction = Fraction(0)
-
-    @staticmethod
-    def of(value: Any) -> "Complex":
-        """``value`` as a `Complex`: a rational, a whole number or a decimal as itself. A binary
-        float is never taken — it is not exact (core.md § 11) — nor anything else: a `TypeError`."""
-        if isinstance(value, Complex):
-            return value
-        if isinstance(value, bool) or not isinstance(value, (int, Fraction, Decimal)):
-            raise TypeError(f"{value!r} is no exact number: a binary float, or anything but a rational, is never taken")
-        return Complex(Fraction(value))
-
-    def __add__(self, other: Any) -> "Complex":
-        o = Complex.of(other)
-        return Complex(self.re + o.re, self.im + o.im)
-
-    __radd__ = __add__
-
-    def __neg__(self) -> "Complex":
-        return Complex(-self.re, -self.im)
-
-    def __sub__(self, other: Any) -> "Complex":
-        return self + -Complex.of(other)
-
-    def __rsub__(self, other: Any) -> "Complex":
-        return Complex.of(other) - self
-
-    def __mul__(self, other: Any) -> "Complex":
-        o = Complex.of(other)
-        return Complex(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
-
-    __rmul__ = __mul__
-
-    def __truediv__(self, other: Any) -> "Complex":
-        o = Complex.of(other)
-        size = o.re * o.re + o.im * o.im
-        if size == 0:
-            raise ZeroDivisionError("division by zero")
-        return Complex((self.re * o.re + self.im * o.im) / size, (self.im * o.re - self.re * o.im) / size)
-
-    def __rtruediv__(self, other: Any) -> "Complex":
-        return Complex.of(other) / self
-
-    def conjugate(self) -> "Complex":
-        return Complex(self.re, -self.im)
 
 
 def _refused(fault: DatasetFault, subject: str) -> Refused | Unstated:
@@ -146,8 +92,8 @@ def interpolate(table: Rows, x: Fraction, *, subject: str) -> tuple[Fraction, ..
     table is never extrapolated."""
     xs = [point[0] for point in table.points]
     if not xs[0] <= x <= xs[-1]:
-        raise Refused(say("{x} lies beyond the table's first and last rows, {first} and {last}", x=decimal(x),
-                          first=decimal(xs[0]), last=decimal(xs[-1])), code="out-of-range", subject=subject)
+        raise Refused(say("{x} lies beyond the table's first and last rows, {first} and {last}", x=x,
+                          first=xs[0], last=xs[-1]), code="out-of-range", subject=subject)
     i = bisect.bisect_left(xs, x)
     if xs[i] == x:
         return table.points[i][1:]
@@ -231,8 +177,8 @@ def in_convention(value: Complex, source: Convention, target: Convention, *, sub
         return value
     if REAL in (source, target):
         if value.im != 0:
-            raise Refused(say("the data is complex, {value}, where a real value is needed",
-                              value=f"{decimal(value.re)} + {decimal(value.im)} i"), code="not-real", subject=subject)
+            raise Refused(say("the data is complex, {value}, where a real value is needed", value=value),
+                          code="not-real", subject=subject)
         return value
     return value.conjugate()
 
@@ -267,7 +213,7 @@ def taken(dataset: ValueDataset | TableDataset | Modelled, held: str, read: str,
         raise Refused(say("the data varies with the {variable}, and the step supplies none", variable=spoken(variable)),
                       code="dataset-varies", subject=subject)
     if at is None and isinstance(span, Span):
-        low, high = (f"{decimal(Fraction(v))} {dataset.range.unit}" for v in dataset.range.value)
+        low, high = (number_text(Fraction(v), dataset.range.unit) for v in dataset.range.value)
         raise Refused(say("the value holds only within its range, {low} to {high}, never at zero frequency, and the step "
                           "supplies no variable", low=low, high=high), code="dataset-varies", subject=subject)
     if at is not None and isinstance(span, Span):

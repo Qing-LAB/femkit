@@ -44,7 +44,7 @@ import ngsolve
 import carry
 import documents
 import report as reports
-from sentence import Sentence, say
+from sentence import Sentence, numeral, say
 
 USAGE = "python netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE"
 #: Netgen's OpenCASCADE kernel's list of a shape's pieces of each dimension.
@@ -118,7 +118,7 @@ def named(shape, groups: dict, frame: int, tolerance: float) -> list[Sentence]:
     unkept = sorted(name for name, group in groups.items() if group["dimension"] in UNKEPT.get(frame, ()))
     if unkept:
         print(say("Netgen keeps no group of their dimension in a {frame}-D mesh, so none is named: {groups}",
-                  frame=say(str(frame)), groups=unkept), flush=True)
+                  frame=numeral(frame), groups=unkept), flush=True)
     pieces = {d: distinct(getattr(shape, kind)) for d, kind in SHAPES.items()}
     low, high = shape.bounding_box
     found, problems = carry.carried({n: g for n, g in groups.items() if n not in unkept},
@@ -129,7 +129,7 @@ def named(shape, groups: dict, frame: int, tolerance: float) -> list[Sentence]:
     for (d, i), names in sorted(found.items()):
         if len(names) > 1:
             print(say("{groups} share a {dimension}-D piece: Netgen names a piece once, so it is {group}'s alone in "
-                      "the mesh", groups=names, dimension=say(str(d)), group=names[-1]), flush=True)
+                      "the mesh", groups=names, dimension=numeral(d), group=names[-1]), flush=True)
         pieces[d][i].name = names[-1]
     return []
 

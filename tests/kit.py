@@ -34,6 +34,7 @@ import tomllib
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -293,6 +294,22 @@ def apart(sentence, *names: str) -> list[str]:
     """Each value ``sentence`` sets apart, by its text, in its order — of the values ``names`` names,
     or of every one: a sentence read by its values, never by its wording (core.md § 12)."""
     return [p.text for name, pieces in sentence.values.items() if not names or name in names for p in pieces if p.apart]
+
+
+def number_read(text: str, unit: str = "1", *, whole: bool = False) -> int | Fraction | tuple[Fraction, Fraction]:
+    """A number as femkit's one writer of a number a person reads wrote it (core.md § 12), read back:
+    its unit after a space taken off — there unless the unit is `1`; a whole number by `int`, its
+    plain digits; any other real one by `Fraction`, exactly; a complex one split at its last ` + ` or
+    ` - ` and its `i`, a part's `(p/q)` read without its parentheses, as its real and imaginary
+    parts."""
+    if unit != "1":
+        assert text.endswith(" " + unit), (text, unit)
+        text = text[:-len(unit) - 1]
+    if text.endswith("i"):
+        at = max(text.rfind(" + "), text.rfind(" - "))
+        imaginary = Fraction(text[at + 3:-1].removeprefix("(").removesuffix(")"))
+        return Fraction(text[:at]), -imaginary if text[at + 1] == "-" else imaginary
+    return int(text) if whole else Fraction(text)
 
 
 def hold(subject: str, mode: str) -> subprocess.Popen:

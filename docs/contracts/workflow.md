@@ -944,10 +944,21 @@ stage is made from these:
   - the read's and the observe stage's documents. Each holds the stage's
     provenance — the study, the case's point and the engine — once, in one
     document, since a program is handed its documents and never the record.
+    The point is data: each axis's value as the case holds it, by the
+    axis's address, never spelt for a file, which is femkit's code. No
+    shape of a file the stage writes is among them either.
     None holds what only tunes the run: the environment a run entered is in
     its own records, and the observe program's time limit, its
     `programs.toml` entry's `timeout`, is handed with the run. So an edit to
-    femkit's time limit makes no observe stage anew.
+    femkit's time limit makes no observe stage anew. The observe stage's
+    document holds what its part declares: each observable's function, its
+    declared type and its declared unit, and the unit each of its `dims`
+    is declared in; and the loop's dimensions, each coordinate with its
+    values in SI and the unit its axis is written in. It never holds the
+    one store's spelling of them, which is femkit's code: a unit's SI
+    spelling, a description, an attribute's name
+    ([`models.md`](models.md) § 3). Those are derived when prep writes the
+    folder (below).
 
   So what a stage is handed is what it is made from, read through the
   case's model ([`models.md`](models.md) § 5.3). The read's and the observe
@@ -975,7 +986,16 @@ stage is made from these:
   that stage runs nothing ([`translation.md`](translation.md) § 9). It is no part of the
   record, so the engine an observe stage's script reads as
   `defs.engine.name` is the engine its record holds once, never a second
-  home of it.
+  home of it. A read's and an observe stage's attributes document,
+  `attributes.json`, is derived the same way, from its documents, its
+  case's point as its study writes it and, for an observe stage, its
+  part's `observables.toml`, which the record holds by its SHA-256: the
+  attributes the one store writes on the file — its shape, and its
+  provenance, the point spelt in its file's form — and on each observable
+  and each coordinate, by the writer's names, each unit spelt by
+  `coherent` and each description the comment above its table
+  ([`models.md`](models.md) § 3). So a change to how femkit spells them,
+  or to a file's shape, makes no stage anew.
 - the **parts of its tool's declaration it reads**, by their SHA-256, as a
   value: for a mesher and a converter, the formats it reads and writes,
   never its description, its basis or the programs it runs, which are
@@ -1210,7 +1230,7 @@ every refusal comes before anything is written:
 | 3 · stages | With `--engine` alone (§ 1). It decides the study's stages of every kind the engine's route composes, with the geometry and the observables' stages that every engine shares. They are taken in `stages.toml`'s order, as many as each kind's `per` makes. The observe kind's stages are one for each observables part that reads the study. A finding of § 6 holds back the stages it concerns, as a warning of the plan and the outcome | the held-back record, `computed/<study>/held_back.json` (§ 6) |
 | 4 · each solve's input | Each solve's input is made in this plan: the match applies the engine's rows to its case's values, the engine's `write` spells them as its form, and femkit renders the form ([`translation.md`](translation.md) §§ 2, 7). The check finds every line in it before anything is written ([`models.md`](models.md) § 9.1). Each standard form that a part reading the study takes is found reachable from what each solve's form says it writes (§ 2.4) | — (written with its stage's folder, at step 6) |
 | 5 · machine | the machine and its run folder, chosen as [`jobs.md`](jobs.md) § 3, step 2 says. Its record loads, is not stale, states its activation, and names a manager kind femkit has. A run folder whose copy of the record has another identity than the record named here, as a project moved whole with its runs has, is refused, `machine-differs`, naming both ([`jobs.md`](jobs.md) § 1) | — |
-| 6 · jobs | Folder writing, the one step that needs the machine ([`jobs.md`](jobs.md) § 1.1). Each stage is in the state the run layer's stage table gives it, with what prep does in it ([`jobs.md`](jobs.md) § 5.5). Every one of them is written whether or not the stages it takes from have run. It decides the study's jobs in the engine ([`jobs.md`](jobs.md) § 1.2): the geometry job, `geometry`, and one for each case, named by its case's label and the engine, `size-0.05m-elmer`, or the engine alone, `elmer`, for a study with no axis that makes cases. A case's label is each axis that makes cases, in the study's order, joined by `-`. Each axis is written by the last name of its address, longer where two of the study's axes share it, with its value and its unit as the study writes it. For an axis whose `function` computes its values, the value is written in SI, with the SI unit of what it varies. A character that a folder's name cannot hold is written `_`. An example is `size-0.05m`. The Runs job chooser and a loop's sets are named by this one function too (§ 9; [`jobs.md`](jobs.md) § 5.6). Each job's request and header are written from the study's tables ([`jobs.md`](jobs.md) § 1.2) | each stage folder not written yet, and each whose prepared files differ from what it would write now, prepared ([`jobs.md`](jobs.md) §§ 1.1, 3), a solve's input as the plan holds it; each job folder, prepared, written again whole, except a job that is queued or running, which prep names. A job folder that holds no stage the study still makes is listed, as the stage folders no current case uses are, and femkit removes none (§ 4; [`jobs.md`](jobs.md) § 1.2) |
+| 6 · jobs | Folder writing, the one step that needs the machine ([`jobs.md`](jobs.md) § 1.1). Each stage is in the state the run layer's stage table gives it, with what prep does in it ([`jobs.md`](jobs.md) § 5.5). Every one of them is written whether or not the stages it takes from have run. It decides the study's jobs in the engine ([`jobs.md`](jobs.md) § 1.2): the geometry job, `geometry`, and one for each case, named by its case's label and the engine, `size-0.05m-elmer`, or the engine alone, `elmer`, for a study with no axis that makes cases. A case's label is each axis that makes cases, in the study's order, joined by `-`. Each axis is written by the last name of its address, longer where two of the study's axes share it, with its value and its unit as the study writes it. For an axis whose `function` computes its values, the value is written in SI, with the SI unit of what it varies, spelt by `coherent` from the unit that is written in ([`core.md`](core.md) § 11): `V` for a definition written in volts. A character that a folder's name cannot hold is written `_`. An example is `size-0.05m`. The Runs job chooser and a loop's sets are named by this one function too (§ 9; [`jobs.md`](jobs.md) § 5.6). Each job's request and header are written from the study's tables ([`jobs.md`](jobs.md) § 1.2) | each stage folder not written yet, and each whose prepared files differ from what it would write now, prepared ([`jobs.md`](jobs.md) §§ 1.1, 3), a solve's input as the plan holds it; each job folder, prepared, written again whole, except a job that is queued or running, which prep names. A job folder that holds no stage the study still makes is listed, as the stage folders no current case uses are, and femkit removes none (§ 4; [`jobs.md`](jobs.md) § 1.2) |
 
 **One prep writes every stage** (the person, 2026-11-28, by the earlier
 tool's rule: no stage's input depends on another stage's run, so every

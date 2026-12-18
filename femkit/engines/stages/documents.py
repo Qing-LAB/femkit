@@ -49,18 +49,27 @@ the fields below:
 - `status` — a solve's `status.json`, the run-status record its engine's parser's status writes
   (models.md § 9.1), schema 2: `outcome`, `exit`, `reason` — a sentence's data, null where it did
   not fail — `steps`, `iterations`, `converged`, `used`, `norm`;
-- `read` — `read.json`, what a parser's read is handed: the formulation's `field` and its
-  `unit`, the frame's `dimension`, the standard `form` it gives and the file's `attributes`, the
-  case's point, never its ID;
-- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 7:
-  among it `sets`, each set of the case's loop — one, unnamed, for a case with none — with `defs`,
-  each value its script reads there but those its engine was given, in the values document's form,
-  which the stage's record holds; and `loop`, each dimension of the loop in order, each
-  coordinate on it with its values in SI and its unit (models.md § 10.1); the `attributes` its file
-  says it applies to, its provenance — the study, the case's point and the engine, held once
-  (workflow.md § 4) — and its part; never its program's time
-  limit, which its zip hands it, nor the name of its run's record of what it took, a run fact its
-  program is handed as `{shared}` (workflow.md § 4; framework.md § 7.1);
+- `read` — `read.json`, what a parser's read is handed, schema 2: the formulation's `field` and its
+  `unit`, the frame's `dimension`, the standard `form` it gives, and its provenance, `attributes` —
+  the study, the case's point as data (`POINT`), never its ID, and the engine;
+- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 8:
+  what its part declares (workflow.md § 4) — each observable's `function`, its declared `type` and
+  `unit`, and each of its `dims` with the unit it is declared in; `sets`, each set of the case's
+  loop — one, unnamed, for a case with none — with `defs`, each value its script reads there but
+  those its engine was given, in the values document's form, which the stage's record holds; and
+  `loop`, each dimension of the loop in order, each coordinate on it in order — a group stepping
+  together's axes in the order `[together]` lists them — with its values in SI and the unit its axis
+  is written in (models.md §§ 3, 10.1); its provenance, `attributes` — the study, the case's point
+  as data (`POINT`) and the engine, held once (workflow.md § 4) — and its part; never the one store's
+  spelling of them, a shape, a unit's SI spelling, a description, an attribute's name, which are
+  femkit's code; never its program's time limit, which its zip hands it, nor the name of its run's
+  record of what it took, a run fact its program is handed as `{shared}` (workflow.md § 4;
+  framework.md § 7.1);
+- `attributes` — `attributes.json`, derived from a read's or an observe stage's documents, its case's
+  point and an observe stage's part's file when prep writes the folder, no part of its record
+  (workflow.md § 4): the attributes the one store writes on the file, `file` — its shape and its
+  provenance, the case's point spelt in its file's form — on each observable, `variables`, and on each
+  coordinate, `coordinates`, each a table by the store's names (models.md § 3, "One vocabulary");
 - `returned` — a run's `returned.json`, what a read's, a translator's or an observe program's
   functions returned, schema 2: each `refused`, what, and why as a sentence — its template and its
   values (`SENTENCE`) — so femkit reads it back whole;
@@ -145,6 +154,10 @@ NUMBER = float
 #: run-status record.
 INPUTS, CONTRACT, RECIPE, HANDED, NAMES, PARAMETERS, READ, OBSERVE = (
     "inputs", "contract", "recipe", "handed", "names", "parameters", "read", "observe")
+#: An observe stage's attributes document: the one store's attributes of what it writes, derived as
+#: prep writes the folder from its `observe` document and its part's file, no part of its record
+#: (workflow.md § 4).
+ATTRIBUTES = "attributes"
 #: The values document, what a script of the person's reads through `defs` (translation.md § 9):
 #: derived from its stage's record as prep writes the folder, no part of it (workflow.md § 4).
 DEFS = "defs"
@@ -169,7 +182,7 @@ SETS = "sets"
 RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS)
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
 SCHEMAS: dict[str, int] = {INPUTS: 3, CONTRACT: 3, GROUPS: 4, RECIPE: 2, REGIONS: 2, REPORT: 3, NAMES: 2, PARAMETERS: 2,
-                           CHECKED: 3, OBSERVE: 7, RETURNED: 2, STATUS: 2, ENDED: 2}
+                           CHECKED: 3, OBSERVE: 8, READ: 2, RETURNED: 2, STATUS: 2, ENDED: 2}
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
@@ -184,6 +197,14 @@ DIMENSIONS = Each(int)   # each group by name, with its dimension
 ANY = object()
 #: What a script reads under `defs` at one set, by name (translation.md § 9).
 NAMED = Each(ANY)
+#: A table of the one store's attributes, each by the store's name (models.md § 3).
+STORED = Each(str)
+#: A case's point as a stage's record holds it, data (models.md § 3): each axis that makes cases, by its
+#: address, with its value as the case holds it — a quantity exact in its dimension's canonical units,
+#: or a dataset's name or a plain number's exact text as itself (models.md § 5.3).
+POINT = Each(({"value": str, "dimension": Each(int)}, str))
+#: What a read's or an observe stage's file says it applies to, as its record holds it (workflow.md § 4).
+PROVENANCE = {"study": str, "point": POINT, "engine": str}
 
 #: Each document's shape, by its name.
 SHAPES = {
@@ -205,13 +226,13 @@ SHAPES = {
              "iterations": [{"solve": str, "n": int, "residual": NUMBER}],
              "converged": Each((bool, None)), "used": Each(str), "norm": Each(NUMBER)},
     READ: {"field": str, "unit": str, "dimension": int, "form": Each((str, Each(str))), "status": str,
-           "attributes": Each(str)},
-    OBSERVE: {"observables": Each({"function": str, "type": str, "units": str, "declared_unit": str,
-                                   "long_name": str, "dims": Each(str), "line": (int, None)}),
+           "attributes": PROVENANCE},
+    OBSERVE: {"observables": Each({"function": str, "type": str, "unit": str, "dims": Each(str), "line": (int, None)}),
               "sets": [{"name": (str, None), "defs": NAMED}],
-              "loop": [{"dimension": str, "coordinates": Each({"values": [(NUMBER, str)], "units": str})}],
+              "loop": [{"dimension": str, "coordinates": [{"name": str, "values": [(NUMBER, str)], "unit": str}]}],
               "solve": str, "script": str,
-              "attributes": {"schema": int, "study": str, "point": str, "engine": str, "part": str}},
+              "attributes": {**PROVENANCE, "part": str}},
+    ATTRIBUTES: {"file": Each((str, int)), "variables": Each(STORED), "coordinates": Each(STORED)},
     RETURNED: {"refused": [{"what": str, "why": SENTENCE}]},
     SHARED: {"shares": [{"folder": str, "file": str, "run": str, "sha256": str, "named": bool,
                          "through": (str, None), "placed": (str, None)}]},

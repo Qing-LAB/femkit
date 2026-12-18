@@ -27,11 +27,11 @@ from tests.kit import laplace, slab  # noqa: F401 -- fixtures
 from femkit.core.errors import Busy, PlanStale, Refused, UsageError
 from femkit.core.persist import exact_number, key_comments
 from femkit.core.schema import Measure, Number, declared_by, help_findings, key_path
+from femkit.core.sentence import Complex
 from femkit.core.units import Quantity
 from femkit.definitions import catalogue
 from femkit.definitions.catalogue import CatalogueError
 from femkit.materials import data, material
-from femkit.materials.data import Complex
 from femkit.projects import layout
 from femkit.projects.project import Library, Project
 

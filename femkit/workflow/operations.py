@@ -131,8 +131,8 @@ def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
                 rows.append(CaseRow(id=case_id, why=held))
                 continue
             point = ({k: cases.as_written(v) for k, v in making[case_id].point.items()} if case_id in making
-                     else {k: cases.shown(v, c.units, part.data.display if part is not None and part.data else ())
-                           for k, v in held.point.items()})
+                     else cases.point_shown(c, part, held.point) if part is not None
+                     else {k: cases.shown(v, c.units) for k, v in held.point.items()})
             rows.append(CaseRow(id=case_id, made=case_id in making, point=point, sets=len(held.loop) or 1, materials=[
                 CaseMaterial(group=f.group, material=f.material, found=f.found, property=f.property, dataset=f.dataset,
                              source=f.source, changed=list(f.differs))

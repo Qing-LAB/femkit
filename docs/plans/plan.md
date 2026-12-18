@@ -52,9 +52,10 @@ the read path given one structure (14i). The map is built (14e): each
 engine's map of the keys the person writes, each line's outcome kept in
 its solve's record, a solve its engine cannot take held back alone, and
 every script of the person's reading through `defs`
-([ADR 0034](../decisions/0034-the-translation-is-a-map.md)). Next, in the
-order § 4's "Now, in order" lists: an array's coordinates in their
-declared units (14v); then T's slices 2–5 — a
+([ADR 0034](../decisions/0034-the-translation-is-a-map.md)). Every number a
+person reads is written one way, a file keeps each value in its own type,
+and the one store is described once (14v). Next, in the order § 4's "Now,
+in order" lists: T's slices 2–5 — a
 component's own mesh in NGSolve with `result compare`, `layered_capacitor`
 in both engines, the field-formula and field-data benchmarks of the third
 template, `charged_square`, then `study match` and the proof; then the jobs
@@ -176,8 +177,7 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **14v**, an array's coordinates in their declared units; then T's
-   slices 2–5 (15–18), 18b, 18c, 18d.
+1. [ ] T's slices 2–5 (15–18), 18b, 18c, 18d.
 2. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
 3. [ ] **22 M4**, M8, M9, R4, the bowtie.
@@ -212,9 +212,9 @@ has not given yet; such an item is built only after it.
       `json_value`: the event log, the lock's line, the supervisor's
       arguments, a request's copy in `view`, a kept definition's axes.
     - Joins and words written by hand in tables' cells, beside the message
-      renderer's one joiner (`core.md` § 12): `result show`'s over-line,
-      prep's table (`to write`, `now`, `before`), `case show`'s cells, the
-      run's read words in `jobs/flow.py`.
+      renderer's one joiner (`core.md` § 12): prep's table (`to write`,
+      `now`, `before`), `case show`'s cells, the run's read words in
+      `jobs/flow.py`.
     - Three controls with one icon and close words: the editor's Reload,
       a view's Refresh, and Reload the page (README § 3.2 T4).
     - Second readers beside the opened run folder: `runs_going` reading a
@@ -242,9 +242,6 @@ has not given yet; such an item is built only after it.
       (0016, 0022, 0025, 0027, 0032, 0035, 0036), each read against what
       ADR 0037 says is built; ADR 0036's saying the observe document holds
       its runner's time limit, which it does not.
-    - The manual's chapter 7 showing `result show` with numbers alone: an
-      example of a complex value and of one case's array, as models.md
-      § 11.1 promises.
     - From 14e step 4b's contract text: `models.md` § 13 lacking the
       study's `unsupported-kind` finding; `geometry.md` § 7 saying "What
       the engine does not take of what is written is that solve's error,
@@ -275,18 +272,17 @@ has not given yet; such an item is built only after it.
         one next step, which cannot see it: a value with no single number
         is a fact of a case, which prep alone computes
         (`workflow/identity.py`, `handed_whole`).
+    - Results whose fields hold values written as text, where `api.md`
+      § 2.3 holds data: prep's values (`PrepValue.at` and `.values`), the
+      point of prep's case rows, of `case list`'s (`CaseRow.point`) and of
+      `case show`'s, and a run's outcome in `case show`
+      (`ShownRun.outcome`).
+    - The page joining a port's names itself (`Graph.tsx`, `Inspector.tsx`,
+      `page.toml`'s `says.and`), beside the message renderer's one joiner,
+      older than 14v.
     S.
 
 **The translation, the rest (T)**
-
-14v. [ ] `result show` printing one case's array with each coordinate in
-    the unit its observable's `dims` declares (the person, 2026-12-14, asked
-    which unit an array's coordinate columns use: "Declared unit"): `dims = {
-    x = "nm" }` gives `5 nm`, where today it prints the coordinate as the
-    store holds it, in SI, `5e-09 m`. The declared unit reaches the store
-    with the coordinate, as an observable's does (`declared_unit`), and
-    `result show` reads it there; models.md § 11.1 says so first, and a test
-    seen failing first. S.
 
 15. [ ] Slice 2: a component's own mesh in NGSolve, and `result compare`;
     with them, what slice 1 carried: a prepared case's input hashes, the

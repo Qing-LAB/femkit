@@ -35,7 +35,7 @@ import gmsh
 
 import documents
 import report as reports
-from sentence import Sentence, say
+from sentence import Sentence, numeral, say
 
 USAGE = "python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]"
 
@@ -74,8 +74,8 @@ def main(argv: list[str]) -> int:
         gmsh.finalize()
 
     promised = contract["groups"]
-    problems = [say("the geometry holds {dimension}-D pieces; its frame is {frame}-D", dimension=say(str(d)),
-                    frame=say(str(contract["dimension"]))) for d in above]
+    problems = [say("the geometry holds {dimension}-D pieces; its frame is {frame}-D", dimension=numeral(d),
+                    frame=numeral(contract["dimension"])) for d in above]
     groups, unpromised = {}, []
     for (name, dimension), pieces in sorted(made.items()):
         if promised.get(name) == dimension:
@@ -96,7 +96,7 @@ def main(argv: list[str]) -> int:
                                                                   groups=groups, unpromised=unpromised))
     if unpromised:
         print(say("made by the script and not promised, so never used downstream: {groups}",
-                  groups=[say("{group} ({dimension}-D)", group=g["name"], dimension=say(str(g["dimension"])))
+                  groups=[say("{group} ({dimension}-D)", group=g["name"], dimension=numeral(g["dimension"]))
                           for g in unpromised]), flush=True)
     return verdict(checked, outputs, documents.reason_of(problems + meshed),
                    [f for f in (geometry, groups_file, mesh, brep) if f is not None])

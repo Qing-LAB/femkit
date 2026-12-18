@@ -116,11 +116,11 @@ check = ["{python}", "{zip}", "{parser}", "status", "{parameters}", "{log}", "{m
 description = "femkit reads the solve's results into the form every engine gives"
 section = "Results"
 tool = "engine"
-documents = { read = "read.json" }
+documents = { read = "read.json", attributes = "attributes.json" }
 per = ["case", "engine"]
 inputs = { outputs = { source = "solve" }, report = { type = "mesh/report", takes_from = "outputs" } }
 outputs = { nodes = "form/nodes" }
-program = ["{python}", "{zip}", "{parser}", "read", "{read}", "{nodes}", "{returned}"]
+program = ["{python}", "{zip}", "{parser}", "read", "{read}", "{attributes}", "{nodes}", "{returned}"]
 by_role = true
 check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
 
@@ -132,12 +132,12 @@ check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked
 [kinds.observe]
 description = "your observe.py computes the case's observables from its finished solve"
 section = "Results"
-documents = { observe = "observe.json", defs = "values.json" }
+documents = { observe = "observe.json", attributes = "attributes.json", defs = "values.json" }
 brings = "observables"
 per = ["case", "engine", "reader"]
 inputs = { forms = { source = "brings" }, outputs = { source = "solve", takes_from = "forms" }, report = { type = "mesh/report", takes_from = "forms" } }
 outputs = { values = "observe/values" }
-program = ["{python}", "{zip}", "person/observing.py", "{observe}", "{defs}", "{values}", "{returned}", "{shared}"]
+program = ["{python}", "{zip}", "person/observing.py", "{observe}", "{attributes}", "{defs}", "{values}", "{returned}", "{shared}"]
 by_role = true
 check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
 

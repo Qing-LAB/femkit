@@ -6,7 +6,6 @@ in `postprocess`; and `project check` computing a project's definitions through 
 from __future__ import annotations
 
 import json
-import math
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
@@ -14,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from femkit.core import clock, persist
+from femkit.core.sentence import Sentence
 from femkit.core.units import Quantity
 from femkit.engines.person import definitions as program
 from femkit.models import definitions
@@ -39,15 +39,16 @@ def count():
     return np.int64(defs.layers * 3)
 """
 
-SPEC = {"gap": {"type": "float", "units": "m", "declared_unit": "nm", "long_name": "the gap"},
-        "layers": {"type": "int", "units": "1", "declared_unit": "1", "long_name": "layers"},
-        "amplitude": {"type": "complex", "units": "kg m s^-3 A^-1", "declared_unit": "V/m", "long_name": "amplitude"},
-        "half": {"type": "float", "units": "m", "declared_unit": "nm", "long_name": "half the gap", "function": "half",
-                 "line": 6, "needs": []},
-        "doubled": {"type": "complex", "units": "kg m s^-3 A^-1", "declared_unit": "V/m", "long_name": "doubled",
+SPEC = {"gap": {"type": "float", "attributes": {"units": "m", "declared_unit": "nm", "long_name": "the gap"}},
+        "layers": {"type": "int", "attributes": {"units": "1", "declared_unit": "1", "long_name": "layers"}},
+        "amplitude": {"type": "complex", "attributes": {"units": "V/m", "declared_unit": "V/m",
+                                                        "long_name": "amplitude"}},
+        "half": {"type": "float", "attributes": {"units": "m", "declared_unit": "nm", "long_name": "half the gap"},
+                 "function": "half", "line": 6, "needs": []},
+        "doubled": {"type": "complex", "attributes": {"units": "V/m", "declared_unit": "V/m", "long_name": "doubled"},
                     "function": "doubled", "line": 10, "needs": []},
-        "count": {"type": "int", "units": "1", "declared_unit": "1", "long_name": "count", "function": "count",
-                  "line": 14, "needs": []}}
+        "count": {"type": "int", "attributes": {"units": "1", "declared_unit": "1", "long_name": "count"},
+                  "function": "count", "line": 14, "needs": []}}
 ATTRIBUTES = {"study": "potential_distribution", "axes": "{}", "script_sha256": "a" * 64,
               "modules_sha256": "d" * 64, "definitions_sha256": "b" * 64, "environment": "model_prep",
               "fingerprint": "c" * 64}
@@ -56,10 +57,13 @@ ATTRIBUTES = {"study": "potential_distribution", "axes": "{}", "script_sha256": 
 def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_path):
     """Fails if femkit's program in `model_prep` does not keep, along `set`, one variable per
     constant and per computed definition of its declared type — a complex one by netCDF4's
-    convention — its values in SI with `units`, `declared_unit`, `long_name` and its declared type,
-    and the file's `schema` and provenance as its attributes, read back by the one reader; or if the
-    same values written again do not read back the same (models.md § 3: "One store for every
-    declared output femkit keeps"; "It has one writer, through xarray"; "The kept values"). What is
+    convention — its values in SI with the attributes its document hands it, one table by the
+    store's names, `units` spelt as `coherent` spells it, and its declared type, and the file's
+    `schema` and provenance as its attributes, read back by the one reader; or if the same values
+    written again do not read back the same (models.md § 3: "One store for every declared output
+    femkit keeps"; "It has one writer, through xarray"; "A document that hands the writer a variable
+    hands each variable's attributes, and each coordinate's, as one table keyed by those names";
+    "The kept values"). What is
     compared is what the reader gives back, never the file's bytes: the netCDF library writes bytes
     of its own, the moment it made the complex type among them — and never when the values were
     computed, provenance alone."""
@@ -85,39 +89,45 @@ def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_
         {k: ATTRIBUTES[k] for k in definitions.RestsOn.model_fields})
     assert held.value.attributes.fingerprint == ATTRIBUTES["fingerprint"]          # provenance, kept
     assert {n: v.attributes for n, v in held.value.variables.items()} == {
-        n: {"units": s["units"], "declared_unit": s["declared_unit"], "long_name": s["long_name"],
-            "declared_type": s["type"]} for n, s in SPEC.items()}
+        n: {**s["attributes"], "declared_type": s["type"]} for n, s in SPEC.items()}
 
 
 ARRAY = """
 import sys, numpy, xarray
 from femkit.engines.person import values
 line = xarray.DataArray(numpy.array([1.0, 2.0]), dims=("x",), coords={"x": [0.0, 1e-9]})
+plane = xarray.DataArray(numpy.array([[1.0, 2.0], [3.0, 4.0]]), dims=("x", "y"), coords={"x": [0.0, 1e-9], "y": [0.5, 1.0]})
 said = {}
 for name, value, dims in [("kept", line, {"x": "nm"}), ("other dims", line, {"y": "nm"}),
                           ("no coordinate", xarray.DataArray(numpy.array([1.0]), dims=("x",)), {"x": "nm"}),
                           ("not finite", line * numpy.inf, {"x": "nm"}), ("a number", 1.0, {"x": "nm"}),
-                          ("an array where a number is declared", line, None)]:
+                          ("an array where a number is declared", line, None),
+                          ("a coordinate not declared", plane.sel(y=0.5), {"x": "nm"})]:
     try:
         values.checked("float", value, 3, dims)
         said[name] = "kept"
     except values.Failed as exc:
-        said[name] = str(exc.reason)
+        said[name] = {"line": exc.line, "why": exc.reason.data()}
 print(__import__("json").dumps(said))
 """
 
 
 def test_an_array_returned_is_held_to_its_declared_dimensions_each_with_a_coordinate_every_value_finite(tmp_path):
     """Fails if the one check of a typed value keeps an array not over exactly the dimensions its
-    declaration names, one without a coordinate for each, one holding a value that is not finite, a
-    number where an array is declared, or an array where a number is (models.md § 3: "One check
-    holds what a function returns to its declaration: its type, its dimensions by name, a coordinate
-    for each, and every value finite")."""
+    declaration names, one without a coordinate for each, one holding a coordinate its declaration
+    does not name — `y`, which xarray keeps after `.sel(y=0.5)` — at the line it is handed, one
+    holding a value that is not finite, a number where an array is declared, or an array where a
+    number is (models.md § 3: "One check holds what a function returns to its declaration: its type,
+    its dimensions by name, a coordinate for each and no other, and every value finite. A coordinate
+    the declaration does not name is refused at the function's line, naming it")."""
     result = kit.inside("postprocess", ["python", "-P", "-c", ARRAY], tmp_path, checkout=True)
     assert result.ok, result.stdout
     said = json.loads(result.stdout.strip().splitlines()[-1])
     assert said["kept"] == "kept"
     assert all(said[n] != "kept" for n in said if n != "kept"), said
+    other = said["a coordinate not declared"]
+    assert other["line"] == 3
+    assert "y" in [p["text"] for pieces in other["why"]["values"].values() for p in pieces if p["apart"]]
 
 
 COMPUTED = ('[definitions.half]\ntype = "float"\nfunction = "half"\nunit = "m"\n',
@@ -144,11 +154,13 @@ def define(project: Path, table: str = "", functions: str = "") -> None:
 def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with_its_file_and_line(tmp_path):
     """Fails if `project check` does not run a project's computed definitions in `model_prep`, their
     functions reading numpy and scipy — a value its function returns reaching every check that reads
-    it, each of its type in SI as returned, a whole number for an `int` the count it holds, a complex
-    one held to its value — or says a failure otherwise than as a finding at the definition's key
+    it, each of its type in SI as returned, read back as its shortest decimal, π as 3.141592653589793
+    and never its double's whole binary expansion, a whole number for an `int` the count it holds, a
+    complex one held to its value — or says a failure otherwise than as a finding at the definition's key
     with its file and line — an axis's `function` among them, at its key — or writes anything into
     the project (models.md § 3: "They run in
-    `project check`, which computes and validates them and writes nothing"; "each of these is a
+    `project check`, which computes and validates them and writes nothing"; "femkit reads it back
+    exactly by the one rule of a number the store holds, as its shortest decimal"; "each of these is a
     finding at the definition's key, or at the axis's `function`, with its file and line said";
     `model_prep` "holds
     numpy, scipy, the netCDF4 library and xarray")."""
@@ -164,7 +176,7 @@ def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with
     opened = kit.opened(laplace)
     c = checking.Checking.of(opened, kit.ctx(), definitions.defined(opened, kit.ctx(), compute=True))
     assert c.definitions["count"] == Quantity(Fraction(4))
-    assert c.definitions["circle"].value == Fraction(math.pi) and c.definitions["root"].value == 1
+    assert c.definitions["circle"].value == Fraction("3.141592653589793") and c.definitions["root"].value == 1
     assert c.definitions["turns"].value == 3
     d = definitions.declared(opened, kit.ctx())
     (computed,) = definitions.Computing(kit.ctx(), opened, d).run([d.constants()]).values
@@ -190,3 +202,52 @@ def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with
     assert "ValueError" in kit.apart(failure.sentence, "why")
     assert (kit.apart(failure.sentence, "file"), "".join(p.text for p in failure.sentence.values["line"])) == (
         ["definitions.py"], f", line {line}")
+
+
+#: The person's `observe.py`: two observables, each an array over `x`, along which they hold different
+#: coordinates.
+TWO_SETS = """import xarray
+
+
+def a(case):
+    return xarray.DataArray([1.0, 2.0], dims=("x",), coords={"x": [0.0, 1e-9]})
+
+
+def b(case):
+    return xarray.DataArray([1.0, 2.0], dims=("x",), coords={"x": [0.0, 2e-9]})
+"""
+
+
+def test_two_observables_with_different_coordinates_along_one_dimension_are_refused_before_anything_is_written(
+        tmp_path):
+    """Fails if femkit's observe program, started from femkit's zip in `postprocess` as a run starts
+    it, writes a part's observables when two of them lie over one dimension with different
+    coordinates along it — as xarray, left to itself, joins them and fills the gaps with NaN — or
+    records the refusal otherwise than in its run's `returned`, naming both observables and the
+    dimension (models.md § 5.2: "two observables returned with different coordinates along one
+    dimension are refused. The refusal is recorded in the run's `returned`, naming both observables
+    and the dimension ... The writer is never handed such arrays")."""
+    from femkit.engines.stages import documents
+    started = kit.staged("person/observing.py", tmp_path)
+    (tmp_path / "observe.py").write_text(TWO_SETS)
+    held = {"a": {"function": "a", "type": "float", "unit": "V", "dims": {"x": "nm"}, "line": None},
+            "b": {"function": "b", "type": "float", "unit": "V", "dims": {"x": "nm"}, "line": None}}
+    for file, kind, fields in (
+            ("observe.json", documents.OBSERVE, dict(
+                observables=held, sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x", script="observe.py",
+                attributes={"study": "s", "point": {}, "engine": "elmer", "part": "observables:p"})),
+            ("attributes.json", documents.ATTRIBUTES, dict(
+                file={"schema": 3, "study": "s", "point": "", "engine": "elmer", "part": "observables:p"},
+                variables={n: {"units": "V", "declared_unit": "V", "long_name": n} for n in held},
+                coordinates={"x": {"units": "m", "declared_unit": "nm"}})),
+            ("values.json", documents.DEFS, dict(sets=[{"name": None, "defs": {}}])),
+            ("shared.json", documents.SHARED, dict(shares=[]))):
+        persist.write_json(tmp_path / file, documents.make(kind, **fields))
+    ran = kit.inside("postprocess", ["python", *started, "observe.json", "attributes.json", "values.json", "values.nc",
+                                     "returned.json", "shared.json"], tmp_path)
+    assert ran.ok, ran.stdout
+    (refused,) = documents.read(str(tmp_path / "returned.json"), documents.RETURNED)["refused"]
+    named = Sentence.of(refused["why"]).values
+    assert sorted(p.text for k in ("observable", "other") for p in named[k]) == ["a", "b"]
+    assert [p.text for p in named["dimension"]] == ["x"]
+    assert not (tmp_path / "values.nc").exists()

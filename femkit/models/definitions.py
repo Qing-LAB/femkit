@@ -81,11 +81,12 @@ from femkit.core.errors import Refusal, Refused
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Model, closest, meant
-from femkit.core.sentence import Sentence, in_file, lines, say, toml_line
+from femkit.core.sentence import Complex, Sentence, in_file, lines, number_text, numeral, say, stored, toml_line
 from femkit.core.units import Dimension, Quantity, Units
 from femkit.definitions import catalogue
 from femkit.engines.person import definitions as program
 from femkit.engines.person.functions import Fault, Written
+from femkit.engines.person import values as store
 from femkit.engines.person.values import SCHEMA
 from femkit.envs import inside
 from femkit.envs import state as env_state
@@ -95,7 +96,7 @@ from femkit.projects.checking import DEFINITION, Defined, at_line, scripts
 from femkit.projects.door import Held, Opened
 from femkit.projects.schemas import NOTE, Note
 from femkit.models import scripts as reader
-from femkit.models.typed import Typed, unit_said
+from femkit.models.typed import ONE, StoredFile, Typed, unit_said
 
 #: femkit's program that runs a project's `definitions.py`, by its name in `programs.toml`, which
 #: declares its time limit; the run layer's table runs it in `model_prep` (models.md § 3; envs.md
@@ -140,7 +141,7 @@ class Declared:
     table: dict[str, Definition] = field(default_factory=dict)
     dimensions: dict[str, Dimension] = field(default_factory=dict)
     exact: dict[str, Quantity] = field(default_factory=dict)
-    complexes: dict[str, tuple[Fraction, Fraction]] = field(default_factory=dict)
+    complexes: dict[str, Complex] = field(default_factory=dict)     # each complex constant in SI, exactly
     order: tuple[str, ...] = ()
     needs: dict[str, tuple[str, ...]] = field(default_factory=dict)
     reads: dict[str, tuple[str, ...]] = field(default_factory=dict)     # every definition a computed one reads
@@ -149,6 +150,7 @@ class Declared:
     zips: dict[str, str] = field(default_factory=dict)      # each zip module it imports, by its path: its SHA-256
     broken: frozenset[str] = frozenset()
     issues: tuple[Issue, ...] = ()
+    units: Units | None = None              # the unit table, each value handed as a function reads it by
 
     @property
     def whole(self) -> frozenset[str]:
@@ -160,9 +162,10 @@ class Declared:
         """A set of the constants as a function reads them, each a plain number of its type in
         SI: as written, but each ``at`` gives — a point's — in its place."""
         given = {**self.exact, **(at or {})}
-        out: dict[str, Plain] = {n: (int(q.value) if n in self.whole else float(q.value))
+        out: dict[str, Plain] = {n: (int(q.value) if n in self.whole else self.units.nearest(q, self.units.si(q.dimension)))
                                  for n, q in given.items() if n in self.table and n not in self.broken}
-        out |= {n: complex(float(r), float(i)) for n, (r, i) in self.complexes.items()}
+        out |= {n: complex(*(self.units.nearest(Quantity(x, self.dimensions[n]), self.units.si(self.dimensions[n]))
+                             for x in (c.re, c.im))) for n, c in self.complexes.items()}
         return dict(sorted(out.items()))
 
 
@@ -218,7 +221,7 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
 
     dimensions: dict[str, Dimension] = {}
     exact: dict[str, Quantity] = {}
-    complexes: dict[str, tuple[Fraction, Fraction]] = {}
+    complexes: dict[str, Complex] = {}
     tables = opened.layout.defs.tables
     for name, d in table.items():
         if name in tables:
@@ -251,9 +254,9 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                                  value=in_file(d.value), type=Sentence.plain(_TYPES[d.type]), unit="unit"))
         elif name not in broken:
             if d.type == "complex":
-                complexes[name] = (held_value[0] * one.value, held_value[1] * one.value)
+                complexes[name] = units.in_si(held_value, d.unit)
             else:
-                exact[name] = Quantity(held_value * one.value, one.dimension)
+                exact[name] = Quantity(units.in_si(held_value, d.unit), one.dimension)
     held_file = held(opened)
     part = opened.parts.get(str(Address(kind, None)))
     read = reader.read(opened, part, modules=provided(ctx), always=ALWAYS) if part is not None and held_file \
@@ -291,7 +294,7 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                 sentence=say("the definitions {circle} are computed from each other in a circle",
                              circle=lines((say("{name}", name=n) for n in circle), " → ")))
     resting = {n for n in order if set(_all(reads, n)) & broken} | broken
-    return Declared(table=table, dimensions=dimensions, exact=exact, complexes=complexes,
+    return Declared(table=table, dimensions=dimensions, exact=exact, complexes=complexes, units=units,
                     order=tuple(n for n in order if n not in resting),
                     needs={n: tuple(r for r in _all(reads, n) if r in reads) for n in order},
                     reads={n: tuple(_all(reads, n)) for n in reads},
@@ -312,7 +315,7 @@ def _typed(d: Definition) -> Any:
     if d.type == "float":
         return real(d.value)
     if isinstance(d.value, list) and len(d.value) == 2 and None not in (pair := [real(v) for v in d.value]):
-        return tuple(pair)
+        return Complex(*pair)
     return None
 
 
@@ -421,22 +424,24 @@ def study_axes(opened: Opened, d: Declared, study: str) -> dict[str, str]:
 
 
 def quantities(d: Declared, values: Mapping[str, Plain]) -> dict[str, Quantity]:
-    """Each computed real definition's value, as its function returned it, exactly, in SI."""
-    return {n: Quantity(Fraction(v), d.dimensions[n]) for n, v in values.items()
+    """Each computed real definition's value, as its function returned it, in SI, read exactly by the
+    one rule of a number the store holds, its shortest decimal — a value computed as `0.1` reads as a
+    written `0.1` does (models.md § 3; core.md § 12, `stored`)."""
+    return {n: Quantity(stored(v), d.dimensions[n]) for n, v in values.items()
             if n in d.order and d.table[n].type != "complex" and n in d.dimensions}
 
 
-def shown(units: Units, d: Declared, name: str, value: Plain) -> str:
-    """A value as a person reads it, by the core's one formatter (`Units.shown`): converted from SI
-    into its definition's declared unit (models.md § 3), its decimal where it has one — `5 nm`; a
-    complex one its two parts in brackets."""
+def shown(units: Units, d: Declared, name: str, value: Plain | Fraction | Complex) -> str:
+    """A definition's value as a person reads it, in the unit it was declared in (models.md § 3,
+    "Shown to a person"): its value in SI — a number as a function reads it, read exactly by the one
+    rule of a stored number, or an exact one — converted, then written by the one writer of a number,
+    `5 nm`, a complex one `1.5 - 0.25i V` (core.md § 12, `number_text`)."""
     unit = d.table[name].unit
-    dimension = units.unit(unit).dimension
-    if isinstance(value, complex):
-        parts = [units.shown(Quantity(Fraction(v), dimension), (unit,)).removesuffix(f" {unit}")
-                 for v in (value.real, value.imag)]
-        return f"[{', '.join(parts)}]" + ("" if unit == "1" else f" {unit}")
-    return units.shown(Quantity(Fraction(value), dimension), (unit,))
+    one = units.unit(unit)
+    held = value if isinstance(value, (Fraction, Complex)) else stored(value)
+    if isinstance(held, Complex):
+        return number_text(Complex(held.re / one.value, held.im / one.value), unit)
+    return units.shown(Quantity(held, one.dimension), (unit,))
 
 
 # ------------------------------------------------------------------ computed in model_prep
@@ -493,16 +498,6 @@ def described(opened: Opened, name: str) -> str:
     return found or name
 
 
-class KeptVariable(Model):
-    """One definition's values along `set`, or a computed axis's along a dimension of its own, by its
-    address, as the one store holds it (models.md § 3)."""
-
-    dimensions: list[str] = Field(description="the dimension its values lie along: `set`, or the axis's own")
-    attributes: dict[str, str] = Field(description="its metadata: `units`, its values' SI unit; `declared_unit`; "
-                                                   "`long_name`; `declared_type`")
-    values: list[int | float | complex] = Field(description="its value at each set of the constants, in SI")
-
-
 class RestsOn(Model):
     """What a file of kept values rests on (models.md § 3): the values are in sync where all of it
     is that of now — the definitions alone, never the install that computed them."""
@@ -530,12 +525,13 @@ class KeptAttributes(RestsOn):
                                                             "never compared")
 
 
-class KeptValues(Model):
+class KeptValues(StoredFile):
     """A file of a project's computed definitions' values — `computed/<study>/definitions.nc`, or a
-    run's in femkit's cache — read by the one reader (`persist.read_record`, core.md § 4)."""
+    run's in femkit's cache — read by the one reader (`persist.read_record`, core.md § 4), on the one
+    typed model of a stored variable (models.md § 3): each definition, constant or computed, along
+    `set`, and each computed axis along a dimension of its own, by its address."""
 
     attributes: KeptAttributes = Field(description="its shape and provenance")
-    variables: dict[str, KeptVariable] = Field(description="each definition, constant or computed, by its name")
 
     def entries(self) -> list[dict[str, Plain]]:
         """Each set's values, every definition by its name as a plain number of its type."""
@@ -594,7 +590,7 @@ class Ran:
                 continue
             name = f["definition"]
             where = say(" at {point}", point=points[f["point"]]) if points and f.get("point") is not None else say("")
-            line = say(", line {line}", line=say(str(f["line"]))) if f.get("line") else say("")
+            line = say(", line {line}", line=numeral(f["line"])) if f.get("line") else say("")
             out.append(door.finding(opened, Address(opened.layout.project_kind, None,
                                                     (*opened.layout.objects[DEFINITION].keys, name)),
                                     code="function-failed",
@@ -631,13 +627,16 @@ class Computing:
         for name, t in self.d.table.items():
             if name in self.d.broken or name not in self.d.dimensions:
                 continue
-            spec: dict[str, Any] = {"type": t.type, "units": units.si(self.d.dimensions[name]), "declared_unit": t.unit,
-                                    "long_name": described(self.opened, name)}
+            spec: dict[str, Any] = {"type": t.type, "attributes": {
+                store.UNITS: units.coherent(t.unit, self.d.dimensions[name]), store.DECLARED_UNIT: t.unit,
+                store.LONG_NAME: described(self.opened, name)}}
             if name in self.d.order:
                 spec |= {"function": t.function, "line": written.functions[t.function].line,
                          "needs": list(self.d.needs[name])}
             definitions[name] = spec
-        axes = {key: {"function": f, "line": written.functions[f].line, "units": self.units.get(key, "1"),
+        axes = {key: {"function": f, "line": written.functions[f].line,
+                      "attributes": {store.UNITS: self.units.get(key, ONE), store.DECLARED_UNIT: self.units.get(key, ONE),
+                                     store.LONG_NAME: key},
                       "needs": [n for n in dict.fromkeys(r for read in written.reads(f)
                                                          for r in (read, *self.d.reads.get(read, ())))
                                 if n in self.d.order]}
@@ -683,7 +682,7 @@ class Computing:
             return Ran(failures=[{"definition": last[program.COMPUTING] if last else None,
                                   "point": last[program.POINT] if last else None, "line": None,
                                   "reason": say("did not return within {limit}, the time limit of femkit's "
-                                                "program in {environment}", limit=f"{declared.timeout} s",   # a quantity
+                                                "program in {environment}", limit=number_text(declared.timeout, "s"),
                                                 environment=running).data()}])
         failures = next((s[program.FAILURES] for s in reversed(said) if program.FAILURES in s), None)
         if failures is None or (result.ok and failures):
@@ -753,7 +752,7 @@ def _point(d: Declared, values: Mapping[str, Plain]) -> Sentence:
     sentence's part."""
     constants = d.constants()
     differs = {n: v for n, v in values.items() if n in constants and constants[n] != v}
-    return lines((say("{name} = {value} in SI", name=n, value=in_file(v)) for n, v in differs.items()), ", ") \
+    return lines((say("{name} = {value} in SI", name=n, value=v) for n, v in differs.items()), ", ") \
         if differs else say("the constants as written")
 
 

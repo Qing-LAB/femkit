@@ -698,7 +698,7 @@ def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
     engine = c.engines[derived.engine]
     for a, s in derived.stages.items():
         if said := identity.outcomes_said(identity.outcomes(s.record, engine), derived.engine):
-            out.setdefault(a, []).append(Fact(label=shown.outcomes, value=said))
+            out.setdefault(a, []).append(Fact(label=shown.outcomes, value=str(said)))
     return {a: list({(f.label, f.value): f for f in held}.values()) for a, held in out.items()}
 
 

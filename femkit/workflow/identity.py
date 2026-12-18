@@ -39,17 +39,19 @@ from pydantic import Field, create_model, model_serializer
 
 from femkit.core import persist, view
 from femkit.core.operations import Context
-from femkit.core.schema import LENGTH, Model
-from femkit.core.sentence import Sentence, lines, say
-from femkit.core.units import Units
+from femkit.core.schema import LENGTH, Measure, Model
+from femkit.core.sentence import Sentence, file_number, lines, say
+from femkit.core.units import Quantity, Units
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
 from femkit.core.errors import Refused
 from femkit.engines import form
+from femkit.engines.person import values as store
 from femkit.engines.stages import documents
 from femkit.geometry import steps as geometry_steps
 from femkit.models import cases, defs, inputs, scripts
 from femkit.models.observables import OBSERVABLE, OBSERVED
+from femkit.models.typed import ONE
 from femkit.projects import door
 from femkit.projects.addresses import Address
 
@@ -321,8 +323,9 @@ def _number(held: cases.Exact | None) -> float | None:
 
 
 def _length(held: cases.Exact, unit: str, units: Units) -> float:
-    """A length a case holds in a frame of ``unit``, by the one conversion (`cases.length_in`)."""
-    return cases.length_in(cases.quantity(held), unit, units)
+    """A length a case holds in a frame of ``unit``, as the nearest double to its exact value, by the
+    one step that turns an exact value into a double (`Units.nearest`; geometry.md § 2)."""
+    return units.nearest(cases.quantity(held), unit)
 
 
 def _frame(s: Any) -> tuple[int, str, dict[str, int]]:
@@ -331,12 +334,13 @@ def _frame(s: Any) -> tuple[int, str, dict[str, int]]:
             {g: int(Fraction(d)) for g, d in component.groups.items()})
 
 
-def _provenance(s: Any, h: Handing) -> dict[str, str]:
+def _provenance(s: Any, h: Handing) -> dict[str, Any]:
     """What a file a stage's run writes says it applies to (models.md § 3), of what the stage is
-    made from: the study, the case's point — its values of the axes that make cases, never its ID,
-    which its loop changes — and the engine; never where it runs, which its run says (workflow.md
-    § 4)."""
-    point = cases.at_point({k: cases.shown(v, h.units) for k, v in s.case.point.items()})
+    made from, as data: the study, the case's point — its values of the axes that make cases, each as
+    the case holds it, by its axis's address (`documents.POINT`), never its ID, which its loop
+    changes, and never spelt, which is femkit's code and its attributes document's (`attributes_of`)
+    — and the engine; never where it runs, which its run says (workflow.md § 4)."""
+    point = {k: v.model_dump(mode="json") if isinstance(v, cases.Exact) else v for k, v in s.case.point.items()}
     return {"study": s.study.address.name, "point": point, "engine": s.engine}
 
 
@@ -353,7 +357,7 @@ def _inputs(s: Any, h: Handing) -> dict:
         if q.dimension == LENGTH:
             values.setdefault(documents.FRAME, {})[name] = _length(held, unit, h.units)
         else:
-            values[name] = int(q.value) if name in whole else float(q.value)
+            values[name] = int(q.value) if name in whole else h.units.nearest(q, h.units.si(q.dimension))
     return documents.make(documents.INPUTS, defs=values)
 
 
@@ -415,28 +419,24 @@ def handed_whole(values: Mapping[str, Any], s: Any, layout: Any, check: tuple[vi
 
 
 def _observe(s: Any, h: Handing) -> dict:
-    """An observe stage's (models.md § 10.1): each observable of the part it brings with its
-    function, type and units, its `long_name` the comment above its table, else its name; each set
-    of the case's loop — one, unnamed, where it has none — with the values there its script reads
-    under `defs` but those its engine was given, which its values document derives from its solve's
-    (translation.md § 9; workflow.md § 4) — the definitions its chains read by the one answer
-    (`scripts.definitions_read`), each by its declared type, refused at prep where one cannot be
-    handed (`handed_whole`); the loop's dimensions, each coordinate on it in SI (`_loop`); the solve's
-    folder, the part's script as the layout fixes it, and the file's provenance — the study, the
-    case's point and the engine, held once (workflow.md § 4), and the part; the script's SHA-256 its
-    program adds, from the
-    script it ran, which the stage holds once, in `brings`; never its program's time limit, which
-    femkit's zip hands its run, nor the name of its run's record of what it took, a run fact its program
-    is handed as a placeholder, `{shared}` (workflow.md § 4; framework.md § 7.1)."""
+    """An observe stage's (models.md § 10.1): what its part declares (workflow.md § 4) — each
+    observable with its function, its declared type and unit, and the unit each of its `dims` is
+    declared in; each set of the case's loop — one, unnamed, where it has none — with the values there
+    its script reads under `defs` but those its engine was given, which its values document derives
+    from its solve's (translation.md § 9; workflow.md § 4) — the definitions its chains read by the one
+    answer (`scripts.definitions_read`), each by its declared type, refused at prep where one cannot
+    be handed (`handed_whole`); the loop's dimensions, each coordinate with its values in SI and the
+    unit its axis is written in (`_loop`); the solve's folder, the part's script as the layout fixes
+    it, and the file's provenance — the study, the case's point and the engine, held once (workflow.md
+    § 4), and the part. Never the one store's spelling of them — a unit's SI spelling, a description,
+    an attribute's name — femkit's code, which its attributes document is derived with
+    (`attributes_of`); the script's SHA-256 its program adds, from the script it ran, which the stage
+    holds once, in `brings`; never its program's time limit, which femkit's zip hands its run, nor
+    the name of its run's record of what it took, a run fact its program is handed as a placeholder,
+    `{shared}` (workflow.md § 4; framework.md § 7.1)."""
     part, units = s.part, h.units
-    table = h.opened.layout.objects[OBSERVABLE].keys
-    observables = {}
-    for name, o in part.data.observables.items():
-        observables[name] = {"function": o.function, "type": o.type, "units": units.si(units.unit(o.unit).dimension),
-                             "declared_unit": o.unit,
-                             "long_name": door.comment(h.opened, part, (*table, name)) or name,
-                             "dims": {d: units.si(units.unit(u).dimension) for d, u in o.dims.items()},
-                             "line": None}
+    observables = {name: {"function": o.function, "type": o.type, "unit": o.unit, "dims": dict(o.dims), "line": None}
+                   for name, o in part.data.observables.items()}
     read = [c for c in scripts.chains(h.opened, part) if c.split(".")[0] != documents.ENGINE]
     taken = scripts.definitions_read(read, h.opened.layout.defs.tables,
                                      [n for n, d in h.dimensions.items() if d == LENGTH])
@@ -450,36 +450,69 @@ def _observe(s: Any, h: Handing) -> dict:
     script = h.opened.layout.script(part.address.kind)
     return documents.make(documents.OBSERVE, observables=observables, sets=sets, loop=_loop(made, h),
                           solve=f"{solve.kind}/{solve.id}", script=script,
-                          attributes={"schema": OBSERVED, **_provenance(s, h), "part": str(part.address)})
+                          attributes={**_provenance(s, h), "part": str(part.address)})
+
+
+def attributes_of(s: Any, opened: door.Opened, units: Units) -> dict:
+    """A read's or an observe stage's attributes document (workflow.md § 4; models.md § 3), derived
+    when prep writes its folder from its documents, which its record holds, its case's point and, for
+    an observe stage, its part's file, which its record holds by its SHA-256: the attributes the one
+    store writes on the file — the study, the case's point as its study writes it, each value in its
+    file's form (`sentence.file_number`), and the engine; an observe stage's its shape and its part —
+    on each observable — its `units`, its SI unit spelt by `coherent`, its `declared_unit`, and its
+    `long_name`, the comment above its table, else its name — and on each coordinate, of its `dims`
+    and of the loop's, its `units` and its `declared_unit`, each table by the store's names
+    (`values`). So a change to how femkit spells them makes no stage anew."""
+    observe = s.documents.get(documents.OBSERVE)
+    given = (observe or s.documents[documents.READ])["attributes"]
+    point = cases.at_point({k: v if isinstance(v, str) else file_number(v.value, v.unit) if isinstance(v, Measure)
+                            else file_number(v) for k, v in s.made_case.point.items()})
+    file = {"study": given["study"], "point": point, "engine": given["engine"]}
+    if observe is None:
+        return documents.make(documents.ATTRIBUTES, file=file, variables={}, coordinates={})
+    table = opened.layout.objects[OBSERVABLE].keys
+
+    def unit_of(declared: str) -> dict[str, str]:
+        return {store.UNITS: units.coherent(declared, units.unit(declared).dimension), store.DECLARED_UNIT: declared}
+
+    variables = {name: {**unit_of(o["unit"]), store.LONG_NAME: door.comment(opened, s.part, (*table, name)) or name}
+                 for name, o in observe["observables"].items()}
+    coordinates = {c["name"]: unit_of(c["unit"]) for d in observe["loop"] for c in d["coordinates"]}
+    coordinates |= {d: unit_of(u) for o in observe["observables"].values() for d, u in o["dims"].items()}
+    return documents.make(documents.ATTRIBUTES, file={store.SCHEMA: OBSERVED, **file, "part": given["part"]},
+                          variables=variables, coordinates=coordinates)
 
 
 def _loop(made: cases.MadeCase, h: Handing) -> list[dict]:
     """The dimensions of a case's loop, in order (models.md § 10.1): each loop axis one, named as a
     case's label names it, its values in SI its coordinate; a group stepping together one, named by
-    the group, each of its axes a coordinate on it — each value as its set's table holds it, a
-    quantity in its SI unit, a number as itself, a dataset by its name."""
+    the group, each of its axes a coordinate on it, in the order `[together]` lists them — each value
+    as its set's table holds it, a quantity in SI, a number as itself, a dataset by its name — each
+    coordinate with the unit its axis is written in (models.md § 3)."""
     out = []
     written = made.sets[0].point if made.sets else {}
     for dimension, coordinates in made.dims:
         steps = list(dict.fromkeys(tuple(_coordinate(row[a], getattr(written.get(a), "unit", None), h)
                                          for _, a in coordinates) for row in made.case.loop))
-        out.append({"dimension": dimension, "coordinates": {
-            name: {"values": [step[i][0] for step in steps], "units": steps[0][i][1]}
-            for i, (name, _) in enumerate(coordinates)}})
+        out.append({"dimension": dimension, "coordinates": [
+            {"name": name, "values": [step[i][0] for step in steps], "unit": steps[0][i][1]}
+            for i, (name, _) in enumerate(coordinates)]})
     return out
 
 
 def _coordinate(held: Any, unit: str | None, h: Handing) -> tuple[Any, str]:
-    """A loop axis's value as a coordinate holds it, with its unit: a quantity in SI, its unit the
-    one its axis is written in where that is an SI unit, `V`, else the SI unit of its dimension; a
-    number's exact text a number, a name as itself."""
+    """A loop axis's value as a coordinate holds it, with the unit it is declared in (models.md § 3):
+    a quantity in SI, the nearest double to its exact value (`Units.nearest`), declared in the unit its
+    axis is written in — for an axis that states none, the SI unit of what it varies its point holds,
+    spelt by `coherent` (`axes.si_unit`); a number's exact text a number, a name as itself, each in
+    `1`."""
     q = cases.quantity(held)
     if q is not None:
-        return float(q.value), h.units.coherent(unit, q.dimension)
+        return h.units.nearest(q, h.units.si(q.dimension)), unit
     try:
-        return float(Fraction(str(held))), "1"
+        return h.units.nearest(Quantity(Fraction(str(held))), ONE), ONE
     except (ValueError, ZeroDivisionError):
-        return str(held), "1"
+        return str(held), ONE
 
 
 #: The code of prep's refusal of a definition a script reads that cannot be handed to it.
@@ -623,17 +656,18 @@ def outcomes(record: Record, engine: Any) -> Outcomes:
                     approximated=by(form.APPROXIMATED), unsupported=by(form.UNSUPPORTED), unchecked=unchecked)
 
 
-def outcomes_said(o: Outcomes, engine: str | None) -> str:
+def outcomes_said(o: Outcomes, engine: str | None) -> Sentence:
     """A stage's outcomes in words, the one way `case show`, `result show` and a stage's card say them
-    (translation.md § 5; models.md § 10.1; web.md § 7.6), each sentence formed by the message renderer:
-    its worst, with each line `unsupported`; each line left out; each written another way; and each
-    written by a row no run has checked, with the note of such a row; nothing for a stage of no line."""
+    (translation.md § 5; models.md § 10.1; web.md § 7.6), a sentence formed by the message renderer,
+    which each surface draws: its worst, with each line `unsupported`; each line left out; each
+    written another way; and each written by a row no run has checked, with the note of such a row;
+    an empty one for a stage of no line."""
     if o.worst is None:
-        return ""
+        return Sentence.plain("")
     out = [say("{worst}: {lines}", worst=Sentence.plain(o.worst), lines=o.unsupported) if o.unsupported
            else Sentence.plain(o.worst)]
     out += [say("left out: {lines}", lines=o.left_out)] if o.left_out else []
     out += [say("written another way: {lines}", lines=o.approximated)] if o.approximated else []
     out += [say("{rows}: {note}", rows=[f"{key} at {at}" if at else key for key, at in o.unchecked],
                 note=inputs.not_checked(engine))] if o.unchecked else []
-    return str(lines(out, "; "))
+    return lines(out, "; ")

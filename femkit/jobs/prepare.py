@@ -32,7 +32,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Measure, Number
 from femkit.core.units import MEMORY_LETTERS
-from femkit.core.sentence import Sentence, lines, say
+from femkit.core.sentence import Sentence, lines, numeral, say
 from femkit.definitions import catalogue
 from femkit.definitions.programs import beside, is_path, monitor, reached
 from femkit.definitions.models import SchedulerKind
@@ -421,7 +421,7 @@ def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, whe
         total += g.count
         holding += 0 if lack else g.count
         lacks += [say("{nodes} with only {lack}", nodes=say(text.count(g.count, "node")), lack=lack)] if lack else []
-    share = say("{holding} of {total} of {partition} hold it", holding=say(str(holding)),   # a count, of nodes
+    share = say("{holding} of {total} of {partition} hold it", holding=numeral(holding),   # a count, of nodes
                 total=say(text.count(total, "node")),
                 partition=res.partition)
     if holding == 0 and total:

@@ -17,13 +17,13 @@ from typing import Annotated, Any, Iterable, Literal, get_args
 from pydantic import BaseModel, ConfigDict, Discriminator, Field as Describe, computed_field, model_validator
 from pydantic.fields import FieldInfo
 
-from femkit.core import commandline
+from femkit.core import commandline, reports
 from femkit.core.errors import Refusal
 from femkit.core.schema import (MANUAL_DIR, PAIRS, QUANTITIES, DeclaredKey, DefinitionError, Model, chapter, chapter_name,
                                 described, field_extras, field_named, fragment, key_path, may_hold, naming, narrowed,
                                 parse_text, path_fields, render, section, titled, written_keys)
 from femkit.core.units import Dimension, UnitError, Units
-from femkit.core.sentence import Sentence, toml_line, typed
+from femkit.core.sentence import Sentence, say, toml_line, typed
 
 
 #: What an operation does when it runs (api.md § 2; web.md § 7.2): it only reads; or, planned and
@@ -492,22 +492,36 @@ def _set(data: Any, path: tuple[str, ...], leaf: bool) -> str | None:
 
 
 class Column(Model):
-    """One column of a table: one field of its row model (web.md § 7.5)."""
+    """One column of a table: one field of its row model, or one for each name a field holds (web.md
+    § 7.5)."""
 
-    key: str = Describe(description="the rows' key it shows: its field's name")
-    label: str = Describe(description="its heading: its field's title, else its key, spaces for underscores")
-    help: Help | None = Describe(default=None, description="what it holds: its field's description")
+    key: str = Describe(description="the rows' key it shows: its field's name; for a column named by data, the "
+                                    "field's name and the name, `<key>:<name>`")
+    label: str = Describe(description="its heading: its field's title, else its key, spaces for underscores; for a "
+                                      "column named by data, the name")
+    help: Help | None = Describe(default=None, description="what it holds: its field's description; for a column "
+                                                           "named by data, its operation's own line")
 
 
-def column(model: type[BaseModel], key: str) -> Column:
-    """The column of ``model``'s field ``key`` (web.md § 7.5): its label the field's short name — the
-    `title` its declaration gives, else its key with spaces for underscores — its help the field's
-    description, naming no chapter: a table knows no command, whose help names its chapter (web.md
-    § 7.1); never a heading written by hand. A field the model lacks, or one with no description,
-    makes none."""
+def column(model: type[BaseModel], key: str, name: str | None = None, operation: Any = None, **values: Any) -> Column:
+    """The one maker of a table's column (web.md § 7.5). The column of ``model``'s field ``key``: its
+    label the field's short name — the `title` its declaration gives, else its key with spaces for
+    underscores — its help the field's description, naming no chapter: a table knows no command,
+    whose help names its chapter (web.md § 7.1); never a heading written by hand. Given ``name``, the
+    column for that name the field holds many of, named by data — an observable's, a coordinate's: its
+    label the name, its key `<key>:<name>`, its help the line of ``operation``'s own words in
+    `reports.toml` the field declares as its columns' help (`reports.COLUMN`), filled with the name and
+    ``values`` by the message renderer. A field the model lacks, one with no description, or, for a
+    name, one declaring no such line, makes none."""
     found = field_named(model, key)
     if found is None:
         raise ValueError(f"{model.__name__} has no field {key!r}: a table's column is a field of its row model")
+    if name is not None:
+        line = field_extras(found[1]).get(reports.COLUMN)
+        if line is None:
+            raise ValueError(f"{model.__name__}.{key} declares no `{reports.COLUMN}` line: a column named by data takes its "
+                             "help from its operation's words")
+        return Column(key=f"{key}:{name}", label=name, help=Help.of(reports.line(operation, line, name=name, **values)))
     described = found[1].description
     if not described:
         raise ValueError(f"{model.__name__}.{key} has no description: a column's label and help are its field's")
@@ -515,13 +529,25 @@ def column(model: type[BaseModel], key: str) -> Column:
     return Column(key=key, label=label, help=Help.of(described))
 
 
+def cell(value: Any) -> "str | Action":
+    """A table's cell as its report writes it (web.md § 7.5): an `Action`, a row's own next step, as
+    it is; a text as it is; none an empty cell; any other value by the message renderer's form of its
+    type, set apart nowhere — a number by the one writer of a number, a list joined by the one joiner
+    (core.md § 12). No renderer writes a cell its own way."""
+    if isinstance(value, (str, Action)):
+        return value
+    if value is None:
+        return ""
+    return "".join(p.text for p in say("{value}", value=value).pieces())
+
+
 class Table(Model):
     """Rows under their columns (web.md § 7.5): each column a field of a row model, `column`; a cell
-    holds a value, or an `Action` — a row's own next step."""
+    holds text its report wrote, or an `Action` — a row's own next step (`cell`)."""
 
     kind: Literal["table"] = "table"
     columns: list[Column] = Describe(default_factory=list)
-    rows: list[dict[str, Any]] = Describe(default_factory=list)
+    rows: list[dict[str, str | Action]] = Describe(default_factory=list)
 
     @classmethod
     def of(cls, model: type[BaseModel], rows: Iterable[dict[str, Any]], *keys: str) -> "Table":
@@ -532,13 +558,13 @@ class Table(Model):
     @classmethod
     def over(cls, columns: list[Column], rows: Iterable[dict[str, Any]]) -> "Table":
         """A table under ``columns`` — each made by `column`, of one row model or of several, as a
-        table of a case's stages takes the case's ID from the case — each row its cells by their keys;
-        one naming no column is refused."""
+        table of a case's stages takes the case's ID from the case — each row its cells by their keys,
+        each written as a cell is (`cell`); one naming no column is refused."""
         rows, keys = list(rows), {c.key for c in columns}
         stray = sorted({k for row in rows for k in row} - keys)
         if stray:
             raise ValueError(f"a row names {', '.join(stray)}, which no column of its table shows")
-        return cls(columns=columns, rows=rows)
+        return cls(columns=columns, rows=[{k: cell(v) for k, v in row.items()} for row in rows])
 
 
 class Text(Model):

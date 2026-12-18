@@ -27,7 +27,7 @@ from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, St
 from femkit.core.persist import open_private, private_dir
 from femkit.core.process import GRACE, TAIL_LINES, Identity, end, start_detached, tail
 from femkit.core.schema import DefinitionError, Model
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, number_text, say
 from femkit.definitions import catalogue
 from femkit.envs import manager, start
 from femkit.server import build, health, protocol, startup, supervisor
@@ -281,7 +281,7 @@ def _wait_answer(listen: Listen, token: str, alive, *, previous: Identity | None
             if ok:
                 return True, said
         time.sleep(protocol.TICK)
-    return False, f"{said}, after {ANSWER_WAIT:g} s"
+    return False, f"{said}, after {number_text(ANSWER_WAIT, "s")}"
 
 
 # ------------------------------------------------------------------ results

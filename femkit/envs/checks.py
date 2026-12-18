@@ -19,6 +19,7 @@ from femkit.core.operations import Context, Plan, Step, run_steps
 from femkit.core import persist
 from femkit.core.persist import write_json
 from femkit.core.schema import render
+from femkit.core.sentence import number_text
 from femkit.definitions import catalogue
 from femkit.definitions.models import RUN_QUANTITIES, RUNS, Check, EnvironmentDefinition, Expectation
 from femkit.definitions.programs import Program, module_of
@@ -271,7 +272,7 @@ def agree(env: EnvironmentDefinition, outcomes: dict[str, CheckOutcome]) -> dict
                 worst = math.inf if d is None else max(worst, d)
         if worst > rule.rtol:
             reason = (f"{rule.quantity} disagrees across {group}: largest relative difference "
-                      f"{worst:.3e} > {rule.rtol:g}" if math.isfinite(worst)
+                      f"{number_text(worst)} > {number_text(rule.rtol)}" if math.isfinite(worst)
                       else f"{rule.quantity} cannot be compared across {group}")
             for c in devices or members:
                 out[c.id] = out[c.id].model_copy(update={"outcome": "failed", "reason": reason})

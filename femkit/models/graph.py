@@ -82,10 +82,10 @@ def _objects(opened: Opened, part: ProjectPart) -> list[tuple[Address, str, str 
 
 
 def _written(value: object) -> str:
-    """A value as its file writes it, for a person to read (web.md § 7.6), formed by the message
-    renderer (core.md § 12): each value by the one writer of its form — a name as it is, a number as
-    its file writes it, a quantity its number and its unit as an axis value is said
-    (`axes.value_said`), `0 V` — and a list's items joined by its one joiner, `0.25 and 0.125`."""
+    """An object's value, for a person to read (web.md § 7.6), formed by the message renderer (core.md
+    § 12): each value by the one writer of its form — a name as it is, a number by the one writer of
+    a number, a quantity its number and its unit as an axis value is said (`axes.value_said`), `0 V` —
+    and a list's items joined by its one joiner, `0.25 and 0.125`."""
     def formed(held: object) -> object:
         if isinstance(held, Measure):
             return axes.value_said(held)

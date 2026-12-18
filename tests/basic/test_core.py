@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 import tomllib
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Literal
 
@@ -27,7 +28,7 @@ from femkit.core.issues import Issue
 from femkit.core.eventlog import EventLog, fold
 from femkit.core.locks import subject_lock
 from femkit.core import states
-from femkit.core.sentence import Piece, say
+from femkit.core.sentence import Complex, Piece, number_text, say
 
 
 TABLE = """\
@@ -770,7 +771,8 @@ def test_a_tables_columns_are_its_row_models_fields_each_labelled_and_helped_by_
                                         ("on_loan", "lent", "whether it is out", None),
                                         ("shelf_mark", "shelf mark", "where it stands", None)]
     table = view.Table.of(Shelf, [{"book": "atlas", "count": 2}], "book", "count")
-    assert table.rows == [{"book": "atlas", "count": 2}]
+    ((book, count),) = [(row["book"], row["count"]) for row in table.rows]       # each cell written (§ 7.5)
+    assert (book, kit.number_read(count, whole=True)) == ("atlas", 2)
     assert [c.key for c in view.Table.of(Shelf, [], "count").columns] == ["count"]
     with pytest.raises(ValueError):
         view.Table.of(Shelf, [], "cover")
@@ -1363,3 +1365,29 @@ def test_a_zip_is_stored_its_length_known_from_names_and_sizes_and_a_changed_fil
     assert b"".join(persist.read_stream(tmp_path / "a.txt", 1000)) == b"x" * 5000
     with pytest.raises(OSError):
         list(persist.read_stream(tmp_path / "link"))
+
+
+@pytest.mark.parametrize("value, unit, held", [
+    (0.1, "1", Fraction(1, 10)),
+    (1.602176634e-19, "C", Fraction("1.602176634e-19")),
+    (12345678.9, "V", Fraction("12345678.9")),
+    (12345678901234567890, "1", 12345678901234567890),
+    (Fraction(123456789012345678901, 10**20), "m", Fraction(123456789012345678901, 10**20)),
+    (Fraction(1, 3), "1", Fraction(1, 3)),
+    (Complex(Fraction(3, 2), Fraction(-1, 4)), "V", (Fraction(3, 2), Fraction(-1, 4))),
+    (Complex(Fraction(0), Fraction(1, 7)), "1", (Fraction(0), Fraction(1, 7))),
+    (1.5 - 0.25j, "1", (Fraction(3, 2), Fraction(-1, 4))),
+    (2e14, "Hz", Fraction(2 * 10**14)),
+    (25000, "1", 25000)])
+def test_the_one_writer_of_a_number_reads_back_as_exactly_the_number_held(value, unit, held):
+    """Fails if the one writer of a number a person reads writes digits that do not read back as
+    exactly the number held — a double as more or fewer digits than its shortest decimal, a
+    rational with no decimal rounded, a whole number in anything but its plain digits, a complex
+    number's parts otherwise than its real part, its sign and its imaginary part's size followed by
+    `i` — or writes its unit otherwise than after a space, or a plain number's unit at all; a measured
+    value whole by its value, 2e14 Hz, among them (core.md § 12: "Its digits always read back as
+    exactly the number held"; "a whole number by its type, an `int`, such as a count, always in its
+    plain digits, at any size"; "a complex number as its real part, then `+` or `-` and the size of
+    its imaginary part, followed by `i`"; "A plain number's unit, `1`, is never written")."""
+    written = number_text(value, unit)
+    assert kit.number_read(written, unit, whole=isinstance(held, int)) == held

@@ -47,8 +47,8 @@ from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.schema import (LENGTH, QUANTITIES, DefinitionError, Measure, Number, closest, field_extras, key_path,
                                 meant, names_in, nearest, validate)
-from femkit.core.sentence import Sentence, say
-from femkit.core.units import Dimension, Quantity, UnitError, decimal
+from femkit.core.sentence import Sentence, file_number, number_text, numeral, say, stored, toml_line
+from femkit.core.units import Dimension, Quantity, UnitError
 from femkit.engines.stages import documents
 from femkit.models import scripts
 from femkit.models.parts import ASSIGNMENT, DATASETS, contract, datasets, material, quantities, quantity_kind
@@ -76,14 +76,6 @@ class Varied:
     how: str
     current: Any
     quantity: str | None = None
-
-
-def shown_value(value: Any) -> str:
-    """An axis's value as a person reads it: a number its exact decimal, with its unit where its
-    axis has one — `0.1 m`, `2` — a dataset's name as itself."""
-    if isinstance(value, Measure):
-        return f"{shown_value(value.value)} {value.unit}"
-    return value if isinstance(value, str) else decimal(Fraction(value))
 
 
 def target(c: Checking, study: ProjectPart, key: str) -> Varied | Sentence | None:
@@ -254,7 +246,7 @@ def _values(c: Checking, study: ProjectPart, key: str, found: Varied, values: li
     for value in values:
         why = refused(c, study, found, value, unit)
         if why is not None:
-            said = shown_value(given(value, unit))
+            said = value_said(given(value, unit))
             yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, "values", code="bad-axis-value", label=said,
                           choices=closest(said, _held_datasets(c, found)) if found.how == "dataset" else (),
                           sentence=say("the axis {key} cannot take {value}: {why}", key=key, value=said, why=why))
@@ -284,7 +276,7 @@ def _computed(c: Checking, study: ProjectPart, key: str, function: str, found: V
         yield c.issue(study, *at, code="function-failed",
                       sentence=say("{function}, which computes the axis {key}, {why} ({file}{line})", function=function,
                                    key=key, why=why, file=DEFINITIONS_FILE,
-                                   line=say(", line {line}", line=say(str(line))) if line else say("")))
+                                   line=say(", line {line}", line=numeral(line)) if line else say("")))
         return
     values = c.axes.get(function)
     if values is not None:
@@ -297,9 +289,10 @@ DEFINITIONS_FILE = "definitions.py"
 
 def si_unit(c: Checking, found: Varied) -> str | None:
     """The SI unit of what ``found`` varies, which a computed axis's values are in (models.md
-    § 5.1); none where it has no dimension, or its dimension is not known."""
+    § 5.1), spelt by `coherent` from the unit that is written in — `V` for a definition written in
+    volts (core.md § 11); none where it has no dimension, or its dimension is not known."""
     held = dimension(c, found)
-    return c.units.si(held[0]) if held is not None and held[0] else None
+    return c.units.coherent(held[1], held[0]) if held is not None and held[0] else None
 
 
 def values_of(c: Checking, study: ProjectPart, key: str) -> list:
@@ -473,7 +466,7 @@ def _together(c: Checking, study: ProjectPart) -> Iterator[Issue]:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-lengths",
                           sentence=say("the group {group} steps axes holding different numbers of values together "
                                        "({counts}): give each as many values", group=name,
-                                       counts=[say("{axis} {n}", axis=a, n=say(str(n))) for a, n in counts.items()]))
+                                       counts=[say("{axis} {n}", axis=a, n=numeral(n)) for a, n in counts.items()]))
 
 
 def crossed(study: ProjectPart) -> list[tuple[str, ...]]:
@@ -511,10 +504,10 @@ def given_values(c: Checking, study: ProjectPart, held_by: Callable[[str], list 
 
 
 def computed(values: Any) -> list[Decimal]:
-    """A computed axis's values as its function returned them, in SI, each exactly as its number
-    reads — `0.1` is 1/10 — so they are checked, and make cases, as written values are (models.md
-    §§ 3, 5.1)."""
-    return [Decimal(repr(float(v))) for v in values]
+    """A computed axis's values as its function returned them, in SI, each read by the one rule of a
+    number the store holds — `0.1` is 1/10 (core.md § 12, `stored`) — as the exact decimal it is, so
+    they are checked, and make cases, as written values are (models.md §§ 3, 5.1)."""
+    return [Decimal(toml_line(stored(v))) for v in values]
 
 
 def points(study: ProjectPart, values: dict[str, list]) -> list[dict[str, Any]]:
@@ -531,6 +524,18 @@ def points(study: ProjectPart, values: dict[str, list]) -> list[dict[str, Any]]:
         held = {a: v for unit, values_ in zip(units, chosen) for a, v in zip(unit, values_)}
         out.append({a: held[a] for a in axes if a in held})
     return out
+
+
+def loop(c: Checking, study: ProjectPart) -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
+    """Each dimension of the loop of a case of ``study``, in the order the study crosses them
+    (models.md §§ 5.1, 10.1): each axis that makes no case one, named by its short name, as a case's
+    label names it; a group stepping together one, named by the group — each with each coordinate on
+    it by its short name and the axis it is, a group's in the order `[together]` lists them."""
+    short = short_names(list(study.data.axes))
+    return tuple((short[unit[0]] if len(unit) == 1 else next(n for n, g in study.data.together.items()
+                                                             if set(unit) <= set(g.axes)),
+                  tuple((short[a], a) for a in unit))
+                 for unit in crossed(study) if not makes_cases(c, study, unit))
 
 
 def makes_cases(c: Checking, study: ProjectPart, unit: tuple[str, ...]) -> bool:
@@ -583,24 +588,32 @@ def label(c: Checking, study: ProjectPart, point: dict[str, Any]) -> str:
     """The one name of a case or a set, by its values (workflow.md § 7, step 6; jobs.md § 5.6):
     each axis of ``point``, in the study's order, joined by `-` — written by the last name of its
     address, longer where two of the study's axes share it, with its value and its unit as the study
-    writes it, a computed axis's in SI with the SI unit of what it varies — `size-0.05m` — each
-    character a folder's name cannot hold written `_`; empty for no axis."""
+    writes it, in its file's form (`sentence.file_number`), never as a person reads it — a computed
+    axis's in SI with the SI unit of what it varies — `size-0.05m` — each character a folder's name
+    cannot hold written `_`; empty for no axis."""
     keys = list(study.data.axes)
     names = short_names(keys)
     out = []
     for key in keys:
         if key not in point:
             continue
-        out.append(f"{names[key]}-{value_said(point[key], '')}")
+        held = point[key]
+        said = held if isinstance(held, str) else file_number(held.value, held.unit, gap="") \
+            if isinstance(held, Measure) else file_number(held)
+        out.append(f"{names[key]}-{said}")
     return folder_name("-".join(out))
 
 
-def value_said(value: Any, gap: str = " ") -> str:
-    """An axis value as text: `0.05 m`, or `0.05m` with no gap for a label."""
+def value_said(value: Any) -> str:
+    """An axis's value as a person reads it, the one writer of it: a number by the one writer of a
+    number (core.md § 12, `number_text`), then its unit where its axis states one — `0.05 m` — a
+    dataset's name as itself. A label writes it in its file's form instead (`label`)."""
     number = value.value if isinstance(value, Measure) else value
-    said = number if isinstance(number, str) else str(number) if isinstance(number, float) else \
-        decimal(Fraction(number))
-    return said + (gap + value.unit if isinstance(value, Measure) else "")
+    if isinstance(number, str):
+        return number
+    if isinstance(number, bool) or not isinstance(number, (int, float, Decimal, Fraction)):
+        return toml_line(number)                     # no number: as its file writes it, `true`
+    return number_text(number, value.unit if isinstance(value, Measure) else "1")
 
 
 #: What a folder's name holds of a case's or a set's label: letters, digits and `_ + = , . -`, nothing

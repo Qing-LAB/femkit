@@ -1472,11 +1472,10 @@ unit = "J/m"
     number's type and the unit its value is in;
   - `dims`: for an array, each of its dimensions with the unit of its
     coordinate — `dims = { x = "m" }`, a profile along a line;
-  - `[observables.<name>.takes]`: what its function uses of the case —
-    `definitions`, the project's definitions by name; `groups`, groups of
-    the components of the studies it reads; and `forms`, the forms of the
-    solve's output it reads, `form/nodes` — the solution at the mesh's
-    nodes, the same whatever engine solved it.
+  - `[observables.<name>.takes]`: `forms`, the forms of the solve's
+    output its function reads, `form/nodes` — the solution at the mesh's
+    nodes, the same whatever engine solved it. Every other value it reads
+    through `defs` (below).
 
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_potentials/observe.py
@@ -1722,6 +1721,112 @@ Take both back out:
 ```diff
  # packages = ["pint"]
 -packages = [{ conda = "scikit-image", module = "skimage" }]
+```
+
+A part's observables share one file, so each dimension they lie over has
+one coordinate there, in one unit. A function returns its coordinates in
+SI units, as it returns its value: the unit `dims` gives a dimension is the
+unit femkit shows its coordinate in (chapter 7). Two observables giving one
+dimension two units — `x` in nanometres for the first layer's energy, in
+micrometres for the second's:
+
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
+```diff
+ # for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
+-# dims = { x = "m" }
++dims = { x = "nm" }
+ 
+ # the solve's results its function reads
+ # [observables.energy_low.takes]
+```
+
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
+```diff
+ # for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
+-# dims = { x = "m" }
++dims = { x = "um" }
+ 
+ # the solve's results its function reads
+ # [observables.energy_high.takes]
+```
+
+```console
+$ femkit project check --project layers
+[project check] `layers`: 1 error; the first is the next step
+  section      part                          file                                           shows            state     engines that can solve it
+  Definitions  project                       project.toml                                   up to date       complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
+  Component    component:slab                components/slab/component.toml                 up to date       complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
+  x `x` is in `um` here and in `nm` in `energy_low`; the part's observables share one file, where a dimension has one unit
+      observables/layer_energies/observables.toml, line 43: observables.energy_high.dims.x
+      right: `"nm"`
+```
+
+The later one takes the unit the first gave it, as `right:` says. A
+dimension of your study's loop is in the file already, its coordinate the
+values of its axis (chapter 5), so no observable names one in its `dims`.
+The study's bias swept in each case's loop, and the second layer's energy
+over a dimension of that name:
+
+<!-- edit ~/femkit-projects/layers/studies/potential_distribution.toml -->
+```diff
+ # what varies, each axis by what it varies; one the geometry or mesh takes makes cases, others loop in each case
+-# [axes]
++[axes."project:definitions.bias"]
++values = [0.5, 1]
++unit = "V"
+```
+
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
+```diff
+-dims = { x = "um" }
++dims = { bias = "V" }
+```
+
+```console
+$ femkit project check --project layers
+[project check] `layers`: 1 error; the first is the next step
+  section      part                          file                                           shows            state     engines that can solve it
+  Definitions  project                       project.toml                                   up to date       complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
+  Component    component:slab                components/slab/component.toml                 up to date       complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
+  x `bias` is a dimension of the loop of `potential_distribution`, which the file holds already: give it another name
+      observables/layer_energies/observables.toml, line 43: observables.energy_high.dims.bias
+```
+
+Take them back out:
+
+<!-- edit ~/femkit-projects/layers/studies/potential_distribution.toml -->
+```diff
+ # what varies, each axis by what it varies; one the geometry or mesh takes makes cases, others loop in each case
+-[axes."project:definitions.bias"]
+-values = [0.5, 1]
+-unit = "V"
++# [axes]
+```
+
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
+```diff
+-dims = { x = "nm" }
++# dims = { x = "m" }
+```
+
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
+```diff
+-dims = { bias = "V" }
++# dims = { x = "m" }
 ```
 
 Its keys: the `ObservablesPart`, `Observable` and `Takes` tables of the

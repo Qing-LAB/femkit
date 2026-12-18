@@ -31,12 +31,13 @@ engine used — into the check's log, and writes the verdict: passed for a run t
 the warning `not-converged` for one that finished without converging, each OUTPUT recorded; failed,
 with the record's reason, otherwise.
 
-    python parser.py read READ NODES RETURNED ROLE=PATH ...
+    python parser.py read READ ATTRIBUTES NODES RETURNED ROLE=PATH ...
 
 the read stage's program: it hands the parser's `read` each shared file by its role, the record of
 the solve it reads and each handed group's regions from the engine's mesh report; holds what it
 returns to the standard form READ declares (`values.formed`) and writes it as NODES through the one
-store, or its refusal into RETURNED, which the generic check of declared outputs reads. Of a solve
+store, the file's attributes those its derived attributes document, ATTRIBUTES, gives (workflow.md
+§ 4), or its refusal into RETURNED, which the generic check of declared outputs reads. Of a solve
 that ran its case's loop, each file is handed below its set, `SET/ROLE=PATH`: the read gives one
 standard form for each set, `SET/NODES` (models.md § 9.1; jobs.md § 5.6).
 
@@ -198,17 +199,28 @@ def nodes(read: dict, points, field, groups: list[str], member):
     provides, are imported here."""
     import numpy
     import xarray
+    values = _store()
 
     form = read["form"]
     over, named, inside = form["over"], form["groups"], form["membership"]
     unit = {**form["coordinates"], **form.get("optional", {})}
     points = numpy.asarray(points)
     data = {read["field"]: xarray.DataArray(numpy.asarray(field).reshape(-1), dims=(over,),
-                                            attrs={"units": read["unit"]}),
-            inside: xarray.DataArray(numpy.asarray(member, dtype="i1"), dims=(over, named), attrs={"units": "1"})}
-    coords = {axis: (over, points[:, i], {"units": unit[axis]}) for i, axis in enumerate(axes(read))}
+                                            attrs={values.UNITS: read["unit"]}),
+            inside: xarray.DataArray(numpy.asarray(member, dtype="i1"), dims=(over, named), attrs={values.UNITS: "1"})}
+    coords = {axis: (over, points[:, i], {values.UNITS: unit[axis]}) for i, axis in enumerate(axes(read))}
     coords[named] = (named, numpy.array(groups, dtype=object))
     return xarray.Dataset(data, coords=coords)
+
+
+def _store():
+    """The one store's writer, with its vocabulary (models.md § 3): from femkit's package in femkit's
+    own process, beside this module in a run."""
+    if __package__:
+        from femkit.engines.person import values
+    else:
+        import values
+    return values
 
 
 def _status(parser, argv: list[str]) -> int:
@@ -251,19 +263,17 @@ def _status(parser, argv: list[str]) -> int:
 
 
 def _read(parser, argv: list[str]) -> int:
-    if len(argv) < 3:
-        return documents.stop(say("usage: {usage}", usage="python parser.py read READ NODES RETURNED ROLE=PATH ..."),
-                              2)
-    read_file, nodes, returned, *words = argv
+    if len(argv) < 4:
+        return documents.stop(say("usage: {usage}", usage="python parser.py read READ ATTRIBUTES NODES RETURNED "
+                                                         "ROLE=PATH ..."), 2)
+    read_file, attributes_file, nodes, returned, *words = argv
     try:
         doc = documents.read(read_file, documents.READ)
+        stored = documents.read(attributes_file, documents.ATTRIBUTES)
         given = documents.pairs(words)
     except (documents.Malformed, ValueError) as exc:
         return documents.stop(documents.said(exc), 2)
-    if __package__:
-        from femkit.engines.person import values
-    else:
-        import values
+    values = _store()
     refused: list[dict] = []
     status = "/" + doc["status"]          # each set of the loop hands its own run-status record, below it
     names = [role[:-len(status)] for role in given if role.endswith(status)] or [None]
@@ -281,7 +291,7 @@ def _read(parser, argv: list[str]) -> int:
             else:
                 written = os.path.join(name, nodes) if name else nodes
                 os.makedirs(os.path.dirname(written) or ".", exist_ok=True)
-                values.write_dataset(written, dataset, doc["attributes"])
+                values.write_dataset(written, dataset, stored["file"])
         except Exception as exc:                  # the parser's own failure, said with where it came from
             refused.append({"what": what, "why": documents.ended(exc).data()})
             traceback.print_exc()

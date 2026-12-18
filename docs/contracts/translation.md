@@ -905,10 +905,9 @@ T).
 femkit builds one list of every name under `defs`, from the keys, your
 `[definitions]` and every engine's map. Each name carries its type,
 its unit, the scripts that can read it (§ 9), and its one sentence. Its
-unit is the one its declaration writes where that is a coherent SI unit,
-such as `V` or `F/m`, else the SI unit of its dimension; a value an engine
-is given is in the unit the match gives it in, for each engine whose map
-writes it. A name whose declaration `project check` refuses, such as a
+unit is its SI unit, spelt by the one rule of [`core.md`](core.md) § 11,
+`coherent`; a value an engine is given is in the unit the match gives it
+in, for each engine whose map writes it. A name whose declaration `project check` refuses, such as a
 condition of a kind the formulation lacks, is not listed: the check says
 why. The list reaches you three ways:
 

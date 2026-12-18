@@ -28,7 +28,7 @@ from femkit.core.issues import Issue
 from femkit.core.persist import Inline, Key, CommentedKey, commented_text, key_comments, key_line
 from femkit.core.schema import (DefinitionError, Model, closest, key_path, meant, parse_text, pointer, problems, refuse,
                                  render)
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, number_text, numeral, say
 
 #: A design token's name within its namespace: lower case, words joined by `-`.
 TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -221,8 +221,8 @@ class Low:
                    b=self.b, scheme=self.scheme)
         if self.ratio is None:
             return say("{pair} is held to a contrast, so both are opaque: {form}", pair=pair, form="#rrggbb")
-        return say("{pair} is {ratio}:1, under WCAG AA's {aa}:1 for {what}", pair=pair, ratio=f"{self.ratio:.2f}",
-                   aa=say(str(AA[self.kind])), what=say("text" if self.kind == "text" else "a graphic"))
+        return say("{pair} is {ratio}:1, under WCAG AA's {aa}:1 for {what}", pair=pair, ratio=number_text(round(self.ratio, 2)),
+                   aa=numeral(AA[self.kind]), what=say("text" if self.kind == "text" else "a graphic"))
 
 
 def low_contrast(theme: Theme) -> list[Low]:

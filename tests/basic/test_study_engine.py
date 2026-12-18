@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from femkit.core.errors import Refused
+from femkit.core.sentence import toml_line
 from tests import kit
 from tests.kit import laplace, slab, this_machine  # noqa: F401 -- fixtures
 
@@ -135,6 +136,34 @@ def test_an_observables_part_is_checked_before_anything_runs(laplace, file, old,
     is neither an import nor a function is a finding"; § 3: "an `int` takes `"1"` alone")."""
     kit.rewrite(laplace / file, old, new)
     assert at(checked(), code, *where), [(i.code, i.file, i.key) for i in checked().issues]
+
+
+#: A second observable over `x`, in a unit other than `potential_centre`'s; and an axis of the case's
+#: loop, the bias, which only the solve reads, beside `potential_centre` over a dimension of its name.
+SECOND = ('# dims = { x = "m" }', 'dims = { x = "nm" }\n\n[observables.second]\nfunction = "potential_centre"\n'
+                                  'type = "float"\nunit = "V"\ndims = { x = "um" }')
+LOOPED = ('[axes."mesh:uniform:size"]', '[axes."project:definitions.bias"]\nvalues = [0.5, 1]\nunit = "V"\n\n'
+                                       '[axes."mesh:uniform:size"]')
+
+
+@pytest.mark.parametrize("edits, code, key", [
+    ([(OBSERVABLES, *SECOND)], "dimension-two-units", "observables.second.dims.x"),
+    ([(STUDY, *LOOPED), (OBSERVABLES, '# dims = { x = "m" }', 'dims = { bias = "V" }')], "dimension-of-loop",
+     "observables.potential_centre.dims.bias"),
+], ids=["two-units", "of-the-loop"])
+def test_a_dimension_of_an_observables_part_has_one_unit_and_is_none_of_a_loops(laplace, edits, code, key):
+    """Fails if `project check` lets a dimension two observables of one part lie over take two units,
+    or an observable's `dims` name a dimension of the loop of a study its part reads, rather than
+    saying each as an error at the later observable's `dims.<dimension>` (models.md § 5.2: "a later
+    observable whose `dims` gives a dimension another unit than an earlier one gave it is an error,
+    `dimension-two-units`"; "a `dims` dimension named as a loop dimension of a study the part reads is
+    an error too, `dimension-of-loop`"). The first names the earlier unit as its right value."""
+    for file, old, new in edits:
+        kit.rewrite(laplace / file, old, new)
+    (found,) = at(checked(), code, OBSERVABLES, key)
+    assert found.severity == "error"
+    if code == "dimension-two-units":
+        assert found.right == toml_line("nm")             # as the file writes it
 
 
 GEOMETRY = "components/square/geometry.py"

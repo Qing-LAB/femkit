@@ -45,7 +45,7 @@ from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, render
-from femkit.core.sentence import Sentence, say, spoken
+from femkit.core.sentence import Sentence, number_text, numeral, say, spoken
 from femkit.definitions import catalogue
 from femkit.definitions.engines import mesh_route
 from femkit.engines import form
@@ -363,7 +363,7 @@ class PrepOutcome(Outcome):
         written = [j for j in self.jobs if j.written]
         planned = self.status == "planned"
         now = "to write" if planned else "now"
-        counted = dict(study=self.study, cases=say(text.count(len(self.added), "case")), kept=say(str(len(self.kept))))
+        counted = dict(study=self.study, cases=say(text.count(len(self.added), "case")), kept=numeral(len(self.kept)))
         head = (reports.line(STUDY_PREP, "planned" if planned else "written", **counted) if self.machine is None
                 else reports.line(STUDY_PREP, "planned_on" if planned else "written_on", machine=self.machine,
                                   stages=say(text.count(len(self.stages), "stage")),
@@ -1514,14 +1514,12 @@ class ShownStage(Model):
                                       "its input's files", json_schema_extra={"doc": "workflow.md § 7"})
     outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="for a solve or a mesh stage, "
                                         "what its lines became, from its record", json_schema_extra={"doc": "models.md § 10.1"})
-    said: str = Field(default="", title="outcomes", description="its outcomes, in words",
-                      json_schema_extra={"doc": "translation.md § 5"})
     folder: str = Field(default="", description="its folder; none for a stage held back, which has none")
 
 
-#: The columns of `case show`'s table of stages: each stage's outcomes said in words, the fields that
-#: hold them apart left to `--json` and the page.
-SHOWN = ("stage", "engine", "shows", "state", "said", "prepared", "folder")
+#: The columns of `case show`'s table of stages: each stage's outcomes, said in words by its report
+#: (`identity.outcomes_said`), the fields that hold them apart left to `--json` and the page.
+SHOWN = ("stage", "engine", "shows", "state", "outcomes", "prepared", "folder")
 
 
 class CaseShow(Result):
@@ -1542,7 +1540,8 @@ class CaseShow(Result):
             view.Text(text=reports.line(CASE_SHOW, "case", case=self.case, study=self.study,
                                         point=Sentence.plain(self.point),
                                         stages=say(text.count(len(self.stages), "stage")))),
-            view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN)),
+            view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN) - {"outcomes"}),
+                                        "outcomes": identity.outcomes_said(s.outcomes, s.engine or None),
                                         "folder": text.path(s.folder) if s.folder else ""}
                                        for s in self.stages], *SHOWN),
             *([view.Table.of(ShownRun, [r.model_dump() for r in self.runs], "stage", "run", "shows", "state", "words",
@@ -1563,7 +1562,7 @@ def _run_outcome(ctx: Context, run: Path) -> str:
     if not held.reads:
         return f"its run-status record {held.problem}"
     said = [held.value.outcome, f"{catalogue.stages(ctx).shown.converged}: {flow.converged(held)}"]
-    said += [f"result norm of {s} {n:.6g}" for s, n in held.value.norm.items()]
+    said += [f"result norm of {s} {number_text(n)}" for s, n in held.value.norm.items()]
     return ", ".join(filter(None, said))
 
 
@@ -1618,7 +1617,6 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
         stages.append(ShownStage(stage=_short(made.kind, f.id), engine=made.record.engine or "",
                                  shows=f.seen.word or "", state=f.seen.state.value,
                                  prepared="; ".join(prepared), outcomes=o,
-                                 said=identity.outcomes_said(o, made.record.engine),
                                  folder=str(f.folder) if f.seen.facts.there else ""))
         mine = [flow.there(opened, t, n) for n in f.seen.next]
         steps |= {a.command: a for a in mine if a.command not in steps}   # as the machine takes each (jobs.md § 1)
@@ -1631,9 +1629,10 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
                                   outcome=_run_outcome(ctx, r)))
     held = written[study_name][case_id]
     part = opened.parts.get(str(Address(opened.layout.kind_of(study.KEY), study_name)))
-    display = part.data.display if part is not None and part.data is not None else ()
     point = held if isinstance(held, str) else cases.at_point(
-        {k: cases.shown(v, catalogue.units(ctx), display) for k, v in held.point.items()})
+        cases.point_shown(Checking.of(opened, ctx, definitions.defined(opened, ctx, compute=False)), part,
+                          held.point) if part is not None and part.data is not None
+        else {k: cases.shown(v, catalogue.units(ctx)) for k, v in held.point.items()})
     return CaseShow(project=opened.project.name, study=study_name, case=case_id, point=point, stages=stages,
                     runs=runs_, next=list(steps.values()),
                     heading=stage_state.machine(ctx).heading or "", issues=unread)

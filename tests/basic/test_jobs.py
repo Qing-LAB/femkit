@@ -627,40 +627,61 @@ def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_r
 
 
 def observed(file: Path) -> None:
-    """A case's observables laid out as femkit's writer of the one store lays them (models.md § 10.1;
-    `engines/person/values.py`, `write`), in their place: a complex value, `amplitude`, 1.5 - 0.25i V,
-    and an array, `profile`, over its own dimensions `x` and `y`, each coordinate in SI as the writer
-    stamps it — 1, 2, 3 and 4 V at x = 0 and 0.0005 m, y = 0.001 and 0.002 m. The writer runs through
-    xarray, which the control environment does not hold (tests/basic/test_person.py)."""
+    """A case's observables laid out as femkit's writer of the one store lays them (models.md §§ 3,
+    10.1; `engines/person/values.py`, `write`), by the store's names, in their place, under the
+    store's shape: a complex value, `amplitude`, 1.5 - 0.25i V, a count, `count`, 4, and an array,
+    `profile`, over `samples`
+    and `x` — `samples` a group of two axes stepping together, as the writer keeps one: no coordinate
+    of its own, its axes `dataset`, names, and `level`, 0.001 and 0.002 V declared in `mV`, each a
+    coordinate along it that `profile` names among its `coordinates`, in that order; `x` its own, 0
+    and 1.5e-08 m declared in `nm` — 1, 2, 3 and 4 V at (`a`, 1 mV) and (`b`, 2 mV); every variable,
+    each coordinate among them, with its `units`, the SI unit its values are in, and its
+    `declared_unit`. The writer runs through xarray, which the control environment does not hold
+    (tests/engine/test_person.py)."""
     import netCDF4
+    import numpy
+    from femkit.engines.person import values as store
     from femkit.models.observables import OBSERVED
     file.unlink(missing_ok=True)
     with netCDF4.Dataset(str(file), "w", auto_complex=True) as ds:
-        for key, value in {"schema": OBSERVED, "study": STUDY, "point": "mesh:uniform:size = 0.1 m",
+        for key, value in {store.SCHEMA: OBSERVED, "study": STUDY, "point": "mesh:uniform:size = 0.1 m",
                            "engine": ENGINE, "part": "observables:midpoint_potential", "script_sha256": "a" * 64}.items():
             ds.setncattr(key, value)
-        for name, values in (("x", [0.0, 0.0005]), ("y", [0.001, 0.002])):
-            ds.createDimension(name, len(values))
-            coordinate = ds.createVariable(name, "f8", (name,))
-            coordinate[:] = values
-            coordinate.units = "m"
+        ds.createDimension("samples", 2)
+        ds.createDimension("x", 2)
+        for name, dim, kind, values, units, declared in (("dataset", "samples", str, ["a", "b"], "1", "1"),
+                                                         ("level", "samples", "f8", [0.001, 0.002], "V", "mV"),
+                                                         ("x", "x", "f8", [0.0, 1.5e-08], "m", "nm")):
+            coordinate = ds.createVariable(name, kind, (dim,))
+            coordinate[:] = numpy.array(values, dtype=object if kind is str else kind)
+            coordinate.setncatts({store.UNITS: units, store.DECLARED_UNIT: declared})
         amplitude = ds.createVariable("amplitude", "c16", ())
         amplitude.assignValue(complex(1.5, -0.25))
-        profile = ds.createVariable("profile", "f8", ("x", "y"))
+        count = ds.createVariable("count", "i8", ())
+        count.assignValue(4)
+        count.setncatts({store.UNITS: "1", store.DECLARED_UNIT: "1", store.LONG_NAME: "count", store.DECLARED_TYPE: "int"})
+        profile = ds.createVariable("profile", "f8", ("samples", "x"))
         profile[:] = [[1.0, 2.0], [3.0, 4.0]]
+        profile.setncattr(store.COORDINATES, "dataset level")
         for v, kind in ((amplitude, "complex"), (profile, "float")):
-            for key, value in {"units": "V", "declared_unit": "V", "long_name": v.name, "declared_type": kind}.items():
-                v.setncattr(key, value)
+            v.setncatts({store.UNITS: "V", store.DECLARED_UNIT: "V", store.LONG_NAME: v.name, store.DECLARED_TYPE: kind})
 
 
 def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whole(laplace, here):
-    """Fails if `result show`, asked as a person asks it, of a case whose observables hold a complex
-    value and an array over dimensions of its own, shows the complex value otherwise than its real
-    and imaginary parts in the study's one display unit; or, for every case, shows the array as a
-    value; or, for that one case, shows the array otherwise than a table of its own — a column for each
-    dimension's coordinate, in its unit, and one for its value, every point (models.md § 11.1: "A complex number
-    shows as its real and imaginary parts, in the one unit. An array over the case's own dimensions
-    shows as a table of its own under the row … It is the whole array, never a sample of it")."""
+    """Fails if `result show`'s outcome holds a value, a coordinate or a unit otherwise than as a
+    number or a name: a complex value otherwise than its real and imaginary parts, `[real,
+    imaginary]`, in the unit it shows in; an array otherwise than the dimensions it lies over, its row
+    holding no value; the case's point otherwise than each axis's value with its axis's unit; or, for
+    one case, an array otherwise than whole, each point's coordinate in the unit it was declared in —
+    15 nm, exactly, where the store holds 1.5e-08 m, read by the one rule of a number the store holds
+    and never as the double's binary expansion — a group stepping together's axes each a column, in
+    the order the file lists them, a coordinate of names as itself (models.md § 11.1: "Its outcome is
+    data: every value, every coordinate and every unit it holds is a number or a name"; "A complex
+    value is its real and imaginary parts, `[real, imaginary]`"; "for a group of axes stepping
+    together, each of its axes, in the order `[together]` lists them"; "With `dims = { x = "nm" }`, a
+    coordinate the store holds as `5e-09 m` is the number 5 in `nm`"; core.md § 12, `stored`); or if
+    a count, an `int`, is held otherwise than as the whole number it is (models.md § 3: "One typed
+    value ... a `type`, the type of its numbers")."""
     jobs = jobs_of(prepped())
     kit.finished_run(stage_folders(jobs["geometry"])[0])
     observe = stage_folders(jobs["size-0.1m-elmer"])[-1]
@@ -668,13 +689,23 @@ def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whol
     (file,) = [o for o in runs.request_of(ctx(), observe).outputs if o.endswith(persist.NETCDF)]
     observed(made / file)
     every = run("result.show", project="laplace_square", study=STUDY, engine=ENGINE)
+    assert {r.observable for r in every.rows if r.observable} == {"amplitude", "count", "profile"}
     (row,) = [r for r in every.rows if r.observable == "amplitude"]
-    assert (row.value, [r.value for r in every.rows if r.observable == "profile"]) == \
-        ("1.5 - 0.25i V", ["an array over x, y"])
-    (array,) = run("result.show", project="laplace_square", study=STUDY, engine=ENGINE, case=row.case[:12]).arrays
-    assert (array.units, [tuple(p.values()) for p in array.points]) == ({"x": "m", "y": "m"}, [
-        ("0.0 m", "0.001 m", "1 V"), ("0.0 m", "0.002 m", "2 V"), ("0.0005 m", "0.001 m", "3 V"),
-        ("0.0005 m", "0.002 m", "4 V")])
+    (profile,) = [r for r in every.rows if r.observable == "profile"]
+    (count,) = [r for r in every.rows if r.observable == "count"]
+    assert (row.value, row.unit) == ([1.5, -0.25], "V")
+    assert (type(count.value), count.value, count.unit) == (int, 4, "1")      # a count stays a whole number
+    assert (profile.dimensions, profile.value) == (["samples", "x"], None)
+    (size,) = row.point.values()
+    assert (size.value, size.unit) == (0.1, "m")
+    one = run("result.show", project="laplace_square", study=STUDY, engine=ENGINE, case=row.case[:12])
+    assert {r.observable for r in one.rows if r.observable} == {"amplitude", "count", "profile"}
+    (array,) = one.arrays
+    assert (array.units, array.unit) == ({"dataset": "1", "level": "mV", "x": "nm"}, "V")
+    assert [p.coordinates["dataset"] for p in array.points] == ["a", "a", "b", "b"]
+    assert [p.coordinates["level"] for p in array.points] == [1, 1, 2, 2]
+    assert [p.coordinates["x"] for p in array.points] == [0, 15, 0, 15]
+    assert [p.value for p in array.points] == [1, 2, 3, 4]
 
 
 @pytest.mark.parametrize("engine", ["elmer", "ngsolve"])

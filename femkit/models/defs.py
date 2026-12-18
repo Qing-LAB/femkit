@@ -26,7 +26,7 @@ each stage that runs a script is handed.
 - **The values** (`valued`, `engine`, `chosen`): a case's values at one set, by the same names, the
   layout's under `engine` among them — each
   definition by its declared type, in SI, a complex one `{"complex": [real, imaginary]}`; a length in
-  the frame's unit from its exact value (`cases.length_in`); a material's property as the match
+  the frame's unit, the nearest double to its exact value (`Units.nearest`); a material's property as the match
   resolves it (`inputs.valued`); each value of a case a number in SI, a word as itself — and what its
   engine was given, each value as the engine was given it, in its row's unit with its row's sign, each
   group's and each line's section the heading of the input's section holding it; and of those, the
@@ -632,10 +632,10 @@ def valued(case: cases.Case, definitions: Mapping[str, Any], exact: Mapping[str,
     out: dict[str, Any] = {n: plain(v) if isinstance(v, (int, float, complex)) and not isinstance(v, bool) else
                            NoSingleValue(say("{name} is no whole, real or complex number at this case", name=n))
                            for n, v in definitions.items()}
-    out[FRAME] = {n: cases.length_in(q, case.component.frame.unit, units) for n, q in exact.items()
+    out[FRAME] = {n: units.nearest(q, case.component.frame.unit) for n, q in exact.items()
                   if dimensions.get(n) == LENGTH and n in definitions}
     formulation = {s.physics.formulation for s in case.steps.values()}
-    out["constants"] = {n: float(units.measure(k.value).value) for f in sorted(formulation)
+    out["constants"] = {n: units.nearest(q := units.measure(k.value), units.si(q.dimension)) for f in sorted(formulation)
                         if f in formulations for n, k in formulations[f].constants.items()}
     out["materials"] = _materials(case, {g: {p: _property(ds, g, p) for p, ds in a.properties.items()}
                                          for g, a in case.component.assign.items() if a.properties})

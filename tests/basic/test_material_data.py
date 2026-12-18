@@ -15,10 +15,10 @@ import pytest
 from tests import kit
 from femkit.core.errors import Refused, Unstated
 from femkit.core.schema import Measure, Number, load_text
+from femkit.core.sentence import Complex
 from femkit.core.units import Quantity
 from femkit.definitions import catalogue
 from femkit.materials import data
-from femkit.materials.data import Complex
 from femkit.materials.material import Material, TableError, rows
 
 SUBJECT = "material:m:properties.relative_permittivity.d"

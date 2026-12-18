@@ -1385,13 +1385,46 @@ field's short name: the `title` its declaration gives, else its key, with
 spaces for underscores. A column's label is never a heading written by hand
 in a `report`. A column's help is the field's description, shown on hover.
 It names no chapter: the chapter that explains a table is its command's,
-which the command's help names (§ 7.1). A cell holds a value, or an
-`Action`: a row's own next step. On the command line, a graph is written as
-its tables: its nodes, its wires, and each output holding a file, with the
-line that opens it. The tables are headed by the facts of the node the
-graph names as its head (`heads`, § 7.6), as the banner heads the canvas
-(§ 2.2). The project's description is one of those facts. Each fact stands
-on a line of its own, never as a column of the nodes' table.
+which the command's help names (§ 7.1). A cell holds text its report
+wrote, or an `Action`: a row's own next step. In the text, each number is
+written by the one writer of a number, and each list joined by the message
+renderer's one joiner ([`core.md`](core.md) § 12). No renderer writes a
+cell its own way: the command line prints the text as it is, and the page
+draws it, joining no list and writing no number itself (§ 9.2).
+
+**A column whose name is data.** Some tables a report holds have a column
+for each name that one field of a row holds many of. `result show` has two
+([`models.md`](models.md) § 11.1): its table of every case, a column for
+each observable, and an array's table, a column for each of its
+coordinates.
+
+Such a column is made by the one function that makes every column,
+`view.column(model, key, name=…, operation=…, **values)`. The report hands
+it the name, its own operation, and the values that fill the column's
+help: the name, and the unit the column's cells are in, where they have
+one.
+- Its label is the name, as the data names it.
+- Its key is the field's key and the name, `<key>:<name>`, kept apart from
+  every field's key. A row's cell under it is keyed the same way.
+- Its help is a line of the operation's own words in `reports.toml`
+  (§ 7.7): the line the field `key` declares as its columns' help, by the
+  line's key (`json_schema_extra={"column": "<line>"}`), filled with those
+  values by the message renderer. It is never a sentence written in code,
+  and never the field's description.
+
+`schema check` holds each field of a result's model that declares
+`column` to a line of its operation's in `reports.toml`, so a column named
+by data never lacks its help ([`api.md`](api.md) § 2.4).
+
+On the command line, a graph is written as its tables: its nodes, with
+each fact a node shows under the fact's own label; its wires; and each
+output holding a file, with the line that opens it. These tables are the
+command line's drawing of a graph, never a block a report holds, and no
+surface shows their columns' help. The tables are headed by the facts of
+the node the graph names as its head (`heads`, § 7.6), as the banner heads
+the canvas (§ 2.2). The project's description is one of those facts. Each
+of the head's facts stands on a line of its own, never as a column of the
+nodes' table.
 
 ### 7.6 Graph
 
@@ -1452,11 +1485,13 @@ line heads its tables with its facts (§ 7.5):
     - the cases a study's `study prep` makes now, or why it cannot. They are
       never how many are written, which is prep's
       ([`models.md`](models.md) § 11.2);
-    - a definition's value, in the unit it declares, where one is at hand.
-      A computed definition's value is as its function returned it;
-    - an object's value, as its file writes it: an axis's values, the
-      material an assignment names, a condition's or a source's kind and
-      value.
+    - a definition's value, written or computed, where one is at hand, in
+      the unit it declares ([`models.md`](models.md) § 3, "Shown to a
+      person");
+    - an object's value: an axis's values, the material an assignment
+      names, a condition's or a source's kind and value, each name as its
+      file writes it and each number by the one writer of a number
+      ([`api.md`](api.md) § 2.3).
 
     A stage's `facts` are its design facts: what it is made from, the same
     on every machine ([`workflow.md`](workflow.md) §§ 2.1, 3). They are:
@@ -1613,7 +1648,7 @@ one of these:
 - a `Text`: one line a person reads. Its words are femkit's own, read from
   a table of words `reports.toml`, keyed by operation, and its values are filled by the
   message renderer ([`core.md`](core.md) § 12). No line is written by
-  hand in code;
+  hand in code, nor are a cell's words or a column's help (§ 7.5);
 - a `Code`: text a person copies as it is;
 - a `Table` (§ 7.5);
 - a `Graph` (§ 7.6);
@@ -1622,7 +1657,9 @@ one of these:
 A result's issues follow its blocks. `report` is a field of every result's
 schema, computed from its fields, so the page's type is generated, never
 written. A result builds its report from its own fields and decides
-nothing ([`api.md`](api.md) § 2.3). A plan carries the outcome it foresees,
+nothing ([`api.md`](api.md) § 2.3). A number its result holds, its report
+writes by the one writer of a number ([`core.md`](core.md) § 12,
+`number_text`). A plan carries the outcome it foresees,
 with status `planned`, where its operation declares one. It never says a
 thing is done. Its steps stand beside it, each heading said once above the
 steps under it ([`api.md`](api.md) § 3). An operation whose outcome is not
@@ -2171,8 +2208,8 @@ The page derives nothing the server holds:
   node's name, facts, state's word and ports' words (§ 7.6);
 - a field's label comes with its `Fill` or its `Field`, its declared title
   where it has one (§§ 7.2, 7.5);
-- a list in a table's cell is joined by the declaration's word for it
-  (`says.and`, § 8.1).
+- a table's cell comes written, as text or an `Action` (§ 7.5): the page
+  joins no list and writes no number itself.
 
 The elements `Keys`, `Confirm` and `Busy` are not built yet: plan § 4, G.
 

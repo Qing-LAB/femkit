@@ -14,6 +14,7 @@ import secrets
 import socket
 
 from femkit.core import persist
+from femkit.core.sentence import number_text
 from femkit.server.protocol import HEALTH_ROUTE, LOOPBACK, Listen
 
 NONCE_BYTES = 16   # random bytes in a nonce, written as twice as many hexadecimal digits: within the route's
@@ -53,7 +54,7 @@ def ask(listen: Listen, token: str, *, timeout: float = ASK_WAIT) -> tuple[bool,
         response = conn.getresponse()
         body = response.read()
     except (OSError, http.client.HTTPException) as exc:
-        return False, f"no answer at {listen.describe()} within {timeout:g} s ({exc})"
+        return False, f"no answer at {listen.describe()} within {number_text(timeout, "s")} ({exc})"
     finally:
         conn.close()
     try:

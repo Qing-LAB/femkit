@@ -9,14 +9,23 @@ type into pieces, each a text set apart or not. `--json` and the page receive th
 pieces as data; the sentence written whole, each set-apart piece between backticks, is what the
 command line prints and a log holds (`str`).
 
+Numbers are read and written here one way too (core.md § 12): the one exact complex number,
+`Complex`; the one reading of a number the store holds, `stored`; and the one writer of a number a
+person reads, `number_text` — never of a number in a file, which keeps each value in its own type
+(core.md § 4): a value on one line by `toml_line`, a number with its unit a file's text names by
+`file_number`.
+
 Standard library alone, importing nothing of femkit's: it lies below every other module of the core,
 and travels beside every program a run carries (`programs.toml`'s `beside`), as `process` and `clock`
-do, so a stage program, an engine's parser and femkit itself form a value one way (framework.md § 1).
+do, so a stage program, an engine's parser and femkit itself form a value, and read and write a
+number, one way (framework.md § 1).
 """
 
 from __future__ import annotations
 
+import cmath
 import json
+import numbers
 import re
 import shlex
 from dataclasses import dataclass
@@ -137,8 +146,9 @@ class Sentence:
 
 def say(template: str, /, **values: Any) -> Sentence:
     """The one renderer (core.md § 12): ``template``'s placeholders each filled by the value of its
-    name, formed by its type — a name or a word as it is, set apart; a value from a file, a number, a
-    table, `true` or `false` as its file writes it, set apart and cut; a path from `~`, set apart;
+    name, formed by its type — a name or a word as it is, set apart; a number by the one writer of a
+    number a person reads (`number_text`), set apart and cut; a value from a file, a table, `true` or
+    `false` as its file writes it, set apart and cut; a path from `~`, set apart;
     none as `unset`; a list each item by its own type, joined by `and`; a sentence's part as it is.
     A placeholder without a value, or a value without its placeholder, is a defect here."""
     return Sentence(template, {name: _formed(value) for name, value in values.items()})
@@ -195,6 +205,12 @@ def one_of(items: Iterable[Any]) -> _Marked:
     return _Marked("one_of", list(items))
 
 
+def numeral(value: Any, unit: str = "1") -> Sentence:
+    """A number as words of a sentence, never set apart — a line's number, a count, a time — written
+    by the one writer of a number a person reads (`number_text`): a sentence's part (core.md § 12)."""
+    return Sentence("{number}", {"number": (Piece(number_text(value, unit), False),)})
+
+
 def spoken(name: str) -> Sentence:
     """A declared name in words — `photon_energy`, photon energy — a sentence's part: the one
     function that makes a label from a name."""
@@ -221,7 +237,9 @@ def _formed(value: Any) -> tuple[Piece, ...]:
         return (Piece(escaped(from_home(value)), True),)
     if isinstance(value, (list, tuple)):
         return _joined([_formed(v) for v in value], AND)
-    if isinstance(value, (bool, int, float, Decimal, Fraction, dict, date, time)) or hasattr(value, "model_dump"):
+    if isinstance(value, (int, float, complex, Decimal, Fraction, Complex)) and not isinstance(value, bool):
+        return (Piece(cut(escaped(number_text(value))), True),)
+    if isinstance(value, (bool, dict, date, time)) or hasattr(value, "model_dump"):
         return (Piece(cut(escaped(toml_line(value))), True),)
     raise TypeError(f"a value of type {type(value).__name__} has no form in a sentence: mark it by what it is "
                     "(core.md § 12)")
@@ -276,11 +294,9 @@ def toml_line(value: Any) -> str:
     if isinstance(value, float):
         return repr(value)                        # `0.1`, `1e-09`, `inf` and `nan` alike, as TOML writes them
     if isinstance(value, Decimal):
-        if value.is_finite():
-            return str(value)
-        return number_text(Fraction(value)) or str(value)
+        return str(value) if value.is_finite() else repr(float(value))
     if isinstance(value, Fraction):
-        return number_text(value) or str(value)
+        return _exact_decimal(value) or str(value)
     if isinstance(value, (datetime, date, time)):
         return value.isoformat()
     if isinstance(value, dict):
@@ -300,21 +316,165 @@ def _toml_text(text: str) -> str:
     return json.dumps(text, ensure_ascii=False).replace("\x7f", "\\u007f")
 
 
-def number_text(value: Fraction) -> str | None:
-    """An exact number's decimal text, exactly — `1/40` is `0.025`, `-3/2` is `-1.5`, `5` is `5` —
-    what `persist.exact_number` reads back as the same number; None for one with no decimal, whose
-    denominator has a prime but 2 and 5, as 1/3."""
+def file_number(value: Any, unit: str | None = None, gap: str = " ") -> str:
+    """A number, with its unit after ``gap`` where it has one, in a file's form (core.md § 4) — the
+    one writer of a number a file's text names, never as a person reads it: an exact number, a
+    `Decimal` among them, as its exact decimal, `0.00005`; a whole number in its digits; a double as
+    Python writes it; then its unit. A case's point in a file's provenance and a case's label are
+    written so (models.md § 3; workflow.md § 7)."""
+    held = value if isinstance(value, (float, Fraction)) else Fraction(value)
+    return toml_line(held) + ("" if unit is None else gap + unit)
+
+
+def _exact_decimal(value: Fraction) -> str | None:
+    """An exact number's decimal, in a file's form (core.md § 4) — `1/40` is `0.025`, `-3/2` is
+    `-1.5`, `5` is `5` — what `persist.exact_number` reads back as the same number; None for one with
+    no decimal, whose denominator has a prime but 2 and 5, as 1/3: TOML has no `p/q`."""
+    places = _places(value)
+    if places is None:
+        return None
+    digits = str(abs(value.numerator) * 10 ** places // value.denominator).rjust(places + 1, "0")
+    whole, part = digits[:len(digits) - places], digits[len(digits) - places:]
+    return ("-" if value < 0 else "") + whole + ("." + part if places else "")
+
+
+def _places(value: Fraction) -> int | None:
+    """How many places ``value``'s decimal has after its point; None where it has no decimal."""
     rest, twos, fives = value.denominator, 0, 0
     while rest % 2 == 0:
         rest, twos = rest // 2, twos + 1
     while rest % 5 == 0:
         rest, fives = rest // 5, fives + 1
-    if rest != 1:
+    return max(twos, fives) if rest == 1 else None
+
+
+# ---------------------------------------------------------------- numbers, read and written one way (core.md § 12)
+
+@dataclass(frozen=True)
+class Complex:
+    """An exact complex number, the one in femkit (core.md § 12): its real and imaginary parts, each
+    a rational, with exact arithmetic — a material's complex data, a definition's complex value, a
+    complex number the store holds (`stored`)."""
+
+    re: Fraction
+    im: Fraction = Fraction(0)
+
+    @staticmethod
+    def of(value: Any) -> "Complex":
+        """``value`` as a `Complex`: a rational, a whole number or a decimal as itself. A binary
+        float is never taken — it is not exact (core.md § 11) — nor anything else: a `TypeError`."""
+        if isinstance(value, Complex):
+            return value
+        if isinstance(value, bool) or not isinstance(value, (int, Fraction, Decimal)):
+            raise TypeError(f"{value!r} is no exact number: a binary float, or anything but a rational, is never taken")
+        return Complex(Fraction(value))
+
+    def __add__(self, other: Any) -> "Complex":
+        o = Complex.of(other)
+        return Complex(self.re + o.re, self.im + o.im)
+
+    __radd__ = __add__
+
+    def __neg__(self) -> "Complex":
+        return Complex(-self.re, -self.im)
+
+    def __sub__(self, other: Any) -> "Complex":
+        return self + -Complex.of(other)
+
+    def __rsub__(self, other: Any) -> "Complex":
+        return Complex.of(other) - self
+
+    def __mul__(self, other: Any) -> "Complex":
+        o = Complex.of(other)
+        return Complex(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
+
+    __rmul__ = __mul__
+
+    def __truediv__(self, other: Any) -> "Complex":
+        o = Complex.of(other)
+        size = o.re * o.re + o.im * o.im
+        if size == 0:
+            raise ZeroDivisionError("division by zero")
+        return Complex((self.re * o.re + self.im * o.im) / size, (self.im * o.re - self.re * o.im) / size)
+
+    def __rtruediv__(self, other: Any) -> "Complex":
+        return Complex.of(other) / self
+
+    def conjugate(self) -> "Complex":
+        return Complex(self.re, -self.im)
+
+
+def stored(value: int | float | complex) -> Fraction | Complex:
+    """A number the one store holds, read exactly, by the one rule (core.md § 12): a whole number as
+    itself; a double as its shortest decimal — the decimal Python's `repr` writes, which reads back as
+    the same double, so the double nearest 0.1 is 1/10, never its whole binary expansion; a complex
+    number part by part, as a `Complex`. numpy's numbers are read as Python's."""
+    if isinstance(value, bool):
+        raise TypeError(f"{value!r} is a truth value, which the store holds as no number")
+    if isinstance(value, numbers.Integral):
+        return Fraction(int(value))
+    if isinstance(value, numbers.Real):
+        return Fraction(repr(float(value)))
+    if isinstance(value, numbers.Complex):
+        return Complex(stored(value.real), stored(value.imag))
+    raise TypeError(f"{value!r}, of type {type(value).__name__}, is no number the store holds")
+
+
+#: The sizes a number that is not whole is written plain between: from 0.0001 up to below 10 000 —
+#: beyond a couple of thousands the eye no longer reads a plain decimal at first glance; outside,
+#: with an exponent (the person, 2026-12-17; core.md § 12).
+PLAIN = (Fraction(1, 10_000), Fraction(10_000))
+
+
+def number_text(value: Any, unit: str = "1") -> str:
+    """The one writer of a number a person reads (core.md § 12) — never of a number in a file: a
+    whole number by its type, an `int`, a count, in its plain digits at any size, `25000`; every other
+    number, a measured value, exactly, in its shortest form, by its size whatever its fractional part:
+    plain from 0.0001 up to below 10 000, `0.025`, `2000`, else with an exponent as Python writes one,
+    `1.602176634e-19`, `2e+14`; one with no decimal as `p/q`, `1/3`; a double as `stored` reads it, its
+    shortest decimal; a complex one its real part, then `+` or `-` and its imaginary part's size
+    followed by `i`, `1.5 - 0.25i`, `(1/7)i` for a part with no decimal — then its unit after a space,
+    a plain number's, `1`, never written. Its digits read back as exactly the number held."""
+    if isinstance(value, numbers.Integral) and not isinstance(value, bool):
+        said = str(int(value))                       # a whole number by its type, a count: its plain digits
+        return said if unit == "1" else f"{said} {unit}"
+    held = _exact(value)
+    if held is None:                                 # `inf`, `nan`: no number the store reads exactly
+        said = repr(float(value)) if isinstance(value, (numbers.Real, Decimal)) else repr(complex(value))
+    elif isinstance(held, Complex):
+        imag = _real_text(abs(held.im))
+        said = f"{_real_text(held.re)} {'-' if held.im < 0 else '+'} " + \
+            (f"({imag})" if "/" in imag else imag) + "i"
+    else:
+        said = _real_text(held)
+    return said if unit == "1" else f"{said} {unit}"
+
+
+def _exact(value: Any) -> Fraction | Complex | None:
+    """``value`` as an exact number: a `Complex` and a `Fraction` as themselves, a `Decimal` as the
+    decimal it states, every other number by `stored`; None for a number that is not finite."""
+    if isinstance(value, (Fraction, Complex)):
+        return value
+    if isinstance(value, Decimal):
+        return Fraction(value) if value.is_finite() else None
+    if not isinstance(value, numbers.Integral) and not cmath.isfinite(complex(value)):
         return None
-    places = max(twos, fives)
-    digits = str(abs(value.numerator) * 10 ** places // value.denominator).rjust(places + 1, "0")
-    whole, part = digits[:len(digits) - places], digits[len(digits) - places:]
-    return ("-" if value < 0 else "") + whole + ("." + part if places else "")
+    return stored(value)
+
+
+def _real_text(value: Fraction) -> str:
+    """A measured value, real and exact, as a person reads it (`number_text`): by its size, whatever
+    its fractional part — plain from 0.0001 up to below 10 000, and zero; with an exponent outside;
+    `p/q` where it has no decimal."""
+    places = _places(value)
+    if places is None:
+        return f"{value.numerator}/{value.denominator}"
+    if value == 0 or PLAIN[0] <= abs(value) < PLAIN[1]:
+        return _exact_decimal(value)
+    digits = str(abs(value.numerator) * 10 ** places // value.denominator).rstrip("0")
+    point = len(str(abs(value.numerator) * 10 ** places // value.denominator)) - places - 1   # its exponent
+    mantissa = digits[0] + ("." + digits[1:] if len(digits) > 1 else "")
+    return f"{'-' if value < 0 else ''}{mantissa}e{'-' if point < 0 else '+'}{abs(point):02d}"
 
 
 def from_home(path: str | PurePath) -> str:

@@ -89,7 +89,9 @@ engine's route starts from it.
   - It reads its values through `defs`, `import project.definitions as
     defs`: a length as `defs.frame.<name>`, in the frame's unit, and an
     angle or a number as `defs.<name>`, an angle in degrees. Each length is
-    the nearest double to the case's exact value. Its stage's folder holds
+    the nearest double to the case's exact value, in the frame's unit, by
+    the one step that turns an exact value into a double
+    ([`core.md`](core.md) § 11, `Units.nearest`). Its stage's folder holds
     the values document prep wrote, the values it reads and no others
     ([`translation.md`](translation.md) § 9).
   - `OUTPUT` is the path of the file the script writes, with

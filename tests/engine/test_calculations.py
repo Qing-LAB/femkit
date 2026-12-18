@@ -81,9 +81,8 @@ def test_the_laplace_square_solved_in_elmer_is_phi_equal_to_x_at_every_node(tmp_
     shown = kit.run("result.show", **next_call(step, "result.show"))
     assert (shown.study, shown.engine) == (STUDY, ENGINE) and len(shown.rows) == CASES
     for row in shown.rows:
-        number, unit = row.value.split()
-        assert (row.observable, unit, row.converged) == ("potential_centre", "V", "yes"), row
-        assert abs(float(number) - 0.5) < ROUND_OFF, row
+        assert (row.observable, row.unit, row.converged) == ("potential_centre", "V", "yes"), row
+        assert abs(row.value - 0.5) < ROUND_OFF, row
 
     forms = sorted((root / "square" / "runs" / STUDY / "local" / "read").glob("*/run-001/nodes.nc"))
     assert len(forms) == CASES
@@ -116,7 +115,8 @@ def solved(project: Path, ranks: int) -> tuple[set[str], dict[str, float]]:
     shown = kit.run("result.show", **next_call(step, "result.show"))
     assert len(shown.rows) == CASES and all(r.converged == "yes" for r in shown.rows), shown.rows
     converted = {f.name for f in (project / "runs" / STUDY / "local" / "convert").iterdir()}
-    return converted, {r.case: float(r.value.split()[0]) for r in shown.rows}
+    assert all(r.unit == "V" for r in shown.rows), shown.rows
+    return converted, {r.case: r.value for r in shown.rows}
 
 
 def test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_the_one_process_answer(tmp_path):
@@ -141,13 +141,25 @@ def test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_th
 
 
 #: The Laplace study on one mesh, its bias the case's loop: two sets, each solved in the case's one solve,
-#: on its one mesh (models.md § 5.1).
+#: on its one mesh (models.md § 5.1). The bias is written in millivolts: the solve is handed 1 V and 2 V,
+#: and its coordinate shows in the unit its axis is written in (models.md § 3).
 ONE_MESH = '[axes."mesh:uniform:size"]\nvalues = [0.1]\nunit = "m"\n'
-BIASES = '[axes."project:definitions.bias"]\nvalues = [1, 2]\nunit = "V"\n'
-#: An observable that reads the bias of the set it is called at: the centre's potential over it.
+BIASES = '[axes."project:definitions.bias"]\nvalues = [1000, 2000]\nunit = "mV"\n'
+#: An observable that reads the bias of the set it is called at: the centre's potential over it; and an
+#: array over a dimension of its own, `profile`, the potential along y = side/2 at x = side/4, side/2
+#: and 3·side/4, a DataArray over x in SI, its coordinate declared in centimetres.
 OVER_BIAS = ('\n[observables.centre_over_bias]\nfunction = "centre_over_bias"\ntype = "float"\nunit = "1"\n\n'
-             '[observables.centre_over_bias.takes]\nforms = ["form/nodes"]\n',
-             "\n\ndef centre_over_bias(case):\n    return potential_centre(case) / defs.bias\n")
+             '[observables.centre_over_bias.takes]\nforms = ["form/nodes"]\n\n'
+             '[observables.profile]\nfunction = "profile"\ntype = "float"\nunit = "V"\ndims = { x = "cm" }\n\n'
+             '[observables.profile.takes]\nforms = ["form/nodes"]\n',
+             "\n\ndef centre_over_bias(case):\n    return potential_centre(case) / defs.bias\n"
+             "\n\ndef profile(case):\n"
+             "    xs = numpy.array([defs.side / 4, defs.side / 2, 3 * defs.side / 4])\n"
+             "    with xarray.open_dataset(case.forms[\"form/nodes\"]) as nodes:\n"
+             "        points = numpy.column_stack([nodes[\"x\"].values, nodes[\"y\"].values])\n"
+             "        potential = nodes[\"potential\"].values\n"
+             "    along = griddata(points, potential, [(x, defs.side / 2) for x in xs], method=\"linear\")\n"
+             "    return xarray.DataArray(along, dims=(\"x\",), coords={\"x\": xs})\n")
 #: The check of one set's form, as `FIELD`, its potential held to φ = bias · x, the bias its argument.
 FIELD_AT = FIELD.replace("print(json.dumps(", "bias = float(sys.argv[2])\nprint(json.dumps(").replace(
     "numpy.abs(phi - x)", "numpy.abs(phi - bias * x)")
@@ -155,16 +167,19 @@ FIELD_AT = FIELD.replace("print(json.dumps(", "bias = float(sys.argv[2])\nprint(
 
 @pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
 def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
-    """Fails if the Laplace square on one mesh, its bias at 1 V and 2 V — which only the solve is
-    handed, so the case's loop — does not run through chapter 7's chain as one case: one mesh stage,
-    and one finished solve run holding a folder for each set; if `result show` does not give the
-    centre's potential over the bias as 0.5 V and 1 V, and its ratio to the bias, read at each set,
-    0.5 at each; if a set's form holds a potential farther than round-off from φ = bias · x at any
-    node; or if the observables' file names the case's ID, rather than its point and its engine
-    (models.md § 5.1: "Each case runs every set of its loop inside its one solve, on its one mesh";
-    § 5.2: "femkit calls the function once for each set of its case's loop"; § 10.1: "Its outputs are
-    each observable's typed value over the loop's dimensions"; § 3: "The case's point is its values of
-    the axes that make cases, never its ID")."""
+    """Fails if the Laplace square on one mesh, its bias at 1000 mV and 2000 mV — 1 V and 2 V, which
+    only the solve is handed, so the case's loop — does not run through chapter 7's chain as one case:
+    one mesh stage, and one finished solve run holding a folder for each set; if `result show` does
+    not give the centre's potential over the bias as 0.5 V and 1 V, its ratio to the bias, read at
+    each set, 0.5 at each, and the potential along the middle at x = 25, 50 and 75 cm as bias · x;
+    if a set's form holds a potential farther than round-off from φ = bias · x at any node; if the
+    observables' file names the case's ID, rather than its point and its engine; or if `result show`
+    gives an array's coordinate in another unit than the one it was declared in — the bias in the mV
+    its axis is written in, the profile's x in the cm its `dims` gives (models.md § 5.1: "Each case
+    runs every set of its loop inside its one solve, on its one mesh"; § 5.2: "femkit calls the
+    function once for each set of its case's loop"; § 10.1: "Its outputs are each observable's typed
+    value over the loop's dimensions"; § 3: "The case's point is its values of the axes that make
+    cases, never its ID"; §§ 10.1, 3: a coordinate's declared unit)."""
     from femkit.results.operations import Observed
     root = tmp_path / "projects"
     project = kit.copy_template(root, "laplace_square", "square")
@@ -187,20 +202,28 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     assert len(list((runs / "mesh").iterdir())) == 1
     (solve,) = (runs / "solve").iterdir()
     (run,) = solve.glob("run-*")
-    assert sorted(p.name for p in run.iterdir() if p.is_dir() and p.name.startswith("bias-")) == ["bias-1V", "bias-2V"]
+    assert sorted(p.name for p in run.iterdir() if p.is_dir() and p.name.startswith("bias-")) == \
+        ["bias-1000mV", "bias-2000mV"]
     every = kit.run("result.show", **next_call(step, "result.show"))
     (case,) = {r.case for r in every.rows}
     shown = kit.run("result.show", **{**next_call(step, "result.show"), "case": case})
     over = {a.observable: a for a in shown.arrays}
-    assert sorted(over) == ["centre_over_bias", "potential_centre"]
+    assert sorted(over) == ["centre_over_bias", "potential_centre", "profile"]
+    assert {n: (a.units, a.unit) for n, a in over.items()} == {
+        "potential_centre": ({"bias": "mV"}, "V"), "centre_over_bias": ({"bias": "mV"}, "1"),
+        "profile": ({"bias": "mV", "x": "cm"}, "V")}
     for name, expected in (("potential_centre", [0.5, 1.0]), ("centre_over_bias", [0.5, 0.5])):
-        assert [p["bias"] for p in over[name].points] == ["1.0 V", "2.0 V"], over[name]
-        got = [float(p["value"].split()[0]) for p in over[name].points]
+        assert [p.coordinates["bias"] for p in over[name].points] == [1000, 2000], over[name]
+        got = [p.value for p in over[name].points]
         assert all(abs(g - e) < ROUND_OFF for g, e in zip(got, expected)), (name, got)
+    along = over["profile"].points
+    assert [(p.coordinates["bias"], p.coordinates["x"]) for p in along] == \
+        [(bias, x) for bias in (1000, 2000) for x in (25, 50, 75)], along
+    assert all(abs(p.value - p.coordinates["bias"] / 1000 * p.coordinates["x"] / 100) < ROUND_OFF for p in along), along
     work = tmp_path / "field"
     work.mkdir()
     (work / "field.py").write_text(FIELD_AT)
-    for bias, form in ((1, "bias-1V"), (2, "bias-2V")):
+    for bias, form in ((1, "bias-1000mV"), (2, "bias-2000mV")):
         (nodes,) = (runs / "read").glob(f"*/run-001/{form}/nodes.nc")
         ran = kit.inside("postprocess", ["python", "field.py", nodes, str(bias)], work)
         assert ran.ok, ran.stdout
