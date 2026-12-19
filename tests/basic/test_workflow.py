@@ -108,8 +108,9 @@ def meshing(outcome) -> str:
 
 
 #: The stage kinds of a case's job in Elmer that take from the geometry, in the geometry job: its mesh,
-#: and its solve, handed the geometry's groups (jobs.md §§ 1.2, 5.5; workflow.md § 2.1).
-WAITING = {"mesh", "solve"}
+#: and its conversion and its solve, each handed the geometry's groups (jobs.md §§ 1.2, 5.5; workflow.md
+#: § 2.1; geometry.md § 7.1).
+WAITING = {"mesh", "convert", "solve"}
 
 
 def flow(project: str = "laplace_square", study: str = "potential_distribution", **more):
@@ -326,10 +327,10 @@ def test_a_sweep_of_a_parameter_the_script_reads_makes_a_geometry_for_each_value
 
 
 def test_each_stage_reads_its_own_state_word_and_next_step_before_anything_is_made(laplace, here):
-    """Fails if, before anything is made, a mesh or a solve stage — each takes from the geometry,
-    in the geometry job, another than its case's — does not read `waiting`, *waiting*, its next steps
-    what the geometry allows; or any other stage — the geometry, and each stage of a case's job that
-    takes from stages of its own job alone — does not read `to_prep`, *needs update*, its next step
+    """Fails if, before anything is made, a mesh, a conversion or a solve stage — each takes from the
+    geometry, in the geometry job, another than its case's — does not read `waiting`, *waiting*, its
+    next steps what the geometry allows; or any other stage — the geometry, and each stage of a case's
+    job that takes from stages of its own job alone — does not read `to_prep`, *needs update*, its next step
     `study prep` of its study (jobs.md § 5.5, the stage table: "a stage it takes from, in another job,
     has no finished newest run | `waiting`"; "it has no folder, or no `prepared.json` that reads |
     `to_prep` | `study prep`"; § 1.2; web.md § 7.6)."""
@@ -580,15 +581,16 @@ def test_an_edit_to_the_observe_programs_entry_makes_no_stage_anew(laplace, here
         documents.OBSERVE, observables={"slow": {"function": "slow", "type": "float", "unit": "V", "dims": {},
                                                  "line": None}},
         sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x",
-        script="observe.py", attributes={"study": "potential_distribution", "point": {}, "engine": "elmer",
-                                         "part": "observables:midpoint_potential"}))
+        attributes={"study": "potential_distribution", "point": {}, "engine": "elmer",
+                    "part": "observables:midpoint_potential"}))
     persist.write_json(work / "attributes.json", documents.make(
         documents.ATTRIBUTES, file={store.SCHEMA: 3, "study": "potential_distribution", "point": "", "engine": "elmer",
                                     "part": "observables:midpoint_potential"},
         variables={"slow": {store.UNITS: "V", store.DECLARED_UNIT: "V", store.LONG_NAME: "slow"}}, coordinates={}))
     persist.write_json(work / "values.json", documents.make(documents.DEFS, sets=[{"name": None, "defs": {}}]))
-    ran = subprocess.run([sys.executable, *started, "observe.json", "attributes.json", "values.json", "values.nc",
-                          "returned.json", "shared.json"], cwd=work, capture_output=True, text=True, timeout=60)
+    ran = subprocess.run([sys.executable, *started, "observe.py", "observe.json", "attributes.json", "values.json",
+                          "values.nc", "returned.json", "shared.json"], cwd=work, capture_output=True, text=True,
+                         timeout=60)
     assert ran.returncode == 0, ran.stderr
     (refused,) = documents.read(str(work / "returned.json"), "returned")["refused"]
     assert refused["what"] == "slow"
@@ -798,18 +800,26 @@ def test_a_component_that_writes_its_own_mesh_takes_the_pass_through_its_engines
     assert not no_input(result)
 
 
-def test_an_engine_with_no_route_to_a_scripts_own_mesh_refuses_such_a_study_at_its_mesh(laplace, here):
-    """Fails if a study whose component writes its own mesh is not refused at prep in an engine whose
-    plan leaves out the route for such a mesh — NGSolve's, which declares none — `no-input` at the
-    study's `mesh`, while the study's geometry route preps in it as before (definitions.md § 4: "An
-    engine may leave out its route to a mesh the component's script writes. No stage then makes
-    that mesh, so a study whose components write their own is refused at prep in that engine,
-    `no-input` at the study's `mesh`")."""
-    assert catalogue.engine(ctx(), "ngsolve").route.mesh.given is None       # the shipped route
-    assert prepped(engine="ngsolve").ok()
+@pytest.mark.parametrize("order, route", [(2, True), (1, False)], ids=["order-2", "no-route"])
+def test_a_study_whose_component_meshes_itself_is_refused_in_ngsolve_where_no_route_makes_its_mesh(
+        laplace, here, request, order, route):
+    """Fails if a study whose component writes its own mesh preps in NGSolve where no NGSolve route
+    makes that mesh — at its contract's order 2, whatever the recipe's, or with the route left out —
+    rather than being refused `no-input` at the study's `mesh` (geometry.md § 8; definitions.md § 4).
+    The recipe asks order 1; NGSolve's route from a component's own mesh makes order 1 alone, so at
+    the contract's order 2 the refusal names that order; its next step is the prep in Elmer
+    (geometry.md § 8: "So a component's own mesh at order 2 has no route in NGSolve, and its prep is
+    refused"; definitions.md § 4: "No stage then makes that mesh, so a study whose components write
+    their own is refused at prep in that engine, `no-input` at the study's `mesh`")."""
+    if not route:
+        kit.toml_changed(request.getfixturevalue("definitions") / "engines" / "ngsolve" / "engine.toml",
+                         lambda held: held["route"]["mesh"].pop("given"))
     kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
-                "[outputs]\nmesh = { order = 1 }\n\n[groups]")
-    refused_for_the_engine("ngsolve")
+                f"[outputs]\nmesh = {{ order = {order} }}\n\n[groups]")
+    refusal = refused_for_the_engine("ngsolve")
+    assert [(a.call.operation, a.call.request.get("engine")) for a in refusal.next] == [("study.prep", "elmer")]
+    (found,) = [i for i in refusal.issues if i.code == "no-input"]
+    assert kit.apart(found.sentence, "orders") == (["2"] if route else [])
 
 
 def test_while_an_error_stands_no_reader_offers_a_parts_next_step(laplace):
@@ -1216,17 +1226,79 @@ def test_prep_writes_a_job_not_launched_yet_again_when_the_studys_meshing_resour
     assert kit.tree(laplace / "runs" / "second") == theirs
 
 
-def test_a_text_changed_between_preps_plan_and_its_apply_refuses_the_apply_as_stale(laplace, here):
-    """Fails if a study's meshing resources edited between prep's plan and its apply — between the
-    page's Preview and Prep — are not refused as stale, `PlanStale`, before anything is written: its
-    basis covers every text it would write (workflow.md § 7: "The plan's basis … includes every text
-    the prep would write"; "So a file changed between its plan and its apply refuses the apply as
-    stale"; api.md § 3)."""
+def test_a_fact_preps_plan_rests_on_changed_before_its_apply_refuses_the_apply_as_stale(laplace, here):
+    """Fails if a fact `study prep`'s plan rests on changes between the plan and its apply — a part the
+    study uses edited, a job of the study launched — and the apply is not refused as stale,
+    `PlanStale`, before anything is written (api.md § 3; workflow.md § 7). Its basis holds each file of
+    the parts the study uses by its SHA-256, and whether each job goes (workflow.md § 7: "So a file
+    changed between its plan and its apply refuses the apply as stale"; "so a job launched between the
+    plan and its apply makes the apply stale"): every stage of the job launched finished, so no
+    stage's state tells of the launch. The refusal names, as its subject, the file or folder that
+    changed (api.md § 3: "The refusal names each fact that changed by its key, as data, its subject
+    the first")."""
     op, plan, c = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", MESHING, MESHING.replace("00:05:00", "00:20:00"))
-    with kit.refused(PlanStale, "basis-changed"):
+    with kit.refused(PlanStale, "basis-changed", "studies/potential_distribution.toml"):
         op.apply(plan, c)
     assert not (laplace / "cases").exists() and not (laplace / "runs").exists()
+
+    first = prepped()
+    for n in flow().graph.nodes:
+        kit.finished_run(folder_of(n))
+    kit.rewrite(laplace / "mesh" / "uniform.toml", *kit.GROWTH)
+    op, plan, c = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
+    going = next(Path(j) for j in sequences(first) if j != meshing(first))
+    assert f"jobs:{going.name}" in {s.id for s in plan.steps}
+    kit.job_going(going)
+    held = kit.tree(going)
+    with kit.refused(PlanStale, "basis-changed", str(going)):
+        op.apply(plan, c)
+    assert kit.tree(going) == held
+
+
+def test_another_engines_stage_changing_before_preps_apply_leaves_it_standing_and_the_engines_own_does_not(
+        laplace, here):
+    """Fails if a stage of another engine than the one `study prep` prepares changing its state between
+    the plan and its apply refuses the apply, or a stage of the engine it prepares does not (workflow.md
+    § 7: the run folder's states "are of the stages and jobs of the engine prep prepares and of the
+    geometry the engines share, each stage's engine read from its record", "so another engine's run
+    ending between the plan and its apply makes no apply stale"; the person, 2026-12-17)."""
+    prepped(engine="ngsolve")
+    prepped()
+    for n in by_kind(flow())["geometry"]:            # the geometry the engines share has run: each mesh can
+        kit.finished_run(folder_of(n))               # run, and its run changes its state
+    theirs = by_kind(flow(engine="ngsolve"))["mesh"][0]
+    ours = by_kind(flow())["mesh"][0]
+    op, plan, c = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
+    kit.finished_run(folder_of(theirs))
+    assert op.apply(plan, c).ok()
+    op, plan, c = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
+    kit.finished_run(folder_of(ours))
+    with kit.refused(PlanStale, "basis-changed") as caught:
+        op.apply(plan, c)
+    assert str(folder_of(ours)) in kit.apart(caught.value.sentence, "changed")
+
+
+def test_a_job_whose_request_does_not_read_goes_by_its_start_and_prep_never_writes_it_while_it_goes(laplace, here):
+    """Fails if a job folder whose request does not read is said to go by anything but the one test of
+    a job going — its start records, which need no request — so its launch between `study prep`'s plan
+    and its apply is not refused as stale, or a prep while it goes writes into it or fails (jobs.md
+    § 5.1; § 1.2: prep writes each job folder "except a job that is queued or running, which prep
+    names"; workflow.md § 7: the basis holds "whether each job goes")."""
+    first = prepped()
+    for n in flow().graph.nodes:
+        kit.finished_run(folder_of(n))
+    going = next(Path(j) for j in sequences(first) if j != meshing(first))
+    (going / files().name("request")).write_text("stages = [\n", encoding="utf-8")
+    op, plan, c = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
+    assert f"jobs:{going.name}" in {s.id for s in plan.steps}
+    kit.job_going(going)
+    held = kit.tree(going)
+    with kit.refused(PlanStale, "basis-changed"):
+        op.apply(plan, c)
+    again = prepped()
+    assert again.ok() and [j.written for j in again.jobs if Path(j.job) == going] == ["a job going: left as it is"]
+    assert kit.tree(going) == held
 
 
 def test_preps_outcome_names_its_machine_first_and_offers_the_launch_of_each_job_holding_its_stages(
@@ -1635,15 +1707,15 @@ def test_prep_or_flow_naming_no_engine_is_refused_with_each_engine_that_can_solv
 def test_prep_names_its_engine_and_what_each_kind_of_its_stages_stands_at(laplace, here):
     """Fails if `study prep --engine` does not carry the engine it was given in its outcome, or what
     each kind of its stages stands at is other than their states: the geometry, and each stage of a
-    case's job that takes from its own job alone, an observe stage among them, to prep; a mesh and a
-    solve, which take from the geometry in the geometry job, waiting on it (workflow.md § 7: "Its outcome names the
-    engine. It says what each kind of its stages stands at, from the stages' states and nothing
+    case's job that takes from its own job alone, an observe stage among them, to prep; a mesh, a
+    conversion and a solve, which take from the geometry in the geometry job, waiting on it (workflow.md
+    § 7: "Its outcome names the engine. It says what each kind of its stages stands at, from the stages' states and nothing
     else"; jobs.md § 5.5)."""
     from collections import Counter
     outcome = prepped()
     assert outcome.engine == "elmer"
     assert Counter((r.stage.split("/")[-2], r.state) for r in outcome.stages) == {
-        ("geometry", "to_prep"): 1, ("mesh", "waiting"): 3, ("convert", "to_prep"): 3, ("solve", "waiting"): 3,
+        ("geometry", "to_prep"): 1, ("mesh", "waiting"): 3, ("convert", "waiting"): 3, ("solve", "waiting"): 3,
         ("read", "to_prep"): 3, ("observe", "to_prep"): 3}
 
 
@@ -2390,10 +2462,11 @@ def test_an_unsupported_line_holds_back_its_solves_alone_and_prep_writes_every_o
 
 
 def _own_mesh(laplace: Path) -> None:
-    """The Laplace square's component writing a mesh of its own, which only Elmer's route takes, and a
-    point of it filled with a material, a level that route keeps no group of in a 2-D frame."""
+    """The Laplace square's component writing a mesh of its own at order 2, which only Elmer's route
+    takes (NGSolve's reads order 1 alone, geometry.md § 8), and a point of it filled with a material, a
+    level that route keeps no group of in a 2-D frame."""
     kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
-                "[outputs]\nmesh = { order = 1 }\n\n[groups]")
+                "[outputs]\nmesh = { order = 2 }\n\n[groups]")
     _cornered(laplace)
 
 
@@ -3025,16 +3098,17 @@ def test_a_changed_loop_is_a_new_case_its_geometry_and_mesh_found_made(laplace, 
     assert [s.stage for s in shown.stages if s.stage.startswith("solve ")] == [f"solve {new.split('/')[-1][:12]}"]
 
 
-#: The files each set's folder of a solve holds, by its engine: its form's input and its parameters
-#: (models.md § 9.1; jobs.md § 5.6).
-SET_FILES = {"elmer": ["case.sif", "parameters.json"], "ngsolve": ["parameters.json", "tables.toml"]}
+#: The files each set's folder of a solve holds, by its engine: its form's input, its parameters and
+#: what its groups check holds to the geometry (models.md § 9.1; jobs.md § 5.6).
+SET_FILES = {"elmer": ["case.sif", "on_groups.json", "parameters.json"],
+             "ngsolve": ["on_groups.json", "parameters.json", "tables.toml"]}
 
 
 @pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
 def test_a_loops_solve_has_one_input_per_set_in_its_own_folder(laplace, here, engine):
     """Fails if the solve of a case whose loop holds two biases does not name its two sets in its
-    request, by their values, in order, each with its own input — its form's files and its
-    parameters — in `sets/<name>/`, NGSolve's tables holding each set's bias; or if the template's own
+    request, by their values, in order, each with its own input — its form's files, its parameters
+    and its `on_groups` — in `sets/<name>/`, NGSolve's tables holding each set's bias; or if the template's own
     study, which has no loop, names a set or writes a set's folder (models.md § 9.1: "one input for
     each set"; "A case with no loop is one set"; jobs.md § 5.6: `sets`, "Each set's input is in the
     stage folder's `sets/<name>/`")."""
@@ -3061,20 +3135,76 @@ def test_a_loops_solve_has_one_input_per_set_in_its_own_folder(laplace, here, en
 STAND_IN_ELMER = {"ElmerSolver": "#!/bin/sh\nexit 1\n", "ElmerGrid": "#!/bin/sh\nexit 3\n", "mpirun": '#!/bin/sh\nshift 2\nexec "$@"\n'}
 
 
-def a_loops_solve(laplace: Path, tmp_path: Path, tripwire_dir: Path) -> tuple[Path, str]:
-    """On a machine of stand-ins, the Laplace study prepped with the bias as its case's loop, every
-    stage before its solve finished: the solve's folder, and its case's job's folder."""
-    root = kit.stand_in_machine(tmp_path, tripwire_dir, {"elmer": STAND_IN_ELMER})
+def a_loops_solve(laplace: Path, tmp_path: Path, tripwire_dir: Path, loop: str = LOOP,
+                  elmer: dict[str, str] = STAND_IN_ELMER, bottom_a: bool = False) -> tuple[Path, str]:
+    """On a machine of stand-ins, its `elmer` environment's programs ``elmer``, the Laplace study prepped
+    with ``loop`` as its case's loop, every stage before its solve finished, the geometry's run holding
+    the built square as its check writes it — with ``bottom_a``, the square's `bottom_a`, the bottom edge
+    `sides` holds too (`kit.square_built`): the solve's folder, and its case's job's folder."""
+    root = kit.stand_in_machine(tmp_path, tripwire_dir, {"elmer": elmer})
     write_record("local", root=str(root), manager=os.environ["FEMKIT_ENV_MANAGER"], **SOLVED)
-    sweep_side(laplace, LOOP)
+    sweep_side(laplace, loop)
     outcome = prepped()
     nodes = by_kind(flow())
+    groups = catalogue.artifacts(ctx())["geometry/groups"].file
     for kind in ("geometry", "mesh", "convert"):
         for n in nodes[kind]:
-            kit.finished_run(folder_of(n))
+            kit.finished_run(folder_of(n), given={groups: json.dumps(kit.square_built(bottom_a))})
     (solve,) = nodes["solve"]
     (job,) = [s for s in sequences(outcome) if Path(s).name != "geometry"]
     return folder_of(solve), job
+
+
+def test_a_run_whose_before_fails_stops_before_its_command_its_verdict_recorded(laplace, tmp_path, tripwire_dir):
+    """Fails if a run whose `before` program fails runs its command anyway, or ends without `ended.json`'s
+    reason `before-command` and the program's own verdict in `before.json` (jobs.md § 2, `before`: "Where
+    it does not exit 0, the command is not run. `ended.json` records its status and its reason … The
+    program writes its own verdict, `before.json` … The check then runs, as after any failure"; § 5.1).
+    The Laplace square with `bottom_a` held at 0 V inside `sides` held at 1 V: the solve's groups check
+    stops it (geometry.md § 7.1, item 4)."""
+    tripped = tmp_path / "solver.log"
+    kit.rewrite(laplace / "components" / "square" / "component.toml", "sides = 1\n", "sides = 1\nbottom_a = 1\n")
+    physics = laplace / "physics" / "electrostatics.toml"
+    kit.rewrite(physics, 'kind = "insulating"\n', 'kind = "potential"\nvalue = {value = 1, unit = "V"}\n')
+    physics.write_text(physics.read_text() + '\n[conditions.bottom_a]\nkind = "potential"\n'
+                                             'value = {value = 0, unit = "V"}\n')
+    folder, job = a_loops_solve(laplace, tmp_path, tripwire_dir, loop="",
+                                elmer={**STAND_IN_ELMER, "ElmerSolver": kit.tripwire_text(tripped)}, bottom_a=True)
+    kit.apply("job.launch", job=job, foreground=True)
+    (run,) = runs.runs(ctx(), folder)
+    ended = documents.read(str(run / files().name("ended")), documents.ENDED)
+    assert ended["status"] != 0 and (ended["reason"] or {}).get("code") == "before-command"
+    before = documents.read(str(run / files().record("before")), documents.BEFORE)
+    assert not before["passed"] and before["reason"]["code"] == "two-values"
+    assert not tripped.exists()
+    checked = documents.read(str(run / files().record("checked")), documents.CHECKED)
+    assert not checked["passed"]
+    assert kit.run("job.status", dir=str(folder)).state == "failed"
+
+
+def test_a_set_the_groups_check_stops_stops_alone_and_its_run_says_the_checks_reason(laplace, tmp_path,
+                                                                                     tripwire_dir):
+    """Fails if, in a run of sets where the solve's groups check stops one set alone — `sides` held at
+    the looped bias, 1 V then 2 V, and `bottom_a`, an edge of it, at 2 V — the other set is stopped with
+    it, or the run's verdict says of the stopped set anything but the check's own reason, naming its
+    groups (jobs.md § 5.6: "Sets take nothing from each other … every set stands alone"; "Each set's
+    input is in the stage folder's `sets/<name>/`"; § 5.1, `before`: "`case show` says it for a run
+    stopped before the command"; geometry.md § 7.1, item 4)."""
+    from femkit.core.sentence import Sentence
+    kit.rewrite(laplace / "components" / "square" / "component.toml", "sides = 1\n", "sides = 1\nbottom_a = 1\n")
+    physics = laplace / "physics" / "electrostatics.toml"
+    kit.rewrite(physics, 'kind = "insulating"\n', 'kind = "potential"\nvalue = "bias"\n')
+    physics.write_text(physics.read_text() + '\n[conditions.bottom_a]\nkind = "potential"\n'
+                                             'value = {value = 2, unit = "V"}\n')
+    marked = "#!/bin/sh\necho ran > ran\nexit 1\n"           # a stand-in solver leaving a mark where it ran
+    folder, job = a_loops_solve(laplace, tmp_path, tripwire_dir, elmer={**STAND_IN_ELMER, "ElmerSolver": marked},
+                                bottom_a=True)
+    kit.apply("job.launch", job=job, foreground=True)
+    (run,) = runs.runs(ctx(), folder)
+    assert [n for n in ("bias-1V", "bias-2V") if (run / n / "ran").exists()] == ["bias-2V"]
+    checked = documents.read(str(run / files().record("checked")), documents.CHECKED)
+    reason = Sentence.of(checked["reason"]["sentence"])
+    assert kit.apart(reason, "set") == ["bias-1V"] and {"bottom_a", "sides"} <= set(kit.apart(reason, "why"))
 
 
 def test_a_failed_cut_fails_a_run_of_sets_before_any_set_runs(laplace, tmp_path, tripwire_dir):
@@ -3109,7 +3239,7 @@ def test_a_failed_set_fails_its_run_named_and_launching_again_takes_over_the_set
     kit.apply("job.launch", job=job, foreground=True)
     (first,) = runs.runs(ctx(), folder)
     from femkit.core.sentence import Sentence
-    reason = Sentence.of(checked_of(first)["reason"])
+    reason = Sentence.of(checked_of(first)["reason"]["sentence"])
     assert kit.apart(reason, "set", "word") == ["bias-1V", "failed"] and kit.apart(reason, "short") == ["2", "2"]
     assert all((first / name / files().name("ended")).is_file() for name in ("bias-1V", "bias-2V"))
     assert kit.run("job.status", dir=str(folder)).runs[0].sets == {"sets": 2, "done": 0, "failed": 2}
@@ -3138,7 +3268,7 @@ def test_a_failed_set_fails_its_run_named_and_launching_again_takes_over_the_set
     held = documents.read(str(second / files().name("sets")), "sets")
     assert [(s["name"], s["taken_from"]) for s in held["sets"]] == [("bias-1V", first.name), ("bias-2V", None)]
     assert (second / "bias-2V" / files().name("ended")).is_file()
-    assert kit.apart(Sentence.of(checked_of(second)["reason"]), "set") == ["bias-2V"]
+    assert kit.apart(Sentence.of(checked_of(second)["reason"]["sentence"]), "set") == ["bias-2V"]
     kit.apply("job.launch", job=job, foreground=True, cold=True)
     third = runs.runs(ctx(), folder)[-1]
     held = documents.read(str(third / files().name("sets")), "sets")

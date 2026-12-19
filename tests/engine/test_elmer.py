@@ -29,7 +29,9 @@ def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_i
     "a converter can drop a group's name silently")."""
     contract = disk(tmp_path)
     assert mesh(tmp_path, contract, size=0.2, order=2).ok
-    write_json(tmp_path / "handed.json", documents.make("handed", dimension=2, groups=contract["groups"]))
+    kept = catalogue.converters(ctx())["elmergrid"].kept_shared(2)
+    write_json(tmp_path / "handed.json", documents.make("handed", dimension=2, groups=contract["groups"],
+                                                        keeps_shared=kept, tool="elmergrid"))
     converted = inside("elmer", ["python", *staged("elmer/convert.py", tmp_path), "mesh.msh", "handed.json",
                                  "mesh", "report.json"], tmp_path)
     assert converted.ok, converted.stdout

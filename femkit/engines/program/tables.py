@@ -5,9 +5,10 @@ and how the tables spell a value. Its one home: an engine's parser's `write` pla
 and spells each value by it, at prep, in femkit's own process; the main loop and the engine's
 library find each section by it, in a run.
 
-    [case]                                       the case: the schema, the mesh's file, the dimension,
-                                                 the coordinates' scaling, the steps in the order to
-                                                 solve them, and the file the solve exports to
+    [case]                                       the case: the schema, the mesh's file, the mesh
+                                                 report's file, the dimension, the coordinates'
+                                                 scaling, the steps in the order to solve them, and
+                                                 the file the solve exports to
     [constants]                                  the case: each constant the physics take, by its name
     [steps.<step>]                               a step: its kind, its physics and the steps it takes from
     [steps.<step>.numerics]                      a step: its element, its order and its solver
@@ -46,7 +47,7 @@ except ImportError:                      # in a run: beside it
     from sentence import say
 
 #: The tables' schema number, which `[case]` states and the engine's library checks.
-SCHEMA = 1
+SCHEMA = 2
 
 #: The sections, the closed list, each with what it is written for, in the order the tables hold
 #: them (translation.md §§ 6.4, 12.1): the one home of an engine's sections whose input is a program.
@@ -61,12 +62,13 @@ STEPS = "steps"
 #: The keys the engine's library and the main loop read, by section. A `coefficient` section's keys
 #: are the properties, by their names in the property list, and `[constants]`' the constants, by the
 #: formulation's names; `natural` holds none.
-SCHEMA_KEY, MESH, DIMENSION, SCALING, ORDER, EXPORT = "schema", "mesh", "dimension", "scaling", "steps", "export"
+SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, ORDER, EXPORT = (
+    "schema", "mesh", "report", "dimension", "scaling", "steps", "export")
 KIND, PHYSICS_KEY, TAKES_FROM = "kind", "physics", "takes_from"
 FORMULATION, UNKNOWN, MEANING = "formulation", "unknown", "meaning"
 ELEMENT, DEGREE, SOLVER = "element", "order", "solver"
 VALUE = "value"
-KEYS = {CASE: (SCHEMA_KEY, MESH, DIMENSION, SCALING, ORDER, EXPORT), STEP: (KIND, PHYSICS_KEY, TAKES_FROM),
+KEYS = {CASE: (SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, ORDER, EXPORT), STEP: (KIND, PHYSICS_KEY, TAKES_FROM),
         NUMERICS: (ELEMENT, DEGREE, SOLVER), PHYSICS: (FORMULATION, UNKNOWN, MEANING), FIXED: (VALUE,), FLUX: (VALUE,),
         SOURCE: (VALUE,), NATURAL: ()}
 

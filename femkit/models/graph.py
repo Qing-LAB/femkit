@@ -197,7 +197,7 @@ def _wired(c: Checking, study: ProjectPart, naming: dict[tuple[str, tuple[str, .
     """Each group one of ``parts`` names, wired from the port of that group on the component
     ``study`` solves to the port naming it (web.md § 7.6; models.md § 11.2); nothing for a study
     whose component cannot be read."""
-    holder = studies.cites(c, "component", study.data.component) if study.data is not None else None
+    holder = studies.cites(c.opened, "component", study.data.component) if study.data is not None else None
     k = contract(c.opened, holder) if holder is not None else None
     if k is None:
         return {}
@@ -227,7 +227,7 @@ def _paired(c: Checking, study: ProjectPart | None, naming: dict[tuple[str, tupl
         if read is not None:
             wires |= _wired(c, read, naming, ports, readers)
     if study is not None and study.data is not None:
-        used = {str(p.address) for _, p in studies.used(c, study)}
+        used = {str(p.address) for _, p in studies.used(c.opened, study)}
         wires |= {k: w for k, w in _wired(c, study, naming, ports, used).items() if k not in wires}
     return list(wires.values())
 

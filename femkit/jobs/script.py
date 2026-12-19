@@ -40,7 +40,7 @@ from femkit.engines.stages.monitor import JOB_STARTED, WALL
 from femkit.envs import layout as env_layout, toolchain
 from femkit.envs.manager import EntryLines
 from femkit.jobs.layout import RunCatalogue
-from femkit.jobs.request import PYTHON, ZIP, Resources, Share, wall_seconds
+from femkit.jobs.request import PYTHON, SETS as SET_FOLDERS, ZIP, Resources, Share, wall_seconds
 
 #: The signals that stop a run, each logged and answered by an exit of 128 + its number with no
 #: ended.json; the two that are logged while the run goes on (jobs.md § 4, block 6).
@@ -515,8 +515,9 @@ def enter(s: StageScript) -> list[str]:
 
 
 def opener_words(s: StageScript) -> str:
-    """The opener's arguments, as block 9 runs it: the stage folder, each record it reads and writes,
-    by the catalogue's names, and each file it copies in, the catalogue's one list of them (jobs.md
+    """The opener's arguments, as block 9 runs it: the stage folder; the manifest of the prefix it
+    entered, where the envs domain's layout puts it (envs.md § 4.3); each record it reads and writes,
+    by the catalogue's names; and each file it copies in, the catalogue's one list of them (jobs.md
     §§ 1.1, 4.1)."""
     f = s.files
     named = [("--request", f.name("request")), ("--prepared", f.name("prepared")), ("--machine", f.name("machine")),
@@ -524,7 +525,8 @@ def opener_words(s: StageScript) -> str:
              ("--shared", f.record(documents.SHARED)), ("--ended", f.name("ended")),
              ("--checked", f.record(documents.CHECKED))]
     named += [("--copy", name) for name in s.copies]
-    return '--stage "$stage" ' + " ".join(f"{flag} {q(value)}" for flag, value in named)
+    return (f'--stage "$stage" --manifest "$prefix/"{q(env_layout.manifest_file(Path()))} '
+            + " ".join(f"{flag} {q(value)}" for flag, value in named))
 
 
 def verify(s: StageScript) -> list[str]:
@@ -532,8 +534,11 @@ def verify(s: StageScript) -> list[str]:
     command's program, and with ranks > 1 its launch line's, resolves inside its prefix; then run the
     opener, from the stage folder's zip, the run's one check that femkit's programs load here, which
     copies in the prepared files and links what the stage takes — where it does not exit 0, the run
-    stops with its reason; the zip is the run's copy from then on. A dry run's opener says what it
-    would copy and link, and the script then says what it would run, and exits 0 (`dry_run`)."""
+    stops with its reason; the zip is the run's copy from then on. The opener hands back the install
+    of the environment entered, read from its prefix's manifest, which the script adds to
+    started.json as `install`, never stopping on it. A dry run's opener says what it would copy and
+    link, and the install it would record, and the script then says what it would run, records
+    nothing, and exits 0 (`dry_run`)."""
     programs = [w for w in (s.command[0], *(launch_line(s)[:1] if s.resources.ranks > 1 else ()))
                 if not parsed(w)]
     program, prefix = Expanded("$1"), Expanded("$prefix")
@@ -555,6 +560,8 @@ def verify(s: StageScript) -> list[str]:
             f'  [ -n "$opened" ] || opened={coded(s.files, "opener", status=Expanded("$status"))}',
             f'  stop "$opened" {said(s.files, "opener", status=Expanded("$status"))}',
             "fi",
+            f'[ -n "$dry" ] || {{ started+=", \\"{documents.INSTALL}\\": $opened"; '
+            f'record {q(s.files.name("started"))} "{{$started}}"; }}',
             '[ -z "$dry" ] || { dry_run; exit 0; }',
             f"zip={q(s.files.name('zip'))}   # the run's copy, from here on"]
 
@@ -725,7 +732,7 @@ def set_records(s: StageScript) -> str:
     f = s.files
     return " ".join(q(w) for w in ("--writes", f.record(documents.SETS), "--started", f.name("started"), "--ended",
                                    f.name("ended"), "--checked", f.record(documents.CHECKED), "--outputs",
-                                   f.record(documents.OUTPUTS)))
+                                   f.record(documents.OUTPUTS), "--before", f.record(documents.BEFORE)))
 
 
 def finishing(files: RunCatalogue) -> list[str]:
@@ -793,8 +800,8 @@ def dry_run(s: StageScript) -> list[str]:
     entered and verified and the opener said what it would copy and link (jobs.md § 4, blocks 1 and
     9): what runs before the command, the command as it would start it, through its environment's
     launch line where it would, and the check, each on the environment's own python, `$python` —
-    and, whole, each input of the folder the words of what runs before it name: a solve's names check
-    its `names.json`, the names it holds to the mesh's; each count and its source; the wall it is
+    and, whole, each input of the folder the words of what runs before it name, each set's own for a
+    run of sets: a solve's groups check its `on_groups.json`, what it holds to the built geometry; each count and its source; the wall it is
     told; the environment it entered and its python; each file it takes, and from which stage; each
     input femkit rendered, each entry under the origin femkit wrote directly above it, and its
     parameters block, read by their markers (`engines/form.py`; models.md § 9.1)."""
@@ -802,7 +809,8 @@ def dry_run(s: StageScript) -> list[str]:
     counts = [f"ranks: {res.ranks}, {source}", f"threads per rank: {res.threads}, {source}",
               f"GPUs: {res.gpus}, {source}"]
     env = s.environment
-    read_before = [w for w in s.before or () if w in s.inputs]
+    read_before = [i for w in s.before or () for i in (w, *(f"{SET_FOLDERS}/{n}/{w}" for n in s.sets))
+                   if i in s.inputs]          # a run of sets: each set's own (jobs.md § 5.6)
     return ["said() { local IFS=' '; printf '%s\\n' \"$*\"; }",
             *([f"said {q('before the command:')} {words(s.before)}"] if s.before else []),
             *(f"said {q(f'it reads {w}:')}; cat -- {q(w)}" for w in read_before),

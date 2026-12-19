@@ -216,7 +216,7 @@ first part says where you write the line:
 | `steps` | a step's `kind`, in a study | `steps.kind` |
 | `numerics` | the element and the solver, in a study | `numerics.element`, `numerics.solver.kind`, `numerics.solver.tolerance` |
 | `mesh` | a setting of a mesh recipe | `mesh.size`, `mesh.growth` |
-| `femkit` | nothing: a value femkit hands the engine itself | `femkit.mesh`, `femkit.scaling`, `femkit.results` |
+| `femkit` | nothing: a value femkit hands the engine itself | `femkit.mesh`, `femkit.scaling`, `femkit.results`, `femkit.report` |
 
 **The keys are declared once, as data**, in `femkit/data/keys.toml`: for
 each table of map keys, the closed list the map's schema model holds
@@ -369,20 +369,16 @@ that drops the level. No row repeats this. A map has a row at each level
 its key may stand on that some route of its engine keeps in some frame
 (§ 8).
 
-**A fact of a group beyond its level.** NGSolve's input gives each element
-one name, and what ElmerGrid does with an element two groups share is not
-measured ([`models.md`](models.md) § 9.1). So the row for a line on a group
-that shares a piece with another group lies in `engine.toml`'s `[groups]`,
-keyed `shared`. Until a run measures it, an engine's row is the row of a
-line written as you stated it, `exact`, with no `checked`, so its note is
-the one every row no run has checked carries (above). It is never
-`unsupported`: what is not measured is written all the same
-([`../process/conventions.md`](../process/conventions.md) § 2). That a
-group shares a piece is known only once the geometry is built, so the
-solve's names check applies the row, in the solve's run, before the engine
-([`workflow.md`](workflow.md) § 2.1). For each group the input names that
-shares a piece with another, it says the row's note, naming both groups,
-and the run goes on: it never stops the run.
+**A piece two groups share.** Each converter also declares the
+levels at which a piece two of its groups share reaches the engine in
+each of them, `keeps_shared`, as measured. Which groups share a piece is
+known only once the geometry is built, so it is no line's outcome at prep:
+a converter that does not keep it stops at its own check, naming both
+groups and the tool; and the solve's groups check
+stops, before the engine, a run that gives one piece two values. Neither
+is a note on a line, since the line would not hold on that piece. That
+fact, the declarations, both checks and how NGSolve takes a group are
+[`geometry.md`](geometry.md) § 7.1's.
 
 **Two lines on one keyword.** Two rows may name one keyword: Elmer's
 `normal_flux` and `surface_charge` both write `Surface Charge Density`. A
@@ -501,8 +497,12 @@ which levels and choices these are.
 - `fixed` and `[defaults]`: the fixed lines and defaults of every
   formulation;
 - the rows of femkit's own values, `femkit.*`: the mesh's folder, the
-  coordinates' scaling from the frame's unit and the results' folder;
-- `[groups]`: the row for a fact of a group beyond its level (§ 5).
+  coordinates' scaling from the frame's unit and the results' folder; the
+  mesh's report, for an engine whose library reads each group's regions
+  from it, as NGSolve's does ([`geometry.md`](geometry.md) § 7.1) — a key
+  `keys.toml` marks `taken`, which only such an engine has a row of; and,
+  for one that curves its mesh in the solve, above order 1 alone, the order
+  and the shapes' file (not built yet: plan § 4, T, slice 2, step 7);
 
 Not built yet: its `syntax`, with a field's formula (plan § 4, T, slice
 4).
@@ -521,10 +521,20 @@ The `given` mesher passes the component's own mesh through. Its rows are
 at the order its contract declares.
 
 A setting a mesher does not take is `left_out` too, never `unsupported`: a
-mesh made without it still answers the problem you wrote. Netgen's rows
-for `sizes` and `growth` are so. Their note says that Netgen meshes at the
-recipe's `size`, with no local size and its own grading, and prep says it
-on each solve whose recipe states them ([`models.md`](models.md) § 7).
+mesh made without it still answers the problem you wrote. A setting it
+takes another way is `approximated`, with its note. Netgen's rows for
+`sizes` and `growth` are `approximated`: Netgen sets a local size on a
+group's shapes and grows sizes by its own grading, each measured against
+the recipe's meaning ([`geometry.md`](geometry.md) § 6). Gmsh's `growth`
+is `approximated` too: at a growth of 1 and 2, its elements are finer than
+asked (measured, [`geometry.md`](geometry.md) § 8). The note of Netgen's
+`growth` says that Netgen meshes only below a growth of 1. Netgen's row
+for `order` is `exact` at 1 and 2: at 2, NGSolve's solve curves Netgen's
+mesh. Prep says each note on each solve whose recipe states the key
+([`models.md`](models.md) § 7). Not built yet (plan § 4, T, slice 2,
+steps 6 and 7): today Gmsh's `growth` row says `exact`, Netgen's `sizes`
+and `growth` rows are `left_out`, their note saying that Netgen meshes at
+the recipe's `size`, and Netgen makes order 1 alone.
 
 ### 6.6 An example
 
@@ -949,7 +959,7 @@ names what an engine declares points here.
 
 | file | holds |
 |---|---|
-| `femkit/data/engines/<engine>/engine.toml` | what holds for every formulation of the engine (§ 6.4): its parser and, for an engine whose input is a program, its solve entry; its units, its syntax, its sections where its input is a file (for an engine whose input is a program they are the tables' layout's, § 12.1), what every input states and none states, the formulations it solves, its route and so the levels it keeps, its fixed lines and defaults, the rows of femkit's own values, and its `[groups]` row |
+| `femkit/data/engines/<engine>/engine.toml` | what holds for every formulation of the engine (§ 6.4): its parser and, for an engine whose input is a program, its solve entry; its units, its syntax, its sections where its input is a file (for an engine whose input is a program they are the tables' layout's, § 12.1), what every input states and none states, the formulations it solves, its route and so the levels it keeps, its fixed lines and defaults, and the rows of femkit's own values |
 | `femkit/data/engines/<engine>/formulations/<formulation>.toml` | its map of each formulation it solves (§ 6.1) |
 | its line in the run layer's one table ([`jobs.md`](jobs.md)) | the environment it runs in, and its GPU environment. How each is installed is its own file, `femkit/data/environments/<environment>.toml`, which names no engine ([`envs.md`](envs.md) § 3) |
 | `femkit/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its `status` and its `read` ([`models.md`](models.md) § 9.1); for an engine whose input is a program, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
@@ -1050,12 +1060,25 @@ engine's library and the loader of an engine (§ 6.4) read it too.
 
 | section | written for | holds |
 |---|---|---|
-| `[case]` | the case | the tables' schema number, the mesh's file, the dimension, the coordinates' scaling, the steps in the order to solve them (`steps`), and the file the solve exports to |
+| `[case]` | the case | the tables' schema number, the mesh's file, the mesh report's file, the dimension, the coordinates' scaling, above order 1 alone the geometry order its mesh is curved to and the shapes' file it is curved from, the steps in the order to solve them (`steps`), the file the solve exports to, and, for a loop the engine runs, its sets in their order (`sets`) |
 | `[constants]` | the case | each constant the physics take |
 | `[steps.<step>]` | each step | the step's kind, its physics, a list, and, from M9, the steps it takes from (`takes_from`) |
 | `[steps.<step>.numerics]` | each step | its element and its solver, in the engine's words |
 | `[steps.<step>.<physics>]` | each physics | the physics' formulation and the meaning of its dimension |
 | `[steps.<step>.<physics>.<section>.<group>]` | each group | each value applied on a group, in the section that names how the engine's library applies it: `fixed`, `flux`, `source`, `coefficient` or `natural` |
+| `[sets.<set>]` | each set of a loop the engine runs | the sections above, holding only the entries whose value at that set differs from the first set's, each with its origin above it |
+
+The library reads the mesh by its file's name, as `artifacts.toml`
+declares each type's file ([`models.md`](models.md) § 9.1), so the tables
+name no type. The order and the shapes are written above order 1 alone, so
+no solve at order 1 changes. `[case]` names Netgen's `mesh.vol` on the
+route from the geometry, and the MSH 2.2, `mesh.msh`, on the route from a
+component's own mesh. The library reads each group's regions from the
+mesh report `[case]` names, and selects the group as their union
+([`geometry.md`](geometry.md) § 7.1). Not built yet (plan § 4, T, slice
+2): the order and the shapes' file (step 7), and the sets (step 8). Today
+`[case]` names a mesh at order 1, and a loop is run by femkit, one tables
+file for each set.
 
 ```toml
 [steps.potential.electrostatics.fixed.right]
@@ -1099,7 +1122,8 @@ messages. The main loop:
 
 1. opens the run's messages with the engine's name (§ 12.4), takes what
    the engine brings, and reads the tables, with the library's `load`, and
-   the mesh, with its `mesh`;
+   the mesh, with its `mesh`, which reads it by its file's name, and curves it
+   where `[case]` asks ([`models.md`](models.md) § 9.1);
 2. runs down the tables' steps, in their order. For each step, it takes each
    of its physics' parts from the module of the formulation the tables name
    for that physics (§ 12.3), and solves the step by the library's one call
@@ -1120,11 +1144,21 @@ It reads no wall. A run past its wall is stopped as every engine's is
 it runs whole on each, so each solves the whole problem and writes the same
 files. Prep says so as a note ([`models.md`](models.md) § 7).
 
-Where an engine's route declares the engine's own loop over a case's sets
-([`definitions.md`](definitions.md) § 4;
-[ADR 0032](../decisions/0032-one-job-per-case.md) decision 3), the main
-loop also runs the steps for each set. That is not measured yet (plan § 4,
-item 15), and NGSolve's route says `femkit` until it is.
+**A loop the engine runs.** Where an engine's route declares the engine's
+own loop over a case's sets ([`definitions.md`](definitions.md) § 4;
+[ADR 0032](../decisions/0032-one-job-per-case.md) decision 3), the tables
+hold every set (§ 12.1). The main loop reads the mesh once. Then, for each
+set in `[case] sets`, in order, it lays that set's entries over the
+tables, runs the steps, and exports the fields into the set's own folder,
+named as femkit names a set ([`jobs.md`](jobs.md) § 5.6). It writes each
+set's messages there too (§ 12.4). A set whose steps raise ends that set,
+recorded as its error, and the main loop goes on to the next set. The run
+fails where any set failed. Measured on NGSolve itself
+([`definitions.md`](definitions.md) § 4): each set solved so in one process
+gives the answer of the same set solved alone, to round-off. Not built yet
+(plan § 4, T, slice 2, step 8): today the main loop runs one set, and
+which way each engine's route says is [`definitions.md`](definitions.md)
+§ 4's.
 
 ### 12.3 The module call
 
@@ -1187,6 +1221,11 @@ library call it:
   in the shape of femkit's event logs ([`core.md`](core.md) § 6): each
   record's `kind`, the moment it was written, then its fields. A step's
   record holds the seconds the step before it took.
+- For a loop the engine runs, each set's messages are a file of their own,
+  `messages.jsonl` in the set's folder, opened and ended as a run's are.
+  The run's own file holds what comes before the first set and after the
+  last: the mesh read, and the end (not built yet: plan § 4, T, slice 2,
+  step 8).
 - Each record is flushed at once. A last line cut short, by a run stopped
   while writing it, is dropped, as the earlier tool drops a block with no
   end.
@@ -1200,7 +1239,10 @@ library call it:
   `parsing.Run` holds its records beside the log and the exit code. The
   status reads them into the same run-status record as Elmer's parser reads
   Elmer's log into ([`models.md`](models.md) § 9.1). An `error` record is
-  the run's reason. `done()` absent is a run stopped before its end.
+  the run's reason. `done()` absent is a run stopped before its end. For a
+  loop the engine runs, it gives a record for each set, from that set's
+  messages, said in the words of a run of sets ([`jobs.md`](jobs.md)
+  § 5.6; not built yet: slice 2, step 8).
 - **The read** is the package's, shared. It takes the export the
   library's `export` wrote, and gives the standard form from it
   ([`models.md`](models.md) § 9.1). The export is one file of one form for

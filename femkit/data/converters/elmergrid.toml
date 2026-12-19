@@ -3,18 +3,23 @@
 # without a dot — the same whatever the solve's process count, since the solve's own run cuts its
 # mesh (geometry.md § 8) — and then reads each handed group's number from the mesh.names ElmerGrid
 # wrote, writing the report.
-# Its check holds every handed group to be in the report, by the one check of a report. It names
-# no engine: Elmer's route names it.
+# Its check holds every handed group to be in the report, by the one check of a report, and two
+# handed groups sharing a piece to the levels it keeps a shared piece at, `keeps_shared`, with the
+# geometry's groups. It names no engine: Elmer's route names it.
 description = "ElmerGrid's conversion of Gmsh's MSH 2.2 into Elmer's mesh folder, and its report"
 orders = [1, 2]
 # The groups of the frame's dimension and of one less, the bodies and the boundaries, in either frame:
 # ElmerGrid drops a point group's name, and in 3-D an edge or a point group drops every name (basis,
 # below).
 keeps = { 2 = ["body", "boundary"], 3 = ["body", "boundary"] }
+# A piece two groups share reaches ElmerSolver in each where it is a boundary, never a body: ElmerSolver
+# counts a body element ElmerGrid wrote for two groups twice (basis, below; geometry.md § 7.1).
+keeps_shared = { 2 = ["boundary"], 3 = ["boundary"] }
 conversion = "ElmerGrid 14 2, given the mesh's bodies and faces alone, into a folder named without a dot, ElmerGrid cutting an output name at its first dot; then femkit's report step reads each handed group's number from mesh.names. The same whatever the solve's process count: the solve's own run cuts its mesh"
 program = "elmer/convert.py"
 arguments = ["{given}", "{handed}", "{mesh}", "{report}"]
-check = ["{python}", "{zip}", "stages/check_report.py", "{handed}", "{report}", "{checked}", "{outputs}", "{mesh}"]
+check = ["{python}", "{zip}", "stages/check_report.py", "{handed}", "{report}", "{groups}", "{checked}", "{outputs}",
+         "{mesh}"]
 reads = { given = "mesh/msh-2.2" }
 writes = { mesh = "mesh/elmer", report = "mesh/report" }
 basis = """measured 2026-11-25, ElmerGrid of Elmer 26.2 on Gmsh 4.15.2's MSH 2.2: every body's and \
@@ -23,4 +28,8 @@ order kept as six-node triangles, three-node edges and ten-node tetrahedra (306,
 name of a point group, nor of a group no element is in; and in 3-D an edge or a point group makes ElmerGrid \
 read the mesh as 2-D and drop every body's and face's name — so the conversion gives ElmerGrid the bodies and \
 faces alone. Measured 2026-11-28: mesh.names holds `$ <name> = <number>`, each Gmsh's physical tag; cut in \
-place, `ElmerGrid 2 2 <folder> -metis 2` keeps it"""
+place, `ElmerGrid 2 2 <folder> -metis 2` keeps it. Measured 2026-12-18, Elmer 26.2, in 2-D and 3-D, both \
+orders of the groups: ElmerGrid writes every group whole, as Gmsh does, and ElmerSolver takes each element it \
+is given; a boundary element written for two groups takes both groups' terms, two surface charges of eps0 and \
+2 eps0 on one face giving the potential of 3 eps0; a body element written for two groups is counted twice, the \
+body group all beside the halves, every permittivity 1 and a charge on the right side, giving 0.5 for 1 there"""

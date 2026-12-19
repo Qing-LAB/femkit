@@ -1,7 +1,7 @@
 """The translation, slice 1 (ADR 0027; workflow.md §§ 1, 2; models.md § 9.1; geometry.md §§ 5, 6, 8):
 every parser held to the one API by its declared fixtures; femkit's renderer of a form and its
-check, a miss femkit's defect; the solve's names check; the one check of a report; the generic check
-of declared outputs. On copies of the templates, and on the stage programs run as a job runs
+check, a miss femkit's defect; a converter's check, the one check of a report and of a shared piece;
+the generic check of declared outputs. On copies of the templates, and on the stage programs run as a job runs
 them."""
 
 from __future__ import annotations
@@ -157,10 +157,9 @@ def _measured(engine: str) -> dict:
 
 def _checked(engine: str) -> list[tuple[tuple[str, ...], object]]:
     """Each row of ``engine`` that names the run checking it, by its place: its `engine.toml`'s rows
-    of femkit's own values and its `[groups]` row, and its maps' rows."""
+    of femkit's own values, and its maps' rows."""
     e = _definition(engine)
     rows = [(("femkit", *at), r) for at, r in e.declared.femkit.flat()]
-    rows += [(("groups", name), getattr(e.declared.groups, name)) for name in type(e.declared.groups).model_fields]
     rows += [place for m in e.maps.values() for place in m.rows()]
     return [(place, r) for place, r in rows if r.checked is not None]
 
@@ -306,7 +305,7 @@ def test_every_parser_gives_the_run_status_record_its_fixtures_say(engine, fixtu
         assert (record[head][rest] if rest else record[head]) == want, key
     verdict, failed = documents.read(files[2], documents.CHECKED), record["outcome"] == parsing.FAILED
     assert verdict["passed"] is not failed
-    assert not failed or Sentence.of(verdict["reason"]) == Sentence.of(record["reason"])
+    assert not failed or Sentence.of(verdict["reason"]["sentence"]) == Sentence.of(record["reason"])
 
 
 @pytest.mark.parametrize("engine,section,keyword,run,used", [
@@ -531,8 +530,8 @@ def _write(path: Path, kind: str, **fields) -> str:
 
 
 def _reason(work: Path) -> dict:
-    """The reason a stage's check wrote into its run's `checked.json`, as a sentence's data, each
-    value by its name (core.md § 12)."""
+    """The reason a stage's check wrote into its run's `checked.json`: its code, and its sentence's
+    data, each value by its name (jobs.md § 5.1; core.md § 12)."""
     return json.loads((work / "checked.json").read_text(encoding="utf-8"))["reason"]
 
 
@@ -540,23 +539,30 @@ def _report(groups: dict) -> dict:
     return {g: {"regions": [i + 1], "elements": 4} for i, g in enumerate(groups)}
 
 
-def test_the_names_check_stops_a_run_whose_input_names_a_group_the_mesh_lacks(tmp_path):
-    """Fails if the solve's names check passes an input naming a group its mesh's report lacks, or
-    stops one naming only groups the report holds — two of its faces sharing a piece among them, which
-    the `[groups] shared` row says as a note, never a stop (models.md § 9.1: "its refusal naming each
-    name missing"; workflow.md § 2.1: "It is handed three things"; translation.md § 5: "it says the
-    row's note, naming both groups, and the run goes on: it never stops the run")."""
-    shared = {"note": None}
-    names = _write(tmp_path / "names.json", "names", names=["domain", "left", "lefft"], shared=shared)
-    report = _write(tmp_path / "report.json", "report", groups=_report({"domain": 2, "left": 1, "edge": 1}))
-    piece = {"dimension": 1, "tag": 4, "centre": [0.0, 0.5, 0.0], "measure": 1.0}
-    groups = _write(tmp_path / "groups.json", "groups", dimension=2, unpromised=[], groups={
-        "domain": {"dimension": 2, "pieces": [{**piece, "dimension": 2, "tag": 1}]},
-        "left": {"dimension": 1, "pieces": [piece]}, "edge": {"dimension": 1, "pieces": [piece]}})
-    done = _run("check_names.py", names, report, groups, cwd=tmp_path)
-    assert done.returncode == 1, done.stderr
-    names = _write(tmp_path / "names.json", "names", names=["domain", "left", "edge"], shared=shared)
-    assert _run("check_names.py", names, report, groups, cwd=tmp_path).returncode == 0
+def _converter_check(tool: str, work: Path, status: str = "0", **named: str) -> subprocess.CompletedProcess:
+    """The converter ``tool``'s check run in ``work`` by the line its declaration gives
+    (`catalogue.converters`; geometry.md § 8): `{python}` the control python, `{zip}` femkit's zip as
+    a stage's job holds it (`kit.staged`), each other placeholder the file ``named`` names for it, its
+    command's exit status ``status``."""
+    line = catalogue.converters(kit.ctx())[tool].check
+    (program,) = [w for w in line if not w.startswith("{")]
+    zip_, _ = kit.staged(program, work)
+    words = [sys.executable if w == "{python}" else zip_ if w == "{zip}" else named[w.strip("{}?")]
+             if w.startswith("{") else w for w in line]
+    return subprocess.run(words, cwd=work, capture_output=True, text=True,
+                          env={**os.environ, documents.COMMAND_STATUS: status})
+
+
+def _handed_document(tool: str, groups: dict, dimension: int = 2) -> dict:
+    """The `handed` document a conversion by ``tool`` is given (geometry.md §§ 7.1, 8): ``groups``,
+    and the levels its declaration keeps a shared piece at, `keeps_shared`."""
+    kept = catalogue.converters(kit.ctx())[tool].kept_shared(dimension)
+    return documents.make("handed", dimension=dimension, groups=groups, keeps_shared=kept, tool=tool)
+
+
+#: The Laplace square with `bottom_a`, an edge of the bottom side `sides` holds too, as its check writes
+#: it: one piece two groups share, each group by its pieces.
+SQUARE = {name: g["pieces"] for name, g in kit.square_built(bottom_a=True)["groups"].items()}
 
 
 def test_a_report_missing_a_handed_group_fails_the_conversion(tmp_path):
@@ -565,18 +571,265 @@ def test_a_report_missing_a_handed_group_fails_the_conversion(tmp_path):
     must be in the report, with at least one region and one element there")."""
     (tmp_path / "mesh").mkdir()
     (tmp_path / "mesh" / "mesh.names").write_text("$ left = 1\n")
-    handed = _write(tmp_path / "handed.json", "handed", dimension=2, groups={"left": 1, "right": 1})
-    report = _write(tmp_path / "report.json", "report", groups=_report({"left": 1}))
-    args = (handed, report, "checked.json", "outputs.json", "mesh")
-    done = _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"})
-    assert done.returncode == 1 and _reason(tmp_path)["values"]["group"] == [{"text": "right", "apart": True}]
+    (tmp_path / "handed.json").write_text(json.dumps(_handed_document("elmergrid", {"left": 1, "right": 1})))
+    _write(tmp_path / "groups.json", "groups", dimension=2, unpromised=[],
+           groups={g: {"dimension": 1, "pieces": SQUARE[g]} for g in ("left", "right")})
+    _write(tmp_path / "report.json", "report", groups=_report({"left": 1}))
+    named = dict(handed="handed.json", report="report.json", groups="groups.json", checked="checked.json",
+                 outputs="outputs.json", mesh="mesh")
+    done = _converter_check("elmergrid", tmp_path, **named)
+    assert done.returncode == 1
+    assert _reason(tmp_path)["sentence"]["values"]["group"] == [{"text": "right", "apart": True}]
     _write(tmp_path / "report.json", "report", groups={**_report({"left": 1}), "right": {"regions": [2], "elements": 0}})
-    done = _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"})
-    assert done.returncode == 1 and _reason(tmp_path)["values"]["group"] == [{"text": "right", "apart": True}]
+    done = _converter_check("elmergrid", tmp_path, **named)
+    assert done.returncode == 1
+    assert _reason(tmp_path)["sentence"]["values"]["group"] == [{"text": "right", "apart": True}]
     _write(tmp_path / "report.json", "report", groups=_report({"left": 1, "right": 1}))
-    assert _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"}).returncode == 0
+    assert _converter_check("elmergrid", tmp_path, **named).returncode == 0
     assert set(json.loads((tmp_path / "outputs.json").read_text())["files"]) == {"mesh/mesh.names", "report.json"}
-    assert _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "1"}).returncode == 1
+    assert _converter_check("elmergrid", tmp_path, "1", **named).returncode == 1
+
+
+#: B1's cases (geometry.md § 7.1, item 3): the converter; the built geometry's groups; the groups the
+#: report holds, every handed one unless named; and what its check gives — passed, or the code, both
+#: groups, the shared piece as a message calls it by its level, and the converter.
+HALVES = {"all": [kit.piece(2, 1, (0.25, 0.5), 0.5, [1, 2, 3, 4]), kit.piece(2, 2, (0.75, 0.5), 0.5, [2, 5, 6, 7])],
+          "left_half": [kit.piece(2, 1, (0.25, 0.5), 0.5, [1, 2, 3, 4])],
+          "right_half": [kit.piece(2, 2, (0.75, 0.5), 0.5, [2, 5, 6, 7])]}
+CORNERS = {**SQUARE, "corner_a": [kit.piece(0, 1, (0.0, 0.0), 0.0)], "corner_b": [kit.piece(0, 1, (0.0, 0.0), 0.0)]}
+SHARED_CASES = {
+    "readgmsh-shared": ("readgmsh", SQUARE, None, ("shared-not-kept", {"bottom_a", "sides"}, "a face")),
+    "readgmsh-shared-and-lost": ("readgmsh", SQUARE, "bottom_a",
+                                 ("shared-not-kept", {"bottom_a", "sides"}, "a face")),
+    "elmergrid-keeps-a-shared-boundary": ("elmergrid", SQUARE, None, None),
+    "elmergrid-shared-body": ("elmergrid", HALVES, None, ("shared-not-kept", {"all", "left_half", "right_half"},
+                                                          "a body")),
+    "elmergrid-points-not-kept": ("elmergrid", CORNERS, None, None),
+}
+
+
+@pytest.mark.parametrize("case", list(SHARED_CASES))
+def test_a_converters_check_fails_two_groups_it_keeps_sharing_a_piece_it_does_not_keep(case, tmp_path):
+    """Fails if a converter's check, run as its declaration gives it, passes a mesh in which two groups
+    it keeps share a piece at a level its `keeps_shared` leaves out, or fails one it keeps, rather than
+    failing `shared-not-kept` naming both groups, the level and the tool (geometry.md § 7.1, item 3:
+    "Where two groups it keeps share a piece, at a level its `keeps_shared` leaves out, the check
+    fails, `shared-not-kept`, naming both groups, the piece's level and the tool"; "A group that the
+    one rule fails too … is named once, by this")."""
+    tool, groups, lost, gives = SHARED_CASES[case]
+    converter = catalogue.converters(kit.ctx())[tool]
+    keeps = converter.keeps["2"]
+    handed = {g: pieces[0]["dimension"] for g, pieces in groups.items()
+              if documents.placed(pieces[0]["dimension"], 2) in keeps}
+    (tmp_path / "handed.json").write_text(json.dumps(_handed_document(tool, handed)))
+    (tmp_path / "groups.json").write_text(json.dumps(kit.built(groups)))
+    _write(tmp_path / "report.json", "report", groups=_report({g: d for g, d in handed.items() if g != lost}))
+    named = dict(handed="handed.json", report="report.json", groups="groups.json", checked="checked.json",
+                 outputs="outputs.json", given="mesh.msh", mesh="mesh")
+    (tmp_path / "mesh").mkdir()
+    (tmp_path / "mesh" / "mesh.names").write_text("$ left = 1\n")
+    done = _converter_check(tool, tmp_path, **named)
+    verdict = documents.read(str(tmp_path / "checked.json"), documents.CHECKED)
+    if gives is None:
+        assert done.returncode == 0 and verdict["passed"], done.stderr
+        assert (tmp_path / "outputs.json").is_file()
+        return
+    code, both, piece = gives
+    from femkit.core.sentence import Sentence
+    said = Sentence.of(verdict["reason"]["sentence"])
+    assert done.returncode == 1 and not verdict["passed"] and verdict["reason"]["code"] == code
+    assert not (tmp_path / "outputs.json").exists()
+    if len(both) == 2:                       # one pair: its values by their names, each group named once
+        assert set(kit.apart(said, "first", "second")) == both and kit.apart(said, "piece") == [piece]
+        assert kit.apart(said, "tool") == [tool] and kit.apart(said, "group") == []
+    else:                                    # a pair for each half: every value said
+        assert set(kit.apart(said)) == {*both, piece, tool}
+
+
+# ------------------------------------------------------------------ the solve's groups check (geometry.md § 7.1, item 4)
+
+#: The layered capacitor's slab, as its geometry's check writes it (geometry.md § 7): its two layers,
+#: each with its faces — `low` x < 0.5, `high` beyond — its sides, the interface and the four edges of
+#: its top and bottom.
+SLAB_EDGES = {1: (0.25, 0.0), 2: (0.75, 0.0), 3: (1.0, 0.5), 4: (0.75, 1.0), 5: (0.25, 1.0), 6: (0.0, 0.5),
+              7: (0.5, 0.5)}
+SLAB = {"low": [kit.piece(2, 1, (0.25, 0.5), 0.5, [1, 5, 6, 7])], "high": [kit.piece(2, 2, (0.75, 0.5), 0.5, [2, 3, 4, 7])],
+        "left": [kit.piece(1, 6, SLAB_EDGES[6])], "right": [kit.piece(1, 3, SLAB_EDGES[3])],
+        "middle": [kit.piece(1, 7, SLAB_EDGES[7])], "sides": [kit.piece(1, t, SLAB_EDGES[t]) for t in (1, 2, 4, 5)]}
+#: The slab with the body group `all` over both layers.
+SLAB_ALL = {**SLAB, "all": [*SLAB["low"], *SLAB["high"]]}
+PHYSICS, COMPONENT, STUDY = "physics/electrostatics.toml", "components/{}/component.toml", "studies/potential_distribution.toml"
+
+
+def _appended(path: Path, text: str) -> None:
+    """A part's file with ``text`` added at its end, as its person adds a table."""
+    path.write_text(path.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+
+def _held(project: Path, group: str, volts: int = 1) -> None:
+    """The physics holding ``group`` at ``volts``, a condition that fixes the unknown."""
+    _appended(project / PHYSICS, f'\n[conditions.{group}]\nkind = "potential"\nvalue = {{value = {volts}, unit = "V"}}\n')
+
+
+def _promised(project: Path, component: str, group: str, dimension: int, material: str | None = None) -> None:
+    """The component promising ``group`` at ``dimension``, filled with ``material`` where one is named."""
+    file = project / COMPONENT.format(component)
+    kit.rewrite(file, "sides = 1\n", f"sides = 1\n{group} = {dimension}\n")
+    if material is not None:
+        _appended(file, f'\n[assign.{group}]\nmaterial = "{material}"\n')
+
+
+def _unassigned(project: Path, component: str, group: str) -> None:
+    """The component assigning no material to ``group``: its `[assign.<group>]` table taken out."""
+    file = project / COMPONENT.format(component)
+    text = file.read_text()
+    start = text.index(f"[assign.{group}]")
+    end = text.find("\n[assign.", start + 1)
+    file.write_text(text[:start] + (text[end + 1:] if end >= 0 else ""))
+
+
+def _bottom_a(volts: int):
+    """The Laplace square with `bottom_a`, an edge of its bottom, held at ``volts``, inside `sides` held at
+    1 V."""
+    def edit(project: Path) -> dict:
+        _promised(project, "square", "bottom_a", 1)
+        kit.rewrite(project / PHYSICS, 'kind = "insulating"\n', 'kind = "potential"\nvalue = {value = 1, unit = "V"}\n')
+        _held(project, "bottom_a", volts)
+        return SQUARE
+    return edit
+
+
+def _high_held_bias_looped(project: Path) -> dict:
+    """The slab's `high` held at 1 V, `right` at the bias, looped over 1 V and 2 V."""
+    _held(project, "high")
+    _appended(project / STUDY, '\n[axes."project:definitions.bias"]\nvalues = [1, 2]\nunit = "V"\n')
+    return SLAB
+
+
+def _all_filled(material: str, high_held: bool = False):
+    """The slab's `all` over both layers filled with ``material``; `high` held at 1 V where asked."""
+    def edit(project: Path) -> dict:
+        _promised(project, "slab", "all", 2, material)
+        if high_held:
+            _held(project, "high")
+        return SLAB_ALL
+    return edit
+
+
+def _groups_check(project: Path, edit, work: Path) -> dict:
+    """``project`` changed by ``edit``, which returns its built geometry's `groups` document's groups,
+    prepped for Elmer; then its solve's `before`, as its request names it, run on the control python as
+    the solve's run runs it (jobs.md § 2, `before`), once for each set of its case's loop, each in a
+    folder of its own below ``work``: `{zip}` femkit's zip as a job holds it, each file of the stage
+    folder its words name — a set's own from `sets/<name>/`, as its run copies it in, the `on_groups`
+    document as prep wrote it (jobs.md § 5.6) — and `{share:groups.json}` that typed `groups`
+    document. Its verdict, `before.json`, as read, by each set's name; None for a case with no loop."""
+    from femkit.jobs import runs
+    built = edit(project)
+    issues = kit.run("project.check", project=project.name).issues
+    assert [i.code for i in issues if i.severity == "error"] == [] and "unassigned" not in {i.code for i in issues}
+    assert kit.apply("study.prep", engine="elmer", project=project.name, study="potential_distribution").ok()
+    folder = sorted((project / "runs" / "potential_distribution" / "local" / "solve").iterdir())[0]
+    request = runs.request_of(kit.ctx(), folder)
+    words, verdicts = request.before, {}
+    for name in request.sets or [None]:
+        here = work / (name or "run")
+        here.mkdir(parents=True)
+        for w in words:
+            source = folder / "sets" / name / w if name is not None else folder / w
+            if not source.is_file():
+                source = folder / w
+            if source.is_file():
+                shutil.copy(source, here / w)
+        (here / "groups.json").write_text(json.dumps(kit.built(built)))
+        zip_, _ = kit.staged(words[words.index("{zip}") + 1], here)
+        argv = [sys.executable if w == "{python}" else zip_ if w == "{zip}" else w[len("{share:"):-1]
+                if w.startswith("{share:") else w for w in words]
+        done = subprocess.run(argv, cwd=here, capture_output=True, text=True)
+        verdicts[name] = documents.read(str(here / kit.files().name("before")), documents.BEFORE)
+        assert (done.returncode == 0) is verdicts[name]["passed"], done.stderr
+    return verdicts
+
+
+#: B2's cases: the template, its change, and what the groups check gives — passed, or both groups,
+#: what they set, each one's value with its unit, and the set.
+TWO_VALUES = {
+    "a face inside a face at another potential": ("laplace_square", _bottom_a(0),
+                                                  ({"bottom_a": "0", "sides": "1"}, "potential", "V", None)),
+    "a face inside a face at the same potential": ("laplace_square", _bottom_a(1), None),
+    "a face of a held body at another potential at one set": ("layered_capacitor", _high_held_bias_looped,
+                                                              ({"high": "1", "right": "2"}, "potential", "V",
+                                                               "bias-2V")),
+    "a body two materials fill at other values": ("layered_capacitor", _all_filled("dielectric_2"),
+                                                  ({"all": "4", "low": "1"}, "relative_permittivity", "1", None)),
+    "a body two materials fill at one value, the other held": ("layered_capacitor",
+                                                               _all_filled("dielectric_1", high_held=True), None),
+}
+
+
+@pytest.mark.parametrize("case", list(TWO_VALUES))
+def test_the_groups_check_stops_two_groups_giving_one_piece_two_values(case, tmp_path, this_machine):
+    """Fails if the solve's groups check, run as the solve's `before` on what prep wrote, lets two groups
+    give one piece two values rather than stopping `two-values` naming both groups, what they set, both
+    values and the set, or stops where the values are equal or the piece is held (geometry.md § 7.1,
+    item 4: "`two-values`, where two groups give one piece two values of one thing at a set … It names
+    both groups, what they set, both values and the set. The same value on both stands"; "A piece some
+    group holds reads no property, so no property is compared there"); or if a set it stops stops
+    another, whose values hold (jobs.md § 5.6: "every set stands alone")."""
+    from femkit.core.sentence import Sentence
+    template, edit, gives = TWO_VALUES[case]
+    project = kit.copy_template(tmp_path / "projects", template, "p")
+    verdicts = _groups_check(project, edit, tmp_path / "work")
+    if gives is None:
+        assert all(v["passed"] and v["reason"] is None for v in verdicts.values())
+        return
+    values, what, unit, at = gives
+    assert [n for n, v in verdicts.items() if not v["passed"]] == [at]
+    held = verdicts[at]
+    assert held["reason"]["code"] == "two-values"
+    said = Sentence.of(held["reason"]["sentence"])
+    first, second = sorted(values)
+    assert (kit.apart(said, "first"), kit.apart(said, "second"), kit.apart(said, "what")) == ([first], [second], [what])
+    assert [kit.number_read(v, unit) for v in kit.apart(said, "first_value", "second_value")] == \
+        [kit.number_read(values[first]), kit.number_read(values[second])]
+    assert kit.apart(said, "set") == ([at] if at else [])
+
+
+#: B3's cases: the slab with `all` over both layers and no material of its own; what else changes; and
+#: what the groups check gives — passed, or the body groups and the properties it names.
+UNASSIGNED = {
+    "a layer with no material, none holding it": (lambda p: _unassigned(p, "slab", "high"),
+                                                   (["all", "high"], ["relative_permittivity"])),
+    "both layers filled": (lambda p: None, None),
+}
+
+
+@pytest.mark.parametrize("case", list(UNASSIGNED))
+def test_the_groups_check_stops_a_body_piece_no_group_fills_or_holds(case, tmp_path, this_machine):
+    """Fails if the solve's groups check passes a body piece where the formulation reads a property that
+    no group fills and none holds, rather than stopping `unassigned` naming its body groups and the
+    property, or stops a body group whose every piece another group fills (geometry.md § 7.1, item 4:
+    "`unassigned`, where a piece of a body group, in which the formulation reads a property, takes a
+    material from no group and is held by none. It names the body groups and the properties. So a body
+    group whose every piece another group fills needs no material of its own"; materials.md § 6)."""
+    from femkit.core.sentence import Sentence
+    change, gives = UNASSIGNED[case]
+    project = kit.copy_template(tmp_path / "projects", "layered_capacitor", "p")
+
+    def edit(p: Path) -> dict:
+        _promised(p, "slab", "all", 2)
+        change(p)
+        return SLAB_ALL
+
+    (held,) = _groups_check(project, edit, tmp_path / "work").values()
+    assert list((project / "cases" / "potential_distribution").glob("*/case.json"))
+    if gives is None:
+        assert held["passed"] and held["reason"] is None
+        return
+    groups, properties = gives
+    assert not held["passed"] and held["reason"]["code"] == "unassigned"
+    said = Sentence.of(held["reason"]["sentence"])
+    assert (kit.apart(said, "groups"), kit.apart(said, "properties")) == (groups, properties)
 
 
 #: An observable's attributes in the one store, and its file's, as its attributes document hands them
@@ -604,15 +857,14 @@ def test_the_observe_program_binds_defs_to_each_set_and_each_groups_regions_from
     _write(work / "observe.json", "observe", observables={"seen": {
         "function": "seen", "type": "float", "unit": "V", "dims": {}, "line": None}},
         sets=[{"name": "one", "defs": {"bias": 1.0}}, {"name": "two", "defs": {"bias": 2.0}}],
-        loop=[], solve="solve/x", script="observe.py",
-        attributes={"study": "s", "point": {}, "engine": "elmer", "part": "observables:p"})
+        loop=[], solve="solve/x", attributes={"study": "s", "point": {}, "engine": "elmer", "part": "observables:p"})
     _write(work / "attributes.json", documents.ATTRIBUTES, file=FILE, variables={"seen": SEEN}, coordinates={})
     held = {"engine": {"groups": {"left": {"section": "Boundary Condition 1", "regions": None}}}}
     _write(work / "values.json", documents.DEFS, sets=[{"name": "one", "defs": {"bias": 1.0, **held}},
                                                       {"name": "two", "defs": {"bias": 2.0, **held}}])
-    ran = subprocess.run([sys.executable, *started, "observe.json", "attributes.json", "values.json", "values.nc",
-                          "returned.json", "shared.json", "report=report.json"], cwd=work, capture_output=True, text=True,
-                         timeout=60)
+    ran = subprocess.run([sys.executable, *started, "observe.py", "observe.json", "attributes.json", "values.json",
+                          "values.nc", "returned.json", "shared.json", "report=report.json"], cwd=work,
+                         capture_output=True, text=True, timeout=60)
     assert ran.returncode == 0, ran.stderr
     refused = documents.read(str(work / "returned.json"), "returned")["refused"]
     assert [r["why"]["values"]["said"][0]["text"] for r in refused] == ["ValueError: 1.0 [2]", "ValueError: 2.0 [2]"]
@@ -635,12 +887,12 @@ def test_the_observe_program_hands_a_standard_form_by_its_name_whose_name_holds_
     _write(work / "observe.json", "observe", observables={"seen": {
         "function": "seen", "type": "float", "unit": "V", "dims": {}, "line": None}},
         sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x",
-        script="observe.py", attributes={"study": "s", "point": {}, "engine": "elmer", "part": "observables:p"})
+        attributes={"study": "s", "point": {}, "engine": "elmer", "part": "observables:p"})
     _write(work / "attributes.json", documents.ATTRIBUTES, file=FILE, variables={"seen": SEEN}, coordinates={})
     _write(work / "values.json", documents.DEFS, sets=[{"name": None, "defs": {}}])
-    ran = subprocess.run([sys.executable, *started, "observe.json", "attributes.json", "values.json", "values.nc",
-                          "returned.json", "shared.json", "forms.form/nodes=nodes.nc"], cwd=work, capture_output=True,
-                         text=True, timeout=60)
+    ran = subprocess.run([sys.executable, *started, "observe.py", "observe.json", "attributes.json", "values.json",
+                          "values.nc", "returned.json", "shared.json", "forms.form/nodes=nodes.nc"], cwd=work,
+                         capture_output=True, text=True, timeout=60)
     assert ran.returncode == 0, ran.stderr
     (refused,) = documents.read(str(work / "returned.json"), "returned")["refused"]     # it says the forms it was handed
     assert refused["why"]["values"]["said"][0]["text"] == "ValueError: form/nodes"
@@ -654,7 +906,8 @@ def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):
                                                                        "why": say("returned None").data()}])
     done = _run("check_outputs.py", returned, "checked.json", "outputs.json", "nodes.nc", cwd=tmp_path,
                 env={documents.COMMAND_STATUS: "0"})
-    assert done.returncode == 1 and _reason(tmp_path)["values"]["what"] == [{"text": "potential_middle", "apart": True}]
+    assert done.returncode == 1
+    assert _reason(tmp_path)["sentence"]["values"]["what"] == [{"text": "potential_middle", "apart": True}]
     returned = _write(tmp_path / "returned.json", "returned", refused=[])
     assert _run("check_outputs.py", returned, "checked.json", "outputs.json", "nodes.nc", cwd=tmp_path,
                 env={documents.COMMAND_STATUS: "0"}).returncode == 0

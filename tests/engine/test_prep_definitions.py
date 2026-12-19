@@ -21,6 +21,7 @@ import pytest
 from tests import kit
 from femkit.config import settings
 from femkit.core import clock, dirs, persist
+from femkit.core.errors import PlanStale
 from femkit.jobs import record
 
 FINGERPRINT = "f" * 64
@@ -104,6 +105,21 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
     assert sorted(Fraction(h["value"]) for h in inputs) == [Fraction(1, 2), 1, Fraction(3, 2)]
     again = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)[1]
     assert not [s for s in again.steps if s.id.startswith("definitions:")] and runs_kept() == ran
+
+
+def test_a_changed_definitions_py_makes_the_apply_stale_and_the_apply_computes_nothing(laplace):
+    """Fails if `definitions.py` changed between `study prep`'s plan and its apply does not refuse the
+    apply as stale, `PlanStale`, before anything is written, or the apply runs the definitions again
+    to find out (api.md § 3: "`observe` never runs either of them"; workflow.md § 7). Its basis holds
+    the file by its SHA-256, read without running it; femkit's cache keeps each run of the definitions'
+    program, so a run made again is seen there."""
+    op, plan, c = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
+    ran = runs_kept()
+    kit.rewrite(laplace / "definitions.py", "return defs.side / 2", "return defs.side / 4")
+    with kit.refused(PlanStale, "basis-changed"):
+        op.apply(plan, c)
+    assert runs_kept() == ran
+    assert not (laplace / "computed").exists() and not (laplace / "cases").exists()
 
 
 def test_kept_values_rest_on_each_zip_module_definitions_py_imports(laplace):

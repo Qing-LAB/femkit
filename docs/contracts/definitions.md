@@ -165,6 +165,9 @@ A file fails on its own when:
   - a tool's declaration lacks what it reads, what it writes, its program
     or its check;
   - a stage kind or a tool names an environment (§ 1);
+  - a stage kind that brings no part, or a tool, names `{part_script}`,
+    the script of the part a stage brings ([`workflow.md`](workflow.md)
+    § 2.1);
 - in `programs.toml`:
   - an entry keyed by its path states a `module`, a `command`, an
     `environment` or `sets`. Such an entry names its chain in
@@ -336,9 +339,10 @@ files (§ 2.2), it checks what only the registry can:
   fields;
 - the layout, by its own rules ([`projects.md`](projects.md) § 4);
 - each stage kind against the layout, as its one reader reads it: that the
-  part kind it `brings` is one the layout declares, and that the file its
-  program runs is a stage program of femkit's or one that every such part
-  holds;
+  part kind it `brings` is one the layout declares, and that a kind naming
+  `{part_script}` brings a part that holds a script. The person's script is
+  named by `{part_script}` alone; the program a stage runs is always one of
+  femkit's, held at load (§ 2.2);
 - that the resource table the run layer's table names for each stage kind
   (`jobs/tools.toml`, [`jobs.md`](jobs.md) § 1.3) is a table that the
   study's schema declares;
@@ -458,8 +462,10 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   - An engine may leave out its route to a mesh the component's script
     writes. No stage then makes that mesh, so a study whose components
     write their own is refused at prep in that engine, `no-input` at the
-    study's `mesh` ([`workflow.md`](workflow.md) § 2.2). NGSolve's leaves
-    it out (below).
+    study's `mesh` ([`workflow.md`](workflow.md) § 2.2). An engine's
+    route to it makes the orders its stages make: NGSolve's makes order 1
+    alone, so such a study at order 2 is refused in NGSolve the same way
+    (below).
 - **What a route honours of the recipe** is its mesher's rows: each key of
   the mesh recipe with its outcome, and the setting it becomes, in words
   ([`translation.md`](translation.md) § 6.5). Every engine whose route uses
@@ -468,8 +474,11 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   case's route does not take is said at prep as a note on its line, never a
   refusal ([`models.md`](models.md) § 7;
   [ADR 0034](../decisions/0034-the-translation-is-a-map.md) decisions 4,
-  6). NGSolve's route from the geometry takes no `sizes` and no `growth`,
-  so a study that sets them meshes there without them, and prep says so.
+  6). Netgen's rows take `sizes` and `growth`, each `approximated`
+  ([`geometry.md`](geometry.md) § 6). Not built yet (plan § 4, T, slice 2,
+  step 6): today NGSolve's route from the geometry takes no `sizes` and no
+  `growth`, so a study that sets them meshes there without them, and prep
+  says so.
   The stages' programs apply the recipe in their tools' terms
   ([`geometry.md`](geometry.md) § 6).
 - **The solve** is the kind that `[route.solve] kind` names: a kind that
@@ -494,10 +503,22 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
     [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
     decision 5).
 
-  `engine` is declared only where measured, and until a solve that loops by
-  itself is built (plan § 4, item 15), a route declaring it does not load. Elmer's is `femkit`, and so is
-  NGSolve's. Whether Elmer loops in one run of its own, and whether
-  femkit's main loop runs a case's sets in NGSolve, are not measured.
+  `engine` is declared only where measured. Elmer's is `femkit`: whether
+  Elmer loops in one run of its own is not measured. NGSolve's is `femkit`
+  today, and `engine` with plan § 4, T, slice 2, step 8, which is not built
+  yet. Its own loop is measured: on 2026-12-17, NGSolve 6.2.2606, the
+  layered slab on one Netgen mesh of 501 nodes, its bias and a layer's
+  permittivity varied over 40 sets, each set's space, forms and direct
+  solve built anew on the mesh read once:
+  - each set's potential lies within 2e-15, relative, of the same set
+    solved in a process of its own. Two processes of one set differ by as
+    much, from the order of the threads' sums;
+  - the process's peak memory went from 99.3 MiB after the first set to
+    100.0 MiB after the 40th;
+  - each set after the first took 0.004 s, where a process for one set
+    takes 1.8 s on the workstation measured, its environment entered.
+
+  Until step 8 is built, a route declaring `engine` does not load.
 - **The cut**, `[route.solve] cut`, is for an engine that reads a mesh cut
   into one part per process. It is the command that cuts the solve's mesh
   for the process count prep fixed, rendered by the one closed list of what
@@ -515,10 +536,12 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   one route makes no stage of another anew
   ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
   No code compares an engine's name.
-- Elmer's route is above. NGSolve's has one route, from the geometry: one
-  stage, Netgen's meshing, `netgen`. Its route to a component's own mesh,
-  `given` then `readgmsh` ([`geometry.md`](geometry.md) § 8), is not built
-  yet (plan § 4, T, slice 2).
+- Elmer's route is above. NGSolve's route from the geometry is one stage,
+  Netgen's meshing, `netgen`. Its route from a component's own mesh is the
+  pass-through, `given`, then Netgen's reader of Gmsh's mesh, `readgmsh`
+  ([`geometry.md`](geometry.md) § 8). `readgmsh` makes order 1 alone, so a
+  study whose component writes its own mesh at order 2 is refused at prep
+  in NGSolve, `no-input`, the refusal naming that order.
 
 ## 5. Checks
 

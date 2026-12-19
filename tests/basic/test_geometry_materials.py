@@ -313,9 +313,10 @@ def test_the_mesh_check_passes_a_mesh_holding_every_promised_group_and_records_i
     group at its dimension with elements; or passes without its verdict, `passed`, and the SHA-256 of the region map and the mesh, by their
     paths as given — what a later stage's launch checks what it shares against (geometry.md § 5;
     jobs.md § 2)."""
+    from femkit.engines.stages import documents
     result, verdict, outputs = mesh_check(tmp_path, REGIONS)
     assert result.returncode == 0, result.stderr
-    assert verdict == {"schema": 3, "passed": True, "reason": None, "warnings": []}
+    assert verdict == {"schema": documents.schema("checked"), "passed": True, "reason": None, "warnings": []}
     assert outputs == {"schema": 1, "files": {f: hashlib.sha256((tmp_path / f).read_bytes()).hexdigest()
                                               for f in ("regions.json", "mesh.msh")}}
 
@@ -329,12 +330,15 @@ def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_pa
     """Fails if the one check of every mesher's mesh passes a region map missing a promised group,
     or holding it at another dimension or empty; or fails without naming the group in its verdict,
     or records outputs (geometry.md § 5; jobs.md § 2: "passed, or failed with its reason")."""
+    from femkit.engines.stages import documents
     groups = {n: g for n, g in (REGIONS["groups"] | change).items() if g is not None}
     result, verdict, outputs = mesh_check(tmp_path, REGIONS | {"groups": groups})
     reason = verdict["reason"]
     assert result.returncode == 1
-    assert {k: reason["values"][k] for k in named} == {k: [{"text": v, "apart": True}] for k, v in named.items()}
-    assert (verdict["schema"], verdict["passed"], verdict["warnings"], outputs) == (3, False, [], None)
+    assert {k: reason["sentence"]["values"][k] for k in named} == \
+        {k: [{"text": v, "apart": True}] for k, v in named.items()}
+    assert (verdict["schema"], verdict["passed"], verdict["warnings"], outputs) == \
+        (documents.schema("checked"), False, [], None)
 
 
 # The report of a mesh Netgen made for NGSolve, each group's region its own name, as Netgen's mesher
@@ -360,7 +364,7 @@ def test_the_mesh_check_holds_the_report_of_a_mesher_that_makes_the_engines_mesh
     result, verdict, outputs = mesh_check(lacking, REGIONS, report={"groups": groups})
     reason = verdict["reason"]
     assert result.returncode == 1
-    assert reason["values"]["group"] == [{"text": "left", "apart": True}] and outputs is None
+    assert reason["sentence"]["values"]["group"] == [{"text": "left", "apart": True}] and outputs is None
 
 
 # ------------------------------------------------------------------ a built geometry's groups, carried onto Netgen's shapes

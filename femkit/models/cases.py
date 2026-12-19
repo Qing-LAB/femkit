@@ -363,16 +363,16 @@ def build(c: Checking, study: ProjectPart, point: dict[str, Any], applied: axes.
     `made` sorts them; `Waits` where a value rests on a computed definition not at hand there."""
     data: Study = study.data
     names, units, waits = applied.definitions, c.units, applied.waits
-    holder = cites(c, "component", data.component)
+    holder = cites(c.opened, "component", data.component)
     k = contract(c.opened, holder)
     steps, read = {}, []
     for name, step in data.steps.items():
-        p = cites(c, "physics", step.physics, type(step))
+        p = cites(c.opened, "physics", step.physics, type(step))
         physics, f = p.data, c.formulations[p.data.formulation]
         read.append((physics, f))
         steps[name] = content(step, names, units, study.address, waits, physics=content(
             physics, names, units, p.address, waits, meaning=physics.meaning.get(str(k.dimension))))
-    recipe = cites(c, "mesh", data.mesh)
+    recipe = cites(c.opened, "mesh", data.mesh)
     changed = applied.parts.get(str(study.address))
     return Case(schema=SHAPE, component=_component(c, k, applied, read),
                 steps=steps,
@@ -539,7 +539,7 @@ def broken(c: Checking, study: ProjectPart, issues: list[Issue]) -> list[Issue]:
     """The errors on the parts ``study`` uses (`used`; models.md § 5.3), each part's by the one
     predicate (`projects.state.errors`) — a file that does not load has one, the door's finding —
     each once: what puts the study in its state `uses_errors` and refuses its prep (projects.md § 8)."""
-    found = {id(i): i for _, p in used(c, study) for i in part_state.errors(c.opened, p, issues)}
+    found = {id(i): i for _, p in used(c.opened, study) for i in part_state.errors(c.opened, p, issues)}
     return list(found.values())
 
 
@@ -549,7 +549,7 @@ def ready(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue]) ->
     nothing — and while the project file does not name the study or its component: inert, never
     made into a case (models.md § 5.3; projects.md §§ 3, 8)."""
     again = tuple(part_state.checking(ctx, c.opened.project.root, c.opened.layout, c.opened.project, c.opened))
-    for _, p in used(c, study):
+    for _, p in used(c.opened, study):
         door.loaded(c.opened, p, again)
     counted = {id(i) for i in (*part_state.errors(c.opened, study, issues), *broken(c, study, issues))}
     _findings(c, study, [i for i in issues if id(i) in counted], again)
@@ -862,7 +862,8 @@ def _material_now(c: Checking, study: ProjectPart | None, group: str, name: str)
     """The material a case's ``name`` for ``group`` is now, loaded or not (`held_now`); None where
     neither the project nor the global library holds it."""
     kind = c.opened.layout.objects[PROPERTY].part
-    holder = cites(c, "component", study.data.component) if study is not None and study.data is not None else None
+    holder = cites(c.opened, "component", study.data.component) \
+        if study is not None and study.data is not None else None
     k = contract(c.opened, holder) if holder is not None else None
     assigned = k.assign.get(group) if k is not None else None
     if assigned is not None and assigned.material is not None and names.bare(assigned.material) == name:

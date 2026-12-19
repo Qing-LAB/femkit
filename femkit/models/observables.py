@@ -199,7 +199,8 @@ def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[
 
 def reads(c: Checking, part: ProjectPart) -> list[ProjectPart]:
     """The studies ``part`` reads that the project holds and that load (models.md § 5.2)."""
-    return [found for name in part.data.studies if (found := cites(c, "studies", name, ObservablesPart)) is not None]
+    return [found for name in part.data.studies
+            if (found := cites(c.opened, "studies", name, ObservablesPart)) is not None]
 
 
 def _twice(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:

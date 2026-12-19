@@ -5,14 +5,18 @@ it to the main loop. Each function takes the case, then the step and the physics
 their tables, then the mesh, and builds one piece in NGSolve's own objects:
 
     load(path)                                       the case: the tables, its schema checked
-    mesh(case)                                       the mesh, with every group's name, scaled
+    mesh(case)                                       the mesh, with every group's name, read by its
+                                                     file's name, scaled; and its report, each group's
+                                                     regions
     setting(case, step, physics, key)                one setting of the case, a step or a physics
     space(case, step, physics, mesh, unknown)        the unknown's space, held on every fixed face and body
-    coefficient(case, step, physics, mesh, property) a property, as a coefficient over the bodies
+    coefficient(case, step, physics, mesh, property) a property, as a coefficient over the bodies, one
+                                                     value on each region
     constant(case, name)                             a constant's value
-    fixed(case, step, physics, mesh, solution)       the unknown's field set to each fixed face's and body's value
-    fluxes(case, step, physics, mesh, test)          the sum of each face's flux term
-    sources(case, step, physics, mesh, test)         the sum of each body's source term
+    fixed(case, step, physics, mesh, solution)       the unknown's field set to each fixed face's and body's
+                                                     value, one value on each region
+    fluxes(case, step, physics, mesh, test)          the sum of each face's flux term over its regions
+    sources(case, step, physics, mesh, test)         the sum of each body's source term over its regions
     solve(case, step, mesh, parts)                   the step's solve: its fields by name
     export(case, mesh, fields)                       each node's values, `nodes.npz`, the export of
                                                      femkit's program package (translation.md § 12.5)
@@ -25,14 +29,22 @@ applied at prep. It never calls a formulation's module.
 
 It solves inside NGSolve's task manager, which reads `NGS_NUM_THREADS`, the thread variable of the
 environment it runs in, which the run script exports (measured 2026-12-09); it sets no count of its
-own. Each group is NGSolve's region of its name, a body or a face; its name is matched whole, as
-written. A `fixed` section of a body holds the body whole (models.md § 9.1): H1's Dirichlet
+own. Each group is the union of its regions, as the mesh's report `[case]` names lists them — a piece
+two groups share is a region of its own, named after both, `bottom_a+sides` (geometry.md § 7.1) —
+selected by NGSolve's own selection of regions by name, a pattern: each region's name escaped, as
+Python's `re.escape` does, joined by `|`. A group is a body or a face by its level, its regions the
+mesh's bodies or its faces. On a region two groups share, a fixed value and a coefficient are one
+value, the first group's by name — the groups check stops a run giving one region two (geometry.md
+§ 7.1, item 4), so it is the value of each, or that of a body the physics holds, which reads none —
+and a flux or a source is the sum of each group's term over its regions. A `fixed` section of a body
+holds the body whole (models.md § 9.1): H1's Dirichlet
 boundaries take boundary names alone, so its unknowns, `GetDofs` of its region, are taken out of the
 space's free ones, which its `FreeDofs` holds and the solve reads (measured 2026-12-15 with NGSolve
 6.2.2606: cleared there, in place, they stay cleared for every later read). A program module of
 the `ngsolve` environment: it imports what that environment provides, the reporting module, the
-tables' layout of femkit's program package and the message renderer, `sentence`, by which it says
-what it refuses, beside it in a run (framework.md § 1).
+tables' layout of femkit's program package, the stage programs' documents, by which it reads the
+mesh's report, and the message renderer, `sentence`, by which it says what it refuses, beside it in
+a run (framework.md § 1).
 """
 
 from __future__ import annotations
@@ -45,12 +57,15 @@ from dataclasses import dataclass
 import ngsolve
 import numpy
 from netgen import meshing
+from netgen.read_gmsh import ReadGmsh
 
 if __package__:                              # femkit's own tree: the modules as femkit holds them
     from femkit.core.sentence import numeral, say
     from femkit.engines import reporting
     from femkit.engines.program import tables
+    from femkit.engines.stages import documents
 else:                                        # in a run, the modules beside it
+    import documents
     import reporting
     import tables
     from sentence import numeral, say
@@ -86,21 +101,42 @@ def load(path: str) -> dict:
     return case
 
 
-def mesh(case: dict):
-    """The mesh `[case]` names, Netgen's own, with every group's name, its coordinates multiplied by
-    the coordinates' scaling into the engine's length unit (Netgen's `Scale`, measured 2026-12-09:
-    it multiplies each coordinate). Its dimension, read back from the mesh, is refused, a
-    ValueError, where it is not the tables'."""
-    section = tables.heading(tables.CASE)
-    file, dimension, scaling = (_key(case, None, None, k) for k in (tables.MESH, tables.DIMENSION, tables.SCALING))
+def _loaded(file: str):
+    """Netgen's own mesh, `.vol`, loaded with every group's name."""
     held = meshing.Mesh()
     held.Load(file)
+    return held
+
+
+#: The library's readers of a mesh (models.md § 9.1): each mesh its route gives, by the name its file is linked
+#: under in the run, as `artifacts.toml` declares the file of its type — Netgen's own mesh,
+#: `mesh/netgen-vol`, loaded; Gmsh's MSH 2.2, `mesh/msh-2.2`, read by Netgen's reader of Gmsh's mesh,
+#: `ReadGmsh`, which keeps every group's name (geometry.md § 8). Each gives Netgen's mesh.
+MESH_READERS = {"mesh.vol": _loaded, "mesh.msh": ReadGmsh}
+
+
+def mesh(case: dict):
+    """The mesh `[case]` names, with every group's name, read by the reader of its file's name
+    (`MESH_READERS`), its coordinates multiplied by the coordinates' scaling into the engine's length
+    unit (Netgen's `Scale`, measured 2026-12-09: it multiplies each coordinate); and the mesh's report
+    `[case]` names, each group's regions (`_reported`). Refused, a ValueError: a file no reader reads,
+    a report that does not read, or a dimension, read back from the mesh, other than the tables'."""
+    section = tables.heading(tables.CASE)
+    file, dimension, scaling = (_key(case, None, None, k) for k in (tables.MESH, tables.DIMENSION, tables.SCALING))
+    report = _key(case, None, None, tables.REPORT)
+    _reported(case)
+    reader = MESH_READERS.get(os.path.basename(file))
+    if reader is None:
+        raise ValueError(say("the library reads no mesh named {file}: it reads {files}", file=file,
+                             files=sorted(MESH_READERS)))
+    held = reader(file)
     held.Scale(scaling)
     made = ngsolve.Mesh(held)
     if made.dim != dimension:
         raise ValueError(say("the mesh {file} is {dimension}-D; the tables say {stated}-D", file=file,
                              dimension=numeral(made.dim), stated=numeral(dimension)))
     _used(section, tables.MESH, file)
+    _used(section, tables.REPORT, report)            # its regions read whole: as handed
     _used(section, tables.DIMENSION, made.dim)
     _used(section, tables.SCALING, scaling)          # Netgen's mesh keeps no factor: as handed
     return made
@@ -143,23 +179,25 @@ def space(case: dict, step: str, physics: str, mesh, unknown: str):
     if missing:
         raise LookupError(say("{section} has no {keys}: the element of {unknown}", section=f"[{section}]",
                               keys=missing, unknown=unknown))
-    faces, bodies = _fixed(mesh, tables.groups(case, tables.FIXED, step, physics))
+    faces, bodies = _fixed(case, mesh, tables.groups(case, tables.FIXED, step, physics))
     made = ngsolve.FESpace(numerics[tables.ELEMENT], mesh, order=numerics[tables.DEGREE],
-                           **({"dirichlet": _pattern(mesh, ngsolve.BND, faces)} if faces else {}))
+                           **({"dirichlet": _pattern(_union(faces))} if faces else {}))
     if bodies:
         free = made.FreeDofs()
-        free &= ~made.GetDofs(ngsolve.Region(mesh, ngsolve.VOL, _pattern(mesh, ngsolve.VOL, bodies)))
+        free &= ~made.GetDofs(_region(mesh, ngsolve.VOL, _union(bodies)))
     _used(section, tables.ELEMENT, made.type)
     _used(section, tables.DEGREE, made.globalorder)
     return made
 
 
-def _fixed(mesh, held: dict) -> tuple[dict, dict]:
-    """The groups of a `fixed` section, ``held``, each with its table: those that are faces, and those
-    that are bodies of the mesh — a group a body region of its name, the rest held as faces, whose
-    pattern refuses one that is no face."""
-    bodies = set(_regions(mesh)[ngsolve.VOL])
-    return ({g: t for g, t in held.items() if g not in bodies}, {g: t for g, t in held.items() if g in bodies})
+def _fixed(case: dict, mesh, held: dict) -> tuple[dict, dict]:
+    """The groups of a `fixed` section, ``held``, each with its regions, by its level: those that are
+    faces, and those that are bodies of the mesh — a group whose regions are bodies a body, the rest
+    faces, whose regions are refused where they are no faces of the mesh (`_of`)."""
+    reported, bodies = _reported(case), set(_regions(mesh)[ngsolve.VOL])
+    body = {g for g in held if reported.get(g) and set(reported[g]) <= bodies}
+    return (_of(case, mesh, ngsolve.BND, [g for g in held if g not in body]),
+            _of(case, mesh, ngsolve.VOL, [g for g in held if g in body]))
 
 
 def coefficient(case: dict, step: str, physics: str, mesh, property: str):
@@ -168,14 +206,14 @@ def coefficient(case: dict, step: str, physics: str, mesh, property: str):
     LookupError: a group that is no body of the mesh, or a body of the mesh with no value."""
     held = {g: t[property] for g, t in tables.groups(case, tables.COEFFICIENT, step, physics).items()
             if property in t}
-    _pattern(mesh, ngsolve.VOL, held)
-    bare = sorted(set(mesh.GetMaterials()) - set(held))
+    regions = _of(case, mesh, ngsolve.VOL, held)
+    bare = sorted(set(_regions(mesh)[ngsolve.VOL]) - set(_union(regions)))
     if bare:
         raise LookupError(say("{property} has no value on the bodies {bodies}", property=property, bodies=bare))
-    made = mesh.MaterialCF(held)
+    made = _piecewise(mesh, ngsolve.VOL, {g: (regions[g], value) for g, value in held.items()})
     for group in held:
         _used(tables.heading(tables.COEFFICIENT, step, physics, group), property,
-              made(_point(mesh, ngsolve.VOL, group)))
+              made(_point(mesh, ngsolve.VOL, regions[group])))
     return made
 
 
@@ -193,17 +231,19 @@ def fixed(case: dict, step: str, physics: str, mesh, solution):
     """``solution``, the unknown's field, set to each fixed face's value on that face, and to each
     fixed body's value throughout that body — at each of its nodes, by NGSolve's own interpolation
     (`Set`, `dual`) — and returned. Each value read back from the field at the group's nodes."""
-    faces, bodies = _fixed(mesh, _values(case, tables.FIXED, step, physics))
-    for vb, held, cf in ((ngsolve.BND, faces, mesh.BoundaryCF), (ngsolve.VOL, bodies, mesh.MaterialCF)):
+    values = _values(case, tables.FIXED, step, physics)
+    faces, bodies = _fixed(case, mesh, values)
+    for vb, held in ((ngsolve.BND, faces), (ngsolve.VOL, bodies)):
         if not held:
             continue
-        solution.Set(cf(held), vb, dual=True, definedon=ngsolve.Region(mesh, vb, _pattern(mesh, vb, held)))
-        values = solution.vec.FV().NumPy()
-        for group, value in held.items():
-            found = {float(values[solution.space.GetDofNrs(ngsolve.NodeId(ngsolve.VERTEX, v))[0]])
-                     for v in _nodes(mesh, vb, group)}
+        solution.Set(_piecewise(mesh, vb, {g: (regions, values[g]) for g, regions in held.items()}), vb, dual=True,
+                     definedon=_region(mesh, vb, _union(held)))
+        at = solution.vec.FV().NumPy()
+        for group, regions in held.items():
+            found = {float(at[solution.space.GetDofNrs(ngsolve.NodeId(ngsolve.VERTEX, v))[0]])
+                     for v in _nodes(mesh, vb, regions)}
             _used(tables.heading(tables.FIXED, step, physics, group), tables.VALUE,
-                  found.pop() if len(found) == 1 else value)    # a value varying along it: as handed
+                  found.pop() if len(found) == 1 else values[group])    # a value varying along it: as handed
     return solution
 
 
@@ -211,28 +251,31 @@ def fluxes(case: dict, step: str, physics: str, mesh, test):
     """The sum of each face's flux term, its value times ``test`` over the face, from its `flux`
     section — zero where none has one. Each value read back from the term's coefficient at a point
     of its face."""
-    held = _values(case, tables.FLUX, step, physics)
-    if not held:
-        return 0 * test * ngsolve.dx
-    made = mesh.BoundaryCF(held)
-    for group in held:
-        _used(tables.heading(tables.FLUX, step, physics, group), tables.VALUE,
-              made(_point(mesh, ngsolve.BND, group)))
-    return made * test * ngsolve.ds(definedon=ngsolve.Region(mesh, ngsolve.BND, _pattern(mesh, ngsolve.BND, held)))
+    return _terms(case, tables.FLUX, step, physics, mesh, test, ngsolve.BND, ngsolve.ds)
 
 
 def sources(case: dict, step: str, physics: str, mesh, test):
     """The sum of each body's source term, its value times ``test`` over the body, from its
     `source` section — zero where none has one. Each value read back from the term's coefficient at
     a point of its body."""
-    held = _values(case, tables.SOURCE, step, physics)
+    return _terms(case, tables.SOURCE, step, physics, mesh, test, ngsolve.VOL, ngsolve.dx)
+
+
+def _terms(case: dict, section: str, step: str, physics: str, mesh, test, vb, measure):
+    """The sum of each group's term of ``section``, its value times ``test`` over its regions, by
+    ``measure`` — zero where none has one: on a region two groups share, both terms. Each value read
+    back from its term's coefficient at a point of its group's regions."""
+    held = _values(case, section, step, physics)
     if not held:
         return 0 * test * ngsolve.dx
-    made = mesh.MaterialCF(held)
-    for group in held:
-        _used(tables.heading(tables.SOURCE, step, physics, group), tables.VALUE,
-              made(_point(mesh, ngsolve.VOL, group)))
-    return made * test * ngsolve.dx(definedon=ngsolve.Region(mesh, ngsolve.VOL, _pattern(mesh, ngsolve.VOL, held)))
+    regions = _of(case, mesh, vb, held)
+    total = None
+    for group, value in held.items():
+        made = _piecewise(mesh, vb, {group: (regions[group], value)})
+        _used(tables.heading(section, step, physics, group), tables.VALUE, made(_point(mesh, vb, regions[group])))
+        term = made * test * measure(definedon=_region(mesh, vb, regions[group]))
+        total = term if total is None else total + term
+    return total
 
 
 # ------------------------------------------------------------------ a step's solve
@@ -304,7 +347,7 @@ def export(case: dict, mesh, fields: dict) -> None:
     for vb, names in _regions(mesh).items():
         for name in names:
             inside = arrays.setdefault(f"in_{name}", numpy.zeros(mesh.nv, dtype=bool))
-            inside[sorted(_nodes(mesh, vb, name))] = True
+            inside[sorted(_nodes(mesh, vb, [name]))] = True
     part = f"{file}.part"
     with open(part, "wb") as f:
         numpy.savez(f, **arrays)
@@ -322,33 +365,80 @@ def _regions(mesh) -> dict:
     return {vb: sorted(set(names) - {""}) for vb, names in held.items()}
 
 
-def _pattern(mesh, vb, groups) -> str:
-    """The pattern NGSolve selects the regions ``groups`` by, each matched whole, as written.
-    Refused, a LookupError: a group that is no region of that kind in the mesh."""
-    held = set(_regions(mesh).get(vb, ()))
-    missing = [g for g in groups if g not in held]
+#: Each mesh report read, by its file: each group's regions (`_reported`).
+_REPORTS: dict[str, dict[str, list[str]]] = {}
+
+
+def _reported(case: dict) -> dict[str, list[str]]:
+    """Each group's regions, as the mesh's report `[case]` names lists them (geometry.md §§ 7.1, 8),
+    read once. Refused, a ValueError: a report that does not read."""
+    file = _key(case, None, None, tables.REPORT)
+    if file not in _REPORTS:
+        try:
+            held = documents.read(file, documents.REPORT)
+        except documents.Malformed as exc:
+            raise ValueError(exc.sentence) from None
+        _REPORTS[file] = {g: [str(r) for r in row["regions"]] for g, row in held["groups"].items()}
+    return _REPORTS[file]
+
+
+def _of(case: dict, mesh, vb, groups) -> dict[str, list[str]]:
+    """Each of ``groups`` with its regions, as the report lists them. Refused, a LookupError: a group
+    the report holds no region of, or whose regions are no regions of that kind in the mesh."""
+    reported, held = _reported(case), set(_regions(mesh).get(vb, ()))
+    missing = [g for g in groups if not reported.get(g) or not set(reported[g]) <= held]
     if missing:
         kind = {ngsolve.VOL: "body", ngsolve.BND: "face"}.get(vb, "region")
         raise LookupError(say("{missing}: no {kind} of the mesh of that name (it has: {held})", missing=missing,
                               kind=say(kind), held=sorted(held)))
-    return "|".join(re.escape(g) for g in groups)
+    return {g: reported[g] for g in groups}
 
 
-def _elements(mesh, vb, group):
-    return ngsolve.Region(mesh, vb, _pattern(mesh, vb, [group])).Elements()
+def _union(regions: dict) -> list[str]:
+    """Every region of each group of ``regions``, once, in order."""
+    return list(dict.fromkeys(r for held in regions.values() for r in held))
 
 
-def _point(mesh, vb, group):
-    """A point inside an element of ``group``: its vertices' centre, as NGSolve maps it."""
+def _pattern(regions) -> str:
+    """The pattern NGSolve selects ``regions`` by, each matched whole as written: each name escaped, as
+    Python's `re.escape` does — `+`, which joins a shared region's groups, has a meaning of its own
+    there — joined by `|` (measured 2026-12-18, geometry.md § 7.1)."""
+    return "|".join(re.escape(r) for r in regions)
+
+
+def _region(mesh, vb, regions):
+    """NGSolve's region of ``regions``, of the kind ``vb``."""
+    return ngsolve.Region(mesh, vb, _pattern(regions))
+
+
+def _piecewise(mesh, vb, held: dict):
+    """A coefficient of one value on each region of the kind ``vb`` — the first group's by name holding
+    it, of ``held``, each group with its regions and its value — and 0 on any other: by the region's
+    number, as NGSolve numbers the bodies or the faces."""
+    value: dict[str, object] = {}
+    for group in sorted(held):
+        regions, given = held[group]
+        for r in regions:
+            value.setdefault(r, given)
+    names = mesh.GetMaterials() if vb == ngsolve.VOL else mesh.GetBoundaries()
+    return ngsolve.CoefficientFunction([value.get(name, 0) for name in names])
+
+
+def _elements(mesh, vb, regions):
+    return _region(mesh, vb, regions).Elements()
+
+
+def _point(mesh, vb, regions):
+    """A point inside an element of ``regions``: its vertices' centre, as NGSolve maps it."""
     points = mesh.ngmesh.Coordinates()
-    element = next(iter(_elements(mesh, vb, group)))
+    element = next(iter(_elements(mesh, vb, regions)))
     centre = points[[v.nr for v in element.vertices]].mean(axis=0)
     return mesh(*centre, VOL_or_BND=vb)
 
 
-def _nodes(mesh, vb, group) -> set[int]:
-    """The nodes of ``group``'s elements."""
-    return {v.nr for element in _elements(mesh, vb, group) for v in element.vertices}
+def _nodes(mesh, vb, regions) -> set[int]:
+    """The nodes of the elements of ``regions``."""
+    return {v.nr for element in _elements(mesh, vb, regions) for v in element.vertices}
 
 
 def _values(case: dict, section: str, step: str, physics: str) -> dict:

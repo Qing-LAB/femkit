@@ -124,18 +124,18 @@ class RunCatalogue(Model):
 
     @model_validator(mode="after")
     def _documents(self) -> "RunCatalogue":
-        """Each record a stage's check writes, as the stage programs' documents name them
-        (`documents.RECORDS`), held by one file, and no file holding another document."""
+        """Each record a run holds in a file of its own, as the stage programs' documents name them
+        (`documents.FILED`), held by one file, and no file holding another document."""
         kinds = [r.document for r in self.files.values() if r.document is not None]
         refuse("RunCatalogue", [(("files", role, "document"), say("{document} is no record a stage's check writes "
                                                                "(they are: {records})", document=r.document,
-                                                               records=list(documents.RECORDS)))
+                                                               records=list(documents.FILED)))
                              for role, r in self.files.items()
-                             if r.document is not None and r.document not in documents.RECORDS]
+                             if r.document is not None and r.document not in documents.FILED]
                + [(("files",), say("two files hold the record {record}", record=k))
                   for k in sorted({k for k in kinds if kinds.count(k) > 1})]
                + [(("files",), say("no file holds the record {record} a stage's check writes", record=k))
-                  for k in documents.RECORDS if k not in kinds])
+                  for k in documents.FILED if k not in kinds])
         return self
 
     def row(self, role: str) -> FileRow:
@@ -162,7 +162,7 @@ class RunCatalogue(Model):
 
     def record(self, kind: str) -> str:
         """The name of the file holding the record a stage's check writes of ``kind`` — one of
-        `documents.RECORDS`, the one place they are named (jobs.md § 5.1)."""
+        `documents.FILED`, the one place they are named (jobs.md § 5.1)."""
         return self.documents()[kind]
 
     def reserved(self) -> frozenset[str]:

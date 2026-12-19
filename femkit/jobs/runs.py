@@ -42,7 +42,7 @@ from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.engines.stages import finished as reader
-from femkit.engines.stages.documents import CHECKED, ENDED, OUTPUTS, SHARED
+from femkit.engines.stages.documents import BEFORE, CHECKED, ENDED, INSTALL, OUTPUTS, SHARED
 from femkit.engines.stages.monitor import CLOSED
 from femkit.definitions.stages import document as model
 from femkit.jobs import folders, layout
@@ -73,12 +73,18 @@ class RunJob(Model):
         return f"{self.host}-{self.pid}"
 
 
+#: The install of its environment a run entered, as the opener hands it back and `started.json` holds
+#: it, in the shape of the stage programs' document it is (jobs.md §§ 4, block 9; 4.1; 5.1).
+RunInstall = model(INSTALL)
+
+
 class RunStarted(Model):
     """`started.json`, written by the run script, its first write and the run's address (jobs.md § 4,
     block 4): when, the host, its process, its start time and the boot; with a scheduler, the job ID
-    and the cluster; the wall it was told; every value the scheduler granted as its variable held it.
-    A job's start record, `start-NNN.json`, written by `job.sh`, holds the same, and whether it was
-    launched with `--cold` (§ 4.2)."""
+    and the cluster; the wall it was told; every value the scheduler granted as its variable held it;
+    and the install of its environment it entered (block 9). A job's start record, `start-NNN.json`,
+    written by `job.sh`, holds the same but the install, and whether it was launched with `--cold`
+    (§ 4.2)."""
 
     time: str = Field(description="when it started")
     host: str = Field(description="the host it runs on")
@@ -97,6 +103,12 @@ class RunStarted(Model):
     gpus: str | None = Field(default=None, description="the GPUs granted")
     nodes: str | None = Field(default=None, description="the nodes granted")
     gpu_model: str | None = Field(default=None, description="the GPU model the driver reports; no count")
+    install: RunInstall | None = Field(default=None, description="a run's alone: the install of its environment it "
+                                                                 "entered, as the prefix's manifest gives it — its "
+                                                                 "install fingerprint, its lock's SHA-256 and the "
+                                                                 "version its command stated — or why none was read; "
+                                                                 "kept for you, never compared",
+                                       json_schema_extra={"doc": "jobs.md §§ 4, 5.1"})
     cold: bool = Field(default=False, description="a job's start alone: launched with `--cold`, so it runs every "
                                                   "stage anew, its finished ones included",
                        json_schema_extra={"doc": "jobs.md §§ 4.2, 5.5"})
@@ -157,9 +169,10 @@ RunEnded = model(ENDED)
 #: Each record a run's facts read that its run script and its readers write, by its role in the
 #: catalogue: its model.
 RECORDS: dict[str, type[Model]] = {"started": RunStarted, "ended": RunEnded, "gone": Gone, "cancel": Cancelled}
-#: Each record a stage's check writes, by the stage programs' document it holds — named there once,
-#: `documents.RECORDS` — its file the one the catalogue says holds it (jobs.md § 5.1): its model.
-CHECKS: dict[str, type[Model]] = {CHECKED: model(CHECKED), OUTPUTS: model(OUTPUTS)}
+#: Each record a stage's check writes, and the verdict of the program its request runs before its
+#: command, by the stage programs' document it holds — named there once, `documents.RECORDS` — its
+#: file the one the catalogue says holds it (jobs.md § 5.1): its model.
+CHECKS: dict[str, type[Model]] = {CHECKED: model(CHECKED), OUTPUTS: model(OUTPUTS), BEFORE: model(BEFORE)}
 
 
 def write(file: Path, record: Model) -> Path:
@@ -668,6 +681,12 @@ def held_sentence(held: Model) -> Sentence:
     return Sentence.of(held.model_dump(by_alias=True))
 
 
+def _said(reason: Model | None) -> Sentence:
+    """A verdict's reason, a code and its sentence (`documents.CODED`), as a person reads it: its
+    sentence whole; none given said so."""
+    return held_sentence(reason.sentence) if reason is not None else say("no reason given")
+
+
 def _running(f: RunFacts) -> str:
     """A running run's words: the moment it last wrote, a moment to the second, as femkit writes one,
     formed by the message renderer by its type (core.md §§ 1, 12)."""
@@ -682,20 +701,23 @@ def _running(f: RunFacts) -> str:
 
 
 def _failed(f: RunFacts) -> list[str]:
-    """The evidence that a run failed, in the order of evidence."""
+    """The evidence that a run failed, in the order of evidence: how it ended; the verdict of what ran
+    before its command, where that stopped it (jobs.md § 2, `before`); its check's verdict."""
     out: list[str] = []
-    ended, checked = f["ended"], f[CHECKED]
+    ended, before, checked = f["ended"], f[BEFORE], f[CHECKED]
     if ended.there and not ended.reads:
         out.append(f"{f.files.name('ended')} {ended.problem}")
     elif ended.reads:
         e = ended.value
         out.append(f"exit {e.status}" + (f": {held_sentence(e.reason.sentence)}" if e.reason else ""))
+    if before.there and not before.reads:
+        out.append(f"{f.files.record(BEFORE)} {before.problem}")
+    elif before.reads and not before.value.passed:
+        out.append(str(say("what ran before its command did not hold: {reason}", reason=_said(before.value.reason))))
     if checked.there and not checked.reads:
         out.append(f"{f.files.record(CHECKED)} {checked.problem}")
     elif checked.reads and not checked.value.passed:
-        reason = checked.value.reason
-        out.append(str(say("its check did not hold: {reason}",
-                           reason=held_sentence(reason) if reason is not None else say("no reason given"))))
+        out.append(str(say("its check did not hold: {reason}", reason=_said(checked.value.reason))))
     elif ended.reads and ended.value.status == 0 and f.check_stated and not checked.there:
         out.append("its check stopped before its verdict")
     elif checked.reads and checked.value.passed and not f.outputs_exact:

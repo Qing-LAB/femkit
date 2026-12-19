@@ -21,7 +21,10 @@ Built with plan § 4, checklist item 14g, at order 1. It is amended:
   femkit guarantees accuracy, never a convergence rate;
 - by [ADR 0035](0035-an-engine-script-is-a-library-and-tables.md)
   (2026-12-03, the person's, decisions 10 and 11): Netgen meshes in a block
-  of its own in NGSolve's plan, run in `ngsolve`, never inside the solve.
+  of its own in NGSolve's plan, run in `ngsolve`, never inside the solve;
+- by the person, 2026-12-17 ("your recommendations, go ahead", the answer
+  to how femkit hands Netgen a growth it cannot mesh): decision 6 and its
+  alternatives, below. Not built yet (plan § 4, T, slice 2, step 6).
 
 **Authority:** the reasons and the alternatives only;
 [`geometry.md`](../contracts/geometry.md) § 8 owns the rules
@@ -88,6 +91,21 @@ and Netgen 6.2.2606):
    version's minor alone in places (`OCC_VERSION_MAJOR>=7 &&
    OCC_VERSION_MINOR>=6`) and would take its oldest paths on 8.0.
 
+6. **Netgen takes the recipe's local sizes and growth, the growth as
+   written** (2026-12-17). Each group's size of `sizes` is Netgen's `maxh`
+   on the group's shapes, and `growth` is Netgen's `grading`, which its
+   source shows to mean the size added per unit of distance
+   (`libsrc/meshing/localh.cpp`). Both are `approximated`, by their
+   measurement. femkit hands Netgen the growth as the person wrote it, and
+   changes no value. Netgen meshes only below a growth of 1. At 1 or more
+   it gives up on a face, raising nothing in 2-D and writing its own words
+   to its output, or it stops refining at a group, with no words at all
+   (measured 2026-12-17, Netgen 6.2.2606). So the row's note says that
+   Netgen meshes only below a growth of 1. Where Netgen writes that it gave
+   up, the mesh stage fails with Netgen's words, read from the run's log by
+   the mesh's check, and no stage takes the mesh: a broken mesh never gets
+   through ([`geometry.md`](../contracts/geometry.md) §§ 6, 8).
+
 ## Alternatives not chosen
 
 - **Straight-sided elements in NGSolve.** Each curved surface would be a
@@ -108,6 +126,16 @@ and Netgen 6.2.2606):
   ([`models.md`](../contracts/models.md) § 8). That kind is for a person's
   additions; a route every curved case in NGSolve needs belongs to femkit.
 
+- **Holding Netgen's grading below 1, with a note** (2026-12-17). Netgen
+  would always mesh, but femkit would change a value the person wrote, and
+  the mesh would follow another growth than the recipe states.
+- **Refusing a growth of 1 or more at prep, for NGSolve.** femkit would
+  refuse on Netgen's behalf a value the recipe allows, where the person
+  may change the recipe or choose Elmer themselves.
+- **Reading Netgen's words by redirecting the mesher's own output into a
+  file of its own.** A second way beside the run's log, which already holds
+  every program's output, and the check, which is the run's one verdict.
+
 ## Consequences
 
 - **With curvature, the two engines solve different meshes of one
@@ -126,7 +154,9 @@ and Netgen 6.2.2606):
   `groups.json` — by each piece's centre and measure, measured that day to
   match one for one where Netgen's own order does not
   ([`geometry.md`](../contracts/geometry.md) § 8).
-- Until the route is built, geometry order 2 in NGSolve is a match line,
-  `unsupported`.
+- Until the route is built (plan § 4, T, slice 2, step 7), a study at
+  geometry order 2 is refused at prep in NGSolve, `no-input`, since no
+  stage of its route makes that order
+  ([`workflow.md`](../contracts/workflow.md) § 2.2).
 - The rebuild changed `ngsolve`'s install fingerprint: it was validated again
   that day, every check passing.

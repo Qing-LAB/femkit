@@ -110,6 +110,9 @@ def asked(row: dict) -> str:
 
 #: The outcomes of a run, as the run-status record names them (models.md § 9.1).
 FINISHED, FAILED, NOT_CONVERGED = "finished", "failed", "not-converged"
+#: The code of a solve's check's reason where its run failed (jobs.md § 5.1): why, the run-status
+#: record's reason.
+SOLVE_FAILED = "solve-failed"
 
 
 @dataclass(frozen=True)
@@ -254,7 +257,7 @@ def _status(parser, argv: list[str]) -> int:
         print(f"  {asked(row)}, used {value}")
     said = Sentence.of(found["reason"]) if found["reason"] else None      # the record's reason, back whole
     print(f"outcome: {found['outcome']}" + (f" ({said})" if said else ""))
-    reason = (said or say("it failed")) if found["outcome"] == FAILED else None
+    reason = (SOLVE_FAILED, said or say("it failed")) if found["outcome"] == FAILED else None
     warnings = [(NOT_CONVERGED, say("the solver did not converge: {solvers}",
                                     solvers=[s for s, c in found["converged"].items() if c is False]))] \
         if found["outcome"] == NOT_CONVERGED else []

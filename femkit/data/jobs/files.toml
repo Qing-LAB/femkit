@@ -46,7 +46,7 @@ says = "the folder's own copy of its machine's record, taken at its first prep (
 [files.zip]
 name = "femkit.zip"
 lies = ["stage"]
-writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
+writer = "jobs.prepare.commit, jobs.prepare.commit_refresh for a finished stage, or jobs.folders.write with the folder"
 readers = ["the run script", "the opener", "the command", "the check"]
 copied = true
 says = "femkit's programs as one zip: each program the request names, by its path in programs.toml, with every module its chain reaches, those every program has, the opener, the monitor and the one reader of finished; each started as {python} {zip} <entry> (jobs.md § 1.1)"
@@ -54,7 +54,7 @@ says = "femkit's programs as one zip: each program the request names, by its pat
 [files.script]
 name = "run.sh"
 lies = ["stage"]
-writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
+writer = "jobs.prepare.commit, jobs.prepare.commit_refresh for a finished stage, or jobs.folders.write with the folder"
 readers = ["job.sh", "a person"]
 copied = true
 says = "the run script (jobs.md § 4): it makes its run, enters its environment and runs the opener, then the tool"
@@ -69,7 +69,7 @@ says = "on a machine with a scheduler, its header, then femkit's names for what 
 [files.prepared]
 name = "prepared.json"
 lies = ["stage", "job"]
-writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
+writer = "jobs.prepare.commit, jobs.prepare.commit_refresh for a finished stage, or jobs.folders.write with the folder"
 readers = ["study prep", "the opener", "job status", "case show"]
 copied = true
 says = "what prep resolved, the SHA-256 of each file a run copies, and the job that holds the folder — written last (jobs.md § 3, step 7); a run's copy says what the run ran"
@@ -158,7 +158,7 @@ lies = ["run"]
 writer = "the run script"
 readers = ["the run door", "job.sh"]
 own = true
-says = "its start, the run's address: the time, the host, the run script's process, its start time and the boot; the wall it was told; the number of its job's start it runs in; what the scheduler granted; the GPU model (jobs.md § 4, block 4)"
+says = "its start, the run's address: the time, the host, the run script's process, its start time and the boot; the wall it was told; the number of its job's start it runs in; what the scheduler granted; the GPU model; the install of its environment it entered (jobs.md § 4, blocks 4 and 9)"
 
 [files.ended]
 name = "ended.json"
@@ -177,6 +177,15 @@ readers = ["the run door", "the monitor", "the one reader of finished"]
 own = true
 document = "checked"
 says = "the contract's verdict on what the command left (jobs.md § 4, block 13)"
+
+[files.before]
+name = "before.json"
+lies = ["run"]
+writer = "the program the request runs before its command"
+readers = ["case show", "a person"]
+own = true
+document = "before"
+says = "the verdict of the program the request runs before its command, which a failure stops the command at (jobs.md § 2; § 4, block 12)"
 
 [files.outputs]
 name = "outputs.json"

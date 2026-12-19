@@ -34,7 +34,9 @@ from femkit.core import clock, dirs, persist, process, reading
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
 from femkit.engines.stages import documents
-from femkit.jobs import addresses, layout, record, runs
+from femkit.envs import layout as envs_layout
+from femkit.envs.records import Manifest
+from femkit.jobs import addresses, layout, prepare, record, runs
 
 SOLVER = '#!/bin/sh\n. "./$1"\n'   # the stand-in solver: runs its input file, in the run directory
 STUDY, ENGINE = "potential_distribution", "elmer"
@@ -446,11 +448,13 @@ def test_a_second_start_of_the_same_scheduler_job_writes_its_line_and_ends(lapla
 def test_help_and_a_dry_run_write_nothing_and_any_other_argument_is_refused(laplace, here):
     """Fails if `job.sh` writes anything for `-h` or `--dry-run` — no start record, no log, no run —
     or ends otherwise than 0 for either, or takes any other argument; or if a stage's `run.sh` runs
-    outside its own folder (jobs.md § 4, block 1: "The one dry-run grammar"; § 4.4: "`bash job.sh
-    --dry-run` ... writes nothing")."""
+    outside its own folder (jobs.md § 4, block 1: "The one dry-run grammar"; block 9: "A dry run
+    prints the install it would record, and records nothing"; § 4.4: "`bash job.sh --dry-run` ...
+    writes nothing")."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     stage = stage_folders(geometry)[0]
+    kit.installed("gmsh")
     before = {p: kit.tree(p) for p in (geometry, stage)}
     for asked in ("-h", "--dry-run"):
         said = bash_job(geometry, asked)
@@ -496,6 +500,39 @@ def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_i
     apply("job.launch", job=str(geometry), foreground=True, cold=True)
     assert [r.name for r in runs.runs(ctx(), stage)] == [files().run_name(1), files().run_name(2)]
     assert kit.prepared_of(newest(stage))["files"][zip_] == kit.prepared_of(stage)["files"][zip_]
+
+
+def test_a_refresh_writes_the_run_script_prep_renders_now_so_a_cold_launch_opens_its_run(laplace, here):
+    """Fails if prep, refreshing a finished stage whose run script an older femkit wrote, leaves that
+    script, so the run script and the programs it runs no longer fit and its run, launched `--cold`,
+    stops at its opener; or writes another script than the one prep renders now; or leaves its
+    `prepared.json` at the older script's SHA-256 (jobs.md § 3: "The run script and the programs it
+    runs are one piece of femkit's code in two files, so they are refreshed together and always
+    fit"; § 5.5, `refresh`). The older femkit's script is one written before a run recorded the
+    install it entered: its opener's words without the manifest."""
+    geometry_does(laplace, "import sys\nsys.exit(3)\n")
+    geometry = jobs_of(prepped())["geometry"]
+    (stage,) = stage_folders(geometry)
+    script_, named = stage / files().name("script"), files().name("script")
+    older = re.sub(r' --manifest "\$prefix/"\S+', "", script_.read_text())
+    assert older != script_.read_text()
+    script_.write_text(older)
+    held = kit.prepared_of(stage)
+    held["files"][named] = persist.sha256(script_)
+    persist.write_json(stage / files().name("prepared"), held)
+    ran = kit.finished_run(stage)
+    assert stage_folders(jobs_of(prepped())["geometry"]) == [stage]      # the same stage ID, its one folder
+    t = prepare.choose(ctx(), None, lambda n: None)
+    assert script_.read_text() == prepare.run_script(ctx(), t, prepare.kind_of(ctx(), t), runs.request_of(ctx(), stage),
+                                                     kit.prepared_of(stage)["environment"])
+    assert kit.prepared_of(stage)["files"][named] == persist.sha256(script_) != held["files"][named]
+    assert kit.prepared_of(ran) == held                                  # its earlier run keeps its own copy
+    kit.installed("gmsh")
+    apply("job.launch", job=str(geometry), foreground=True, cold=True)
+    again = newest(stage)
+    assert again.name == files().run_name(2)
+    ended = persist.read_record(again / files().name("ended"), runs.RunEnded).value
+    assert (ended.status, ended.reason) == (3, None)
 
 
 @pytest.mark.parametrize("cold", [False, True], ids=["launched", "launched --cold"])
@@ -626,6 +663,38 @@ def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_r
     assert [(s.file, s.placed) for s in shared.shares] == [("mesh.msh", "given/mesh.msh")]
 
 
+def test_ngsolves_solve_of_a_components_own_mesh_links_the_very_mesh_its_conversion_read(laplace, tmp_path,
+                                                                                         tripwire_dir):
+    """Fails if NGSolve's solve of a component's own mesh links the mesh from the pass-through's newest
+    run, or any run but the one the conversion's run read, so its report and its mesh describe two
+    meshes; or if the solve's record of what it took does not name the conversion's run it came
+    through, whose own record names the pass-through's run (jobs.md § 2; geometry.md § 8). The
+    pass-through runs again after the conversion: its newest run is another than the one the
+    conversion read (jobs.md § 2: "So … NGSolve's solve of a component's own mesh reads the very mesh
+    its conversion read"; workflow.md § 2.3: "A stage that takes it takes it from the run the
+    conversion's run took it from")."""
+    root = kit.stand_in_machine(tmp_path, tripwire_dir, {env: {} for env in ("gmsh", "ngsolve", "postprocess")})
+    machine("local", root)
+    kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
+                "[outputs]\nmesh = { order = 1 }\n\n[groups]")
+    jobs = jobs_of(prepped(engine="ngsolve"))
+    geometry = stage_folders(jobs["geometry"])[0]
+    passed, converted, solve = stage_folders(jobs["size-0.1m-ngsolve"])[:3]
+    kit.finished_run(geometry)
+    read = kit.finished_run(passed)
+    conversion = kit.finished_run(converted)
+    kit.finished_run(passed)
+    with kit.inside_folder(solve):
+        subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
+    shared = persist.read_record(newest(solve) / files().record("shared"), runs.model("shared")).value
+    took = persist.read_record(conversion / files().record("shared"), runs.model("shared")).value
+    (mesh,) = [s for s in shared.shares if s.file == "mesh.msh"]
+    (given,) = [s for s in took.shares if s.file == "mesh.msh"]
+    assert ((newest(solve) / mesh.run).resolve(), mesh.sha256) == (read.resolve(), given.sha256)
+    assert ((solve / mesh.through).resolve(), (conversion / given.run).resolve()) == (conversion.resolve(),
+                                                                                      read.resolve())
+
+
 def observed(file: Path) -> None:
     """A case's observables laid out as femkit's writer of the one store lays them (models.md §§ 3,
     10.1; `engines/person/values.py`, `write`), by the store's names, in their place, under the
@@ -743,6 +812,60 @@ def test_case_show_and_result_show_say_each_stages_outcomes_from_its_record(lapl
                              else [])
 
 
+@pytest.mark.parametrize("prefix", ["installed", "no manifest", "no lock", "not JSON"])
+def test_a_run_records_the_install_it_entered_as_the_envs_model_reads_it_and_never_stops_on_it(laplace, here, prefix):
+    """Fails if a run's `started.json` holds another install of its environment than the envs
+    domain's model reads from that environment's manifest — its install fingerprint, lock SHA-256 and
+    version where it reads one, none with why where there is none or it does not read — or the run stops
+    on it rather than running its command (jobs.md § 4, block 9; § 4.1; framework.md § 5). The prefix
+    of `gmsh`, the geometry's environment: as an install leaves it; the stand-in one, with no manifest;
+    a manifest lacking its lock's SHA-256; a manifest that is no JSON."""
+    geometry_does(laplace, "import sys\nsys.exit(3)\n")
+    jobs = jobs_of(prepped())
+    manifest = envs_layout.manifest_file(kit.made("gmsh"))
+    if prefix == "installed":
+        kit.installed("gmsh", fingerprint="a" * 64)
+    elif prefix == "no lock":
+        held = Manifest(install_fingerprint="a" * 64, lock_sha256="0" * 64, manager_kind="conda", manager_version="0",
+                        version="0", time="t").model_dump()
+        del held["lock_sha256"]
+        persist.write_json(manifest, held)
+    elif prefix == "not JSON":
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text('{"install_fingerprint": ')
+    bash_job(jobs["geometry"])
+    ran = newest(stage_folders(jobs["geometry"])[0])
+    ended = persist.read_record(ran / files().name("ended"), runs.RunEnded).value
+    assert (ended.status, ended.reason) == (3, None)
+    install = persist.read_record(ran / files().name("started"), runs.RunStarted).value.install
+    expected = persist.read_record(manifest, Manifest).value
+    held = (install.install_fingerprint, install.lock_sha256, install.version)
+    if expected is not None:
+        assert held == (expected.install_fingerprint, expected.lock_sha256, expected.version)
+    else:
+        assert held == (None, None, None) and install.why is not None
+
+
+def test_case_show_gives_a_stages_install_from_its_newest_runs_own_record(laplace, here):
+    """Fails if `case show` gives a stage's install otherwise than its newest run's start record holds
+    it — the environment's install made since, or an older run's (workflow.md § 7, `case show`;
+    jobs.md § 5.1)."""
+    geometry_does(laplace, "import sys\nsys.exit(3)\n")
+    jobs = jobs_of(prepped())
+    stage = stage_folders(jobs["geometry"])[0]
+    for fingerprint in ("a", "b"):
+        kit.installed("gmsh", fingerprint=fingerprint * 64)
+        bash_job(jobs["geometry"])
+    kit.installed("gmsh", fingerprint="c" * 64)
+    second = newest(stage)
+    assert second.name == files().run_name(2)
+    case = run("case.list", project="laplace_square").studies[0].written[0].id
+    shown = run("case.show", project="laplace_square", case=case)
+    (geometry,) = [s for s in shown.stages if s.stage.split()[0] == "geometry"]
+    held = persist.read_record(second / files().name("started"), runs.RunStarted).value.install
+    assert geometry.install == held and geometry.install.install_fingerprint == "b" * 64
+
+
 def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):
     """Fails if a run starts whose stage folder's input changed since prep, rather than stopping
     before its command, `prepared-changed`, naming the file (jobs.md § 4.1: "A file changed since prep
@@ -837,7 +960,7 @@ def test_a_stage_not_run_offers_what_its_job_offers_never_a_launch_its_job_refus
         return [(a.call.operation, a.call.request) for a in run("job.status", dir=str(folder)).next if a.call]
 
     not_run = [s for s in stage_folders(case) if state_of(s) == "not_run"]
-    assert {s.parent.name for s in not_run} >= {"convert", "read"}
+    assert {s.parent.name for s in not_run} >= {"read", "observe"}   # its mesh, conversion and solve wait
     with refused(Refused, "waiting"):
         apply("job.launch", job=str(case))
     assert [(op, Path(r["job"]).name) for op, r in offered(case)] == [("job.launch", "geometry")]
@@ -1259,7 +1382,8 @@ def test_a_sets_word_is_set_toml_s_and_the_run_of_sets_program_says_the_same(tmp
     state = runs.set_word(ctx(), folder)
     assert state.value == expected
     word, _ = sets.word(str(folder), started=files().name("started"), ended=files().name("ended"),
-                        checked=files().record("checked"), outputs=files().record("outputs"))
+                        checked=files().record("checked"), outputs=files().record("outputs"),
+                        before=files().record("before"))
     assert word == state.value.replace("_", " ")
 
 

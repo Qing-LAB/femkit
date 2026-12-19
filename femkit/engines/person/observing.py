@@ -1,13 +1,15 @@
 """femkit's observe program (models.md §§ 5.2, 10.1): an observables part's `observe.py` run on one
 case's finished solve, in `postprocess`, as the observe stage's program:
 
-    python observing.py OBSERVE ATTRIBUTES DEFS VALUES RETURNED SHARED ROLE=PATH ...
+    python observing.py SCRIPT OBSERVE ATTRIBUTES DEFS VALUES RETURNED SHARED ROLE=PATH ...
 
-OBSERVE is the `observe` document folder writing wrote: what the part declares — each observable by
-its name, its function, its declared type and unit, and its `dims` — each set of the case's loop;
-the loop's dimensions, each coordinate on it, in order, with its values in SI; the folder of the
-solve it reads, as its request names it; the part's script; and the file's provenance, the study and
-the engine among it, held there once as data (workflow.md § 4). ATTRIBUTES is the attributes document
+SCRIPT is the part's script, `observe.py`, which the stage brings, named by the name the project
+layout fixes for it, as the geometry's program is handed the component's (`{part_script}`, workflow.md
+§ 2.1). OBSERVE is the `observe` document folder writing wrote: what the part declares — each
+observable by its name, its function, its declared type and unit, and its `dims` — each set of the
+case's loop; the loop's dimensions, each coordinate on it, in order, with its values in SI; the
+folder of the solve it reads, as its request names it; and the file's provenance, the study and the
+engine among it, held there once as data (workflow.md § 4). ATTRIBUTES is the attributes document
 folder writing derived beside it: the one store's attributes of the file — its shape and its
 provenance, the case's point spelt in its file's form — of each observable and of each coordinate,
 each a table by the store's names (models.md § 3). DEFS is the run's copy of the stage's values document,
@@ -128,10 +130,10 @@ def _raised(exc: Exception) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 6:
-        return documents.stop(say("usage: {usage}", usage="python observing.py OBSERVE ATTRIBUTES DEFS VALUES RETURNED "
-                                                         "SHARED ROLE=PATH ..."), 2)
-    observe_file, attributes_file, defs_file, values_file, returned, took, *words = argv
+    if len(argv) < 7:
+        return documents.stop(say("usage: {usage}", usage="python observing.py SCRIPT OBSERVE ATTRIBUTES DEFS VALUES "
+                                                         "RETURNED SHARED ROLE=PATH ..."), 2)
+    script_file, observe_file, attributes_file, defs_file, values_file, returned, took, *words = argv
     try:
         doc = documents.read(observe_file, documents.OBSERVE)
         stored = documents.read(attributes_file, documents.ATTRIBUTES)
@@ -148,12 +150,12 @@ def main(argv: list[str]) -> int:
         documents.write(defs_file, documents.DEFS, handed)
         cases = [case_of(doc, took, files[one["name"]], one) for one in handed["sets"]]
         binding.put_on_path(os.getcwd())
-        spec = importlib.util.spec_from_file_location("observe", doc["script"])
+        spec = importlib.util.spec_from_file_location("observe", script_file)
         script = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(script)
     except Exception as exc:
         traceback.print_exc()
-        refused.append({"what": doc["script"], "why": _raised(exc)})
+        refused.append({"what": script_file, "why": _raised(exc)})
     else:
         signal.signal(signal.SIGALRM, _alarm)
         for name, o in doc["observables"].items():
@@ -183,7 +185,7 @@ def main(argv: list[str]) -> int:
         variables = {name: {"type": o["type"], "values": arrays[name], "dims": tuple(o.get("dims") or {}),
                             "attributes": stored["variables"][name], "coordinates": coordinates_of(doc, o, stored)}
                      for name, o in doc["observables"].items()}
-        values.write(values_file, variables, {**stored["file"], "script_sha256": documents.sha256(doc["script"])})
+        values.write(values_file, variables, {**stored["file"], "script_sha256": documents.sha256(script_file)})
         for name in held:
             print(f"{name} = {variables[name]['values']!r}", flush=True)
     documents.write(returned, documents.RETURNED, documents.make(documents.RETURNED, refused=refused))

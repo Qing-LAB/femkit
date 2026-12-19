@@ -13,7 +13,8 @@ A stage's request: the command — a solve's its form's — and `before` and the
 kind's filled slots with the core's one grammar (`render_arguments`, core.md § 2.1), each
 placeholder one of `stages.toml`'s closed list (`placeholders`, workflow.md § 2.1) — `{python}` and
 `{zip}` left the run's own (jobs.md § 2), each record of the run by its name in the catalogue of a
-run's files — or one of the kind's documents or roles, or a program its tool gives; each femkit
+run's files, `{part_script}` the script of the part it brings by the name the project layout fixes for it
+(`Layout.script`) — or one of the kind's documents or roles, or a program its tool gives; each femkit
 program by its path in the one registry of programs, which femkit's zip holds it at (jobs.md § 1.1);
 the environment its tool runs in, as the run layer's one table says — its engine's GPU environment,
 by the name the table gives it, where its request asks GPUs (`environment`, jobs.md § 1.3);
@@ -46,11 +47,11 @@ from femkit.core import persist, states, text, view
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import render, render_arguments
-from femkit.core.sentence import Sentence, parsed, say
+from femkit.core.sentence import parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
 from femkit.definitions import stages as stages_definition
-from femkit.definitions.stages import ENGINE, RANKS, ZIP
+from femkit.definitions.stages import ENGINE, PART_SCRIPT, RANKS, ZIP
 from femkit.engines import form as forms
 from femkit.engines.stages import documents
 from femkit.envs.requests import ENV_LIST
@@ -58,9 +59,10 @@ from femkit.jobs import folders, layout, prepare, stages
 from femkit.jobs.request import PYTHON, SETS, SHARE, JobRequest, NextStep, Resources, wall_seconds
 from femkit.jobs.script import MARK, NextLine, SETS as SETS_PROGRAM
 from femkit.models import axes, cases, defs as model_defs, scripts
+from femkit.models import physics as physics_part
 from femkit.models import definitions as project_definitions
 from femkit.models import inputs as solving
-from femkit.projects import checking, door, state as part_state
+from femkit.projects import checking, door, layout as project_layout, state as part_state
 from femkit.projects.checking import Checking
 from femkit.projects.door import Opened, ProjectPart
 from femkit.workflow import identity
@@ -187,32 +189,41 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
               opened: Opened | None = None) -> tuple[JobRequest, dict[str, bytes]]:
     """The stage folder of the stage ``placed`` places, its kind asking the study's resource table
     ``table``, in a study prepared for ``engine`` (jobs.md § 1.1), each stage it takes from placed as
-    ``on`` places it: its request, and every file beside it, by its name there. A solve of a case with a loop holds one input for each set, with its own parameters, in
-    `sets/<name>/`, and names its sets; a stage reading it takes each set's files, each by its role
-    below its set, and gives each set's outputs in the set's folder of its run (jobs.md § 5.6;
-    models.md § 9.1). Each document derived from its record is built by its kind's builder (`DERIVED`):
+    ``on`` places it: its request, and every file beside it, by its name there. A solve of a case
+    with a loop holds one input for each set, with its own parameters and what its groups check holds
+    to the geometry, that set's alone, in `sets/<name>/`, and names its sets; a stage reading it takes
+    each set's files, each by its role below its set, and gives each set's outputs in the set's
+    folder of its run (jobs.md § 5.6; models.md § 9.1). Each document derived from its record is built by its kind's builder (`DERIVED`):
     its values document (`values_of`), an observe stage's with what its solve's engine was given, its
     input among ``solves`` — none for one held back — as its script in the project ``opened`` reads it;
-    a solve's names (`names_of`); and a read's or an observe stage's attributes document
-    (`identity.attributes_of`)."""
+    what a solve's groups check holds to the built geometry (`on_groups_of`); and a read's or an
+    observe stage's attributes document (`identity.attributes_of`)."""
     s = placed.stage
     kind, artifacts = s.declared, catalogue.artifacts(ctx)
     registry, files_ = catalogue.programs(ctx), layout.read_once(ctx)
     docs = dict(kind.documents)
     built = {d: persist.json_text(s.documents[d]).encode("utf-8") for d in docs if d in s.documents}
-    built |= {d: persist.json_text(held).encode("utf-8") for d in docs if d in DERIVED
-              and (held := DERIVED[d](Deriving(ctx, s, engine, solves or {}, opened))) is not None}
-    by_set: dict[str, bytes] = {}
+    derived = {d: held for d in docs if d in DERIVED
+               and (held := DERIVED[d](Deriving(ctx, s, engine, solves or {}, opened))) is not None}
+    # Each document a solve holds one of for each set of its case's loop, in the set's folder, so each
+    # set stands alone (jobs.md § 5.6): what it asked, and what its groups check holds to the geometry.
+    each: dict[str, list[dict]] = {}
     if given is not None and documents.PARAMETERS in docs:
-        held = {n: persist.json_text(documents.make(documents.PARAMETERS, rows=forms.rows(g.form))).encode()
-                for n, g in zip(s.sets or [None], given)}
+        each[documents.PARAMETERS] = [documents.make(documents.PARAMETERS, rows=forms.rows(g.form)) for g in given]
+    if documents.ON_GROUPS in derived:
+        whole = derived.pop(documents.ON_GROUPS)
+        each[documents.ON_GROUPS] = [{**whole, "sets": [one]} for one in whole["sets"]]
+    built |= {d: persist.json_text(held).encode("utf-8") for d, held in derived.items()}
+    by_set: dict[str, bytes] = {}
+    for d, held in each.items():
         if s.sets:
-            by_set = {f"{SETS}/{n}/{docs[documents.PARAMETERS]}": data for n, data in held.items()}
+            by_set |= {f"{SETS}/{n}/{docs[d]}": persist.json_text(h).encode() for n, h in zip(s.sets, held)}
         else:
-            built[documents.PARAMETERS] = held[None]
+            built[d] = persist.json_text(held[0]).encode()
     held = counts(ctx, s.kind, table)
-    fixed = {p: "{" + p + "}" if p in (PYTHON, ZIP) else str(held.ranks) if p == RANKS else files_.name(p)
-             for p in catalogue.stages(ctx).placeholders}
+    script = project_layout.read_once(ctx).script(kind.brings) if kind.brings is not None else None
+    fixed = {p: "{" + p + "}" if p in (PYTHON, ZIP) else str(held.ranks) if p == RANKS else script
+             if p == PART_SCRIPT else files_.name(p) for p in catalogue.stages(ctx).placeholders}
     values: dict[str, str | None] = {**fixed, **docs, **s.programs}
     values |= {role: artifacts[ty].file for role, ty in s.gives.items()}
     values |= {role: None for role, asked in s.asked.items() if not asked}
@@ -306,21 +317,60 @@ class Deriving:
 #: § 4), beside the builders of the documents its record holds (`identity.BUILDERS`): what builds it —
 #: none where the stage has none, as a solve whose write was handed nothing.
 DERIVED: dict[str, Callable[[Deriving], dict | None]] = {
-    documents.NAMES: lambda d: names_of(d.ctx, d.stage, d.engine) if d.stage.handed is not None else None,
+    documents.ON_GROUPS: lambda d: on_groups_of(d.ctx, d.stage) if d.stage.handed is not None else None,
     documents.DEFS: lambda d: values_of(d.ctx, d.stage, d.engine, d.solves, d.opened),
     documents.ATTRIBUTES: lambda d: identity.attributes_of(d.stage, d.opened, catalogue.units(d.ctx)),
 }
 
 
-def names_of(ctx: Context, s: Made, engine: str) -> dict:
-    """A solve's `names` document (workflow.md §§ 2.1, 4), derived from its writer input as its
-    `parameters` is: each group name its input uses, and the note of its engine's `[groups]` row keyed
-    `shared` — the note of a row no run has checked where it has none of its own, none where a run
-    checked it (translation.md § 5) — which its names check says of a group sharing a piece."""
-    row = catalogue.engines(ctx)[engine].declared.groups.shared
-    note = Sentence.plain(row.note) if row.note else solving.not_checked(engine) if row.checked is None else None
-    return documents.make(documents.NAMES, names=sorted({g.name for h in s.handed for g in h.groups}),
-                          shared={"note": note.data() if note is not None else None})
+def on_groups_of(ctx: Context, s: Made) -> dict:
+    """What a solve's groups check holds to the built geometry, its `on_groups` document (geometry.md
+    § 7.1, item 4; workflow.md § 4), derived from its writer input, at each set of its case's loop, as
+    its `parameters` is: each group its input states something on, with its level; the properties
+    each formulation reads; and at each set, each value fixing an unknown on a group — a condition whose
+    kind fixes it, by the one reading of it (`physics.fixes`) — by the unknown's name, and each value of
+    a property a material gives a group, a held body's placeholder apart. Each value in SI, its sign
+    femkit's, with its unit (`_valued`)."""
+    formulations, units = catalogue.formulations(ctx), catalogue.units(ctx)
+    groups: dict[str, str] = {}
+    properties: dict[str, None] = {}
+    sets = []
+    for name, h in zip(s.sets or [None], s.handed):
+        of = {(st.name, p.name): p for st in h.steps for p in st.physics}
+        for p in of.values():
+            properties.update(dict.fromkeys(sorted(formulations[p.formulation].properties)))
+        groups |= {g.name: g.level for g in h.groups}
+        fixed: dict[str, dict] = {}
+        filled: dict[str, dict] = {}
+        for line in h.lines:
+            p = of.get((line.step, line.physics))
+            if line.group is None or p is None or line.made != forms.ROW or len(line.values) != 1:
+                continue
+            table, entry = line.key.split(".")[:2]
+            valued = _valued(line, units)
+            if valued is None:
+                continue
+            if table == "conditions" and physics_part.fixes(entry, formulations[p.formulation]):
+                fixed.setdefault(p.unknown, {})[line.group] = valued
+            elif table == "properties":
+                filled.setdefault(entry, {})[line.group] = valued
+        sets.append({"name": name, "fixed": fixed, "filled": filled})
+    return documents.make(documents.ON_GROUPS, dimension=s.handed[0].dimension, groups=groups,
+                          properties=list(properties), sets=sets)
+
+
+def _valued(line: Any, units: Any) -> dict | None:
+    """A line's one value in SI, its sign femkit's — the row's taken off — with its unit, the coherent
+    spelling of the row's (`Units.coherent`), as the `on_groups` document holds it: a complex one by
+    its parts; none for a value that is no number."""
+    v = line.values[0]
+    if isinstance(v.value, bool) or not isinstance(v.value, (int, float, complex)):
+        return None
+    unit = units.unit(v.unit)
+    si = units.coherent(v.unit, unit.dimension)
+    held = units.between(v.value * (line.row.sign or 1), v.unit, si)
+    value = {"complex": [held.real, held.imag]} if isinstance(held, complex) else held
+    return {"value": value, "unit": si}
 
 
 def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[SolveInput]],

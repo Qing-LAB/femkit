@@ -265,8 +265,15 @@ class RunFolder:
     def stage(self, folder: Path, placement: Placement | None = None) -> states.Seen:
         """A stage, seen once (jobs.md § 5.5): its facts gathered from the run folder itself — or, for a
         stage prep has not written yet, from ``placement``, where the design layer places it — and its
-        state, word and next steps by the stage table."""
-        return self._once("stage", folder, lambda: self._stage(folder, placement))
+        state, word and next steps by the stage table. A stage seen as placed is held apart from one
+        seen as it lies, since a placement answers otherwise — at prep, by prep's own match — so one
+        invocation reads both: prep's basis, each stage as it lies, and its plan, each as it places
+        it (workflow.md § 7). Asked with no placement, a stage the invocation placed answers as
+        placed: a stage taking from it reads what prep decided of it."""
+        if placement is not None:
+            return self._once("placed", folder, lambda: self._stage(folder, placement))
+        placed = self._held.get(("placed", _key(folder)))
+        return placed if placed is not None else self._once("stage", folder, lambda: self._stage(folder, None))
 
     def _stage(self, folder: Path, placement: Placement | None) -> states.Seen:
         reading.looked(folder)                 # whether prep has written it, added to what the read rests on
@@ -342,24 +349,27 @@ class RunFolder:
 
     def _refreshed(self, prepared: persist.Read, newest: runs.RunSeen | None) -> bool:
         """Whether prep refreshed the stage's programs since its newest run finished (jobs.md §§ 3, 5.5,
-        row 6): its folder's `prepared.json` records another SHA-256 of femkit's zip than that run's
-        copy of it."""
+        row 6): its folder's `prepared.json` records another SHA-256 of femkit's zip, or of the run
+        script that runs it, than that run's copy of it — the two a refresh writes together."""
         if newest is None or not newest.finished:
             return False
         ran = newest.facts.prepared
         if not (prepared.reads and ran.reads):
             return False
-        zip_ = layout.read_once(self.ctx).name("zip")
-        return prepared.value.files.get(zip_) != ran.value.files.get(zip_)
+        names = layout.read_once(self.ctx)
+        return any(prepared.value.files.get(n) != ran.value.files.get(n) for n in (names.name("zip"),
+                                                                                  names.name("script")))
 
     # a job
 
     def job(self, folder: Path, placed: Sequence[Path] = (), name: str | None = None) -> states.Seen:
         """A job, seen once (jobs.md § 5.5): its request, its newest start and that start's end
         record or cut-off record, asked by the one test of a job going, and each of its stages, seen;
-        for a job prep has not written yet, its stages as placed, ``placed``, and its name, ``name`` —
-        no request and none going, so it is in the state of its first stage not finished, or of its
-        last where each finished."""
+        for a job prep has not written yet, or whose request does not read, its stages as placed,
+        ``placed``, and its name, ``name`` — no request, and going as the one test answers for its
+        folder, which needs none: a job prep has not written has no start; one going is `running`;
+        any other is in the state of its first stage not finished, or of its last where each
+        finished."""
         return self._once("job", folder, lambda: self._job(folder, placed, name))
 
     def _job(self, folder: Path, placed: Sequence[Path], name: str | None) -> states.Seen:
@@ -369,10 +379,10 @@ class RunFolder:
             first = next((s for s in seen if not stages.finished(s)), None)
             f = JobFacts(folder=folder, name=req.name, request=req, going=going(self.ctx, folder), stages=seen,
                          first=first)
-        else:
+        else:          # not written yet, or its request does not read: it goes by its start records (jobs.md § 5.1)
             seen = tuple(self.stage(p) for p in placed)
             first = next((s for s in seen if not stages.finished(s)), seen[-1] if seen else None)
-            f = JobFacts(folder=folder, name=name or folder.name, request=None, going=Going(folder, None, None, False),
+            f = JobFacts(folder=folder, name=name or folder.name, request=None, going=going(self.ctx, folder),
                          stages=seen, first=first)
         address = str(JobAddress(self.study, self.machine, f.name)) if self.study and self.machine else str(folder)
         return stages.job_machine(self.ctx).seen(address, f)

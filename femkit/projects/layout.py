@@ -449,10 +449,11 @@ class Layout(Model):
                                  "part's file", text=text), code="bad-address", subject=text)
         return found
 
-    def fixed(self) -> dict[str, list[str]]:
-        """Each part kind, with the files every part of it holds by a fixed name: what a stage
-        kind's `brings`, and the file its program runs, are held to (definitions.md § 2.2)."""
-        return {k: list(v.files) for k, v in self.kinds.items()}
+    def scripts(self) -> dict[str, str | None]:
+        """Each part kind, with its script (`script`), none for one holding none: what a stage kind's
+        `brings` is held to, and a kind naming `{part_script}`, the part it brings holding one
+        (definitions.md § 2.3)."""
+        return {k: self.script(k) for k in self.kinds}
 
     def script(self, kind: str) -> str | None:
         """The file of the person's Python a part of ``kind`` holds, by its fixed name (framework.md

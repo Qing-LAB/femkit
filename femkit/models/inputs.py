@@ -354,16 +354,17 @@ class Matched:
 
 #: femkit's own values, each by its key in `keys.toml`'s `[femkit]` (translation.md § 4, `femkit`): the
 #: one place that pairs each with what of a solve gives its value.
-MESH, SCALING, RESULTS = "mesh", "scaling", "results"
+MESH, SCALING, RESULTS, REPORT = "mesh", "scaling", "results", "report"
 
 
 def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifacts: Any, mesh: tuple[str, str],
-            route: list[tuple[str, str, list[str]]]) -> Matched:
+            route: list[tuple[str, str, list[str]]], report: tuple[str, str] | None = None) -> Matched:
     """``lines`` matched against the engine's map (models.md § 6.2; translation.md §§ 2, 5): ``engine``
     the engine whose ``definition``, as its one loader returns it, holds its map; ``mesh`` the name its
     run reads its mesh by — its share's placed name — with the role of that share; ``route`` each stage
     of the route the case's mesh takes, its kind and its tool, with the levels it keeps in the case's
-    frame."""
+    frame; ``report`` the name its run reads its mesh's report by, with the role of that share, for an
+    engine that takes it (geometry.md § 7.1)."""
     eu = definition.units
     formulations = list(dict.fromkeys(p.formulation for s in lines.steps for p in s.physics))
     maps = {f: definition.maps[f] for f in formulations}
@@ -374,7 +375,9 @@ def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifac
               SCALING: [Given(SCALING, scaling, f"{Address(lines.component.kind, lines.component.name, ('frame', 'unit'))}"
                                                 f": {lines.unit} to the engine's length unit, {eu['length']}")],
               RESULTS: [Given(handle("writes", t), artifacts[t].file,
-                              f"the file of {t}, {artifacts[t].file}, as artifacts.toml declares it") for t in writes]}
+                              f"the file of {t}, {artifacts[t].file}, as artifacts.toml declares it") for t in writes],
+              REPORT: [Given(REPORT, report[0], str(say("the name the solve's run reads its mesh's report by: its "
+                                                        "share {share}", share=report[1])))] if report else []}
     own = [Stated(f"femkit.{name}", g.said, (g,)) for (name,), _ in definition.declared.femkit.flat()
            for g in femkit.get(name) or _missing(name)]
     choices = {s.key: s.choice for s in lines.lines if s.choice is not None}
@@ -664,10 +667,11 @@ def noted(m: Matched, outcome: str) -> list[tuple[str, str]]:
     return list(dict.fromkeys((s.line.origin, s.row.note) for s in m.lines if s.outcome == outcome))
 
 
-def mesh_of(writer_input: Mapping[str, Any]) -> str | None:
-    """The name a solve's run reads its mesh by, from its writer input as its record holds it: the
-    value of its line of femkit's own mesh."""
-    return next((v["value"] for line in writer_input["lines"] for v in line["values"] if v["handle"] == MESH), None)
+def own_of(writer_input: Mapping[str, Any], key: str) -> str | None:
+    """A value of femkit's own a solve's run reads by its name, from its writer input as its record
+    holds it — the name of its mesh, `MESH`, or of its mesh's report, `REPORT`: the value of its line
+    of that key; none where its engine takes none."""
+    return next((v["value"] for line in writer_input["lines"] for v in line["values"] if v["handle"] == key), None)
 
 
 # ------------------------------------------------------------------ the renderer and the check

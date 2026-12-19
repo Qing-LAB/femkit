@@ -37,11 +37,12 @@ OCCGeometry(face, dim=2).GenerateMesh(maxh=0.1).Save(sys.argv[1])
 #: How far a coordinate is scaled into the engine's length unit: the square drawn in centimetres.
 SCALING, UNIT = 0.01, "cm"
 
-#: The case's tables as models.md § 9.1 lays them out.
+#: The case's tables as models.md § 9.1 lays them out, the mesh's report named beside the mesh.
 TABLES = f"""\
 [case]
-schema = 1
-mesh = "square.vol"
+schema = {tables.SCHEMA}
+mesh = "mesh.vol"
+report = "report.json"
 dimension = 2
 scaling = {SCALING}
 steps = ["potential"]
@@ -80,15 +81,27 @@ relative_permittivity = 1.0
 #: direct and its elements linear (measured 2026-12-09: at most 5.6e-16 V on this mesh unscaled).
 ROUND_OFF = 1e-12
 
+#: The square's mesh's report, as Netgen's meshing writes it: each group its own region (geometry.md § 8).
+REPORT = {"domain": ["domain"], "left": ["left"], "right": ["right"], "sides": ["sides"]}
+
+
+def reported(work: Path) -> None:
+    """The square's mesh's report, `report.json`, beside its mesh in ``work`` (`REPORT`)."""
+    from femkit.engines.stages import documents
+    documents.write(str(work / "report.json"), "report", documents.make("report", groups={
+        g: {"regions": regions, "elements": 1} for g, regions in REPORT.items()}))
+
+
 def ran(tmp_path: Path, text: str):
     """NGSolve's solve entry run on the tables ``text`` in a run's folder of its own, started from
-    femkit's zip as prep writes it (jobs.md § 1.1), beside the square's mesh: the folder and the
-    result."""
+    femkit's zip as prep writes it (jobs.md § 1.1), beside the square's mesh and its report: the
+    folder and the result."""
     work = tmp_path / "run"
     work.mkdir()
     main = staged("ngsolve/solve.py", work)
     (work / "square.py").write_text(SQUARE)
-    assert inside("ngsolve", ["python", "square.py", "square.vol"], work).ok
+    assert inside("ngsolve", ["python", "square.py", "mesh.vol"], work).ok
+    reported(work)
     (work / "tables.toml").write_text(text)
     return work, inside("ngsolve", ["python", *main, "tables.toml", "messages.jsonl"], work)
 
@@ -103,10 +116,10 @@ def leaves(table: dict, names: tuple = ()) -> set[tuple[str, str, str]]:
 
 
 def test_a_run_ended_by_an_error_records_it_and_exits_1(tmp_path):
-    """Fails if a case the library refuses — a fixed face the mesh does not have — ends otherwise
-    than with exit 1, its reason as the run's error record, naming the face, the step it ended
-    timed, and no export written (translation.md § 12.2: "An exception that ends it is recorded by
-    `error()`, and the run fails"; § 12.4)."""
+    """Fails if a case the library refuses — a fixed face the mesh does not have, which its report
+    lacks — ends otherwise than with exit 1, its reason as the run's error record, naming the face,
+    the step it ended timed, and no export written (translation.md § 12.2: "An exception that ends it
+    is recorded by `error()`, and the run fails"; § 12.4)."""
     work, result = ran(tmp_path, TABLES.replace("fixed.right]", "fixed.top]"))
     assert not result.ok and result.returncode == 1
     held = reporting.records(str(work / "messages.jsonl"))
@@ -197,6 +210,7 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     zip_, parser = solve[0], d.parser.path
     (work / "square.py").write_text(SQUARE)
     assert inside("ngsolve", ["python", "square.py", "mesh.vol"], work).ok
+    reported(work)
     (work / "tables.toml").write_text(rendered["tables.toml"].text)
     documents.write(str(work / "parameters.json"), "parameters", documents.make("parameters", rows=form.rows(f)))
     solved = inside("ngsolve", ["python", *solve, "tables.toml", "messages.jsonl"], work)
@@ -228,8 +242,6 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
         attributes={"study": "s", "point": {}, "engine": "ngsolve"}))
     documents.write(str(work / "attributes.json"), documents.ATTRIBUTES, documents.make(
         documents.ATTRIBUTES, file={"engine": "ngsolve"}, variables={}, coordinates={}))
-    documents.write(str(work / "report.json"), "report", documents.make("report", groups={
-        g: {"regions": [g], "elements": 1} for g in LINES["groups"]}))
     read = inside("postprocess", ["python", zip_, parser, "read", "read.json", "attributes.json", "nodes.nc",
                                   "returned.json",
                                   f"{parsing.shared(p.NODES)}=nodes.npz", f"{status}=status.json",

@@ -343,15 +343,18 @@ When `study prep` makes a study's cases ([`models.md`](models.md) § 5.3), it
 does the following for every property the physics reads, in every assigned
 group:
 
-- A body the component promises that it assigns no material, while the
-  study's formulation reads a property there, is an error of `project
-  check` at the component's `assign`, `unassigned`, naming the body, the
-  study and the properties it reads (the person, 2026-12-15). The answer
+- A body piece where the study's formulation reads a property, that no
+  group gives a material and none holds, is stopped by the solve's groups
+  check before the engine, `unassigned` (the person, 2026-12-15; moved
+  there from `project check` by the person, 2026-12-18). The answer
   depends on that value, so femkit never fills it in, as it does for a
-  held body below. It is said once for the component, naming each study
-  that reads the body, as `wrong-level` is ([`models.md`](models.md)
-  § 5.1). `study prep` refuses a case resting on it, so a body left without
-  a material never reaches a solve.
+  held body below. It is a piece's, since only the built geometry says
+  which groups fill a piece: a body group whose every piece another group
+  fills needs no material of its own ([`geometry.md`](geometry.md) § 7.1).
+- Two materials on one body piece two groups share, whose property the
+  formulation reads at different values, are stopped by the same check,
+  `two-values` ([`geometry.md`](geometry.md) § 7.1; the person,
+  2026-12-18: "yes, stop it the same way").
 - A material that holds the property neither under its own name nor
   under an equivalent form of it (§ 1) is an error of `project check` at
   the material's `properties.<property>`, `property-missing`, naming the

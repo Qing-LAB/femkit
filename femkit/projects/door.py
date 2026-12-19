@@ -167,7 +167,8 @@ class Opened:
                                                                   # library parts it names
     issues: list[Issue] = field(default_factory=list)             # what opening found
     texts: dict[str, str] = field(default_factory=dict)           # every part's file as read
-    sha256: dict[str, str] = field(default_factory=dict)          # each of those files' SHA-256, as read
+    sha256: dict[str, str] = field(default_factory=dict)          # each of those files' SHA-256, as read, and
+                                                                  # each zip module's (`modules`)
     files: tuple[str, ...] = ()                                   # every file of the person's folders
     held: dict[str, Held] = field(default_factory=dict)           # each folder part's other files, by path
     libraries: dict[str, OpenedLibrary] = field(default_factory=dict)    # each kind's global library, by the kind
@@ -438,7 +439,7 @@ def _opened(project: Project, ctx: Context, layout: Layout, files: list[str], re
         if len(rel.parts) == 2 and rel.parts[0] == zips[0] and fnmatch.fnmatchcase(rel.name, zips[1]):
             held = read.bytes(project.path(f))
             if held is not None:
-                opened.modules[f] = held
+                opened.modules[f], opened.sha256[f] = held, persist.digest(held)
     context = {"units": catalogue.units(ctx)}
     for file, (kind, name) in sorted(found.items(), key=lambda item: layout.chain(*item[1])):   # the chain's order
         _load(opened, project, file, Address(kind, name), inside.get(file, []), context, given, read)
@@ -1270,18 +1271,23 @@ def _digest(library: Library, folder: str, files: Iterable[str]) -> str:
                           for f in files})
 
 
+def digests(opened: Opened, part: ProjectPart) -> dict[str, str | None]:
+    """Each file of ``part`` as the opened project read it, by its path as the part's file is named,
+    with its SHA-256: its own file's text, then each other file its folder holds (projects.md § 6) —
+    what prep's basis holds of each part it rests on (workflow.md § 7), and a library part's digest
+    is made from (`_loaded_digests`)."""
+    return {part.file: opened.sha256.get(part.file),
+            **{h.file: h.sha256 for h in opened.held_by(part.address).values()}}
+
+
 def _loaded_digests(opened: Opened, library: Library, address: Address, folder: str,
                     files: Iterable[str]) -> dict[str, str | None]:
     """Each file of a library part just loaded, by its path from the part's ``folder``, with its
-    SHA-256 as the opened project read it — its own file's text, each other file's bytes — read
-    again only where loading did not read it: what `_digest` reads from the files."""
-    held = {h.file: h.sha256 for h in opened.held.values() if h.part == address}
-    out = {}
-    for f in files:
-        shown = library.shown(f)
-        out[PurePosixPath(f).relative_to(folder).as_posix()] = opened.sha256.get(shown) or held.get(shown) or \
-            persist.sha256(library.path(f))
-    return out
+    SHA-256 as the opened project read it (`digests`), read again only where loading did not read it:
+    what `_digest` reads from the files."""
+    read = digests(opened, opened.parts[str(address)])
+    return {PurePosixPath(f).relative_to(folder).as_posix(): read.get(library.shown(f))
+            or persist.sha256(library.path(f)) for f in files}
 
 
 def seed(library: Library, source: Library, files: Iterable[str], copied: Mapping[str, str]) -> None:

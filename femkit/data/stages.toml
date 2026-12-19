@@ -5,9 +5,11 @@
 # as its `tool` says: `engine`, the engine chosen; a type of shipped definition, `meshers` or
 # `converters`, among whose declarations the engine's route names it; none, the kind its own tool.
 # Each slot is stated by the kind, or names its source (`{ source = … }`): `tool`, its tool's
-# declaration — what it reads, what it writes, its program, its check; `route`, the last stage of the
-# engine's route for the case's mesh, by the role's name; `form`, its engine's parser's form
-# for its case; `solve`, the form of the solve it takes from; `brings`, the part it brings. A
+# declaration — what it reads, what it writes, its program, its check; an input role whose source is
+# `tool` stands for each file its tool reads, each by its own name, beside the kind's own roles;
+# `route`, the last stage of the engine's route for the case's mesh, by the role's name; `form`, its
+# engine's parser's form for its case; `solve`, the form of the solve it takes from; `brings`, the
+# part it brings. A
 # placeholder of a stage's commands names one of `placeholders` below, one of its kind's documents
 # or roles, or a program the engine gives: `{parser}`, and `{solve}`, named by the form's command of
 # an engine whose input is a program; `{name?}` one it is handed only when asked; `by_role`, its
@@ -25,10 +27,15 @@ stage_record = "stage.json"
 # writing (workflow.md § 2.1): the environment's own python; femkit's zip, which starts each of
 # femkit's programs, `{python} {zip} <entry>` (jobs.md § 1.1); and the records of the stage's run,
 # each by its name in the run layer's catalogue of a run's files — the verdict and the outputs its
-# check writes, what its program's functions returned, its log, its messages, and its record of what
-# it took, which the observe program reads its solve's run from; and the process
-# count prep fixed for the solve, which the cut of an engine's route names alone (definitions.md § 4).
-placeholders = ["python", "zip", "checked", "outputs", "returned", "log", "messages", "shared", "ranks"]
+# check writes, what its program's functions returned, its log, its messages, its record of what
+# it took, which the observe program reads its solve's run from, and the verdict of what it runs
+# before its command, which that program writes (jobs.md §§ 2, 5.1); the process
+# count prep fixed for the solve, which the cut of an engine's route names alone (definitions.md § 4);
+# and the script of the part the kind brings, `part_script`, by the name the project layout fixes
+# for it (projects.md § 4), which a kind that brings no part, or a part with no script, never names —
+# never `script`, which the run layer's catalogue gives the run script.
+placeholders = ["python", "zip", "checked", "outputs", "returned", "log", "messages", "shared", "before", "ranks",
+                "part_script"]
 
 # The run-status record (models.md § 9.1): one shape for every engine, what a solve's check — its
 # engine's parser's status — writes among the solve's outputs, beside the files its form says it
@@ -51,7 +58,8 @@ route = true
 kinds = ["read", "observe"]
 
 # The component's script builds the geometry (geometry.md § 2), run by femkit's program for it, which
-# binds `project.definitions` to the stage's values document, derived from its `inputs`; and its
+# binds `project.definitions` to the stage's values document, derived from its `inputs`, the script
+# named by the name the project layout fixes for it, `{part_script}`; and its
 # contract's check judges it (§ 3), writing what the geometry holds into `groups.json` (§ 7). It reads
 # no stage's output.
 [kinds.geometry]
@@ -63,7 +71,7 @@ per = ["case"]
 inputs = {}
 outputs = { output = "geometry/xao", groups = "geometry/groups", brep = "geometry/brep" }
 asked = { mesh = "mesh/msh-2.2" }
-program = ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{output}", "{mesh?}"]
+program = ["{python}", "{zip}", "person/drawing.py", "{part_script}", "{defs}", "{output}", "{mesh?}"]
 check = ["{python}", "{zip}", "stages/check_geometry.py", "{contract}", "{output}", "{groups}", "{brep}",
          "{checked}", "{outputs}", "{mesh?}"]
 
@@ -81,14 +89,16 @@ program = { source = "tool" }
 check = { source = "tool" }
 
 # A converter turns the mesh into the engine's own and writes its report (geometry.md § 8), where
-# the engine's route composes it.
+# the engine's route composes it: what its converter reads, each by the name its declaration gives it
+# (`mesh`, its source `tool`), and the geometry's groups from the run the mesh it reads was made from,
+# which its check holds to its converter's `keeps_shared`, carried in `handed` (geometry.md § 7.1).
 [kinds.convert]
 description = "a converter turns the mesh into the engine's format and reports each group's regions"
 section = "Mesh"
 tool = "converters"
 documents = { handed = "handed.json" }
 per = ["case", "engine"]
-inputs = { source = "tool" }
+inputs = { mesh = { source = "tool" }, groups = { type = "geometry/groups", takes_from = "mesh" } }
 outputs = { source = "tool" }
 program = { source = "tool" }
 check = { source = "tool" }
@@ -96,18 +106,19 @@ check = { source = "tool" }
 # The engine solves the case (models.md § 9): its input the form its parser's write returns, which
 # femkit renders and checks at prep; its mesh and its report from the route's last stage, the
 # mesh placed by its fixed name, and the geometry's groups from the run its mesh was made from; the
-# names check before the engine, which says a group sharing a piece with another; its parser's status as its
-# check, reading the run's log and its messages, writing the run-status record.
+# groups check before the engine, which stops a run giving one piece two values, or leaving a body
+# piece with no material (geometry.md § 7.1, item 4); its parser's status as its check, reading the
+# run's log and its messages, writing the run-status record.
 [kinds.solve]
 description = "the engine solves the case from the input femkit wrote, and femkit reads how it ran"
 section = "Study"
 tool = "engine"
-documents = { names = "names.json", parameters = "parameters.json" }
+documents = { on_groups = "on_groups.json", parameters = "parameters.json" }
 per = ["case", "engine"]
 inputs = { mesh = { source = "route", placed = true }, report = { source = "route" }, groups = { type = "geometry/groups", takes_from = "mesh" } }
 outputs = { source = "form" }
 program = { source = "form" }
-before = ["{python}", "{zip}", "stages/check_names.py", "{names}", "{report}", "{groups}"]
+before = ["{python}", "{zip}", "stages/check_groups.py", "{on_groups}", "{groups}", "{before}"]
 check = ["{python}", "{zip}", "{parser}", "status", "{parameters}", "{log}", "{messages}", "{status}", "{checked}", "{outputs}"]
 
 # The engine's parser reads the solve's result files into the first standard form (workflow.md
@@ -137,7 +148,8 @@ brings = "observables"
 per = ["case", "engine", "reader"]
 inputs = { forms = { source = "brings" }, outputs = { source = "solve", takes_from = "forms" }, report = { type = "mesh/report", takes_from = "forms" } }
 outputs = { values = "observe/values" }
-program = ["{python}", "{zip}", "person/observing.py", "{observe}", "{attributes}", "{defs}", "{values}", "{returned}", "{shared}"]
+program = ["{python}", "{zip}", "person/observing.py", "{part_script}", "{observe}", "{attributes}", "{defs}", "{values}",
+           "{returned}", "{shared}"]
 by_role = true
 check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
 

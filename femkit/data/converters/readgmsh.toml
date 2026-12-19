@@ -1,0 +1,31 @@
+# Netgen's reader of Gmsh's mesh (geometry.md § 8): a stage NGSolve's route composes after the
+# pass-through, for a mesh the component's script writes. Its program reads the pass-through's MSH 2.2
+# by `ReadGmsh`, as NGSolve's solve reads it when it runs, and writes the report of each handed group's
+# region and elements, by NGSolve's one count. It writes no mesh of its own: it gives the mesh it read
+# on, through its run, and the solve takes that very file. Its check holds every handed group to be in
+# the report, by the one check of a report, and two handed groups sharing a piece to the levels it
+# keeps a shared piece at, none, with the geometry's groups. It names no engine: NGSolve's route names
+# it.
+description = "Netgen's reader of Gmsh's MSH 2.2, ReadGmsh, and its report"
+# Order 1 alone: ReadGmsh misreads a second-order mesh (basis, below).
+orders = [1]
+keeps = { 2 = ["body", "boundary", "two_below"], 3 = ["body", "boundary", "two_below", "three_below"] }
+# A piece two groups share reaches NGSolve in one of them alone, at every level: ReadGmsh names an
+# element after the first group Gmsh lists on its piece (basis, below; geometry.md § 7.1).
+keeps_shared = { 2 = [], 3 = [] }
+conversion = "Netgen's ReadGmsh reads the MSH 2.2 as NGSolve's solve reads it, every group by its name, to write the report; no mesh of its own is written, the MSH given on through the run"
+program = "ngsolve/convert.py"
+arguments = ["{given}", "{handed}", "{report}"]
+check = ["{python}", "{zip}", "stages/check_report.py", "{handed}", "{report}", "{groups}", "{checked}", "{outputs}"]
+reads = { given = "mesh/msh-2.2" }
+writes = { report = "mesh/report" }
+gives = { mesh = "mesh/msh-2.2" }
+basis = """measured 2026-12-17 on NGSolve and Netgen 6.2.2606, on MSH 2.2 text Gmsh 4.15.2 wrote: \
+ReadGmsh keeps every group of every level by its name, its elements as many as Gmsh's — in 2-D two bodies \
+(128 elements each), four groups of faces (10, 10, 20 and 10) and a point (1); in 3-D two bodies (718 and \
+737), three groups of faces (66 each), an edge (5) and a point (1) — each body's area and each face's length \
+its geometry's to 2e-14. A second-order mesh is misread: the 2-D square read as a 3-D mesh with no volume \
+element, its bodies as boundaries. An element of two groups is named after the first group Gmsh lists on its \
+piece: with sides first, bottom_a vanished and sides measured 2.5 for 2; with bottom_a first, both stood, sides \
+measuring 1.5 and bottom_a 1.0 for 0.5. Measured 2026-11-28: ReadGmsh reads MSH 2.2 and not MSH 4.1, and a mesh \
+it read saved as Netgen's .vol crashed the process"""

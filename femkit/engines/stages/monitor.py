@@ -233,18 +233,21 @@ def records(args: argparse.Namespace) -> str:
 
 
 def _ended(name: str, held: dict) -> str:
-    """`ended.json` as it stands: its status, and its reason's sentence, a code and its sentence where
-    it has one (jobs.md § 5.1)."""
-    reason = held.get("reason")
-    said = Sentence.of(reason["sentence"]) if isinstance(reason, dict) and isinstance(reason.get("sentence"), dict) \
-        else reason
+    """`ended.json` as it stands: its status, and its reason's sentence where it has one (jobs.md
+    § 5.1)."""
+    said = _said(held.get("reason"))
     return f"{name}: exit {held['status']}" + (f", {said}" if said else "")
 
 
 def _checked(name: str, held: dict) -> str:
-    reason = held.get("reason")
-    return f"{name}: " + ("passed" if held["passed"] else
-                          f"did not hold, {Sentence.of(reason) if isinstance(reason, dict) else reason}")
+    """`checked.json` as it stands: passed, or its reason's sentence (jobs.md § 5.1)."""
+    return f"{name}: " + ("passed" if held["passed"] else f"did not hold, {_said(held.get('reason'))}")
+
+
+def _said(reason):
+    """A record's reason, a code and its sentence (jobs.md § 5.1): its sentence, whole; none where it
+    has none. A reason of another shape does not read (`records`)."""
+    return None if reason is None else Sentence.of(reason["sentence"])
 
 
 def alive(pid: int, start: str | None) -> bool:

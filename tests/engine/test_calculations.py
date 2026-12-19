@@ -237,6 +237,38 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     assert not [v for v in attributes.values() if str(v) == case or (isinstance(v, str) and case in v)]
 
 
+def test_the_laplace_square_drawn_in_centimetres_and_meshed_by_its_script_is_phi_equal_to_x_in_ngsolve(tmp_path):
+    """Fails if the Laplace square drawn in centimetres, its script meshing it itself at order 1, does
+    not run in NGSolve through chapter 7's chain, or any node of its read form lies farther than
+    round-off from φ = x (geometry.md § 8; models.md § 9.1). The chain is NGSolve's route from a
+    component's own mesh: the pass-through, `readgmsh`, then the solve, which reads the MSH by
+    `ReadGmsh` and scales it from centimetres into metres, as it scales every mesh (geometry.md § 8:
+    "The pass-through's MSH 2.2 is what NGSolve reads, by `ReadGmsh`, when its solve runs"; models.md
+    § 9.1: "Its coordinates are scaled into the engine's length unit by Netgen's `Scale`")."""
+    root = tmp_path / "projects"
+    project = kit.copy_template(root, "laplace_square", "square")
+    kit.meshing_itself(project)
+    kit.rewrite(project / "components" / "square" / "component.toml", 'unit = "m"', 'unit = "cm"')
+    study = project / "studies" / f"{STUDY}.toml"
+    text = study.read_text()
+    start = text.index('[axes."mesh:uniform:size"]')
+    study.write_text(text[:start] + ONE_MESH + text[text.index("\n\n", start):])
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    step = kit.apply("study.prep", project="square", study=STUDY, engine="ngsolve")
+    assert step.ok(), step.issues
+    for job in ("geometry", "size-0.1m-ngsolve"):
+        step = launched(step, job)
+    (form,) = (root / "square" / "runs" / STUDY / "local" / "read").glob("*/run-001/nodes.nc")
+    work = tmp_path / "field"
+    work.mkdir()
+    (work / "field.py").write_text(FIELD)
+    ran = kit.inside("postprocess", ["python", "field.py", form], work)
+    assert ran.ok, ran.stdout
+    checked = json.loads(ran.stdout.strip().splitlines()[-1])
+    assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked
+
+
 #: The check of the held slab's read form, run inside `postprocess`: its nodes on each side of the
 #: face x = 0.5 m, and the largest distance of their potential from φ = min(2x, 1), with the units the
 #: form gives x and φ.
@@ -257,9 +289,11 @@ print(json.dumps({"low": int((x < 0.5).sum()), "high": int((x > 0.5).sum()),
 
 @pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
 def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tmp_path, engine):
-    """Fails if the layered capacitor's slab, its right layer `high` a body held at 1 V in place of its
-    right side's condition and assigned no material, does not run through chapter 7's chain — the
-    prep, the geometry job, the case's job, each stage finished — or if any node of its read form,
+    """Fails if the layered capacitor's slab, its right layer `high` a body held at the bias, 1 V, beside
+    its right side held at the same bias, and assigned no material, does not run through chapter 7's
+    chain — the prep, the geometry job, the case's job, each stage finished, the groups check reading
+    Gmsh's own faces of `high` and passing its right side's value, the body's (geometry.md § 7.1, item
+    4) — or if any node of its read form,
     on either side of the face x = 0.5 m, holds a potential farther than round-off from
     φ = min(2x, 1): 2x through the left layer, 1 V throughout the held one, its surface included
     (models.md § 9.1, "A body held at a potential"; science/electrostatics.md § 3.1: "the solution
@@ -267,7 +301,8 @@ def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tm
     § 8, test 4)."""
     root = tmp_path / "projects"
     project = kit.copy_template(root, "layered_capacitor", "held")
-    kit.rewrite(project / "physics" / "electrostatics.toml", "[conditions.right]", "[conditions.high]")
+    physics = project / "physics" / "electrostatics.toml"
+    physics.write_text(physics.read_text() + '\n[conditions.high]\nkind = "potential"\nvalue = "bias"\n')
     component = project / "components" / "slab" / "component.toml"
     text = component.read_text()
     component.write_text(text[:text.index("[assign.high]")])
@@ -287,4 +322,102 @@ def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tm
     assert ran.ok, ran.stdout
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["low"] and checked["high"], checked
+    assert checked["error"] < ROUND_OFF, checked
+
+
+# ------------------------------------------------------------------ two statements on a shared piece (geometry.md § 7.1)
+
+#: Each physics of the halves (`kit.halves`), the halves' every relative permittivity 1: `left` held at 0 V
+#: and its lower edge `left_lo` insulating, the top and bottom insulating; and on the right, by the case —
+#: two surface charges on the whole right side, `right` ε0 and `right2` 2ε0, its lower edge `right_lo`
+#: insulating; or the right side insulating, and a charge density ρ0 = ε0 in `all` and in each half. ε0
+#: is femkit's, as the constant the engine is handed.
+EPS0 = 8.8541878188e-12
+SHARED_PHYSICS = """\
+schema = 1
+formulation = "electrostatics"
+
+[meaning]
+2 = "per unit depth"
+
+[conditions]
+
+[conditions.left]
+kind = "potential"
+value = {value = 0, unit = "V"}
+
+[conditions.left_lo]
+kind = "insulating"
+
+[conditions.sides]
+kind = "insulating"
+"""
+CHARGES = f"""
+[conditions.right]
+kind = "surface_charge"
+value = {{value = {EPS0!r}, unit = "C/m^2"}}
+
+[conditions.right2]
+kind = "surface_charge"
+value = {{value = {2 * EPS0!r}, unit = "C/m^2"}}
+
+[conditions.right_lo]
+kind = "insulating"
+"""
+DENSITIES = '\n[conditions.right]\nkind = "insulating"\n\n[sources]\n' + "".join(
+    f'\n[sources.in_{body}]\nkind = "charge_density"\non = "{body}"\nvalue = {{value = {EPS0!r}, unit = "C/m^3"}}\n'
+    for body in ("all", "half_a", "half_b"))
+
+#: Each case: the engines it runs in; the halves' `all`, and its material; the physics' right side; the
+#: element's degree; and the exact field φ(x) as the check of its read form computes it, in NumPy.
+SHARED = {
+    "flux": (["elmer", "ngsolve"], False, None, CHARGES, 1, "3 * x"),
+    "source": (["ngsolve"], True, None, DENSITIES, 2, "2 * x - x ** 2"),
+    "coefficient": (["ngsolve"], True, "vacuum", CHARGES, 1, "3 * x"),
+}
+
+#: The check of a read form against an exact field, run inside `postprocess`: the largest distance of the
+#: potential at its nodes from φ(x), its second argument, with the units the form gives x and φ.
+SHARED_FIELD = """\
+import json, sys
+import numpy, xarray
+with xarray.open_dataset(sys.argv[1]) as nodes:
+    x, phi = nodes["x"].values, nodes["potential"].values
+    units = [nodes["x"].attrs.get("units"), nodes["potential"].attrs.get("units")]
+print(json.dumps({"nodes": int(x.size), "error": float(numpy.abs(phi - eval(sys.argv[2])).max()), "units": units}))
+"""
+
+
+@pytest.mark.parametrize("case, engine", [(c, e) for c, (engines, *_) in SHARED.items() for e in engines])
+def test_two_statements_on_one_shared_piece_each_hold_as_written(tmp_path, case, engine):
+    """Fails if two statements on one shared piece do not hold as written — a fixed value held on the
+    union of a group's regions, flux and source terms added, a coefficient one value — so some node lies
+    farther than round-off from the exact field (geometry.md § 7.1: "a value that fixes the unknown, and
+    a material's property, are one value on a piece"; "a flux, a charge on a face and a source in a body
+    are each a term over its whole group. On a shared piece the terms of both groups add"; "NGSolve's
+    library selects each group as the union of its regions"; models.md § 9.1). The halves (`kit.halves`):
+    `left` at 0 V holds on its lower edge, which `left_lo` shares; on the right side the charges ε0 and
+    2ε0 add, φ = 3x — a coefficient of `all` beside each half's, both 1, stays 1, where summed it would
+    give 1.5x; and a charge density ρ0 = ε0 in `all` and in each half adds to 2ρ0, the right side
+    insulating, φ = 2x − x², second-degree elements holding it exactly."""
+    _, every, material, right, degree, exact = SHARED[case]
+    root = tmp_path / "projects"
+    project = kit.halves(root, "halves", every=every, every_material=material)
+    (project / "physics" / "electrostatics.toml").write_text(SHARED_PHYSICS + right)
+    if degree != 1:
+        kit.rewrite(project / "studies" / f"{STUDY}.toml", "degree = 1", f"degree = {degree}")
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    step = kit.apply("study.prep", project="halves", study=STUDY, engine=engine)
+    assert step.ok(), step.issues
+    for job in ("geometry", engine):                     # one case: its job named by its engine alone
+        step = launched(step, job)
+    (form,) = (root / "halves" / "runs" / STUDY / "local" / "read").glob("*/run-001/nodes.nc")
+    work = tmp_path / "field"
+    work.mkdir()
+    (work / "field.py").write_text(SHARED_FIELD)
+    ran = kit.inside("postprocess", ["python", "field.py", form, exact], work)
+    assert ran.ok, ran.stdout
+    checked = json.loads(ran.stdout.strip().splitlines()[-1])
+    assert checked["units"] == ["m", "V"] and checked["nodes"], checked
     assert checked["error"] < ROUND_OFF, checked

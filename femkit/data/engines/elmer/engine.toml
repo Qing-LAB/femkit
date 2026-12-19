@@ -71,7 +71,3 @@ mesh = { outcome = "exact", section = "header", keyword = "Mesh DB", sign = 1, u
 scaling = { outcome = "exact", section = "simulation", keyword = "Coordinate Scaling", sign = 1, unit = "1", checked = "scaled" }
 results = { outcome = "exact", section = "header", keyword = "Results Directory", sign = 1, unit = "1", checked = "potential" }
 
-# A line on a group that shares a piece with another (translation.md § 5): what ElmerGrid does with an
-# element two groups share is not measured, so the line is written as stated, and no run checks it.
-[groups]
-shared = { outcome = "exact" }

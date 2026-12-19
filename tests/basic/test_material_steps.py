@@ -2,11 +2,11 @@
 takes it at a variable's value, a dataset held under an equivalent form, one that varies with a
 variable the step does not supply, and a value whose range is not `all` under a step that supplies
 none are each an error of `project check` at the assignment, saying what would be right, and
-`study prep` refuses a case resting on one. A body the physics reads a property in that has no
-material is an error too; a body held at a potential reads none, its engine given its map's
-placeholder, and in Elmer each held body points to its own Body Force (materials.md § 6; models.md
-§ 9.1). On copies of the layered capacitor template; the forms themselves and their checks are
-tests/basic/test_material_forms.py's."""
+`study prep` refuses a case resting on one. A body held at a potential reads none, its engine
+given its map's placeholder, and in Elmer each held body points to its own Body Force (materials.md
+§ 6; models.md § 9.1). On copies of the layered capacitor template; the forms themselves and their
+checks are tests/basic/test_material_forms.py's; a body piece no group fills or holds is the solve's
+groups check's, tests/basic/test_translation.py's (geometry.md § 7.1)."""
 
 from __future__ import annotations
 
@@ -192,23 +192,6 @@ def test_the_parameters_list_every_line_the_engine_reads_each_as_whose_value_it_
     assert (middle["written"], middle["asked"] is not None) == (False, True)
     (high,) = [r for r in rows if r["handle"] == "material:high:relative_permittivity"]
     assert (high["asked"], float(high["default"])) == (None, placeholder("elmer"))
-
-
-def test_a_body_left_without_a_material_where_the_physics_reads_it_is_an_error_and_prep_refused(slab, this_machine):
-    """Fails if a body the physics reads a property in, which the component assigns no material — the
-    slab's `low`, `high` not held — passes `project check` and prep, to fail only in the solve, where
-    femkit's library for NGSolve refuses a body with no value and what Elmer does is not measured;
-    rather than one error `unassigned` at the component's `assign` naming the body, and `study prep`
-    refused (materials.md § 6: "A body the component promises that it assigns no material, while the
-    study's formulation reads a property there, is an error of `project check` at the component's
-    `assign`, `unassigned`, naming the body … `study prep` refuses a case resting on it")."""
-    unassigning(slab, "low")
-    found = [i for i in kit.run("project.check", project=slab.name).issues if i.severity == "error"]
-    assert [(i.code, i.file, i.key, i.label) for i in found] == [("unassigned", COMPONENT, "assign", "low")]
-    assert {"low", "potential_distribution"} <= set(kit.apart(found[0].sentence))
-    with kit.refused(Refused, "has-findings", "component:slab"):
-        kit.apply("study.prep", engine="ngsolve", project=slab.name, study="potential_distribution")
-    assert not (slab / "cases").exists()
 
 
 def test_each_body_held_at_a_potential_points_to_the_body_force_holding_its_own_value_in_elmer(slab, this_machine):

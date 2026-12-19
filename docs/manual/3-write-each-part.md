@@ -578,9 +578,9 @@ material = "dielectric_2"
   a recipe's; the script is handed a third file name, `mesh.msh`, writes
   its mesh there as MSH 2.2 text (setting `Mesh.MshFileVersion` to 2.2 and
   `Mesh.Binary` to 0 first), and every group it promises must be a named
-  group of that mesh. Elmer then starts from that mesh, taking it on
-  unchanged and checking it as any mesh is; NGSolve takes no such mesh yet
-  (A mesh recipe, below).
+  group of that mesh. Each engine then starts from that mesh, taking it on
+  unchanged and checking it as any mesh is; NGSolve takes it at order 1
+  alone (A mesh recipe, below).
 - `[groups]`: every group the script promises, with its dimension — the
   frame's for a body, one less for a face, 1 for an edge in 3-D, 0 for a
   point. Every other part names only these.
@@ -713,7 +713,7 @@ group the component does not promise:
 
 ```console
 $ femkit project check --project layers
-[project check] `layers`: 2 errors; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -727,19 +727,20 @@ $ femkit project check --project layers
   x `top` is no group the component promises
       components/slab/component.toml, line 61: assign.top
       one of: `"low"`, `"left"`, `"right"`, `"high"`, `"middle"` or `"sides"`
-  x the study `potential_distribution` reads the relative permittivity of the body `high`, which this component assigns no material: assign it a material
-      components/slab/component.toml, line 53: assign
 ```
 
 `one of:` lists the groups the component promises. femkit does not judge
 whether a group suits its material. femkit may have no way to write it for
 an engine, though: for Elmer, femkit writes a material on a body alone, so
 with Elmer `study prep` stops on a material given to a face or a point, and
-names it. The other error is `high`'s, now left without a material: a body
-the physics reads a property in needs one, and one left without is an
-error at the component's `assign`, `unassigned`, naming the body and each
-study that reads it, so `study prep` stops on it. A body the physics holds
-at a potential (below) reads no property, so it needs none. Put it back:
+names it. `high` is now left without a material, and `project check` says
+nothing of it: it reads your files alone, and only the built geometry says
+which groups fill a piece, so a body group whose every piece other groups
+fill needs no material of its own. A piece of a body the physics reads a
+property in that takes a material from no group is stopped by the solve's
+groups check, before the engine runs, `unassigned`, naming the body and the
+property (chapter 7). A body the physics holds at a potential (below)
+reads no property, so it needs none. Put it back:
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
 ```diff
@@ -998,8 +999,19 @@ recipe's values it applies exactly:
   Your geometry is made once; Netgen meshes the same shapes Gmsh does.
   Netgen does not take the recipe's `sizes` and `growth`: it meshes with
   `size` as its largest element everywhere, and `study prep` says so, as a
-  note at the recipe's key, and writes the solves all the same. NGSolve takes no mesh your component's script writes yet:
-  `study prep` with it says so, at the study's `mesh`.
+  note at the recipe's key, and writes the solves all the same. A
+  component whose script writes its own mesh (above) takes it on unchanged
+  instead, at order 1, read by Netgen's reader of Gmsh's meshes; at order 2
+  `study prep` refuses the study, at its `mesh`, naming the order no route
+  makes.
+
+A piece may lie in two of your groups: an edge in both `sides` and
+`bottom_a`. Each statement holds on it as written: two charges on it add,
+and two values that fix the potential there, or two materials' values,
+must agree, or the solve's groups check stops the run. An engine's mesh
+gives each element one name, so not every route keeps such a piece in both
+groups; one that does not stops at its conversion's check, naming both
+groups, and chapter 7 says which routes keep it.
 
 The engine's route meshes with it (chapter 7); the recipe is checked first. A
 misspelled key:

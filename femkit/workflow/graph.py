@@ -18,7 +18,8 @@ names; or none, the kind its own tool. Each slot is filled from its declared sou
 generic function, never a kind's, tool's or engine's name — `_inputs`, `_outputs`, `_program`,
 `_check`: stated by the kind; `tool`, the tool's declaration, by the field it declares the slot in
 (`TOOL_FIELDS`); `route`, the stage before it, the last stage of the engine's route, by
-the role's name; `form`, its engine's — the files its engine's map declares a solve of its formulation
+the role's name — a role its tool `gives`, a file it read (`_gives_from`), taken from the run it took
+that file from; `form`, its engine's — the files its engine's map declares a solve of its formulation
 writes, and the run-status record its check writes, never its parser's write, which prep alone runs
 (workflow.md § 4); `solve`, the files the solve it takes from gives; `brings`, the standard forms
 the part it brings declares it takes (`forms`). An input that `takes_from` another takes from the
@@ -87,14 +88,16 @@ def taking(c: Checking, study: ProjectPart, engine: str) -> Sentence:
     """Why ``engine`` — one the catalogue's `engines` holds, as every command checks first — cannot
     take the mesh the study's recipe asks for, in the words its refusal at the study's `mesh` says it
     (workflow.md § 2.2)."""
-    holder = studies.cites(c, "component", study.data.component)
-    recipe = studies.cites(c, "mesh", study.data.mesh)
+    holder = studies.cites(c.opened, "component", study.data.component)
+    recipe = studies.cites(c.opened, "mesh", study.data.mesh)
     if holder is None or recipe is None:
         return say("the engine {engine} cannot take this recipe's mesh", engine=engine)
     if mesh_route(c.engines[engine].route, studies.given(holder.data)) is None:
         return say("the engine {engine} has no route to a mesh the component's script writes", engine=engine)
-    missing = [o for o in studies.orders(c, study, recipe) if not studies.takes(c, c.engines[engine].route,
-                                                                                    holder.data, o)]
+    # Each order the case's mesh has where the route makes none: the contract's, for the script's own
+    # mesh, whatever the recipe's (`studies.meshed_order`).
+    missing = list(dict.fromkeys(studies.meshed_order(o, holder.data) for o in studies.orders(c, study, recipe)
+                                 if not studies.takes(c, c.engines[engine].route, holder.data, o)))
     return (say("the route of {engine} makes no mesh at geometry order {orders}", engine=engine, orders=missing)
             if missing else say("the engine {engine} cannot take this recipe's mesh", engine=engine))
 
@@ -136,6 +139,8 @@ class Made:
     address: str
     gives: dict[str, str]                                     # each output it gives, by role: its type
     asked: dict[str, bool]                                    # each output it gives only when asked: given?
+    gives_from: dict[str, str] = field(default_factory=dict)  # each role its tool `gives`, a file it read, by
+                                                              # the role it reads it by (workflow.md § 2.3)
     takes: dict[str, Input] = field(default_factory=dict)     # each input, by role
     brings: dict[str, bytes] = field(default_factory=dict)    # what the person brings, copied in by its name
     documents: dict[str, Any] = field(default_factory=dict)   # each document it is handed, by its kind
@@ -258,6 +263,13 @@ def _program(kind: StageKind, tool: Tool | None) -> list[str] | None:
     return None if source == "form" else _given(kind.program, _gives(kind, tool))
 
 
+def _gives_from(kind: StageKind, tool: Tool | None) -> dict[str, str]:
+    """Each role a stage's tool `gives`, a file it read, by the role it reads that file by, where its
+    outputs are its tool's — a converter that writes no mesh of its own gives the one it read
+    (workflow.md § 2.3); none otherwise."""
+    return tool.declaration.gives_from() if kind.sourced("outputs") == "tool" else {}
+
+
 def _check(kind: StageKind, tool: Tool | None) -> list[str]:
     """A stage's check, by its slot's source: the kind's own, its program given by its tool where it
     names one by a placeholder; or its tool's."""
@@ -280,7 +292,7 @@ def _read_after(k: Context_, given: bool) -> set[str]:
     for name, phase in k.stages.phases.items():
         for kind_name, named in _stages(k, name, phase, given) if phase.route else ():
             kind = k.stages.kinds[kind_name]
-            if kind.sourced("inputs") == "tool":
+            if kind.sourced("inputs") == "tool" or any(i.source == "tool" for i in kind.stated_inputs().values()):
                 out |= set(_from_tool(k.tool(kind, named), "inputs").values())
     return out
 
@@ -294,15 +306,18 @@ def _brought(c: Checking, study: ProjectPart, kind: StageKind, readers: list[Pro
     if kind.brings is None:
         return [None]
     citing = next(n for n, f in studies.Study.model_fields.items() if field_extras(f).get("ref") == kind.brings)
-    return [studies.cites(c, citing, getattr(study.data, citing))]
+    return [studies.cites(c.opened, citing, getattr(study.data, citing))]
 
 
 def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"],
             part: ProjectPart | None) -> dict[str, Input]:
     """Each input of a stage, by role, from its source (workflow.md § 2.1): its tool's — each
     artifact its declaration reads, from the latest stage before it that gives its type; or the
-    kind's roles, each from its own source — `route`, the stage before it, the last stage of the
-    route or the geometry, by the role's name; `solve`, each file the solve it takes from gives;
+    kind's roles, each from its own source — `tool`, each artifact its tool's declaration reads, by
+    the name it gives it, as above; `route`, the stage before it, the last stage of the
+    route or the geometry, by the role's name, a role whose file that stage read and gives taken as it
+    took it, from the run its own run took it from (jobs.md § 2); `solve`, each file the solve it
+    takes from gives;
     `brings`, each standard form the part it brings declares it takes (`forms`), where a stage
     before it gives it — or by its type, from the latest stage before it that gives it, taking from
     the run of the stage another of its inputs comes from where the role says so (`takes_from`)."""
@@ -313,17 +328,32 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
                     return s, role
         return None
 
-    if kind.sourced("inputs") == "tool":
+    def read_by_tool() -> dict[str, Input]:
         out = {}
         for role, ty in _from_tool(tool, "inputs").items():
             source, out_role = find(ty)
             out[role] = Input(type=ty, source=source, role=out_role)
         return out
+
+    if kind.sourced("inputs") == "tool":
+        return read_by_tool()
     out, fed = {}, {}
     for role, inp in sorted(kind.stated_inputs().items(), key=lambda held: held[1].takes_from is not None):
-        if inp.source == "route":
-            out[role] = Input(type=chain[-1].gives[role], source=chain[-1], role=role, placed=inp.placed)
-            fed[role] = chain[-1]
+        if inp.source == "tool":
+            read = read_by_tool()
+            out |= read
+            feeding = {i.source.address for i in read.values()}
+            if len(feeding) == 1:               # one stage gives every file it reads: what the others take from
+                fed[role] = next(iter(read.values())).source
+        elif inp.source == "route":
+            last = chain[-1]
+            if role in last.gives_from:   # a file it read, which it gives: taken from the run it took it from
+                taken = last.takes[last.gives_from[role]]
+                out[role] = Input(type=taken.type, source=taken.source, role=taken.role, placed=inp.placed,
+                                  takes_from=[last, *taken.takes_from])
+            else:
+                out[role] = Input(type=last.gives[role], source=last, role=role, placed=inp.placed)
+            fed[role] = last
         elif inp.source == "solve":
             solve = next(s for s in reversed(chain) if s.declared.sourced("outputs") == "form")
             via = _leading(fed[inp.takes_from], solve) if inp.takes_from in fed else []
@@ -379,8 +409,8 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                  artifacts=catalogue.artifacts(ctx), programs=catalogue.programs(ctx),
                  declared=lambda kind: catalogue.declared(ctx, kind))
     units = catalogue.units(ctx)
-    component = studies.cites(c, "component", study.data.component)
-    recipe = studies.cites(c, "mesh", study.data.mesh)
+    component = studies.cites(c.opened, "component", study.data.component)
+    recipe = studies.cites(c.opened, "mesh", study.data.mesh)
     given = studies.given(component.data)
     physics = _physics(c, study)
     formulation = c.formulations[next(iter(physics.values())).data.formulation]
@@ -390,9 +420,9 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                                formulation=formulation, opened=opened,
                                check=tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
                                formulations=c.formulations, dimensions=c.dimensions, whole=c.whole)
-    readers, read_after = _readers(opened, study), _read_after(k, given)
-    held = [r for r in readers if part_state.errors(opened, r, found)]
-    readers = [r for r in readers if r not in held]
+    reading, read_after = readers(opened, study), _read_after(k, given)
+    held = [r for r in reading if part_state.errors(opened, r, found)]
+    reading = [r for r in reading if r not in held]
     origin = [*(str(p.address) for p in physics.values()), str(component.address)]   # what a solve's writer is
     #   handed is read from
     stages: dict[str, Made] = {}
@@ -405,8 +435,10 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         handed = matched = None
         if kind.sourced("outputs") == "form":     # its tool the engine: each set of its case's loop matched against
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # its map, and what its write is handed
+            report = takes.get(solving.REPORT)     # the report it takes, by its role, the key it is named by
             matched = [solving.matched(lines, k.definition, engine, units, k.artifacts,
-                                       mesh=(k.artifacts[mesh.type].file, role), route=route)
+                                       mesh=(k.artifacts[mesh.type].file, role), route=route,
+                                       report=(k.artifacts[report.type].file, solving.REPORT) if report else None)
                        for one in m.sets for lines, route in [stated_in(ctx, origins, one.case, k.definition, given)]]
             handed = [one.handed for one in matched]
         sets = [one.name for one in m.sets] if m.case.loop and (
@@ -418,7 +450,8 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         probe = Made(kind=kind_name, declared=kind,
                      program=_program(kind, tool), check=_check(kind, tool),
                      before=kind.before, record=None, id="", address="", gives=gives, asked=asked,
-                     takes=takes, brings=brings, case=m.case, case_id=m.id, values=m.definitions,
+                     gives_from=_gives_from(kind, tool), takes=takes, brings=brings, case=m.case, case_id=m.id,
+                     values=m.definitions,
                      engine=engine if "engine" in kind.per else None,
                      tool=tool.name if tool is not None else None, handed=handed, matched=matched, part=part,
                      study=study, declaration=tool.declaration if tool is not None else None,
@@ -446,7 +479,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         for name, phase in k.stages.phases.items():
             for kind_name, named in _stages(k, name, phase, given):
                 kind = k.stages.kinds[kind_name]
-                for part in _brought(c, study, kind, readers):
+                for part in _brought(c, study, kind, reading):
                     chain.append(stage(m, chain, kind_name, kind, named, part))
         order.append((m.id, list(dict.fromkeys(s.address for s in chain))))
     return Derived(opened=opened, study=study, engine=engine, stages=stages, cases=order,
@@ -471,7 +504,8 @@ def _held_back(ctx: Context, opened: Opened, part: ProjectPart, study: ProjectPa
 def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[identity.Record, cases.Case], Any]:
     """What a solve's record would hold of its writer input for a case, at every set of its loop, as
     prep builds it (models.md § 9.1; workflow.md § 4): for its engine, by its name, from the case
-    alone — the name its run reads its mesh by and the groups its engine's mesh keeps, the route's,
+    alone — the name its run reads its mesh by, and its mesh's report where its engine takes it, and
+    the groups its engine's mesh keeps, the route's,
     as the record holds them — what `case show` and a save's impact find a case's solves by, never
     its ID (`identity.of_case`). None where it cannot be built from the study as it is now."""
     def ref(field: str) -> str:
@@ -488,13 +522,16 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
         if any(p is None or p.data is None for p in (study, component, *physics.values())) \
                 or record.engine not in engines:
             return None
-        mesh = solving.mesh_of(record.documents.writer_input[0].model_dump(mode="json"))
+        written = record.documents.writer_input[0].model_dump(mode="json")
+        mesh, report = solving.own_of(written, solving.MESH), solving.own_of(written, solving.REPORT)
         placed = next(r for r, i in catalogue.stages(ctx).kinds[record.kind].stated_inputs().items() if i.placed)
         definition = engines[record.engine]
         origins = solving.Origins(study=study, component=component, physics=physics)
         try:
             held = [form.recorded(solving.matched(lines, definition, record.engine, units, artifacts,
-                                                  mesh=(mesh, placed), route=route).handed)
+                                                  mesh=(mesh, placed), route=route,
+                                                  report=(report, solving.REPORT) if report is not None else None
+                                                  ).handed)
                     for n in range(max(1, len(case.loop)))
                     for lines, route in [stated_in(ctx, origins, cases.at_set(case, n), definition,
                                                    studies.given(component.data))]]
@@ -522,7 +559,7 @@ def elsewhere(ctx: Context, c: Checking, derived: Derived, s: Made) -> list[str]
     loop — the match of the case in that engine holding nothing back (`inputs.takes_every_line`), the
     maps alone, no engine's `write` run."""
     study = derived.study
-    component = studies.cites(c, "component", study.data.component)
+    component = studies.cites(c.opened, "component", study.data.component)
     origins = solving.Origins(study=study, component=component, physics=_physics(c, study))
     given = studies.given(component.data)
     return [e for e in derived.engines or () if e != derived.engine and all(
@@ -572,12 +609,14 @@ def _leading(start: Made, target: Made) -> list[Made]:
 
 def _physics(c: Checking, study: ProjectPart) -> dict[str, ProjectPart]:
     """Each physics the study's steps name, by its name: one for each step, as your study names it."""
-    return {s.physics: studies.cites(c, "physics", s.physics, studies.PhysicsStep) for s in study.data.steps.values()}
+    return {s.physics: studies.cites(c.opened, "physics", s.physics, studies.PhysicsStep)
+            for s in study.data.steps.values()}
 
 
-def _readers(opened: Opened, study: ProjectPart) -> list[ProjectPart]:
+def readers(opened: Opened, study: ProjectPart) -> list[ProjectPart]:
     """Each part whose reading relation, as the layout declares it, names the study (workflow.md
-    § 2.1, `per = reader`), in the reading order."""
+    § 2.1, `per = reader`), in the reading order: what brings the stages of a kind `per` reader, and
+    what prep's basis holds the files of beside the parts the study uses (workflow.md § 7)."""
     out = []
     for kind_name, kind in opened.layout.kinds.items():
         if kind.reads is None:

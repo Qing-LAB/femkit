@@ -26,24 +26,33 @@ the fields below:
   frame's `dimension`, the `groups` it promises, each with its dimension, and `mesh`, the geometry
   order of the mesh the script writes too where the contract declares one (null where it does
   not); the check writes the geometry's shapes as BREP always (geometry.md § 8), schema 3;
-- `groups` — `groups.json`, what the geometry stage's check observed (geometry.md § 7), schema 4:
+- `groups` — `groups.json`, what the geometry stage's check observed (geometry.md § 7), schema 5:
   the frame's `dimension`; each promised group's `dimension` and its `pieces` — the geometry's
   entities in it, each by its dimension and tag, with its `centre`, three coordinates in the
   frame's unit, and its `measure`, its length, area or volume, 0 for a point, as Gmsh reads them
-  from the geometry, for the carry of the groups onto Netgen's shapes (geometry.md § 8);
-  `unpromised`, each group the script made that the contract does not promise, alike with its name;
+  from the geometry, for the carry of the groups onto Netgen's shapes (geometry.md § 8), and, for a
+  piece of the frame's dimension, a body, its `faces`, each by its tag: those on its surface and
+  those embedded in it (geometry.md § 7.1); `unpromised`, each group the script made that the
+  contract does not promise, alike with its name;
 - `recipe` — `recipe.json`, what the mesh stage is handed (geometry.md §§ 5, 6), schema 2: the
   frame's `dimension` and promised `groups`, and the recipe resolved in the frame's unit —
   `size`, `order`, `growth` (null where unset) and `sizes`;
 - `regions` — `regions.json`, a mesher's region map (geometry.md § 5), schema 2: each group's
   `dimension` and its number of `elements`;
-- `handed` — `handed.json`, what a conversion is handed (geometry.md § 8): the frame's
-  `dimension` and the `groups` it hands the engine, each with its dimension;
+- `handed` — `handed.json`, what a conversion is handed (geometry.md §§ 7.1, 8), schema 2: the
+  frame's `dimension`, the `groups` it hands the engine, each with its dimension, the levels at which
+  its converter keeps a piece two of them share in each, `keeps_shared`, and the converter, `tool`;
 - `report` — `report.json`, the engine's mesh report (geometry.md § 8), schema 3: each handed
   group's `regions` as the engine names them — Elmer's whole numbers, NGSolve's region names —
   and its number of `elements` there;
-- `names` — `names.json`, each group name a solve's input uses, which the names check reads
-  (models.md § 9.1);
+- `on_groups` — `on_groups.json`, what the solve's groups check holds to the built geometry
+  (geometry.md § 7.1, item 4), derived from the solve's writer input when prep writes the folder and
+  never a part of its record (workflow.md § 4): the frame's `dimension`; each group the input states
+  something on, with its level (`groups`); the `properties` the formulation reads; and `sets`, each
+  set of the case's loop — one, unnamed, where it has none; in a run of sets, each set's folder holds
+  its own, that set alone (jobs.md § 5.6) — with its `name`, each value that fixes
+  an unknown, by the unknown's name, on each group, `fixed`, and each property's value on each group a
+  material fills, `filled`, each value in SI with its unit (`VALUED`);
 - `parameters` — `parameters.json`, each parameter of a solve's form as asked: its `handle`, the
   `section` and `keyword` the engine names it by, its `default` and what is `asked`;
 - `status` — a solve's `status.json`, the run-status record its engine's parser's status writes
@@ -77,9 +86,11 @@ the fields below:
   each share's `folder`, the `run` it was read in by its path from this run, its `file` and its
   `sha256`, whether `--from` named it (`named`), the run whose record it was read `through`, and
   the name it was `placed` under in the run, its link's name (`in_run`);
-- `checked` — a run's `checked.json`, a stage's check's verdict (jobs.md §§ 2, 5.1), schema 3:
-  `passed`, its `reason`, a sentence (`SENTENCE`), null when passed, and the `warnings` a passed run
-  carries, each its `code` and its `sentence`;
+- `checked` — a run's `checked.json`, a stage's check's verdict (jobs.md §§ 2, 5.1), schema 4:
+  `passed`, its `reason`, a code and its sentence (`CODED`), null when passed, and the `warnings` a
+  passed run carries, each its `code` and its `sentence`;
+- `before` — a run's `before.json`, the verdict of the program its request runs before its command
+  (jobs.md §§ 2, 5.1): `passed`, and its `reason`, null when passed, else a code and its sentence;
 - `outputs` — a run's `outputs.json`, written by a stage's check when it passed (jobs.md § 2):
   `files`, each output the stage wrote, by its path from the run — a folder's file by file — with
   its SHA-256;
@@ -88,6 +99,11 @@ the fields below:
   none, else a code and its sentence, as a verdict's warning is (`CODED`);
 - `finished` — a run's `finished.json`, written at its end by the one reader of "finished" where
   the run finished (jobs.md § 5.2): the `time`;
+- `install` — the install of its environment a run entered, which the opener reads from the
+  prefix's manifest and hands back, and the run script adds to `started.json` as `install` (jobs.md
+  §§ 4, block 9; 4.1; 5.1): the manifest's `install_fingerprint`, `lock_sha256` and `version`, each
+  by the manifest's own name (envs.md § 4.3), and `why`, null; or, where none was read, each null
+  and `why` none was, a sentence (`SENTENCE`);
 - `sets` — a run of sets' `sets.json`, its index (jobs.md § 5.6): each set's `name`, in order, and,
   for one taken over, the run it was computed in, `taken_from`.
 
@@ -106,7 +122,7 @@ the dimension of a level in a frame (`dimension_of`): for every writer, conversi
 job or in femkit's process, and for the map's schema model, the formulations' `levels`, the meshers'
 and the converters' `keeps`, which read the words here. Beside them, the one way a message calls a
 group (`called`, translation.md § 4): by its level, a body or a face; below that by its own
-dimension, an edge or a point.
+dimension, an edge or a point — and the one way it calls a group's elements (`elements_called`).
 """
 
 from __future__ import annotations
@@ -152,8 +168,11 @@ NUMBER = float
 #: parameters, a read's and an observe stage's own (workflow.md § 4). What a stage's programs leave:
 #: the groups a built geometry holds, a mesher's region map, an engine's mesh report, a solve's
 #: run-status record.
-INPUTS, CONTRACT, RECIPE, HANDED, NAMES, PARAMETERS, READ, OBSERVE = (
-    "inputs", "contract", "recipe", "handed", "names", "parameters", "read", "observe")
+INPUTS, CONTRACT, RECIPE, HANDED, PARAMETERS, READ, OBSERVE = (
+    "inputs", "contract", "recipe", "handed", "parameters", "read", "observe")
+#: What the solve's groups check holds to the built geometry: derived from the solve's writer input as
+#: prep writes the folder, no part of its record (geometry.md § 7.1, item 4; workflow.md § 4).
+ON_GROUPS = "on_groups"
 #: An observe stage's attributes document: the one store's attributes of what it writes, derived as
 #: prep writes the folder from its `observe` document and its part's file, no part of its record
 #: (workflow.md § 4).
@@ -173,19 +192,32 @@ GROUPS, REGIONS, REPORT, STATUS = "groups", "regions", "report", "status"
 #: The records a stage's run holds (jobs.md §§ 2, 5.1), each a document of this module's: its
 #: check's verdict and, when passed, each output's SHA-256, each written by `judged`; what its
 #: program's functions returned; what it shared, written by the opener; how it ended, written by its
-#: run script; and, where it finished, the one reader of "finished"'s answer — named here once, for
+#: run script; where it finished, the one reader of "finished"'s answer; and the verdict of what its
+#: request runs before its command, written by that program (`before_judged`) — named here once, for
 #: the programs beside it and for femkit, which reads its run's catalogue and its run's records by
 #: them.
-CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED = "checked", "outputs", "returned", "shared", "ended", "finished"
+CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, BEFORE = (
+    "checked", "outputs", "returned", "shared", "ended", "finished", "before")
 #: A run of sets' index, written by its run as it starts and at its end (jobs.md § 5.6).
 SETS = "sets"
-RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS)
+#: The install of its environment a run entered, which the opener hands the run script for
+#: `started.json` (jobs.md §§ 4, block 9; 4.1): a run's record with no file of its own.
+INSTALL = "install"
+#: The records a run holds each in a file of its own, which the run's catalogue names
+#: (`femkit/data/jobs/files.toml`).
+FILED = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS, BEFORE)
+#: Every record a run holds, the run's own and never its stage's (models.md § 9.4): those in files
+#: of their own, and the install it entered, which its start record holds.
+RECORDS = (*FILED, INSTALL)
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
-SCHEMAS: dict[str, int] = {INPUTS: 3, CONTRACT: 3, GROUPS: 4, RECIPE: 2, REGIONS: 2, REPORT: 3, NAMES: 2, PARAMETERS: 2,
-                           CHECKED: 3, OBSERVE: 8, READ: 2, RETURNED: 2, STATUS: 2, ENDED: 2}
+SCHEMAS: dict[str, int] = {INPUTS: 3, CONTRACT: 3, GROUPS: 5, RECIPE: 2, REGIONS: 2, REPORT: 3, HANDED: 2,
+                           PARAMETERS: 2, CHECKED: 4, OBSERVE: 9, READ: 2, RETURNED: 2, STATUS: 2, ENDED: 2}
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
+#: A piece of the frame's dimension, a body, with its faces, each by its tag: those on its surface and
+#: those embedded in it (geometry.md §§ 7, 7.1).
+BODY_PIECE = {**PIECE, "faces": [int]}
 #: A sentence as a document holds it (`Sentence.data`, core.md § 12): its template, and each value by
 #: its name as its pieces, each a text set apart or not.
 SENTENCE = {"template": str, "values": Each([{"text": str, "apart": bool}])}
@@ -193,6 +225,9 @@ SENTENCE = {"template": str, "values": Each([{"text": str, "apart": bool}])}
 #: (jobs.md § 5.1).
 CODED = {"code": str, "sentence": SENTENCE}
 DIMENSIONS = Each(int)   # each group by name, with its dimension
+#: A value the solve's groups check compares, in SI, with its unit: a real number, or a complex one
+#: `{"complex": [real, imaginary]}` (geometry.md § 7.1, item 4).
+VALUED = {"value": (NUMBER, {"complex": [NUMBER]}), "unit": str}
 #: Any JSON value of finite numbers: a value a script reads under `defs`, whatever its table holds.
 ANY = object()
 #: What a script reads under `defs` at one set, by name (translation.md § 9).
@@ -211,14 +246,15 @@ SHAPES = {
     INPUTS: {"defs": NAMED},
     DEFS: {"sets": [{"name": (str, None), "defs": NAMED}]},
     CONTRACT: {"dimension": int, "groups": DIMENSIONS, "mesh": (int, None)},
-    GROUPS: {"dimension": int, "groups": Each({"dimension": int, "pieces": [PIECE]}),
-             "unpromised": [{"name": str, "dimension": int, "pieces": [PIECE]}]},
+    GROUPS: {"dimension": int, "groups": Each({"dimension": int, "pieces": [(PIECE, BODY_PIECE)]}),
+             "unpromised": [{"name": str, "dimension": int, "pieces": [(PIECE, BODY_PIECE)]}]},
     RECIPE: {"dimension": int, "groups": DIMENSIONS, "size": NUMBER, "order": int, "growth": (NUMBER, None),
              "sizes": Each(NUMBER)},
     REGIONS: {"groups": Each({"dimension": int, "elements": int})},
-    HANDED: {"dimension": int, "groups": DIMENSIONS},
+    HANDED: {"dimension": int, "groups": DIMENSIONS, "keeps_shared": [str], "tool": str},
     REPORT: {"groups": Each({"regions": [(int, str)], "elements": int})},
-    NAMES: {"names": [str], "shared": {"note": (SENTENCE, None)}},
+    ON_GROUPS: {"dimension": int, "groups": Each(str), "properties": [str],
+                "sets": [{"name": (str, None), "fixed": Each(Each(VALUED)), "filled": Each(Each(VALUED))}]},
     PARAMETERS: {"rows": [{"handle": str, "section": str, "keyword": (str, None), "default": (str, None),
                            "asked": (str, None), "written": bool}]},
     STATUS: {"outcome": str, "exit": (int, None), "reason": (SENTENCE, None),
@@ -230,18 +266,33 @@ SHAPES = {
     OBSERVE: {"observables": Each({"function": str, "type": str, "unit": str, "dims": Each(str), "line": (int, None)}),
               "sets": [{"name": (str, None), "defs": NAMED}],
               "loop": [{"dimension": str, "coordinates": [{"name": str, "values": [(NUMBER, str)], "unit": str}]}],
-              "solve": str, "script": str,
+              "solve": str,
               "attributes": {**PROVENANCE, "part": str}},
     ATTRIBUTES: {"file": Each((str, int)), "variables": Each(STORED), "coordinates": Each(STORED)},
     RETURNED: {"refused": [{"what": str, "why": SENTENCE}]},
     SHARED: {"shares": [{"folder": str, "file": str, "run": str, "sha256": str, "named": bool,
                          "through": (str, None), "placed": (str, None)}]},
-    CHECKED: {"passed": bool, "reason": (SENTENCE, None), "warnings": [CODED]},
+    CHECKED: {"passed": bool, "reason": (CODED, None), "warnings": [CODED]},
+    BEFORE: {"passed": bool, "reason": (CODED, None)},
     OUTPUTS: {"files": Each(str)},
     ENDED: {"status": int, "time": str, "reason": (CODED, None)},
     FINISHED: {"time": str},
     SETS: {"sets": [{"name": str, "taken_from": (str, None)}]},
+    INSTALL: {"install_fingerprint": (str, None), "lock_sha256": (str, None), "version": (str, None),
+              "why": (SENTENCE, None)},
 }
+#: The kinds of document a stage may be handed, and its record holds: every kind but a run's records,
+#: which are the run's own, never the stage's (models.md § 9.4) — read by the stage record's model
+#: (`identity.Documents`) and by the check of the stage kinds' documents (`catalogue`).
+STAGE_DOCUMENTS = tuple(k for k in SHAPES if k not in RECORDS)
+#: The key of the install document that says why none was read; each other key is the manifest's own
+#: name for what it holds, read by that name (`INSTALL`; envs.md § 4.3).
+WHY = "why"
+#: The keys of an environment's manifest the install a run entered is: each of the install
+#: document's but `WHY`, the opener reading these alone. The envs domain's model of the manifest
+#: names them (`envs/records.py`, `Manifest`); a run cannot import it, and a basic test holds the
+#: opener's reading to that model over the same file (framework.md § 5).
+INSTALL_KEYS = tuple(k for k in SHAPES[INSTALL] if k != WHY)
 
 
 def make(kind: str, **fields) -> dict:
@@ -296,25 +347,47 @@ def write_bytes(path: str, data: bytes) -> None:
     os.replace(part, path)
 
 
-def judged(checked: str, outputs: str, reason: Sentence | None, files: list[str],
+#: The codes a check refuses with, each a reason's kind, which a reader tells apart by its code and
+#: never by its words (jobs.md § 5.1): its command did not exit 0; a document or a call not of its
+#: shape; a file it holds to not written; a file that does not open; a group a mesh, a report or a
+#: geometry does not hold by the one rule of a mesh's groups (`report.held`); a geometry holding pieces
+#: above its frame's dimension; a value its program refused. Each program's own codes beside it.
+COMMAND_EXITED, MALFORMED, NOT_WRITTEN, UNREADABLE, NOT_HELD, ABOVE_FRAME, REFUSED = (
+    "command-exited", "malformed", "not-written", "unreadable", "not-held", "above-frame", "refused")
+
+
+def coded(code: str, sentence: Sentence) -> dict:
+    """A code and its sentence as a document holds them (`CODED`): a check's reason, a warning, how a
+    run ended."""
+    return {"code": code, "sentence": sentence.data()}
+
+
+def judged(checked: str, outputs: str, reason: "tuple[str, Sentence] | None", files: list[str],
            warnings: tuple[tuple[str, Sentence], ...] = ()) -> None:
     """A stage's check's two records (jobs.md §§ 2, 5.1): when ``reason`` is None, each of
     ``files`` — the stage's outputs, by their paths as given, a folder by each file in it — with its
     SHA-256, into ``outputs``, each made read-only; then the verdict into ``checked``, passed with
-    its ``warnings``, each its code and its sentence, or failed with ``reason`` — each sentence
-    written whole, its template and its values (core.md § 12) — a check never passing a run whose
-    command did not exit 0 (`command_status`). The verdict is written last, so a passed one is never
-    read without what it recorded."""
+    its ``warnings``, each its code and its sentence, or failed with ``reason``, its code and its
+    sentence — each sentence written whole, its template and its values (core.md § 12) — a check
+    never passing a run whose command did not exit 0 (`command_status`), `command-exited`. The
+    verdict is written last, so a passed one is never read without what it recorded."""
     if reason is None and command_status():
-        reason = say("the command exited {status}", status=command_status())
+        reason = (COMMAND_EXITED, say("the command exited {status}", status=command_status()))
     if reason is None:
         every = [f for given in files for f in files_of(given)]
         write(outputs, OUTPUTS, make(OUTPUTS, files={f: sha256(f) for f in every}))
         for f in every:   # what a workflow shares is never changed where it was made (jobs.md § 2)
             os.chmod(f, os.stat(f).st_mode & ~0o222)
-    write(checked, CHECKED, make(CHECKED, passed=reason is None, reason=reason.data() if reason is not None else None,
-                                 warnings=[{"code": code, "sentence": said.data()} for code, said in warnings]
-                                 if reason is None else []))
+    write(checked, CHECKED, make(CHECKED, passed=reason is None, reason=coded(*reason) if reason is not None else None,
+                                 warnings=[coded(code, said) for code, said in warnings] if reason is None else []))
+
+
+def before_judged(path: str, reason: "tuple[str, Sentence] | None") -> int:
+    """The verdict of a program a request runs before its command, written whole into ``path``, its
+    `before.json` (jobs.md §§ 2, 5.1): passed, or failed with ``reason``, its code and its sentence;
+    and the status it exits with, 0 when it passed, else 1, the reason its last line (`stop`)."""
+    write(path, BEFORE, make(BEFORE, passed=reason is None, reason=coded(*reason) if reason is not None else None))
+    return 0 if reason is None else stop(reason[1])
 
 
 def _carried(exc: BaseException) -> Sentence | None:
@@ -337,10 +410,22 @@ def ended(exc: BaseException) -> Sentence:
     return _carried(exc) or Sentence.plain("".join(traceback.format_exception_only(exc)).strip())
 
 
-def reason_of(problems: list[Sentence]) -> Sentence | None:
-    """The one reason a check's problems give (core.md § 12: several problems, several sentences):
-    none for none; else each its own sentence, `; ` between them — one alone itself (`lines`)."""
-    return lines(problems, "; ") if problems else None
+def reason_of(problems: "list[tuple[str, Sentence]]") -> "tuple[str, Sentence] | None":
+    """The one reason a check's problems give, each its code and its sentence (core.md § 12: several
+    problems, several sentences): none for none; else the first problem's code, and each its own
+    sentence, `; ` between them — one alone itself (`lines`)."""
+    return (problems[0][0], lines([s for _, s in problems], "; ")) if problems else None
+
+
+def install_said(install: dict) -> Sentence:
+    """An install document in words (`INSTALL`), the one way the opener's line and `case show` say it
+    (jobs.md §§ 4.1, 5.1; workflow.md § 7): its version, its install fingerprint and its lock's
+    SHA-256, each as it is given — the opener's whole, `case show`'s shortened as it shortens every
+    SHA-256 — or, where none was read, why."""
+    if install[WHY] is not None:
+        return say("none read: {why}", why=Sentence.of(install[WHY]))
+    return say("version {version}, install fingerprint {fingerprint}, lock {lock}", version=install["version"],
+               fingerprint=install["install_fingerprint"], lock=install["lock_sha256"])
 
 
 def stop(reason: Sentence, status: int = 1) -> int:
@@ -424,6 +509,18 @@ def called(dimension: int, frame: int) -> str | None:
     holds no group of (`placed`)."""
     level = placed(dimension, frame)
     return None if level is None else BY_LEVEL.get(level) or BY_DIMENSION[dimension]
+
+
+#: How a message calls a group's elements (geometry.md § 8): a face's, its boundary pieces; any other
+#: group's by the plain word, its elements.
+ELEMENTS_BY_LEVEL = {BOUNDARY: "boundary pieces"}
+ELEMENTS = "elements"
+
+
+def elements_called(dimension: int, frame: int) -> str:
+    """The elements of a group of ``dimension`` in a geometry of ``frame``'s dimension as a message
+    calls them: `boundary pieces` of a face, `elements` of any other group."""
+    return ELEMENTS_BY_LEVEL.get(placed(dimension, frame), ELEMENTS)
 
 
 def _wrong(value, shape, at: str) -> Sentence | None:

@@ -936,12 +936,14 @@ def test_a_verb_whose_request_pairs_a_field_with_no_such_field_is_refused_where_
 
 def test_a_plan_whose_facts_changed_is_refused_before_any_step_and_offered_again():
     """Fails if a plan applies though the facts it rests on changed since it was made, runs a step
-    first, or refuses without offering the same request planned again (api.md § 3)."""
+    first, or refuses without offering the same request planned again, or without naming the fact
+    that changed by its key, its subject (api.md § 3: "The refusal names each fact that changed by its
+    key, as data, its subject the first")."""
     ctx = Context.from_process()
     SHELF["book"] = "draft"
     plan = Shelve.plan(Shelve.request(), ctx)
     SHELF["book"] = "revised"
-    with refused(PlanStale, "basis-changed", "toy") as caught:
+    with refused(PlanStale, "basis-changed", "state") as caught:
         Shelve.apply(plan, ctx)
     assert [a.call.operation for a in caught.value.next] == ["toy.shelve"]
     assert not operations_root("toy").exists()                     # no step ran

@@ -77,7 +77,7 @@ def test_a_promised_group_the_script_does_not_make_fails_the_check_naming_it(tmp
     contract["groups"] |= {"ghost": 1, "left": 2}
     result = check(tmp_path, contract)
     assert not result.ok
-    reason = Sentence.of(json.loads((tmp_path / "checked.json").read_text())["reason"])
+    reason = Sentence.of(json.loads((tmp_path / "checked.json").read_text())["reason"]["sentence"])
     assert {"ghost", "left"} <= set(kit.apart(reason)), result.stdout
     assert {"name": "left", "dimension": 1} in [{k: g[k] for k in ("name", "dimension")}
                                                  for g in observed(tmp_path)["unpromised"]]
@@ -93,9 +93,62 @@ def test_a_geometry_holding_more_dimensions_than_its_frame_fails_the_check(tmp_p
                                  "gmsh.write(sys.argv[1])\ngmsh.finalize()\n", {}, "geometry.xao").ok
     result = check(tmp_path, documents.make("contract", dimension=2, groups={"domain": 3}, mesh=None))
     assert not result.ok
-    reason = Sentence.of(json.loads((tmp_path / "checked.json").read_text())["reason"])
+    reason = Sentence.of(json.loads((tmp_path / "checked.json").read_text())["reason"]["sentence"])
     assert {k: "".join(p.text for p in v) for k, v in reason.values.items()} == {"dimension": "3", "frame": "2"}, \
         result.stdout
+
+
+#: A unit square with a segment inside it, fragmented into it so the mesh conforms to it, a script of the
+#: test's own (geometry.md § 2): the body `domain`, its four sides `rim`, and the segment `slit`, a face
+#: embedded in the body.
+SLIT = """
+import sys
+import gmsh
+gmsh.initialize()
+square = gmsh.model.occ.addRectangle(0, 0, 0, 1, 1)
+slit = gmsh.model.occ.addLine(gmsh.model.occ.addPoint(0.25, 0.5, 0), gmsh.model.occ.addPoint(0.75, 0.5, 0))
+out, children = gmsh.model.occ.fragment([(2, square)], [(1, slit)])
+gmsh.model.occ.synchronize()
+(body,) = [t for d, t in out if d == 2]
+inside = [t for _, t in children[1]]
+rim = [t for _, t in gmsh.model.getEntities(1) if t not in inside]
+gmsh.model.setPhysicalName(2, gmsh.model.addPhysicalGroup(2, [body]), "domain")
+gmsh.model.setPhysicalName(1, gmsh.model.addPhysicalGroup(1, rim), "rim")
+gmsh.model.setPhysicalName(1, gmsh.model.addPhysicalGroup(1, inside), "slit")
+gmsh.write(sys.argv[1])
+gmsh.finalize()
+"""
+
+
+def tags(groups: dict, *names: str, right_of: float | None = None, left_of: float | None = None) -> list[int]:
+    """The tags of the pieces of the groups ``names`` in a `groups` document — those whose centre lies
+    right of x = ``right_of``, or left of x = ``left_of``, where given — each once, in order."""
+    return sorted({p["tag"] for n in names for p in groups["groups"][n]["pieces"]
+                   if (right_of is None or p["centre"][0] > right_of) and (left_of is None or p["centre"][0] < left_of)})
+
+
+def test_the_geometry_check_lists_each_body_pieces_faces_on_its_surface_and_inside_it(tmp_path):
+    """Fails if the geometry's check does not list each body piece's faces, on its surface and embedded in
+    it, so the groups check would miss a face fixed at another value on a held body (geometry.md § 7.1,
+    item 1: "The geometry stage's check writes each group's pieces into `groups.json`, and for each piece
+    of a body, its faces: on its surface and inside it"; § 7). The slab's `high`: `right`, `middle` and the
+    edges of `sides` right of x = 0.5; its `low`, `left`, `middle` and those left of it. A square with a
+    segment inside it: its four sides and the segment."""
+    slab = tmp_path / "slab"
+    slab.mkdir()
+    assert check(slab, template_geometry("layered_capacitor", slab)).ok
+    groups = observed(slab)
+    (high,), (low,) = groups["groups"]["high"]["pieces"], groups["groups"]["low"]["pieces"]
+    assert high["faces"] == sorted(tags(groups, "right", "middle") + tags(groups, "sides", right_of=0.5))
+    assert low["faces"] == sorted(tags(groups, "left", "middle") + tags(groups, "sides", left_of=0.5))
+    square = tmp_path / "square"
+    square.mkdir()
+    assert kit.drawing(square, SLIT, {}, "geometry.xao").ok
+    assert check(square, documents.make("contract", dimension=2, groups={"domain": 2, "rim": 1, "slit": 1},
+                                        mesh=None)).ok
+    groups = observed(square)
+    (domain,) = groups["groups"]["domain"]["pieces"]
+    assert domain["faces"] == tags(groups, "rim", "slit") and len(tags(groups, "rim")) == 4
 
 
 def test_a_size_on_a_group_refines_the_mesh_near_it(tmp_path):
@@ -215,21 +268,54 @@ def netgen(work: Path, contract: dict, size: float):
                                        *[files.get(a, a) for a in mesher.check[3:]]], work)
 
 
-@pytest.mark.parametrize("template", ["laplace_square", "layered_capacitor"])
+#: The Laplace square's script with `bottom_a`, the first half of its bottom side, an edge `sides` holds
+#: too: the square cut at the bottom's midpoint, so its bottom is two edges, and the one with x < side / 2
+#: named `bottom_a` as well (geometry.md § 7.1).
+SHARED_SQUARE = (
+    ("        square = gmsh.model.occ.addRectangle(0, 0, 0, side, side)\n",
+     "        square = gmsh.model.occ.addRectangle(0, 0, 0, side, side)\n"
+     "        cut = gmsh.model.occ.addPoint(side / 2, 0, 0)\n"
+     "        (square,) = [t for d, t in gmsh.model.occ.fragment([(2, square)], [(0, cut)])[0] if d == 2]\n"),
+    ('        name(1, sides, "sides")\n',
+     '        name(1, sides, "sides")\n'
+     '        name(1, [c for c in sides if gmsh.model.occ.getCenterOfMass(1, c)[0] < side / 2\n'
+     '                 and abs(gmsh.model.occ.getCenterOfMass(1, c)[1]) < near], "bottom_a")\n'))
+
+
+def shared_square(work: Path) -> dict:
+    """The Laplace square with `bottom_a` inside `sides` (`SHARED_SQUARE`), built in ``work`` by its
+    script inside the `gmsh` environment, as the geometry stage runs it (`kit.drawing`), into
+    `geometry.xao`: its contract."""
+    script = (catalogue.templates(ctx())["laplace_square"] / "components" / "square" / "geometry.py").read_text()
+    for old, new in SHARED_SQUARE:
+        assert script.count(old) == 1, old
+        script = script.replace(old, new)
+    built = kit.drawing(work, script, {"side": 1.0}, "geometry.xao")
+    assert built.ok, built.stdout
+    return documents.make("contract", dimension=2, groups={"domain": 2, "left": 1, "right": 1, "sides": 1,
+                                                           "bottom_a": 1}, mesh=None)
+
+
+@pytest.mark.parametrize("template", ["laplace_square", "layered_capacitor", "bottom_a inside sides"])
 def test_netgen_meshes_a_templates_geometry_with_every_promised_group_named(tmp_path, template):
     """Fails if Netgen's meshing of a template's geometry fails, or its mesh — as NGSolve reads
     `mesh.vol` back — leaves out a promised group, or the one mesh check refuses it; or its report
-    does not give each promised group its own name as its region, with the elements the region map
-    counts (geometry.md § 8: "It writes `mesh.vol`, its region map and its report. Its regions are
-    the group names themselves"; § 5)."""
-    contract = template_geometry(template, tmp_path)
+    does not give each promised group its regions, with the elements the region map counts: a piece in
+    one group alone named by that group, a piece two groups share named after both (geometry.md § 7.1:
+    "the shape of a piece that two groups share is named after both, in the order of their names,
+    joined by `+`: `bottom_a+sides`. A piece in one group alone is named by that group, as before. The
+    report lists each group's regions (§ 8): `sides` holds `sides` and `bottom_a+sides`, and
+    `bottom_a` holds `bottom_a+sides`"; § 5)."""
+    contract = shared_square(tmp_path) if template == "bottom_a inside sides" else template_geometry(template, tmp_path)
     assert check(tmp_path, contract).ok
     result = netgen(tmp_path, contract, size=0.1)
     assert result.ok, result.stdout
     regions = documents.check("regions", read_json(tmp_path / "regions.json"))["groups"]
     report = documents.check("report", read_json(tmp_path / "report.json"))["groups"]
     assert {n: g["dimension"] for n, g in regions.items()} == contract["groups"]
-    assert {n: g["regions"] for n, g in report.items()} == {n: [n] for n in contract["groups"]}
+    shared = {"sides": ["bottom_a+sides", "sides"], "bottom_a": ["bottom_a+sides"]} if "bottom_a" in contract["groups"] \
+        else {}
+    assert {n: sorted(g["regions"]) for n, g in report.items()} == {n: shared.get(n, [n]) for n in contract["groups"]}
     assert all(report[n]["elements"] == regions[n]["elements"] > 0 for n in regions), (regions, report)
     assert set(read_json(tmp_path / "outputs.json")["files"]) == {"regions.json", "mesh.vol", "report.json"}
 
@@ -250,7 +336,53 @@ def test_a_group_of_points_netgen_keeps_none_of_in_2d_is_named_by_the_mesh_check
     result = netgen(tmp_path, contract, size=0.25)
     assert not result.ok, result.stdout
     reason = json.loads((tmp_path / "checked.json").read_text())["reason"]
-    assert reason["values"]["group"] == [{"text": "corner", "apart": True}]
+    assert reason["sentence"]["values"]["group"] == [{"text": "corner", "apart": True}]
+
+
+#: The Laplace square's groups, as its contract promises them.
+SQUARE_GROUPS = {"domain": 2, "left": 1, "right": 1, "sides": 1}
+
+
+def readgmsh(work: Path, groups: dict):
+    """The pass-through's region map of `<work>/given.msh`, the script's own mesh, for ``groups``; then
+    `readgmsh`'s program and its check, each run with the arguments its declaration gives it, in the
+    environment the run layer's table gives it (geometry.md § 8), the check handed the geometry's
+    check's `groups.json`: the check's result."""
+    write_json(work / "recipe.json", documents.make("recipe", dimension=2, groups=groups, size=0.1, order=1,
+                                                    growth=None, sizes={}))
+    passed = inside("gmsh", ["python", *staged("stages/pass_mesh.py", work), "given.msh", "recipe.json", "mesh.msh",
+                             "regions.json"], work)
+    assert passed.ok, passed.stdout
+    converter = catalogue.converters(ctx())["readgmsh"]
+    runs = catalogue.tools(ctx()).converters["readgmsh"]
+    write_json(work / "handed.json", documents.make("handed", dimension=2, groups=groups,
+                                                    keeps_shared=converter.kept_shared(2), tool="readgmsh"))
+    files = {"{given}": "mesh.msh", "{handed}": "handed.json", "{report}": "report.json", "{groups}": "groups.json",
+             "{checked}": "checked.json", "{outputs}": "outputs.json"}
+    read = inside(runs, ["python", *staged(converter.program, work), *[files.get(a, a) for a in converter.arguments]],
+                  work)
+    assert read.ok, read.stdout
+    return inside(runs, ["python", *staged(converter.check[2], work), *[files.get(a, a) for a in converter.check[3:]]],
+                  work)
+
+
+def test_readgmsh_reports_each_group_as_the_region_map_has_it(tmp_path):
+    """Fails if `readgmsh` and its check, run as declared, give a report whose groups, regions or
+    elements are not the region map's (geometry.md § 8). The Laplace square's script meshes the square
+    itself at order 1 (`kit.meshing_itself`)."""
+    script = kit.meshing_itself(kit.copy_template(tmp_path / "projects", "laplace_square")).read_text()
+    groups = dict(SQUARE_GROUPS)
+    work = tmp_path / "work"
+    work.mkdir()
+    built = kit.drawing(work, script, {"side": 1.0}, "geometry.xao", "given.msh")
+    assert built.ok, built.stdout
+    assert check(work, documents.make("contract", dimension=2, groups=groups, mesh=1), "given.msh").ok
+    result = readgmsh(work, groups)
+    regions = documents.check("regions", read_json(work / "regions.json"))["groups"]
+    report = documents.check("report", read_json(work / "report.json"))["groups"]
+    assert result.ok and verdict(work)["warnings"] == [], result.stdout
+    assert {n: g["regions"] for n, g in report.items()} == {n: [n] for n in groups}
+    assert {n: g["elements"] for n, g in report.items()} == {n: g["elements"] for n, g in regions.items()}
 
 
 def test_the_gmsh_environments_own_check_passes(tmp_path):

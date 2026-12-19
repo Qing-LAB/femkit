@@ -17,9 +17,13 @@ path = "ngsolve/parser.py"
 solve = "ngsolve/solve.py"
 
 # Its route (definitions.md § 4): Netgen's meshing of the geometry, whose mesh NGSolve reads as it is,
-# then the solve. No route for a mesh the component's script writes until slice 2.
+# then the solve; and, for a mesh the component's script writes, the pass-through, then Netgen's reader
+# of Gmsh's mesh, whose report is written of the very MSH the solve reads, given on through its run.
 [route.mesh.geometry]
 stages = [{ kind = "mesh", tool = "netgen" }]
+
+[route.mesh.given]
+stages = [{ kind = "mesh", tool = "given" }, { kind = "convert", tool = "readgmsh" }]
 
 [route.solve]
 kind = "solve"
@@ -33,9 +37,6 @@ loop = "femkit"                       # each set of a case's loop its own input,
 mesh = { outcome = "exact", section = "case", keyword = "mesh", sign = 1, unit = "1", checked = "potential" }
 scaling = { outcome = "exact", section = "case", keyword = "scaling", sign = 1, unit = "1", checked = "scaled" }
 results = { outcome = "exact", section = "case", keyword = "export", sign = 1, unit = "1", checked = "potential" }
-
-# A line on a group that shares a piece with another (translation.md § 5): NGSolve's input gives each
-# element one name, and how it would select such a group is not measured, so the line is written as
-# stated, and no run checks it.
-[groups]
-shared = { outcome = "exact" }
+# The mesh report's name, from which the library reads each group's regions, taking a group as their
+# union (geometry.md § 7.1).
+report = { outcome = "exact", section = "case", keyword = "report", sign = 1, unit = "1", checked = "shared" }

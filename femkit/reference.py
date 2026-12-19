@@ -162,7 +162,7 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
               lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
               lambda: reports.load(root, {"operations": frozenset(ops), "results": {n: op.result for n, op in ops.items()}}),
               lambda: layouts.read(root),
-              lambda: catalogue.load_stages(root, layouts.read(root).fixed(), {n: op.request for n, op in ops.items()}),
+              lambda: catalogue.load_stages(root, layouts.read(root).scripts(), {n: op.request for n, op in ops.items()}),
               lambda: themes.load(root), lambda: themes.load_preset(root),
               lambda: page.load(_registered().page, root),
               lambda: layout.read(root, {n: op.request for n, op in ops.items()})]
@@ -332,7 +332,7 @@ def _benchmark_issues(cat, ctx: Context) -> list[Issue]:
                 continue
             for study in studies:
                 for step in study.data.steps.values():
-                    physics = cites(c, "physics", step.physics, type(step))
+                    physics = cites(c.opened, "physics", step.physics, type(step))
                     if physics is not None and isinstance(physics.data, Physics) and physics.data.formulation != fid:
                         problem(say("its study {study}'s step solves {solves}, not {formulation}",
                                     study=study.address.name, solves=physics.data.formulation, formulation=fid))

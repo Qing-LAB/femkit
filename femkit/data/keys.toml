@@ -78,6 +78,10 @@ part = "geometry.recipe"
 rows = "engine"
 describe = "nothing: a value femkit hands the engine itself"
 declared = "femkit"
-# The mesh's name as the solve's run reads it, the coordinates' scaling from the frame's unit, and
-# the results' file or folder, as `artifacts.toml` declares it: each a value of no unit.
-keys = { mesh = "1", scaling = "1", results = "1" }
+# The mesh's name as the solve's run reads it, the coordinates' scaling from the frame's unit, the
+# results' file or folder, as `artifacts.toml` declares it, and the mesh report's name as the solve's
+# run reads it: each a value of no unit. The report's is taken by an engine whose library reads each
+# group's regions from it, as NGSolve's takes a group as the union of its regions (geometry.md
+# § 7.1): only such an engine has a row of it (translation.md § 4).
+keys = { mesh = "1", scaling = "1", results = "1", report = "1" }
+taken = ["report"]

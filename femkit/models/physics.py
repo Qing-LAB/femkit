@@ -17,8 +17,8 @@ is the study's check, `study.py`):
   dimension (core.md § 11);
 - and each name it cites that names no part (`parts.cited`).
 
-Which bodies a physics holds — a condition whose kind fixes the unknown itself, standing on a body —
-is derived here once (`held`, models.md § 4.3); a group's level as a file writes its dimension
+Which conditions fix the unknown itself (`fixes`), and which bodies a physics holds — such a condition
+standing on a body — are derived here once (`held`, models.md § 4.3); a group's level as a file writes its dimension
 (`level`), none for one the frame holds no group of; and a group as a message calls it, in words
 (`called`, the stage programs' documents module's, translation.md § 4).
 """
@@ -89,20 +89,27 @@ def kinds(f: FormulationDefinition, table: str) -> dict[str, KindSpec]:
     return getattr(f, table)
 
 
+def fixes(kind: str, f: FormulationDefinition) -> bool:
+    """Whether a condition of ``kind`` fixes the unknown of ``f`` itself: its `defines` names the
+    unknown's symbol as its quantity (models.md § 4.3). Read from the formulation's declaration alone:
+    the one reading of which groups fix the unknown, which the bodies a physics holds (`held`) and the
+    solve's groups check take (geometry.md § 7.1, item 4)."""
+    declared = f.conditions.get(kind)
+    return declared is not None and declared.defines.quantity == f.unknown.symbol
+
+
 def held(conditions: Mapping[str, Any], f: FormulationDefinition, groups: Mapping[str, Any],
          frame: Any) -> list[str]:
     """The bodies a physics holds (models.md § 4.3; materials.md § 6), in the order its conditions
     name them: each group of ``conditions`` — a physics' conditions by their groups, as its file or a
-    case holds them — whose kind fixes the unknown itself, its `defines` naming the unknown's
-    symbol as its quantity, and which is a body: a group of ``groups``, each with its dimension, of
-    the dimension of ``frame``. None where the frame's dimension is not known. Read from the
-    formulation's declaration alone: the one answer the material findings, the cases and the writer
-    input take."""
+    case holds them — whose kind fixes the unknown itself (`fixes`), and which is a body: a group of
+    ``groups``, each with its dimension, of the dimension of ``frame``. None where the frame's
+    dimension is not known. Read from the formulation's declaration alone: the one answer the
+    material findings, the cases and the writer input take."""
     if frame is None:
         return []
     return [group for group, c in conditions.items()
-            if (kind := f.conditions.get(c.kind)) is not None and kind.defines.quantity == f.unknown.symbol
-            and group in groups and level(groups[group], frame) == documents.BODY]
+            if fixes(c.kind, f) and group in groups and level(groups[group], frame) == documents.BODY]
 
 
 def whole(dimension: Any) -> int:

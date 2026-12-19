@@ -156,7 +156,7 @@ describe = "the report of an engine's mesh, its one writer, and the one rule a r
 describe = "the one reader of \"finished\": whether a run finished, its answer written at the run's end (jobs.md § 5.2)"
 
 ["stages/opener.py"]
-describe = "the opener: copies a run's prepared files in, checked, and links what its stage takes from earlier stages (jobs.md § 4.1)"
+describe = "the opener: copies a run's prepared files in, checked, links what its stage takes from earlier stages, and reads the install of the environment the run entered (jobs.md § 4.1)"
 modules = ["stages/finished.py"]
 
 ["stages/sets.py"]
@@ -181,11 +181,12 @@ describe = "the one check of a mesh, whichever mesher made it (geometry.md § 5)
 modules = ["stages/report.py"]
 
 ["stages/check_report.py"]
-describe = "a converter's check: every handed group in its report (geometry.md § 8)"
+describe = "a converter's check: every handed group in its report, and no piece two groups share lost at a level its converter does not keep it at (geometry.md §§ 7.1, 8)"
 modules = ["stages/report.py"]
 
-["stages/check_names.py"]
-describe = "the solve's names check: every group name its input uses among its mesh's (models.md § 9.1)"
+["stages/check_groups.py"]
+describe = "the solve's groups check, before its command: no two values on one piece, and every body piece with each property its physics needs (geometry.md § 7.1)"
+modules = ["stages/report.py"]
 
 ["stages/check_outputs.py"]
 describe = "the generic check of declared outputs, reading its program's `returned` (workflow.md § 2.1)"
@@ -224,9 +225,12 @@ timeout = 600
 ["stages/carry.py"]
 describe = "the carry of a built geometry's groups onto a mesher's own reading of its shapes, by each piece's centre and measure (geometry.md § 8)"
 
+["stages/netgen_regions.py"]
+describe = "NGSolve's one count of a group's elements, for Netgen's meshing and for the reading of a component's own mesh (geometry.md § 8)"
+
 ["stages/netgen_mesh.py"]
 describe = "Netgen's meshing of the geometry's shapes, each group carried onto them, as the recipe says (geometry.md § 8)"
-modules = ["stages/carry.py", "stages/report.py"]
+modules = ["stages/carry.py", "stages/netgen_regions.py", "stages/report.py"]
 
 # femkit's one program package (translation.md § 12): the main loop, the tables' layout, and the
 # status and the read every engine whose input is a program names as its own; with the run's
@@ -253,7 +257,11 @@ describe = "the read of a run of the main loop: its export, nodes.npz, given as 
 modules = ["parsing.py"]
 
 # NGSolve's part (translation.md §§ 11, 12): its library, its module for each formulation, its solve
-# entry, which hands them to the main loop, and its parser.
+# entry, which hands them to the main loop, and its parser; and its reading of a component's own mesh.
+
+["ngsolve/convert.py"]
+describe = "Netgen's reader of Gmsh's mesh, ReadGmsh, reading a component's own mesh as NGSolve's solve reads it, and its report (geometry.md § 8)"
+modules = ["stages/netgen_regions.py", "stages/report.py"]
 
 ["ngsolve/femkit_ngsolve.py"]
 describe = "femkit's library for NGSolve: one API, each function taking the case's tables and building one piece in NGSolve's objects, each value it used reported (models.md § 9.1)"

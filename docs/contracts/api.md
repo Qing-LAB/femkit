@@ -460,10 +460,14 @@ line never loses whose it is.
      grammar: it is handed each value with its row of the engine's map, and
      it decides nothing ([`translation.md`](translation.md) § 7).
 
-   `observe` never runs either of them. Today prep's `observe` computes the
-   definitions, or reads them from femkit's cache, and runs the input
-   writers: not built yet: plan § 4, T, slice 2. The plan lists every step
-   with its command line.
+   `observe` never runs either of them. Its basis holds the person's files
+   they read, each by its SHA-256, and the records the plan rests on, read
+   without running them, never femkit's own code
+   ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
+   So a change to any of them between the plan and its apply makes the
+   apply stale, and the plan alone computes. Prep's basis is
+   [`workflow.md`](workflow.md) § 7's. The plan lists every step with its
+   command line.
 
    **A plan holds nothing that differs between two plans of an unchanged
    world**: no moment, no random value, nothing of the process that made
@@ -486,9 +490,15 @@ line never loses whose it is.
 2. The surface shows the plan and obtains consent (§ 4.2,
    [`web.md`](web.md) § 9.1).
 3. The runner takes the subjects' locks: `subjects` alone, `shared` shared
-   (core.md § 5). It observes again. When the facts differ from
-   `plan.basis`, it refuses with `PlanStale`, offering the same request
-   planned again; no step has run. Otherwise it calls `apply(plan, ctx,
+   (core.md § 5). It observes again, and compares the facts with
+   `plan.basis` key by key. Where any differs, or is there on one side
+   alone, it refuses with `PlanStale` · `basis-changed`, offering the same
+   request planned again; no step has run. The refusal names each fact
+   that changed by its key, as data, its subject the first. An operation's
+   `observe` keys each fact by the file or folder it is about, where it has
+   one, so the refusal names that file or folder: prep's names each file,
+   record and folder ([`workflow.md`](workflow.md) § 7; the person,
+   2026-12-17). Otherwise it calls `apply(plan, ctx,
    observer)`, which runs the steps, writes the event log (core.md § 6), and
    reports each step to the observer.
    - An apply that waits once its writes are done, such as a launch waited

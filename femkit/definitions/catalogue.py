@@ -46,7 +46,7 @@ from femkit.definitions.engines import Engine, EngineFile, FormulationMap, KeyLi
 from femkit.definitions.meshers import ConverterDefinition, MesherDefinition
 from femkit.definitions.programs import OUTSIDE, Program, ProgramList, is_path, paths, placed
 from femkit.definitions.properties import Property, PropertyList
-from femkit.definitions.stages import ENGINE, Artifact, ArtifactList, Stages, opened, tool_types
+from femkit.definitions.stages import ENGINE, PART_SCRIPT, Artifact, ArtifactList, Stages, opened, tool_types
 from femkit.definitions.tools import ToolsTable
 from femkit.engines.stages import documents
 from femkit.schedulers import readers as scheduler_readers
@@ -411,7 +411,8 @@ def _stages(root: Path, loaded_: Mapping[str, Any]) -> Stages:
     of a kind's tools a type of this list, each phase left to the route a part of an engine's route
     (`engines.Route`)."""
     return load_toml(located(root, "stages"), Stages,
-                     {"documents": frozenset(documents.SHAPES), "routes": frozenset(engine_files.Route.model_fields),
+                     {"documents": frozenset(documents.STAGE_DOCUMENTS),
+                      "routes": frozenset(engine_files.Route.model_fields),
                       "types": {f.name: f.metadata["model"] for f in fields(Catalogue)}})
 
 
@@ -583,10 +584,16 @@ def _filling(held: Stages, declarations: str) -> list:
 def _route_tools_held(declarations: str, model: type) -> Callable[[Path, Mapping[str, Any]], list[DefinitionError]]:
     """The check of each tool a route names for a stage of the mesh phase, of the catalogue's type
     ``declarations``: it names femkit's programs and artifact types that exist, and hands its program
-    only the documents the kind whose tool it is is handed (definitions.md § 2.2)."""
+    only the documents the kind whose tool it is is handed — and its check those and the files that
+    kind takes by its own roles, beside its tool's — and its check no script of a part, which its
+    stage never brings (definitions.md § 2.2)."""
     def check(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-        handed = frozenset(d for k in _filling(loaded_["stages"], declarations) for d in k.documents)
-        context = {**_named(loaded_), "documents": handed, "placeholders": frozenset(loaded_["stages"].placeholders)}
+        filling = _filling(loaded_["stages"], declarations)
+        handed = frozenset(d for k in filling for d in k.documents)
+        taken = frozenset(r for k in filling for r, i in k.stated_inputs().items() if i.source != "tool")
+        # a tool's stage brings no part, so no line of a tool's names the script of one (`{part_script}`)
+        context = {**_named(loaded_), "documents": handed, "taken": taken,
+                   "placeholders": frozenset(loaded_["stages"].placeholders) - {PART_SCRIPT}}
         return [e for name, tool in loaded_[declarations].items()
                 for e in _at(located(root, declarations, name), model, tool.references(context))]
     return check
@@ -1014,15 +1021,15 @@ def groups(ctx: Context) -> dict[str, CommandGroup]:
 
 # ------------------------------------------------------------------ each type under a folder of its own
 
-def load_stages(root: Path, parts: dict[str, list[str]] | None = None,
+def load_stages(root: Path, parts: Mapping[str, str | None] | None = None,
                 operations: Mapping[str, type] | None = None) -> Stages:
     """The stage kinds as the two passes leave them; and, given ``parts`` — the project layout's part
-    kinds, each with the files every part of it holds by a fixed name, as the layout's one reader
-    reads it — and ``operations`` — each registered operation's request model by its name — each part
-    a kind brings one the layout declares, each program it runs femkit's or a file every such part
-    holds, and the closing step's operation one of them, whose request has each field it fills. The
-    layout's model and reader are the projects domain's, and the operations the registry's, above
-    this one, so `schema check` gives them, last (definitions.md § 2.3)."""
+    kinds, each with its script, none for one holding none, as the layout's one reader reads it — and
+    ``operations`` — each registered operation's request model by its name — each part a kind brings
+    one the layout declares, `{part_script}` named only where that part holds a script, and the
+    closing step's operation one of them, whose request has each field it fills. The layout's model
+    and reader are the projects domain's, and the operations the registry's, above this one, so
+    `schema check` gives them, last (definitions.md § 2.3)."""
     state = loaded(root)
     held = state.type("stages")
     if parts is None and operations is None:

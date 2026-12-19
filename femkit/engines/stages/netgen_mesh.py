@@ -3,28 +3,31 @@ route from the geometry, in the `ngsolve` environment:
 
     python netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE
 
-A program run in the stage's job with `documents.py`, `carry.py`, `report.py` and the message
-renderer, `sentence.py`, beside it (framework.md § 1): it imports the standard library, Netgen's and NGSolve's Python modules, and
-those alone. Its name is not Netgen's: a program's folder is first on its path, so a `netgen.py`
-there would stand in for Netgen's own module.
+A program run in the stage's job with `documents.py`, `carry.py`, `netgen_regions.py`, `report.py`
+and the message renderer, `sentence.py`, beside it (framework.md § 1): it imports the standard
+library, Netgen's and NGSolve's Python modules, and those alone. Its name is not Netgen's: a
+program's folder is first on its path, so a `netgen.py` there would stand in for Netgen's own module.
 
 RECIPE is a `recipe` document; GEOMETRY the geometry stage's shapes as BREP, `geometry.brep`;
 GROUPS the geometry stage's `groups` document, each promised group's pieces with their centres and
 measures; TOLERANCE the carry's, as its mesher's declaration states it (`carry.py`). The program
-reads the shapes with Netgen's OpenCASCADE kernel, and names each of them by the group whose piece
+reads the shapes with Netgen's OpenCASCADE kernel, and names each of them by the groups whose piece
 is the same shape by its centre and measure (`carry.carried`), before Netgen's geometry is built
-from them: names set on a geometry already built are lost (measured 2026-12-03). It refuses a piece
-the same as none of the shapes, or as more than one, naming it with its values. A group of a
-dimension Netgen keeps none of in the frame's (`UNKEPT`) is left unnamed, and the mesh check names
-it.
+from them: names set on a geometry already built are lost (measured 2026-12-03). A shape one group's
+piece is takes the group's name; a shape two groups share takes a name of its own, theirs in the
+order of their names joined by `+`, `bottom_a+sides`, which Netgen keeps (measured 2026-12-18,
+geometry.md § 7.1). It refuses a piece the same as none of the shapes, or as more than one, naming
+it with its values. A group of a dimension Netgen keeps none of in the frame's (`UNKEPT`) is left
+unnamed, and the mesh check names it.
 
 It meshes at the recipe's `size`, as Netgen's largest element size, `maxh`, at order 1; no other
 recipe key is taken here (geometry.md § 6). It writes MESH as the type its definition writes,
 `mesh/netgen-vol`, Netgen's own mesh with every name, through Netgen, to a name beside MESH, renamed
 in whole. Then NGSolve reads MESH back, as the solve reads it, and the program writes REGIONS, the
 region map, each promised group the mesh holds with its dimension and its number of elements, and
-REPORT, the report of the engine's mesh (`report.write`): each such group with its region, its own
-name, as NGSolve lists it, and those elements. Netgen and NGSolve answer for the mesh's elements;
+REPORT, the report of the engine's mesh (`report.write`): each such group with its regions — its own
+name, and each shared piece's name holding it — as NGSolve lists them, and its elements there, as
+NGSolve's one count gives them (`netgen_regions.tally`). Netgen and NGSolve answer for the mesh's elements;
 femkit does not measure them (geometry.md § 5).
 
 The one mesh check holds both to the promised groups (`check_mesh.py`). This program exits 0 when
@@ -33,7 +36,6 @@ not carried, Netgen cannot mesh the shapes, or NGSolve does not read the mesh ba
 the reason; 2 for a malformed call or document.
 """
 
-import collections
 import math
 import os
 import sys
@@ -43,21 +45,20 @@ import ngsolve
 
 import carry
 import documents
+import netgen_regions
 import report as reports
-from sentence import Sentence, numeral, say
+from sentence import Sentence, lines, numeral, say
 
 USAGE = "python netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE"
 #: Netgen's OpenCASCADE kernel's list of a shape's pieces of each dimension.
 SHAPES = {0: "vertices", 1: "edges", 2: "faces", 3: "solids"}
-#: NGSolve's elements of a group, and its list of their regions' names, by how far the group's
-#: dimension lies below the mesh's: a body's, a boundary's, then theirs (NGSolve's `VorB`).
-KINDS = ((ngsolve.VOL, "GetMaterials"), (ngsolve.BND, "GetBoundaries"), (ngsolve.BBND, "GetBBoundaries"),
-         (ngsolve.BBBND, "GetBBBoundaries"))
 #: The dimensions of the groups Netgen keeps none of, by the frame's: in 2-D, a point named is not
 #: kept, and NGSolve does not read the mesh Netgen then saves ("co dim 3 elements not implemented for
 #: dimension < 3"); in 3-D, a group of points, of edges and of faces is kept (measured 2026-12-09,
 #: Netgen 6.2.2606). Such a group is left unnamed, and the mesh check names it (geometry.md § 5).
 UNKEPT = {2: (0,)}
+#: What joins the names of the groups that share a piece into its region's name (geometry.md § 7.1).
+JOINED = "+"
 
 
 def main(argv: list[str]) -> int:
@@ -84,9 +85,9 @@ def main(argv: list[str]) -> int:
     except Exception as exc:
         return documents.stop(say("Netgen does not read {file}: {why}", file=os.path.basename(geometry),
                                   why=Sentence.plain(str(exc))))
-    problems = named(shape, built["groups"], recipe["dimension"], tolerance)
+    regions, problems = named(shape, built["groups"], recipe["dimension"], tolerance)
     if problems:
-        return documents.stop(documents.reason_of(problems))
+        return documents.stop(lines(problems, "; "))
     try:
         mesh = occ.OCCGeometry(shape, dim=recipe["dimension"]).GenerateMesh(maxh=recipe["size"])
     except Exception as exc:
@@ -99,7 +100,7 @@ def main(argv: list[str]) -> int:
     os.replace(part, mesh_file)
 
     try:
-        found = tally(ngsolve.Mesh(mesh_file), recipe["dimension"], recipe["groups"])
+        found = netgen_regions.tally(ngsolve.Mesh(mesh_file), recipe["dimension"], recipe["groups"], regions)
     except Exception as exc:
         return documents.stop(say("NGSolve does not read the mesh Netgen wrote, {file}: {why}",
                                   file=os.path.basename(mesh_file), why=Sentence.plain(str(exc))))
@@ -110,11 +111,12 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-def named(shape, groups: dict, frame: int, tolerance: float) -> list[Sentence]:
+def named(shape, groups: dict, frame: int, tolerance: float) -> tuple[dict[str, list[str]], list[Sentence]]:
     """Each group's pieces named on ``shape``'s, each the same by its centre and measure
     (`carry.carried`), but a group of a dimension Netgen keeps none of in a ``frame``-D mesh
-    (`UNKEPT`), which the log says; what does not hold, nothing named then. A shape two groups'
-    pieces are is named once, by the last of them in order of their names, which the log says."""
+    (`UNKEPT`), which the log says: each group with its regions, the names its shapes took, in order;
+    and what does not hold, nothing named then. A shape two groups' pieces are is named after both,
+    in the order of their names, joined by `+` (geometry.md § 7.1)."""
     unkept = sorted(name for name, group in groups.items() if group["dimension"] in UNKEPT.get(frame, ()))
     if unkept:
         print(say("Netgen keeps no group of their dimension in a {frame}-D mesh, so none is named: {groups}",
@@ -125,13 +127,16 @@ def named(shape, groups: dict, frame: int, tolerance: float) -> list[Sentence]:
                                     {d: [measured(s, d) for s in listed] for d, listed in pieces.items()},
                                     tolerance, math.dist(tuple(low), tuple(high)))
     if problems:
-        return problems
+        return {}, problems
+    regions: dict[str, list[str]] = {}
     for (d, i), names in sorted(found.items()):
-        if len(names) > 1:
-            print(say("{groups} share a {dimension}-D piece: Netgen names a piece once, so it is {group}'s alone in "
-                      "the mesh", groups=names, dimension=numeral(d), group=names[-1]), flush=True)
-        pieces[d][i].name = names[-1]
-    return []
+        region = JOINED.join(names)          # the carry's names are sorted: in the order of their names
+        pieces[d][i].name = region
+        for name in names:
+            regions.setdefault(name, [])
+            if region not in regions[name]:
+                regions[name].append(region)
+    return {name: sorted(held) for name, held in regions.items()}, []
 
 
 def distinct(listed) -> list:
@@ -151,19 +156,6 @@ def measured(s, d: int) -> tuple[tuple[float, float, float], float]:
     where it lies and its measure 0, as the geometry's check gives a point's (geometry.md § 7)."""
     p, m = (s.p, 0.0) if d == 0 else (s.center, s.mass)
     return (p.x, p.y, p.z), float(m)
-
-
-def tally(mesh, frame: int, promised: dict) -> dict[str, tuple[list[str], int]]:
-    """Each promised group NGSolve's ``mesh`` holds — its name among the regions NGSolve lists at the
-    group's dimension — with that region and its number of elements there."""
-    out, counted = {}, {}
-    for name, d in sorted(promised.items()):
-        kind, listing = KINDS[frame - d]
-        if kind not in counted:
-            counted[kind] = collections.Counter(e.mat for e in mesh.Elements(kind))
-        if name in getattr(mesh, listing)():
-            out[name] = ([name], counted[kind][name])
-    return out
 
 
 if __name__ == "__main__":

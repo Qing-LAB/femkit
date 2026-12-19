@@ -135,8 +135,11 @@ def write(handed: form.Handed) -> form.Form:
 #: of its map; and the messages and nodes runs of femkit's main loop wrote, 2026-12-09 with NGSolve 6.2.2606 — the
 #: Laplace demo's solve at 0.1 m through femkit, finished; one whose tables name a face its mesh
 #: lacks, ended by its error, run again 2026-12-11 on the same tables and mesh by the main loop as it
-#: now writes an error, its sentence whole; and the finished run's messages cut inside the record
-#: after its solve step, as a run stopped while writing it leaves them.
+#: now writes an error, its sentence whole; the finished run's messages cut inside the record
+#: after its solve step, as a run stopped while writing it leaves them; and, 2026-12-18 with the same
+#: NGSolve, the messages and nodes of the same square with `bottom_a`, the half of its bottom side
+#: x < 0.5 m, inside `sides`, at 0.1 m through femkit, finished: its shared edge's region
+#: `bottom_a+sides` the one region of `bottom_a` and one of `sides`'s two (geometry.md § 7.1).
 FIXTURES = (
     parsing.Fixture("write", {"measured": "measured.json"}, {}),
     parsing.Fixture("write", {"lines": "lines.json"},
@@ -164,6 +167,13 @@ FIXTURES = (
                                         "sides": ["sides"]}},
                     {"nodes": 136, "groups": ["domain", "left", "right", "sides"], "left.x.max": 0.0,
                      "right.x.min": 1.0}),
+    parsing.Fixture("read", {"files": {"outputs.nodes_npz": "shared.npz"}, "messages": "shared.jsonl", "exit": 0,
+                             "formulation": "electrostatics", "dimension": 2,
+                             "groups": {"bottom_a": ["bottom_a+sides"], "domain": ["domain"], "left": ["left"],
+                                        "right": ["right"], "sides": ["bottom_a+sides", "sides"]}},
+                    {"nodes": 136, "groups": ["bottom_a", "domain", "left", "right", "sides"],
+                     "bottom_a.x.min": 0.0, "bottom_a.x.max": 0.5, "bottom_a.y.max": 0.0,
+                     "sides.x.max": 1.0, "sides.y.max": 1.0}),
 )
 
 

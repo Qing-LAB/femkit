@@ -20,7 +20,6 @@ from femkit.core import dirs
 from femkit.core.errors import PlanStale, Refused, Unstated, UsageError
 from femkit.core.sentence import Piece, say
 from femkit.definitions import catalogue
-from femkit.envs import layout
 from femkit.envs.control import COMMAND
 
 GIVEN = {"cuda_architectures": ["80"]}  # nothing measured (basic tier)
@@ -165,8 +164,8 @@ def test_a_part_refused_while_bootstrap_runs_is_said_and_the_next_still_runs(man
                   f'/conda-meta; mkdir -p {shlex.quote(str(envs))}/"$4"/conda-meta ;;')
     outcome = apply("env.bootstrap", **GIVEN)       # nothing stated: no record step
     rows = {r.part: r.status for r in outcome.rows}
-    assert rows[second] == "refused" and ("basis-changed", layout.subject(second)) in {
-        (i.code, i.subject) for i in outcome.issues}      # the refusal it is, kept (core.md § 10, `Issue.of`)
+    assert rows[second] == "refused" and ("basis-changed", second) in {   # the refusal it is, kept (core.md
+        (i.code, i.subject) for i in outcome.issues}      # § 10, `Issue.of`), naming the environment that changed
     assert all(rows[name] != "refused" for name in [first, *rest]) and not outcome.ok()
 
 

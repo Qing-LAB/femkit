@@ -299,7 +299,7 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                     needs={n: tuple(r for r in _all(reads, n) if r in reads) for n in order},
                     reads={n: tuple(_all(reads, n)) for n in reads},
                     held=held_file, written=script, broken=frozenset(resting), issues=tuple(found),
-                    zips={z: persist.digest(opened.modules[z]) for z in reader.zips(opened, part)}
+                    zips={z: opened.sha256[z] for z in reader.zips(opened, part)}
                     if read is not None else {})
 
 

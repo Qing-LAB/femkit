@@ -3,7 +3,7 @@ its run's folder, on the environment's own python, once the environment is enter
 
     python <stage>/femkit.zip stages/opener.py --stage DIR --request REQUEST --prepared PREPARED
         --machine MACHINE --zip ZIP --script SCRIPT --outputs OUTPUTS --shared SHARED
-        --ended ENDED --checked CHECKED --copy FILE ... [--from RUN] [--dry-run]
+        --ended ENDED --checked CHECKED --manifest MANIFEST --copy FILE ... [--from RUN] [--dry-run]
 
 For its run it:
 
@@ -22,12 +22,19 @@ For its run it:
 4. links it into the run, relative, under the name prep wrote into the request — a folder a stage
    takes, such as Elmer's mesh folder, a folder of the run's own holding a link to each of its files,
    so what the run writes beside them lies in this run alone;
-5. records what it took, in the run's `shared.json`.
+5. records what it took, in the run's `shared.json`;
+6. reads the install of the environment the run entered from the prefix's manifest, MANIFEST — its
+   install fingerprint, its lock's SHA-256 and the version its environment's command stated, those
+   three keys by name and nothing else of it — and hands it back, an install document, one JSON line
+   on its standard output, which the run script adds to `started.json`: where the manifest is not
+   there, does not read, or lacks one of the three, none of them, with why. It never refuses on it:
+   the run goes on.
 
 Where a file it takes has no finished run, it links nothing more, and exits naming the stage and the
-file. With `--dry-run` it says what it would copy and link, and writes nothing. Each refusal is said
-on its standard error, and its code and its sentence are printed on its standard output, one JSON
-line, which the run script records in `ended.json`. It exits 0 when the run is open, 1 otherwise.
+file. With `--dry-run` it says what it would copy and link, and the install it would hand back, and
+writes nothing. Each refusal is said on its standard error, and its code and its sentence are printed
+on its standard output, one JSON line, which the run script records in `ended.json`. It exits 0 when
+the run is open, 1 otherwise.
 
 A program run in a job (framework.md § 1): the standard library, `documents`, the message renderer
 beside it and the one reader of "finished" only; every name it reads or writes is given by the run
@@ -212,30 +219,62 @@ class Opener:
                 "named": named, "through": os.path.relpath(led, self.stage) if led else None,
                 "placed": stands}
 
+    # ------------------------------------------------------------------ 6: the install it entered
+
+    def install(self) -> dict:
+        """The install of the environment the run entered, as its prefix's manifest holds it (envs.md
+        § 4.3): each key of it the install document names (`documents.INSTALL_KEYS`), a text each, and
+        nothing else of it; where the manifest is not there, does not read, or holds one of them as
+        no text, none of them, with why. Never a refusal (jobs.md § 4.1)."""
+        path = self.args.manifest
+        held, why = json_object(path)
+        if held is not None:
+            lacking = [k for k in documents.INSTALL_KEYS if not isinstance(held.get(k), str)]
+            if not lacking:
+                return documents.make(documents.INSTALL, **{k: held[k] for k in documents.INSTALL_KEYS},
+                                      **{documents.WHY: None})
+            why = say("{file} holds no {keys}", file=path, keys=lacking)
+        return documents.make(documents.INSTALL, **dict.fromkeys(documents.INSTALL_KEYS), **{documents.WHY: why.data()})
+
     def open(self) -> int:
         self.copy_in()
         shares = [self.take(s) for s in self.request.get("shares", [])]
         if shares and not self.dry:
             documents.write(os.path.join(self.run, self.args.shared), documents.SHARED,
                             documents.make(documents.SHARED, shares=shares))
+        install = self.install()
+        self.say(str(say("would record the install it entered: {install}" if self.dry else
+                         "the install it entered: {install}", install=documents.install_said(install))))
         self.say("the run is open" if not self.dry else "a dry run: nothing written")
+        print(json.dumps(install), flush=True)
         return 0
+
+
+def json_object(path: str) -> tuple[dict | None, Sentence | None]:
+    """The JSON object a file holds, as plain values, and no why; or none, and why: the file is not
+    there, does not read, or holds no object — the opener's one read of a JSON file."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            held = json.load(f)
+    except FileNotFoundError:
+        return None, say("{file} is not there", file=path)
+    except (OSError, ValueError) as exc:
+        return None, say("{file} does not read: {why}", file=path, why=Sentence.plain(str(exc)))
+    if not isinstance(held, dict):
+        return None, say("{file} holds no JSON object", file=path)
+    return held, None
 
 
 def documents_json(path: str) -> dict:
     """A JSON file femkit wrote, as plain values; empty where it is not there or does not read."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            held = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    return held if isinstance(held, dict) else {}
+    held, _ = json_object(path)
+    return held if held is not None else {}
 
 
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="opener.py", description="open a run's inputs (jobs.md § 4.1)")
     for name in ("--stage", "--request", "--prepared", "--machine", "--zip", "--script", "--outputs", "--shared",
-                 "--ended", "--checked"):
+                 "--ended", "--checked", "--manifest"):
         p.add_argument(name, required=True)
     p.add_argument("--copy", action="append", required=True)
     p.add_argument("--from", dest="frm")

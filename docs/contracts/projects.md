@@ -244,7 +244,9 @@ that holds no part. For each, it declares:
   component's `geometry.py`, an observables part's `observe.py`. For a kind
   that holds the person's Python, that one file is its script. Its check,
   and the stage that brings it, read it through the layout's one reader
-  (`Layout.script`), never by a name of their own.
+  (`Layout.script`), never by a name of their own: the geometry stage's
+  program names it by the placeholder `{part_script}`
+  ([`workflow.md`](workflow.md) § 2.1).
 - The schema it loads with.
 - Its writer: `person`, `femkit` or `run`.
 - Whether it moves with the project, is regenerated, or stays local.

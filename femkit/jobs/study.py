@@ -7,23 +7,26 @@ written exactly as the person typed it, its plan the change's impact — the des
 (`workflow.impact`), each line said here with the run facts it reads: a built geometry's promise
 (`_promise`), each study's workflow in each engine its run folders hold stages of, whether a replaced
 stage's finished run is no longer used (`_workflow`), and a job still running a stage the change
-replaces (`_jobs`). Each opens the project once, by its path from the projects root or by the folder the
-command runs in (projects.md § 1). An operation's docstring is its command's help, in the person's
-words.
+replaces (`_jobs`). Each opens the project once — `study prep`'s basis once more (`_basis`) — by its
+path from the projects root or by the folder the command runs in (projects.md § 1). An operation's
+docstring is its command's help, in the person's words.
 
 `study prep`'s steps — definitions, cases, stages, each solve's input, machine, jobs — are one
 table, `PREP`, stated once, in the chain's order (framework.md § 7.3): its plan runs each in order,
 each deciding within what the ones before it fixed, every folder's preparation planned in memory
 (jobs.md § 3), so every refusal comes before anything is written; its plan holds a step for each
-thing it writes, and its apply writes each by the step of the table that planned it. The stages
-need no machine: only folder writing, the jobs step, waits for it, and a refusal of the machine
-step refuses prep, writing nothing. What it does to a stage is the stage table's own tasks (jobs.md
-§ 5.5); the study's jobs — the geometry job and one for each case — and each job's request, its
-resources by § 1.2's one rule and the line it ends with, are folder writing's (`writing`): this
-module conducts them. The engine that solves is the request's, `--engine`, required and checked
-first (`chosen.engine`). Its outcome names the machine first, lists the folders of the machine's run
-folder the study's files no longer make, and its next steps are both ways to run each job whose
-state allows a launch, by the one function that composes them (`following`).
+thing it writes, and its apply writes each by the step of the table that planned it. Its plan rests
+on facts read and never computed, its basis (`_basis`): the files the study uses, its held-back
+record, its run folder's states and the machine's record — so one changed before its apply refuses
+the apply. The stages need no machine: only folder writing, the jobs step, waits for it,
+and a refusal of the machine step refuses prep, writing nothing. What it does to a stage is the
+stage table's own tasks (jobs.md § 5.5); the study's jobs — the geometry job and one for each
+case — and each job's request, its resources by § 1.2's one rule and the line it ends with, are
+folder writing's (`writing`): this module conducts them. The engine that solves is the request's,
+`--engine`, required and checked first (`chosen.engine`). Its outcome names the machine first,
+lists the folders of the machine's run folder the study's files no longer make, and its next steps
+are both ways to run each job whose state allows a launch, by the one function that composes them
+(`following`).
 
 The project's computed definitions are computed by prep's first step, which keeps their values for
 its study, `computed/<study>/definitions.nc`, each run once per plan by what it rests on (models.md
@@ -49,8 +52,9 @@ from femkit.core.sentence import Sentence, number_text, numeral, say, spoken
 from femkit.definitions import catalogue
 from femkit.definitions.engines import mesh_route
 from femkit.engines import form
+from femkit.engines.stages import documents
 from femkit.geometry import steps as geometry_steps
-from femkit.jobs import flow, folder as run_folder, folders, launch, layout, prepare, record, runs, writing
+from femkit.jobs import flow, folder as run_folder, folders, launch, layout, prepare, runs, writing
 from femkit.jobs import stages as stage_state
 from femkit.jobs.folder import RunFolder
 from femkit.jobs.prepare import ChosenMachine
@@ -59,8 +63,8 @@ from femkit.jobs.script import JobStage
 from femkit.jobs.requests import (CASE_SHOW, JOB_LAUNCH, STUDY_FLOW, STUDY_PREP, CaseShowRequest,
                                   PrepRequest, StagesRequest)
 from femkit.materials.assign import GROUP
-from femkit.models import axes, cases, definitions
-from femkit.models.check import opened_of, study_of
+from femkit.models import axes, cases, definitions, scripts
+from femkit.models.check import named_study, opened_of, study_of
 from femkit.models.parts import contract
 from femkit.models import study
 from femkit.models import inputs as solving
@@ -633,8 +637,8 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     concerns = say("{count} of {study} ({solves})", count=say(text.count(len(solves), "solve")), study=study_name,
                    solves=[cases.short(s.id) for s in solves])
     out: list[Issue] = []
-    recipe = study.cites(p.c, "mesh", p.part.data.mesh)
-    component = study.cites(p.c, "component", p.part.data.component)
+    recipe = study.cites(p.c.opened, "mesh", p.part.data.mesh)
+    component = study.cites(p.c.opened, "component", p.part.data.component)
     definition = p.c.engines[engine]
     taken = mesh_route(definition.route, study.given(component.data))
     for one in (taken.stages if taken is not None and recipe is not None else ()):
@@ -749,9 +753,10 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
     observed, its job the one that holds it — with the tasks the stage table gives each stage's state,
     each where its guard holds (`stages.tasks`) — its folder written whole where it has none, its
     prepared files where they differ from those this prep writes — each planned in memory
-    (`prepare.stage`); a finished stage's programs refreshed where they differ from femkit's code now
-    (`prepare.refresh`, § 3); a stage whose `stage.json` does not read left as it is, with no task, and
-    named as a warning (`unreadable`); the folders of the run folder the study's files no longer make
+    (`prepare.stage`); a finished stage's programs and its run script refreshed where they differ from
+    femkit's code now (`prepare.refresh`, § 3); a stage whose `stage.json` does not read left as it
+    is, with no task, and named as a warning (`unreadable`); the folders of the run folder the study's
+    files no longer make
     (`flow.unused`); then each job written again whole from the study as it stands — its request, its
     resources by § 1.2's one rule and the line it ends with (`writing.holds`, `writing.next_of`), its
     `job.sh` — but one going, which prep leaves and names (§ 1.2). So every refusal of a folder's
@@ -787,8 +792,8 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
             if _writes(does):
                 p.writings[folder] = w
                 p.issues += issues
-        elif stage_state.REFRESH in does:            # a finished stage: its programs alone (jobs.md § 3)
-            r = prepare.refresh(ctx, rf, folder)
+        elif stage_state.REFRESH in does:            # finished: its programs and run script alone (jobs.md § 3)
+            r = prepare.refresh(ctx, p.machine, kind, rf, folder)
             does = stage_state.tasks(ctx, now, changed=r is not None and prepare.refreshes(ctx, r))
             if stage_state.REFRESH in does:
                 p.refreshes[folder] = r
@@ -1053,22 +1058,51 @@ def following(ctx: Context, opened: Opened, t: ChosenMachine, planned: list[writ
     return words.stages, [chosen.again(req, opened, STUDY_FLOW)]
 
 
-def _texts(p: Prep, ctx: Context) -> str:
-    """A digest of every text prep would write (workflow.md § 7: "Its basis covers every text it
-    would write"): each case's, the kept values a definitions file would hold — as they are
-    compared, `kept_digest`, never the moment it would be written at — each request and file of
-    each folder it writes or states again, and every file each prepare it plans writes."""
-    texts = {f"case {m.id}": cases.case_id(m.case) for m in p.made if m.id not in p.written}
-    texts |= {"definitions": _kept_digest(p, ctx)} if _definitions_steps(p, ctx) else {}
-    texts |= {"held back": persist.canonical_sha256(_held_record(p)[1])} if _held_steps(p, ctx) else {}
-    writings = {**p.writings, **{j.job.folder: j.writing for j in p.jobs.values() if j.writing is not None}}
-    texts |= {f"{f} request": persist.digest(w.request) for f, w in writings.items()}
-    texts |= {f"{f}/{name}": persist.digest(data) for f, held in p.files.items() for name, data in held.items()}
-    texts |= {f"{f}/{name}": persist.digest(data) for f, w in writings.items()
-              for name, data in prepare.files_of(ctx, w).items()}
-    texts |= {f"{f}/{name}": persist.digest(data) for f, r in p.refreshes.items()
-              for name, data in prepare.refreshed_files(ctx, r).items()}
-    return persist.canonical_sha256(texts)
+def _basis(req: PrepRequest, ctx: Context) -> dict:
+    """What `study prep`'s plan rests on, its basis (workflow.md § 7; api.md § 3), read and never
+    computed — no process started, no input writer called, nothing of femkit's own code or shipped
+    definitions (ADR 0036) — each fact keyed by the file or folder it is about, so a stale apply names
+    it: each file of the parts the study uses (`study.used`; models.md § 5.3) and of each observables
+    part reading it (`graph.readers`) — a part's own file and each its folder holds (`door.digests`),
+    and each zip module its script imports — by its SHA-256 as the door read it, which covers what the
+    kept values rest on (models.md § 3); the held-back record the plan reads, by its SHA-256
+    (workflow.md § 6); and, for the machine prep chooses (`prepare.choose`) — none where none can be
+    chosen, which the plan refuses — its record by its SHA-256, and, of the engine prep prepares and
+    of the geometry the engines share, each stage of the study's run folder for it, its state as it
+    lies, and whether each job there goes, by the one test of a job going, which needs no request
+    (jobs.md § 5.1): a stage's engine read from its record — one whose record does not read, and a job
+    whose request does not read, held all the same — never computed, so another engine's run ending
+    makes no apply stale (the person, 2026-12-17). Refused as the plan is where the project or the
+    study is not there. Read before the plan, in the plan's own context: the opened run folder holds a
+    stage as it lies apart from the stage prep places (`RunFolder.stage`)."""
+    opened = opened_of(req, ctx)
+    part = named_study(opened, req.study)
+    parts = [part, *(p for _, p in study.used(opened, part)), *graph.readers(opened, part)] \
+        if part.data is not None else [part]
+    basis: dict[str, Any] = {}
+    for p in parts:
+        basis |= door.digests(opened, p)
+        basis |= {z: opened.sha256[z] for z in scripts.zips(opened, p)}
+    held_back = door.held_back_file(opened.layout, req.study)
+    basis[held_back] = door.sha256_of(opened, held_back)
+    try:
+        t = prepare.choose(ctx, req.machine, lambda name: chosen.again(req, opened, STUDY_PREP, machine=name),
+                           run_folder.of_study(ctx, opened, req.study))
+    except Refusal:
+        return basis
+    rf = run_folder.opened(ctx, opened, req.study, t.name, req.engine)
+
+    def prepared_here(folder: Path) -> bool:
+        """Whether a stage folder is of the engine prep prepares, or of the geometry the engines share,
+        by its record; one whose record does not read, held."""
+        held = rf.record(folder)
+        return not held.reads or held.value.record.engine in (None, req.engine)
+
+    basis[str(t.copy)] = persist.sha256(t.copy)
+    basis |= {str(f): rf.stage(f).state.value for f in rf.stages().values() if prepared_here(f)}
+    basis |= {str(f): run_folder.going(ctx, f).holds for f in rf.jobs().values()
+              if rf.asked(f) is None or any(prepared_here(s) for s in rf.members(f))}
+    return basis
 
 
 @operation(STUDY_PREP, result=PrepOutcome, subject="plan")
@@ -1078,15 +1112,10 @@ class StudyPrep:
     folders no longer made are listed and kept."""
 
     def observe(self, req: PrepRequest, ctx: Context) -> dict:
-        """The cases the study makes and those written, each stage and its state, each job, the
-        record of the machine, and a digest of every text it would write — so a file changed between
-        the plan and its apply refuses the apply (api.md § 3)."""
-        p = prepped(req, ctx)
-        return {"cases": sorted(m.id for m in p.made), "written": sorted(p.written),
-                "stages": {s.address: now.state.value for s, now, _ in p.rows},
-                "jobs": sorted(p.jobs),
-                "record": persist.sha256(record.path(p.machine.name)) if p.machine is not None else None,
-                "texts": _texts(p, ctx)}
+        """The facts its plan rests on, read and never computed (`_basis`): so a file the study uses,
+        or a state of its run folder, changed between the plan and its apply refuses the apply (api.md
+        § 3)."""
+        return _basis(req, ctx)
 
     def plan(self, req: PrepRequest, ctx: Context) -> Plan:
         """A step for each thing prep writes, in its steps' order (workflow.md § 7): each case it
@@ -1343,7 +1372,7 @@ def _promise(ctx: Context, opened: Opened, after: impact.Side, address: Address)
     keys = after.opened.layout.objects[GROUP].keys
     out: list[Issue] = []
     for name, part in sorted(after.studies().items()):
-        if part.data is None or study.cites(after.c, "component", part.data.component) is not holder:
+        if part.data is None or study.cites(after.c.opened, "component", part.data.component) is not holder:
             continue
         for rf, kind, sid, folder in _held(ctx, opened, name):
             if kind != first or not rf.record(folder).reads:
@@ -1512,14 +1541,19 @@ class ShownStage(Model):
     state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
     prepared: str = Field(description="what it was prepared with: its environment, and for a solve, "
                                       "its input's files", json_schema_extra={"doc": "workflow.md § 7"})
+    install: runs.RunInstall | None = Field(default=None, description="the install of its environment its newest "
+                                                                      "run entered, from that run's start record; "
+                                                                      "empty where no run recorded one",
+                                            json_schema_extra={"doc": "workflow.md § 7"})
     outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="for a solve or a mesh stage, "
                                         "what its lines became, from its record", json_schema_extra={"doc": "models.md § 10.1"})
     folder: str = Field(default="", description="its folder; none for a stage held back, which has none")
 
 
-#: The columns of `case show`'s table of stages: each stage's outcomes, said in words by its report
-#: (`identity.outcomes_said`), the fields that hold them apart left to `--json` and the page.
-SHOWN = ("stage", "engine", "shows", "state", "outcomes", "prepared", "folder")
+#: The columns of `case show`'s table of stages: each stage's outcomes and its install, said in words
+#: by its report (`identity.outcomes_said`, `documents.install_said`), the fields that hold them apart
+#: left to `--json` and the page.
+SHOWN = ("stage", "engine", "shows", "state", "outcomes", "prepared", "install", "folder")
 
 
 class CaseShow(Result):
@@ -1540,8 +1574,9 @@ class CaseShow(Result):
             view.Text(text=reports.line(CASE_SHOW, "case", case=self.case, study=self.study,
                                         point=Sentence.plain(self.point),
                                         stages=say(text.count(len(self.stages), "stage")))),
-            view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN) - {"outcomes"}),
+            view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN) - {"outcomes", "install"}),
                                         "outcomes": identity.outcomes_said(s.outcomes, s.engine or None),
+                                        "install": _install_said(s.install) if s.install is not None else None,
                                         "folder": text.path(s.folder) if s.folder else ""}
                                        for s in self.stages], *SHOWN),
             *([view.Table.of(ShownRun, [r.model_dump() for r in self.runs], "stage", "run", "shows", "state", "words",
@@ -1551,6 +1586,14 @@ class CaseShow(Result):
 
 def _short(kind: str, id_: str) -> str:
     return f"{kind} {cases.short(id_)}"
+
+
+def _install_said(install: runs.RunInstall) -> Sentence:
+    """An install as `case show`'s cell says it: by its one sentence (`documents.install_said`), each
+    SHA-256 of it shortened as a table's cell shortens every one (`cases.short`)."""
+    held = install.model_dump(mode="json", by_alias=True)
+    digests = {"install_fingerprint": install.install_fingerprint, "lock_sha256": install.lock_sha256}
+    return documents.install_said(held | {k: cases.short(v) for k, v in digests.items() if v is not None})
 
 
 def _run_outcome(ctx: Context, run: Path) -> str:
@@ -1612,12 +1655,14 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
         prepared = [f"on {held.machine}, in {held.environment}" if held is not None else f"on {f.machine}"]
         if held is not None and made.record.documents.writer_input:
             inputs = {n: h for n, h in held.files.items() if n not in _prepared_files(ctx)}
-            prepared.append("its input " + ", ".join(f"{n} {h[:12]}…" for n, h in inputs.items()))
+            prepared.append("its input " + ", ".join(f"{n} {cases.short(h)}" for n, h in inputs.items()))
         o = identity.outcomes(made.record, engines.get(made.record.engine))
+        newest = rf.newest(f.folder) if f.seen.facts.there else None
+        started = newest.facts.started if newest is not None else None    # its newest run's own start record
         stages.append(ShownStage(stage=_short(made.kind, f.id), engine=made.record.engine or "",
                                  shows=f.seen.word or "", state=f.seen.state.value,
-                                 prepared="; ".join(prepared), outcomes=o,
-                                 folder=str(f.folder) if f.seen.facts.there else ""))
+                                 prepared="; ".join(prepared), install=started.install if started else None,
+                                 outcomes=o, folder=str(f.folder) if f.seen.facts.there else ""))
         mine = [flow.there(opened, t, n) for n in f.seen.next]
         steps |= {a.command: a for a in mine if a.command not in steps}   # as the machine takes each (jobs.md § 1)
         unread += flow.held_findings(f.seen, mine)                     # what holds it back (workflow.md § 6)

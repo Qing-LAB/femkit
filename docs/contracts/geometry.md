@@ -9,6 +9,8 @@
 - the mesh's check;
 - mesh recipes, the mesh's engine-neutral description;
 - what the groups of a built geometry are;
+- groups that share a piece: which do, what a statement means on a shared
+  piece, what each route's tools keep of one, and the checks of them;
 - how each engine's route realises the mesh: its meshers, its
   conversions, how each recipe key maps onto their settings, and the report
   of each group's regions.
@@ -35,6 +37,7 @@ The reasons are [ADR 0012](../decisions/0012-one-mesh-path.md) and
 | Every mesh a mesher makes passes **one check**, whichever mesher made it: every promised group is in it by name, at its dimension, with elements. The mesher answers for the mesh's elements | 5 |
 | A **mesh recipe** is an engine-neutral description: sizes, growth and order. It names no mesher. Each mesher's rows map each key onto its own settings, with the key's outcome. A key a route cannot honour exactly is a line with its note | 6 |
 | A **group is its name and its dimension**. The built geometry's check finds each promised group there, at its dimension. Where an engine's input puts a group, on a body or a boundary, is read from its dimension. femkit never judges the geometry | 7 |
+| **Groups may share a piece.** Which do is one fact, known once the geometry is built. On a shared piece a fixed value and a material's property are one value, and fluxes and sources add. What each converter keeps of a shared piece is declared as measured, and one that does not keep it stops at its own check. The groups check, before the engine, stops a solve that gives one piece two values, or leaves a body piece with no material. NGSolve takes a group as the union of its regions | 7.1 |
 | **Each engine's route realises the mesh** its own best way: for Elmer, Gmsh's meshing and then ElmerGrid's conversion; for NGSolve, Netgen. Each is its own stage, wherever it runs, and an engine's meshes are its own. The stage that makes the engine's mesh writes a report of each group's regions, as the engine names them. That report is their one home. The solve's input names groups, so it waits on no meshing stage's run. Elmer's mesh is cut for several processes in the solve's own run | 8 |
 | **Importing** a CAD file is a script whose input is the file, under the same contract | 9 |
 
@@ -42,13 +45,24 @@ The reasons are [ADR 0012](../decisions/0012-one-mesh-path.md) and
 flowchart LR
     I["definitions,<br/>input files"] --> G["geometry<br/>the person's script,<br/>one for every engine"]
     G --> O["the geometry:<br/>exact shapes +<br/>named groups"]
+    G --> GJ["groups.json:<br/>each group's pieces,<br/>so which groups share one"]
     O --> M["mesh, by the engine's route —<br/>Elmer: Gmsh's meshing,<br/>then ElmerGrid's conversion;<br/>NGSolve: Netgen"]
     R["mesh recipe:<br/>what mesh is wanted"] --> M
-    M --> N["the engine's mesh:<br/>the same groups +<br/>its report of regions"]
-    N --> S["solve<br/>the engine's run"]
-    P["physics, materials,<br/>numerics"] --> S
+    GJ --> M
+    M --> N["the engine's mesh:<br/>the same groups, each whole +<br/>its report: each group's regions"]
+    P["physics, materials,<br/>numerics"] --> C
+    GJ --> C["the groups check,<br/>before the engine"]
+    N --> C
+    C --> S["solve<br/>the engine's run"]
     S --> E["results"]
 ```
+
+The geometry, the mesh and the solve are each a stage of their own. The
+stage that makes the engine's mesh checks that every group came through
+whole, a piece two groups share among it. The groups check is the first
+thing the solve's run does: it holds what the solve states on its groups
+to the built geometry, so no piece reaches the engine with two values, and
+no body without a material (§§ 7.1, 8).
 
 ## 1. A component
 
@@ -281,8 +295,12 @@ the group, when a promised group:
 Where its stage makes the engine's mesh and writes its report (§ 8), as
 Netgen's does, the check also holds the report to the promised groups by the
 same one rule (below), and records the report among the stage's outputs. A
-group that holds in neither is named once. What a recipe's value may be is
-the recipe's check's (§ 6), before anything runs.
+group that holds in neither is named once. Where the mesher's declaration
+states the words its tool writes when it gave up meshing, `gave_up`, as
+Netgen's does, the check is handed the run's log and refuses the mesh
+where the log holds one of them, with the tool's words as its reason (§ 8;
+not built yet: plan § 4, T, slice 2, step 6). What a recipe's value may be
+is the recipe's check's (§ 6), before anything runs.
 
 femkit does not measure the mesh or judge its elements. The mesher answers
 for its own mesh. The engine refuses a mesh it cannot use, in its own words
@@ -295,13 +313,16 @@ where its mesher makes the engine's mesh (above). A converter's check runs
 it on its report. The geometry's check runs it on a mesh the script writes
 (§ 3). Every group must be there, at its dimension where the document states
 one, with at least one element, and with a region where the document names
-them. The refusal names each group that is not. The report's check is needed
+them. With them, a converter's check holds its tool's `keeps_shared`: two
+groups it keeps that share a piece at a level its tool does not keep a
+shared piece at fail it (§ 7.1). The refusal names each group that is not. The report's check is needed
 because a converter can drop a group's name silently (§ 8, measured
 2026-11-25). A converter names its
 check program by its path in `programs.toml`
 ([`workflow.md`](workflow.md) § 2.1). Every converter femkit ships names
 `stages/check_report.py`. That program holds the report by the one check,
-and records the engine's mesh and the report as its stage's outputs.
+and records the report as its stage's output, with the engine's mesh where
+the conversion writes one. `readgmsh` writes none (§ 8).
 
 A mesh depends on the geometry, the recipe and its mesher alone
 ([`workflow.md`](workflow.md) § 4). No observable and no physics changes
@@ -386,23 +407,45 @@ gold_right = {value = 2, unit = "nm"}
     - It reads `order` as the element order. A second-order mesh is bent
       onto the geometry's true surfaces.
 
-    Every key is `exact`.
+    `size`, `sizes` and `order` are `exact`. `growth` is `approximated`,
+    as measured (§ 8): at a growth of 0.1 and 0.3, Gmsh's elements lie
+    within about 10 % of the sizes asked; at 1 and 2, they are finer than
+    asked, their medians 0.56 to 0.9 of the size `growth` gives. Its note
+    says so. Not built yet (plan § 4, T, slice 2, step 6): today Gmsh's
+    `growth` row says `exact`.
   - **In Netgen's terms**, which NGSolve's route uses:
     - `size` is Netgen's largest element size (`maxh`), measured on
-      2026-12-03 (§ 8). It is `exact`;
-    - `order` 1 is Netgen's mesh as it is made. It is `exact`. Order 2
-      would have the solve curve that mesh from the true shapes, so the
-      solve reads the shapes too;
-    - `sizes` and `growth` are not taken: a local `maxh` on a group's
-      shapes, and Netgen's `grading`, are not measured against them, and
-      `grading` states no size added per unit of distance
-      ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)).
-      Each is a note on its line, `left_out` in the map's terms, never a
-      refusal ([`translation.md`](translation.md) § 6.5).
+      2026-12-03 (§ 8). It is `exact`.
+    - `order` 1 is Netgen's mesh as it is made. It is `exact`. At order 2
+      the solve curves that mesh from the geometry's true shapes, read
+      again, as [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)
+      decided (§ 8). It is `exact`.
+    - `sizes` are Netgen's local sizes: each group's size is set as
+      Netgen's `maxh` on its pieces' shapes. On a point, an edge or a face
+      it is the size there. On a body it is the largest size inside it.
+      Netgen spreads each local size over its own tree of boxes. It is
+      `approximated`: at the group, Netgen's elements are 1.0 to 1.9 times
+      the size asked (measured, § 8).
+    - `growth` is Netgen's `grading`. Netgen's source states what it is:
+      the size grows by `grading` times the distance, one box of its tree
+      at a time (`libsrc/meshing/localh.cpp`, `LocalH::SetH`, Netgen
+      6.2.2606). So it means what `growth` means. It is `approximated`:
+      away from a group, Netgen's elements are up to about 1.7 times the
+      size `growth` gives (measured, § 8). Netgen meshes only below a
+      growth of 1. At 1 or more, for every kind of group, it either gives
+      up on a face, and the mesh stage stops with Netgen's own words
+      (§ 8), or it stops refining at the group, with no error and no
+      words, as measured at a point. The row's note says both. femkit
+      hands Netgen the growth as written and changes no value
+      ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md), as
+      amended on 2026-12-17). A recipe that states no growth leaves
+      Netgen's own grading, 0.3 ("grading: float = 0.3", its
+      `MeshingParameters`).
 
-    A study that sets `sizes` or `growth` meshes in NGSolve without them,
-    and prep says so as a note (above). An order above 1, `sizes` and `growth` in
-    NGSolve are designed and measured with plan § 4, T, slice 2.
+    Not built yet (plan § 4, T, slice 2, steps 6 and 7). Today Netgen
+    meshes at `size` alone and makes order 1 only: its `sizes` and `growth`
+    rows are `left_out`, each a note at prep, and a study at order 2 has no
+    route in NGSolve, so its prep is refused, `no-input`.
 - **Every rule a recipe's values follow is the recipe's check's**
   (`femkit/geometry/recipe.py`). `project check` finds a broken rule at the
   key, and at an axis's value that varies it ([`models.md`](models.md)
@@ -426,7 +469,7 @@ material fills any group the component promises
 on any face, outer or between two bodies. What it means there is the
 science document's
 ([`../science/electrostatics.md`](../science/electrostatics.md) § 3).
-Groups may overlap.
+Groups may overlap, and may share a piece (§ 7.1).
 
 The geometry stage's check writes what it found into `groups.json`:
 
@@ -434,7 +477,13 @@ The geometry stage's check writes what it found into `groups.json`:
   in it, each with its dimension and its tag, its centre and its measure,
   its length, area or volume, for the carry onto Netgen's shapes (§ 8). A
   point's centre is where it lies, and its measure 0: Gmsh's OpenCASCADE
-  kernel gives a point the origin and 0 (measured 2026-12-09);
+  kernel gives a point the origin and 0 (measured 2026-12-09). A piece of
+  the frame's dimension, a body, also lists its faces, each by its tag:
+  those on its surface, as Gmsh gives a body's boundary, and those inside
+  it, as Gmsh gives the entities embedded in a body (§ 7.1). A face made
+  inside a body by Gmsh's fragment is embedded in it, not on its boundary
+  (measured 2026-12-18, Gmsh 4.15.2: a sheet inside a box, a segment
+  inside a square);
 - each group the script made that the contract does not promise (§ 3).
 
 The pass-through takes each promised group's dimension from the recipe
@@ -449,13 +498,163 @@ dimension is a body; one a dimension below it, a boundary; then two below
 and three below ([`translation.md`](translation.md) § 4). What the writer
 input holds of each group is stated once, in [`models.md`](models.md)
 § 9.1. What prep does with each line's outcome is stated in § 7 there.
-What the engine does not take of what is written is that solve's error, in
-the engine's words. The map's row for each level of group decides what is
+What the engine does not take of what is written is its row's outcome,
+said at prep as a note on its line ([`translation.md`](translation.md)
+§ 5). The map's row for each level of group decides what is
 written on it ([`translation.md`](translation.md) §§ 4, 6.2): the match
 takes each line's row at its group's level, and the grammar writes the
 line in its row's `section`, placed for its group. A group of a dimension
 the frame holds none of has no level; the component's own finding names
 it (§ 3).
+
+### 7.1 Groups that share a piece
+
+One piece of the geometry, a body, a face, an edge or a point, may lie in
+two groups. A face group `sides` may hold the edge that a face group
+`bottom_a` is made of; a body group `all` may hold the two bodies `left`
+and `right`. A statement on a group holds on every piece of it, a shared
+piece among them. Groups that only meet, as two faces meet at a corner,
+share no piece: the corner is a point of neither group.
+
+**What two statements mean on one piece.** Each holds there, as written:
+
+- a value that fixes the unknown, and a material's property, are one value
+  on a piece. Two groups that give one piece two different values of
+  either cannot both hold: the groups check stops the run (below);
+- a flux, a charge on a face and a source in a body are each a term over
+  its whole group. On a shared piece the terms of both groups add. Elmer
+  adds them so: two surface charges on one face, ε0 and 2ε0, give the
+  potential of one charge of 3ε0 (measured 2026-12-18, Elmer 26.2, in 2-D
+  and 3-D).
+
+An engine's mesh gives each of its elements one name, so a tool that makes
+or reads it may keep a shared piece in one group alone, or twice. That
+would change the problem without a word. femkit handles it by one fact,
+one declaration and two checks, each with one home (the person,
+2026-12-18: "so i sense this in fact can be unified as one mesh-validation
+layer?"):
+
+```mermaid
+flowchart LR
+    GE["the geometry's check"] --> F["1 · the fact<br/>groups.json: each group's pieces,<br/>and each body's faces"]
+    T["each converter"] --> D["2 · the declaration<br/>keeps_shared: the levels where<br/>a shared piece reaches the engine<br/>in every group, as measured"]
+    F --> TC["3 · the converter's own check,<br/>once it made the engine's mesh:<br/>a shared piece it does not keep"]
+    D --> TC
+    F --> C["4 · the groups check,<br/>the solve's run, before the engine:<br/>two values on one piece,<br/>a body with no material"]
+    U["what the solve states:<br/>its values that fix the unknown,<br/>its materials' values"] --> C
+    TC -->|"every group whole"| C
+    C -->|"one value on each piece"| S["the engine runs"]
+    TC -->|"otherwise"| X["the run stops,<br/>naming the groups"]
+    C -->|"otherwise"| X
+```
+
+1. **The fact: which groups share a piece.** The geometry stage's check
+   writes each group's pieces into `groups.json`, and for each piece of a
+   body, its faces: on its surface and inside it (§ 7). Which groups share
+   a piece is read from there by one function, `stages/report.py`'s
+   `sharing`, each piece known by its dimension and its tag. So it is
+   known once the geometry is built, before any mesh. The geometry's check
+   says each pair in its run's log: `bottom_a and sides share 1 edge`.
+2. **The declaration: what each converter keeps of a shared piece.** Every
+   mesher femkit ships leaves each group whole, a shared piece in each of
+   them, as measured below for bodies and faces; edges and points are not
+   measured. So only a converter, the tool whose mesh the engine reads,
+   can lose one. Each converter states, beside the levels it keeps
+   (`keeps`, § 8), the levels at which a piece two of its groups share
+   reaches the engine's solve in each of them, each group's statement
+   holding on it as above: `keeps_shared`, for each frame's dimension
+   ([`workflow.md`](workflow.md) § 2.3). Each value rests on a measurement,
+   in its `basis`:
+
+   | tool | a shared piece | measured |
+   |---|---|---|
+   | `gmsh`, Gmsh's meshing | in each group: Gmsh's MSH 2.2 writes an element of two groups once for each, so each group is whole | 2026-12-17 and 2026-12-18, Gmsh 4.15.2. In 2-D: the edge `sides` and `bottom_a` share, `sides` 20 elements of length 2 and `bottom_a` 5 of length 0.5; the halves and the body group `all` of both, 128, 128 and 256 triangles. In 3-D: the halves and `all`, 619, 620 and 1239 tetrahedra; the outer faces, 580 triangles of area 6, and the bottom face of one half among them, 50 of area 0.5 |
+   | `given`, the pass-through | in each group: it passes on unchanged the MSH 2.2 Gmsh wrote for the component's script | as Gmsh's, above |
+   | `elmergrid`, ElmerGrid's conversion | `keeps_shared`: a boundary, not a body | 2026-12-18, Elmer 26.2, in 2-D and 3-D, both orders of the groups: ElmerGrid writes every group whole, as Gmsh does, and ElmerSolver takes each element it is given. A boundary element written for two groups takes both groups' terms: two charges on one face add (above). A body element written for two groups is counted twice: with `all` beside the halves, every permittivity 1 and a charge on the right side, the potential there is 0.5 for 1 |
+   | `readgmsh`, Netgen's reader of Gmsh's mesh | `keeps_shared`: none | 2026-12-17, NGSolve 6.2.2606: `ReadGmsh` names each element after the first group it meets on its piece, and adds every line Gmsh wrote. With `sides` first, `bottom_a` was gone and `sides` measured 2.5 for 2; with `bottom_a` first, `sides` measured 1.5 and `bottom_a` 1.0 for 0.5 |
+   | `netgen`, Netgen's meshing | in each group: femkit's carry names a shared piece after every group that holds it (below), and NGSolve takes a group as the union of its regions | 2026-12-18, NGSolve and Netgen 6.2.2606, in 2-D and 3-D: Netgen keeps the name `bottom_a+sides` on the shared edge, and each group taken as the union of its regions measures its geometry's: `sides` 2 and `bottom_a` 0.5; `all` 1 and each half 0.5; in 3-D the outer faces 6, `bottom_a` 0.5, `all` 1 and each half 0.5, each to 3e-14 |
+
+   So Elmer's routes keep a shared boundary piece and no shared body piece;
+   NGSolve's route from the geometry keeps every shared piece; its route
+   from a component's own mesh keeps none. The manual's chapter 7 says the
+   same, for the person choosing an engine.
+3. **Where a converter does not keep it: its own check.** A converter's
+   check holds the groups it keeps by the one rule of a mesh's groups
+   (§ 5), once its tool made the engine's mesh. With them it holds its
+   tool's `keeps_shared`, which its `handed` document carries beside the
+   groups it keeps, and the built geometry's `groups.json`, taken from the
+   run its mesh was made from. Where two groups it keeps share a piece, at
+   a level its `keeps_shared` leaves out, the check fails,
+   `shared-not-kept`, naming both groups, the piece by its level (a face,
+   a body; translation.md § 4) and the tool.
+   No stage takes the mesh. It fails whether or not a study uses those
+   groups, and the same way whatever the order the script named them in,
+   since the engine would hold them wrong: `ReadGmsh` gives the piece to
+   one group and holds it twice there; ElmerSolver counts a body element
+   ElmerGrid wrote for two groups twice. A group that the one rule fails
+   too, as `bottom_a` lost by `ReadGmsh`, is named once, by this. So a
+   component whose groups share a body piece stops at ElmerGrid's
+   conversion; one whose groups share any piece stops at `readgmsh`'s,
+   before NGSolve's solve.
+4. **The groups check, before the engine.** It is the solve kind's
+   `before`, `stages/check_groups.py`, run in the solve's run before the
+   engine starts ([`workflow.md`](workflow.md) § 2.1). It reads the built
+   geometry's `groups.json`, from the run the solve's mesh was made from,
+   and the `on_groups` document prep wrote from the solve's input: each
+   group it states something on, with its level; the value of each
+   condition that fixes the unknown, at each set of the case's loop
+   ([`models.md`](models.md) § 4.3); the properties the formulation reads,
+   and each body's value of each, at each set
+   ([`materials.md`](materials.md) § 6). In a run of sets, each set's run
+   reads its own, that set's alone, so a set it stops stops alone
+   ([`jobs.md`](jobs.md) § 5.6). Each group that fixes the unknown
+   covers its pieces, and a body it holds covers its faces too, on its
+   surface and inside it ([`models.md`](models.md) § 4.3). A piece some
+   group holds reads no property, so no property is compared there, and
+   none is asked of it. It stops the run before the engine, naming the
+   groups:
+   - `two-values`, where two groups give one piece two values of one thing
+     at a set: each fixes the unknown, at different values, on a piece both
+     cover, as a face fixed at 2 V on the surface of a body held at 1 V; or
+     each fills a body piece they share with a material whose property the
+     formulation reads, at different values. The unknown, or the property,
+     cannot take both there. It names both groups, what they set, both
+     values and the set. The same value on both stands, so one material
+     named on both groups, or two materials with the same value of the
+     property, stand (the person, 2026-12-18, of two materials: "yes, stop
+     it the same way");
+   - `unassigned`, where a piece of a body group, in which the formulation
+     reads a property, takes a material from no group and is held by none.
+     It names the body groups and the properties. So a body group whose
+     every piece another group fills needs no material of its own: `all`
+     over `left` and `right`, each its own dielectric (the person,
+     2026-12-18, moving the person's rule of 2026-12-15 here from `project
+     check`, which reads the files alone and cannot know a group's pieces).
+
+   It runs after the mesh, before the engine, because a mesh is made from
+   the geometry, the recipe and its mesher alone (§ 5). A condition or a
+   material changed to answer the check makes no mesh anew: the next run
+   takes the mesh already made.
+
+Each stop is recorded as data, its code and its sentence: the converter's
+in its run's `checked.json`, the groups check's in its run's `before.json`
+([`jobs.md`](jobs.md) § 5.1). So `case show` says it, and a test reads its
+code, never its words.
+
+**NGSolve takes a group as the union of its regions.** NGSolve's mesh
+gives each element one region, so the shape of a piece that two groups
+share is named after both, in the order of their names, joined by `+`:
+`bottom_a+sides`. A piece in one group alone is named by that group, as
+before. The report lists each group's regions (§ 8): `sides` holds `sides`
+and `bottom_a+sides`, and `bottom_a` holds `bottom_a+sides`. NGSolve's
+library selects each group as the union of its regions, by NGSolve's own
+selection of regions by name, a pattern in which `+` has a meaning of its
+own. So the library escapes each region's name, as Python's `re.escape`
+does, and joins them by `|`: `mesh.Boundaries("sides|bottom_a\+sides")`
+(measured 2026-12-18, above). What each of its functions does on a shared
+piece, by the meaning above, is [`models.md`](models.md) § 9.1's. Elmer
+needs no such step: ElmerGrid keeps a shared boundary piece under each
+group by itself, as measured.
 
 ## 8. Each engine's route to the mesh
 
@@ -487,7 +686,10 @@ no engine.
 | engine | from the geometry | from the component's own mesh | orders |
 |---|---|---|---|
 | Elmer | Gmsh's meshing, `gmsh` → ElmerGrid's conversion, `elmergrid` → the solve | the pass-through, `given` → `elmergrid` → the solve | 1, 2 |
-| NGSolve | Netgen's meshing of the geometry's shapes, `netgen` → the solve | with plan § 4, T, slice 2 (below): the pass-through, `given` → Netgen's reader of Gmsh's mesh, `readgmsh` → the solve | from the geometry: 1, and 2 with slice 2. From a component's own mesh: 1 |
+| NGSolve | Netgen's meshing of the geometry's shapes, `netgen` → the solve | the pass-through, `given` → Netgen's reader of Gmsh's mesh, `readgmsh` → the solve (below) | from the geometry: 1, 2. From a component's own mesh: 1 |
+
+NGSolve's order 2 from the geometry is not built yet (plan § 4, T, slice
+2, step 7).
 
 **A converter**, `femkit/data/converters/<name>.toml`, is a tool. It
 declares:
@@ -497,18 +699,22 @@ declares:
 - the levels it `keeps` in each frame's dimension, by their names:
   `elmergrid` keeps `body` and `boundary` in both
   ([`translation.md`](translation.md) §§ 4, 5);
+- the levels at which a piece two of its groups share reaches the
+  engine's solve in each of them, `keeps_shared`, as measured (§ 7.1);
 - its conversion, in words;
 - its program and its check, each an entry of `programs.toml` by its path,
   with its arguments ([`workflow.md`](workflow.md) § 2.1);
-- what it `writes`: the engine's mesh and its report, `mesh/report`. Where
-  the engine reads the mesh as the stage before it wrote it, the converter
-  writes the report alone. The mesh it reads is then linked into its run,
-  and a stage that takes the mesh takes it from the conversion
-  ([`jobs.md`](jobs.md)).
+- what it `writes`: the engine's mesh and its report, `mesh/report`;
+- what it `gives` through its run: where the engine reads the mesh as the
+  stage before it wrote it, the converter writes the report alone, and
+  gives that mesh on. The mesh it read is linked into its run. A stage
+  that takes the mesh takes it from the conversion, from the very run the
+  conversion took it from ([`jobs.md`](jobs.md) § 2). A tool gives a file
+  on so, and never copies it.
 
-It names no environment and no process count. Not built yet (plan § 4,
-checklist item 14e): its document of the groups it keeps is named
-`handed`.
+Its document of the groups it keeps, with its `keeps_shared` and the
+converter by its name, `tool`, is named `handed`. It names no environment
+and no process count.
 
 **The report.** The stage that makes the engine's mesh writes its
 **report**, `mesh/report`, beside it. That stage is a conversion, or a
@@ -528,16 +734,17 @@ is its converter's `check`, by its path: `stages/check_report.py` for both
 converters femkit ships. The check holds the report, which the program
 wrote from the engine's mesh, by the one check of a report (§ 5): every
 group it keeps must be there, with its regions and elements. It fails,
-naming each group that is not. It records the mesh's files the conversion
-writes, and the report, in `outputs.json`, as every check records its
-stage's outputs ([`jobs.md`](jobs.md)).
+naming each group that is not. It records the report, and the mesh's
+files where the conversion writes them, in `outputs.json`, as every check
+records its stage's outputs ([`jobs.md`](jobs.md)). `readgmsh` writes no
+mesh of its own.
 
 The report is the one home of a group's regions in an engine's mesh, and
 nothing copies it:
 
-- the solve takes it, linked, from the stage that wrote it. Its names
-  check holds the group names its input uses to the names the report
-  lists, before the engine starts ([`models.md`](models.md) § 9.1);
+- the solve takes it, linked, from the stage that wrote it. NGSolve's
+  library selects each group by its regions there
+  ([`models.md`](models.md) § 9.1);
 - an observe stage's run adds it to its values document, and its script
   reads it as `defs.engine.groups.<group>.regions`
   ([`translation.md`](translation.md) § 9; [`models.md`](models.md) § 5.2);
@@ -545,7 +752,8 @@ nothing copies it:
   § 8.3).
 
 The solve's input names each group by its name, which its engine resolves
-to its own numbers when it runs. So prep writes the solve whether or not
+to its own regions when it runs: Elmer through `mesh.names`, NGSolve's
+library through the report. So prep writes the solve whether or not
 any meshing stage has run ([`models.md`](models.md) § 9.1;
 [ADR 0027](../decisions/0027-the-translation.md) decisions 4–5). What the
 writer does with a statement on a group of a level a conversion does not
@@ -571,7 +779,7 @@ the linked files, and that ElmerSolver reads it there, is measured
 | converter | reads | orders | keeps | writes | how |
 |---|---|---|---|---|---|
 | `elmergrid` | `mesh/msh-2.2` | 1, 2 | `body`, `boundary` | `mesh/elmer`, `mesh/report` | ElmerGrid, `ElmerGrid 14 2`, is given the mesh with those groups alone. It writes into a folder named without a dot, with `mesh.names` in it. Then femkit's report step, in the same program, reads each group's number from `mesh.names` |
-| `readgmsh` | `mesh/msh-2.2` | 1 | every level | `mesh/report`. Its `mesh` is the mesh it reads, linked into its run | Netgen's own reader of Gmsh's mesh, `ReadGmsh`, reads every group by its name. The program reads the mesh so, to write the report. The solve reads the same MSH 2.2 by `ReadGmsh` when it runs |
+| `readgmsh` | `mesh/msh-2.2` | 1 | every level, in 2-D and 3-D | `mesh/report`. It gives `mesh`, the mesh it read, through its run | Netgen's own reader of Gmsh's mesh, `ReadGmsh`, reads every group by its name. The program reads the mesh so, to write the report. The solve reads the same MSH 2.2 by `ReadGmsh` when it runs |
 
 - **Elmer.** Measured 2026-11-25, ElmerGrid of Elmer 26.2 on Gmsh 4.15.2's
   MSH 2.2:
@@ -622,11 +830,14 @@ the linked files, and that ElmerSolver reads it there, is measured
   `test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_the_one_process_answer`
   holds it.
 
-  Not measured: what ElmerGrid does with an element two groups share
-  ([`models.md`](models.md) § 9.1), and its numbering in 3-D.
-- **NGSolve, a component's own mesh.** This route and its converter,
-  `readgmsh`, are not built yet (plan § 4, T, slice 2). Measured 2026-11-28
-  on NGSolve and Netgen 6.2.2606:
+  Measured 2026-12-18, the same versions, in 2-D and 3-D: ElmerGrid writes
+  a piece two groups share under each of them, a face's elements and a
+  body's alike, and ElmerSolver takes each element it is given. So two
+  groups' terms on a shared face add, and a shared body is counted twice:
+  its `keeps_shared` is `boundary` alone (§ 7.1). Not measured: its
+  numbering in 3-D.
+- **NGSolve, a component's own mesh.** Measured 2026-11-28 on NGSolve and
+  Netgen 6.2.2606:
   - Netgen's reader of Gmsh's mesh, `ReadGmsh` (`netgen.read_gmsh`), reads
     MSH 2.2 and not MSH 4.1;
   - it keeps every group's name: the square's body `square` and its
@@ -634,28 +845,42 @@ the linked files, and that ElmerSolver reads it there, is measured
     geometry's (1, 1 and 2, to the 12 digits printed);
   - a mesh read so and saved as Netgen's `.vol` crashed the process.
 
+  Measured 2026-12-17, the same versions, on meshes Gmsh 4.15.2 wrote as
+  MSH 2.2 text:
+  - it keeps every group of every level, by its name, its elements as many
+    as Gmsh's. In 2-D: two bodies (128 elements each), four groups of faces
+    (10, 10, 20 and 10) and a point (1). In 3-D: two bodies (718 and 737),
+    three groups of faces (66 each), an edge (5) and a point (1). Each
+    body's area and each face's length is its geometry's, to 2e-14;
+  - a second-order mesh is misread: the 2-D square is read as a 3-D mesh
+    with no volume element, its bodies as boundaries;
+  - it prints `WARNING: Physical groups detected - Be sure to define them
+    for every geometrical entity.` into the run's log. That is its own
+    reminder, said of every mesh with named groups.
+
   So no `.vol` is written for it. The pass-through's MSH 2.2 is what
   NGSolve reads, by `ReadGmsh`, when its solve runs. The conversion,
   `readgmsh`, reads it the same way, to write its report alone: each
-  group's region names as NGSolve lists them, and its elements. The solve
-  takes from the conversion the very mesh it read, linked. Its declared
-  limits, each shown:
+  group's region names as NGSolve lists them, and its elements. It gives
+  the mesh it read on, through its run, and the solve takes that very mesh,
+  linked. NGSolve counts a group's elements one way, for Netgen's meshing
+  and for this conversion alike (`stages/netgen_regions.py`). Its declared limits, each shown:
   - geometry order 1 alone. Gmsh's second-order elements reach NGSolve
     uncurved
-    ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)). So a
-    component's own mesh at order 2 has no route in NGSolve, and its prep
-    is refused (§ 6);
-  - two groups it keeps that share a piece, though groups may overlap
-    (§ 7).
-    NGSolve gives each element one name. What `ReadGmsh` does with an
-    element in two groups is not measured. How NGSolve's input would select
-    such a group, by names the engine resolves when it runs, is not
-    measured either. Until they are, a statement on such a group is written
-    as you stated it, by `engine.toml`'s `[groups]` row keyed `shared`,
-    `exact` with no `checked`: the solve's names check says so in its run,
-    naming both groups, and the run goes on
-    ([`translation.md`](translation.md) § 5; [`models.md`](models.md)
-    § 9.1).
+    ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)), and
+    `ReadGmsh` misreads them (above). So a component's own mesh at order 2
+    has no route in NGSolve, and its prep is refused (§ 6);
+  - no piece two groups share. NGSolve gives each element one name.
+    `ReadGmsh` places each element by the piece of Gmsh's geometry it lies
+    on, names that piece's elements after the first group it meets there,
+    and adds every element line (its source, `python/read_gmsh.py`). Gmsh
+    writes an element of two groups once for each. So one group loses the
+    shared piece and the other holds it twice: `readgmsh`'s `keeps_shared`
+    is empty, as measured (§ 7.1). femkit does not rewrite the person's
+    mesh. The conversion's own check stops it, naming both groups and
+    `readgmsh` (§ 7.1). NGSolve's route from the geometry keeps such a
+    piece, with a mesh recipe in place of the script's mesh, and Elmer's
+    keeps a shared boundary piece.
 - **NGSolve, from the geometry: Netgen**
   ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md);
   [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)
@@ -669,11 +894,55 @@ the linked files, and that ElmerSolver reads it there, is measured
     measure (below), before Netgen's geometry is built from the shapes.
     Names set on a geometry already built are lost (measured 2026-12-03).
   - It meshes at the recipe's size, as Netgen's largest element size,
-    `maxh`. Each other recipe key's mapping onto Netgen's settings is
-    measured before its row says `exact`, and is `left_out` until then
-    (§ 6).
+    `maxh`. It sets each group's size of `sizes` as `maxh` on the group's
+    pieces' shapes, the shapes the carry found, and the recipe's `growth`
+    as Netgen's `grading` (§ 6). Not built yet (plan § 4, T, slice 2, step
+    6): today it meshes at `maxh` alone.
+  - **When Netgen gives up.** Netgen gives up meshing a face where it
+    cannot divide it at the sizes asked, as at a growth of 1 or more. In
+    2-D it then returns a mesh with that face not meshed, and raises
+    nothing. Its Python interface says nothing of it: the face's status
+    stays inside Netgen, and its progress status is no sign (a mesh made
+    whole in 3-D leaves it at "Volume optimization" too). Netgen's own
+    words are on its standard output, which the run script copies into
+    the run's log, as it copies every program's ([`jobs.md`](jobs.md)
+    § 4, block 5): `ERROR: Problem in Surface mesh generation`, then
+    `SURFACE MESHING ERROR OCCURRED IN 1 FACES:`. Its source prints the
+    second exactly when a face failed (`libsrc/meshing/basegeom.cpp`). In
+    3-D, Netgen goes on to the volume, and there it raises `Meshing
+    failed!`, or the process dies, or it hangs. Measured 2026-12-17,
+    Netgen 6.2.2606, on the unit square and the unit cube with a size of
+    0.01 on one edge and 0.2 elsewhere:
+    - in 2-D at a growth of 0.9, nothing printed, the square's area 1; at
+      1.0 and 2.0, those two lines, no exception, and a mesh whose area is
+      0.99981 and 2.009;
+    - in 3-D at 0.9, nothing printed, the cube's volume 1; at 2.0, the same
+      lines for 6 faces and `NgException: Meshing failed!`; at 1.0, the
+      same lines for 2 faces, then once the process ended on `double free
+      or corruption` (exit 134), and once it hung until it was stopped.
+
+    So Netgen's words are read as femkit reads a tool's words: from the
+    run's log, by the stage's check, the run's one verdict and the one
+    writer of its reason ([`jobs.md`](jobs.md) § 2), as Elmer's words are
+    read by its parser's status ([`models.md`](models.md) § 9.1). The
+    words Netgen writes when it gave up are data, in the `netgen` mesher's
+    declaration (`gave_up`, [`workflow.md`](workflow.md) § 2.3). The
+    mesh's check is handed the run's log, `{log}`. Where the log holds one
+    of those lines, the check fails with Netgen's words as its reason, and
+    records no output. So no stage takes the mesh: a broken mesh never
+    gets through ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md),
+    as amended on 2026-12-17). An exception of Netgen's ends the program
+    with exit 1 and its words, as today. A process that dies ends the run
+    failed. A process that hangs on this workstation runs until `job
+    cancel` stops it: nothing holds a job started here to its wall
+    ([`jobs.md`](jobs.md) § 5.1, rule 4). femkit sets no time limit of its
+    own on the mesher's call (the person, 2026-12-17).
+    femkit judges no mesh: it reads Netgen's own report of what Netgen
+    did. Not built yet (plan § 4, T, slice 2, step 6): today the mesh's
+    check reads no log, and passes the mesh Netgen returned.
   - It writes `mesh.vol`, its region map and its report. Its regions are
-    the group names themselves, since Netgen's mesh keeps each name. The
+    the names it gave the shapes: a group's own name, and the name of each
+    piece it shares with another group (§ 7.1). The
     one mesh check (§ 5) holds the region map. A mesher keeps every
     promised group, so its report gives each, and the same one rule holds
     it. Netgen keeps a group of faces, of edges and of points in 3-D. In
@@ -690,9 +959,37 @@ the linked files, and that ElmerSolver reads it there, is measured
     not Netgen's: a program's folder is first on its path, so a `netgen.py`
     there would stand in for Netgen's own module (measured 2026-12-09).
 
-  The solve loads `mesh.vol`. Above geometry order 1, it would read the
-  same shapes again to curve the mesh from the true geometry, as measured
-  below. That comes with plan § 4, T, slice 2.
+  The solve loads `mesh.vol`. Above geometry order 1, it curves the mesh
+  from the true geometry. It takes the geometry's shapes, `geometry.brep`,
+  as an input of its own, from the run its mesh was made from, as it takes
+  `groups.json` ([`workflow.md`](workflow.md) § 2.1). That input is given
+  only above order 1, where the route's mesher leaves the curving to the
+  solve, as Netgen's declares. So no NGSolve solve at order 1 changes its
+  stage ID. The solve scales the mesh into the engine's length unit, reads
+  the shapes scaled by the same factor, sets them as the mesh's geometry,
+  then curves it to the order. This is the one order that holds (measured
+  below). Not built yet (plan § 4, T, slice 2, step 7): today NGSolve's
+  route makes order 1 alone.
+
+  **Netgen's local sizes and grading against the recipe's meaning**,
+  measured 2026-12-17, Netgen 6.2.2606 and Gmsh 4.15.2, in 2-D. A unit
+  square, `size` 0.2, and a size of 0.01 asked on one group: a point at a
+  corner (a vertex's `maxh` in Netgen), an edge, the side x = 0 (an edge's
+  `maxh`), or a body, the square's left half (a face's `maxh`). Each
+  triangle's longest edge was set against the size the recipe asks at its
+  distance d from the group, min(0.01 + growth · d, 0.2), in bands of
+  distance:
+  - Gmsh, as its meshing program sets the recipe: at a growth of 0.1 and
+    0.3, the median of each band within 0.94 to 1.08 of the size asked;
+    at 1 and 2, finer than asked, the medians near the group 0.56 to 0.9;
+  - Netgen, at a growth of 0.1 and 0.3: within 0.02 of the group, the
+    medians 1.02 to 1.08 for an edge and a body, 1.3 to 1.4 for a point;
+    farther, 1.0 to 1.7. Nearest the group, within 0.01, the size over the
+    size asked is 1.66 to 1.91 for a point, 1.22 to 1.58 for an edge and
+    1.02 to 1.03 for a body, at a growth of 0.3 to 0.9;
+  - Netgen at a growth of 1 or more: for the edge and the body it gives up
+    on a face (above); for the point it meshes the square whole and
+    no longer refines at the point, with no error and no words.
 
   Measured 2026-12-03 on NGSolve and Netgen 6.2.2606 with OpenCASCADE
   7.9.3, on the Laplace geometry femkit's geometry stage wrote:
@@ -710,6 +1007,21 @@ the linked files, and that ElmerSolver reads it there, is measured
   read its shapes again, has the area of one meshed and curved in a single
   process. The relative errors are 6.8e-3, 1.1e-5 and 3.0e-6 at orders 1,
   2 and 3. Order 3 is beyond what a recipe asks today (§ 6).
+
+  Measured 2026-12-17, the same versions, on a disk of radius 2 mm and an
+  annulus of radii 1 and 2 mm that Gmsh 4.15.2 wrote as BREP. Netgen meshed
+  each at a size of 0.5 mm, as the `netgen` mesher does, with names carried
+  onto the shapes first, and saved `mesh.vol`. Another process loaded it,
+  read the BREP again with nothing named, set it as the mesh's geometry
+  and curved the mesh:
+  - in millimetres, the area's relative error at orders 1, 2 and 3 is
+    1.05e-2, 2.6e-5 and 7.0e-6 for the disk, and 1.17e-3, 8.4e-5 and
+    2.1e-5 for the annulus. Every name is kept;
+  - scaled into metres by Netgen's `Scale`, as femkit's library scales
+    every mesh: the mesh scaled, then curved against the shapes as read,
+    is wrong by 1.7e3 to 1.9e6 at orders 2 and 3; curved, then scaled, by
+    10 to 220. The mesh scaled, and the shapes read scaled by the same
+    factor (`shape.Scale`), then curved, gives the errors above exactly.
 
   Netgen reads STEP, BREP and IGES, not `.xao`, and Gmsh's BREP and STEP
   keep no group names. So the geometry stage also writes its shapes as
@@ -740,13 +1052,14 @@ the linked files, and that ElmerSolver reads it there, is measured
   share their centre and their measure, 0 (measured 2026-12-09, Gmsh
   4.15.2 and Netgen 6.2.2606). So a group holding such an edge is not
   carried. A
-  piece two groups share is named once, by the later group in the order of
-  their names, since a shape holds one name, and the log says so. A group
-  left with no element is named by the mesh check. The two engines solve
+  shape holds one name, so a piece two groups share is named after both,
+  joined by `+` in the order of their names, and the report lists that
+  region among each group's (§ 7.1). A group left with no element is
+  named by the mesh check. The two engines solve
   different meshes of one geometry. Each is held to the
   exact answer, and their results are compared at the same cases
   ([`models.md`](models.md) §§ 4.3, 10.1); that comparison, `result
-  compare`, is not built yet (plan § 4, T, slice 2).
+  compare`, is not built yet (plan § 4, T, slice 2, step 5).
 
 Absorbing layers are open, and the person's to decide (plan § 4, M9). They
 are layer domains that an engine such as NGSolve needs to truncate an open

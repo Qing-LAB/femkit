@@ -65,8 +65,10 @@ and the states it reports
     makes it: `study prep`, each job through `job launch`, then
     `result show`. Every node's value the read wrote is held to the exact
     answer. Elmer's solves the Laplace square
-    (`tests/engine/test_calculations.py`). NGSolve's is not built yet
-    (plan § 4, T).
+    (`tests/engine/test_calculations.py`). NGSolve's solves it drawn in
+    centimetres, its script meshing it, so its mesh reaches the solve
+    through the pass-through and `readgmsh` (the same file). NGSolve's of
+    the template as it is, on Netgen's mesh, is not built yet (plan § 4, T).
   - **A body held at a potential, in each engine**, made the same way to
     its read: the layered capacitor's slab, its left side at 0 V and its
     right layer a body held at 1 V with no material, each node within
@@ -79,8 +81,10 @@ and the states it reports
   - **femkit's programs that run inside an environment**, on the templates'
     geometries and on shapes whose measures are known exactly:
     - the geometry stage's check; Gmsh's meshing, Netgen's meshing and the
-      pass-through, each with the mesh's check; and Elmer's conversion
-      of a mesh ([`geometry.md`](geometry.md) §§ 5, 7, 8);
+      pass-through, each with the mesh's check; Elmer's conversion of a
+      mesh; and NGSolve's, `readgmsh`, with its check holding each group
+      it keeps, a piece two groups share among them
+      ([`geometry.md`](geometry.md) §§ 5, 7, 7.1, 8);
     - NGSolve's solve entry, running femkit's main loop with femkit's
       library for NGSolve and its electrostatics module: the Laplace square
       solved to its exact field at every node, and a run that an error ends

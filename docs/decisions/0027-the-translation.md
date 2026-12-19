@@ -118,7 +118,7 @@ It is amended:
 - by [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md)
   (2026-12-03, the person's), in decision 10. `stage.json` holds no
   install fingerprint. The request holds no `prepared_for`, and a run
-  records the build of the environment it entered, never stopping on it;
+  records the install of the environment it entered, never stopping on it;
 - by [ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
   (2026-12-04, the person's), in decision 13's `--target`, which is
   `--machine` (decision 10 there; not built yet: plan § 4, checklist item
@@ -313,10 +313,9 @@ a hard line.
    engine's plan. The block that makes the engine's mesh writes a report
    beside it, a declared artifact type, `mesh/report`, recorded in
    `outputs.json` as every output is: each handed group's regions as the
-   engine names them, the one home of them, which the solve's names check
-   reads, an observe stage hands as `case.groups.<name>.regions`, and its
-   check holds to the engine's mesh and to the region map of the mesh it
-   was made from, given the recipe as its document. ElmerGrid writes no
+   engine names them, the one home of them, which NGSolve's library reads,
+   an observe stage hands its script, and its check holds to the engine's
+   mesh (as amended on 2026-12-18; geometry.md §§ 7.1, 8). ElmerGrid writes no
    such report: Elmer's conversion program gains a step reading each
    group's number from the `mesh.names` ElmerGrid writes, which holds Gmsh's
    physical tags. A component's own mesh, Gmsh's MSH 2.2, reaches NGSolve
@@ -426,7 +425,12 @@ a hard line.
    the names of the mesh the solve reads, as the engine's mesh report
    lists them: the solve's names check, a program run in its run before the
    engine, its refusal naming each missing — the names the person writes
-   held at `project check` to the promised groups already. Elmer's input
+   held at `project check` to the promised groups already. Amended by the
+   person on 2026-12-18: that check is withdrawn, since `project check`,
+   the report's check of every group the conversion keeps and the match's
+   `unsupported` already keep a missing name from the engine; the solve's
+   `before` is the groups check, of a piece two groups share
+   ([`geometry.md`](../contracts/geometry.md) § 7.1). Elmer's input
    names its mesh `Mesh DB "." "mesh"`, relative to the folder it runs in,
    with no option for another, so the solve's mesh share takes that fixed
    name as a link (decision 9); and since Elmer writes its default outputs
@@ -895,13 +899,16 @@ a hard line.
   an artifact type; one state, `held_back`, for every held-back stage,
   recorded by prep in `computed/<study>/held_back.json`, its task `hold`;
   input roles with their shape, `placed` and `through`; the solve's
-  `before`, the names check; the launch folder's `unready`.
+  `before`, the names check (withdrawn 2026-12-18: the solve's `before` is
+  the groups check, `stages/check_groups.py`, geometry.md § 7.1); the
+  launch folder's `unready`.
 - **Programs**: every program a stage runs an entry of `programs.toml`, by
   its path, the monitor and the modules every such program has among its
   declarations; `stages.toml`'s `[programs]`, `jobs/files.toml`'s folder of
   programs and its `source` and `module` for programs withdrawn; a generic
   check of declared outputs for the translate and observe kinds; the
-  names check, `stages/check_names.py`; the place rule's one module,
+  names check, `stages/check_names.py` (withdrawn 2026-12-18, above); the
+  place rule's one module,
   `stages/places.py`; `core/process.py` admitted by the path rule; the
   monitor's flag, `every_run`.
 - **Artifacts**: `mesh/report`, written by the block that makes the
@@ -969,12 +976,17 @@ a hard line.
   MSH 2.2, a `.vol` of it crashing, its `Inverse()` without MPI; MATC's and
   NGSolve's forms of a formula; `VoxelCoefficient`'s layout; both engines'
   accuracy on the charged square.
-- **Still unmeasured**, each measured by T before code relies on it: what
-  ElmerGrid does with an element in two groups and its numbering in 3-D;
-  how NGSolve's input names a group that shares a piece with another, and
-  what `ReadGmsh` does with such an element; each formula function's
-  spelling beyond `sin`, `cos` and `pi`; how each engine's input states the
-  coordinates' scaling; Elmer's `DataToFieldSolver` run, and how the array
+- **Measured on 2026-12-17 and 2026-12-18** (plan § 4, T, slice 2): how
+  NGSolve's input names a group that shares a piece with another, what
+  `ReadGmsh` does with such an element, what Gmsh, ElmerGrid and
+  ElmerSolver do with a piece two groups share in 2-D and 3-D, and how
+  Netgen keeps a shared piece named after both groups, the rules now in
+  [`geometry.md`](../contracts/geometry.md) § 7.1.
+- **Still unmeasured**, each measured by T before code relies on it:
+  ElmerGrid's numbering in 3-D;
+  each formula function's spelling beyond `sin`, `cos` and `pi`; how each
+  engine's input states the coordinates' scaling; Elmer's
+  `DataToFieldSolver` run, and how the array
   reaches NGSolve's script; the file NGSolve's script exports for its
   standard translator, and the environment each standard translator runs
   in; whether Netgen meshes femkit's geometry file as written, and how each

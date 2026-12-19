@@ -21,12 +21,14 @@ are derived, never stated (workflow.md § 2.1). A kind states its documents, the
 `per` — how many stages it makes, of the closed list `PER`. Where it runs, its resources, whether it
 runs one process and the job that holds its stages are the run layer's, never a kind's (jobs.md
 §§ 1.2, 1.3). A program or a check runs `{python}`, then a
-femkit program by its path in `programs.toml` — or the file the part it brings holds, or a
-placeholder naming a program the engine gives (`GIVES`: `{parser}`, `{solve}`) — and its arguments;
+femkit program by its path in `programs.toml` — or a placeholder naming a program the engine gives
+(`GIVES`: `{parser}`, `{solve}`) — and its arguments;
 `before`, where a kind has one, runs the same way before its program. What its argument lists may
 name by a placeholder is one closed list, `placeholders`, beside its own documents, its roles and
 the programs its tool gives — read by this load check and by folder writing alike (workflow.md
-§ 2.1).
+§ 2.1). Among them `{part_script}`, the script of the part the kind brings, by the name the project
+layout fixes for it (`Layout.script`), the one way a stage's program is handed the person's script:
+a kind that brings no part, or a part with no script, names none, and no tool's line does.
 
 The phases (`phases`) each state the kinds that realise them for every engine, or that the engine's
 route realises them (`route`).
@@ -128,6 +130,10 @@ ZIP = "zip"
 #: The process count prep fixed for a solve, which the cut of an engine's route alone names
 #: (definitions.md § 4; workflow.md § 2.1).
 RANKS = "ranks"
+#: The script of the part a stage brings, by the name the project layout fixes for it
+#: (`Layout.script`, projects.md § 4): what the geometry's program runs (workflow.md § 2.1). Never
+#: `script`, which names a run's run script in the run layer's catalogue of files.
+PART_SCRIPT = "part_script"
 #: The closed list of a slot's sources (workflow.md § 2.1).
 SOURCES = ("tool", "route", "form", "solve", "brings")
 Source = Literal["tool", "route", "form", "solve", "brings"]
@@ -352,10 +358,11 @@ class Stages(Model):
     words its stages are said in. Its validation context may hold
     `artifacts` (the artifact types' names), `programs` (femkit's programs a stage runs, by their
     paths), `documents` (the kinds of document a stage may be handed), `types` (each type of shipped
-    definition with its model), `parts` (each part kind of the project layout with the files every
-    part of it holds by a fixed name) and `operations` (each registered operation's request model by
-    its name, as `schema check` gives them): given, what each kind names is one of them, each kind's
-    tool found among a type's declarations whose model declares what a tool says."""
+    definition with its model), `parts` (each part kind of the project layout with its script, none
+    for one holding none, as the layout's one reader gives it) and `operations` (each registered
+    operation's request model by its name, as `schema check` gives them): given, what each kind names
+    is one of them, each kind's tool found among a type's declarations whose model declares what a
+    tool says."""
 
     stage_record: str = Field(pattern=whole(FILE.pattern), description="the file where a stage's folder keeps "
                               "its record, whose SHA-256 with the record's shape is the stage's ID",
@@ -365,8 +372,10 @@ class Stages(Model):
                                  json_schema_extra={"doc": "models.md § 9.1"})
     placeholders: list[Annotated[str, Field(pattern=whole(ROLE))]] = Field(
         description="what a stage's commands may name by a placeholder beside its kind's documents, its roles and "
-                    "the programs its tool gives: `python`, the environment's own python, and each record of its "
-                    "run, by its name in the run's catalogue of files", json_schema_extra={"doc": "workflow.md § 2.1"})
+                    "the programs its tool gives: `python`, the environment's own python; each record of its "
+                    "run, by its name in the run's catalogue of files; and `part_script`, the script of the part it "
+                    "brings, by the name the project layout fixes for it",
+        json_schema_extra={"doc": "workflow.md § 2.1"})
     phases: dict[Annotated[str, Field(pattern=whole(ROLE))], Phase] = Field(
         description="the phases of the flowchart, in their order", json_schema_extra={"doc": "workflow.md § 2.1"})
     kinds: dict[Annotated[str, Field(pattern=whole(ROLE))], StageKind] = Field(
@@ -411,9 +420,9 @@ class Stages(Model):
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where
         it gives none (definitions.md §§ 2.2, 2.3): the `artifacts`' types and femkit's `programs` a
-        stage runs, as the catalogue loaded them; the project layout's `parts`,
-        each with the files every part of it holds by a fixed name, and the registered `operations`,
-        each with its request model, as `schema check` gives them."""
+        stage runs, as the catalogue loaded them; the project layout's `parts`, each with its script,
+        and the registered `operations`, each with its request model, as `schema check` gives
+        them."""
         problems: list[tuple[tuple, Sentence]] = []
         artifacts = context.get("artifacts")
         if artifacts is not None and self.status not in artifacts:
@@ -499,8 +508,17 @@ def _kind_problems(name: str, kind: StageKind, whole_: Stages, routed: bool,
         template = getattr(kind, field)
         if isinstance(template, list) and (why := arguments_problem(template)) is not None:
             problems.append(((field,), why))
+        if kind.brings is None and _names_part_script(template):
+            problems.append(((field,), say("{name} names the script of the part it brings: it brings none",
+                                           name="{%s}" % PART_SCRIPT)))
     problems += _placeholder_problems(kind, gives(kind), whole_.placeholders)
     return problems
+
+
+def _names_part_script(template: list[str] | Sourced | None) -> bool:
+    """Whether an argument list a kind states names `{part_script}`, the script of the part it
+    brings."""
+    return isinstance(template, list) and any(p.name == PART_SCRIPT for a in template for p in parsed(a))
 
 
 def gives(kind: StageKind) -> set[str]:
@@ -511,9 +529,9 @@ def gives(kind: StageKind) -> set[str]:
 
 def _kind_references(kind: StageKind, whole_: "Stages", context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
     """What one stage kind names of other files, against what ``context`` gives, each at its key
-    (definitions.md §§ 2.2, 2.3): the part it brings, among the layout's; each artifact type it names;
-    and each program it runs, femkit's, a file the part it brings holds, or one the engine gives —
-    judged only where it is known which: a kind that brings a part, once the layout is given."""
+    (definitions.md §§ 2.2, 2.3): the part it brings, among the layout's `parts`; `{part_script}`
+    named only where that part holds a script, as the layout's one reader gives each part kind's;
+    each artifact type it names; and each program it runs, femkit's or one the engine gives."""
     problems: list[tuple[tuple, Sentence]] = []
     roles = kind.stated_inputs()
     artifacts = context.get("artifacts")
@@ -521,6 +539,10 @@ def _kind_references(kind: StageKind, whole_: "Stages", context: Mapping[str, An
     if parts is not None and kind.brings is not None and kind.brings not in parts:
         problems.append((("brings",), say("{part} is no part kind of the project layout (they are: {parts})",
                                           part=kind.brings, parts=sorted(parts))))
+    elif parts is not None and kind.brings is not None and parts[kind.brings] is None:
+        problems += [((field,), say("{name} names the script of the part it brings, and a {part} holds none",
+                                    name="{%s}" % PART_SCRIPT, part=kind.brings))
+                     for field in ("program", "check", "before") if _names_part_script(getattr(kind, field))]
     typed = [(("inputs", r, "type"), i.type) for r, i in roles.items() if i.type is not None]
     typed += [(("outputs", r), t) for r, t in kind.stated_outputs().items()]
     typed += [(("asked", r), t) for r, t in kind.asked.items()]
@@ -531,18 +553,8 @@ def _kind_references(kind: StageKind, whole_: "Stages", context: Mapping[str, An
         if not isinstance(template, list) or programs is None or arguments_problem(template) is not None:
             continue
         runs = ran(template)
-        own = set(parts.get(kind.brings, ())) if parts is not None and kind.brings is not None and field == "program" \
-            else set()
-        unknown = field == "program" and kind.brings is not None and parts is None   # the layout's, given by schema check
-        if not (is_placeholder(runs) and runs[1:-1] in given) and runs not in programs and runs not in own \
-                and not unknown:
-            problems.append(((field,), say("{program} is none of femkit's programs in `programs.toml`, nor a file every "
-                                           "{part} holds", program=runs, part=kind.brings) if own else
-                             say("{program} is none of femkit's programs in `programs.toml`", program=runs)))
-        elif field == "program" and kind.brings is not None and parts is not None:
-            # the script of the person's a program of femkit's runs: a file every part of the kind holds
-            problems += [((field,), say("{file} is no file every {part} holds", file=a, part=kind.brings))
-                         for a in template[runs_at(template) + 1:] if not is_placeholder(a) and a not in own]
+        if not (is_placeholder(runs) and runs[1:-1] in given) and runs not in programs:
+            problems.append(((field,), say("{program} is none of femkit's programs in `programs.toml`", program=runs)))
     return problems
 
 
@@ -601,8 +613,8 @@ def runs_at(template: list[str]) -> int:
 
 def ran(template: list[str]) -> str:
     """The program a stage's program or check runs: what its argument list names after `{python}` —
-    and after `{zip}` for one of femkit's — a path in `programs.toml`, a file the part it brings
-    holds, or a placeholder its tool gives."""
+    and after `{zip}` for one of femkit's — a path in `programs.toml`, or a placeholder its tool
+    gives."""
     return template[runs_at(template)]
 
 

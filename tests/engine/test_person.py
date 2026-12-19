@@ -234,7 +234,7 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
             "b": {"function": "b", "type": "float", "unit": "V", "dims": {"x": "nm"}, "line": None}}
     for file, kind, fields in (
             ("observe.json", documents.OBSERVE, dict(
-                observables=held, sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x", script="observe.py",
+                observables=held, sets=[{"name": None, "defs": {}}], loop=[], solve="solve/x",
                 attributes={"study": "s", "point": {}, "engine": "elmer", "part": "observables:p"})),
             ("attributes.json", documents.ATTRIBUTES, dict(
                 file={"schema": 3, "study": "s", "point": "", "engine": "elmer", "part": "observables:p"},
@@ -243,8 +243,8 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
             ("values.json", documents.DEFS, dict(sets=[{"name": None, "defs": {}}])),
             ("shared.json", documents.SHARED, dict(shares=[]))):
         persist.write_json(tmp_path / file, documents.make(kind, **fields))
-    ran = kit.inside("postprocess", ["python", *started, "observe.json", "attributes.json", "values.json", "values.nc",
-                                     "returned.json", "shared.json"], tmp_path)
+    ran = kit.inside("postprocess", ["python", *started, "observe.py", "observe.json", "attributes.json", "values.json",
+                                     "values.nc", "returned.json", "shared.json"], tmp_path)
     assert ran.ok, ran.stdout
     (refused,) = documents.read(str(tmp_path / "returned.json"), documents.RETURNED)["refused"]
     named = Sentence.of(refused["why"]).values

@@ -633,12 +633,27 @@ def _copy(ctx: Context, t: ChosenMachine, folder: Path) -> tuple[Path | None, st
     return source, persist.sha256(source)
 
 
+def run_script(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequest, env: str) -> str:
+    """A stage's run script, `run.sh` (jobs.md § 4): its request ``req`` rendered for the machine
+    ``t``, whose scheduler is of the kind ``kind``, entering the environment ``env`` — the one
+    rendering of it, by which prep prepares a stage (`stage`) and refreshes a finished one
+    (`refresh`), so a stage folder's run script and femkit's programs it runs are of one femkit
+    (§ 3)."""
+    return script.render(script.StageScript(
+        name=req.name, target=script_target(t, kind), files=layout.read_once(ctx), resources=req.resources,
+        environment=target_environment(ctx, t.name, t.record, env), definition=env_state.definition(ctx, env),
+        command=tuple(req.command), check=tuple(req.check) if req.check else None, outputs=tuple(req.outputs),
+        shares=tuple(req.shares), before=tuple(req.before) if req.before else None,
+        cut=tuple(req.cut) if req.cut else None, inputs=tuple(req.inputs), sets=tuple(req.sets or ()),
+        monitor=watched(ctx), copies=tuple(folders.copies(ctx, list(req.inputs)))))
+
+
 def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, folder: Path, named: str, req: JobRequest,
           inputs: Mapping[str, bytes], job: Path) -> tuple[Writing, list[Issue]]:
     """A stage folder prepared for the machine ``t`` (jobs.md § 3): its statements refused, its fit and
-    its environment shown, its run script rendered; and what `prepared.json` records — the SHA-256
-    of each file a run copies, each input among them as ``inputs`` holds it, and of `machine.toml`;
-    the job that holds it, ``job``."""
+    its environment shown, its run script rendered (`run_script`); and what `prepared.json` records —
+    the SHA-256 of each file a run copies, each input among them as ``inputs`` holds it, and of
+    `machine.toml`; the job that holds it, ``job``."""
     issues = statements(ctx, t, kind, req, named)
     env, more = environment(ctx, t, req, named)
     issues += more
@@ -648,13 +663,7 @@ def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, folder: Path, nam
                           named=named, ranks=say(text.count(req.resources.ranks, "rank")), env=env, fix="ranks = 1"),
                       code="no-mpi", subject="resources.ranks")
     files = layout.read_once(ctx)
-    text_ = script.render(script.StageScript(
-        name=req.name, target=script_target(t, kind), files=files, resources=req.resources,
-        environment=target_environment(ctx, t.name, t.record, env), definition=definition,
-        command=tuple(req.command), check=tuple(req.check) if req.check else None, outputs=tuple(req.outputs),
-        shares=tuple(req.shares), before=tuple(req.before) if req.before else None,
-        cut=tuple(req.cut) if req.cut else None, inputs=tuple(req.inputs), sets=tuple(req.sets or ()),
-        monitor=watched(ctx), copies=tuple(folders.copies(ctx, list(req.inputs)))))
+    text_ = run_script(ctx, t, kind, req, env)
     request = folders.request_text(ctx, req)
     copy, machine_sha = _copy(ctx, t, folder)
     held = {name: persist.digest(data) for name, data in inputs.items() if name in req.inputs}
@@ -704,49 +713,58 @@ def once(issues: list[Issue]) -> list[Issue]:
 @dataclass
 class Refreshing:
     """A finished stage's programs refreshed to femkit's code now (jobs.md § 3): its folder, femkit's
-    zip of the programs its own request names, and its `prepared.json` recording it — nothing else of
-    the folder written."""
+    zip of the programs its own request names, its run script rendered from that request, and its
+    `prepared.json` recording both — nothing else of the folder written."""
 
     folder: Path
     zip: bytes
+    script: str
     prepared: Prepared
 
 
-def refresh(ctx: Context, rf: RunFolder, folder: Path) -> Refreshing | None:
+def refresh(ctx: Context, t: ChosenMachine, kind: SchedulerKind, rf: RunFolder, folder: Path) -> Refreshing | None:
     """A finished stage's programs as femkit's code makes them now (jobs.md § 3, § 5.5's `refresh`):
-    the zip of the programs its own request names, and its `prepared.json` with that zip's SHA-256 —
-    its request, its run script, its inputs, its machine's copy and its job as prep wrote them, each
-    as its opened run folder ``rf`` read it. None where its request or its `prepared.json` does not
-    read, or its request names a program femkit holds no more: it is left as it is."""
+    the zip of the programs its own request names; its run script, rendered from that request for
+    the machine ``t``, whose scheduler is of the kind ``kind``, and the environment its
+    `prepared.json` names, by prep's one rendering of it (`run_script`) — the run script and the
+    programs it runs refreshed together, so they always fit; and its `prepared.json` with both new
+    SHA-256s — its request, its inputs, its machine's copy and its job as prep wrote them, each as its
+    opened run folder ``rf`` read it. None where its request or its `prepared.json` does not read, or
+    either file can no longer be made from its request — a program femkit holds no more, a refusal of
+    its run script: it is left as it is, zip and run script together."""
     held = rf.prepared(folder)
+    if not held.reads or held.value.environment is None:
+        return None
     try:
         req = rf.request(folder)
         made = zipped(ctx, req.programs)
-    except (DefinitionError, UsageError):
-        return None
-    if not held.reads:
+        text_ = run_script(ctx, t, kind, req, held.value.environment)
+    except Refusal:
         return None
     files = layout.read_once(ctx)
-    prepared = held.value.model_copy(update={"files": {**held.value.files, files.name("zip"): persist.digest(made)}})
-    return Refreshing(folder=folder, zip=made, prepared=prepared)
+    prepared = held.value.model_copy(update={"files": {**held.value.files, files.name("zip"): persist.digest(made),
+                                                       files.name("script"): persist.digest(text_)}})
+    return Refreshing(folder=folder, zip=made, script=text_, prepared=prepared)
 
 
 def refreshed_files(ctx: Context, r: Refreshing) -> dict[str, bytes]:
-    """What a refresh writes into its folder, by name: femkit's zip, then `prepared.json`, last."""
+    """What a refresh writes into its folder, by name: femkit's zip, the run script, then
+    `prepared.json`, last."""
     files = layout.read_once(ctx)
-    return {files.name("zip"): r.zip,
+    return {files.name("zip"): r.zip, files.name("script"): r.script.encode("utf-8"),
             files.name("prepared"): persist.json_text(r.prepared.model_dump(mode="json")).encode("utf-8")}
 
 
 def refreshes(ctx: Context, r: Refreshing) -> bool:
-    """Whether a refresh differs from what its folder holds: its zip or its `prepared.json`."""
+    """Whether a refresh differs from what its folder holds: its zip, its run script or its
+    `prepared.json`."""
     return any(not (r.folder / name).is_file() or persist.read_bytes(r.folder / name) != data
                for name, data in refreshed_files(ctx, r).items())
 
 
 def commit_refresh(ctx: Context, r: Refreshing) -> None:
-    """A refresh written into its folder: femkit's zip, then `prepared.json`, last — the commit
-    (core.md § 4). Each earlier run keeps its own copies (jobs.md § 3)."""
+    """A refresh written into its folder: femkit's zip, the run script, then `prepared.json`, last —
+    the commit (core.md § 4). Each earlier run keeps its own copies (jobs.md § 3)."""
     for name, data in refreshed_files(ctx, r).items():
         persist.write_stream(r.folder / name, [data])
 

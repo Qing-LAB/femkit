@@ -19,8 +19,8 @@ layer's (jobs.md). Never femkit's code, how the environment is installed, a whol
 of a declaration the stage does not read: each file of femkit's code its folder runs is recorded
 with its copy, by the prepare that copies it, in `prepared.json` (jobs.md § 3).
 
-**Its documents** are built here, each by its kind (`BUILDERS`, the stage programs' documents'
-kinds, `documents.SHAPES`), from the stage as the graph derives it and the context its kind lists
+**Its documents** are built here, each by its kind (`BUILDERS`, the kinds a stage may be handed,
+`documents.STAGE_DOCUMENTS`), from the stage as the graph derives it and the context its kind lists
 alone (workflow.md § 5) — the very documents folder writing writes into its folder.
 """
 
@@ -134,17 +134,17 @@ def recorded(shape: Any) -> Any:
         return typing.Union[tuple(recorded(a) for a in args if a is not complex)]
     return shape
 
-#: Each document a stage's record holds, by its kind — every kind of the stage programs' documents
-#: (`documents.SHAPES`), each by its one model (`stages.document`), and a solve's writer input, in the
-#: shape its one home declares (`femkit/engines/form.py`): what a stage's record holds of each, its
-#: whole content.
+#: Each document a stage's record holds, by its kind — every kind a stage may be handed
+#: (`documents.STAGE_DOCUMENTS`), each by its one model (`stages.document`), and a solve's writer
+#: input, in the shape its one home declares (`femkit/engines/form.py`): what a stage's record holds
+#: of each, its whole content.
 Documents = create_model(
     "Documents", __base__=_Held,
     __doc__="Each document of a stage's record, by its kind, with its whole content, in the shape the stage "
             "programs' documents declare (`femkit/engines/stages/documents.py`), and a solve's writer input in "
             "the shape `femkit/engines/form.py` declares",
     **{kind: (document(kind) | None, Field(default=None, description=f"its `{kind}` document"))
-       for kind in documents.SHAPES},
+       for kind in documents.STAGE_DOCUMENTS},
     **{WRITER_INPUT: (list[recorded(form.Handed)] | None, Field(
         default=None, description="for a solve, its writer input at each set of its case's loop, in order — one where "
                                   "it has none: every value its engine's write is handed, with its handle and its "
@@ -378,11 +378,13 @@ def _recipe(s: Any, h: Handing) -> dict:
 
 
 def _handed(s: Any, h: Handing) -> dict:
-    """The groups a conversion hands its engine (geometry.md § 8): each promised group of a dimension
-    its converter hands."""
+    """What a conversion is handed (geometry.md §§ 7.1, 8): each promised group of a dimension its
+    converter hands, the levels at which its converter keeps a piece two of them share in each, and the
+    converter, by its name."""
     dimension, _, groups = _frame(s)
     return documents.make(documents.HANDED, dimension=dimension,
-                          groups=geometry_steps.handed(s.declaration, dimension, groups))
+                          groups=geometry_steps.handed(s.declaration, dimension, groups),
+                          keeps_shared=s.declaration.kept_shared(dimension), tool=s.tool)
 
 
 def _read(s: Any, h: Handing) -> dict:
@@ -426,14 +428,15 @@ def _observe(s: Any, h: Handing) -> dict:
     from its solve's (translation.md § 9; workflow.md § 4) — the definitions its chains read by the one
     answer (`scripts.definitions_read`), each by its declared type, refused at prep where one cannot
     be handed (`handed_whole`); the loop's dimensions, each coordinate with its values in SI and the
-    unit its axis is written in (`_loop`); the solve's folder, the part's script as the layout fixes
-    it, and the file's provenance — the study, the case's point and the engine, held once (workflow.md
-    § 4), and the part. Never the one store's spelling of them — a unit's SI spelling, a description,
-    an attribute's name — femkit's code, which its attributes document is derived with
-    (`attributes_of`); the script's SHA-256 its program adds, from the script it ran, which the stage
-    holds once, in `brings`; never its program's time limit, which femkit's zip hands its run, nor
-    the name of its run's record of what it took, a run fact its program is handed as a placeholder,
-    `{shared}` (workflow.md § 4; framework.md § 7.1)."""
+    unit its axis is written in (`_loop`); the solve's folder, and the file's provenance — the study,
+    the case's point and the engine, held once (workflow.md § 4), and the part. Never the one store's
+    spelling of them — a unit's SI spelling, a description, an attribute's name — femkit's code,
+    which its attributes document is derived with (`attributes_of`); never the part's script, which
+    the stage holds once, in `brings`, and its program is handed by `{part_script}`, as the
+    geometry's is, nor the script's SHA-256, which its program adds from the script it ran; never its
+    program's time limit, which femkit's zip hands its run, nor the name of its run's record of what
+    it took, a run fact its program is handed as a placeholder, `{shared}` (workflow.md §§ 2.1, 4;
+    framework.md § 7.1)."""
     part, units = s.part, h.units
     observables = {name: {"function": o.function, "type": o.type, "unit": o.unit, "dims": dict(o.dims), "line": None}
                    for name, o in part.data.observables.items()}
@@ -447,9 +450,8 @@ def _observe(s: Any, h: Handing) -> dict:
     for one in sets:
         handed_whole(one["defs"], s, h.opened.layout, h.check)
     solve = solve_of(s)
-    script = h.opened.layout.script(part.address.kind)
     return documents.make(documents.OBSERVE, observables=observables, sets=sets, loop=_loop(made, h),
-                          solve=f"{solve.kind}/{solve.id}", script=script,
+                          solve=f"{solve.kind}/{solve.id}",
                           attributes={**_provenance(s, h), "part": str(part.address)})
 
 
@@ -519,10 +521,10 @@ def _coordinate(held: Any, unit: str | None, h: Handing) -> tuple[Any, str]:
 NO_SINGLE_VALUE = "no-single-value"
 
 
-#: Each document a stage may be handed and its record holds, by its name (`documents.SHAPES`): what
-#: builds it. The solve's `parameters` comes from the form its write returns, built by prep, and its
-#: `names` from its writer input with its engine's `[groups]` row, by folder writing: each derived
-#: from its writer input, so its record holds neither (workflow.md § 4).
+#: Each document a stage may be handed and its record holds, by its name
+#: (`documents.STAGE_DOCUMENTS`): what builds it. The solve's `parameters` comes from the form its
+#: write returns, built by prep, and its `on_groups` from its writer input, by folder writing: each
+#: derived from its writer input, so its record holds neither (workflow.md § 4).
 BUILDERS: dict[str, Callable[[Any, Handing], dict]] = {
     documents.INPUTS: _inputs, documents.CONTRACT: _contract, documents.RECIPE: _recipe, documents.HANDED: _handed,
     documents.READ: _read, documents.OBSERVE: _observe}

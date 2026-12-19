@@ -21,8 +21,9 @@ another dimension than its promised one, or holds no element, naming each such g
 refuses a MESH or a REPORT that is not there. It does not judge the mesh's elements: the mesher does
 that (geometry.md § 5).
 
-It exits 0 when it passed, otherwise 1, its last line the reason. A document not of its shape fails
-it with that reason, exit 2, and a call naming no CHECKED exits 2, writing nothing. What a recipe's
+It exits 0 when it passed, otherwise 1, its last line the reason, its code `not-held`, or
+`not-written` for a file not there (`documents.py`). A document not of its shape fails it with that
+reason, `malformed`, exit 2, and a call naming no CHECKED exits 2, writing nothing. What a recipe's
 value may be is `project check`'s (geometry.md § 6); this program checks only the documents' shapes.
 """
 
@@ -40,22 +41,22 @@ def main(argv: list[str]) -> int:
     if len(argv) not in (5, 6):
         return documents.stop(USAGE, 2)
     recipe_file, regions_file, checked, outputs, mesh, *report_file = argv
-    missing = [say("the mesher wrote no {file}", file=os.path.basename(f)) for f in (mesh, *report_file)
-               if not os.path.isfile(f)]
+    missing = [(documents.NOT_WRITTEN, say("the mesher wrote no {file}", file=os.path.basename(f)))
+               for f in (mesh, *report_file) if not os.path.isfile(f)]
     try:
         recipe = documents.read(recipe_file, documents.RECIPE)
         regions = documents.read(regions_file, documents.REGIONS)
         report = [documents.read(f, documents.REPORT) for f in report_file if os.path.isfile(f)]
     except documents.Malformed as exc:
-        documents.judged(checked, outputs, exc.sentence, [])
+        documents.judged(checked, outputs, (documents.MALFORMED, exc.sentence), [])
         return documents.stop(exc.sentence, 2)
     promised = recipe["groups"]
     # One reason for each group, the region map's first: the report is of the same mesh.
     problems = {**{n: why for r in report for n, why in reports.held(r, promised, "the engine's mesh").items()},
                 **reports.held(regions, promised, "the mesh")}
-    reason = documents.reason_of([problems[n] for n in sorted(problems)] + missing)
+    reason = documents.reason_of([(documents.NOT_HELD, problems[n]) for n in sorted(problems)] + missing)
     documents.judged(checked, outputs, reason, [regions_file, mesh, *report_file])
-    return 0 if reason is None else documents.stop(reason)
+    return 0 if reason is None else documents.stop(reason[1])
 
 
 if __name__ == "__main__":

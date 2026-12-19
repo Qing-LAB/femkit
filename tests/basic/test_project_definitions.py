@@ -300,12 +300,13 @@ def test_an_axis_sweeps_a_definition_written_as_its_value_never_a_computed_one(l
 
 
 def test_kept_values_are_compared_by_their_values_and_what_they_rest_on_a_complex_one_too():
-    """Fails if the one digest of kept values — prep's basis — cannot be taken of a `complex` value,
-    or does not change with a value, an axis's computed values or what they rest on — its axes'
-    functions among it — so a changed `definitions.py` or value would be read as in sync (models.md
-    § 3: "its axes' functions among it"; "What is compared, prep's basis, is their one
-    digest, `kept_digest`, of their values and what they rest on"; the person, 2026-12-04: "kept
-    values recompute only when definitions change")."""
+    """Fails if the one digest of kept values — what decides whether prep writes them again — cannot
+    be taken of a `complex` value, or does not change with a value, an axis's computed values or what
+    they rest on — its axes' functions among it — so a changed `definitions.py` or value would be read
+    as in sync (models.md § 3: "its axes' functions among it"; "Whether the kept values are written
+    again is decided by their one digest, `kept_digest`, of their values and what they rest on";
+    workflow.md § 7; the person, 2026-12-04: "kept values recompute only when definitions
+    change")."""
     rests = definitions.RestsOn(study="s", axes="{}", script_sha256="a" * 64, definitions_sha256="b" * 64)
     values = [{"gap": 1e-8, "layers": 2, "amplitude": 1 + 0.5j}]
     digest = definitions.kept_digest(values, rests)

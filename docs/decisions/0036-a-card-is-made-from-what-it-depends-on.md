@@ -137,12 +137,12 @@ two decks are the same: which build wrote a deck is not what it computes.
 
    Each keeps its own fingerprint where its own owner uses it. An
    environment's is the envs domain's. A run enters its environment by its
-   name, as the earlier tool's run does, and records the build it entered
-   as a fact of the run, never a reason to stop
-   ([`jobs.md`](../contracts/jobs.md) § 4, block 9; not built yet, plan
-   § 4, T). So a change to femkit's code, a rebuilt environment, a package
-   a project adds, or a change on another route makes no card anew; a
-   change to what a card reads of a declaration does. *Why:* the
+   name, as the earlier tool's run does, and records the install it
+   entered as a fact of the run, never a reason to stop
+   ([`jobs.md`](../contracts/jobs.md) § 4, block 9). So a change to
+   femkit's code, a rebuilt environment, a package a project adds, or a
+   change on another route makes no card anew; a change to what a card
+   reads of a declaration does. *Why:* the
    person's "no coupling between unrelated components" and "why are you
    still mixing all these components together".
 3. **Each part by its name, never folded into another.** `stage.json`'s

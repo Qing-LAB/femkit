@@ -548,11 +548,12 @@ class Operation:
                 stack.enter_context(subject_lock(subject, shared=True))
             if hasattr(self.impl, "observe"):
                 req = self.request.model_validate(plan.request)
-                if self.impl.observe(req, ctx.fresh()) != plan.basis:  # never a read cached since the plan
-                    raise PlanStale(say("{subjects} changed since the plan was made; run the command again",
-                                        subjects=list(plan.subjects) or self.name),
+                differ = changed(plan.basis, self.impl.observe(req, ctx.fresh()))   # no read cached since the plan
+                if differ:
+                    raise PlanStale(say("{changed} changed since the plan was made; run the command again",
+                                        changed=differ),
                                     (view.command(self.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
-                                    code="basis-changed", subject=", ".join(plan.subjects) or self.name)
+                                    code="basis-changed", subject=differ[0])
             recording = observer if isinstance(observer, _Recording) else _Recording(observer or SilentObserver(), ctx.now)
             outer, ctx._release = ctx._release, stack.close   # the apply may end the hold before it waits
             try:                                                 # (api.md § 3)
@@ -561,6 +562,14 @@ class Operation:
             finally:
                 ctx._release = outer
         return outcome.model_copy(update={"issues": [*plan.issues, *(i for i in outcome.issues if i not in plan.issues)]})
+
+
+def changed(basis: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]:
+    """Each fact of a plan's basis that differs now, by its key, in the basis's order and then the new
+    ones': one whose value differs, or that is there on one side alone (api.md § 3) — an operation's
+    `observe` keying each by the file or folder it is about, where it has one."""
+    gone = object()
+    return [key for key in dict.fromkeys([*basis, *now]) if basis.get(key, gone) != now.get(key, gone)]
 
 
 def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageError:

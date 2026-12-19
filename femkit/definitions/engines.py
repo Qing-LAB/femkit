@@ -11,8 +11,8 @@ name.
 
 **An engine's files** are its `engine.toml` (`EngineFile`, § 6.4) — its parser, its units, its
 sections where its input is a file, what every input states and none states, the formulations it
-solves, its route (definitions.md § 4), its fixed lines and defaults, the rows of femkit's own values
-and its `[groups]` row — and its map of each formulation it solves (`FormulationMap`, § 6.1), two
+solves, its route (definitions.md § 4), its fixed lines and defaults and the rows of femkit's own
+values — and its map of each formulation it solves (`FormulationMap`, § 6.1), two
 types of the catalogue, each by its model, read where the catalogue's one list says they lie. The
 shape of each file is its model's: the fields of a row (`Row`) and the tables of a map key (`TABLES`)
 are closed lists here, and no other file lists them. Three closed lists are shared with femkit's
@@ -143,6 +143,10 @@ class KeyTable(Model):
     joined: list[str] = Field(default_factory=list, description="for a part's schema: each key whose choice joins "
                                                                 "its fields' values with `/`, in their order")
     keys: dict[str, str] = Field(default_factory=dict, description="for femkit's own values: each key, with its unit")
+    taken: list[str] = Field(default_factory=list, description="for femkit's own values: each key only an engine that "
+                                                               "takes its value has a row for, one of `keys`; every "
+                                                               "other key has a row in every engine",
+                             json_schema_extra={"doc": "translation.md § 4"})
     rows: Literal["map", "engine", "mesher"] = Field(description="where its rows lie: each formulation's map, under the "
                                                                  "table's name; `engine.toml`, under it; or each "
                                                                  "mesher's `[recipe]`")
@@ -154,6 +158,7 @@ class KeyTable(Model):
             problems.append((("keys",), say("femkit's own values are declared here: each key, with its unit")))
         if self.declared != "femkit" and self.keys:
             problems.append((("keys",), say("keys declared elsewhere are never listed here")))
+        problems += [(("taken",), say("{key} is none of its keys", key=k)) for k in self.taken if k not in self.keys]
         if self.declared == "formulation" and self.field is None:
             problems.append((("field",), say("names the formulation's field that declares the keys")))
         if self.declared == "schema" and self.part is None:
@@ -202,6 +207,7 @@ class Key:
     levels: tuple[str, ...] = documents.LEVELS        # where it stands on a group: the levels it may stand on
     unspecified: bool = False                         # its `body` row states its placeholder
     said: str | None = None                           # its declaration's sentence, where it states one
+    taken: bool = False                               # femkit's own, with a row only in an engine taking it
 
     @property
     def valued(self) -> bool:
@@ -294,7 +300,8 @@ def declared(keys: Mapping[str, KeyTable], formulation: Any, properties: Mapping
     out: dict[str, Key] = {}
     for table, t in keys.items():
         if t.declared == "femkit":
-            out |= {f"{table}.{name}": Key(f"{table}.{name}", unit=unit) for name, unit in t.keys.items()}
+            out |= {f"{table}.{name}": Key(f"{table}.{name}", unit=unit, taken=name in t.taken)
+                    for name, unit in t.keys.items()}
         elif t.declared == "formulation" and t.choices:
             held = getattr(formulation, t.field)
             words = [w for ws in held.values() for w in ws] if isinstance(held, Mapping) else list(held)
@@ -471,29 +478,6 @@ class Default(Fixed):
     value: Value | None = Field(default=None, description="its value, in the engine's units")
 
 
-class FactRow(Model):
-    """The row of a fact of a group beyond its level (translation.md § 5): its outcome, with its note
-    or its reason, and the run that checked it — no section of its own, since a line on such a group
-    goes where its own row says."""
-
-    outcome: Outcome = Field(description="what becomes of a line on such a group")
-    note: str | None = Field(default=None, min_length=1, description="what was done, in one plain sentence")
-    why: str | None = Field(default=None, min_length=1, description="why the engine's input cannot state the line")
-    checked: str | None = Field(default=None, min_length=1, description="the measured run in the engine's fixtures "
-                                                                        "that holds it, where one does")
-
-    @model_validator(mode="after")
-    def _outcome(self) -> "FactRow":
-        refuse(type(self).__name__, outcome_problems(self.outcome, None, self.note, self.why, sectioned=False))
-        return self
-
-
-class GroupRows(Model):
-    """`[groups]`: the row of each fact of a group beyond its level (translation.md § 5)."""
-
-    shared: FactRow = Field(description="a line on a group that shares a piece with another group")
-
-
 # ------------------------------------------------------------------ its route
 
 class RouteStage(Model):
@@ -627,7 +611,6 @@ class EngineFile(Model):
     defaults: dict[str, Default] = Field(default_factory=dict, description="the defaults of every formulation, each by "
                                                                            "its name")
     femkit: Rows = _rows("the row of each of femkit's own values, by its key's name in `keys.toml`")
-    groups: GroupRows = Field(description="the row of each fact of a group beyond its level")
 
     @property
     def program(self) -> bool:
@@ -853,7 +836,7 @@ def routed(engine: Engine, stages: Any, tools: Callable[[str], Mapping[str, Any]
             if lacking:
                 problems.append((at, say("{tool} reads {types}, which neither the geometry nor a stage before it "
                                          "gives", tool=s.tool, types=lacking)))
-            given |= set(decl.writes.values()) | set(getattr(decl, "gives", {}).values())
+            given |= set(decl.writes.values()) | {decl.reads[r] for r in decl.gives_from().values()}
     return {None: problems} if problems else {}
 
 
@@ -1061,7 +1044,7 @@ def held_to(held: Mapping[str, Key], rows: list[tuple[tuple[str, ...], Row]], le
             missing = [] if EVERY in have else sorted(c for c in key.choices if c not in have)
             problems += [(key_path((*name.split("."), c)), say("{key} has no row for the choice {choice}", key=name,
                                                              choice=c)) for c in missing]
-        elif None not in have:
+        elif None not in have and not key.taken:
             problems.append((key_path(tuple(name.split("."))), say("{key} has no row", key=name)))
     return problems
 

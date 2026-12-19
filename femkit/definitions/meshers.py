@@ -63,6 +63,11 @@ class ToolDefinition(Model):
         """The levels it keeps in a frame of dimension ``frame``."""
         return self.keeps.get(str(frame), [])
 
+    def gives_from(self) -> dict[str, str]:
+        """Each role it `gives`, a file it read and did not write, by the role it reads that file by
+        (workflow.md § 2.3): none, but where a converter says so."""
+        return {}
+
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "ToolDefinition":
         problems: list[tuple[tuple, Sentence]] = []
@@ -96,7 +101,8 @@ class ToolDefinition(Model):
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where it
         gives none (definitions.md § 2.2): the `artifacts` and femkit's `programs` a stage runs, and
-        the `documents` the stage whose tool it is is handed, as the catalogue loaded them."""
+        the `documents` the stage whose tool it is is handed, and the files it takes by its kind's own
+        roles, `taken`, as the catalogue loaded them."""
         artifacts = context.get("artifacts")
         programs, documents = context.get("programs"), context.get("documents")
         fixed = context.get("placeholders") or ()        # `stages.toml`'s closed list (workflow.md § 2.1)
@@ -122,10 +128,11 @@ class ToolDefinition(Model):
             problems.append((("arguments",), say("{names}: neither a file it reads or writes nor a document its stage "
                                                  "is handed", names=sorted(named - roles - set(documents)))))
         checked = {p.name for a in self.check for p in parsed(a)}
-        if arguments_problem(self.check) is None and checked - roles - reserved(fixed, documents):
+        unknown = checked - roles - reserved(fixed, documents) - set(context.get("taken") or ())
+        if arguments_problem(self.check) is None and unknown:
             problems.append((("check",), say("{names}: neither a file it reads or writes, nor a document its stage is "
-                                             "handed, nor a record its run writes",
-                                             names=sorted(checked - roles - reserved(fixed, documents)))))
+                                             "handed, nor a file its stage takes, nor a record its run writes",
+                                             names=sorted(unknown))))
         return problems
 
 
@@ -163,8 +170,44 @@ class MesherDefinition(ToolDefinition):
 
 class ConverterDefinition(ToolDefinition):
     """One converter, the tool of a convert stage (geometry.md § 8): it turns a mesh into the
-    engine's own, or reads it as it is, and writes its report."""
+    engine's own, or reads it as it is, and writes its report; and the levels at which a piece two of
+    its groups share reaches the engine in each of them, as measured (`keeps_shared`, geometry.md
+    § 7.1), each among the levels it keeps."""
 
     conversion: str = Field(description="how the mesh becomes the engine's, in words")
+    keeps_shared: dict[Literal["2", "3"], list[Level]] = Field(
+        description="the levels at which a piece two of its groups share reaches the engine's solve in each of them, "
+                    "in a frame of each dimension: each a level it keeps; a frame of both dimensions",
+        json_schema_extra={"doc": "geometry.md § 7.1"})
     gives: dict[Role, ArtifactType] = Field(default_factory=dict, description="what it gives through its run where "
-                                            "it writes no mesh of its own: the mesh it read")
+                                            "it writes no mesh of its own: the mesh it read, of a type it reads "
+                                            "once, by a role it does not write")
+
+    def gives_from(self) -> dict[str, str]:
+        """Each role it `gives`, by the role it reads that file by: the one it reads of the same type
+        (workflow.md § 2.3)."""
+        return {role: next(r for r, t in self.reads.items() if t == ty) for role, ty in self.gives.items()}
+
+    def kept_shared(self, frame: int) -> list[str]:
+        """The levels at which a piece two of its groups share reaches the engine in each, in a frame
+        of dimension ``frame`` (geometry.md § 7.1)."""
+        return self.keeps_shared.get(str(frame), [])
+
+    @model_validator(mode="after")
+    def _gives_a_read(self) -> "ConverterDefinition":
+        """What it `gives` is a file it reads, of a type it reads once, and none it writes (workflow.md
+        § 2.3); its `keeps_shared` states each frame's dimension, each level one it keeps there
+        (geometry.md § 7.1)."""
+        problems = [
+            (("gives", role), say("{role} gives a {type}: a file it reads, of a type it reads once, never one it "
+                                  "writes", role=role, type=ty))
+            for role, ty in self.gives.items()
+            if list(self.reads.values()).count(ty) != 1 or role in self.writes]
+        problems += [(("keeps_shared",), say("names the levels it keeps a shared piece at in a frame of dimension "
+                                             "{frame}", frame=str(f))) for f in FRAMES if str(f) not in self.keeps_shared]
+        problems += [(("keeps_shared", frame), say("{level} is no level it keeps in a frame of dimension {frame}",
+                                                   level=level, frame=frame))
+                     for frame, levels in self.keeps_shared.items() for level in levels
+                     if level not in self.keeps.get(frame, [])]
+        refuse(type(self).__name__, problems)
+        return self

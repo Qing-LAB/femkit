@@ -80,7 +80,7 @@ commands that own them (§ 5; [`web.md`](web.md) § 3).
 | `femkit/engines/elmer/` | Elmer's parser, its readers and its conversion | programs and readers | [`translation.md`](translation.md) §§ 6, 7; [`geometry.md`](geometry.md) § 8 |
 | `femkit/engines/elmer/checks/` | Elmer's check programs | programs and readers | [`envs.md`](envs.md) § 6 |
 | `femkit/engines/elmer/fixtures/`, and below | what Elmer's runs wrote, read by the tests of its parser | programs and readers | [`testing.md`](testing.md) § 2 |
-| `femkit/engines/ngsolve/` | NGSolve's parser; femkit's library for NGSolve; and its solve entry, which hands the library and its formulations' modules to femkit's main loop | programs and readers | [`translation.md`](translation.md) §§ 6, 7, 11, 12 |
+| `femkit/engines/ngsolve/` | NGSolve's parser; femkit's library for NGSolve; its solve entry, which hands the library and its formulations' modules to femkit's main loop; and its conversion of a component's own mesh, `convert.py`, `readgmsh`'s program | programs and readers | [`translation.md`](translation.md) §§ 6, 7, 11, 12; [`geometry.md`](geometry.md) § 8 |
 | `femkit/engines/ngsolve/checks/` | NGSolve's check programs | programs and readers | [`envs.md`](envs.md) § 6 |
 | `femkit/engines/ngsolve/fixtures/` | what NGSolve's runs wrote, read by the tests of its parser | programs and readers | [`testing.md`](testing.md) § 2 |
 | `femkit/engines/ngsolve/formulations/` | NGSolve's module for each formulation, answering the one call of the main loop | programs and readers | [`translation.md`](translation.md) § 12.3 |
@@ -359,6 +359,8 @@ it is not.
 | a subject held | `locks.subject_lock` | [`core.md`](core.md) § 5 |
 | a request refused | `Operation.request_from`, one refusal for both surfaces; the fields' declared `contradicts` and `either`, checked by `operations.paired` | [`api.md`](api.md) § 4; [`core.md`](core.md) § 9 |
 | an operation | a `Verb` in `<domain>/requests.py`, and `@operation` with `observe`, `plan` and `apply`; a domain's operations module serves the surfaces alone | [`api.md`](api.md) §§ 2–3 |
+| what a plan rests on | its operation's `observe`, the one place those facts are read, before the plan and again under the apply's locks | [`api.md`](api.md) § 3 |
+| what `study prep`'s plan rests on | its basis, read by its `observe`, which runs no computation, the plan alone computing: each file of the parts the study uses and of each observables part that reads it, by its SHA-256, which covers what the kept values rest on; the held-back record the plan reads, by its SHA-256; the machine's record, by its SHA-256; and the run folder's states, each stage's, and whether each job goes, of the engine prep prepares and of the geometry the engines share. Each fact keyed by its file or folder. Never femkit's own code or shipped definitions | [`workflow.md`](workflow.md) § 7 |
 | a request read from the command line | `core/commandline.py` | [`api.md`](api.md) § 4 |
 | what a result shows | its `report`: `Text`, `Code`, `Table`, `Graph` and `Next`, one renderer for each surface | [`web.md`](web.md) § 7.7 |
 | a column of a report's table whose name is data: an observable's, a coordinate's | `view.column(model, key, name=…, operation=…, **values)`, the one maker of a column: its label the name; its help the line of the operation's words in `reports.toml` that the field declares (`column`), filled with the values; each such line held by `schema check` | [`web.md`](web.md) § 7.5 |
@@ -405,9 +407,11 @@ it is not.
 | a run folder read: its stage and job folders, their records, their runs and their states | the run door, the opened run folder, `jobs/folder.py`: one object for each run folder an invocation reads, opened from the opened project with a study and a machine (`door.run_folder`), or from a folder alone. It finds its stage and job folders by the layout's forms. It reads each record and each run once, a run through `jobs/runs.py`, the reader of one run, and holds each state once observed. It is the one gatherer of a stage's facts. Whether a run finished: `run.toml`, by the one standard-library reader that the opener shares, over a run's files or over its records already read; its answer recorded at the run's end as `finished.json` for `job.sh` | [`jobs.md`](jobs.md) §§ 1, 5.2, 5.5 |
 | a job still going, and the folders it holds | one reader, in `jobs/runs.py`, the one test of a job going: the newest start record in the job's folder and that start's end record or cut-off record, read once, however the job was started, and a launch's address until its start record is written. A start with its end record or its cut-off record has ended, on every host; its process is asked only where it has neither, on its own host. One started on another host has ended once its start plus the wall its start record holds has passed. It is the one containment test too: a rename, a save's impact, `in_job`. Under a project, the job folders are found by the layout's job form, in `runs/` and in each old copy under `replaced/` (the layout's `copies`), never by a walk. `jobs.addresses.moved` for a folder that moves; `job list`, the jobs launched from this machine, by their addresses, each asked of the same test | [`jobs.md`](jobs.md) §§ 4.2, 5.1, 5.4; [`projects.md`](projects.md) §§ 4, 7 |
 | what a stage takes from an earlier stage, and the run it reads | the opener, as the run starts: the earlier stage's newest finished run, or the run `--from` names, each file checked by SHA-256, linked and recorded in the run's `shared.json` | [`jobs.md`](jobs.md); [`workflow.md`](workflow.md) |
+| a mesh a conversion reads and passes on unwritten, as `readgmsh` does a component's own mesh | the converter's `gives`, a file it reads: a stage that takes it takes it from the run the conversion's run took it from, by `takes_from`, as the solve takes the geometry's groups, and the flowchart draws its wire from where the file comes; never a copy | [`geometry.md`](geometry.md) § 8; [`workflow.md`](workflow.md) §§ 2.1, 2.3; [`jobs.md`](jobs.md) § 2 |
 | what a built geometry holds, against its contract | `geometry.steps.built` and `unheld`, over `groups.json` | [`geometry.md`](geometry.md) § 7 |
 | a built geometry's groups carried onto a mesher's shapes | `stages/carry.py` | [`geometry.md`](geometry.md) § 8 |
 | whether a mesh holds what its component promises | `stages/check_mesh.py`, every mesher's | [`geometry.md`](geometry.md) § 5 |
+| a tool's own failure that it neither raises nor exits with | its own words in the run's log, `{log}`, read by its stage's check, the run's one verdict and the one writer of its reason: Elmer's `ERROR::` lines and `ALL DONE` by its parser's status; a mesher's, by the words its declaration states, `gave_up`, read by the mesh's check, which then records no output. femkit judges no mesh and no solve | [`models.md`](models.md) § 9.1; [`geometry.md`](geometry.md) § 8; [`workflow.md`](workflow.md) § 2.3 |
 | the levels a conversion keeps, and whether its report holds them | the converter's declared levels, applied by `geometry.steps.handed`; `stages/report.py`'s `held` | [`geometry.md`](geometry.md) §§ 5, 8; [`models.md`](models.md) § 9.1 |
 | a group's level, from its dimension | `documents.placed`, by `documents.codimension`, of the four levels `documents.LEVELS`; none for a dimension the frame holds no group of; a level's dimension in a frame, `documents.dimension_of` | [`translation.md`](translation.md) § 4; [`geometry.md`](geometry.md) § 7 |
 | a group as a message calls it: a body, a face; below that by its own dimension, an edge, a point | `documents.called`, beside the levels, read by the models domain: its findings, and the match's reasons, as words in a sentence | [`translation.md`](translation.md) § 4 |
@@ -431,10 +435,17 @@ it is not.
 | a study's jobs, and what each asks | prep writes the geometry job and one job for each case, each a job folder with its `job.sh`, its request and its scheduler header, by [`jobs.md`](jobs.md)'s one rule | [`jobs.md`](jobs.md) |
 | what one job runs, and how it is started | its `job.sh`, which runs its stages' `run.sh` in order: by `bash job.sh`, or by `job launch`, which starts it or submits it through `submit.sh` | [`jobs.md`](jobs.md) |
 | a run whose work is several engine runs: a loop's sets | a run of sets, the earlier tool's run of points, one rule in the jobs domain | [`jobs.md`](jobs.md); [`models.md`](models.md) § 9.1 |
-| a set's state: done, failed, not done, running or not run | `set.toml`, the rule's one home, read by the run door; the run of sets' own program, `stages/sets.py`, codes its rows again for a run on its own, held to them by a basic test over the same records | [`jobs.md`](jobs.md) § 5.6 |
+| a case's loop run by the engine itself | the route's `loop = "engine"`, declared only where measured; one engine run, its writer input holding every set, each set's files in the folder femkit names for it, a status record for each set | [`definitions.md`](definitions.md) § 4; [`translation.md`](translation.md) § 12.2; [`jobs.md`](jobs.md) § 5.6 |
+| a set's state: done, failed, not done, running or not run | `set.toml`, the rule's one home, read by the run door; the run of sets' own program, `stages/sets.py`, codes its rows again for a run on its own, held to them by a basic test over the same records, and is the monitor's reader of a run of sets; a set of a loop the engine runs read by the same rows from that set's entry in the run-status record | [`jobs.md`](jobs.md) §§ 4.3, 5.6; [`models.md`](models.md) § 9.1 |
 | a program femkit runs in an environment, and the modules it runs with | its entry in `programs.toml`, its chain followed by `definitions/programs.reached`; what a run carries packed in the one travelling zip | [`workflow.md`](workflow.md) § 2.1; [`jobs.md`](jobs.md); [`envs.md`](envs.md) § 5 |
 | a group's regions in an engine's mesh | `mesh/report`, written by the stage that makes the engine's mesh | [`geometry.md`](geometry.md) § 8; [`models.md`](models.md) § 9.1 |
-| everything engine-specific | the engine's files, [`translation.md`](translation.md) § 11's one list; its parser, by `engines/parsing.py`'s one API: `write`, `status`, `read` | [`translation.md`](translation.md) § 7; [`models.md`](models.md) § 9.1 |
+| which groups of a built geometry share a piece | one function, `stages/report.py`'s `sharing`, over the geometry's `groups.json`, each piece by its dimension and its tag; the geometry's check says it, the converter's check and the solve's groups check read it | [`geometry.md`](geometry.md) §§ 7, 7.1 |
+| whether a converter keeps a shared piece in each of its groups | its `keeps_shared`, as measured, carried in its `handed` and held by its check against the built geometry's groups | [`geometry.md`](geometry.md) § 7.1; [`workflow.md`](workflow.md) § 2.3 |
+| what a solve states on its groups, held before the engine | one check, the solve's `before`, `stages/check_groups.py`, over the `on_groups` document and the built geometry's groups: no piece given two values of the unknown or of a material's property, no body piece with no material | [`geometry.md`](geometry.md) § 7.1; [`workflow.md`](workflow.md) § 2.1 |
+| a group in NGSolve | the union of its regions, as the mesh report lists them, selected by NGSolve's own selection by name, each name escaped; a piece two groups share named after both | [`geometry.md`](geometry.md) § 7.1; [`models.md`](models.md) § 9.1 |
+| a group's regions and elements counted in a mesh NGSolve reads | one function in `stages/netgen_regions.py`, which Netgen's mesher and NGSolve's conversion, `readgmsh`, both name in `programs.toml` | [`geometry.md`](geometry.md) § 8 |
+| the mesh an engine's library reads | by the name its file is linked under, which the tables name and `artifacts.toml` declares for each type, from one table of the library's readers, each read by the engine tier's NGSolve runs; never a branch on an engine's name | [`models.md`](models.md) § 9.1; [`translation.md`](translation.md) § 12.1 |
+| everything engine-specific | the engine's files, [`translation.md`](translation.md) § 11's one list; its parser, by `engines/parsing.py`'s one API: `write`, `progress`, `status`, `read` | [`translation.md`](translation.md) § 7; [`models.md`](models.md) § 9.1 |
 | what an engine does with each key the person writes | its map in `femkit/data/engines/<engine>/`, checked when it loads; the match in `models` applies its rows, and the grammar only spells | [`translation.md`](translation.md) §§ 3–8 |
 | a row's outcome, and what a section of an input is written for | two closed lists held with the form of an engine's input, `femkit/engines/form.py`, `OUTCOMES` and `WRITTEN_FOR`, read by the map's schema model, the match and the grammar | [`translation.md`](translation.md) §§ 3, 5, 6.4 |
 | the levels a route keeps | `engines.common`, over each stage's `keeps` (`engines.stages_kept`): the load check and the match read it, a line on a level the route drops `unsupported` | [`translation.md`](translation.md) § 5 |
@@ -449,6 +460,8 @@ it is not.
 | the names offered while the person edits a script | one list of the names under `defs`, `defs.listed`, built in `models/defs.py` on its one tree of them: what `project defs` prints, `project stubs` writes as a stub, and each script's file carries as its keys on the page (`NodeFile.keys`), found in the text by the language's way in the editor's `LANGUAGES`, a script's by `kernel/python.ts`'s `chainAt` | [`translation.md`](translation.md) § 10; [`web.md`](web.md) § 8.3 |
 | what a stage folder was prepared with | `prepared.json`, the one record of a folder's preparation, written last by prep: each prepared file's SHA-256. The stage's record, `stage.json`, holds none of it | [`jobs.md`](jobs.md) § 3; [`models.md`](models.md) § 9.4 |
 | a run's result as the engine tells it | the run-status record, `status.json`, one shape for every engine, filled by the parser's `status` | [`models.md`](models.md) § 9.1; [`jobs.md`](jobs.md) |
+| where a solve is while it runs | the parser's reading pass, `progress`, one member of its API, which its status ends; the monitor runs it and writes what it read into `progress.json`, which `job status` and `case show` show; its warning near the wall only on a scheduler | [`models.md`](models.md) § 9.1; [`jobs.md`](jobs.md) § 4.3 |
+| the install of its environment a run entered | the opener, which reads the prefix's manifest as it starts; the run script records it in `started.json`, never stopping on it | [`jobs.md`](jobs.md) §§ 4, 4.1, 5.1; [`envs.md`](envs.md) § 4.3 |
 | how a parser's status ends: the run's outcome and its reason | `parsing.ended`, the one tail every parser's status ends by | [`models.md`](models.md) § 9.1 |
 | the standard form `form/nodes` built from what a read found | `parsing.nodes`, the one builder every parser's read gives it by, each name by the form's declaration in `artifacts.toml` | [`models.md`](models.md) § 9.1 |
 | an engine whose input is a program telling its parser what it did | `femkit/engines/reporting.py`, the one writer and reader of `messages.jsonl` | [`models.md`](models.md) § 9.1; [`core.md`](core.md) § 6 |
@@ -464,7 +477,7 @@ it is not.
 | a value varying in space | a field's formula, by `Units.formula`, or data, by the one door for netCDF | [`core.md`](core.md) § 11.1; [`models.md`](models.md) § 3 |
 | an engine's output turned into a standard form | an output translator: its declaration, and its script's `translate(source)` | [`workflow.md`](workflow.md) |
 | an ability proven on a machine | `formulation verify` and `formulation record` | [`models.md`](models.md) §§ 4.3, 6.3 |
-| a study's results shown, and two engines' solves compared | `result show` and `result compare`, in the machine's run folder (`--machine`) | [`models.md`](models.md) §§ 10.1, 11.1 |
+| a study's results shown, and two engines' solves compared | `result show` and `result compare`, in the machine's run folder (`--machine`), each reading a case's observables by one reader | [`models.md`](models.md) §§ 10.1, 11.1 |
 | what a case's stages read and were prepared with, shown | `case show` | [`workflow.md`](workflow.md) |
 | the page talking to the server | `frontend/src/kernel/client.ts` alone, the server's grammar received as data | [`web.md`](web.md) §§ 8.1, 9.1 |
 | the page never a blank window | `main.tsx`'s one answer to `vite:preloadError`; the shell's `shell/Recover.tsx` | [`web.md`](web.md) § 9.1 |
@@ -560,6 +573,19 @@ second home is a defect, fixed where it is found.
     itself, so a run of sets takes over and closes its sets with no
     femkit ([`jobs.md`](jobs.md) § 5.6). A basic test holds its word for a
     set to the table's over the same records.
+  - The stage programs' install document names a prefix's manifest's
+    install fingerprint, lock's SHA-256 and version itself, by the
+    manifest's own names (`documents.py`, `install`), and the opener reads
+    the manifest by them, with the standard library alone, since a run
+    cannot import the envs domain ([`jobs.md`](jobs.md) § 4.1). A basic
+    test holds its reading to the envs domain's model of the manifest over
+    the same file.
+  - femkit's library for NGSolve reads a mesh by the name its file is
+    linked under, from one table, `MESH_READERS`, whose keys repeat the
+    file names `artifacts.toml` declares for Netgen's mesh and Gmsh's,
+    since a run cannot read the definitions
+    ([`models.md`](models.md) § 9.1). The engine tier's NGSolve runs hold
+    it: each reads its mesh by that table.
 
 ### 5.1 Every fingerprint: where it is made, kept and checked
 
@@ -595,7 +621,7 @@ flowchart LR
         CJ[("case.json<br/>cases/&lt;study&gt;/&lt;id&gt;/")]
         SJ[("stage.json, the record<br/>the stage's folder")]
         PJ[("prepared.json<br/>the stage's folder")]
-        RJ[("prepared.json, shared.json,<br/>outputs.json — each run")]
+        RJ[("started.json, prepared.json,<br/>shared.json, outputs.json — each run")]
     end
     EI --> MF
     PR --> MR
@@ -608,6 +634,7 @@ flowchart LR
     RN --> RJ
     MF -.->|"its state, as env list says it"| PR
     MF -.->|"outdated or unchecked:<br/>model_prep refused"| SP
+    MF -.->|"three of its keys read:<br/>the install, recorded, never compared"| OP
     MR -.->|"not installed or not ready there:<br/>a warning"| SP
     PL -.->|"changed or out of date:<br/>replaced only when asked"| PD
     MT -.->|"the table changed:<br/>a finding"| PC
@@ -632,7 +659,8 @@ flowchart LR
 | a case | `study prep`, in `cases/<study>/<id>/case.json`. Its ID is the SHA-256 of that file's canonical JSON | `study prep`, to know a case it wrote already | a new case | [`models.md`](models.md) § 5.3 |
 | what a stage is made from: each part it depends on, by its name, never where it runs | `study prep`, in the stage's record, `stage.json`. Its fingerprint, with the record's shape number, is the stage ID, and names its folder | `study prep` and the graph form each stage ID and look for its folder. A save's impact compares the old and the new | a new stage, in a new folder; the old one stays | [`workflow.md`](workflow.md) |
 | what a stage folder was prepared with: its request, its inputs, its run script, and the travelling zip of femkit's programs | `study prep`, each file's SHA-256 in the folder's `prepared.json`, written last | the opener, as it copies them into the run; every reader of the folder | a file changed since prep: the run is refused, `prepared-changed`, naming the file; prep again | [`jobs.md`](jobs.md) §§ 3, 4.1 |
-| what a run ran | the opener, as the run starts, copies the folder's `prepared.json` into it | `case show`, for a stage whose newest run finished; the stage's state | its folder's zip refreshed by prep since: `refreshed` | [`jobs.md`](jobs.md); [`workflow.md`](workflow.md) |
+| the install of its environment a run entered: the install fingerprint and the lock's SHA-256 | the opener, as the run starts, from the prefix's manifest; the run script records them in the run's `started.json` | nothing: kept for the person, never compared | — | [`jobs.md`](jobs.md) §§ 4, 5.1 |
+| what a run ran | the opener, as the run starts, copies the folder's `prepared.json` into it | `case show`, for a stage whose newest run finished; the stage's state | its folder's zip and run script refreshed by prep since: `refreshed` | [`jobs.md`](jobs.md); [`workflow.md`](workflow.md) |
 | what one stage hands another | the run's check, in `outputs.json`: each output's SHA-256. The opener, in the reading run's `shared.json`: the run each file was taken from, and its SHA-256 there | the opener, before the reading run goes | the run is refused, `shares-changed` | [`jobs.md`](jobs.md) § 4.1 |
 
 Beside the workflow, femkit guards its own working the same way:

@@ -650,6 +650,7 @@ def _shipped_toml(relative: str) -> dict:
 
 GMSH = "meshers/gmsh.toml"
 GMSH_ARGUMENTS = 'arguments = ["{recipe}", "{geometry}", "{mesh}", "{regions}"]'
+GMSH_CHECK = '"{checked}", "{outputs}", "{mesh}"]'
 
 
 def _declared(definitions: Path, relative: str, change) -> None:
@@ -675,19 +676,21 @@ def _declared(definitions: Path, relative: str, change) -> None:
     (GMSH, [('regions = "mesh/regions" }', 'regions = "mesh/regions", recipe = "mesh/regions" }')], "writes.recipe"),
     ("converters/elmergrid.toml", [('report = "mesh/report" }', 'report = "mesh/report", handed = "mesh/report" }')],
      "writes.handed"),
+    (GMSH, [(GMSH_CHECK, GMSH_CHECK.replace('"]', '", "{part_script}"]'))], "check"),
 ], ids=["a program femkit's stage programs do not hold", "an artifact type no declaration holds",
         "one name for a file it reads and one it writes", "a file it is not handed", "a file it always writes "
         "as one it may lack", "a file named by an argument", "a file named like a document",
-        "a converter's file named like a document its stage is handed"])
+        "a converter's file named like a document its stage is handed", "the script of a part its stage never brings"])
 def test_a_mesher_that_misstates_itself_does_not_load(definitions, file, changes, at):
     """Fails if a mesher or a converter loads naming a program femkit's stage programs do not hold,
     or an artifact type no `artifacts.toml` declares; calling a file it reads and one it writes by
-    one name, or one like a document its stage is handed; or handing its program a file it neither
-    reads nor writes, or names one as optional or by an argument — each refused at its key in its
-    file (definitions.md § 2.2: "a stage, mesher or converter program … is not held by
-    `programs.toml` by its path"; "any artifact type a file names, is one `artifacts.toml` does not
-    declare"; "a placeholder is not one its field accepts"; workflow.md § 2.1: "one placeholder never
-    names two files")."""
+    one name, or one like a document its stage is handed; handing its program a file it neither
+    reads nor writes, or names one as optional or by an argument; or handing its check the script of
+    a part, `{part_script}`, which its stage never brings — each refused at its key in its file
+    (definitions.md § 2.2: "a stage, mesher or converter program … is not held by `programs.toml` by
+    its path"; "any artifact type a file names, is one `artifacts.toml` does not declare"; "a
+    placeholder is not one its field accepts"; "a stage kind that brings no part, or a tool, names
+    `{part_script}`"; workflow.md § 2.1: "one placeholder never names two files")."""
     for old, new in changes:
         kit.rewrite(definitions / file, old, new)
     assert at in _refused_in(definitions, catalogue.load)[file]
@@ -710,13 +713,14 @@ def test_a_converter_hands_the_groups_of_the_levels_it_keeps():
     ("geometry", {"documents": ["inputs", "drawing"]}, "geometry.documents"),    # no such document
     ("geometry", {"check": ["{python}", "nowhere.py", "{contract}"]}, "geometry.check"),   # no stage program
     ("geometry", {"check": ["check_geometry.py", "{contract}"]}, "geometry.check"),      # not on its own python
-    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{output}",
+    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "{part_script}", "{defs}", "{output}",
                               "{shape}"]}, "geometry.program"),
-    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{output}",
+    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "{part_script}", "{defs}", "{output}",
                               "{mesh}"]}, "geometry.program"),
-    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "geometry.py", "{defs}", "{output?}",
+    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "{part_script}", "{defs}", "{output?}",
                               "{mesh?}"]}, "geometry.program"),
     ("geometry", {"program": None}, "geometry.program"),                         # its own tool, with no program
+    ("geometry", {"brings": None}, "geometry.program"),                          # {part_script}, no part brought
     ("geometry", {"asked": {"brep": "geometry/brep", "outputs": "mesh/msh-2.2"}}, "geometry.asked.outputs"),
 ])
 def test_a_stage_kind_that_misstates_itself_does_not_load(definitions, kind, change, at):
@@ -724,11 +728,13 @@ def test_a_stage_kind_that_misstates_itself_does_not_load(definitions, kind, cha
     that is not one of femkit's stage programs on the environment's own python; a file named like a
     document or a check's record, so one placeholder would name two; a placeholder naming none of
     its files, documents or records, a file it writes only when asked as one it is always handed, or
-    one always written as one it may lack; or if a kind that is its own tool lacks its program, each
-    refused at its key in `stages.toml` (definitions.md § 2.2: "Unknown keys, wrong types and
-    dangling references fail at load"; "a placeholder is not one its field accepts"; "a tool's
-    declaration lacks what it reads, what it writes, its program or its check"; workflow.md § 2.1:
-    "A role in `asked` is written with `?`"; "a role, a document, a record … never share a name")."""
+    one always written as one it may lack; or if a kind that is its own tool lacks its program, or
+    names `{part_script}` and brings no part, each refused at its key in `stages.toml` (definitions.md
+    § 2.2: "Unknown keys, wrong types and dangling references fail at load"; "a placeholder is not
+    one its field accepts"; "a tool's declaration lacks what it reads, what it writes, its program or
+    its check"; workflow.md § 2.1: "A role in `asked` is written with `?`"; "a role, a document, a
+    record … never share a name"; "A kind that names it and brings no part is refused when
+    `stages.toml` loads")."""
     def changed(data: dict) -> None:
         data["kinds"][kind] = {k: v for k, v in (data["kinds"][kind] | change).items() if v is not None}
     _declared(definitions, "stages.toml", changed)
@@ -780,8 +786,10 @@ def test_a_file_a_run_holds_named_like_a_module_an_environment_provides_does_not
 @pytest.mark.parametrize("brings, at", [("physics", "kinds.geometry.program"), ("script", "kinds.geometry.brings")])
 def test_schema_check_holds_each_stage_kind_to_the_layout_as_its_one_reader_reads_it(definitions, brings, at):
     """Fails if `schema check` passes a stage kind that brings a part kind the project layout does
-    not declare, or runs a file no part of the kind it brings holds — the layout read by its one
-    reader, the projects domain's, above the catalogue (definitions.md §§ 2.2, 2.3)."""
+    not declare, or names `{part_script}` where the part kind it brings holds no script, as a physics
+    holds none — the layout read by its one reader, the projects domain's, above the catalogue
+    (definitions.md §§ 2.2, 2.3; workflow.md § 2.1: "one whose part holds no script is refused by
+    `schema check`, which reads the layout")."""
     stages = definitions / "stages.toml"
     stages.write_text(stages.read_text().replace('brings = "component"', f'brings = "{brings}"', 1))
     found = kit.run("schema.check").issues

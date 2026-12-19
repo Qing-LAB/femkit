@@ -7,10 +7,10 @@
 # has one, started before that start: a finished stage is kept, never held; `waits`, a stage it
 # takes from is held back, or, in another job, has no finished newest run; `prepared`, its folder holds a
 # `prepared.json` that reads; `ran`, its folder holds a run; `refreshed`, its newest run finished,
-# and its folder's `prepared.json` records another SHA-256 of femkit's zip than that run's copy of it
-# — prep refreshed its programs since (§ 3). The first rule that holds gives the state; where none
-# holds, the stage is in its newest run's state (`run.toml`, jobs.md § 5.2), with that table's
-# actions and words.
+# and its folder's `prepared.json` records another SHA-256 of femkit's zip, or of its run script,
+# than that run's copy of it — prep refreshed its programs since (§ 3). The first rule that holds
+# gives the state; where none holds, the stage is in its newest run's state (`run.toml`, jobs.md
+# § 5.2), with that table's actions and words.
 past = "run"
 
 # The heading the next steps a study's or a case's stages allow stand under (workflow.md § 7).
@@ -61,7 +61,8 @@ refreshed = "up to date"
 # outcome say, and its guard over the stage's facts, where it has one: `folder`, its folder is there
 # in the machine's run folder; `changed`, as prep observes it, its prepared files differ from those
 # this prep writes, or are not there — so a stage with no folder is written and prepared; for a
-# finished stage, what prep writes is its programs alone, its zip and its `prepared.json` (§ 3).
+# finished stage, what prep writes is its programs alone, its zip, its run script and its
+# `prepared.json` (§ 3).
 [tasks.write]
 describe = "writes its folder"
 when = "not folder"
@@ -87,8 +88,8 @@ describe = "holds it back: writes no folder for it, and says why as a warning"
 # them: one a job going holds, or whose run goes, is left to that job; one waiting, or not prepared,
 # written where it has no folder and prepared where its prepared files differ; one prepared and not
 # run, or whose newest run failed, prepared where they differ; one whose newest run finished, or that
-# prep refreshed since, used as it is, never made again, its programs refreshed where they differ
-# from femkit's code now (§ 3).
+# prep refreshed since, used as it is, never made again, its programs and its run script refreshed
+# where they differ from femkit's code now (§ 3).
 [does]
 in_job = ["leave"]
 held_back = ["hold"]

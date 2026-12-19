@@ -973,7 +973,7 @@ instead (§ 7.3).
 | file | path | written by | holds | removed by |
 |---|---|---|---|---|
 | prefix | where the manager keeps `femkit-<name>` (§ 3.1) | `create` | the environment | `remove` |
-| manifest | `<prefix>/.femkit/manifest.json` | `manifest`, atomically, last | the install fingerprint; the lock's SHA-256; the manager kind and version that built it; the version its command stated; which of the person's settings its commands set aside, each with where the manager read it (`settings`, § 5.3; none where the kind declares no way to read them); the time | with the prefix |
+| manifest | `<prefix>/.femkit/manifest.json` | `manifest`, atomically, last | the install fingerprint; the lock's SHA-256; the manager kind and version that built it; the version its command stated; which of the person's settings its commands set aside, each with where the manager read it (`settings`, § 5.3; none where the kind declares no way to read them); the time. A run's opener reads three of its keys by name, the install fingerprint, the lock's SHA-256 and the version, as the install the run entered ([`jobs.md`](jobs.md) § 4, block 9) | with the prefix |
 | checks | `<prefix>/.femkit/checks.json` | each `validate`, atomically | the check fingerprint; each check's outcome, quantities, reason and log path | with the prefix |
 | proofs | `<prefix>/.femkit/proofs.json` | `formulation record` ([`models.md`](models.md) § 6.3; not built yet, plan § 4, T) | — | with the prefix |
 | source, build and toolchain trees | `<prefix>/.femkit/src/<source>/`, `build/<build>/`, `toolchain/` | `unpack`; `configure`, `compile`; `toolchain`, emptied first each time | — | with the prefix |

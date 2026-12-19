@@ -121,11 +121,11 @@ class Studied:
 def studied(c: Checking, study: ProjectPart) -> Studied:
     """The parts ``study`` pairs, as its names are read from them (`Studied`)."""
     data = study.data
-    holder = studies.cites(c, "component", data.component)
+    holder = studies.cites(c.opened, "component", data.component)
     return Studied(k=contract(c.opened, holder) if holder is not None else None,
                    read=[(physics, f) for step in data.steps.values() for physics, f in [studies.formulation(c, step)]
                          if physics is not None and f is not None],
-                   recipe=studies.cites(c, "mesh", data.mesh))
+                   recipe=studies.cites(c.opened, "mesh", data.mesh))
 
 
 def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
