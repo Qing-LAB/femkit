@@ -69,6 +69,11 @@ and the states it reports
     centimetres, its script meshing it, so its mesh reaches the solve
     through the pass-through and `readgmsh` (the same file). NGSolve's of
     the template as it is, on Netgen's mesh, is not built yet (plan § 4, T).
+    One study is solved in both engines on one mesh and compared by
+    `result compare`: the Laplace square meshing itself at order 1, so
+    Elmer and NGSolve read the very same MSH, and every difference the
+    comparison holds is round-off (the same file;
+    [`models.md`](models.md) § 11.1).
   - **A body held at a potential, in each engine**, made the same way to
     its read: the layered capacitor's slab, its left side at 0 V and its
     right layer a body held at 1 V with no material, each node within

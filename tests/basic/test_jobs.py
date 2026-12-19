@@ -15,6 +15,7 @@ through femkit's own models: femkit's own format.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -33,6 +34,7 @@ from femkit.config import settings
 from femkit.core import clock, dirs, persist, process, reading
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
+from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.envs import layout as envs_layout
 from femkit.envs.records import Manifest
@@ -695,17 +697,20 @@ def test_ngsolves_solve_of_a_components_own_mesh_links_the_very_mesh_its_convers
                                                                                       read.resolve())
 
 
-def observed(file: Path) -> None:
+def observed(file: Path, *, engine: str = ENGINE, amplitude: complex = complex(1.5, -0.25), count: int = 4,
+             profile: tuple = ((1.0, 2.0), (3.0, 4.0)), x: tuple[float, float] = (0.0, 1.5e-08),
+             reals: dict[str, float] | None = None) -> None:
     """A case's observables laid out as femkit's writer of the one store lays them (models.md §§ 3,
     10.1; `engines/person/values.py`, `write`), by the store's names, in their place, under the
-    store's shape: a complex value, `amplitude`, 1.5 - 0.25i V, a count, `count`, 4, and an array,
-    `profile`, over `samples`
-    and `x` — `samples` a group of two axes stepping together, as the writer keeps one: no coordinate
-    of its own, its axes `dataset`, names, and `level`, 0.001 and 0.002 V declared in `mV`, each a
-    coordinate along it that `profile` names among its `coordinates`, in that order; `x` its own, 0
-    and 1.5e-08 m declared in `nm` — 1, 2, 3 and 4 V at (`a`, 1 mV) and (`b`, 2 mV); every variable,
-    each coordinate among them, with its `units`, the SI unit its values are in, and its
-    `declared_unit`. The writer runs through xarray, which the control environment does not hold
+    store's shape, its engine ``engine``: a complex value, `amplitude`, ``amplitude`` V — 1.5 - 0.25i
+    V by default — a count, `count`, ``count``, 4 by default, each real value of ``reals``, in V, by its
+    name — none by default — and an array, `profile`, over `samples` and `x` — `samples` a group of two
+    axes stepping together, as the writer keeps one: no coordinate of its own, its axes `dataset`,
+    names, and `level`, 0.001 and 0.002 V declared in `mV`, each a coordinate along it that `profile`
+    names among its `coordinates`, in that order; `x` its own, ``x`` in m declared in `nm`, 0 and
+    1.5e-08 m by default — ``profile`` in V at (`a`, 1 mV) and (`b`, 2 mV), 1, 2, 3 and 4 V by default;
+    every variable, each coordinate among them, with its `units`, the SI unit its values are in, and
+    its `declared_unit`. The writer runs through xarray, which the control environment does not hold
     (tests/engine/test_person.py)."""
     import netCDF4
     import numpy
@@ -714,25 +719,29 @@ def observed(file: Path) -> None:
     file.unlink(missing_ok=True)
     with netCDF4.Dataset(str(file), "w", auto_complex=True) as ds:
         for key, value in {store.SCHEMA: OBSERVED, "study": STUDY, "point": "mesh:uniform:size = 0.1 m",
-                           "engine": ENGINE, "part": "observables:midpoint_potential", "script_sha256": "a" * 64}.items():
+                           "engine": engine, "part": "observables:midpoint_potential", "script_sha256": "a" * 64}.items():
             ds.setncattr(key, value)
         ds.createDimension("samples", 2)
         ds.createDimension("x", 2)
         for name, dim, kind, values, units, declared in (("dataset", "samples", str, ["a", "b"], "1", "1"),
                                                          ("level", "samples", "f8", [0.001, 0.002], "V", "mV"),
-                                                         ("x", "x", "f8", [0.0, 1.5e-08], "m", "nm")):
+                                                         ("x", "x", "f8", list(x), "m", "nm")):
             coordinate = ds.createVariable(name, kind, (dim,))
             coordinate[:] = numpy.array(values, dtype=object if kind is str else kind)
             coordinate.setncatts({store.UNITS: units, store.DECLARED_UNIT: declared})
-        amplitude = ds.createVariable("amplitude", "c16", ())
-        amplitude.assignValue(complex(1.5, -0.25))
-        count = ds.createVariable("count", "i8", ())
-        count.assignValue(4)
-        count.setncatts({store.UNITS: "1", store.DECLARED_UNIT: "1", store.LONG_NAME: "count", store.DECLARED_TYPE: "int"})
-        profile = ds.createVariable("profile", "f8", ("samples", "x"))
-        profile[:] = [[1.0, 2.0], [3.0, 4.0]]
-        profile.setncattr(store.COORDINATES, "dataset level")
-        for v, kind in ((amplitude, "complex"), (profile, "float")):
+        held = ds.createVariable("amplitude", "c16", ())
+        held.assignValue(complex(amplitude))
+        number = ds.createVariable("count", "i8", ())
+        number.assignValue(count)
+        number.setncatts({store.UNITS: "1", store.DECLARED_UNIT: "1", store.LONG_NAME: "count", store.DECLARED_TYPE: "int"})
+        along = ds.createVariable("profile", "f8", ("samples", "x"))
+        along[:] = [list(row) for row in profile]
+        along.setncattr(store.COORDINATES, "dataset level")
+        real = []
+        for name, value in (reals or {}).items():
+            real.append(ds.createVariable(name, "f8", ()))
+            real[-1].assignValue(value)
+        for v, kind in ((held, "complex"), (along, "float"), *((r, "float") for r in real)):
             v.setncatts({store.UNITS: "V", store.DECLARED_UNIT: "V", store.LONG_NAME: v.name, store.DECLARED_TYPE: kind})
 
 
@@ -810,6 +819,139 @@ def test_case_show_and_result_show_say_each_stages_outcomes_from_its_record(lapl
     mesher = "netgen" if engine == "ngsolve" else "gmsh"
     assert mesh.outcomes.left_out == (["growth"] if kit.shipped("meshers")[mesher].recipe["growth"].outcome == "left_out"
                              else [])
+
+
+# ------------------------------------------------------------------ result compare (models.md § 11.1)
+
+def finished_case(job: Path, report: dict[str, tuple[list, int]] | str | None = None, **values) -> Path:
+    """Each stage of the case's job ``job`` finished in its order, as its runs leave them
+    (`kit.finished_run`): the run of its route's last mesh stage, the one that gives the engine's mesh
+    report, holding that report — ``report``, each group with its regions and its elements, none by
+    default, or a text laid as it is — laid before the solve's run records it; the observe stage's run
+    its observables (`observed`, given ``values``). Returns the observe stage's run."""
+    named = catalogue.artifacts(ctx())["mesh/report"].file
+    laid = report if isinstance(report, str) else json.dumps(documents.make(
+        documents.REPORT, groups={g: {"regions": regions, "elements": elements}
+                                  for g, (regions, elements) in (report or {}).items()}))
+    for folder in stage_folders(job):
+        outputs = runs.request_of(ctx(), folder).outputs
+        made = kit.finished_run(folder, given={named: laid} if named in outputs else None)
+    (file,) = [o for o in runs.request_of(ctx(), folder).outputs if o.endswith(persist.NETCDF)]
+    observed(made / file, **values)
+    return made
+
+
+def observe_states(engine: str) -> dict[str, str]:
+    """Each case's observe stage's state in ``engine``, as `study flow --engine` gives it, by the address
+    of its case's box (web.md § 7.6)."""
+    flowed = run("study.flow", project="laplace_square", study=STUDY, engine=engine)
+    nodes = {n.address: n for n in flowed.graph.nodes}
+    return {b.address: next(nodes[a].state for a in b.members if a in nodes and nodes[a].kind == "observe")
+            for b in flowed.graph.boxes if b.kind == "case"}
+
+
+@pytest.mark.parametrize("ngsolve", ["prepped", "never prepped"])
+def test_result_compare_pairs_each_case_with_itself_by_its_id_and_names_one_an_engine_lacks(laplace, here, ngsolve):
+    """Fails if `result compare` pairs two engines' solves otherwise than each case with itself by its
+    ID — a case one engine has not solved, or never prepped, compared, dropped or refused rather than
+    named with its observe stage's state (models.md § 10.1)."""
+    elmer = jobs_of(prepped())
+    kit.finished_run(stage_folders(elmer["geometry"])[0])
+    for size, amplitude in (("0.1", 1), ("0.05", 2), ("0.025", 3)):
+        finished_case(elmer[f"size-{size}m-elmer"], amplitude=amplitude)
+    ids = [c.id for c in run("case.list", project="laplace_square").studies[0].written]
+    if ngsolve == "prepped":
+        theirs = jobs_of(prepped(engine="ngsolve"))
+        for size, amplitude in (("0.1", 10), ("0.025", 30)):
+            finished_case(theirs[f"size-{size}m-ngsolve"], amplitude=amplitude, engine="ngsolve")
+    compared = run("result.compare", project="laplace_square", study=STUDY, engine=["elmer", "ngsolve"])
+    if ngsolve == "prepped":
+        rows = [v for v in compared.values if v.observable == "amplitude"]
+        assert [(v.case, v.a, v.b) for v in rows] == [(ids[0], [1.0, 0.0], [10.0, 0.0]),
+                                                     (ids[2], [3.0, 0.0], [30.0, 0.0])]
+        observe = stage_folders(theirs["size-0.05m-ngsolve"])[-1]
+        assert [(n.case, n.engine, n.state) for n in compared.named] == [(ids[1], "ngsolve", state_of(observe))]
+    else:
+        states = observe_states("ngsolve")
+        assert not compared.values
+        assert [(n.case, n.engine) for n in compared.named] == [(i, "ngsolve") for i in ids]
+        assert all(n.state == next(s for box, s in states.items() if n.case in box) for n in compared.named)
+
+
+def test_result_compare_holds_each_value_in_both_engines_their_difference_and_its_relative_size(laplace, here):
+    """Fails if a compared value is held otherwise than as A's and B's numbers in the unit models.md § 3
+    shows it in, A − B with A the first `--engine`, and |A − B| / max(|A|, |B|), a complex value's by
+    its modulus, a count whole (models.md § 11.1) — or, where A and B are both 0, its relative size
+    otherwise than 0 (models.md § 11.1: "Where A and B are both 0, the relative size is 0")."""
+    kit.rewrite(laplace / "studies" / f"{STUDY}.toml", 'display = ["m", "V", "V/m"]', 'display = ["m", "mV", "V/m"]')
+    elmer = jobs_of(prepped())
+    kit.finished_run(stage_folders(elmer["geometry"])[0])
+    finished_case(elmer["size-0.1m-elmer"], amplitude=3, count=3, reals={"centre": 0.25, "nothing": 0.0})
+    finished_case(jobs_of(prepped(engine="ngsolve"))["size-0.1m-ngsolve"], engine="ngsolve", amplitude=complex(3, 4),
+                  count=4, reals={"centre": 0.5, "nothing": 0.0})
+    compared = run("result.compare", project="laplace_square", study=STUDY, engine=["ngsolve", "elmer"])
+    held = {v.observable: (v.a, v.b, v.difference, v.relative, v.unit) for v in compared.values}
+    assert held["centre"] == (500, 250, 250, 0.5, "mV")
+    assert held["amplitude"] == ([3000, 4000], [3000, 0], [0, 4000], 0.8, "mV")
+    assert held["count"] == (4, 3, 1, 0.25, "1") and all(type(n) is int for n in held["count"][:3])
+    assert held["nothing"] == (0, 0, 0, 0, "mV")
+
+
+@pytest.mark.parametrize("x", ["same", "different"])
+def test_result_compare_holds_an_array_point_by_point_where_both_engines_hold_its_coordinates(laplace, here, x):
+    """Fails if an array is compared otherwise than value by value where both engines hold the same
+    coordinates, or is compared at all where its coordinates differ, rather than named; or if, for
+    every case, it holds a point beside its largest difference and the point it lies at, or its case
+    has no next step comparing it alone, naming both engines and the machine; or if, for one case, it
+    is held otherwise than whole — every point, its coordinates as `result show` holds them, then A, B
+    and A − B (models.md § 11.1: "For one case, every compared array is kept whole"; "For every case,
+    each array is one row holding its largest difference and its point, and no other point; each case
+    holding an array compared has a next step that compares that case alone, naming both engines and
+    the machine")."""
+    elmer = jobs_of(prepped())
+    kit.finished_run(stage_folders(elmer["geometry"])[0])
+    finished_case(elmer["size-0.1m-elmer"], profile=((1.0, 2.0), (3.0, 4.0)))
+    finished_case(jobs_of(prepped(engine="ngsolve"))["size-0.1m-ngsolve"], engine="ngsolve",
+                  profile=((1.0, 3.5), (3.0, 3.0)), x=(0.0, 1.5e-08) if x == "same" else (0.0, 2e-08))
+    compared = run("result.compare", project="laplace_square", study=STUDY, engine=["elmer", "ngsolve"])
+    (profile,) = [v for v in compared.values if v.observable == "profile"]
+    if x == "same":
+        (shown,) = run("result.show", project="laplace_square", study=STUDY, engine="elmer",
+                       case=profile.case).arrays
+        assert (profile.points, profile.largest.difference, profile.largest.coordinates) == (
+            [], -1.5, shown.points[1].coordinates)
+        assert [(a.call.operation, a.call.request["engine"], a.call.request["machine"])
+                for a in compared.next if a.call.request.get("case") == profile.case] == [
+            ("result.compare", ["elmer", "ngsolve"], "local")]
+        (whole,) = [v for v in run("result.compare", project="laplace_square", study=STUDY,
+                                   engine=["elmer", "ngsolve"], case=profile.case).values if v.observable == "profile"]
+        assert [p.coordinates for p in whole.points] == [p.coordinates for p in shown.points]
+        assert [(p.a, p.b, p.difference) for p in whole.points] == [(1, 1, 0), (2, 3.5, -1.5), (3, 3, 0), (4, 3, 1)]
+        assert (whole.largest.difference, whole.largest.coordinates) == (-1.5, shown.points[1].coordinates)
+    else:
+        assert (profile.differs, profile.points, profile.largest) == (True, [], None)
+        assert all(v.difference is not None for v in compared.values if v.observable in ("amplitude", "count"))
+
+
+@pytest.mark.parametrize("theirs", ["reads", "does not read"])
+def test_result_compare_shows_each_sides_mesh_for_each_group_the_parts_script_reads(laplace, here, theirs):
+    """Fails if a side's mesh is shown otherwise than, for each group the part's script reads, its
+    elements as its own engine's mesh report holds them; or, where that report does not read, otherwise
+    than no mesh and the finding `unreadable` on that side's row alone — an empty mesh said as nothing
+    (models.md § 11.1: "that side's mesh is none and its row holds the finding that says why,
+    `unreadable` (§ 13), never an empty mesh"; § 10.1: "A reader never substitutes zero or an empty
+    array for missing output")."""
+    kit.rewrite(laplace / "observables" / "midpoint_potential" / "observe.py", "    centre = defs.side / 2",
+                "    centre = defs.side / 2 + 0 * len(defs.engine.groups.right.regions)")
+    elmer = jobs_of(prepped())
+    kit.finished_run(stage_folders(elmer["geometry"])[0])
+    finished_case(elmer["size-0.1m-elmer"], report={"right": ([2], 10), "left": ([1], 10)})
+    finished_case(jobs_of(prepped(engine="ngsolve"))["size-0.1m-ngsolve"], engine="ngsolve",
+                  report={"right": (["right"], 12), "left": (["left"], 12)} if theirs == "reads" else '{"groups": ')
+    compared = run("result.compare", project="laplace_square", study=STUDY, engine=["elmer", "ngsolve"])
+    assert [(s.engine, s.mesh, s.finding and s.finding.code) for s in compared.solves] == [
+        ("elmer", {"right": 10}, None),
+        ("ngsolve", *(({"right": 12}, None) if theirs == "reads" else ({}, "unreadable")))]
 
 
 @pytest.mark.parametrize("prefix", ["installed", "no manifest", "no lock", "not JSON"])

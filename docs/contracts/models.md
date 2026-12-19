@@ -3074,9 +3074,8 @@ proofs it records (`env-<name>`), since it writes into the prefix.
   solution as its proof (§ 6.3).
 
 Built: the observe stage, its record, running it by hand, its results
-kept, and whether its solve converged. Not built yet: `result compare`
-(plan § 4, T, slice 2, step 5), and the comparisons of an analysis (plan
-§ 4, M9).
+kept, whether its solve converged, and `result compare` (§ 11.1). Not
+built yet: the comparisons of an analysis (plan § 4, M9).
 
 ### 10.2 Analyses
 
@@ -3133,7 +3132,7 @@ or write femkit's own outputs.
 | `case match CASE [--study S] --engine E`, `study match STUDY --engine E` | The match report in that engine (§ 6.2). `--study` is asked only where `CASE` names cases of several studies, as for `case show` | Nothing | `models` |
 | `formulation verify FORMULATION --engine E`, `formulation record FORMULATION --engine E` | `formulation verify` preps a benchmark set's studies in that engine, on this machine, each in its template's demo. A demo missing, out of date, changed or no demo is refused, naming `project demos <template>` ([`projects.md`](projects.md) § 7). `formulation record` records its proofs from their finished runs' observables, each held to its exact reference within its accuracy tolerance. Its outcome is each value against its reference. It exits 1 where one failed (§ 6.3) | The benchmarks' stages in their demos. The proof record in the engine's environment | `results` |
 | `analysis run` | An analysis (§ 10.2) | `results/` | `results` |
-| `result show STUDY --engine E [CASE] [--machine NAME]`, `result compare STUDY --engine A --engine B [--machine NAME]` | `result show` shows a study's observables in one engine: one case's, or every case's. `result compare` compares one study's two engines' solves, case by case (§ 10.1, below). Each reads the study's run folder for the machine `--machine` names, chosen as `study prep` chooses it ([`workflow.md`](workflow.md) § 7; [`jobs.md`](jobs.md) § 3, step 2) | Nothing | `results` |
+| `result show STUDY --engine E [CASE] [--machine NAME]`, `result compare STUDY --engine A --engine B [CASE] [--machine NAME]` | `result show` shows a study's observables in one engine: one case's, or every case's. `result compare` compares one study's two engines' solves, case by case: one case's, or every case's (§ 10.1, below). Each reads the study's run folder for the machine `--machine` names, chosen as `study prep` chooses it ([`workflow.md`](workflow.md) § 7; [`jobs.md`](jobs.md) § 3, step 2) | Nothing | `results` |
 
 `study prep`, `study flow`, `case list` and `case show` are declared in
 `workflow`. What each does, what it changes and the options it takes,
@@ -3163,9 +3162,23 @@ case's solve and read (§ 10.1).
     the field, of length two). The same engine twice is refused,
     `UsageError` · `same-engine`.
   - A missing one is refused one way, in every command, `UsageError` ·
-    `engine-unchosen`, with each engine that can solve the study as a next
-    step. The field declares that refusal once, and no command writes it
-    again.
+    `engine-unchosen`. Its next steps are each way of completing the field
+    from the engines that can solve the study, in the order the engines'
+    definitions list them, by name: for a command that takes one engine,
+    each of them. For `result compare`, each pair of different engines.
+    Each engine already named that can solve the study is kept in the place
+    it was named, the first time it was named. Each other place is filled
+    from the engines that can solve the study and are not named, in the
+    order their definitions list them. So a lone `--engine ngsolve` is
+    offered back as `--engine ngsolve --engine elmer`, and with none named,
+    each pair comes in the definitions' order. Where fewer than two engines
+    can solve the study, `result compare`'s refusal has no next step, and
+    its sentence names those that can, or none. The field declares that
+    refusal once, and no command writes it again.
+  - `no-such-engine` and `same-engine` offer the same next steps:
+    `--engine elmr --engine ngsolve` is offered back as
+    `--engine elmer --engine ngsolve`, and `--engine elmer --engine elmer`
+    as `--engine elmer --engine ngsolve`.
 
   A stage keyed by its engine carries it in every action it offers, so its
   next steps never ask it again (`Binding.values`, [`core.md`](core.md)
@@ -3181,6 +3194,11 @@ case's solve and read (§ 10.1).
   conversion between two units, `between` ([`core.md`](core.md) §§ 12,
   11). It
   changes nothing.
+
+  `CASE` names one case, by its ID or a unique start of it. A start naming
+  no case of the study is refused, `UsageError` · `no-such-case`. One
+  selection chooses the case, and refuses it, for `result show` and
+  `result compare` alike, and the argument is declared once for both.
 
   For one case, it holds a row for each observable of each part reading
   the study, in the reading order. Each row holds:
@@ -3224,7 +3242,8 @@ case's solve and read (§ 10.1).
   stage's state, never shown empty. A case whose observables do not read
   is named with the finding that says why, `unreadable`, on its row (§ 13).
 - **What `result compare` does** (decision 13). Its request is a study, its
-  first argument, and two engines, `--engine A --engine B`. It reads each
+  first argument, two engines, `--engine A --engine B`, and, as
+  `result show`'s, one case, `CASE`, or every case without it. It reads each
   case's observables in each engine, by the one reader. It pairs the two
   solves of each case the study makes, by the case's ID: one study, one
   case, two engines' solves, never two studies. Its outcome goes case by
@@ -3232,30 +3251,45 @@ case's solve and read (§ 10.1).
   observable of each part reading the study, in the reading order. It holds:
   - the observable's name;
   - A's value and B's, each a number in the unit § 3 shows it in, held as
-    `result show` holds a value;
-  - their difference, A − B, in that unit, and its relative size,
-    |A − B| / max(|A|, |B|), a complex value's by its modulus;
+    `result show` holds a value. A is the engine named first;
+  - their difference, A − B, in that unit, a count's a whole number, and
+    its relative size, |A − B| / max(|A|, |B|), a complex value's by its
+    modulus. Where A and B are both 0, the relative size is 0: they agree
+    exactly;
   - each side's outcomes (§ 10.1), whether its solve converged, its
     truncation and its mesh. Its truncation is none until a study states
     one (plan § 4, M9), and none is said as nothing. Its mesh is, for
     each group the part's script reads (the one static reader finds them,
     [`translation.md`](translation.md) § 9), that group's elements as the
     engine's mesh report holds them, never the values document, as each
-    engine holds them.
+    engine holds them. The report is the one its observe run took, as the
+    run's record of what it took names it. Where that record does not
+    read or names no report, or the report is not there or does not read,
+    that side's mesh is none and its row holds the finding that says why,
+    `unreadable` (§ 13), never an empty mesh.
     The two engines' meshes differ, each its route's, unless both read a
     component's own mesh ([`geometry.md`](geometry.md) § 3).
 
   An array is compared value by value where both sides hold the same
-  coordinates. Its largest difference is shown, and the whole is kept in
-  the outcome's table. An array whose coordinates differ is named, never
-  interpolated, since resampling is a party's work, not femkit's. A case
-  one engine has not solved, or whose observe stage has not run there, is
-  named with that stage's state, and every other case is compared. It
-  judges nothing: no tolerance, no verdict. What agreement means is an
-  analysis's (§ 10.2), and M9's cross-engine check builds on this pairing.
-  It changes nothing. It reads each case's observables by `result show`'s
-  one reader, shared, never copied. Not built yet (plan § 4, T, slice 2,
-  step 5).
+  coordinates. Its largest difference is the largest in size, |A − B|,
+  held with its sign and the point, its coordinates, it lies at. For one
+  case, every compared array is kept whole, as `result show` keeps an
+  array whole for one case: a row for each point, its coordinates, as
+  `result show` holds them, then A, B and A − B. For every case, each
+  array is one row holding its largest difference and its point, and no
+  other point; each case holding an array compared has a next step that
+  compares that case alone, naming both engines and the machine, as
+  `result show`'s next step shows one case alone. An array whose
+  coordinates differ is named, never interpolated, since resampling is a
+  party's work, not femkit's. A case one engine has not solved, or whose
+  observe stage has not run there, is named with that stage's state, and
+  every other case is compared. It judges nothing: no tolerance, no
+  verdict. What agreement means is an analysis's (§ 10.2), and M9's
+  cross-engine check builds on this pairing. It changes nothing. It reads
+  each case's observables by `result show`'s one reader, shared, never
+  copied. Its outcome is data, as `result show`'s is, and only its report
+  writes it, each number by the one way, `number_text`
+  ([`core.md`](core.md) § 12).
 
 - **Each command is declared in the lowest package that can do it**
   ([`api.md`](api.md) § 6). `project new`, `project list`,
@@ -3402,7 +3436,7 @@ exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (M8) or (M9) is not built 
 | a part's file stating another shape than femkit reads (§ 2) | error · `unloadable` | `schema` | the file in the shape femkit reads |
 | a physics whose `meaning` states nothing for the dimension of the component a study pairs it with; an axisymmetric physics paired with a frame stating no axis of revolution | error · `no-meaning`; error · `no-axis` | the physics; the component's frame | a meaning for that dimension; `[frame.symmetry]` |
 | a command's `--engine` naming an engine no definition declares | `UsageError` · `no-such-engine` | the name given | one engine of those declared |
-| `result compare` naming one engine twice | `UsageError` · `same-engine` (T) | `--engine` | two engines |
+| `result compare` naming one engine twice | `UsageError` · `same-engine` | `--engine` | two engines |
 | `study prep --engine` with an engine whose route makes no mesh at a geometry order of the study's cases, such as a component's own mesh at order 2 in NGSolve | `Refused` · `has-findings`, carrying the error `no-input` | the study's `mesh` | an engine whose route realises it, as `study list` shows them |
 | a study holding a second step, while one step a study is all that is built | error · `not-built` | the step | one step |
 | a step naming a physics `kind`, `physics`, `takes_from` or `numerics` ([`translation.md`](translation.md) § 4); a definition bearing a name femkit gives under `defs`, such as `frame` or `mesh` ([`translation.md`](translation.md) §§ 4, 9) | error · `reserved-name` | the step's `physics`; the definition, `definitions.<name>` | another name for the physics; another name for the definition |
@@ -3424,7 +3458,7 @@ exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (M8) or (M9) is not built 
 | a dimension two observables of one part name in two units: the later observable's `dims` gives it another unit than an earlier one gave it (§ 5.2) | error · `dimension-two-units`, found by `project check` | the part, at the later observable's `observables.<name>.dims.<dimension>`, naming the earlier observable and its unit | one unit for the dimension in the part: the earlier one's, the finding's right value |
 | an observable's `dims` naming a dimension of the loop of a study its part reads (§ 5.2) | error · `dimension-of-loop`, found by `project check` | the part, at `observables.<name>.dims.<dimension>`, naming each such study | another name for the dimension |
 | two observables of one part returned with different coordinates along one dimension, when its observe stage runs (§ 5.2) | its run `failed`, the one check's refusal recorded in `returned`, before anything is written | both observables, the dimension and the case | the functions, returning one set of coordinates for the dimension |
-| a file of the one store missing what its `schema` promises: a variable's `units` or `declared_unit`, a value's `long_name` or `declared_type`, a dimension of an observable with no coordinate along it (§ 3) | warning · `unreadable`, as a stage's record that does not read is ([`workflow.md`](workflow.md) § 4): for a case's observables, on that case's row of `result show`, its sentence the reader's reason; for a study's kept values, they are not kept, `not-kept`, and prep computes them again | the observe stage, by its address, naming the file and what it lacks; for kept values, the study | none: femkit's writer, its own |
+| a file of the one store missing what its `schema` promises: a variable's `units` or `declared_unit`, a value's `long_name` or `declared_type`, a dimension of an observable with no coordinate along it (§ 3). In `result compare`, also a side's mesh report, or its observe run's record of what it took, not there or not reading (§ 11.1) | warning · `unreadable`, as a stage's record that does not read is ([`workflow.md`](workflow.md) § 4): for a case's observables, on that case's row of `result show`, and of `result compare` where the case is named with it, its sentence the reader's reason; for a side's mesh report, on that side's row of `result compare`'s solves, its mesh none; for a study's kept values, they are not kept, `not-kept`, and prep computes them again | the observe stage, by its address, naming the file and what it lacks; for kept values, the study | none: femkit's writer, its own |
 | an open problem without `radiation`, or a radiation boundary without a truncation in the study's `[solve]` | error · `no-radiation`, `no-truncation` (M9) | the group | a `radiation` entry, a truncation |
 | a material property without source, convention or range; a case outside a property's range | error · `no-source`, `out-of-range` | the material and property | the missing field; a case inside the range |
 | a formulation, condition, source or truncation kind not declared | error · `no-such-formulation`, `no-such-kind` | the ID and the declared ones | a declared kind |

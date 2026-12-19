@@ -335,11 +335,8 @@ def _read(c: Checking, parts: list[ProjectPart], naming: dict, ports: dict[str, 
             continue
         node, at = str(part.address), str(Address(part.address.kind, part.address.name, file=file))
         for chain in scripts.chains(opened, part):
-            names = chain.split(".")
-            grouped = next((len(g) for g in scripts.GROUPED if tuple(names[:len(g)]) == g and len(names) > len(g)),
-                           None)
-            if grouped is not None:
-                group = names[grouped]
+            group = scripts.group_of(chain)
+            if group is not None:
                 port = ports.setdefault(node, {}).setdefault((group, IN), GraphPort(
                     name=group, label=group, side=IN, accepts=[GROUP], names=[group]))
                 naming.setdefault((node, (scripts.ALIAS, group)), (node, port.name, GROUP, group, at, chain))

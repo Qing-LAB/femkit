@@ -827,7 +827,9 @@ these:
   prep wrote them or not, so a change shows at once. No engine's input is
   written for the graph: a solve's outputs are its engine's map's (§ 2.1).
   So every reader forms the graph as prep does: `study flow`,
-  `result show`, a job's next steps and a save's impact. Prep alone runs
+  `result show`, `result compare`, a job's next steps and a save's impact.
+  `result compare` forms it for each of the two engines named, from the
+  cases made once for both. Prep alone runs
   each engine's `write`, once for each solve it writes (§ 7). A case that
   rests on a computed definition takes its value from the kept values,
   where they are in sync. Otherwise the case is not drawn, since its stages

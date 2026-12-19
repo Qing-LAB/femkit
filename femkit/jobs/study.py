@@ -188,7 +188,7 @@ def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
     """Show a study's stages in one engine. For the machine, each stage's state, folder and next
     step, a finished stage's outputs, and the folders the study no longer makes. Changes nothing
     but the record of an ended job."""
-    opened, c, part, derived, waits = chosen.flowed(req, ctx, STUDY_FLOW)
+    opened, c, part, (derived,), waits = chosen.flowed(req, ctx, STUDY_FLOW)
     issues = [*derived.issues, *([waits] if waits else [])]
     try:
         t = prepare.machine(req, ctx, opened, part.address.name, STUDY_FLOW)

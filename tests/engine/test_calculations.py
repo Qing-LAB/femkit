@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from femkit.core import persist
+from femkit.jobs import runs
 from tests import kit
 
 ENGINE = "elmer"
@@ -145,21 +146,24 @@ def test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_th
 #: and its coordinate shows in the unit its axis is written in (models.md § 3).
 ONE_MESH = '[axes."mesh:uniform:size"]\nvalues = [0.1]\nunit = "m"\n'
 BIASES = '[axes."project:definitions.bias"]\nvalues = [1000, 2000]\nunit = "mV"\n'
-#: An observable that reads the bias of the set it is called at: the centre's potential over it; and an
-#: array over a dimension of its own, `profile`, the potential along y = side/2 at x = side/4, side/2
-#: and 3·side/4, a DataArray over x in SI, its coordinate declared in centimetres.
-OVER_BIAS = ('\n[observables.centre_over_bias]\nfunction = "centre_over_bias"\ntype = "float"\nunit = "1"\n\n'
-             '[observables.centre_over_bias.takes]\nforms = ["form/nodes"]\n\n'
-             '[observables.profile]\nfunction = "profile"\ntype = "float"\nunit = "V"\ndims = { x = "cm" }\n\n'
-             '[observables.profile.takes]\nforms = ["form/nodes"]\n',
-             "\n\ndef centre_over_bias(case):\n    return potential_centre(case) / defs.bias\n"
-             "\n\ndef profile(case):\n"
-             "    xs = numpy.array([defs.side / 4, defs.side / 2, 3 * defs.side / 4])\n"
-             "    with xarray.open_dataset(case.forms[\"form/nodes\"]) as nodes:\n"
-             "        points = numpy.column_stack([nodes[\"x\"].values, nodes[\"y\"].values])\n"
-             "        potential = nodes[\"potential\"].values\n"
-             "    along = griddata(points, potential, [(x, defs.side / 2) for x in xs], method=\"linear\")\n"
-             "    return xarray.DataArray(along, dims=(\"x\",), coords={\"x\": xs})\n")
+#: An array over a dimension of its own, `profile`, the potential along y = side/2 at x = side/4, side/2
+#: and 3·side/4, a DataArray over x in SI, its coordinate declared in centimetres: its lines in
+#: `observables.toml`, then its function in `observe.py`.
+PROFILE = ('\n[observables.profile]\nfunction = "profile"\ntype = "float"\nunit = "V"\ndims = { x = "cm" }\n\n'
+           '[observables.profile.takes]\nforms = ["form/nodes"]\n',
+           "\n\ndef profile(case):\n"
+           "    xs = numpy.array([defs.side / 4, defs.side / 2, 3 * defs.side / 4])\n"
+           "    with xarray.open_dataset(case.forms[\"form/nodes\"]) as nodes:\n"
+           "        points = numpy.column_stack([nodes[\"x\"].values, nodes[\"y\"].values])\n"
+           "        potential = nodes[\"potential\"].values\n"
+           "    along = griddata(points, potential, [(x, defs.side / 2) for x in xs], method=\"linear\")\n"
+           "    return xarray.DataArray(along, dims=(\"x\",), coords={\"x\": xs})\n")
+#: An observable that reads the bias of the set it is called at: the centre's potential over it; and the
+#: array `profile`.
+OVER_BIAS = tuple(own + along for own, along in zip(
+    ('\n[observables.centre_over_bias]\nfunction = "centre_over_bias"\ntype = "float"\nunit = "1"\n\n'
+     '[observables.centre_over_bias.takes]\nforms = ["form/nodes"]\n',
+     "\n\ndef centre_over_bias(case):\n    return potential_centre(case) / defs.bias\n"), PROFILE))
 #: The check of one set's form, as `FIELD`, its potential held to φ = bias · x, the bias its argument.
 FIELD_AT = FIELD.replace("print(json.dumps(", "bias = float(sys.argv[2])\nprint(json.dumps(").replace(
     "numpy.abs(phi - x)", "numpy.abs(phi - bias * x)")
@@ -237,6 +241,21 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     assert not [v for v in attributes.values() if str(v) == case or (isinstance(v, str) and case in v)]
 
 
+def meshing_itself(root: Path) -> Path:
+    """The Laplace square as step 4 makes it, the project `square` under ``root``: a copy of the
+    template drawn in centimetres, its script meshing it itself at order 1 (`kit.meshing_itself`), its
+    study on one mesh, `ONE_MESH` — a component's own mesh, the one route every engine takes it by
+    (geometry.md §§ 3, 8). Returns the project."""
+    project = kit.copy_template(root, "laplace_square", "square")
+    kit.meshing_itself(project)
+    kit.rewrite(project / "components" / "square" / "component.toml", 'unit = "m"', 'unit = "cm"')
+    study = project / "studies" / f"{STUDY}.toml"
+    text = study.read_text()
+    start = text.index('[axes."mesh:uniform:size"]')
+    study.write_text(text[:start] + ONE_MESH + text[text.index("\n\n", start):])
+    return project
+
+
 def test_the_laplace_square_drawn_in_centimetres_and_meshed_by_its_script_is_phi_equal_to_x_in_ngsolve(tmp_path):
     """Fails if the Laplace square drawn in centimetres, its script meshing it itself at order 1, does
     not run in NGSolve through chapter 7's chain, or any node of its read form lies farther than
@@ -246,13 +265,7 @@ def test_the_laplace_square_drawn_in_centimetres_and_meshed_by_its_script_is_phi
     "The pass-through's MSH 2.2 is what NGSolve reads, by `ReadGmsh`, when its solve runs"; models.md
     § 9.1: "Its coordinates are scaled into the engine's length unit by Netgen's `Scale`")."""
     root = tmp_path / "projects"
-    project = kit.copy_template(root, "laplace_square", "square")
-    kit.meshing_itself(project)
-    kit.rewrite(project / "components" / "square" / "component.toml", 'unit = "m"', 'unit = "cm"')
-    study = project / "studies" / f"{STUDY}.toml"
-    text = study.read_text()
-    start = text.index('[axes."mesh:uniform:size"]')
-    study.write_text(text[:start] + ONE_MESH + text[text.index("\n\n", start):])
+    meshing_itself(root)
     kit.apply("config.init", no_preamble=True, command="conda activate")
     kit.apply("job.probe", write=True)
     step = kit.apply("study.prep", project="square", study=STUDY, engine="ngsolve")
@@ -267,6 +280,51 @@ def test_the_laplace_square_drawn_in_centimetres_and_meshed_by_its_script_is_phi
     assert ran.ok, ran.stdout
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked
+
+
+def msh_taken(engine: str) -> set[str]:
+    """Each SHA-256 under which a stage of the study `square` in ``engine`` — its conversion, its solve
+    — recorded the MSH it took, `mesh.msh`, in each of its runs' records of what it took (jobs.md
+    § 5.1), each stage's folder as the line that opens it on the study's flowchart enters it
+    (`kit.folder_of`)."""
+    flowed = kit.run("study.flow", project="square", study=STUDY, engine=engine)
+    taken = set()
+    for node in flowed.graph.nodes:
+        if node.kind not in ("convert", "solve") or node.opens is None:
+            continue
+        for ran in kit.folder_of(node).glob("run-*"):
+            held = persist.read_record(ran / kit.files().record("shared"), runs.model("shared"))
+            assert held.reads, held.problem
+            taken |= {s.sha256 for s in held.value.shares if s.file == "mesh.msh"}
+    return taken
+
+
+def test_the_square_meshing_itself_solved_in_elmer_and_in_ngsolve_reads_one_msh_and_compares_within_round_off(
+        tmp_path):
+    """Fails if the Laplace square that meshes itself at order 1, solved in Elmer and in NGSolve through
+    chapter 7's chain, does not have both read the very same MSH, or `result compare` gives any
+    difference beyond round-off (models.md §§ 10.1, 11.1)."""
+    root = tmp_path / "projects"
+    part = meshing_itself(root) / "observables" / "midpoint_potential"
+    with open(part / "observables.toml", "a") as f:
+        f.write(PROFILE[0])
+    with open(part / "observe.py", "a") as f:
+        f.write(PROFILE[1])
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    for engine in ("elmer", "ngsolve"):
+        step = kit.apply("study.prep", project="square", study=STUDY, engine=engine)
+        assert step.ok(), step.issues
+        for job in (["geometry"] if engine == "elmer" else []) + [f"size-0.1m-{engine}"]:  # the geometry made once
+            step = launched(step, job)
+    compared = kit.run("result.compare", project="square", study=STUDY, engine=["elmer", "ngsolve"])
+    assert not compared.named and len({v.case for v in compared.values}) == 1, compared.named
+    assert sorted(v.observable for v in compared.values) == ["potential_centre", "profile"]
+    for v in compared.values:   # an array, for every case, by its largest difference, which bounds each point's
+        largest = (v.largest.difference if v.largest else None) if v.dimensions else v.difference
+        assert not v.differs and largest is not None and abs(largest) < ROUND_OFF, v
+    elmer, ngsolve = msh_taken("elmer"), msh_taken("ngsolve")
+    assert len(elmer) == 1 and elmer == ngsolve, (elmer, ngsolve)
 
 
 #: The check of the held slab's read form, run inside `postprocess`: its nodes on each side of the

@@ -771,6 +771,66 @@ naming the step it was in. A direct solve says nothing of converging, so
 Netgen's meshes are not Gmsh's, so the last digits differ from Elmer's;
 each differs from the exact 0.5 V only in the last digits of a double.
 
+### The two engines side by side — `result compare`
+
+Once a study has run in both engines, `result compare` sets their answers
+side by side, case by case:
+
+```bash
+femkit result compare --project square potential_distribution --engine elmer --engine ngsolve
+```
+
+It pairs each case with itself, by its ID: the same case, its geometry and
+its mesh recipe the study's, solved by each engine. For each observable it
+shows the value in each engine, A first — the engine you named first —
+then B, in your study's display units; their difference, A − B; and its
+relative size, |A − B| / max(|A|, |B|), a complex value's by its modulus,
+and 0 where both are 0. A count's difference is a whole number. Under them,
+each engine's solve of each case: its outcomes, whether it converged, and,
+for each group your `observe.py` reads, its elements in that engine's mesh,
+a column of its own:
+
+```text
+[result compare] `potential_distribution` in `elmer` and `ngsolve`: 3 cases compared
+  case          point                        observable        elmer                 ngsolve                difference                relative size
+  14bada8ada00  mesh:uniform:size = 0.1 m    potential_centre  0.5000000000000004 V  0.49999999999999944 V  9.992007221626409e-16 V   1.99840144432528e-15
+  4bf084a86bf2  mesh:uniform:size = 0.05 m   potential_centre  0.500000000000002 V   0.5000000000000004 V   1.5543122344752192e-15 V  3.108624468950426e-15
+  c000dac99d76  mesh:uniform:size = 0.025 m  potential_centre  0.5000000000000002 V  0.4999999999999984 V   1.8318679906315083e-15 V  3.663735981263015e-15
+each engine's solve of each case compared
+  case          engine   outcomes  converged
+  14bada8ada00  elmer    unproven  yes
+  14bada8ada00  ngsolve  unproven  not reported
+  4bf084a86bf2  elmer    unproven  yes
+  4bf084a86bf2  ngsolve  unproven  not reported
+  c000dac99d76  elmer    unproven  yes
+  c000dac99d76  ngsolve  unproven  not reported
+```
+
+Each engine meshed the square its own way here, Gmsh for Elmer and Netgen
+for NGSolve, so the last digits differ. A component whose script writes its
+own mesh (chapter 3) gives both engines the very same mesh.
+
+An array is compared point by point where both engines hold it at the same
+coordinates: its row gives its largest difference, and a line under the
+rows says where it lies. As with `result show`, the first digits of a
+case's ID after the study compare that case alone, each array whole: a
+table of its own gives every point, with A, B and A − B at each. Without
+one, each case holding an array has a next step that compares it so.
+Where the two engines hold an array at different coordinates, its row
+says so, and nothing of it is compared: femkit never resamples one onto
+the other. A case one engine has not solved, or whose observe stage has
+not run there, is named with that stage's state, and every other case is
+compared. Where an engine's mesh report cannot be read, that engine's row
+says why in place of its mesh. `result compare` judges nothing — no
+tolerance, no verdict: what agreement means is yours to say. It changes
+nothing.
+
+It takes exactly two engines. Naming one twice is refused, `same-engine`;
+naming fewer is refused, `engine-unchosen`. Each refusal offers each pair
+of engines that can solve the study as a next step, every engine you named
+that can solve it kept where you named it: `--engine ngsolve` alone is
+offered back as `--engine ngsolve --engine elmer`.
+
 ### A line its engine cannot take
 
 Each value of your case becomes a line of the engine's input by its row in
@@ -915,8 +975,7 @@ written.
 
 ## What is not built yet
 
-Checking one engine against the other, `result compare`; translators your
-project brings; `study match`, which says the outcome of each of a study's
-values in an engine's map before prep; submitting a job through a cluster's
-scheduler; Runs drawing one job at a time; seeing a solve's fields from
-femkit.
+Translators your project brings; `study match`, which says the outcome of
+each of a study's values in an engine's map before prep; submitting a job
+through a cluster's scheduler; Runs drawing one job at a time; seeing a
+solve's fields from femkit.

@@ -152,6 +152,20 @@ def chains(opened: Opened, part: ProjectPart) -> dict[str, int]:
     return found.written.every() if found is not None else {}
 
 
+def group_of(chain: str) -> str | None:
+    """The group a chain of names under `defs` names: the name that follows one of femkit's tables a
+    group's name follows (`GROUPED`; translation.md § 9); none for any other chain."""
+    names = chain.split(".")
+    return next((names[len(g)] for g in GROUPED if tuple(names[:len(g)]) == g and len(names) > len(g)), None)
+
+
+def groups_read(opened: Opened, part: ProjectPart) -> list[str]:
+    """Each group ``part``'s script reads under `defs`, once, in the order of the chains naming it
+    (`chains`, `group_of`; translation.md § 9): the groups whose mesh `result compare` shows beside
+    each engine's values (models.md § 11.1)."""
+    return list(dict.fromkeys(g for chain in chains(opened, part) if (g := group_of(chain)) is not None))
+
+
 def zips(opened: Opened, part: ProjectPart) -> list[str]:
     """The zip modules of the project's own ``part``'s script imports, each by its path in the project,
     in order (models.md § 2): what its stage carries, and its record holds by their SHA-256."""

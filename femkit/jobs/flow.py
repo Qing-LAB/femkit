@@ -281,7 +281,7 @@ def read_in_words(ctx: Context, run: Path, named: Callable[[Path], Any] | None =
     called = named or (lambda folder: stages.label(ctx, folder))
     said = []
     for s in held.value.shares if held.reads else []:
-        source = (run / s.run).resolve()
+        source, _ = runs.came_from(run, s)
         led = (run.parent / s.through).resolve() if s.through else None
         how = (say("as `--from` named it") if s.named
                else say("through {stage}'s {run}", stage=called(led.parent), run=led.name)

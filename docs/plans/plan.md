@@ -56,11 +56,12 @@ every script of the person's reading through `defs`
 person reads is written one way, a file keeps each value in its own type,
 and the one store is described once (14v). Slice 2's first steps are
 built: prep's `observe` reads facts and runs nothing, each run records the
-install it entered, a component's own mesh runs in NGSolve, and groups that
-share a piece are held by the converter's check and before the engine.
-Next, in the order § 4's "Now, in order" lists: T's slices 2–5 — slice 2's
-remaining steps (`result compare`, Netgen's local sizes, growth and order
-2, NGSolve's own loop over a case's sets, the monitor reading an engine's
+install it entered, a component's own mesh runs in NGSolve, groups that
+share a piece are held by the converter's check and before the engine, and
+`result compare` sets two engines' solves of a study side by side, case by
+case. Next, in the order § 4's "Now, in order" lists: T's slices 2–5 —
+slice 2's remaining steps (Netgen's local sizes, growth and order 2,
+NGSolve's own loop over a case's sets, the monitor reading an engine's
 progress), `layered_capacitor` in both
 engines, the field-formula and field-data benchmarks of the third
 template, `charged_square`, then `study match` and the proof; then the jobs
@@ -69,8 +70,8 @@ layer under those jobs (§ 4, J).
 What is built is said in each contract, section by section; what is not
 built is said there too, pointing to the step of § 4 that builds it.
 
-**Not built**, in the road's order (§ 4): `result compare`; Netgen's local
-sizes, growth and order 2; NGSolve's own loop over a case's sets; the
+**Not built**, in the road's order (§ 4): Netgen's local sizes, growth and
+order 2; NGSolve's own loop over a case's sets; the
 monitor reading an engine's progress and warning when the wall is near (T,
 slice 2);
 the person's own translators; a value varying in space, a formula or data; `study
@@ -100,7 +101,7 @@ chain behind it, each step with its layer and its owner, is
 | 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each ability whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
 | 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the geometry job, then of each case's job, each offered by its stages' states once what it reads has finished, every job ending with that next step ([ADR 0032](../decisions/0032-one-job-per-case.md); checklist item 14b) | with each case's meshing, each case's solve stage in that engine, running its loop — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, each in its case's job | built for Elmer (T's slice 1) and NGSolve (checklist item 14g), one job per case (checklist item 14b); the jobs layer under them, J |
 | 11 | `job launch\|status\|cancel` through SLURM | submits, watches, cancels what prep wrote | M4; built on a workstation (line 7) |
-| 12 | `job launch` of each case's job (line 10); `result show S --engine E`, `result compare S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `postprocess` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words | `result show`, `case show` built (T's slice 1); `result compare`, T's slice 2; the jobs layer, J |
+| 12 | `job launch` of each case's job (line 10); `result show S --engine E`, `result compare S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `postprocess` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words | `result show`, `case show` built (T's slice 1), and `result compare` (T's slice 2); the jobs layer, J |
 | 13 | looks at a case's fields: their own figures, drawn by `observe.py`; a quick look in the page | the figures kept as declared outputs and shown with the case; the field as a surface the engine's parser's read makes, drawn by vtk.js — coloured, turned, cut by a plane; ParaView for the rest | V |
 | 14 | analyses | the cross-engine check — an analysis of two engines' solves of one study's cases — a spectrum's resonance and linewidth, the spectrum an observable over a case's loop; fields to ParaView; a convergence study the person's own, mesh sizes on a study's axis computed in their script | M9 |
 | 15 | the bowtie | the mesh, padding and layer ladder converged and cross-checked; then wavelength, gap, water or air; then tunneling | after M9 |
@@ -288,17 +289,25 @@ has not given yet; such an item is built only after it.
       `project save` (`files`) and `env install` are no file: their facts
       keyed by the file or the subject each is about, as `study prep`'s are
       (api.md § 3).
+    - Tests quoting a contract sentence the contracts no longer hold word
+      for word: 143 of the 727 quoted, counted 2026-12-18, most reworded in
+      the plain-English rewrites; each quote brought to its contract's
+      words, or the test to the rule that replaced it (the person,
+      2026-12-19: no audit of its own, the quotes on this list).
+    - From slice 2's step 4b: the stage programs reading their arguments
+      two ways, `stages/check_report.py` by `argparse`, the others by
+      counting `sys.argv`.
     S.
 
 **The translation, the rest (T)**
 
-15. [ ] Slice 2's remaining steps, 5 to 10, one after another (§ 4, T,
-    "Slice 2"): `result compare`; Netgen's local sizes, growth and order 2;
+15. [ ] Slice 2's remaining steps, 6 to 10, one after another (§ 4, T,
+    "Slice 2"): Netgen's local sizes, growth and order 2;
     NGSolve's own loop over a case's sets, measured to run in one process,
     `loop = "engine"` (`definitions.md` § 4; `jobs.md` § 5.6; ADR 0032
     decision 3); and what slice 1 carried: the monitor reading an engine's
     progress and warning when the wall is near (`jobs.md` § 4.3). Steps 1
-    to 4b are built. L.
+    to 5 are built. L.
 16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
@@ -565,27 +574,15 @@ what NGSolve needs beyond 14g, the two engines' solves of one study
 compared case by case, and what slice 1 carried. NGSolve's route, main
 loop, library, parser and reporting module come with 14g. The person agreed
 its steps on 2026-12-17 ("your recommendations, go ahead"), and step 4b on
-2026-12-18. Steps 1 to 4b are built: the contracts for the slice, prep's
+2026-12-18. Steps 1 to 5 are built: the contracts for the slice, prep's
 `observe` reading facts alone, the install each run entered, NGSolve's
-route from a component's own mesh, and groups that share a piece. The rest
+route from a component's own mesh, groups that share a piece, and
+`result compare`. The rest
 are built one after another, each with one test design, one builder and
 one review, to the contract text step 1 wrote. No environment changes: what
 each step uses is in `ngsolve` 6.2.2606 and `gmsh` 4.15.2 as installed
 (measured 2026-12-17). Every run is on the workstation.
 
-5. [ ] **`result compare S --engine A --engine B [--machine]`**
-   (`models.md` §§ 10.1, 11.1): one study's two engines' solves paired
-   case by case by the case's ID, both values, their difference and its
-   relative size, each side's outcomes, convergence, truncation and mesh;
-   a case one engine has not solved named; the `--engine` field taken
-   twice, `same-engine` refused; `result show`'s reader shared.
-   *Acceptance:* the plan's: the two engines' solves of each case paired,
-   `--machine` as prep takes it, a case one engine has not solved named;
-   one observables script, reading `form/nodes`, serving both, its values
-   in the one store with their metadata. And the Laplace square's component
-   that meshes itself, the engine tier's, solved by Elmer, through its given
-   route, and by NGSolve: both read the very same
-   MSH, and every difference is round-off. M.
 6. [ ] **Netgen's local sizes and growth** (`geometry.md` §§ 6, 8;
    `translation.md` § 6.5): each group's size as `maxh` on its pieces'
    shapes, `growth` as Netgen's `grading`, handed as written, each row
@@ -635,11 +632,12 @@ each step uses is in `ngsolve` 6.2.2606 and `gmsh` 4.15.2 as installed
 10. [ ] **The slice's close**: both demos and that component in Elmer
     and NGSolve, compared by `result compare`; the manual's chapter 3 (a
     component's own mesh in each engine, what Netgen does with each recipe
-    key, order 2) and chapter 7 (`result compare`, the install in
-    `case show`, the monitor's lines); `schema docs`; this plan's item 15
-    struck. *Acceptance:* each step's acceptance held in one run of the
-    tiers, the web tier where a step reached the page; the step review
-    whole. S–M.
+    key, order 2) and chapter 7 (`result compare`'s example printed by the
+    demos' real comparison, with a mesh column where the script reads a
+    group; the install in `case show`; the monitor's lines); `schema docs`;
+    this plan's item 15 struck. *Acceptance:* each step's acceptance held
+    in one run of the tiers, the web tier where a step reached the page;
+    the step review whole. S–M.
 
 The charged square on NGSolve's own route's mesh of 0.1 m was measured
 directly on 2026-12-17 (`models.md` § 4.3); its run through femkit's chain

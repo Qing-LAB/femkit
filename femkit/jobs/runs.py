@@ -30,6 +30,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 from pydantic import Field
 
@@ -746,11 +747,26 @@ def _failed(f: RunFacts) -> list[str]:
     return out
 
 
+def shared_file(ctx: Context, run: Path) -> Path:
+    """Where a run's record of what it shared lies, `shared.json`, by the run's layout (jobs.md § 5.1):
+    what `shared` reads, and what a finding names where it does not read."""
+    return run / layout.read_once(ctx).record(SHARED)
+
+
 def shared(ctx: Context, run: Path) -> persist.Read:
     """A run's record of what it shared, `shared.json` — each share, the run it was read in and how
     that run was found — read by its one model through the run door (jobs.md § 5.1): there or not,
     and why it does not read."""
-    return persist.read_record(run / layout.read_once(ctx).record(SHARED), model(SHARED))
+    return persist.read_record(shared_file(ctx, run), model(SHARED))
+
+
+def came_from(run: Path, share: Any) -> tuple[Path, Path]:
+    """Where a share of ``run``'s record of what it shared came from (jobs.md § 5.1): the run it was
+    read in, by its full path — its `run`, by its path from ``run`` — and its file there. The one
+    reading of a share's source: `case show` says it in words (`flow.read_in_words`), and `result
+    compare` reads a side's mesh report by it (models.md § 11.1)."""
+    source = (run / share.run).resolve()
+    return source, source / share.file
 
 
 def output(run: Path, name: str) -> Path:

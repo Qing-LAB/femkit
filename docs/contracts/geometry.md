@@ -1057,9 +1057,8 @@ the linked files, and that ElmerSolver reads it there, is measured
   region among each group's (§ 7.1). A group left with no element is
   named by the mesh check. The two engines solve
   different meshes of one geometry. Each is held to the
-  exact answer, and their results are compared at the same cases
-  ([`models.md`](models.md) §§ 4.3, 10.1); that comparison, `result
-  compare`, is not built yet (plan § 4, T, slice 2, step 5).
+  exact answer, and their results are compared at the same cases, by
+  `result compare` ([`models.md`](models.md) §§ 4.3, 10.1, 11.1).
 
 Absorbing layers are open, and the person's to decide (plan § 4, M9). They
 are layer domains that an engine such as NGSolve needs to truncate an open

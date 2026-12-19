@@ -334,8 +334,8 @@ next -- instead:
 
 Checking one solver against the other — the same case solved by each, the
 two answers compared — is how you catch a mistake in either. Each engine
-solves the study today, and `result show` gives each one's answers; the
-command that compares them is not built yet.
+solves the study today, `result show` gives each one's answers, and
+`result compare` sets them side by side, case by case (chapter 7).
 
 ## What happens next
 

@@ -577,15 +577,15 @@ def route_of(engine: Engine, given: bool, frame: int, declared: Callable[[str], 
 
 
 def formed(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, found: list[Issue], source: Any,
-           engine: str) -> tuple[Derived, Issue | None]:
-    """A study's stages in ``engine``, as every reader but prep forms them (workflow.md § 3): the
-    cases it makes now, each computed definition as ``source`` keeps it, then its stages — and what
-    the cases resting on a computed value not kept say; or why its stages cannot form, the one
-    reason, a `Refusal` raised as the cases or the stages refuse it, which every reader says the
-    same way: prep and `study flow` refuse with it, a job's next steps are its next steps, a save's
-    impact says it and compares no stage."""
+           engines: list[str]) -> tuple[list[Derived], Issue | None]:
+    """A study's stages in each of ``engines``, in their order, as every reader but prep forms them
+    (workflow.md § 3): the cases it makes now, made once, each computed definition as ``source`` keeps
+    it, then its stages in each engine — and what the cases resting on a computed value not kept say;
+    or why its stages cannot form, the one reason, a `Refusal` raised as the cases or the stages
+    refuse it, which every reader says the same way: prep and `study flow` refuse with it, a job's
+    next steps are its next steps, a save's impact says it and compares no stage."""
     made, waits = cases.makes(ctx, c, study, found, source)
-    return derive(ctx, opened, c, study, made, engine, found), cases.waiting(c, study, waits)
+    return [derive(ctx, opened, c, study, made, e, found) for e in engines], cases.waiting(c, study, waits)
 
 
 def _leading(start: Made, target: Made) -> list[Made]:

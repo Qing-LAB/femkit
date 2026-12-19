@@ -260,7 +260,7 @@ Commands:
   job       jobs and machine records: launch, status, cancel, probe
   material  materials: import one from another source's file
   project   projects: start one, check it, list, rename or remove them
-  result    a study's results: each case's observables in one engine
+  result    a study's results: show them, compare two engines' solves
   schema    check femkit's definitions; write the format pages
   serve     the web page's server: start, stop, status
   study     a project's studies: list them, prep one, show its workflow

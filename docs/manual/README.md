@@ -19,7 +19,7 @@ would be right, turns each study into calculations, and makes and solves
 each calculation in the engine you choose, then computes your observables
 from it. No file names a solver: you choose the one that solves a study
 when you prep it, and may choose another later. Elmer and NGSolve solve
-today; comparing the two is not built yet.
+today, and `result compare` sets their answers side by side.
 
 ```mermaid
 flowchart LR
@@ -31,11 +31,8 @@ flowchart LR
     C --> X["5 · prep the study:<br/>its cases"]
     X --> G["7 · geometry, mesh and solve,<br/>in the engine you choose"]
     G --> O["your observables,<br/>from each case"]
-    O -.-> R["Elmer's and NGSolve's<br/>solves compared"]:::later
-    classDef later stroke-dasharray: 5 5
+    O --> R["Elmer's and NGSolve's<br/>solves compared"]
 ```
-
-The dashed steps are not built yet.
 
 ## Get started
 

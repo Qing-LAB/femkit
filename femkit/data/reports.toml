@@ -215,6 +215,19 @@ over = "over {dimensions}"
 observable = "the observable {name}: its value in each case, in {unit}"
 coordinate = "the coordinate {name} of each point, in {unit}"
 
+[lines."result.compare"]
+compared = "{study} in {a} and {b}: {cases} compared"
+array = "{observable} of {case}, over {over}: its largest difference {largest}, at {at}"
+solves = "each engine's solve of each case compared"
+named = "each case not compared, and why"
+# an array whose coordinates differ in the two engines, in place of its difference: named, never compared
+differ = "its coordinates differ"
+# the help of a column named by data: an engine's values; an array's coordinate's; a group's in each
+# engine's mesh
+engine = "the values in {name}"
+coordinate = "the coordinate {name} of each point, in {unit}"
+group = "the elements of the group {name} in each engine's mesh"
+
 [lines."config.path"]
 home = "femkit's home: {home}   # chosen by {chosen}"
 default = "its default place"

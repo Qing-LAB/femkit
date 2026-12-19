@@ -629,8 +629,9 @@ as it carries `--project` ([`jobs.md`](jobs.md) §§ 1, 1.2). Each command
 declares with the engine's field whether it is required, or whether it
 takes two of it. No command reads its
 absence as no engine chosen. A missing one is refused one way,
-`engine-unchosen`, offering the engines that can solve the study, as the
-field declares it once ([`models.md`](models.md) § 11.1;
+`engine-unchosen`, offering each way of completing the field from the
+engines that can solve the study, as the field declares it once
+([`models.md`](models.md) § 11.1;
 [ADR 0027](../decisions/0027-the-translation.md) decision 14).
 
 ### 4.1 From request fields to options

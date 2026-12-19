@@ -103,6 +103,14 @@ def files():
     return layout.read_once(ctx())
 
 
+def folder_of(node) -> Path:
+    """A stage node's stage folder, as the line that opens it enters it (`opens`, web.md § 7.6), split
+    as the shell splits it: on this machine its full path; on another, its path from the project's
+    folder, where that machine's line is typed. The flowchart holds the folder as that line alone
+    (`jobs/flow.py`: "Its folder is no fact: the line that opens it is")."""
+    return Path(shlex.split(node.opens.shell)[-1]).expanduser()
+
+
 def monitor() -> str:
     """The monitor's path in femkit's zip: the registry's program marked `every_run` (workflow.md
     § 2.1; jobs.md §§ 1.1, 4.3)."""

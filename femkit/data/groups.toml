@@ -30,7 +30,7 @@ accent = "group-study"
 
 [groups.result]
 title = "Results"
-sentence = "a study's results: each case's observables in one engine"
+sentence = "a study's results: show them, compare two engines' solves"
 manual = "7-run-a-study.md"
 icon = "chart-line"
 accent = "group-result"
