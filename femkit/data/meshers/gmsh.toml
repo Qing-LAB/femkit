@@ -8,9 +8,9 @@ description = "Gmsh with its OpenCASCADE kernel"
 dimensions = [2, 3]
 orders = [1, 2]
 order = "recipe"
-program = "stages/gmsh_mesh.py"
+program = "programs/stages/gmsh_mesh.py"
 arguments = ["{recipe}", "{geometry}", "{mesh}", "{regions}"]
-check = ["{python}", "{zip}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}"]
+check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}"]
 reads = { geometry = "geometry/xao" }
 writes = { mesh = "mesh/msh-2.2", regions = "mesh/regions" }
 keeps = { 2 = ["body", "boundary", "two_below"], 3 = ["body", "boundary", "two_below", "three_below"] }

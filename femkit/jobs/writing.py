@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import shlex
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from femkit.core import persist, states, text, view
@@ -50,14 +50,13 @@ from femkit.core.schema import render, render_arguments
 from femkit.core.sentence import parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
-from femkit.definitions import stages as stages_definition
 from femkit.definitions.stages import ENGINE, PART_SCRIPT, RANKS, ZIP
-from femkit.engines import form as forms
-from femkit.engines.stages import documents
+from femkit.programs.engines import form as forms
+from femkit.programs import documents
 from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folders, layout, prepare, stages
 from femkit.jobs.request import PYTHON, SETS, SHARE, JobRequest, NextStep, Resources, wall_seconds
-from femkit.jobs.script import MARK, NextLine, SETS as SETS_PROGRAM
+from femkit.jobs.script import MARK, NextLine
 from femkit.models import axes, cases, defs as model_defs, scripts
 from femkit.models import physics as physics_part
 from femkit.models import definitions as project_definitions
@@ -122,34 +121,15 @@ def _running(ctx: Context) -> dict[str, checking.Running]:
     """For each part kind a stage kind brings, where the run layer's table runs that kind, with the
     modules it may import there — what that environment provides, or, for `engine`, what every
     engine's environment provides (jobs.md § 1.3; models.md § 5.2): the one home of where a part's
-    script runs, never an environment's own name or flags — and the modules femkit's program that runs
-    the script holds in its run, read from its chain in the registry of programs (`held`)."""
+    script runs, never an environment's own name or flags."""
     environments, tools, out = catalogue.environments(ctx), catalogue.tools(ctx), {}
     for name, kind in catalogue.stages(ctx).kinds.items():
         place = tools.kinds[name].runs if kind.brings is not None and name in tools.kinds else None
         named = [r.environment for r in tools.engines.values()] if place == ENGINE else [place] if place else []
         if named and all(e in environments for e in named):
             out[kind.brings] = checking.Running(place, frozenset.intersection(
-                *(frozenset(environments[e].provides.modules) for e in named)), held(ctx, kind))
+                *(frozenset(environments[e].provides.modules) for e in named)))
     return out
-
-
-def held(ctx: Context, kind: Any) -> frozenset[str]:
-    """The module names femkit's program that runs a stage kind's script holds in its run: each module
-    of femkit's zip its chain carries, by the name it imports as — a package by its folder's — read
-    from the one registry of programs (`prepare.femkit_code`; jobs.md § 1.1); none for a kind whose
-    program is no program of femkit's."""
-    registry = catalogue.programs(ctx)
-    if not isinstance(kind.program, list):
-        return frozenset()
-    entry = stages_definition.ran(kind.program)
-    if entry not in registry:
-        return frozenset()
-    out = set()
-    for path in prepare.femkit_code(ctx, [entry]):
-        p = PurePosixPath(path)
-        out.add(p.parent.name if p.stem == "__init__" else p.stem)
-    return frozenset(out)
 
 
 def for_checks() -> checking.ScriptsAnswer:
@@ -287,8 +267,7 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     request = JobRequest(
         name=f"{s.kind}-{cases.short(s.id)}", environment=environment(ctx, s, engine, held), command=command,
         inputs=sorted(files), resources=held,
-        programs=sorted({*identity.programs_in([s.program, s.check, s.before, ran], registry),
-                         *([SETS_PROGRAM] if s.sets and given is not None else [])}),
+        programs=sorted(identity.programs_in([s.program, s.check, s.before, ran], registry)),
         one_process=catalogue.tools(ctx).kinds[s.kind].one_process,
         outputs=outputs if reading else [artifacts[ty].file for ty in s.gives.values()],
         before=rendered(s.before), check=check, cut=rendered(s.cut), sets=s.sets if given is not None else None,

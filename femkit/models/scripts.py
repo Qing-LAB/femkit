@@ -7,8 +7,8 @@ what it reads under `defs` (`layout.defs.scripts`).
   them (`Layout.modules`), read by the one reader of a zip (`persist.zip_members`), by the name a script
   imports it by — a `<name>.py` at the zip's top by its name, a package by its folder's, `pkg.sub` for
   `pkg/sub.py` — the first zip by its name giving a name two give (models.md § 2).
-- **Read** (`read`): by the one static reader (`engines/person/functions.py`), told the module femkit
-  gives every script, `project.definitions` as `defs`, what it may import — its environment's
+- **Read** (`read`): by the one static reader (`core/python.py`), handed the module femkit
+  gives every script, `project.definitions` as `defs`, with its fault's code (`GIVEN`), what it may import — its environment's
   modules, its project's packages and own modules, and any module of Python's standard library where
   the layout lets it — and whether it holds only imports and functions; each of the project's own
   modules it imports read the same way, a relative import in a package's module against its package.
@@ -42,10 +42,9 @@ from femkit.core import persist
 from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, closest, meant
 from femkit.core.sentence import Sentence, say
-from femkit.engines.person import functions
-from femkit.engines.person.functions import Fault, Written
-from femkit.engines.stages import documents
-from femkit.engines.stages.documents import ENGINE, FRAME
+from femkit.core import python
+from femkit.programs import documents
+from femkit.programs.documents import ENGINE, FRAME
 from femkit.projects.addresses import Address
 from femkit.projects.checking import at_line
 from femkit.projects.door import Held, Opened, ProjectPart
@@ -54,14 +53,18 @@ from femkit.projects.layout import DEFINITIONS, ScriptReads
 #: The module femkit gives every script of the person's, and the name it is imported as (translation.md
 #: § 9).
 MODULE, ALIAS = "project.definitions", "defs"
+#: That module as the static reader takes it: with the code of a use of it that is no chain of names
+#: written out (translation.md § 9).
+GIVEN = python.Given(MODULE, ALIAS, "defs-not-a-chain")
 #: Where a chain names a group, under one of femkit's tables: a group's name follows these
 #: (translation.md § 9).
 GROUPED = (("groups",), ("conditions",), (ENGINE, "groups"), (ENGINE, "conditions"))
 #: The dimension of each kind of definition a script reads only some of as `defs.<name>`, by the word
 #: the layout names it by (`layout.DIMENSIONS`; geometry.md § 2).
 DIMENSIONS = {"angle": (("angle", 1),), "number": ()}
-#: The module names a run holds beside the standard library, whatever runs: the package of the module
-#: every script imports, and femkit's own, which its definitions' program runs from (translation.md § 9).
+#: The module names a run of a script holds beside the standard library, whatever runs: the package of
+#: the module every script imports, and femkit's, inside which every module of femkit's a run carries
+#: lies (models.md § 2; framework.md § 1).
 HELD = ("project", "femkit")
 
 
@@ -85,7 +88,7 @@ class Script:
 
     held: Held
     rule: ScriptReads
-    written: Written
+    written: python.Written
 
 
 def own(opened: Opened) -> dict[str, Module]:
@@ -134,13 +137,14 @@ def read(opened: Opened, part: ProjectPart, *, modules: Iterable[str] = (), alwa
         try:
             text = held.data.decode("utf-8")
         except UnicodeDecodeError as exc:
-            written = Written({}, (Fault(None, "not-python", say("{script} is not UTF-8 text, from byte {at}",
-                                                                   script=held.name, at=exc.start + 1)),))
+            fault = python.Fault(None, "not-python", say("{script} is not UTF-8 text, from byte {at}",
+                                                         script=held.name, at=exc.start + 1))
+            written = python.Written({}, (fault,))
         else:
-            written = functions.read(text, name=held.name, modules=modules, gives=(MODULE, ALIAS), always=always,
-                                     stdlib=rule.stdlib, functions_only=rule.functions,
-                                     own={n: m.text for n, m in modules_.items()},
-                                     packages=[n for n, m in modules_.items() if m.package], beyond=beyond)
+            written = python.read(text, name=held.name, modules=modules, gives=GIVEN, always=always,
+                                  stdlib=rule.stdlib, functions_only=rule.functions,
+                                  own={n: m.text for n, m in modules_.items()},
+                                  packages=[n for n, m in modules_.items() if m.package], beyond=beyond)
         opened.read[key] = Script(held=held, rule=rule, written=written)
     return opened.read[key]
 
@@ -384,11 +388,11 @@ def faults(opened: Opened, found: Script) -> Iterator[Issue]:
         yield from (in_zip(held[name], f.line, f.code, f.sentence, f.right) for f in written.faults)
 
 
-def reserved(opened: Opened, names: Iterable[str]) -> Iterator[Issue]:
-    """Each module of the project's own zip modules named as a module a run already holds — Python's
-    standard library, `HELD`, and ``names``, the modules femkit's runners carry — `reserved-name` at the
-    zip, naming the module (models.md § 2): a run would import the module it holds in its place."""
-    taken = {*sys.stdlib_module_names, *HELD, *names}
+def reserved(opened: Opened) -> Iterator[Issue]:
+    """Each module of the project's own zip modules named as a module a run of a script already holds —
+    Python's standard library and `HELD` — `reserved-name` at the zip, naming the module (models.md
+    § 2): a run would import the module it holds in its place."""
+    taken = {*sys.stdlib_module_names, *HELD}
     for module in own(opened).values():
         top = module.name.split(".")[0]
         if top in taken and module.name == top:

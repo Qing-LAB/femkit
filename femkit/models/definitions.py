@@ -18,7 +18,7 @@ of the project's `definitions.py`.
   (core.md § 11) — and the computed ones in their order; for the check frame, every real value at
   hand by name, the computed ones computed where the operation computes them (`defined`).
 - **Computed** (`Computing`): femkit's program in `model_prep`,
-  `femkit/engines/person/definitions.py`, as `programs.toml` declares it — its time limit — in the
+  `femkit/programs/runners/definitions.py`, as `programs.toml` declares it — its time limit — in the
   environment the run layer's table runs it in, as the registry hands it (`environment`;
   framework.md § 7.1) — run through the one door into it (envs.md § 5), where its state allows its
   use (§ 3.3), handed the document the program defines and its JSON lines read through `persist`,
@@ -84,10 +84,9 @@ from femkit.core.schema import Model, closest, meant
 from femkit.core.sentence import Complex, Sentence, in_file, lines, number_text, numeral, say, stored, toml_line
 from femkit.core.units import Dimension, Quantity, Units
 from femkit.definitions import catalogue
-from femkit.engines.person import definitions as program
-from femkit.engines.person.functions import Fault, Written
-from femkit.engines.person import values as store
-from femkit.engines.person.values import SCHEMA
+from femkit.programs.runners import definitions as program
+from femkit.core.python import Fault, Written
+from femkit.programs import store
 from femkit.envs import inside
 from femkit.envs import state as env_state
 from femkit.projects import door, state as part_state
@@ -102,6 +101,8 @@ from femkit.models.typed import ONE, StoredFile, Typed, unit_said
 #: declares its time limit; the run layer's table runs it in `model_prep` (models.md § 3; envs.md
 #: § 5; jobs.md § 1.3).
 DEFINITIONS = "definitions"
+#: The file that program writes the values into, a file of the one store (models.md § 3).
+VALUES = f"values{store.SUFFIX}"
 #: The file of the project's computed definitions' functions, the name `defs` is read by in it, and the
 #: modules it may import beside `project.definitions`, its project's own and those `model_prep` declares
 #: (models.md § 3).
@@ -519,7 +520,8 @@ class KeptAttributes(RestsOn):
     environment: str = Field(description="the environment its script ran in: provenance alone, never compared")
     fingerprint: str = Field(description="that environment's install fingerprint: provenance alone, never compared")
 
-    schema_: Literal[program.SHAPE] = Field(alias=SCHEMA, description="the shape of the file, raised when it changes",
+    schema_: Literal[program.SHAPE] = Field(alias=store.SCHEMA,
+                                            description="the shape of the file, raised when it changes",
                                             json_schema_extra={"doc": "models.md § 2"})
     created: str = Field(alias=program.CREATED, description="when its values were computed, UTC: provenance alone, "
                                                             "never compared")
@@ -654,7 +656,7 @@ class Computing:
         `model_prep`'s state does not allow its use, with that state's own next steps (envs.md § 2.2)."""
         document = self.document(sets)
         key = persist.canonical_sha256(document)
-        kept = dirs.folder("definitions") / f"{key}.nc"
+        kept = dirs.folder("definitions") / f"{key}{store.SUFFIX}"
         return self.ctx.cached(f"definitions run {key}", lambda: self._ran(document, kept))
 
     def _ran(self, document: dict, kept: Path) -> Ran:
@@ -673,7 +675,7 @@ class Computing:
                                     **reader.carried(self.opened, self.d.zips)})
         declared, running = inside.program(self.ctx, DEFINITIONS), environment(self.ctx)
         where = inside.entered(self.ctx, running)
-        result = where.run(where.program(declared, "document.json", "values.nc"), declared=declared, cwd=work,
+        result = where.run(where.program(declared, "document.json", VALUES), declared=declared, cwd=work,
                            log=work / "definitions.log")
         said = [line for line in (_json(t) for t in result.stdout.splitlines()) if line is not None]
         if result.timed_out:
@@ -691,7 +693,7 @@ class Computing:
         if failures:
             persist.remove(work)
             return Ran(failures=list(failures))
-        persist.move(work / "values.nc", kept)
+        persist.move(work / VALUES, kept)
         persist.remove(work)
         held = persist.read_record(kept, KeptValues)
         if not held.reads:

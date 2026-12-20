@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from femkit.core import persist
-from femkit.definitions.models import ControlDefinition, EnvironmentDefinition
+from femkit.definitions.models import RUNS, Check, ControlDefinition, EnvironmentDefinition
 
 
 def install(env: EnvironmentDefinition, control: ControlDefinition, cuda_architectures: list[str] | None,
@@ -28,11 +28,22 @@ def install(env: EnvironmentDefinition, control: ControlDefinition, cuda_archite
 def check(env: EnvironmentDefinition) -> str:
     """The checks and agreements, the thread and fixed variables; its MPI's launch line, which
     starts each `command` check on several ranks (envs.md § 3.3), null where it runs on no MPI.
-    None of femkit's code: git keeps that (envs.md § 6.1)."""
+    None of femkit's code: git keeps that, so a `command` check is held without its program's key
+    (`checked`; envs.md § 6.1)."""
     return persist.canonical_sha256({
-        "checks": [c.model_dump(mode="json") for c in env.checks],
+        "checks": [checked(c) for c in env.checks],
         "agreements": {k: v.model_dump(mode="json") for k, v in env.agreements.items()},
         "thread_variables": env.thread_variables,
         "fixed_variables": env.fixed_variables,
         "launch": env.toolchain.mpi.launch if env.on_mpi else None,
     })
+
+
+def checked(c: Check) -> dict:
+    """One check as the check fingerprint holds it (envs.md § 6.1): whole, but a `command` check's
+    `run` without its program's key, at `RUNS`, which names femkit's code — so a move of the program
+    never leaves an environment `unchecked`."""
+    held = c.model_dump(mode="json")
+    if c.kind == "command":
+        held["run"] = [*held["run"][:RUNS], *held["run"][RUNS + 1:]]
+    return held

@@ -14,9 +14,9 @@ keeps = { 2 = ["body", "boundary", "two_below"], 3 = ["body", "boundary", "two_b
 # element after the first group Gmsh lists on its piece (basis, below; geometry.md § 7.1).
 keeps_shared = { 2 = [], 3 = [] }
 conversion = "Netgen's ReadGmsh reads the MSH 2.2 as NGSolve's solve reads it, every group by its name, to write the report; no mesh of its own is written, the MSH given on through the run"
-program = "ngsolve/convert.py"
+program = "programs/engines/ngsolve/convert.py"
 arguments = ["{given}", "{handed}", "{report}"]
-check = ["{python}", "{zip}", "stages/check_report.py", "{handed}", "{report}", "{groups}", "{checked}", "{outputs}"]
+check = ["{python}", "{zip}", "programs/stages/check_report.py", "{handed}", "{report}", "{groups}", "{checked}", "{outputs}"]
 reads = { given = "mesh/msh-2.2" }
 writes = { report = "mesh/report" }
 gives = { mesh = "mesh/msh-2.2" }

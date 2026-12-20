@@ -71,8 +71,8 @@ per = ["case"]
 inputs = {}
 outputs = { output = "geometry/xao", groups = "geometry/groups", brep = "geometry/brep" }
 asked = { mesh = "mesh/msh-2.2" }
-program = ["{python}", "{zip}", "person/drawing.py", "{part_script}", "{defs}", "{output}", "{mesh?}"]
-check = ["{python}", "{zip}", "stages/check_geometry.py", "{contract}", "{output}", "{groups}", "{brep}",
+program = ["{python}", "{zip}", "programs/runners/drawing.py", "{part_script}", "{defs}", "{output}", "{mesh?}"]
+check = ["{python}", "{zip}", "programs/stages/check_geometry.py", "{contract}", "{output}", "{groups}", "{brep}",
          "{checked}", "{outputs}", "{mesh?}"]
 
 # A mesher meshes the geometry (workflow.md § 2.3), where the engine's route composes it: what it
@@ -118,7 +118,7 @@ per = ["case", "engine"]
 inputs = { mesh = { source = "route", placed = true }, report = { source = "route" }, groups = { type = "geometry/groups", takes_from = "mesh" } }
 outputs = { source = "form" }
 program = { source = "form" }
-before = ["{python}", "{zip}", "stages/check_groups.py", "{on_groups}", "{groups}", "{before}"]
+before = ["{python}", "{zip}", "programs/stages/check_groups.py", "{on_groups}", "{groups}", "{before}"]
 check = ["{python}", "{zip}", "{parser}", "status", "{parameters}", "{log}", "{messages}", "{status}", "{checked}", "{outputs}"]
 
 # The engine's parser reads the solve's result files into the first standard form (workflow.md
@@ -133,7 +133,7 @@ inputs = { outputs = { source = "solve" }, report = { type = "mesh/report", take
 outputs = { nodes = "form/nodes" }
 program = ["{python}", "{zip}", "{parser}", "read", "{read}", "{attributes}", "{nodes}", "{returned}"]
 by_role = true
-check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
+check = ["{python}", "{zip}", "programs/stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
 
 # Each observables part's script computes its observables from a case's finished solve, where the
 # run layer's table runs femkit's observe program, which the part names not (models.md § 5.2). The
@@ -148,10 +148,10 @@ brings = "observables"
 per = ["case", "engine", "reader"]
 inputs = { forms = { source = "brings" }, outputs = { source = "solve", takes_from = "forms" }, report = { type = "mesh/report", takes_from = "forms" } }
 outputs = { values = "observe/values" }
-program = ["{python}", "{zip}", "person/observing.py", "{part_script}", "{observe}", "{attributes}", "{defs}", "{values}",
+program = ["{python}", "{zip}", "programs/runners/observing.py", "{part_script}", "{observe}", "{attributes}", "{defs}", "{values}",
            "{returned}", "{shared}"]
 by_role = true
-check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
+check = ["{python}", "{zip}", "programs/stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
 
 # What a card says of its node in femkit's own words, their one home (workflow.md § 2.1; web.md
 # § 7.6): the label of each fact a stage's card and its inspector show — the environment it runs in;

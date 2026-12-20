@@ -2,7 +2,7 @@
 8): the groups a converter hands its engine (`handed`), the converter the engine's route names; where the
 stage programs are and what is copied beside them is the jobs domain's catalogue (jobs.md § 1.1).
 
-The programs themselves run inside an environment — `femkit/engines/stages/` and each engine's
+The programs themselves run inside an environment — `femkit/programs/stages/` and each engine's
 conversion — and import nothing of femkit's but what is copied beside them; this module reads for
 them the definitions they cannot (framework.md § 1). What a finished geometry stage built is read
 back here too: its run's `groups.json`, the document its check wrote (`built`), and each group a
@@ -19,7 +19,7 @@ from femkit.core import persist
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
 from femkit.definitions.meshers import ConverterDefinition
-from femkit.engines.stages import documents
+from femkit.programs import documents
 from femkit.definitions.stages import document
 
 #: The artifact type whose document, `documents.GROUPS`, says what a built geometry holds — each

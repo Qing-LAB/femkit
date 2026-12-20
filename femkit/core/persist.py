@@ -13,7 +13,6 @@ import stat
 import struct
 import tarfile
 import tempfile
-import threading
 import time
 import tomllib
 import zipfile
@@ -507,64 +506,38 @@ class Read:
         return self.there and self.problem is None
 
 
-#: A file of the one store — a study's kept definitions, a case's observables, what an output
-#: translator gives — is netCDF, and named so (core.md § 4; models.md § 3).
-NETCDF = ".nc"
-#: Held around every call into the netCDF-C library in this process, so no two threads — the web
-#: server's — are inside it at once (core.md § 4).
-NETCDF_LOCK = threading.Lock()
-
-
 def read_record(file: Path, model: type) -> Read:
     """A file femkit writes, by its model — the one reader of every such file (core.md § 4): absent,
     read, or there and not reading, with why — one that is no UTF-8 text, no JSON, or whose shape is
-    not the model's: a file stating another `schema` among them. A file of the one store (`NETCDF`) is read
-    through netCDF4, under `NETCDF_LOCK`, as its model describes it: `{"attributes": {...},
-    "variables": {name: {"dimensions": [...], "attributes": {...}, "values": [...]}}}`, each value
-    a plain number of its stored type; its `schema` is among its attributes, held to its model as
-    a record's is."""
+    not the model's: a file stating another `schema` among them. A model whose file is no JSON text
+    states how its bytes read, `READER` — a file of the one store's, the store's one reader
+    (`StoredFile`, models.md § 3) — handed the bytes read here, the plain data it gives held to the
+    model as a record's is: so this module knows no file's form above it (framework.md § 1.1)."""
     from femkit.core.schema import DefinitionError, validate   # the schema reads its files through this module
-    if Path(file).suffix == NETCDF:
-        return _read_netcdf(Path(file), model, validate, DefinitionError)
+    reader = getattr(model, "READER", None)
     try:
-        held = read_text(file)
+        if reader is not None:
+            data = read_bytes(file)
+            if data is None:
+                return Read(False)
+            try:
+                held = reader(data, Path(file).name)
+            except (OSError, ValueError) as exc:
+                return Read(True, None, say("does not read: {why}", why=Sentence.plain(str(exc))))
+        else:
+            text = read_text(file)
+            if text is None:
+                return Read(False)
+            try:
+                held = json_value(text)
+            except ValueError as exc:
+                return Read(True, None, say("is not JSON: {why}", why=Sentence.plain(str(exc))))
     except UnicodeDecodeError as exc:
         return Read(True, None, say("is not UTF-8 text: byte {at} is not", at=exc.start + 1))
-    if held is None:
-        return Read(False)
-    try:
-        return Read(True, validate(model, json_value(held), file))
-    except DefinitionError as exc:
-        return Read(True, None, exc.summary())
-    except ValueError as exc:
-        return Read(True, None, say("is not JSON: {why}", why=Sentence.plain(str(exc))))
-
-
-def _read_netcdf(file: Path, model: type, validate: Callable, error: type[Exception]) -> Read:
-    """A file of the one store, read through netCDF4 under `NETCDF_LOCK` (`read_record`)."""
-    data = read_bytes(file)
-    if data is None:
-        return Read(False)
-    import netCDF4                                       # the control environment's, without xarray
-    import numpy
-    try:
-        with NETCDF_LOCK, netCDF4.Dataset(file.name, memory=data, auto_complex=True) as ds:
-            held = {"attributes": {k: _plain(ds.getncattr(k)) for k in ds.ncattrs()},
-                    "variables": {name: {"dimensions": list(v.dimensions),
-                                         "attributes": {k: _plain(v.getncattr(k)) for k in v.ncattrs()},
-                                         "values": numpy.ma.getdata(v[:]).tolist()}
-                                  for name, v in ds.variables.items()}}
-    except OSError as exc:
-        return Read(True, None, say("is not netCDF: {why}", why=Sentence.plain(str(exc))))
     try:
         return Read(True, validate(model, held, file))
-    except error as exc:
+    except DefinitionError as exc:
         return Read(True, None, exc.summary())
-
-
-def _plain(value: Any) -> Any:
-    """An attribute as netCDF4 gives it, as plain Python: a numpy number its value."""
-    return value.item() if hasattr(value, "item") and getattr(value, "shape", None) == () else value
 
 
 def _own_group(gid: int) -> bool:

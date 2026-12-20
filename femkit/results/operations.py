@@ -1,10 +1,10 @@
 """`result show` and `result compare` (models.md §§ 10.1, 11.1): a study's observables in one
 engine, and its solves in two engines compared case by case, read back from each case's observe
-stage's newest finished run by the one reader of the one store (`persist.read_record`), on the one
-typed model of a stored variable (`typed.StoredFile`) — one reader of a case's observe stages in an
-engine, `readings`, which both share. Each outcome is data: each number read exactly by the one rule
-of a number the store holds and converted by the one conversion between two units (`Units.between`;
-core.md §§ 11, 12) — an observable's value in the unit models.md § 3 shows it in, a complex one
+stage's newest finished run by the one reader of a case's observe stages in an engine, which both
+share, and two engines' readings paired by it (`readings`), the comparison itself the one function
+of two files of the store (`compare.compare`). Each outcome is data: each number read exactly by the
+one rule of a number the store holds and converted by the one conversion between two units
+(`Units.between`; core.md §§ 11, 12) — an observable's value in the unit models.md § 3 shows it in, a complex one
 `[real, imaginary]`; a coordinate of an array in the unit it was declared in; the case's point, each
 axis's value with its axis's unit — each a number beside its unit, or a name; its solve's outcomes
 as its record holds them (`identity.outcomes`; models.md § 10.1), and whether its solve converged.
@@ -21,33 +21,29 @@ together — and one for its value, the whole array; for every case, a row for e
 and each observable a column named by it, an array said by the dimensions it lies over, with a next
 step that shows it. `result compare`: each case's two solves paired by its ID, in the study's order —
 for each observable, A's value and B's, A the engine named first, A − B, and |A − B| / max(|A|,
-|B|), 0 where both are 0, a complex value's by its modulus, a count's difference whole; an array
-point by point where both hold the same coordinates, its largest difference in size held with its
-sign and its point — for one case every point kept, for every case a next step comparing it alone —
-and named, never compared, where they differ; and each side's outcomes, whether its solve
-converged, and its mesh: each group the parts' scripts read (the one static reader,
-`scripts.groups_read`) with its elements as the engine's mesh report its observe run took holds
-them, or, where that report does not read, the finding that says why. It judges nothing. Its
-stages are found by the study's workflow graph in each engine, through the workflow's one public
-way (`chosen.flowed`), the cases made once for every engine named, in the run folder of the machine
-chosen as prep chooses it (`--machine`, `jobs.prepare.machine`): the stages that bring a part
-reading the study, by the layout's reading relation, each output it gives read by the one reader,
-and the solve each reads, the stage it takes from that gives the run-status record `stages.toml`
-declares. A case the engine has not solved, or whose observe stage has not run, is named with its
-stage's state, never shown empty or compared; one whose observables do not read with the finding
-that says why, `unreadable`.
+|B|), 0 where both are 0, a complex value's by its modulus, a count's difference whole — A − B
+exact, from the two numbers the store holds, converted into the shown unit once; an array point by
+point where both hold the same coordinates, its largest difference in size held with its sign and
+its point — for one case every point kept, for every case a next step comparing it alone — and
+named, never compared, where they differ; and each side's outcomes, whether its solve converged,
+and its mesh: each group the parts' scripts read (the one static reader, `scripts.groups_read`)
+with its elements as the engine's mesh report its observe run took holds them, or, where that report
+does not read, the finding that says why. It judges nothing. Its stages are found by the study's
+workflow graph in each engine, through the workflow's one public way (`chosen.flowed`), the cases
+made once for every engine named, in the run folder of the machine chosen as prep chooses it
+(`--machine`, `jobs.prepare.machine`). A case the engine has not solved, or whose observe stage has
+not run, is named with its stage's state, never shown empty or compared; one whose observables do
+not read with the finding that says why, `unreadable`.
 """
 
 from __future__ import annotations
 
-import itertools
-from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, ClassVar, Iterable, Iterator, Literal, Mapping
+from fractions import Fraction
+from typing import Any, Mapping
 
 from pydantic import Field
 
-from femkit.core import persist, reports, states, text, view
+from femkit.core import persist, reports, text, view
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Result, operation
@@ -55,42 +51,16 @@ from femkit.core.schema import Measure, Model
 from femkit.core.sentence import number_text, say, stored
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
-from femkit.engines.person import values as store
-from femkit.engines.stages import documents
+from femkit.programs import compare, documents, store
 from femkit.models import cases, inputs, scripts
-from femkit.models.observables import OBSERVED
-from femkit.models.typed import INT, ONE, StoredFile
+from femkit.models.typed import INT, ONE
 from femkit.projects.checking import Checking
-from femkit.projects.door import Opened
+from femkit.results.readings import Observed, Reading, paired, readings, unreadable
 from femkit.results.requests import RESULT_COMPARE, RESULT_SHOW, ResultCompareRequest, ResultShowRequest
-from femkit.jobs import flow, prepare, runs, stages as stage_state
+from femkit.jobs import flow, prepare, runs
 from femkit.jobs.requests import STUDY_FLOW
 from femkit.jobs.writing import Placed
 from femkit.workflow import chosen, identity
-from femkit.workflow.graph import Derived, Made
-
-
-class ObservedAttributes(Model):
-    """What a case's observables' file says of itself (models.md §§ 3, 10.1): its shape and its
-    provenance."""
-
-    schema_: Literal[OBSERVED] = Field(alias="schema", description="the shape of the file",
-                                             json_schema_extra={"doc": "models.md § 2"})
-    study: str = Field(description="the study")
-    point: str = Field(description="the case's point: its values of the axes that make cases, never its ID")
-    engine: str = Field(description="the engine whose solve it reads")
-    part: str = Field(description="the observables part, by its address")
-    script_sha256: str = Field(description="the SHA-256 of the part's `observe.py`, the script that computed it")
-
-
-class Observed(StoredFile):
-    """`observables.nc`, a case's observables, read by the one reader on the one typed model of a
-    stored variable (models.md §§ 3, 10.1): each observable, and each coordinate of the dimensions it
-    lies over, by its name — every dimension of an observable with a coordinate along it."""
-
-    EVERY_DIMENSION: ClassVar[bool] = True
-
-    attributes: ObservedAttributes
 
 
 #: A number as a result holds it: a real one as itself, a complex one its real and imaginary parts.
@@ -320,12 +290,13 @@ def _axis_value(held: Any) -> AxisValue | str:
                     unit=held.unit if isinstance(held, Measure) else ONE)
 
 
-def _held(c, value: Any, attributes: dict[str, str], unit: str) -> Number:
-    """A number the store holds, by its `attributes`, as a result holds it in ``unit``
-    (`Units.between`), keeping its declared type: an `int`, a count in `1`, as the whole number it is
-    (models.md § 3); a complex one its real and imaginary parts."""
-    if attributes[store.DECLARED_TYPE] == INT:
-        return int(stored(value))
+def _held(c, value: Any, attributes: Mapping[str, str], unit: str, whole: bool | None = None) -> Number:
+    """A number the store holds, by its `attributes` — or an exact one, A − B of two it holds
+    (`compare.compare`) — as a result holds it in ``unit`` (`Units.between`, once), keeping its
+    declared type: an `int`, a count in `1`, as the whole number it is (models.md § 3), ``whole``
+    saying so of a difference; a complex one its real and imaginary parts."""
+    if attributes[store.DECLARED_TYPE] == INT if whole is None else whole:
+        return int(value if isinstance(value, Fraction) else stored(value))
     found = c.units.between(value, attributes[store.UNITS], unit)
     return [found.real, found.imag] if isinstance(found, complex) else found
 
@@ -339,29 +310,18 @@ def _shown_in(c, attributes: dict[str, str], display) -> tuple[str, str, str]:
 
 
 def _array(c, case_id: str, name: str, found: Observed, display) -> ResultArray:
-    """An array-valued observable whole (models.md § 11.1), as data: each point's coordinates — along
-    each dimension, by the store's one rule (`StoredFile.along`), its own, or each axis of a group
-    stepping together, in the order `[together]` lists them — each a number in the unit it was
-    declared in, or a name as itself; and its value, a number in the unit models.md § 3 shows it in;
-    each column's unit beside it. Each number read and converted by `Units.between`."""
+    """An array-valued observable whole (models.md § 11.1), as data: each point, by the store's one walk
+    (`store.points`), with its coordinates — along each dimension, by the store's one rule
+    (`StoredFile.along`), its own, or each axis of a group stepping together, in the order `[together]`
+    lists them — each a number in the unit it was declared in, or a name as itself (`_coordinates`);
+    and its value, a number in the unit models.md § 3 shows it in; each column's unit beside it. Each
+    number read and converted by `Units.between`."""
     variable = found.variables[name]
     _, _, unit = _shown_in(c, variable.attributes, display)
-    columns: list[list[tuple[str, list]]] = []      # each dimension's columns: each coordinate with its values
-    units: dict[str, str] = {}
-    for along in found.along(name):
-        columns.append([])
-        for n in along:
-            coordinate = found.variables[n].attributes
-            units[n] = coordinate[store.DECLARED_UNIT]
-            columns[-1].append((n, [v if isinstance(v, str) else c.units.between(v, coordinate[store.UNITS], units[n])
-                                    for v in found.variables[n].values]))
-    points = []
-    for index in itertools.product(*(range(len(cs[0][1])) for cs in columns)):
-        value: Any = variable.values
-        for i in index:
-            value = value[i]
-        points.append(ResultPoint(coordinates={n: values[i] for cs, i in zip(columns, index) for n, values in cs},
-                                  value=_held(c, value, variable.attributes, unit)))
+    along = [{n: found.variables[n].values for n in names} for names in found.along(name)]
+    units = {n: found.variables[n].attributes[store.DECLARED_UNIT] for there in along for n in there}
+    points = [ResultPoint(coordinates=_coordinates(c, found, at), value=_held(c, value, variable.attributes, unit))
+              for at, value in store.points(variable.values, along)]
     return ResultArray(case=case_id, observable=name, dimensions=variable.dimensions, units=units, unit=unit,
                        points=points)
 
@@ -375,59 +335,6 @@ def _cases(req: ResultShowRequest | ResultCompareRequest, made: list[cases.MadeC
         raise UsageError(say("no case of {study} has an ID starting {case}", study=req.study, case=req.case),
                          code="no-such-case", subject=req.case)
     return named
-
-
-def _unreadable(stage: Made, file: Path, why: Any) -> Issue:
-    """The finding that a file a result reads does not read, `unreadable`, at the observe stage that
-    read it (models.md § 13): the file, and why — its reader's reason, ``why``; none where it is not
-    there."""
-    return Issue(severity="warning", code="unreadable", subject=str(stage.address),
-                 sentence=say("{file} does not read: {why}", file=file, why=why or say("it is not there")))
-
-
-@dataclass(frozen=True)
-class Reading:
-    """One observe stage of one case in one engine, as the one reader reads it (models.md § 11.1):
-    what `result show` shows and `result compare` pairs. The case; its stage; how it is seen; for a
-    finished one, its newest run, its solve's outcomes as its record holds them, whether its solve
-    converged, and each output it gives, read by the one reader on its typed model — or, where one
-    does not read, the finding that says why, `unreadable` (models.md § 13)."""
-
-    case: cases.MadeCase
-    stage: Made
-    now: states.Seen
-    run: Path | None = None
-    outcomes: identity.Outcomes = field(default_factory=identity.Outcomes)
-    converged: str = ""
-    held: tuple[Observed | Issue, ...] = ()
-
-
-def readings(ctx: Context, opened: Opened, c: Checking, derived: Derived, seen: Mapping[str, states.Seen],
-             named: Iterable[cases.MadeCase]) -> Iterator[Reading]:
-    """Each observe stage of each case of ``named``, in their order, each case's in the order its
-    parts read the study, in ``derived``'s engine, each seen as ``seen`` holds it: the stages that bring
-    a part reading the study, by the layout's reading relation — `result show`'s and `result
-    compare`'s one reader (module docstring)."""
-    artifacts, status = catalogue.artifacts(ctx), catalogue.stages(ctx).status
-    reading = {k for k, kind in opened.layout.kinds.items() if kind.reads is not None}
-    for m in named:
-        observes = [s for s in derived.stages.values() if s.case_id == m.id and s.part is not None
-                    and s.part.address.kind in reading]
-        for s in observes:
-            now = seen[s.address]
-            if not stage_state.finished(now):
-                yield Reading(case=m, stage=s, now=now)
-                continue
-            run = now.facts.newest.run
-            solve = next((i.source for i in s.takes.values() if status in i.source.gives.values()), None)
-            converged = _converged(ctx, seen[solve.address]) if solve is not None else flow.NOT_REPORTED
-            o = identity.outcomes(solve.record, c.engines[derived.engine]) if solve is not None else identity.Outcomes()
-            held: list[Observed | Issue] = []
-            for ty in s.gives.values():
-                file = run / artifacts[ty].file
-                found = persist.read_record(file, Observed)
-                held.append(found.value if found.reads else _unreadable(s, file, found.problem))
-            yield Reading(case=m, stage=s, now=now, run=run, outcomes=o, converged=converged, held=tuple(held))
 
 
 @operation(RESULT_SHOW, result=ResultShow)
@@ -472,14 +379,6 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
                       arrays=arrays,
                       next=[*alone.values(), view.command(STUDY_FLOW, project=opened.project.name, study=req.study,
                                                           engine=req.engine, machine=t.name)])
-
-
-def _converged(ctx: Context, seen: states.Seen) -> flow.Converged:
-    """Whether a solve's solver converged, from its newest run's run-status record, in the run
-    layer's one word for it (`flow.Converged`); `not solved` where its newest run did not finish."""
-    if not stage_state.finished(seen):
-        return flow.NOT_SOLVED
-    return flow.run_converged(ctx, seen.facts.newest) or flow.NOT_REPORTED
 
 
 # ------------------------------------------------------------------ result compare (models.md § 11.1)
@@ -642,61 +541,65 @@ def _at(p: ComparedPoint, units: dict[str, str]) -> str:
     return cases.at_point({n: _number(p.coordinates[n], u) for n, u in units.items()})
 
 
-def _complex(n: Number) -> complex:
-    """A number a result holds as Python's own, a complex one held `[real, imaginary]`."""
-    return complex(*n) if isinstance(n, list) else n
-
-
-def _minus(a: Number, b: Number) -> Number:
-    """A − B, held as a result holds a number (models.md § 11.1): a complex one `[real, imaginary]`,
-    where either is complex; two counts' a whole number."""
-    if isinstance(a, list) or isinstance(b, list):
-        d = _complex(a) - _complex(b)
-        return [d.real, d.imag]
-    return a - b
-
-
-def _relative(a: Number, b: Number) -> float:
-    """|A − B| / max(|A|, |B|), a complex value's by its modulus; 0 where A and B are both 0: they
-    agree exactly (models.md § 11.1)."""
-    largest = max(abs(_complex(a)), abs(_complex(b)))
-    return abs(_complex(_minus(a, b))) / largest if largest else 0.0
-
-
 def _compared(c: Checking, case_id: str, point: dict[str, AxisValue | str], pair: tuple[Reading, Reading],
               display, whole: bool) -> list[ComparedValue]:
     """Each observable of one case's two finished readings, A's then B's, compared (models.md § 11.1),
-    in A's reading order: each value in the unit A's is shown in, read and converted as `result show`
-    reads it (`_held`); an array by `result show`'s own reading of it whole (`_array`), compared point
-    by point where both hold the same dimensions and coordinates, each in its declared unit — its
-    largest difference the largest in size, the first where two are, and, ``whole`` — one case
-    named — every point kept — else named, `differs`."""
-    first, second = ({n: (h, v) for h in r.held if isinstance(h, Observed) for n, v in h.values_of().items()}
-                     for r in pair)
+    in A's reading order: each file's contents, as the store's reader gives them, handed to the one
+    comparison (`compare.compare`), and what it gives held as `result show` holds a value (`_held`) —
+    A, B and A − B each converted once into the unit A's is shown in, A − B from the two numbers the
+    store holds, exactly; an array compared point by point where both hold the same dimensions and
+    coordinates, each coordinate in its declared unit, its largest difference the largest in size,
+    the first where two are, and, ``whole`` — one case named — every point kept; one whose dimensions
+    or coordinates differ named, `differs`. A value only B holds is none of A's observables, and no
+    row."""
     out: list[ComparedValue] = []
-    for name, (found, variable) in first.items():
-        _, _, unit = _shown_in(c, variable.attributes, display)
-        other, theirs = second.get(name, (None, None))
-        row = {"case": case_id, "point": point, "observable": name, "unit": unit}
-        if variable.dimensions:
-            mine = _array(c, case_id, name, found, display)
-            held = _array(c, case_id, name, other, display) if other is not None else None
-            if held is None or (held.dimensions, held.units, [p.coordinates for p in held.points]) != \
-                    (mine.dimensions, mine.units, [p.coordinates for p in mine.points]):
-                out.append(ComparedValue(**row, dimensions=variable.dimensions, differs=held is not None))
+    for mine, theirs in zip(*(r.held for r in pair)):
+        given = [mine.model_dump(by_alias=True), theirs.model_dump(by_alias=True)]
+        for found in compare.compare(*given):
+            if found.name not in mine.variables:
                 continue
-            points = [ComparedPoint(coordinates=p.coordinates, a=p.value, b=q.value,
-                                    difference=_minus(p.value, q.value), relative=_relative(p.value, q.value))
-                      for p, q in zip(mine.points, held.points)]
-            out.append(ComparedValue(**row, dimensions=variable.dimensions, units=mine.units,
+            variable = mine.variables[found.name]
+            other = theirs.variables.get(found.name)
+            _, _, unit = _shown_in(c, variable.attributes, display)
+            row = {"case": case_id, "point": point, "observable": found.name, "unit": unit}
+            if isinstance(found, compare.Mismatch):
+                if variable.dimensions:
+                    out.append(ComparedValue(**row, dimensions=variable.dimensions, differs=other is not None))
+                else:
+                    out.append(ComparedValue(**row, a=_held(c, variable.values, variable.attributes, unit),
+                                             b=_held(c, other.values, other.attributes, unit)
+                                             if other is not None and not other.dimensions else None))
+                continue
+            counted = all(v.attributes[store.DECLARED_TYPE] == INT for v in (variable, other))
+            if found.value is not None:
+                out.append(ComparedValue(**row, **_paired(c, found.value, variable, other, unit, counted)))
+                continue
+            units = {n: mine.variables[n].attributes[store.DECLARED_UNIT] for along in mine.along(found.name)
+                     for n in along}
+            points = [ComparedPoint(coordinates=_coordinates(c, mine, p.coordinates),
+                                    **_paired(c, p, variable, other, unit, counted)) for p in found.points]
+            largest = found.points.index(found.largest) if found.largest is not None else None
+            out.append(ComparedValue(**row, dimensions=variable.dimensions, units=units,
                                      points=points if whole else [],
-                                     largest=max(points, key=lambda p: abs(_complex(p.difference)), default=None)))
-            continue
-        a = _held(c, variable.values, variable.attributes, unit)
-        b = _held(c, theirs.values, theirs.attributes, unit) if theirs is not None else None
-        out.append(ComparedValue(**row, a=a, b=b, **({"difference": _minus(a, b), "relative": _relative(a, b)}
-                                                     if b is not None else {})))
+                                     largest=points[largest] if largest is not None else None))
     return out
+
+
+def _paired(c: Checking, d: compare.Difference, mine: Any, theirs: Any, unit: str, counted: bool) -> dict[str, Any]:
+    """One number compared, as a result holds it (models.md § 11.1): A's and B's, each by its own
+    attributes, and A − B, exact, each converted once into ``unit`` (`_held`), a count's difference a
+    whole number where both are counts; and the relative size."""
+    return {"a": _held(c, d.a, mine.attributes, unit), "b": _held(c, d.b, theirs.attributes, unit),
+            "difference": _held(c, d.difference, mine.attributes, unit, whole=counted),
+            "relative": float(d.relative)}
+
+
+def _coordinates(c: Checking, found: Observed, held: Mapping[str, Any]) -> dict[str, Any]:
+    """A point's coordinates as `result show` holds them (`_array`): each a number in the unit it was
+    declared in (`Units.between`), or a name as itself."""
+    return {n: v if isinstance(v, str) else c.units.between(v, found.variables[n].attributes[store.UNITS],
+                                                            found.variables[n].attributes[store.DECLARED_UNIT])
+            for n, v in held.items()}
 
 
 def _mesh(ctx: Context, r: Reading, placed: Mapping[str, Placed], groups: list[str]
@@ -715,14 +618,14 @@ def _mesh(ctx: Context, r: Reading, placed: Mapping[str, Placed], groups: list[s
     file = catalogue.artifacts(ctx)[taken.type].file
     record = runs.shared(ctx, r.run)
     if not record.reads:
-        return {}, _unreadable(r.stage, runs.shared_file(ctx, r.run), record.problem)
+        return {}, unreadable(r.stage, runs.shared_file(ctx, r.run), record.problem)
     path = next((p for s in record.value.shares if s.file == file
                  for run, p in [runs.came_from(r.run, s)] if run.parent == source), None)
     if path is None:
-        return {}, _unreadable(r.stage, runs.shared_file(ctx, r.run), say("it names no {file}", file=file))
+        return {}, unreadable(r.stage, runs.shared_file(ctx, r.run), say("it names no {file}", file=file))
     report = persist.read_record(path, document(documents.REPORT))
     if not report.reads:
-        return {}, _unreadable(r.stage, path, report.problem)
+        return {}, unreadable(r.stage, path, report.problem)
     return {g: report.value.groups[g].elements for g in groups if g in report.value.groups}, None
 
 
@@ -735,14 +638,8 @@ def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
     t = prepare.machine(req, ctx, opened, req.study, RESULT_COMPARE)
     named_cases = _cases(req, derived[0].made)
     display = part.data.display
-    placed: dict[str, Placed] = {}
-    read: dict[str, dict[tuple[str, str], Reading]] = {}
-    for d in derived:
-        where, _, seen = flow.on_machine(ctx, c, d, t)
-        placed |= where
-        read[d.engine] = {(r.case.id, str(r.stage.part.address)): r
-                          for r in readings(ctx, opened, c, d, seen, named_cases)}
-    a, b = engines = (derived[0].engine, derived[1].engine)
+    both = paired(ctx, opened, c, derived, t, named_cases)
+    engines = (derived[0].engine, derived[1].engine)
     values: list[ComparedValue] = []
     solves: list[ComparedSolve] = []
     named: list[NotCompared] = []
@@ -750,10 +647,7 @@ def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
     for m in named_cases:
         point = {k: _axis_value(v) for k, v in m.point.items()}
         compared: list[tuple[Reading, Reading]] = []
-        for key, mine in read[a].items():
-            if key[0] != m.id:
-                continue
-            pair = (mine, read[b][key])
+        for pair in both.cases[m.id]:
             lacking = [NotCompared(case=m.id, point=point, engine=e, shows=r.now.word or "", state=r.now.state.value)
                        for e, r in zip(engines, pair) if r.run is None]
             lacking += [NotCompared(case=m.id, point=point, engine=e, finding=h)
@@ -770,7 +664,7 @@ def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
             groups = list(dict.fromkeys(g for mine, _ in compared
                                         for g in scripts.groups_read(opened, mine.stage.part)))
             for e, r in zip(engines, compared[0]):
-                mesh, finding = _mesh(ctx, r, placed, groups)
+                mesh, finding = _mesh(ctx, r, both.placed, groups)
                 solves.append(ComparedSolve(case=m.id, engine=e, outcomes=r.outcomes, converged=r.converged,
                                             mesh=mesh, finding=finding))
     return ResultCompare(project=opened.project.name, study=req.study, case=req.case, engines=engines,

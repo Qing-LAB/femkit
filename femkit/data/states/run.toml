@@ -10,7 +10,7 @@
 # the monitor's closing record in monitor.log; `wall_passed`, started with a wall, and its newest own write older than it. Silence is not death:
 # a run no rule above says is over is running. The first rule that holds gives the state. The rule of
 # `finished` is rule 1 of jobs.md § 5.2, whose one reader, the stage program
-# femkit/engines/stages/finished.py, codes it again for a run on its own; a basic test holds the two
+# femkit/programs/stages/finished.py, codes it again for a run on its own; a basic test holds the two
 # to the same answers.
 
 [states]

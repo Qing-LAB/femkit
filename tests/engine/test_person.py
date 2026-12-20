@@ -15,7 +15,7 @@ import pytest
 from femkit.core import clock, persist
 from femkit.core.sentence import Sentence
 from femkit.core.units import Quantity
-from femkit.engines.person import definitions as program
+from femkit.programs.runners import definitions as program
 from femkit.models import definitions
 from femkit.projects import checking
 from tests import kit
@@ -94,7 +94,7 @@ def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_
 
 ARRAY = """
 import sys, numpy, xarray
-from femkit.engines.person import values
+from femkit.programs import store
 line = xarray.DataArray(numpy.array([1.0, 2.0]), dims=("x",), coords={"x": [0.0, 1e-9]})
 plane = xarray.DataArray(numpy.array([[1.0, 2.0], [3.0, 4.0]]), dims=("x", "y"), coords={"x": [0.0, 1e-9], "y": [0.5, 1.0]})
 said = {}
@@ -104,9 +104,9 @@ for name, value, dims in [("kept", line, {"x": "nm"}), ("other dims", line, {"y"
                           ("an array where a number is declared", line, None),
                           ("a coordinate not declared", plane.sel(y=0.5), {"x": "nm"})]:
     try:
-        values.checked("float", value, 3, dims)
+        store.checked("float", value, 3, dims)
         said[name] = "kept"
-    except values.Failed as exc:
+    except store.Failed as exc:
         said[name] = {"line": exc.line, "why": exc.reason.data()}
 print(__import__("json").dumps(said))
 """
@@ -227,8 +227,8 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
     dimension (models.md § 5.2: "two observables returned with different coordinates along one
     dimension are refused. The refusal is recorded in the run's `returned`, naming both observables
     and the dimension ... The writer is never handed such arrays")."""
-    from femkit.engines.stages import documents
-    started = kit.staged("person/observing.py", tmp_path)
+    from femkit.programs import documents
+    started = kit.staged("programs/runners/observing.py", tmp_path)
     (tmp_path / "observe.py").write_text(TWO_SETS)
     held = {"a": {"function": "a", "type": "float", "unit": "V", "dims": {"x": "nm"}, "line": None},
             "b": {"function": "b", "type": "float", "unit": "V", "dims": {"x": "nm"}, "line": None}}

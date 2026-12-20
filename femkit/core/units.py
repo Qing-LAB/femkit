@@ -450,11 +450,12 @@ class Units:
         return float(self.in_base(quantity, base))
 
     def between(self, value: Any, held: str, unit: str) -> float | complex:
-        """A number the one store holds in the unit ``held``, in ``unit`` (core.md § 11): read exactly
-        by the one rule of a stored number (`sentence.stored`), then `nearest`; a complex one part by
-        part."""
+        """A number in the unit ``held``, in ``unit`` (core.md § 11): one the one store holds read
+        exactly by the one rule of a stored number (`sentence.stored`), an exact one — a fraction, a
+        `Complex`, a difference of two stored numbers (models.md § 11.1) — taken as it is; then
+        `nearest`, once; a complex one part by part."""
         one = self.unit(held)
-        exact = stored(value)
+        exact = value if isinstance(value, (Fraction, Complex)) else stored(value)
         if isinstance(exact, Complex):
             return complex(self.nearest(Quantity(exact.re * one.value, one.dimension), unit),
                            self.nearest(Quantity(exact.im * one.value, one.dimension), unit))

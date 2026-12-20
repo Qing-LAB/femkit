@@ -157,8 +157,9 @@ project. This contract adds the following.
   A module named as one a run of a script already holds, which the run
   would import in its place, is an error of `project check` at the zip,
   `reserved-name`, naming the module: a module of Python's standard
-  library, `project`, femkit's package, or a module of femkit's that the
-  program running the script carries (`programs.toml`).
+  library, `project`, or femkit's package, `femkit`. Every module of
+  femkit's a run carries lies inside `femkit`
+  ([`framework.md`](framework.md) § 1), so no other name is held.
 - **A case is named by its content**, its ID (§ 5.3), within its study.
   `{value = 500, unit = "nm"}` and `{value = 0.5, unit = "µm"}` give the
   same ID. Renaming a group or a material changes the case and its ID. The
@@ -325,24 +326,34 @@ def half_gap():
   what each output translator gives ([`workflow.md`](workflow.md) § 2.4).
   The store is netCDF, through one door ([`framework.md`](framework.md)
   § 5).
+  - **One home, `femkit/programs/store.py`** ([`framework.md`](framework.md)
+    § 1.1): its vocabulary, its rule of coordinates, the one check of a
+    typed value, its one writer and its one reader. It lies in the programs
+    layer's first level, beside the documents, so a run and femkit's own
+    process import it by one name. When it loads, it imports only the
+    standard library and the message renderer; numpy and xarray only where
+    it writes, netCDF4 only where it reads.
   - It has one writer, through xarray, inside the environment that
     computed the values.
-  - It has one reader in the control process, `persist.read_record`
-    ([`core.md`](core.md) § 4), through netCDF4, which needs no xarray.
+  - It has one reader, through netCDF4, which needs no xarray: handed a
+    file's bytes, it gives the file's contents as plain data, `{"attributes",
+    "variables": {name: {"dimensions", "attributes", "values"}}}`. Each
+    file's model states it as its reader (the typed model's file,
+    `StoredFile`, below), so in the
+    control process `read_record` hands it the bytes `persist` read, and
+    validates what it gives into that model ([`core.md`](core.md) § 4). It
+    holds the store's one lock, `store.LOCK`, around the netCDF-C library.
+    The writer holds none: it runs in a process of its own, with one
+    thread.
   - Any tool opens the file (`xarray.open_dataset`).
-  - The reader holds the one lock around the netCDF-C library
-    ([`core.md`](core.md) § 4). The writer holds none: it runs in a process
-    of its own, with one thread.
 
   The file's metadata is in the file, by the CF conventions, never in a
   file beside it. So the numbers and their description cannot drift apart.
   - **One vocabulary.** The names the store writes its attributes under,
-    each below, have one home: the one writer, `engines/person/values.py`.
-    When it loads, the writer imports only the standard library and the
-    message renderer, and numpy and xarray only where it writes. So its
-    names travel with it to every environment that writes the store, in
-    femkit's zip where a run carries it, and femkit's own process imports
-    them from it ([`framework.md`](framework.md) § 1). Every reader reads by
+    each below, have one home: the store's module. So its names travel with
+    it to every environment that writes the store, in femkit's zip where a
+    run carries it, and femkit's own process imports them from it
+    ([`framework.md`](framework.md) § 1). Every reader reads by
     its names, and so does femkit's process where it builds what the writer
     is handed.
     A document that hands the writer a variable hands each variable's
@@ -398,8 +409,10 @@ def half_gap():
   **Read by one typed model.** Every variable the reader reads is held by
   one typed model of a stored variable, in `femkit/models/typed.py`: its
   dimensions, its attributes by the writer's names, and its values. Each
-  file's model builds on it: a study's kept values (below) and a case's
-  observables (§ 10.1). It reads the coordinates by the writer's one rule.
+  file's model builds on it, through the model of a file of the store,
+  `StoredFile`, which names the store's reader as its own: a study's kept
+  values (below) and a case's observables (§ 10.1). It reads the
+  coordinates by the writer's one rule.
   A file missing what its `schema` promises does not read, and the reader
   says why, `unreadable` (§ 13; [`core.md`](core.md) § 4):
   - a variable without its `units` or its `declared_unit`;
@@ -417,7 +430,7 @@ def half_gap():
   definitions, `model_prep` ([`jobs.md`](jobs.md) § 1.3), a default
   environment femkit declares. It holds numpy, scipy, the netCDF4 library
   and xarray, and takes no project's packages (§ 2). They run through
-  femkit's own program in it, `femkit/engines/person/definitions.py`.
+  femkit's own program in it, `femkit/programs/runners/definitions.py`.
   That program:
   - builds `project.definitions` for each set of constants;
   - calls the functions in their order, in one process for the file;
@@ -1452,7 +1465,7 @@ unit = "J/m"
     (below).
   - Its values are held once the functions have run, before anything is
     written, by the one check of a typed value
-    (`engines/person/values.py`): two observables returned with different
+    (`programs/store.py`): two observables returned with different
     coordinates along one dimension are refused. The refusal is recorded
     in the run's `returned`, naming both observables and the dimension,
     and the observe stage's run fails. The writer is never handed such
@@ -2200,9 +2213,9 @@ rewrites the earlier run.
 modularized approach called parser which will be engine specific and with
 unifed api and contract of what to exposed eventually to the user";
 [ADR 0027](../decisions/0027-the-translation.md) decision 22). It is one
-module of the engine's package, `femkit/engines/<engine>/parser.py`. It is
+module of the engine's package, `femkit/programs/engines/<engine>/parser.py`. It is
 the only code that knows the engine's formats. It implements one unified
-API, declared once, `femkit/engines/parsing.py`:
+API, declared once, `femkit/programs/engines/parsing.py`:
 
 | function | takes | gives | runs |
 |---|---|---|---|
@@ -2246,7 +2259,7 @@ the fixtures it declares, `FIXTURES` in its module:
 
 - for `write`: a case's lines, before any engine, which the match turns
   into the writer input, and the entries its form must hold. The case is
-  one for every parser, held once in `femkit/engines/fixtures/`, its mesh
+  one for every parser, held once in `femkit/programs/engines/fixtures/`, its mesh
   named as each engine's route names it;
 - for `status`: a log the engine wrote, measured, with its exit code and
   the record it must give;
@@ -2270,14 +2283,14 @@ stage programs' modules beside it, and `reporting.py`, which writes and
 reads a run's messages ([`translation.md`](translation.md) § 12.4). Every
 document crossing the boundary is
 defined once, in the standard library only, with a `schema` number, in
-`femkit/engines/`:
+`femkit/programs/`:
 
 - the writer input, and the form `write` returns, with the markers femkit
-  renders: in `femkit/engines/form.py`, the one home of the form's schema,
-  as the check summary is in `femkit/engines/summary.py`
+  renders: in `femkit/programs/engines/form.py`, the one home of the form's schema,
+  as the check summary is in `femkit/programs/summary.py`
   ([`envs.md`](envs.md) § 6.4);
 - the run-status record and every stage program's documents: in
-  `femkit/engines/stages/documents.py`. That module builds and checks each,
+  `femkit/programs/documents.py`. That module builds and checks each,
   and lies beside every femkit program that runs in a job;
 - for an engine whose input is a program, the case's tables: their
   sections, what each is written for and their schema number, in the
@@ -2446,7 +2459,7 @@ framework:
 | the mesh | The name the solve's run reads its mesh by: the name it is linked under in the run. That is `mesh` for Elmer's folder, `mesh.msh` for Gmsh's file, and `mesh.vol` for Netgen's ([`jobs.md`](jobs.md)). For a solve that curves its mesh, above order 1 alone, the order and the name the shapes are linked under, so no solve at order 1 changes ([`translation.md`](translation.md) § 12.1). Not built yet (plan § 4, T, slice 2, step 7): the order and the shapes |
 | what it writes | Each artifact type the engine's map says a solve of the formulation writes (§ 6.1), with its file as `artifacts.toml` declares it. `artifacts.toml` is the one home of that path ([`workflow.md`](workflow.md) § 2.2). The writer names its solve's outputs by it. For Elmer, the results folder, `Results Directory "results"`, comes from the artifact's folder `results`, and the output name, `Output File Name = "case"`, is Elmer's declared default `output_name` |
 | the engine's defaults | Each parameter its input reads that no field states, with the default its definition declares and why it holds (§ 6.1) |
-| the engine's syntax | Its syntax table for a field's formula, from its definition (§ 6.1). The one speller of a formula, in `femkit/engines/form.py`, writes a tree by it. The writer calls that speller, and never spells an operator in code |
+| the engine's syntax | Its syntax table for a field's formula, from its definition (§ 6.1). The one speller of a formula, in `femkit/programs/engines/form.py`, writes a tree by it. The writer calls that speller, and never spells an operator in code |
 
 **A case's loop is run as the engine's route says**
 ([`definitions.md`](definitions.md) § 4, `[route.solve] loop`;
@@ -2502,7 +2515,7 @@ branch of the framework.
   The interface
   version a customization names (§ 8.2) is settled with customizations
   (plan § 4, M8). Its **writer** is its files: the parser,
-  `femkit/engines/form.py` and femkit's renderer. They are femkit's code, so
+  `femkit/programs/engines/form.py` and femkit's renderer. They are femkit's code, so
   a solve's record holds none of them, only its writer input
   ([`workflow.md`](workflow.md) § 4), and never the text.
   It imports no solver library.
@@ -2517,7 +2530,7 @@ branch of the framework.
 
   Then it writes one block of its own, the **parameters** block: each
   row's default and what the case asks, fenced by markers declared once in
-  `femkit/engines/form.py`. So a person opening the input reads where each
+  `femkit/programs/engines/form.py`. So a person opening the input reads where each
   value came from beside the value, with no record to look up.
 - **It runs at prep, in femkit's own process**, as a declared pure
   computation of the plan ([`api.md`](api.md) § 3). `study prep`'s stages
@@ -3255,7 +3268,10 @@ case's solve and read (§ 10.1).
   - their difference, A − B, in that unit, a count's a whole number, and
     its relative size, |A − B| / max(|A|, |B|), a complex value's by its
     modulus. Where A and B are both 0, the relative size is 0: they agree
-    exactly;
+    exactly. A − B is exact: computed from the two numbers the store
+    holds, each read by `sentence.stored`, in the unit both are stored in,
+    then converted into the shown unit once, by `Units.between`
+    ([`core.md`](core.md) § 11), never from two values rounded first;
   - each side's outcomes (§ 10.1), whether its solve converged, its
     truncation and its mesh. Its truncation is none until a study states
     one (plan § 4, M9), and none is said as nothing. Its mesh is, for
@@ -3287,9 +3303,23 @@ case's solve and read (§ 10.1).
   verdict. What agreement means is an analysis's (§ 10.2), and M9's
   cross-engine check builds on this pairing. It changes nothing. It reads
   each case's observables by `result show`'s one reader, shared, never
-  copied. Its outcome is data, as `result show`'s is, and only its report
-  writes it, each number by the one way, `number_text`
-  ([`core.md`](core.md) § 12).
+  copied (`results/readings.py`). Its outcome is data, as `result show`'s
+  is, and only its report writes it, each number by the one way,
+  `number_text` ([`core.md`](core.md) § 12).
+- **The comparison itself is one function, `femkit/programs/compare.py`,**
+  in the programs layer's first level beside the store
+  ([`framework.md`](framework.md) § 1.1), so `result compare`, a later
+  analysis and a script of the person's call the same one by one name. It
+  takes two files' contents as the store's reader gives them, plain data
+  (§ 3), and needs nothing of femkit's but the store's rule of
+  coordinates, so it imports no model and no unit table. For each value
+  both hold in one unit, it gives A, B, A − B exact, a fraction or a
+  `Complex` read by `sentence.stored`, and the relative size. An array it
+  compares point by point where both hold the same coordinates, as stored,
+  and keeps its largest difference with its sign and its point. It names
+  every mismatch: a value one side lacks, two units, two sets of
+  dimensions or of coordinates. `result compare` hands it both sides'
+  contents, then converts A, B and A − B into the shown unit once each.
 
 - **Each command is declared in the lowest package that can do it**
   ([`api.md`](api.md) § 6). `project new`, `project list`,
@@ -3400,20 +3430,20 @@ text editor ([`web.md`](web.md)).
 |---|---|
 | a project's tree, the one door, what femkit writes | `femkit/projects/` ([`projects.md`](projects.md)) |
 | materials, the library, importers, a property's data for a case | `femkit/materials/` ([`materials.md`](materials.md)) |
-| the script's contract, mesh recipes, the groups a conversion keeps | `femkit/geometry/` ([`geometry.md`](geometry.md)). The programs that run in an environment lie elsewhere: the stage programs in `femkit/engines/stages/`, and each engine's conversions in its package. Their documents are in `femkit/engines/stages/documents.py` |
+| the script's contract, mesh recipes, the groups a conversion keeps | `femkit/geometry/` ([`geometry.md`](geometry.md)). The programs that run in an environment lie elsewhere: the stage programs in `femkit/programs/stages/`, and each engine's conversions in its package. Their documents are in `femkit/programs/documents.py` |
 | stages, the workflow graph, folder writing, a change's impact | `femkit/workflow/` ([`workflow.md`](workflow.md)) |
 | physics, study, observables part and case schemas; making a study's cases, and case IDs; a value varying in space, checked; matching and the match report; customization resolution; the input writer's form rendered as text by femkit's one renderer, and the check of the text against femkit's list of what it rendered; a solve's preparation record; the proof record's schema; the graph | `femkit/models/` ([`framework.md`](framework.md) § 1) |
-| output translators: femkit's standard ones, and the person's own, a part kind of the project, run where `observe.py` runs; each run by the one runner of the person's Python | `femkit/data/translators/`; the project's own; `femkit/engines/person/` ([`workflow.md`](workflow.md) § 2.4). They come with T |
-| the observe stage: its kind declared with the others, its program femkit's, an entry of `programs.toml` | `femkit/data/stages.toml`, `femkit/data/programs.toml`; `femkit/engines/person/` ([`workflow.md`](workflow.md) § 2.1; [`framework.md`](framework.md) § 1) |
+| output translators: femkit's standard ones, and the person's own, a part kind of the project, run where `observe.py` runs; each run by the one runner of the person's Python | `femkit/data/translators/`; the project's own; `femkit/programs/runners/` ([`workflow.md`](workflow.md) § 2.4). They come with T |
+| the observe stage: its kind declared with the others, its program femkit's, an entry of `programs.toml` | `femkit/data/stages.toml`, `femkit/data/programs.toml`; `femkit/programs/runners/` ([`workflow.md`](workflow.md) § 2.1; [`framework.md`](framework.md) § 1) |
 | `formulation verify`, `result show`, `result compare`, analyses | `femkit/results/`, a domain after `models`, since it reads runs |
 | formulations, the property list, dispersion models, the meshers and converters, the project layout | `femkit/data/`, under schema ([`definitions.md`](definitions.md) § 1) |
 | units: the grammar, exact values, the unit table | `femkit/core/units.py`, `femkit/data/units.toml` ([`core.md`](core.md) § 11) |
-| a typed value's declaration, and the one typed model of a stored variable that each file of the one store is read by | `femkit/models/typed.py` (§ 3); the store's vocabulary and its rule of coordinates in its one writer, `femkit/engines/person/values.py` |
+| a typed value's declaration, and the one typed model of a stored variable that each file of the one store is read by | `femkit/models/typed.py` (§ 3); the store's vocabulary and its rule of coordinates in its one writer, `femkit/programs/store.py` |
 | an engine's map, its route, and what holds for every formulation it solves | `femkit/data/engines/<engine>/`, its files listed once in [`translation.md`](translation.md) § 11; its extension points and engine-only options come with M8 |
-| the documents crossing into an environment | `femkit/engines/`, standard library only. The stages' documents are in `femkit/engines/stages/documents.py` (§ 9.1) |
-| an engine's code: its parser, `parser.py`, which knows its engine's formats, by the one API of `femkit/engines/parsing.py` (§ 9.1), and the rest of its files | `femkit/engines/<engine>/`, its files listed once in [`translation.md`](translation.md) § 11 |
-| the main loop, the tables' layout, the status and the read of every engine whose input is a program | femkit's one program package, `femkit/engines/program/` ([`translation.md`](translation.md) § 12) |
-| the form's schema (the writer input, and what an input writer returns), and the markers of the blocks femkit renders into an input, once | `femkit/engines/form.py` (§ 9.1) |
+| the documents crossing into an environment | `femkit/programs/`, standard library only. The stages' documents are in `femkit/programs/documents.py` (§ 9.1) |
+| an engine's code: its parser, `parser.py`, which knows its engine's formats, by the one API of `femkit/programs/engines/parsing.py` (§ 9.1), and the rest of its files | `femkit/programs/engines/<engine>/`, its files listed once in [`translation.md`](translation.md) § 11 |
+| the main loop, the tables' layout, the status and the read of every engine whose input is a program | femkit's one program package, `femkit/programs/engines/program/` ([`translation.md`](translation.md) § 12) |
+| the form's schema (the writer input, and what an input writer returns), and the markers of the blocks femkit renders into an input, once | `femkit/programs/engines/form.py` (§ 9.1) |
 | a field's formula: its grammar and its functions | `femkit/core/units.py`, `femkit/data/units.toml` ([`core.md`](core.md) § 11.1) |
 | the netCDF files of a field's data the person brings | the project's `data/` ([`projects.md`](projects.md) § 2) |
 | the proof record | `<prefix>/.femkit/proofs.json` ([`envs.md`](envs.md) § 4.3) |

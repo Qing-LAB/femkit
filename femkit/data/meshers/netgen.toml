@@ -12,8 +12,8 @@ dimensions = [2, 3]
 # true shapes, designed and measured with slice 2 (geometry.md § 6).
 orders = [1]
 order = "recipe"
-program = "stages/netgen_mesh.py"
-# The last argument is the carry's tolerance (stages/carry.py): a piece and one of Netgen's shapes
+program = "programs/stages/netgen_mesh.py"
+# The last argument is the carry's tolerance (programs/stages/carry.py): a piece and one of Netgen's shapes
 # are the same where each coordinate of their centres differs by at most it times the geometry's
 # extent, the diagonal of its bounding box, and their measures by at most it times the extent raised
 # to the piece's dimension. Measured 2026-12-09, Gmsh 4.15.2 reading the pieces from geometry.xao and
@@ -23,7 +23,7 @@ program = "stages/netgen_mesh.py"
 # at a thousand times the size; the closest other shape of a piece's dimension lay 6e-2 of the
 # extent away. 1e-9 lies a hundred times above the one and far below the other.
 arguments = ["{recipe}", "{geometry}", "{groups}", "{mesh}", "{regions}", "{report}", "1e-9"]
-check = ["{python}", "{zip}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}", "{report}"]
+check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}", "{report}"]
 reads = { geometry = "geometry/brep", groups = "geometry/groups" }
 writes = { mesh = "mesh/netgen-vol", regions = "mesh/regions", report = "mesh/report" }
 keeps = { 2 = ["body", "boundary"], 3 = ["body", "boundary", "two_below", "three_below"] }

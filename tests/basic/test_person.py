@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import threading
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
 import pytest
 from pydantic import Field
@@ -17,7 +17,8 @@ from pydantic import Field
 from femkit.core import persist
 from femkit.core.schema import Model
 from femkit.core.sentence import Piece
-from femkit.engines.person import functions, values
+from femkit.core import python
+from femkit.programs import store
 
 OBSERVE = """import numpy as np
 import os
@@ -52,7 +53,7 @@ def test_a_file_of_functions_is_read_without_running_it_each_signature_and_each_
     signature each function must have"; framework.md § 5; models.md § 5.2)."""
     mark = tmp_path / "ran"
     text = OBSERVE.format(mark=str(mark))
-    written = functions.read(text, name="observe.py", modules=["numpy", "xarray"])
+    written = python.read(text, name="observe.py", modules=["numpy", "xarray"])
     assert {n: f.arguments for n, f in written.functions.items()} == {
         "potential_middle": 1, "energy_low": 2, "everything": None, "helper": 0}
     lines = text.splitlines()
@@ -60,7 +61,7 @@ def test_a_file_of_functions_is_read_without_running_it_each_signature_and_each_
     assert faults == {("bad-import", lines.index("import os") + 1),
                       ("top-level", lines.index(f"open({str(mark)!r}, \"w\")") + 1)}
     assert all(f.sentence.values["file"] == (Piece("observe.py", True),) for f in written.faults) and not mark.exists()
-    plus = functions.read(text, name="observe.py", modules=["numpy", "xarray"], always=["math", "cmath"])
+    plus = python.read(text, name="observe.py", modules=["numpy", "xarray"], always=["math", "cmath"])
     (bad,) = [f for f in plus.faults if f.code == "bad-import"]          # what it may import: one list
     allowed = bad.sentence.values["allowed"]                              # (core.md § 12)
     assert [p.text for p in allowed if p.apart] == ["numpy", "xarray", "math", "cmath"]
@@ -82,11 +83,11 @@ def test_a_number_returned_is_kept_as_its_declared_type(kind, returned, kept):
     "An `int` holds a whole number. A `float` may be written `10`, and is a double"; "a result that
     is not a finite number of its declared type" is "a finding at the file and the line")."""
     if kept is None:
-        with pytest.raises(values.Failed) as caught:
-            values.checked(kind, returned, 7)
+        with pytest.raises(store.Failed) as caught:
+            store.checked(kind, returned, 7)
         assert caught.value.line == 7 and caught.value.reason
     else:
-        got = values.checked(kind, returned, 3)
+        got = store.checked(kind, returned, 3)
         assert got == kept and type(got) is type(kept)
 
 
@@ -104,6 +105,8 @@ class Shape(Model):
 
 
 class Stored(Model):
+    READER: ClassVar = staticmethod(store.read)       # a file of the store, read by its one reader
+
     attributes: Shape
     variables: dict[str, Point]
 
@@ -150,10 +153,11 @@ def test_a_netcdf_file_of_the_store_is_read_by_its_model_its_schema_checked(tmp_
 def test_every_read_of_the_store_holds_the_one_process_wide_lock(tmp_path):
     """Fails if a read of a netCDF file of the store enters the netCDF-C library while another
     thread of the process holds the store's lock (core.md § 4: "Every call into the netCDF-C library
-    in the control process holds one process-wide lock, `persist.NETCDF_LOCK`")."""
+    in the control process holds one process-wide lock, the store's, `store.LOCK`, which its reader
+    holds")."""
     file = stored(tmp_path / "values.nc", gap=[1.0])
     done = threading.Event()
-    with persist.NETCDF_LOCK:
+    with store.LOCK:
         reader = threading.Thread(target=lambda: (persist.read_record(file, Stored), done.set()))
         reader.start()
         assert not done.wait(0.5)

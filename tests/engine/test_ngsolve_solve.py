@@ -16,8 +16,8 @@ import json
 import tomllib
 from pathlib import Path
 
-from femkit.engines import reporting
-from femkit.engines.program import tables
+from femkit.programs.engines import reporting
+from femkit.programs.engines.program import tables
 from tests.kit import ctx, inside, matched, staged
 
 #: The unit square, meshed by Netgen and saved in its own format with every group's name: the body
@@ -87,7 +87,7 @@ REPORT = {"domain": ["domain"], "left": ["left"], "right": ["right"], "sides": [
 
 def reported(work: Path) -> None:
     """The square's mesh's report, `report.json`, beside its mesh in ``work`` (`REPORT`)."""
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     documents.write(str(work / "report.json"), "report", documents.make("report", groups={
         g: {"regions": regions, "elements": 1} for g, regions in REPORT.items()}))
 
@@ -98,7 +98,7 @@ def ran(tmp_path: Path, text: str):
     folder and the result."""
     work = tmp_path / "run"
     work.mkdir()
-    main = staged("ngsolve/solve.py", work)
+    main = staged("programs/engines/ngsolve/solve.py", work)
     (work / "square.py").write_text(SQUARE)
     assert inside("ngsolve", ["python", "square.py", "mesh.vol"], work).ok
     reported(work)
@@ -191,8 +191,8 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     x = 0 and x = 1 cm (translation.md § 12.5: write, status and read; § 12.4: `values`, "the values the engine
     used, each with its section and its key in the tables"; models.md § 9.1)."""
     from femkit.definitions import catalogue
-    from femkit.engines import form, parsing
-    from femkit.engines.stages import documents
+    from femkit.programs.engines import form, parsing
+    from femkit.programs import documents
     from femkit.models import inputs as solving
 
     c = ctx()

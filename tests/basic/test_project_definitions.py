@@ -20,9 +20,9 @@ from tests import kit
 from tests.kit import laplace  # noqa: F401 -- a fixture
 from femkit.core import clock, dirs, persist, reading
 from femkit.core.units import Quantity
-from femkit.engines.person import definitions as program
-from femkit.engines.person import values as store
-from femkit.engines.person.values import SCHEMA
+from femkit.programs.runners import definitions as program
+from femkit.programs import store
+from femkit.programs.store import SCHEMA
 from femkit.models import definitions
 from femkit.projects import checking
 

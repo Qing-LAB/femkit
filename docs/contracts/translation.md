@@ -46,7 +46,7 @@ flowchart LR
 |---|---|---|---|
 | **keys** | everything you write that reaches an engine: a formulation's constants, the material properties it reads, its condition and source kinds and their parameters, the meaning of a dimension, the step kind, the numerics and the mesh recipe's settings. Each key is declared once, where femkit declares it (§ 3) | data | the formulations, the property list, and the schema of each part |
 | **map** | what one engine does with each key, at each level of group the key can stand on | data | `femkit/data/engines/<engine>/` |
-| **grammar** | how the engine's file is spelled: its sections, their numbers and links, quoting and comments. For an engine whose input is a program, the file is the case's tables, which femkit's one program package reads (§ 12) | code that decides nothing | the engine's parser, `femkit/engines/<engine>/parser.py`, its `write` |
+| **grammar** | how the engine's file is spelled: its sections, their numbers and links, quoting and comments. For an engine whose input is a program, the file is the case's tables, which femkit's one program package reads (§ 12) | code that decides nothing | the engine's parser, `femkit/programs/engines/<engine>/parser.py`, its `write` |
 | **outcome** | what happened to each line you wrote | a report | `study match`, the preview of each solve, and prep's result |
 
 **Only the map decides.** For each key, the map says whether its line is
@@ -196,7 +196,7 @@ files, which hold the mesh recipe's rows and the levels each keeps (§ 6.5).
   closed lists are shared with femkit's programs, which cannot read that
   model: a group's levels (§ 4), what a section is written for (§ 6.4),
   and the outcomes (§ 5), by which the grammar writes a line or its note,
-  held with the form of an engine's input, `femkit/engines/form.py`. Each
+  held with the form of an engine's input, `femkit/programs/engines/form.py`. Each
   is held once where its section says, and the schema model reads it
   there.
 
@@ -269,7 +269,7 @@ input is written for is another list (§ 6.4).
 
 The four words are held once, beside the one reader of a group's level
 from its dimension, in the stage programs' documents module,
-`femkit/engines/stages/documents.py`, which femkit's programs and its own
+`femkit/programs/documents.py`, which femkit's programs and its own
 process share ([`framework.md`](framework.md) § 5). The map's schema model,
 the meshers' and the converters' `keeps`, the formulations' `levels`, the
 match and the grammar read them there. A dimension the frame holds no group
@@ -472,14 +472,14 @@ which levels and choices these are.
 - `syntax`: the engine's syntax table for a field's formula: its spelling
   of each operator, each function, `pi` and each coordinate, and the line
   that names the coordinates a formula reads. The one speller of a formula,
-  `femkit/engines/form.py`, spells by it ([`core.md`](core.md) § 11.1);
+  `femkit/programs/engines/form.py`, spells by it ([`core.md`](core.md) § 11.1);
 - `sections`: the closed list of its input's sections, in the order the
   input holds them, each with what it is written for: the case, each step,
   each physics or each group. The grammar writes a section once for each
   of what it is written for: Elmer's `Simulation` once for the case, its
   `Boundary Condition` once for each group that has one. These four words
   are one closed list, held once with the form of an engine's input,
-  `femkit/engines/form.py` ([`models.md`](models.md) § 9.1), which the
+  `femkit/programs/engines/form.py` ([`models.md`](models.md) § 9.1), which the
   map's schema model and the tables' layout read. It is never called a
   level, which is a group's (§ 4). For an engine whose input is a program,
   the sections, each with what it is written for, have one home, the
@@ -903,9 +903,9 @@ does not hold.
   binds each set in turn ([`models.md`](models.md) § 10.1).
 
 The values document's form is defined once, in the stages' documents
-module, `femkit/engines/stages/documents.py`, beside every other document
+module, `femkit/programs/documents.py`, beside every other document
 that crosses into an environment ([`framework.md`](framework.md) § 5). Its
-owner is `femkit/engines/person/`, which runs every script of yours.
+owner is `femkit/programs/runners/`, which runs every script of yours.
 
 Not built yet: a translator's `translate.py`, with its part kind (plan § 4,
 T).
@@ -962,20 +962,20 @@ names what an engine declares points here.
 | `femkit/data/engines/<engine>/engine.toml` | what holds for every formulation of the engine (§ 6.4): its parser and, for an engine whose input is a program, its solve entry; its units, its syntax, its sections where its input is a file (for an engine whose input is a program they are the tables' layout's, § 12.1), what every input states and none states, the formulations it solves, its route and so the levels it keeps, its fixed lines and defaults, and the rows of femkit's own values |
 | `femkit/data/engines/<engine>/formulations/<formulation>.toml` | its map of each formulation it solves (§ 6.1) |
 | its line in the run layer's one table ([`jobs.md`](jobs.md)) | the environment it runs in, and its GPU environment. How each is installed is its own file, `femkit/data/environments/<environment>.toml`, which names no engine ([`envs.md`](envs.md) § 3) |
-| `femkit/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its `status` and its `read` ([`models.md`](models.md) § 9.1); for an engine whose input is a program, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
-| `femkit/engines/<engine>/fixtures/` | the measured runs that check its rows, each named once in `measured.json` (§ 8), and those its parser declares for the one generic test of a parser |
-| its conversions, such as `femkit/engines/elmer/convert.py` | the programs of the converters its route names, which turn a mesh into the engine's own and write its report ([`geometry.md`](geometry.md) § 8) |
-| `femkit/engines/<engine>/checks/` | its environment's check programs: small numerical problems run inside the environment, each writing the common summary ([`envs.md`](envs.md) § 6.4) |
-| `femkit/engines/<engine>/__init__.py` | what it registers: its readers of its own output, such as a solver's log, each under an ID, and, where its version command prints its version too irregularly for the last line to be it, its version reader, `read_version`, as Elmer's does ([`envs.md`](envs.md) § 3.2) |
+| `femkit/programs/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its `status` and its `read` ([`models.md`](models.md) § 9.1); for an engine whose input is a program, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
+| `femkit/programs/engines/<engine>/fixtures/` | the measured runs that check its rows, each named once in `measured.json` (§ 8), and those its parser declares for the one generic test of a parser |
+| its conversions, such as `femkit/programs/engines/elmer/convert.py` | the programs of the converters its route names, which turn a mesh into the engine's own and write its report ([`geometry.md`](geometry.md) § 8) |
+| `femkit/programs/engines/<engine>/checks/` | its environment's check programs: small numerical problems run inside the environment, each writing the common summary ([`envs.md`](envs.md) § 6.4) |
+| `femkit/programs/engines/<engine>/readers.py` | what it registers: its readers of its own output, such as a solver's log, each under an ID, `READERS`, none where it has none, and, where its version command prints its version too irregularly for the last line to be it, its version reader, `read_version`, as Elmer's does ([`envs.md`](envs.md) § 3.2). The definitions' catalogue imports it by the engine's name, as its folder in `femkit/data/engines/` declares it, and never searches folders; its package's `__init__.py` holds its docstring alone ([`framework.md`](framework.md) § 1). That one import is where both are taken from: the check runner's reader and the `manifest` step's version reader, the last line where the engine registers none, so an engine's readers load together or its declaration fails to load |
 | its finalizers, with M8 | each applies a kind of customization ([`models.md`](models.md) § 8) |
-| `femkit/engines/<engine>/femkit_<engine>.py`, for an engine whose input is a program | femkit's library for the engine, one API whose functions each take a table, among them those the main loop calls (§ 12; [`models.md`](models.md) § 9.1) |
-| `femkit/engines/<engine>/formulations/<formulation>.py`, for an engine whose input is a program | one module for each formulation it solves, answering the one `parts` call (§ 12.3) |
-| `femkit/engines/<engine>/solve.py`, for an engine whose input is a program | its solve entry: the program its solve runs, which hands femkit's main loop the engine's name, its library and its modules (§ 12.2) |
+| `femkit/programs/engines/<engine>/femkit_<engine>.py`, for an engine whose input is a program | femkit's library for the engine, one API whose functions each take a table, among them those the main loop calls (§ 12; [`models.md`](models.md) § 9.1) |
+| `femkit/programs/engines/<engine>/formulations/<formulation>.py`, for an engine whose input is a program | one module for each formulation it solves, answering the one `parts` call (§ 12.3) |
+| `femkit/programs/engines/<engine>/solve.py`, for an engine whose input is a program | its solve entry: the program its solve runs, which hands femkit's main loop the engine's name, its library and its modules (§ 12.2) |
 
 Each program and module among them is an entry of `programs.toml`
 ([`workflow.md`](workflow.md) § 2.1). An engine whose input is a
 program takes its main loop, its tables' layout, its status and its read
-from femkit's one program package, `femkit/engines/program/` (§ 12).
+from femkit's one program package, `femkit/programs/engines/program/` (§ 12).
 
 **Each extension is files.** No code path is added for one engine, one
 formulation or one key.
@@ -1017,12 +1017,12 @@ the person, 2026-12-03: "a master/main loop … which would have a
 table/registration of groups of equations with the sequence how to solve
 each one … and feed back their results which will be coupled at the main
 loop"). What every such engine runs the same way is femkit's, written once:
-one package, `femkit/engines/program/`, shared by every such engine
+one package, `femkit/programs/engines/program/`, shared by every such engine
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decision 5). It holds the tables' layout, the main loop and the one call a
 formulation's module answers; and on them, the status and the read. It is
 the same text for every case and every such engine. The run's messages are
-written and read through the reporting module, `femkit/engines/reporting.py`,
+written and read through the reporting module, `femkit/programs/engines/reporting.py`,
 which every parser shares too (§ 12.4). The engine brings its library, one
 module for each formulation it solves, and its solve entry, which joins
 them to the main loop (§ 11).
@@ -1033,7 +1033,7 @@ no engine, and an engine never imports another engine
 ([`framework.md`](framework.md) § 1). An engine reaches the package by two
 programs of its own:
 
-- **Its solve entry**, `femkit/engines/<engine>/solve.py`, is the program
+- **Its solve entry**, `femkit/programs/engines/<engine>/solve.py`, is the program
   its solve runs, which its `engine.toml` names, `[parser] solve`. It
   imports the main loop, the engine's library and each formulation's
   module, and hands the main loop the engine's name, its library and its
@@ -1199,7 +1199,7 @@ unified api to log/provide output messages for the parser for ngsolver (as
 a presentation of results in the UI) to understand, mimicing/mirroring what
 elmer provides, other than the actual data storage"). They are written and
 read by one small standard-library module of femkit's, the reporting module,
-`femkit/engines/reporting.py`, a module of the main loop's entry in
+`femkit/programs/engines/reporting.py`, a module of the main loop's entry in
 `programs.toml` and of every parser's. The main loop and the engine's
 library call it:
 

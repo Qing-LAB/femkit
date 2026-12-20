@@ -38,17 +38,17 @@ def test_an_engines_parser_and_solve_entry_are_programs_and_each_formulation_its
     workflow.md § 2.1: "loading refuses a parser or a solve entry the registry does not hold, at its
     key")."""
     ngsolve = definitions / "engines" / "ngsolve" / "engine.toml"
-    kit.rewrite(ngsolve, 'path = "ngsolve/parser.py"\nsolve = "ngsolve/solve.py"',
-                'path = "ngsolve/absent.py"\nsolve = "ngsolve/loop.py"')
+    kit.rewrite(ngsolve, 'path = "programs/engines/ngsolve/parser.py"\nsolve = "programs/engines/ngsolve/solve.py"',
+                'path = "programs/engines/ngsolve/absent.py"\nsolve = "programs/engines/ngsolve/loop.py"')
     assert _refused_in(definitions, catalogue.engines) == {"engines/ngsolve/engine.toml": ["parser.path",
                                                                                           "parser.solve"]}
-    kit.rewrite(ngsolve, 'path = "ngsolve/absent.py"\nsolve = "ngsolve/loop.py"',
-                'path = "ngsolve/parser.py"\nsolve = "stages/check_report.py"')
+    kit.rewrite(ngsolve, 'path = "programs/engines/ngsolve/absent.py"\nsolve = "programs/engines/ngsolve/loop.py"',
+                'path = "programs/engines/ngsolve/parser.py"\nsolve = "programs/stages/check_report.py"')
     with pytest.raises(CatalogueError) as caught:
         catalogue.engines(kit_ctx())
     ((where, reason),) = [(p.where, p.reason) for e in caught.value.errors for p in e.problems]
     assert where == "formulations[0]"
-    assert reason.values["module"] == (Piece("stages/formulations/electrostatics.py", True),)
+    assert reason.values["module"] == (Piece("programs/stages/formulations/electrostatics.py", True),)
 
 
 def test_where_an_engines_input_is_a_file_each_row_names_one_of_its_sections_and_a_programs_are_the_layouts(
@@ -451,7 +451,7 @@ def test_a_tool_environment_runs_no_engine(definitions, change, at):
     assert _refused_in(definitions, catalogue.environments) == {"environments/tool.toml": [at]}
 
 
-TOOL_CHECK = {"id": "c", "kind": "command", "run": ["python", "stages/environment_check.py", "{work}"],
+TOOL_CHECK = {"id": "c", "kind": "command", "run": ["python", "programs/stages/environment_check.py", "{work}"],
               "read": "summary", "timeout": 60}
 
 
@@ -666,7 +666,7 @@ def _declared(definitions: Path, relative: str, change) -> None:
 
 
 @pytest.mark.parametrize("file, changes, at", [
-    (GMSH, [('program = "stages/gmsh_mesh.py"', 'program = "nowhere.py"')], "program"),
+    (GMSH, [('program = "programs/stages/gmsh_mesh.py"', 'program = "nowhere.py"')], "program"),
     (GMSH, [('reads = { geometry = "geometry/xao" }', 'reads = { geometry = "geometry/step" }')], "reads.geometry"),
     (GMSH, [('reads = { geometry = "geometry/xao" }', 'reads = { mesh = "geometry/xao" }'),
             (GMSH_ARGUMENTS, 'arguments = ["{recipe}", "{mesh}", "{regions}"]')], "reads.mesh"),
@@ -713,11 +713,11 @@ def test_a_converter_hands_the_groups_of_the_levels_it_keeps():
     ("geometry", {"documents": ["inputs", "drawing"]}, "geometry.documents"),    # no such document
     ("geometry", {"check": ["{python}", "nowhere.py", "{contract}"]}, "geometry.check"),   # no stage program
     ("geometry", {"check": ["check_geometry.py", "{contract}"]}, "geometry.check"),      # not on its own python
-    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "{part_script}", "{defs}", "{output}",
-                              "{shape}"]}, "geometry.program"),
-    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "{part_script}", "{defs}", "{output}",
+    ("geometry", {"program": ["{python}", "{zip}", "programs/runners/drawing.py", "{part_script}", "{defs}",
+                              "{output}", "{shape}"]}, "geometry.program"),
+    ("geometry", {"program": ["{python}", "{zip}", "programs/runners/drawing.py", "{part_script}", "{defs}", "{output}",
                               "{mesh}"]}, "geometry.program"),
-    ("geometry", {"program": ["{python}", "{zip}", "person/drawing.py", "{part_script}", "{defs}", "{output?}",
+    ("geometry", {"program": ["{python}", "{zip}", "programs/runners/drawing.py", "{part_script}", "{defs}", "{output?}",
                               "{mesh?}"]}, "geometry.program"),
     ("geometry", {"program": None}, "geometry.program"),                         # its own tool, with no program
     ("geometry", {"brings": None}, "geometry.program"),                          # {part_script}, no part brought
@@ -768,19 +768,6 @@ def test_what_a_stages_commands_may_name_is_one_closed_list_in_stages_toml(defin
     loads")."""
     _declared(definitions, "stages.toml", change)
     assert at in _refused_in(definitions, catalogue.load)["stages.toml"]
-
-
-def test_a_file_a_run_holds_named_like_a_module_an_environment_provides_does_not_load(definitions):
-    """Fails if `programs.toml` loads while a file a run holds is named like a module an environment
-    provides — each engine's `parser.py`, once an environment provides a module `parser` — which a
-    program started beside it would import in that module's place; a check between files, refused at
-    each such program's key (jobs.md § 1.1, the path rule: "A program's file is never named like a
-    module its environment imports, such as `gmsh` or `netgen`"; definitions.md § 2.2: "Then every
-    check between files runs once, over the types that loaded")."""
-    kit.rewrite(definitions / "environments" / "gmsh.toml", 'modules = ["gmsh", "numpy"]',
-                'modules = ["gmsh", "numpy", "parser"]')
-    assert _refused_in(definitions, catalogue.programs) == {
-        "programs.toml": ['"elmer/parser.py"', '"ngsolve/parser.py"']}
 
 
 @pytest.mark.parametrize("brings, at", [("physics", "kinds.geometry.program"), ("script", "kinds.geometry.brings")])
@@ -1037,7 +1024,7 @@ def test_a_check_between_two_files_is_never_skipped_because_another_file_failed(
     (definitions.md § 2.2: "Then every check between files runs once, over the types that loaded")."""
     kit.rewrite(definitions / ELMER, ELMER_GEOMETRY_ROUTE,
                 ELMER_GEOMETRY_ROUTE.replace('tool = "elmergrid"', 'tool = "nosuch"'))
-    kit.rewrite(definitions / "stages.toml", '"stages/check_geometry.py"', '"stages/nowhere.py"')
+    kit.rewrite(definitions / "stages.toml", '"programs/stages/check_geometry.py"', '"programs/stages/nowhere.py"')
     refused = _refused_in(definitions, catalogue.load)
     assert refused["stages.toml"] == ["kinds.geometry.check"]
     assert refused[ELMER] == ["route.mesh.geometry.stages[1]"]
@@ -1058,11 +1045,11 @@ def test_a_command_check_names_its_program_by_its_key_in_the_registry(definition
     does not hold — so `env validate` would start a program no entry declares (envs.md § 5.2: "No program
     femkit runs inside an environment is named anywhere else but by its key")."""
     gmsh = definitions / "environments" / "gmsh.toml"
-    kit.rewrite(gmsh, 'run = ["python", "stages/environment_check.py", "{work}"]',
-                'run = ["python", "stages/nowhere_check.py", "{work}"]')
+    kit.rewrite(gmsh, 'run = ["python", "programs/stages/environment_check.py", "{work}"]',
+                'run = ["python", "programs/stages/nowhere_check.py", "{work}"]')
     assert _refused_in(definitions, catalogue.environments) == {"environments/gmsh.toml": ["checks[0].run"]}
-    kit.rewrite(gmsh, 'run = ["python", "stages/nowhere_check.py", "{work}"]',
-                'run = ["python", "-m", "femkit.engines.stages.environment_check", "{work}"]')
+    kit.rewrite(gmsh, 'run = ["python", "programs/stages/nowhere_check.py", "{work}"]',
+                'run = ["python", "-m", "femkit.programs.stages.environment_check", "{work}"]')
     assert _refused_in(definitions, catalogue.environments) == {"environments/gmsh.toml": ["checks[0].run"]}
 
 

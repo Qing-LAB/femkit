@@ -31,8 +31,9 @@ formulation's module in its solve entry's chain, each hook a function of its par
 its route (`routed`); and its rows held to femkit's keys at every level its routes keep that a key
 may stand on — a condition's or a source's kind on the levels its formulation declares (models.md
 § 4.3) — each property's `body` row stating its placeholder (`kept`, `complete`). Every reader takes
-an engine from the catalogue's `engines`, its parser from it (`Engine.parser_module`), imported here
-alone.
+an engine from the catalogue's `engines`: its parser from it (`Engine.parser_module`), and the readers
+its adapter registers (`Engine.readers`, `Engine.read_version`), each imported here alone, by the
+engine's name.
 
 Keys a part's schema declares — the study's numerics, a mesh recipe's settings — are the models' and
 the geometry's, above this domain in the layers' order: `schema check` holds the rows of those keys to
@@ -58,9 +59,10 @@ from femkit.core.units import UnitError, Units
 from femkit.definitions.formulations import FAMILIES
 from femkit.definitions.programs import is_path, module_of, reached
 from femkit.definitions.stages import ENGINE, GIVES, RANKS
-from femkit.engines import form
-from femkit.engines.program import tables
-from femkit.engines.stages import documents
+from femkit.programs import documents
+from femkit.programs.engines import form
+from femkit.programs.engines.program import tables
+from femkit.programs.outputs import Reader, VersionReader, last_line
 
 # ------------------------------------------------------------------ the closed lists
 
@@ -563,7 +565,7 @@ class EngineParser(Model):
     input is a program, its solve entry, `solve`, which runs femkit's main loop (translation.md § 12).
     Where its read runs is the run layer's one table's (jobs.md § 1.3)."""
 
-    path: str = Field(description="its path from femkit/engines/, an entry of `programs.toml`")
+    path: str = Field(description="its path from femkit/, an entry of `programs.toml`")
     solve: str | None = Field(default=None, description="for an engine whose input is a program, its solve entry, "
                                                         "which runs femkit's main loop, by its path, an entry of "
                                                         "`programs.toml`; the form's command names it `{solve}`",
@@ -654,12 +656,15 @@ class Engine:
     """One engine, as its one loader returns it, checked (translation.md §§ 3, 8): its name, its
     `engine.toml`, its map of each formulation it solves, and its input's sections, each with what it
     is written for — `engine.toml`'s where its input is a file, the tables' layout's where it is a
-    program."""
+    program; and what its adapter registers (`adapter`, translation.md § 11): its readers of its own
+    output, each by its ID, and the reader of its version command's version."""
 
     name: str
     declared: EngineFile
     maps: Mapping[str, FormulationMap]
     sections: Mapping[str, str]
+    readers: Mapping[str, Reader]
+    read_version: VersionReader
 
     @property
     def route(self) -> Route:
@@ -689,6 +694,28 @@ class Engine:
                      for r in [dict(self.maps[f].rows()).get(place)] if r is not None), None)
 
 
+#: Where an engine's adapter lies, by the engine's name, as its folder in `femkit/data/engines/` declares
+#: it (translation.md § 11): its readers, imported by that name alone, never found by a search.
+ADAPTER = "femkit.programs.engines.{name}.readers"
+
+
+def adapter(name: str) -> tuple[dict[str, Reader], VersionReader, list[tuple[str, Sentence]]]:
+    """What the engine ``name``'s adapter registers (translation.md § 11): its readers, `READERS`; its
+    version reader, `read_version`, or the last line where it registers none; and, where it does not
+    load or registers no `READERS`, that, at its `engine.toml` — so an engine's readers load together
+    with it, or its declaration fails to load."""
+    module = ADAPTER.format(name=name)
+    try:
+        held = importlib.import_module(module)
+    except ImportError as exc:
+        return {}, last_line, [("", say("its readers, {module}, do not load: {why}", module=module,
+                                        why=Sentence.plain(str(exc))))]
+    if not isinstance(getattr(held, "READERS", None), dict):
+        return {}, last_line, [("", say("its readers, {module}, register no {readers}", module=module,
+                                        readers="READERS"))]
+    return dict(held.READERS), getattr(held, "read_version", last_line), []
+
+
 #: A file's problems, each at its key: those of an engine's `engine.toml`, by None, and of its map of a
 #: formulation, by the formulation's name.
 Problems = dict[str | None, list[tuple[str, Sentence]]]
@@ -699,9 +726,10 @@ def assembled(name: str, declared_: EngineFile, maps: Mapping[str, FormulationMa
     § 3), and what is wrong within its own files: a formulation it lists with no map, or a map of a
     formulation it does not list; its sections — `engine.toml`'s where its input is a file, the
     tables' layout's where it is a program, never both; and each row's, fixed line's and default's
-    section one of them (translation.md §§ 6.4, 8)."""
+    section one of them (translation.md §§ 6.4, 8); and its adapter, which loads with it (`adapter`)."""
     found: Problems = {}
-    own = [(f"formulations[{n}]", say("{formulation} has no map beside its {file}", formulation=f, file="engine.toml"))
+    readers, read_version, own = adapter(name)
+    own += [(f"formulations[{n}]", say("{formulation} has no map beside its {file}", formulation=f, file="engine.toml"))
            for n, f in enumerate(declared_.formulations) if f not in maps]
     for f in maps:
         if f not in declared_.formulations:
@@ -726,7 +754,8 @@ def assembled(name: str, declared_: EngineFile, maps: Mapping[str, FormulationMa
                 found.setdefault(f, []).extend(problems)
     if own:
         found[None] = own
-    return Engine(name=name, declared=declared_, maps=dict(maps), sections=dict(sections)), found
+    return Engine(name=name, declared=declared_, maps=dict(maps), sections=dict(sections), readers=readers,
+                  read_version=read_version), found
 
 
 def _sectioned(fixed: list[Fixed], defaults: Mapping[str, Default], rows: Iterable[tuple[tuple[str, ...], Row]],

@@ -869,7 +869,7 @@ solve's folder, prints how its run enters `ngsolve`, your activation
 (chapter 1), and the command:
 
 ```text
-the command: /home/you/miniforge3/envs/femkit-ngsolve/bin/python femkit.zip ngsolve/solve.py tables.toml messages.jsonl
+the command: /home/you/miniforge3/envs/femkit-ngsolve/bin/python femkit.zip programs/engines/ngsolve/solve.py tables.toml messages.jsonl
 entered by: eval "$(/home/you/miniforge3/bin/conda shell.bash hook)"
 entered by: conda activate femkit-ngsolve
 ```
@@ -882,7 +882,7 @@ cp -rL ~/femkit-projects/square/runs/potential_distribution/local/solve/<id>/run
 cd ~/by-hand
 eval "$(/home/you/miniforge3/bin/conda shell.bash hook)"
 conda activate femkit-ngsolve
-python femkit.zip ngsolve/solve.py tables.toml messages.jsonl
+python femkit.zip programs/engines/ngsolve/solve.py tables.toml messages.jsonl
 ```
 
 It writes `nodes.npz` and `messages.jsonl` again. The run script itself,

@@ -185,10 +185,11 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] T's slices 2–5 (15–18), 18b, 18c, 18d.
-2. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
+1. [ ] **14w**, the layers: B, the core in one line. Then 14x.
+2. [ ] T's slices 2–5 (15–18), 18b, 18c, 18d.
+3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
-3. [ ] **22 M4**, M8, M9, R4, the bowtie.
+4. [ ] **22 M4**, M8, M9, R4, the bowtie.
 
 ### The checklist (the person, 2026-11-29: "a reasonable itemized checklist to finish in the logical priority and complexity and dependency")
 
@@ -257,8 +258,8 @@ has not given yet; such an item is built only after it.
         and literals in `models/inputs.py` (`"material"`, `"group"`) and
         `models/defs.py` (`BY_GROUP`, `"group"`);
       - the values document's "first set" rule spelled twice:
-        `engines/person/project/definitions.py` and
-        `engines/person/drawing.py`;
+        `programs/runners/project/definitions.py` and
+        `programs/runners/drawing.py`;
       - prep's notes finding `left_out` and `approximated` lines through
         `inputs.noted` over the match (`jobs/study.py`), beside
         `identity.outcomes` over the record, which `framework.md` § 5
@@ -295,9 +296,28 @@ has not given yet; such an item is built only after it.
       words, or the test to the rule that replaced it (the person,
       2026-12-19: no audit of its own, the quotes on this list).
     - From slice 2's step 4b: the stage programs reading their arguments
-      two ways, `stages/check_report.py` by `argparse`, the others by
+      two ways, `programs/stages/check_report.py` by `argparse`, the others by
       counting `sys.argv`.
     S.
+
+**The layers** (the person, 2026-12-19: "lower layer api is called by higher
+layer api and never the other way"; "make sure this principle of api and
+framework level design is honored throughout this project")
+
+14w. [ ] The order inside each layer, and plain names (`framework.md`
+    § 1.1; `core.md` § 1): one step, with its contract text, the tests the
+    test designer lists, one builder, the tiers and one review:
+    - **B, the core in one line** (`core.md` § 1): "a next step" and what
+      makes one in `core/actions.py`, above the command line's mapping, a
+      refusal holding its steps by type alone; `persist.read_record` →
+      `schema.read_record`; `text.count` → `sentence.count`; femkit's
+      checkout in `paths`, `COMMAND` in `commandline`, `HOME_RULE` in
+      `homerule`; `config/settings.py`'s steps built from the verbs
+      femkit's start hands down; `models/definitions.py` importing
+      `models/study.py` at its top. M.
+14x. [ ] A script of the person's using femkit's `store` and `compare`, by
+    the one name 14w gives them: the import the static reader allows, the
+    modules a stage carries, what `project stubs` writes. After 14w. S–M.
 
 **The translation, the rest (T)**
 
@@ -391,7 +411,9 @@ has not given yet; such an item is built only after it.
 20. [ ] V: the person's figures on the page, and a quick look in the page
     (a VTK server or vtk.js, measured then). After T and 21. L.
 21. [ ] G's remainder: the keyboard, the templates' palette, the narrow
-    screen, the results view, the page's chapter, and each chapter of the
+    screen, the results view, a list field's items offered the field's
+    choices and a field of a fixed number of items shown as that many
+    slots (`result compare`'s two engines), the page's chapter, and each chapter of the
     manual saying where its actions are on the page. With them, the page's
     two drawings
     ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
@@ -621,7 +643,7 @@ each step uses is in `ngsolve` 6.2.2606 and `gmsh` 4.15.2 as installed
    § 4.3; `models.md` § 9.1): the parser's reading pass, `progress`, a
    member of its API, which its status ends, read by the monitor through
    the parser its request names; a run of sets read through
-   `stages/sets.py`; `progress.json`, shown by `job status` and
+   `programs/stages/sets.py`; `progress.json`, shown by `job status` and
    `case show`; the warning once, on a scheduler alone. *Acceptance:* a
    solve's monitor recording its progress in the engine's terms for Elmer
    and NGSolve, and its sets for a loop; `job status` of a running solve
@@ -681,7 +703,7 @@ template, `charged_square`, in both engines.
   each definition entering a case's formula with its value and its dimension;
   `Units.converted`, the one radian conversion, the tree handed with its
   operators; each engine's syntax table in its definition, and the one speller
-  in `engines/form.py` — Elmer's `Variable Coordinate 1, Coordinate 2` and
+  in `programs/engines/form.py` — Elmer's `Variable Coordinate 1, Coordinate 2` and
   `Real MATC "…tx(0)…"`, NGSolve's `x`, `y` — each function spelled held to
   the formula's values at given points; a formulation parameter's `varying`,
   `charge_density`'s `["formula", "data"]`; the checks at the field's key;
@@ -1532,8 +1554,6 @@ with no user went into 14i's cleanup (§ 4).
   model's optional fields); `ranks` means "launch this many" for `command` and
   "what the log must report" for `ctest`. One model per kind, as a
   discriminated union, and one table of what each kind does.
-- **The engine adapter is a set of module attributes** (`engines/__init__.py`);
-  a missing one raises `AttributeError` (exit 1), not `DefinitionError`.
 - **The web's plan digest covers human text** (a step's `describe` carries the
   free space), so it can call a plan stale when no fact changed — made of facts
   before M7's remainder.

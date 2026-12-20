@@ -1,6 +1,6 @@
 """Judging the toolchain (envs.md §§ 3.3, 4.1).
 
-`femkit/engines/toolchain.py` runs inside the environment and measures; this module decides
+`femkit/programs/toolchain.py` runs inside the environment and measures; this module decides
 whether the toolchain is proven and says what a person reads. No source is fetched before it is.
 """
 
@@ -14,8 +14,8 @@ from femkit.core import paths, process
 from femkit.core.schema import render
 from femkit.definitions.models import EnvironmentDefinition, Toolchain
 from femkit.definitions.programs import Program
-from femkit.engines import toolchain as program
-from femkit.engines.toolchain import LANGUAGES
+from femkit.programs import toolchain as program
+from femkit.programs.toolchain import LANGUAGES
 from femkit.envs.inside import Inside, reported
 
 RANKS = 2  # the MPI program's run: two ranks prove the launcher starts more than one

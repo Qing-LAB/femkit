@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -16,8 +16,8 @@ from femkit.core import persist
 from femkit.core.persist import read_json, write_json
 from femkit.core.schema import Model
 from femkit.definitions import catalogue
-from femkit.engines import parsing, reporting
-from femkit.engines.stages import documents
+from femkit.programs.engines import parsing, reporting
+from femkit.programs import documents, store
 from tests.kit import ctx, disk, inside, mesh, shipped, staged
 
 
@@ -32,8 +32,8 @@ def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_i
     kept = catalogue.converters(ctx())["elmergrid"].kept_shared(2)
     write_json(tmp_path / "handed.json", documents.make("handed", dimension=2, groups=contract["groups"],
                                                         keeps_shared=kept, tool="elmergrid"))
-    converted = inside("elmer", ["python", *staged("elmer/convert.py", tmp_path), "mesh.msh", "handed.json",
-                                 "mesh", "report.json"], tmp_path)
+    converted = inside("elmer", ["python", *staged("programs/engines/elmer/convert.py", tmp_path), "mesh.msh",
+                                 "handed.json", "mesh", "report.json"], tmp_path)
     assert converted.ok, converted.stdout
     report = documents.check("report", read_json(tmp_path / "report.json"))["groups"]
     regions = read_json(tmp_path / "regions.json")["groups"]
@@ -44,6 +44,8 @@ def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_i
 
 class _Stored(Model):
     """A file of the one store, as its one reader gives it."""
+
+    READER: ClassVar = staticmethod(store.read)       # a file of the store, read by its one reader
 
     attributes: dict[str, Any]
     variables: dict[str, Any]

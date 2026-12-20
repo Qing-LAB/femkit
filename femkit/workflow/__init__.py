@@ -28,7 +28,7 @@ geometry's promise, a finished run no longer used, a job still going — are the
 
 The stage kinds, artifacts, meshers, converters and each engine's route it reads are the shipped
 definitions (`femkit/definitions/stages.py`, `meshers.py`); the programs a stage runs, by their
-paths in `programs.toml`, under `femkit/engines/`. `project check` reads no stage: the models domain
+paths in `programs.toml`, under `femkit/programs/`. `project check` reads no stage: the models domain
 declares it (models.md § 11.1). Not built yet: the translate stages and the held-back stages (plan
 § 4, T).
 """

@@ -14,7 +14,7 @@ import pytest
 from femkit.core.sentence import Sentence
 from femkit.core.persist import read_json, write_json
 from femkit.definitions import catalogue
-from femkit.engines.stages import documents
+from femkit.programs import documents
 from tests import kit
 from tests.kit import DISK, ctx, inside, mesh, staged, template_geometry
 
@@ -43,8 +43,8 @@ def check(work: Path, contract: dict, *mesh: str):
     `geometry.brep`, its verdict into `checked.json` and its outputs' record into `outputs.json`;
     ``mesh``, the script's mesh where the contract declares one."""
     write_json(work / "contract.json", contract)
-    return inside("gmsh", ["python", *staged("stages/check_geometry.py", work), "contract.json", "geometry.xao",
-                           "groups.json", "geometry.brep", "checked.json", "outputs.json", *mesh], work)
+    return inside("gmsh", ["python", *staged("programs/stages/check_geometry.py", work), "contract.json",
+                           "geometry.xao", "groups.json", "geometry.brep", "checked.json", "outputs.json", *mesh], work)
 
 
 def verdict(work: Path) -> dict:
@@ -220,15 +220,15 @@ def test_the_pass_through_passes_the_scripts_mesh_on_unchanged_and_maps_it_as_ev
     (tmp_path / "groups.json").unlink()
     write_json(tmp_path / "recipe.json", documents.make(
         "recipe", dimension=2, groups=contract["groups"], size=0.2, order=2, growth=None, sizes={}))
-    passed = inside("gmsh", ["python", *staged("stages/pass_mesh.py", tmp_path), "given.msh", "recipe.json",
-                             "mesh.msh", "regions.json"], tmp_path)
+    passed = inside("gmsh", ["python", *staged("programs/stages/pass_mesh.py", tmp_path), "given.msh",
+                             "recipe.json", "mesh.msh", "regions.json"], tmp_path)
     assert passed.ok, passed.stdout
     assert (tmp_path / "mesh.msh").read_bytes() == (tmp_path / "given.msh").read_bytes()
     regions = documents.check("regions", read_json(tmp_path / "regions.json"))
     assert set(regions["groups"]) == {"body", "rim"}
     assert all(g["elements"] > 0 for g in regions["groups"].values())
-    judged = inside("gmsh", ["python", *staged("stages/check_mesh.py", tmp_path), "recipe.json", "regions.json",
-                             "checked.json", "outputs.json", "mesh.msh"], tmp_path)
+    judged = inside("gmsh", ["python", *staged("programs/stages/check_mesh.py", tmp_path), "recipe.json",
+                             "regions.json", "checked.json", "outputs.json", "mesh.msh"], tmp_path)
     assert judged.ok, judged.stdout
 
 
@@ -350,7 +350,7 @@ def readgmsh(work: Path, groups: dict):
     check's `groups.json`: the check's result."""
     write_json(work / "recipe.json", documents.make("recipe", dimension=2, groups=groups, size=0.1, order=1,
                                                     growth=None, sizes={}))
-    passed = inside("gmsh", ["python", *staged("stages/pass_mesh.py", work), "given.msh", "recipe.json", "mesh.msh",
+    passed = inside("gmsh", ["python", *staged("programs/stages/pass_mesh.py", work), "given.msh", "recipe.json", "mesh.msh",
                              "regions.json"], work)
     assert passed.ok, passed.stdout
     converter = catalogue.converters(ctx())["readgmsh"]

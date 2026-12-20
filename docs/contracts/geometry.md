@@ -117,7 +117,7 @@ engine's route starts from it.
     2.2 and `Mesh.Binary` to 0.
 
   femkit runs the script through its program for a geometry script,
-  `person/drawing.py`, from the zip ([`jobs.md`](jobs.md) § 1.1), which
+  `programs/runners/drawing.py`, from the zip ([`jobs.md`](jobs.md) § 1.1), which
   binds `project.definitions` to that document and runs the script as
   Python runs a file, its arguments `OUTPUT [MESH]`. A script that
   hard-codes every size reads nothing under `defs`. By hand,
@@ -284,7 +284,7 @@ as a named group of it. It also writes the region map, `regions.json`, in
 one shape for every mesher. The region map gives each group's name, its
 dimension and its number of elements.
 
-The check is one program for every mesher (`femkit/engines/stages/`). It
+The check is one program for every mesher (`femkit/programs/stages/`). It
 reads the region map and the promised groups. It refuses the mesh, naming
 the group, when a promised group:
 
@@ -306,7 +306,7 @@ femkit does not measure the mesh or judge its elements. The mesher answers
 for its own mesh. The engine refuses a mesh it cannot use, in its own words
 ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)).
 
-**A mesh's groups are held by one rule**, `stages/report.py`'s `held`,
+**A mesh's groups are held by one rule**, `programs/mesh_report.py`'s `held`,
 over a region map or a report alike. It is a module of femkit's stage
 programs. The mesh's check runs it on the region map, and on the report
 where its mesher makes the engine's mesh (above). A converter's check runs
@@ -320,7 +320,7 @@ because a converter can drop a group's name silently (§ 8, measured
 2026-11-25). A converter names its
 check program by its path in `programs.toml`
 ([`workflow.md`](workflow.md) § 2.1). Every converter femkit ships names
-`stages/check_report.py`. That program holds the report by the one check,
+`programs/stages/check_report.py`. That program holds the report by the one check,
 and records the report as its stage's output, with the engine's mesh where
 the conversion writes one. `readgmsh` writes none (§ 8).
 
@@ -551,7 +551,7 @@ flowchart LR
 1. **The fact: which groups share a piece.** The geometry stage's check
    writes each group's pieces into `groups.json`, and for each piece of a
    body, its faces: on its surface and inside it (§ 7). Which groups share
-   a piece is read from there by one function, `stages/report.py`'s
+   a piece is read from there by one function, `programs/mesh_report.py`'s
    `sharing`, each piece known by its dimension and its tag. So it is
    known once the geometry is built, before any mesh. The geometry's check
    says each pair in its run's log: `bottom_a and sides share 1 edge`.
@@ -597,7 +597,7 @@ flowchart LR
    conversion; one whose groups share any piece stops at `readgmsh`'s,
    before NGSolve's solve.
 4. **The groups check, before the engine.** It is the solve kind's
-   `before`, `stages/check_groups.py`, run in the solve's run before the
+   `before`, `programs/stages/check_groups.py`, run in the solve's run before the
    engine starts ([`workflow.md`](workflow.md) § 2.1). It reads the built
    geometry's `groups.json`, from the run the solve's mesh was made from,
    and the `on_groups` document prep wrote from the solve's input: each
@@ -730,7 +730,7 @@ A conversion is handed the promised groups of the levels it keeps
 (`femkit/geometry/steps.py`), as a document. Its program reads the mesh
 and that document. Where its engine needs a mesh of its own, the program
 converts it from those groups alone. Then it writes the report. Its check
-is its converter's `check`, by its path: `stages/check_report.py` for both
+is its converter's `check`, by its path: `programs/stages/check_report.py` for both
 converters femkit ships. The check holds the report, which the program
 wrote from the engine's mesh, by the one check of a report (§ 5): every
 group it keeps must be there, with its regions and elements. It fails,
@@ -864,7 +864,7 @@ the linked files, and that ElmerSolver reads it there, is measured
   group's region names as NGSolve lists them, and its elements. It gives
   the mesh it read on, through its run, and the solve takes that very mesh,
   linked. NGSolve counts a group's elements one way, for Netgen's meshing
-  and for this conversion alike (`stages/netgen_regions.py`). Its declared limits, each shown:
+  and for this conversion alike (`programs/netgen_regions.py`). Its declared limits, each shown:
   - geometry order 1 alone. Gmsh's second-order elements reach NGSolve
     uncurved
     ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)), and
@@ -952,12 +952,10 @@ the linked files, and that ElmerSolver reads it there, is measured
     So such a group is left unnamed, the program's log says so, and the
     mesh check names it. Its `keeps` says so for each frame: every level in
     3-D, `body` and `boundary` in 2-D.
-  - Its program is the `netgen` mesher's, `stages/netgen_mesh.py`, a fixed
+  - Its program is the `netgen` mesher's, `programs/stages/netgen_mesh.py`, a fixed
     program as Gmsh's meshing program is. It reads the recipe and the
     groups through the documents module, as Gmsh's does, and writes its
-    report with `stages/report.py`, the report's one writer. Its name is
-    not Netgen's: a program's folder is first on its path, so a `netgen.py`
-    there would stand in for Netgen's own module (measured 2026-12-09).
+    report with `programs/mesh_report.py`, the report's one writer.
 
   The solve loads `mesh.vol`. Above geometry order 1, it curves the mesh
   from the true geometry. It takes the geometry's shapes, `geometry.brep`,
@@ -1043,7 +1041,7 @@ the linked files, and that ElmerSolver reads it there, is measured
   centres, and their measures, differ by at most the tolerance the mesher
   declares times the geometry's extent, the diagonal of its bounding box,
   raised to the piece's dimension for a measure. So a geometry drawn in any
-  unit is carried alike (`stages/carry.py`). The tolerance, and the
+  unit is carried alike (`programs/stages/carry.py`). The tolerance, and the
   measurement it rests on, are the mesher's declaration's
   (`femkit/data/meshers/netgen.toml`).
 

@@ -48,7 +48,7 @@ from femkit.definitions.properties import Property
 from femkit.projects import door, schemas
 from femkit.projects.addresses import Address
 from femkit.projects.door import Held, Opened, ProjectPart
-from femkit.engines.person.functions import Fault
+from femkit.core.python import Fault
 
 DEFINITION = "definition"   # the object type the project file holds its definitions as (projects.md § 4)
 
@@ -138,13 +138,10 @@ class Running:
     """Where a part's script runs: the place the run layer's table gives the stage kind that brings
     the part — an environment's name, or `engine` — and the modules it may import there: what that
     environment provides, or, for `engine`, what every engine's environment provides, since a study
-    names no engine (jobs.md § 1.3; models.md § 5.2); and the modules femkit's program that runs the
-    script holds in that run, read from its chain in the registry of programs, which no zip module of the
-    project's may be named as (models.md § 2)."""
+    names no engine (jobs.md § 1.3; models.md § 5.2)."""
 
     environment: str
     modules: frozenset[str]
-    held: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -327,7 +324,7 @@ def _leaves(found: Any) -> list[Quantity]:
 
 def at_line(opened: Opened, held: Held, fault: Fault) -> Issue:
     """What the one static reader of a file of the person's functions finds in it, a `Fault`
-    (`engines/person/functions.py`), as a finding (core.md § 10): an error at that file and the line
+    (`core/python.py`), as a finding (core.md § 10): an error at that file and the line
     the fault names, its subject the file's address, `<kind>:<name>@<file>` — the project's
     `definitions.py`, a part's `observe.py` — so the part holding it counts it (`Opened.owner`). The
     one maker of a finding at a line of the person's Python (models.md §§ 3, 5.2)."""

@@ -266,10 +266,10 @@ def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, whe
     if it were whole, or the refusal does not say where; or one stating another schema is read, or
     refused without naming the schema it states and the one read (models.md § 9.1: "Every document
     crossing the boundary is defined once, in the standard library only, with a `schema` number";
-    "every stage program's documents: in `femkit/engines/stages/documents.py`. That module builds and
+    "every stage program's documents: in `femkit/programs/documents.py`. That module builds and
     checks each")."""
     from femkit.core.sentence import Piece
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     with pytest.raises(documents.Malformed) as caught:
         documents.make("recipe", **document)
     assert [p.text for p in caught.value.sentence.values["wrong"] if p.apart][:len(where)] == where
@@ -294,8 +294,8 @@ def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, report: dict | 
     import json
     import subprocess
     import sys
-    from femkit.engines.stages import documents
-    program = kit.staged("stages/check_mesh.py", work)                # as prep writes femkit's zip
+    from femkit.programs import documents
+    program = kit.staged("programs/stages/check_mesh.py", work)                # as prep writes femkit's zip
     (work / "recipe.json").write_text(json.dumps(documents.make("recipe", **recipe)))
     (work / "regions.json").write_text(json.dumps({"schema": 2, **regions}))
     (work / "mesh.msh").write_bytes(b"the mesher's mesh, which the check records and never reads\n")
@@ -313,7 +313,7 @@ def test_the_mesh_check_passes_a_mesh_holding_every_promised_group_and_records_i
     group at its dimension with elements; or passes without its verdict, `passed`, and the SHA-256 of the region map and the mesh, by their
     paths as given — what a later stage's launch checks what it shares against (geometry.md § 5;
     jobs.md § 2)."""
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     result, verdict, outputs = mesh_check(tmp_path, REGIONS)
     assert result.returncode == 0, result.stderr
     assert verdict == {"schema": documents.schema("checked"), "passed": True, "reason": None, "warnings": []}
@@ -330,7 +330,7 @@ def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_pa
     """Fails if the one check of every mesher's mesh passes a region map missing a promised group,
     or holding it at another dimension or empty; or fails without naming the group in its verdict,
     or records outputs (geometry.md § 5; jobs.md § 2: "passed, or failed with its reason")."""
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     groups = {n: g for n, g in (REGIONS["groups"] | change).items() if g is not None}
     result, verdict, outputs = mesh_check(tmp_path, REGIONS | {"groups": groups})
     reason = verdict["reason"]
@@ -387,7 +387,7 @@ def test_each_piece_is_carried_onto_the_one_shape_of_its_centre_and_measure_and_
     not the same, or one beyond it is (geometry.md § 8: "Each group is carried onto Netgen's shapes
     from `groups.json` by its pieces' centre and measure, never by their order"; "A piece that
     matches none, or more than one, is refused, naming it")."""
-    from femkit.engines.stages import carry
+    from femkit.programs.stages import carry
     extent = 2 ** 0.5
     names, problems = carry.carried(SQUARE, NETGEN, 1e-9, extent)
     assert problems == [] and names == {(2, 0): ["domain"], (1, 1): ["left"], (1, 3): ["sides"], (1, 0): ["sides"]}

@@ -11,7 +11,7 @@ Its modules, each the one home of what it names:
                 (§ 8)
 
 The programs a stage runs inside an environment — the geometry's check, Gmsh's meshing, the
-pass-through, the mesh's check, the `gmsh` environment's check — are `femkit/engines/stages/`, and
+pass-through, the mesh's check, the `gmsh` environment's check — are `femkit/programs/stages/`, and
 each engine's conversion its engine package's (framework.md § 1). Writing and running the stages
 from a study is the workflow's (workflow.md; plan § 4, T and J).
 """

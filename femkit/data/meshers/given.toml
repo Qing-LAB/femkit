@@ -8,9 +8,9 @@ description = "the mesh the component's script wrote, passed on unchanged"
 dimensions = [2, 3]
 orders = [1, 2]
 order = "contract"
-program = "stages/pass_mesh.py"
+program = "programs/stages/pass_mesh.py"
 arguments = ["{given}", "{recipe}", "{mesh}", "{regions}"]
-check = ["{python}", "{zip}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}"]
+check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}"]
 reads = { given = "mesh/msh-2.2" }
 writes = { mesh = "mesh/msh-2.2", regions = "mesh/regions" }
 keeps = { 2 = ["body", "boundary", "two_below"], 3 = ["body", "boundary", "two_below", "three_below"] }

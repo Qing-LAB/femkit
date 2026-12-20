@@ -51,8 +51,8 @@ from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, Model
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Units
-from femkit.engines import form as forms
-from femkit.engines.stages.documents import ENGINE, FRAME
+from femkit.programs.engines import form as forms
+from femkit.programs.documents import ENGINE, FRAME
 from femkit.definitions import engines
 from femkit.definitions.engines import schema_keys
 from femkit.geometry.component import KEY as COMPONENT, Component
@@ -437,9 +437,9 @@ def _model_in(annotation: Any) -> type | None:
     return next((m for a in typing.get_args(annotation) if (m := _model_in(a)) is not None), None)
 
 
-#: The package and the module every script of the person's imports, by their entries in
-#: `programs.toml`: what `project stubs` writes into the project beside the stub (translation.md § 9).
-STUB_PROGRAMS = ("person/project/__init__.py", "person/project/definitions.py")
+#: The package and the module every script of the person's imports, by their paths from `femkit/`:
+#: what `project stubs` writes into the project beside the stub (translation.md § 9).
+STUB_PROGRAMS = ("programs/runners/project/__init__.py", "programs/runners/project/definitions.py")
 
 
 def unit_said(name: Name, component: str | None = None) -> str | None:
@@ -560,9 +560,8 @@ def _component(c: Checking, part: ProjectPart) -> Iterator[Issue]:
 
 
 def _reserved(c: Checking, part: ProjectPart) -> Iterator[Issue]:
-    """Each zip module of the project's own named as a module a run already holds (`scripts.reserved`):
-    the modules of femkit's each runner of a script carries, as the run layer answers them."""
-    yield from scripts.reserved(c.opened, {n for r in c.running.values() for n in r.held})
+    """Each zip module of the project's own named as a module a run already holds (`scripts.reserved`)."""
+    yield from scripts.reserved(c.opened)
 
 
 # ------------------------------------------------------------------ the values a stage is handed

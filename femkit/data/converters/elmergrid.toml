@@ -16,9 +16,9 @@ keeps = { 2 = ["body", "boundary"], 3 = ["body", "boundary"] }
 # counts a body element ElmerGrid wrote for two groups twice (basis, below; geometry.md § 7.1).
 keeps_shared = { 2 = ["boundary"], 3 = ["boundary"] }
 conversion = "ElmerGrid 14 2, given the mesh's bodies and faces alone, into a folder named without a dot, ElmerGrid cutting an output name at its first dot; then femkit's report step reads each handed group's number from mesh.names. The same whatever the solve's process count: the solve's own run cuts its mesh"
-program = "elmer/convert.py"
+program = "programs/engines/elmer/convert.py"
 arguments = ["{given}", "{handed}", "{mesh}", "{report}"]
-check = ["{python}", "{zip}", "stages/check_report.py", "{handed}", "{report}", "{groups}", "{checked}", "{outputs}",
+check = ["{python}", "{zip}", "programs/stages/check_report.py", "{handed}", "{report}", "{groups}", "{checked}", "{outputs}",
          "{mesh}"]
 reads = { given = "mesh/msh-2.2" }
 writes = { mesh = "mesh/elmer", report = "mesh/report" }

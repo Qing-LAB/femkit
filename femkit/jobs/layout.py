@@ -17,7 +17,7 @@ from pydantic import Field, PrivateAttr, ValidationInfo, model_validator
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, refuse, templated
 from femkit.core.sentence import parsed, say
-from femkit.engines.stages import documents
+from femkit.programs import documents
 
 FILE = Path("jobs") / "files.toml"   # under the shipped definitions (definitions.md § 1)
 WHERE = Literal["stage", "job", "run"]

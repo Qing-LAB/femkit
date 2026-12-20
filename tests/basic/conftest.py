@@ -82,7 +82,7 @@ def give_checks(definitions):
 #: The program a check of a test's own names, by its key in `programs.toml` (envs.md § 5.2): any of
 #: the registry's — in the stand-in environment of `stand_in_checks`, the test's own program of the
 #: check runs in its place.
-CHECK_PROGRAM = "stages/environment_check.py"
+CHECK_PROGRAM = "programs/stages/environment_check.py"
 
 # The python of a stand-in environment whose checks are a test's own: asked to run one of femkit's
 # programs as femkit starts one, `-P -m <module> WORK …`, it runs in its place the test's own

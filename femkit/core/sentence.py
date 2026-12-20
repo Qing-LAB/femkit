@@ -408,11 +408,16 @@ def stored(value: int | float | complex) -> Fraction | Complex:
     """A number the one store holds, read exactly, by the one rule (core.md § 12): a whole number as
     itself; a double as its shortest decimal — the decimal Python's `repr` writes, which reads back as
     the same double, so the double nearest 0.1 is 1/10, never its whole binary expansion; a complex
-    number part by part, as a `Complex`. numpy's numbers are read as Python's."""
+    number part by part, as a `Complex`. numpy's numbers are read as Python's. It takes what the store
+    holds alone: anything else is a `TypeError`, an exact number among them, a fraction, which it would
+    round through a double."""
     if isinstance(value, bool):
         raise TypeError(f"{value!r} is a truth value, which the store holds as no number")
     if isinstance(value, numbers.Integral):
         return Fraction(int(value))
+    if isinstance(value, numbers.Rational):
+        raise TypeError(f"{value!r} is exact already, and the store holds no fraction: it is never read through a "
+                        f"double")
     if isinstance(value, numbers.Real):
         return Fraction(repr(float(value)))
     if isinstance(value, numbers.Complex):

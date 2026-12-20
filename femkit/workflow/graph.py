@@ -66,8 +66,8 @@ from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, Gra
 from femkit.definitions import catalogue
 from femkit.definitions.engines import Engine, Route, composed, mesh_route, stages_kept
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, StageKind, Stages, is_placeholder
-from femkit.engines import form, parsing
-from femkit.engines.stages import documents
+from femkit.programs.engines import form, parsing
+from femkit.programs import documents
 from femkit.models import axes, cases, inputs as solving, scripts, study as studies
 from femkit.models.parts import called
 from femkit.projects import door, state as part_state

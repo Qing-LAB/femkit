@@ -2,7 +2,7 @@
 # beside this file, `formulations/<formulation>.toml`; where it runs is the run layer's table's
 # (`jobs/tools.toml`), and how its environment is installed `environments/ngsolve.toml`'s. Its input
 # is a program: the case's tables, which femkit's main loop reads, their sections the tables' layout's
-# (`femkit/engines/program/tables.py`, translation.md § 12.1), listed nowhere here.
+# (`femkit/programs/engines/program/tables.py`, translation.md § 12.1), listed nowhere here.
 
 formulations = ["electrostatics"]
 units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K", amount = "mol", luminous_intensity = "cd" }
@@ -13,8 +13,8 @@ states = ["mesh", "writes:solve/nodes-npz"]
 # Its parser (models.md § 9.1), and its solve entry, which runs femkit's main loop with NGSolve's
 # library and modules, each an entry of programs.toml (translation.md § 12).
 [parser]
-path = "ngsolve/parser.py"
-solve = "ngsolve/solve.py"
+path = "programs/engines/ngsolve/parser.py"
+solve = "programs/engines/ngsolve/solve.py"
 
 # Its route (definitions.md § 4): Netgen's meshing of the geometry, whose mesh NGSolve reads as it is,
 # then the solve; and, for a mesh the component's script writes, the pass-through, then Netgen's reader

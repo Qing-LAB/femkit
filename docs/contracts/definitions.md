@@ -52,7 +52,7 @@ register. Generic code is the planner, the builder, the check runner,
 doctor, prep and the command line. Adding an engine adds files
 alone, and changes no framework module.
 
-Engine code lives in `femkit/engines/<engine>/`, and holds only what data
+Engine code lives in `femkit/programs/engines/<engine>/`, and holds only what data
 cannot say. An engine's folder of data, `femkit/data/engines/<engine>/`,
 declares the rest: its route (§ 4), its parser's paths, and its map, how
 its input is written. Both are listed once, file by file, with
@@ -173,12 +173,14 @@ A file fails on its own when:
     `environment` or `sets`. Such an entry names its chain in
     `modules`, a check's program as a stage's does
     ([`envs.md`](envs.md) § 5.2);
-  - an entry keyed by a name states `modules`, `beside` or `every_run`;
+  - an entry keyed by a name states `modules`, `beside` or `role`;
   - a module a program names is no entry of its own;
-  - a path lies outside `femkit/engines/`, other than `core/process.py`
-    and `core/clock.py`;
-  - more than one entry is marked `every_run`
-    ([`workflow.md`](workflow.md) § 2.1);
+  - a path lies outside `femkit/programs/`, other than the core's modules
+    that travel, `core/process.py`, `core/clock.py` and `core/sentence.py`;
+  - two entries state one `role`, or a role of the closed list, the
+    opener, the reader of "finished", the run of sets and the monitor, is
+    stated by none ([`jobs.md`](jobs.md) § 1.1;
+    [`workflow.md`](workflow.md) § 2.1);
 - in an environment's definition:
   - a build's source, or a check's build or source, is none the definition
     declares where it runs;
@@ -204,7 +206,7 @@ fails when a reference names nothing or two disagree:
 - a check's reader, or an engine, names no ID an engine adapter
   registered;
 - a stage, mesher or converter program, or a module one runs with, is not
-  held by `programs.toml` by its path, or not by `femkit/engines/`;
+  held by `programs.toml` by its path, or not by `femkit/programs/`;
 - the run layer's table names a tool no declaration holds, or gives a tool
   a place that is no environment's name and not `engine`; or it gives an
   engine no environment, so its map is one no environment uses

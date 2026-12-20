@@ -20,9 +20,9 @@ import pytest
 
 from femkit.core.sentence import say
 from femkit.definitions import catalogue
-from femkit.engines import form, parsing
-from femkit.engines.program import tables
-from femkit.engines.stages import documents
+from femkit.programs import documents
+from femkit.programs.engines import form, parsing
+from femkit.programs.engines.program import tables
 from femkit.models import inputs as solving
 from tests import kit
 from tests.kit import laplace, this_machine  # noqa: F401 -- fixtures
@@ -520,8 +520,8 @@ def test_ngsolves_rendered_tables_parse_and_hold_each_value_where_its_parameters
 def _run(program: str, *args: str, cwd: Path, env: dict | None = None) -> subprocess.CompletedProcess:
     """The stage program ``program`` run in ``cwd`` as a stage's job holds it — started from femkit's
     zip, with every module its chain reaches and those every such program has (`kit.staged`)."""
-    return subprocess.run([sys.executable, *kit.staged(f"stages/{program}", cwd), *args], cwd=cwd, capture_output=True,
-                          text=True, env={**os.environ, **(env or {})})
+    return subprocess.run([sys.executable, *kit.staged(f"programs/stages/{program}", cwd), *args], cwd=cwd,
+                          capture_output=True, text=True, env={**os.environ, **(env or {})})
 
 
 def _write(path: Path, kind: str, **fields) -> str:
@@ -848,7 +848,7 @@ def test_the_observe_program_binds_defs_to_each_set_and_each_groups_regions_from
     read by refusing, so no value is written."""
     work = tmp_path / "observe"
     work.mkdir()
-    started = kit.staged("person/observing.py", work)
+    started = kit.staged("programs/runners/observing.py", work)
     (work / "observe.py").write_text("import project.definitions as defs\n\n\n"
                                      "def seen(case):\n"
                                      "    raise ValueError(f'{defs.bias} {defs.engine.groups.left.regions}')\n")
@@ -880,7 +880,7 @@ def test_the_observe_program_hands_a_standard_form_by_its_name_whose_name_holds_
     set's alone). The function says the forms it was handed by refusing, so no value is written."""
     work = tmp_path / "observe"
     work.mkdir()
-    started = kit.staged("person/observing.py", work)
+    started = kit.staged("programs/runners/observing.py", work)
     (work / "nodes.nc").write_bytes(b"")
     (work / "observe.py").write_text('def seen(case):\n    raise ValueError(" ".join(sorted(case.forms)) or "none")\n')
     _write(work / "shared.json", documents.SHARED, shares=[])
@@ -932,11 +932,11 @@ def test_a_map_no_environment_uses_is_refused_when_it_loads(definitions):
     whose map nothing would run — or its refusal names another file than its `engine.toml`
     (translation.md § 8: "the run layer's table gives the engine an environment: a map no environment
     uses is refused"; § 3: "An engine the table gives no environment is a map no environment uses, and
-    it is refused when it loads")."""
-    shutil.copytree(definitions / "engines" / "ngsolve", definitions / "engines" / "spare")
-    assert _refused(definitions) == {"engines/spare/engine.toml": {""}}
+    it is refused when it loads"). NGSolve's row is taken out of the table, its folder kept whole."""
+    kit.toml_changed(definitions / "jobs" / "tools.toml", lambda t: t["engines"].pop("ngsolve"))
+    assert _refused(definitions) == {"engines/ngsolve/engine.toml": {""}}
     (error,) = _errors(definitions)
-    assert kit.apart(error.problems[0].reason, "engine") == ["spare"]
+    assert kit.apart(error.problems[0].reason, "engine") == ["ngsolve"]
 
 
 def _errors(definitions: Path) -> list:

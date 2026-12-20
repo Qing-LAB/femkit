@@ -31,7 +31,7 @@ from femkit.core.sentence import lines, say
 from femkit.core.view import Fact, Graph
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
-from femkit.engines.stages import documents
+from femkit.programs import documents
 from femkit.jobs import folder as run_folder, prepare, runs, stages, writing
 from femkit.jobs.folder import Placement, RunFolder
 from femkit.jobs.prepare import ChosenMachine

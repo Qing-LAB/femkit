@@ -3,7 +3,8 @@
 It runs a check inside its environment, hands the output to the check's
 reader, compares the quantities with what the check expects, and judges the
 agreement groups. It knows no engine: a reader that understands one engine's
-output is that engine's, registered in its package.
+output is that engine's, registered by its adapter, which the definitions'
+catalogue loads with the engine (`Engine.readers`; translation.md § 11).
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ from femkit.core.sentence import number_text
 from femkit.definitions import catalogue
 from femkit.definitions.models import RUN_QUANTITIES, RUNS, Check, EnvironmentDefinition, Expectation
 from femkit.definitions.programs import Program, module_of
-from femkit.engines import Output, junit, reader
+from femkit.programs import junit
+from femkit.programs.outputs import GENERIC, Output, Reader
 from femkit.envs import layout, toolchain
 from femkit.envs.inside import Inside, entered
 from femkit.envs.records import CheckOutcome, ChecksRecord
@@ -38,11 +40,13 @@ class Runner:
     """Everything a check needs that is not in the check itself: the environment it runs in,
     entered through the one door (envs.md § 5), and femkit's programs, `programs.toml`, by which
     every check runs: a command check's own program by its key, a `ctest` or `pytest` check's run by
-    its kind's name, and CTest's listing of one test (envs.md §§ 5.2, 6.2)."""
+    its kind's name, and CTest's listing of one test (envs.md §§ 5.2, 6.2); and the readers its checks
+    read by, each by its ID."""
 
     name: str
     env: EnvironmentDefinition
-    engine: str | None          # the engine the run layer's table runs in it, whose readers its checks read by
+    engine: str | None          # the engine the run layer's table runs in it
+    readers: Mapping[str, Reader]   # the generic readers, then those its engine's adapter registers
     inside: Inside
     programs: Mapping[str, Program]
 
@@ -55,9 +59,12 @@ class Runner:
 
 def runner(ctx: Context, name: str, env: EnvironmentDefinition) -> Runner:
     """What runs the checks of the environment ``name``, defined as ``env``: entered as the manager
-    lists it now; its checks read by the readers of the engine the run layer's table runs in it
-    (envs.md § 6.4; jobs.md § 1.3)."""
-    return Runner(name=name, env=env, engine=catalogue.tools(ctx).engine_of(name), inside=entered(ctx, name),
+    lists it now; its checks read by the generic readers, then by those the adapter of the engine the
+    run layer's table runs in it registers, as the catalogue loaded them — a tool environment has no
+    engine, and its checks name generic readers only (envs.md §§ 3.6, 6.4; jobs.md § 1.3)."""
+    engine = catalogue.tools(ctx).engine_of(name)
+    own = catalogue.engines(ctx)[engine].readers if engine is not None else {}
+    return Runner(name=name, env=env, engine=engine, readers={**own, **GENERIC}, inside=entered(ctx, name),
                   programs=catalogue.programs(ctx))
 
 
@@ -186,7 +193,7 @@ def run_check(r: Runner, check: Check, argv: tuple[str, ...], work: Path) -> Che
     output = Output(written=written, ranks=check.ranks, threads=check.threads, product=r.engine or r.name,
                     version=r.env.version, tests=tuple(check.tests), upstream_verdict=check.upstream_verdict)
     try:
-        quantities = reader(r.engine, check.read)(output)
+        quantities = r.readers[check.read](output)
     except ValueError as exc:
         return failed(str(exc))
     problems = ran_as_asked(check, quantities) + judge(check.expect, quantities)

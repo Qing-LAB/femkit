@@ -3,7 +3,7 @@
 # outputs.json lists its outputs; `ended_not_ok`, its ended.json holds another status than 0, or does
 # not read — it stopped before its end; `ended`, its ended.json is there; `started`, its started.json
 # is there. The first rule that holds gives the state, its word the state's name spoken. The run of
-# sets' own program, femkit/engines/stages/sets.py, codes these rows again for a run on its own; a
+# sets' own program, femkit/programs/stages/sets.py, codes these rows again for a run on its own; a
 # basic test holds the two to the same answers.
 
 [states]

@@ -17,7 +17,7 @@ from tests import kit
 from tests.kit import apply, ctx, made, planned, rewrite
 from femkit.core import dirs
 from femkit.definitions import catalogue
-from femkit.engines.toolchain import LANGUAGES
+from femkit.programs.toolchain import LANGUAGES
 from femkit.envs import checks, install, layout, toolchain
 
 
@@ -172,7 +172,7 @@ def test_a_program_that_cannot_start_is_a_finding_not_a_crash(tmp_path, monkeypa
     launcher not on the confined PATH, crashes the toolchain program — losing every finding
     already made — instead of being reported as a program that does not build or run
     (envs.md § 4.1, envs.md § 3.3)."""
-    from femkit.engines import toolchain as program
+    from femkit.programs import toolchain as program
     broken = tmp_path / "cc"
     broken.write_text("#!/no/such/interpreter\n")
     builds = tmp_path / "mpiwrapper"                     # an MPI wrapper that builds anything

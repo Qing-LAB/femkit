@@ -46,7 +46,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import field_extras, Model, as_quantity, as_reference, closest, meant, whole
 from femkit.core.units import UnitError
 from femkit.core.sentence import lines, say
-from femkit.engines.person import functions
+from femkit.core import python
 from femkit.models import axes, defs
 from femkit.models.parts import cited
 from femkit.models.study import cites
@@ -171,7 +171,7 @@ def _dimensions(c: Checking, part: ProjectPart, data: ObservablesPart, table: tu
 
 
 def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]
-            ) -> Generator[Issue, None, functions.Written | None]:
+            ) -> Generator[Issue, None, python.Written | None]:
     """`observe.py`, read and checked as every script of the person's is (`defs.script`): each fault at
     its line, what it reads under `defs` held to the studies the part reads (models.md § 5.2) — then
     each observable's function there, taking one argument. It gives the file as read, none where it is

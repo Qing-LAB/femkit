@@ -214,9 +214,15 @@ framework.
 
 These hold for every change; a review checks each.
 
-- **Layers.** Imports point down: surfaces → registry → domains → core
-  ([`framework.md`](../contracts/framework.md) § 1). Importing a module never
-  probes, reads user configuration, starts a process or writes a file.
+- **Layers.** Imports point down: surfaces → registry → domains → programs
+  and readers → core, and inside each layer by its one order
+  ([`framework.md`](../contracts/framework.md) §§ 1, 1.1). No module imports
+  one above it, not even inside a function; a lower module uses a higher
+  one's answer only through a slot it declares itself, which its caller
+  fills or, at femkit's start, the registry. A piece lives at
+  the lowest layer that owns its concern and is named for what it does,
+  never after one of its users. Importing a module never probes, reads user
+  configuration, starts a process or writes a file.
 - **Surfaces translate.** No module outside `femkit/cli/` imports click; none
   outside `femkit/web/` imports flask; no domain module prints or reads a
   terminal.
@@ -322,6 +328,9 @@ Before a change lands:
 
 - Did the work start at the architecture and the framework, not the code?
 - Is this fact already owned elsewhere?
+- Does every import point down its layer's order, none from inside a function
+  upward, and is each new piece named for what it does, at the lowest layer
+  that owns it?
 - Did it create a second spelling or a second reader?
 - Is every default visible and stated by its owner?
 - Does malformed or unsupported input fail before a costly solve?

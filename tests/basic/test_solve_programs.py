@@ -18,8 +18,8 @@ from types import SimpleNamespace
 import pytest
 
 from femkit.core import clock
-from femkit.engines import reporting
-from femkit.engines.program import main, tables
+from femkit.programs.engines import reporting
+from femkit.programs.engines.program import main, tables
 from tests import kit
 
 
@@ -199,8 +199,8 @@ def test_a_solve_entry_whose_modules_fail_to_import_ends_its_run_with_that_error
     work.mkdir()
     (work / "tables.toml").write_text(CASE, encoding="utf-8")
     path = os.pathsep.join(p for p in (str(tmp_path / "stand-in"), os.environ.get("PYTHONPATH")) if p)
-    ran = subprocess.run([sys.executable, *kit.staged("ngsolve/solve.py", work), "tables.toml", "messages.jsonl"],
-                         cwd=work, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": path})
+    ran = subprocess.run([sys.executable, *kit.staged("programs/engines/ngsolve/solve.py", work), "tables.toml",
+                          "messages.jsonl"], cwd=work, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": path})
     held = reporting.records(str(work / "messages.jsonl"))
     assert ran.returncode == 1, ran.stderr
     assert [(r["kind"], r.get("engine")) for r in held[:1]] == [("start", "ngsolve")], ran.stderr

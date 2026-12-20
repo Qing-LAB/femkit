@@ -34,7 +34,7 @@ from femkit.core.schema import DefinitionError, Measure, Number
 from femkit.core.units import MEMORY_LETTERS
 from femkit.core.sentence import Sentence, lines, numeral, say
 from femkit.definitions import catalogue
-from femkit.definitions.programs import beside, is_path, monitor, reached
+from femkit.definitions.programs import ROLES, beside, is_path, reached, role
 from femkit.definitions.models import SchedulerKind
 from femkit.envs import manager, start, state as env_state, toolchain
 from femkit.envs.requests import ENV_LIST
@@ -534,9 +534,8 @@ def target_environment(ctx: Context, name: str, r: MachineRecord, env: str) -> s
 def runs_with(ctx: Context, named: Iterable[str]) -> list[str]:
     """Each file of femkit's a folder that runs the programs ``named`` holds and runs, by its path in
     `programs.toml`: each program and every module its chain reaches (`programs.reached`), each once,
-    then those every such program has — never the monitor, which watches the run and makes nothing
-    (jobs.md § 1.1; workflow.md §§ 2.1, 4); refused, `no-such-program`, for a program the registry
-    does not hold."""
+    then those every such program has (jobs.md § 1.1; workflow.md §§ 2.1, 4); refused,
+    `no-such-program`, for a program the registry does not hold."""
     registry, named = catalogue.programs(ctx), list(named)
     for path in named:
         if not (is_path(path) and path in registry):
@@ -547,38 +546,38 @@ def runs_with(ctx: Context, named: Iterable[str]) -> list[str]:
 
 def femkit_code(ctx: Context, named: Iterable[str]) -> list[str]:
     """Every file of femkit's code the zip of a folder that runs the programs ``named`` holds, by its
-    path in `programs.toml`: those it runs (`runs_with`), then the monitor and the one reader of
-    "finished" and the opener, which go with every run, with every module their chains reach (jobs.md
-    §§ 1.1, 4.1, 4.3, 5.2; workflow.md § 2.1). Each lies at its own path, so two programs of one name never clash."""
+    path in `programs.toml`: those it runs (`runs_with`), then the programs every run carries, each
+    by its role — the opener, the reader of "finished", the run of sets and the monitor — with every
+    module their chains reach (jobs.md §§ 1.1, 4.1, 4.3, 5.2, 5.6; workflow.md § 2.1)."""
     registry = catalogue.programs(ctx)
-    return list(dict.fromkeys([*runs_with(ctx, named), *reached(registry, [watched(ctx), script.FINISHED,
-                                                                            script.OPENER])]))
+    return list(dict.fromkeys([*runs_with(ctx, named), *reached(registry, carried(ctx).values())]))
 
 
-def chain(ctx: Context, entry: str) -> list[str]:
-    """The folders of femkit's zip the program ``entry`` is started with on Python's path, in order:
-    its own, then each one a module its chain reaches lies in, then those every such program has —
-    `""` the zip's top — so each module imports by the name its file imports (jobs.md § 1.1)."""
+def carried(ctx: Context) -> dict[str, str]:
+    """The programs every run carries, each by its role, at its path in `programs.toml`: the one
+    entry stating it (jobs.md § 1.1). No stage names them; the run script names each by its role."""
     registry = catalogue.programs(ctx)
-    held = [entry, *reached(registry, [entry])[1:], *beside(registry)]
-    return list(dict.fromkeys(str(PurePosixPath(p).parent).removeprefix(".") for p in held))
+    return {one: role(registry, one) for one in ROLES}
 
 
 #: The zip's own program, at its top: it starts the entry its first argument names (jobs.md § 1.1).
 MAIN = "__main__.py"
-#: Its text, `{chains}` each entry with the folders of the zip its chain is imported from (`chain`), and
-#: `{limits}` each entry's time limit where its registry entry states one (jobs.md § 1.1): so a program
-#: is handed its time limit with its run, never in a document of its stage's (workflow.md § 4).
+#: The package every module of femkit's lies in, in the zip as in the checkout (jobs.md § 1.1).
+PACKAGE = "femkit"
+#: Its text, `{entries}` each program the zip holds, by its path in `programs.toml`, and `{limits}`
+#: each entry's time limit where its registry entry states one (jobs.md § 1.1): so a program is handed
+#: its time limit with its run, never in a document of its stage's (workflow.md § 4).
 MAIN_TEXT = '''"""femkit's programs, as a run holds them: one zip (jobs.md § 1.1), written by prep. Started as
 `python <this zip> <entry> [arguments]`, it starts the program at <entry>, its path in femkit's registry
-of programs, with each module its chain reaches importable by the name its file imports."""
+of programs, by its module's name, with this zip alone on Python's path: each module lies at its path
+under `femkit/` and imports by its full name, as in femkit's own process."""
 
 import os
 import runpy
 import sys
 
-#: Each entry, with the folders of this zip its chain is imported from, its own first; "" the top.
-CHAINS = {chains}
+#: Each program this zip holds, by its path in femkit's registry of programs.
+ENTRIES = {entries}
 
 #: Each entry that runs the person's Python, with the time limit of each call into it, in seconds, as
 #: its entry in femkit's registry states it, its one home: handed to the program as `TIME_LIMIT`.
@@ -586,14 +585,14 @@ LIMITS = {limits}
 
 
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] not in CHAINS:
-        print("usage: python <this zip> ENTRY [ARGUMENTS], ENTRY one of: " + ", ".join(CHAINS), file=sys.stderr)
+    if len(sys.argv) < 2 or sys.argv[1] not in ENTRIES:
+        print("usage: python <this zip> ENTRY [ARGUMENTS], ENTRY one of: " + ", ".join(ENTRIES), file=sys.stderr)
         return 2
-    entry, held = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
-    sys.path[:1] = [os.path.join(held, folder) if folder else held for folder in CHAINS[entry]]
+    entry = sys.argv[1]
+    sys.path[:1] = [os.path.dirname(os.path.abspath(__file__))]
     sys.argv = sys.argv[1:]
-    runpy.run_module(os.path.basename(entry)[:-len(".py")], {"TIME_LIMIT": LIMITS.get(entry)}, run_name="__main__",
-                     alter_sys=True)
+    runpy.run_module(".".join(["femkit", *entry[:-len(".py")].split("/")]), {"TIME_LIMIT": LIMITS.get(entry)},
+                     run_name="__main__", alter_sys=True)
     return 0
 
 
@@ -603,22 +602,20 @@ sys.exit(main())
 
 def zipped(ctx: Context, named: Iterable[str]) -> bytes:
     """femkit's zip of a folder that runs the programs ``named`` (jobs.md § 1.1): each file of
-    `femkit_code` at its path in `programs.toml`, and a small standard-library `__main__.py` that
-    starts the entry named, `{python} {zip} <entry> [arguments]` — written by the core's one zip
-    writer, so the same files make the same bytes, and a prep writes a zip again only where a file
-    of it changed (jobs.md § 3)."""
+    `femkit_code` at its path under `femkit/`, with the `__init__.py` of each package on its way,
+    taken from the paths alone, and a small standard-library `__main__.py` that starts the entry
+    named, `{python} {zip} <entry> [arguments]` — written by the core's one zip writer, so the same
+    files make the same bytes, and a prep writes a zip again only where a file of it changed (jobs.md
+    § 3)."""
     held, registry = femkit_code(ctx, named), catalogue.programs(ctx)
     limits = {p: registry[p].timeout for p in held if getattr(registry[p], "timeout", None) is not None}
-    main = MAIN_TEXT.replace("{chains}", persist.json_text({p: chain(ctx, p) for p in held}).rstrip("\n")) \
+    main = MAIN_TEXT.replace("{entries}", persist.json_text(held).rstrip("\n")) \
         .replace("{limits}", persist.json_text(limits).rstrip("\n"))
+    packages = dict.fromkeys(str(PurePosixPath(folder, "__init__.py")).removeprefix("./")
+                             for p in held for folder in PurePosixPath(p).parents)
     return persist.zip_bytes({MAIN: main.encode("utf-8"),
-                              **{p: persist.read_bytes(catalogue.program_source(p)) for p in held}})
-
-
-def watched(ctx: Context) -> str:
-    """The program that watches every run and makes nothing — the monitor, `every_run` — by its path
-    in `programs.toml`: in every run's zip, run by no stage (workflow.md § 2.1)."""
-    return monitor(catalogue.programs(ctx))
+                              **{f"{PACKAGE}/{p}": persist.read_bytes(catalogue.program_source(p))
+                                 for p in [*sorted(packages), *held]}})
 
 
 # ------------------------------------------------------------------ a stage's folder and a job's (jobs.md § 3)
@@ -645,7 +642,7 @@ def run_script(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequ
         command=tuple(req.command), check=tuple(req.check) if req.check else None, outputs=tuple(req.outputs),
         shares=tuple(req.shares), before=tuple(req.before) if req.before else None,
         cut=tuple(req.cut) if req.cut else None, inputs=tuple(req.inputs), sets=tuple(req.sets or ()),
-        monitor=watched(ctx), copies=tuple(folders.copies(ctx, list(req.inputs)))))
+        roles=carried(ctx), copies=tuple(folders.copies(ctx, list(req.inputs)))))
 
 
 def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, folder: Path, named: str, req: JobRequest,

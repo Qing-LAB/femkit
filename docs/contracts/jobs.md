@@ -240,7 +240,7 @@ runs, so a run folder copied anywhere prints lines that work there
     [`../formats/jobs.md`](../formats/jobs.md). No contract draws a
     folder's files again.
 - **Programs.** A request names femkit's own programs, `programs`, by their
-  path in `femkit/engines/`. A program may be a stage program, the person's
+  path from `femkit/`. A program may be a stage program, the person's
   runner, the generic check of declared outputs, an engine's conversion,
   an engine's solve entry, which runs femkit's main loop for an engine
   whose input is a program, or the engine's reader of a solve's log or
@@ -248,26 +248,22 @@ runs, so a run folder copied anywhere prints lines that work there
   registry of femkit's programs, `femkit/data/programs.toml`
   ([`envs.md`](envs.md) § 3.6).
   - **Keyed by its path only.** A program a stage runs is keyed by its path
-    from `femkit/engines/`, such as `"stages/check_mesh.py"`, its one name.
-    An entry for a program an operation starts inside an environment is
-    keyed by a name, and states its `module` or its `command`. Each entry is
-    checked when it loads.
-  - **The path rule.** A stage's program, and every module it runs with, is
-    named by its path, never by its file's last name, since two engines'
-    conversions may each be `convert.py`. The person's own files that a
-    stage brings keep their names, `observe.py` and `translate.py`, so
-    femkit's runners of them are named apart, `observing.py` and
-    `translating.py`. A program's file is never named like a module its
-    environment imports, such as `gmsh` or `netgen`: the entry's own folder
-    comes first on Python's path, so a `gmsh.py` doing `import gmsh` would
-    import itself (measured 2026-12-09, for a program started by its file).
-    Gmsh's meshing program is `stages/gmsh_mesh.py` for that reason. Two
-    paths outside `femkit/engines/` are admitted: `core/process.py` and
-    `core/clock.py`, the standard-library modules every such program has
-    ([`framework.md`](framework.md) § 1).
+    from `femkit/`, such as `"programs/stages/check_mesh.py"`, its one
+    name, and so is every module that travels, `"core/process.py"` among
+    them. An entry for a program an operation starts inside an environment
+    is keyed by a name, and states its `module` or its `command`. Each
+    entry is checked when it loads.
+  - **One name in a run and at home.** Each module that travels is
+    imported by its full name, `femkit.programs.documents`, in a run as in
+    femkit's own process ([`framework.md`](framework.md) §§ 1, 1.1), so no
+    module of femkit's shadows one its environment provides: Gmsh's meshing
+    program may import `gmsh` whatever its own file is named. The person's
+    own files that a stage brings keep their names, `observe.py` and
+    `translate.py`, and femkit's runners of them are named apart,
+    `observing.py` and `translating.py`.
   - **The modules every such program has are declared once there**, each
-    marked `beside`: `stages/documents.py`, `core/process.py` and
-    `core/clock.py`.
+    marked `beside`: `programs/documents.py`, `core/process.py`,
+    `core/clock.py` and `core/sentence.py`.
   - **Every other module travels by its own word.** An entry names in
     `modules` only the modules its own file imports, beyond those beside.
     Each of them is an entry too. One function follows the chain from each
@@ -277,31 +273,35 @@ runs, so a run folder copied anywhere prints lines that work there
     refused when it loads.
   - For a program that runs the person's Python, its entry states
     `timeout`, the time limit of each call into it, its one home. The
-    geometry's runner, `person/drawing.py`, which binds
+    geometry's runner, `programs/runners/drawing.py`, which binds
     `project.definitions` and runs a component's script whole
     ([`geometry.md`](geometry.md) § 2), states none: the job's wall bounds
-    a geometry, as it always has. The monitor is an entry marked `every_run`: it goes with every run, and no
-    stage names it.
+    a geometry, as it always has.
+  - **What every run carries is marked by what it does.** The opener, the
+    reader of "finished", the run of sets and the monitor each state their
+    `role` in their entry, one of that closed list. Every run carries them,
+    no stage names them, and the run script names each by its role, never
+    by its path.
   - **No entry names an environment.** A stage's program runs where its
     stage's tool runs, and an operation's program where the run layer's
     table says its tool runs (§ 1.3). An environment's own checks and
     builds run in that environment, by what they are.
   - **femkit's programs travel as one zip**, built by one builder from the
-    registry: the opener, the reader of "finished", the monitor and the
-    stage programs, with every module their chains reach (the earlier
-    tool's monitor once died on a missing import; the person's own rule,
-    "zip module"). Prep copies the zip into each stage folder, and each run
-    takes its copy (§ 4.1). The run asks once whether it loads (§ 4, block
-    9).
+    registry: the programs every run carries and the stage programs, with
+    every module their chains reach (the earlier tool's monitor once died
+    on a missing import; the person's own rule, "zip module"). Prep copies
+    the zip into each stage folder, and each run takes its copy (§ 4.1).
+    The run asks once whether it loads (§ 4, block 9).
   - **How a run starts a program.** Every program of femkit's starts in a
     run by one command form: `{python} {zip} <entry> [arguments]`. `{zip}`
     is the run's copy of the zip, a name of the one closed list of what a
-    command may name ([`workflow.md`](workflow.md) § 2.1). The zip holds
-    each entry at its path in the registry, as in `femkit/engines/`, and a
-    small standard-library `__main__.py`, which starts the entry named. The
-    modules the entry's chain reaches are importable by the names its file
-    imports. How the entry's own folder inside the zip is put on Python's
-    path is not measured.
+    command may name ([`workflow.md`](workflow.md) § 2.1), and `<entry>`
+    its key. The zip holds each module at its path under `femkit/`, with
+    the `__init__.py` of each package on its way, which the builder adds
+    from the paths alone, and a small standard-library `__main__.py`. It
+    puts the zip's root alone on Python's path and runs the entry by its
+    module's name. Each package's `__init__.py` that travels holds its
+    docstring alone.
   - A program the registry does not hold is refused, `no-such-program`.
     Each program lies at its own path in the zip, so two programs of one
     name, such as each engine's `parser.py`, never clash.
@@ -499,14 +499,14 @@ gpus = 0                               # per node, a count; 0 states "no GPU"
 A request femkit writes for a stage may add:
 
 ```toml
-programs = ["stages/check_mesh.py"]              # femkit's own, by their path in femkit/engines/ (§ 1.1)
+programs = ["programs/stages/check_mesh.py"]              # femkit's own, by their path from femkit/ (§ 1.1)
 one_process = true                               # § 1.1
 outputs = ["mesh.msh", "regions.json"]           # what its tool promises; made read-only once checked
-check = ["{python}", "{zip}", "stages/check_mesh.py", "recipe.json", "regions.json"]   # the tool's check of them
+check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "recipe.json", "regions.json"]   # the tool's check of them
 shares = [{ folder = "../../geometry/3f2a…", file = "geometry.xao" }] # what it takes from an earlier stage
 sets = ["wavelength-500nm", "wavelength-600nm"]  # a run of sets, each set's input in sets/<name>/ (§ 5.6)
-before = ["{python}", "{zip}", "stages/check_groups.py", "on_groups.json", "{share:groups.json}", "before.json"]   # run before the command; must pass; writes before.json
-parser = "elmer/parser.py"                       # a solve's: its engine's parser, which the monitor reads its run through (§ 4.3)
+before = ["{python}", "{zip}", "programs/stages/check_groups.py", "on_groups.json", "{share:groups.json}", "before.json"]   # run before the command; must pass; writes before.json
+parser = "programs/engines/elmer/parser.py"                       # a solve's: its engine's parser, which the monitor reads its run through (§ 4.3)
 ```
 
 A solve's request names its engine's parser, `parser`, by its path in the
@@ -663,7 +663,7 @@ machine.
     each by its path from the run, with at least one file.
 
   It then makes the outputs read-only. It writes its records in the shapes
-  `femkit/engines/stages/documents.py` declares. A check that only exits 0
+  `femkit/programs/documents.py` declares. A check that only exits 0
   leaves its run `failed` (§ 5.2). How the command ended and what its tool's
   check found are two facts, in two files. A geometry script that exits 0
   having made no geometry reads `failed`.
@@ -893,7 +893,7 @@ contract:
 | 10 | Export each of the environment's `thread_variables`, set to `threads`, and its `fixed_variables`, set to their values ([`envs.md`](envs.md) § 3.4). An engine's own settings are its environment's, which its activation and its definition give. Export the job's wall, in seconds, as `FEMKIT_WALL_S`, counted from `FEMKIT_JOB_STARTED`. The earlier tool tells a run its wall in the same way. Whether an engine can stop on it is not measured |
 | 11 | **Start the monitor** (§ 4.3) on `{python}`, at `nice 19`, in the background. It watches the run script's own PID, and is given the cores the run uses, `ranks × threads`. Where the request names a `parser` (§ 2), the monitor is given it, from the run's zip, to read the run's progress (not built yet: plan § 4, T, slice 2, step 9). Its start, and any error loading it, are written to `run.log` |
 | 12 | **The cut.** Where the request states a cut, as Elmer's solve does, and `ranks > 1`, run the cut first, after the opener and before `before` and the command. Elmer's declaration names it, `[route.solve] cut` ([`definitions.md`](definitions.md) § 4): a command rendered by the one closed list of what a command may name, `{ranks}` and the mesh folder among them. Its output goes to the run's log. It writes its `partitioning.<N>/` into the run's own mesh folder, beside the linked files, never into the conversion's run (§ 4.1). A failed cut stops the run before the command, with its reason. Then, when the request states `before`, run it on `{python}`, its output to the run's log. Where it does not exit 0, keep its status and reason for block 14, and go to block 13 without the command (§ 2). Then run the command as a child, through its environment's launch line when `ranks > 1` ([`envs.md`](envs.md) § 3.3). Its output goes to the run's log, and its exit status is kept. Under a scheduler no binding or mapping options are added: the scheduler has placed the job. For a prepared case, the steps its request lists run before and after the command, each with its own log ([`models.md`](models.md) § 8.3; not built yet, plan § 4, M8) |
-| 13 | When the request states a `check`, run it, however the command exited. It runs on `{python}`, with the command's exit status in `FEMKIT_COMMAND_STATUS`, and its output goes to `check.log`. The check writes `checked.json`. When it passed, and never for a command that did not exit 0, it also writes `outputs.json` and makes the outputs read-only (§ 2). It writes in the shapes the stage programs' documents declare (`femkit/engines/stages/documents.py`). After a failure, it reads what it can of why into `checked.json`'s reason: for a solve, what its engine left, by its engine's parser, Elmer's log or the run's messages ([ADR 0027](../decisions/0027-the-translation.md) decision 11; [`models.md`](models.md) § 9.1). A solve's check also writes the effective parameters into `check.log`: each parameter's default, what the input asked, and what the engine used. It reads them from what the engine wrote of its own reading of its input before its solve started, where it has one. Otherwise it reads them from what its log reports after ([`models.md`](models.md) § 9.1). The script records nothing of the check. It keeps the check's exit status, 0 when it held, for block 14 |
+| 13 | When the request states a `check`, run it, however the command exited. It runs on `{python}`, with the command's exit status in `FEMKIT_COMMAND_STATUS`, and its output goes to `check.log`. The check writes `checked.json`. When it passed, and never for a command that did not exit 0, it also writes `outputs.json` and makes the outputs read-only (§ 2). It writes in the shapes the stage programs' documents declare (`femkit/programs/documents.py`). After a failure, it reads what it can of why into `checked.json`'s reason: for a solve, what its engine left, by its engine's parser, Elmer's log or the run's messages ([ADR 0027](../decisions/0027-the-translation.md) decision 11; [`models.md`](models.md) § 9.1). A solve's check also writes the effective parameters into `check.log`: each parameter's default, what the input asked, and what the engine used. It reads them from what the engine wrote of its own reading of its input before its solve started, where it has one. Otherwise it reads them from what its log reports after ([`models.md`](models.md) § 9.1). The script records nothing of the check. It keeps the check's exit status, 0 when it held, for block 14 |
 | 14 | Write `ended.json`, the command's exit status. Then, with the environment still entered, the one reader of "finished" (§ 5.2) reads the run's records on `{python}`, and where the run finished it writes its answer, `finished.json`. These are the script's last acts. Exit with the command's status, or with 1 when it was 0 and the check did not pass. So whoever started the script reads from its exit whether the run finished |
 
 The exit status alone never says a run did what was asked. Measured
@@ -1081,7 +1081,7 @@ step 6). It is one script, the same with or without a scheduler (§ 4.4).
 ### 4.3 The monitor
 
 The monitor is the earlier tool's, copied. It is one standard-library
-program, `femkit/engines/stages/monitor.py`, which travels with femkit's
+program, `femkit/programs/stages/monitor.py`, which travels with femkit's
 programs (§ 1.1) and is started beside every run (§ 4, block 11). It
 observes, and never decides.
 
@@ -1124,7 +1124,7 @@ pass, `progress`, the pass its status ends with the run's outcome
 run is: the solver's phase underway and how many are done, as the
 run-status record's `steps` name a solver's phases (never a study's
 physics step), its last iteration and residual, and, for a loop, how many
-sets are done of how many. A run of sets is read through `stages/sets.py`,
+sets are done of how many. A run of sets is read through `programs/stages/sets.py`,
 the one reader of `set.toml`'s rows a run carries (§ 5.6). A loop the
 engine runs is read by `progress`, set by set. A stage that is no solve
 says what its log gained, as now.
@@ -1390,7 +1390,7 @@ The earlier tool's order of evidence is declared as data, in
 | 6 | otherwise: `started.json`, read or not | `running`, with the moment the run last wrote, never how long ago, so an answer the page holds stays true ([`api.md`](api.md) § 2.4). Read from another machine, it adds *ask on* that machine |
 
 **"Finished" has one home**: rule 1 of `run.toml`. **One reader** of it,
-`engines/stages/finished.py`, says whether a run finished. It codes the
+`programs/stages/finished.py`, says whether a run finished. It codes the
 rule once, in a function over a run's records as already read: the opened
 run folder asks it, having read each record once (§ 1). Beside it, a
 function reads a run's files and asks the first: the opener and a run's

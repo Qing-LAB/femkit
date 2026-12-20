@@ -36,8 +36,8 @@ from femkit.core.operations import SilentObserver
 from femkit.core.schema import described
 from femkit.core.sentence import Piece, say
 from femkit.definitions import catalogue
-from femkit.engines.person import values as store
-from femkit.engines.stages import documents
+from femkit.programs import store
+from femkit.programs import documents
 from femkit.jobs import record, runs
 from femkit.jobs.request import Resources
 from femkit.projects import door, layout
@@ -564,12 +564,12 @@ def test_an_edit_to_the_observe_programs_entry_makes_no_stage_anew(laplace, here
     first = ids()
 
     def entry(d: dict) -> None:
-        d["person/observing.py"]["timeout"] = 1
+        d["programs/runners/observing.py"]["timeout"] = 1
     kit.toml_changed(definitions / "programs.toml", entry)
     assert ids() == first
     work = tmp_path / "observe"
     work.mkdir()
-    started = kit.staged("person/observing.py", work)
+    started = kit.staged("programs/runners/observing.py", work)
     (work / "observe.py").write_text("import time\n\n\ndef slow(case):\n    time.sleep(3)\n    return 1.0\n")
     persist.write_json(work / "shared.json", documents.make(documents.SHARED, shares=[]))
     persist.write_json(work / "observe.json", documents.make(
@@ -936,22 +936,24 @@ def test_ngsolves_prep_writes_its_tables_and_solve_entry_into_the_solve_and_its_
     solve = sorted((runs_ / "solve").iterdir())[0]            # one case's: each solves the same tables
     req = tomllib.loads((solve / "job.toml").read_text())
     assert req["environment"] == "ngsolve"
-    assert req["command"] == ["{python}", "{zip}", "ngsolve/solve.py", "tables.toml", "messages.jsonl"]
-    assert req["check"] == ["{python}", "{zip}", "ngsolve/parser.py", "status", "parameters.json", "run.log",
-                            "messages.jsonl", "status.json", "checked.json", "outputs.json", "nodes.npz"]
-    assert {"ngsolve/solve.py", "ngsolve/parser.py"} <= set(req["programs"])
+    assert req["command"] == ["{python}", "{zip}", "programs/engines/ngsolve/solve.py", "tables.toml", "messages.jsonl"]
+    assert req["check"] == ["{python}", "{zip}", "programs/engines/ngsolve/parser.py", "status", "parameters.json",
+                            "run.log", "messages.jsonl", "status.json", "checked.json", "outputs.json", "nodes.npz"]
+    assert {"programs/engines/ngsolve/solve.py", "programs/engines/ngsolve/parser.py"} <= set(req["programs"])
     assert "tables.toml" in req["inputs"] and req["outputs"] == ["nodes.npz", "status.json"]
     assert [s_["file"] for s_ in req["shares"]] == ["mesh.vol", "report.json", "groups.json"]
-    copied = zipfile.ZipFile(solve / files().name("zip")).namelist()
-    entry, main = "ngsolve/solve.py", "program/main.py"
-    assert {entry, main, "ngsolve/femkit_ngsolve.py", "program/tables.py", "ngsolve/formulations/electrostatics.py",
-            "reporting.py", "ngsolve/parser.py", "program/status.py", "program/read.py"} <= set(copied)
+    copied = [n.removeprefix("femkit/") for n in zipfile.ZipFile(solve / files().name("zip")).namelist()]
+    entry, main = "programs/engines/ngsolve/solve.py", "programs/engines/program/main.py"
+    assert {entry, main, "programs/engines/ngsolve/femkit_ngsolve.py", "programs/engines/program/tables.py",
+            "programs/engines/ngsolve/formulations/electrostatics.py", "programs/engines/reporting.py",
+            "programs/engines/ngsolve/parser.py", "programs/engines/program/status.py",
+            "programs/engines/program/read.py"} <= set(copied)
     tables_ = tomllib.loads((solve / "tables.toml").read_text())
     assert tables_["case"]["mesh"] == "mesh.vol" and tables_["steps"]["potential"]["electrostatics"]["unknown"] == "potential"
     read = sorted((runs_ / "read").iterdir())[0]
     rreq = tomllib.loads((read / "job.toml").read_text())
-    assert "ngsolve/parser.py" in rreq["programs"] and entry not in rreq["programs"]
-    assert not {entry, main} & set(zipfile.ZipFile(read / files().name("zip")).namelist())
+    assert "programs/engines/ngsolve/parser.py" in rreq["programs"] and entry not in rreq["programs"]
+    assert not {entry, main} & {n.removeprefix("femkit/") for n in zipfile.ZipFile(read / files().name("zip")).namelist()}
 
 
 def test_study_prep_holds_every_folder_it_writes_carries_each_jobs_fit_and_offers_the_first_jobs_launch(
@@ -1579,7 +1581,7 @@ def test_the_preview_shows_one_solves_input_whole_and_for_each_other_case_what_d
     with each value's origin above it"; "For a sweep, it shows one case's input whole, and, for each
     other case, what differs from it"; workflow.md § 7: "and `no difference` where nothing does, as
     for each size of a mesh sweep")."""
-    from femkit.engines import form
+    from femkit.programs.engines import form
 
     def inputs():
         op, plan, c = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
@@ -1604,7 +1606,7 @@ def test_a_solve_that_did_not_converge_is_said_so_wherever_its_run_is_shown(lapl
     flow`, `case show`, `result show` and `result compare` show it beside each solve"; jobs.md § 2:
     "A passed run may carry warnings, each with its code and sentence, which every reader shows
     beside the run's `finished`")."""
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     prepped()
     solve = by_kind(flow())["solve"][0]
     run = kit.finished_run(kit.folder_of(solve))
@@ -1642,7 +1644,7 @@ def test_readers_of_a_studys_stages_write_no_input_and_prep_writes_each_once(lap
     with no input written, and prep alone writes each input (workflow.md § 2.1: "So the graph wires
     a solve's outputs with no input written"; § 7, step 4: "Each solve's input is made in this plan";
     ADR 0027 decision 12: `study flow` and `case list` read, "running no writer")."""
-    from femkit.engines.elmer import parser
+    from femkit.programs.engines.elmer import parser
     written = []
     real = parser.write
     monkeypatch.setattr(parser, "write", lambda handed: written.append(handed) or real(handed))
@@ -2346,7 +2348,7 @@ def test_the_writer_is_handed_femkits_convention_with_the_engines_row_and_the_so
     its row's sign"; § 9.4: "of each row, its section, its keyword or its word, its sign, its unit
     and its outcome; never … a row's `note` and `why` …, and never its `checked`"; materials.md § 8:
     "The match applies the row, as it applies a condition's row")."""
-    from femkit.engines.elmer import parser
+    from femkit.programs.engines.elmer import parser
     _right_normal_flux(laplace)
     assert prepped().ok()
     solve = sorted((run_folder(laplace) / "solve").iterdir())[0]
@@ -2378,7 +2380,7 @@ def test_a_steps_kind_its_physics_meaning_and_the_numerics_stay_lines_of_the_cas
     the physics' meaning, the element — its family and its degree, one choice — the solver's kind and
     its tolerance, each holding the value the study and the physics state, and the row of Elmer's map
     its choice names, with that row's outcome."""
-    from femkit.engines import form
+    from femkit.programs.engines import form
     _iterative(laplace)
     assert prepped().ok()
     solve = sorted((run_folder(laplace) / "solve").iterdir())[0]
@@ -2783,23 +2785,23 @@ def test_an_observables_definitions_are_handed_each_by_its_declared_type(laplace
 
 
 def test_a_script_reads_only_its_values_document_and_a_read_not_found_fails_at_once_naming_it(laplace, here):
-    """Fails if `project.definitions`, run by hand in a stage's folder from femkit's zip, hands a value
-    its values document does not hold — a definition the project holds but the script does not read,
-    or a length in metres — rather than failing at once, `AttributeError` naming the chain read up to
+    """Fails if `project.definitions`, run by hand in a stage's folder as `project stubs` writes it,
+    hands a value its values document does not hold — a definition the project holds but the script
+    does not read, or a length in metres — rather than failing at once, `AttributeError` naming the chain read up to
     the first name not held; or hands what it does hold other than as written (translation.md § 9:
     "A read the static reader did not find is not in the document, so it fails at once"; "The
     module never reads a value that the stage's record does not hold"; ADR 0034 decision 12)."""
     import sys
     prepped()
     (geometry,) = (run_folder(laplace) / "geometry").iterdir()
-    kit.staged("person/drawing.py", geometry)
+    assert kit.apply("project.stubs", project="laplace_square").ok()
     read = ("import json\nimport project.definitions as defs\n\n\n"
             "def get(read):\n"
             "    try:\n        return eval(read)\n"
             "    except AttributeError as exc:\n        return ['AttributeError', exc.name]\n\n\n"
             "print(json.dumps([get(r) for r in ('defs.frame.side', 'defs.bias', 'defs.side', 'defs.frame.gap')]))\n")
     ran = subprocess.run([sys.executable, "-c", read], cwd=geometry, capture_output=True, text=True, timeout=60,
-                         env={**os.environ, **kit.importable("person/drawing.py", geometry)})
+                         env={**os.environ, "PYTHONPATH": str(laplace / ".femkit" / "python")})
     assert ran.returncode == 0, ran.stderr
     assert json.loads(ran.stdout) == [1.0, ["AttributeError", "bias"], ["AttributeError", "side"],
                                       ["AttributeError", "frame.gap"]]

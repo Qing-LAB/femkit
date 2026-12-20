@@ -36,7 +36,6 @@ from femkit.core.schema import DefinitionError, load_toml, problem_path, render,
 from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.core.states import StateTable
 from femkit.core.units import UnitTable, Units
-from femkit.engines import registered
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind, StepKindList
 from femkit.definitions.groups import CommandGroup, Groups
@@ -44,11 +43,11 @@ from femkit.definitions.importers import MAPS, Importer, TableRecord, property_o
 from femkit.definitions import engines as engine_files
 from femkit.definitions.engines import Engine, EngineFile, FormulationMap, KeyList, KeyTable
 from femkit.definitions.meshers import ConverterDefinition, MesherDefinition
-from femkit.definitions.programs import OUTSIDE, Program, ProgramList, is_path, paths, placed
+from femkit.definitions.programs import Program, ProgramList, is_path, paths
 from femkit.definitions.properties import Property, PropertyList
 from femkit.definitions.stages import ENGINE, PART_SCRIPT, Artifact, ArtifactList, Stages, opened, tool_types
 from femkit.definitions.tools import ToolsTable
-from femkit.engines.stages import documents
+from femkit.programs import documents
 from femkit.schedulers import readers as scheduler_readers
 from femkit.definitions.models import (ControlDefinition, EnvironmentDefinition, ManagerKind, Naming, ProcessStart,
                                        SchedulerKind, WhereTable, WhereWords, package_name)
@@ -363,10 +362,10 @@ def _of_the_checkout(module: str) -> bool:
 def _programs(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Program]:
     """Every femkit program that runs inside an environment (envs.md § 5; workflow.md § 2.1): each
     module of the checkout; each program a stage's job or a check runs, and each module its chain
-    reaches, a file of `femkit/engines/` but the paths outside it the rule admits, and no two files of
-    one name in its folder."""
+    reaches, a file of the femkit package, under `femkit/programs/` but the core's modules that
+    travel."""
     return dict(load_toml(located(root, "programs"), ProgramList,
-                          {"modules": _of_the_checkout, "engines": lambda path: program_source(path).is_file()}).root)
+                          {"modules": _of_the_checkout, "files": lambda path: program_source(path).is_file()}).root)
 
 
 def _schedulers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, SchedulerKind]:
@@ -546,13 +545,6 @@ def _definitions(loaded_: Mapping[str, Any]) -> dict[str, EnvironmentDefinition]
     return {name: envs[made.get(name, name)] for name in envs if name not in gpus}
 
 
-def _programs_placed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
-    """No file a run holds named like a module an environment provides (definitions.md § 2.2; jobs.md
-    § 1.1)."""
-    return _at(located(root, "programs"), ProgramList, placed(
-        loaded_["programs"], (m for e in loaded_["environments"].values() for m in e.provides.modules)))
-
-
 def _artifacts_opened(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
     """Each artifact type opened with a tool a declaration holds: a mesher (workflow.md § 2.2)."""
     return _at(located(root, "artifacts"), ArtifactList, opened(loaded_["artifacts"], loaded_["meshers"]))
@@ -620,13 +612,15 @@ def _meshers_after(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionErr
 def _environments_run(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
     """Each environment definition held to the engine the run layer's table runs in it (definitions.md
     § 2.2; envs.md §§ 3.6, 6.4): its command checks' programs to `programs.toml`; each check's reader
-    one of the generic readers or of those that engine's adapter registers; and, where no engine runs
-    in it, what a tool environment holds; where one does, no control environment's packages."""
-    context, tools, adapters = {"programs": loaded_["programs"]}, loaded_["tools"], registered()
+    one of the generic readers or of those that engine's adapter registers (`Engine.readers`); and,
+    where no engine runs in it, what a tool environment holds; where one does, no control environment's
+    packages."""
+    context, tools, engines_ = {"programs": loaded_["programs"]}, loaded_["tools"], loaded_["engines"]
     out = []
     for name, d in _definitions(loaded_).items():
         engine = tools.engine_of(name)
-        run = d.run_problems(engine, adapters.get(engine, ())) if engine is None or engine in adapters else []
+        run = d.run_problems(engine, engines_[engine].readers if engine is not None else ()) \
+            if engine is None or engine in engines_ else []
         out += _at(located(root, "environments", name), EnvironmentDefinition, d.references(context) + run)
     return out
 
@@ -740,9 +734,9 @@ def _tools_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError
     mesher or a converter names one no declaration holds, and every mesher and converter an engine's
     route names has its row; each place is an environment's name or `engine`, never `engine` for a
     tool every engine shares — a kind no engine keys, the geometry — nor for one of femkit's own
-    programs, which belong to no engine; each engine is one an adapter registers, with an
-    environment there is, and a GPU environment made from that environment's definition's [cuda]
-    part; each program a name of `programs.toml`."""
+    programs, which belong to no engine; each engine with an environment there is, and a GPU
+    environment made from that environment's definition's [cuda] part; each program a name of
+    `programs.toml`."""
     tools, held, envs = loaded_["tools"], loaded_["stages"], loaded_["environments"]
     names = set(envs) | {ENGINE}
     problems: list[tuple[tuple, Sentence]] = []
@@ -778,11 +772,8 @@ def _tools_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError
                      for name in rows if name not in loaded_[declarations]]
         for name, place in rows.items():
             place_of((declarations, name), place)
-    adapters, gpus = registered(), tools.gpus()
+    gpus = tools.gpus()
     for engine, row in tools.engines.items():
-        if engine not in adapters:
-            problems.append((("engines", engine), say("no engine adapter registers {engine} (registered: {registered})",
-                                                      engine=engine, registered=sorted(adapters))))
         if row.environment not in envs or row.environment in gpus:
             problems.append((("engines", engine, "environment"), say("{environment} is no environment's definition",
                                                                      environment=row.environment)))
@@ -818,7 +809,6 @@ def _tools_routed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionErro
 
 #: Every check between two types' files, each run once after every type loaded (definitions.md § 2.2).
 BETWEEN = (
-    Between("programs", ("environments",), _programs_placed),
     Between("artifacts", ("meshers",), _artifacts_opened),
     Between("stages", ("artifacts", "programs"), _stages_named),
     Between("stages", ("meshers",), _meshers_after),
@@ -826,7 +816,7 @@ BETWEEN = (
     Between("converters", ("artifacts", "programs", "stages"), _route_tools_held("converters", ConverterDefinition)),
     Between("tools", ("environments", "stages", "meshers", "converters"), _tools_named),
     Between("tools", ("engines", "stages"), _tools_routed),
-    Between("environments", ("programs", "tools"), _environments_run),
+    Between("environments", ("programs", "tools", "engines"), _environments_run),
     Between("engines", ("tools",), _engines_used),
     Between("engines", ("programs",), _engines_programmed),
     Between("engines", ("stages", "meshers", "converters"), _engines_routed),
@@ -939,10 +929,9 @@ def programs(ctx: Context) -> dict[str, Program]:
 
 
 def program_source(path: str) -> Path:
-    """Where a program a stage's job or a check runs lies, by its path (workflow.md § 2.1): under
-    `femkit/engines/`, but the paths outside it the rule admits, from the femkit package."""
-    package = Path(documents.__file__).resolve().parent.parent.parent
-    return package / path if path in OUTSIDE else package / "engines" / path
+    """Where a program a stage's job or a check runs lies, by its path from the femkit package
+    (workflow.md § 2.1)."""
+    return Path(documents.__file__).resolve().parent.parent / path
 
 
 def artifacts(ctx: Context) -> dict[str, Artifact]:

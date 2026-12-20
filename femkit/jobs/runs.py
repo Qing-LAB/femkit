@@ -41,10 +41,10 @@ from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, load_toml
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions import catalogue
-from femkit.engines.stages import documents
-from femkit.engines.stages import finished as reader
-from femkit.engines.stages.documents import BEFORE, CHECKED, ENDED, INSTALL, OUTPUTS, SHARED
-from femkit.engines.stages.monitor import CLOSED
+from femkit.programs import documents
+from femkit.programs.stages import finished as reader
+from femkit.programs.documents import BEFORE, CHECKED, ENDED, INSTALL, OUTPUTS, SHARED
+from femkit.programs.documents import CLOSED
 from femkit.definitions.stages import document as model
 from femkit.jobs import folders, layout
 from femkit.jobs.request import JobRequest, context

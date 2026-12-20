@@ -24,7 +24,7 @@ fixed = [
 
 # Its parser (models.md § 9.1).
 [parser]
-path = "elmer/parser.py"
+path = "programs/engines/elmer/parser.py"
 
 # Its input's sections, in the order its input holds them, each with what it is written for: its
 # Header, Simulation and Constants once for the case; a Body, its Material and its Body Force for each

@@ -24,7 +24,8 @@ from tests.kit import apply, ctx, installed, planned, refused
 from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import SilentObserver
 from femkit.definitions.models import Agreement, Check, Expectation
-from femkit.engines import Output, junit
+from femkit.programs.outputs import Output
+from femkit.programs import junit
 from femkit.core.schema import render
 from femkit.definitions import catalogue
 from femkit.envs import checks, layout, state as state_module
@@ -37,7 +38,7 @@ NAME = kit.shipped("tools").engines[DEFINITION].gpu  # its GPU environment: it r
 
 # A check program for femkit: reports what it was started with, the value it is given, and the
 # engine it ran — the version the environment pins (envs.md § 6.4).
-PROGRAM = ("import os, sys; from femkit.engines import summary; summary.write(sys.argv[1], dict("
+PROGRAM = ("import os, sys; from femkit.programs import summary; summary.write(sys.argv[1], dict("
            "threads=int(os.environ['NGS_NUM_THREADS']), omp=int(os.environ['OMP_NUM_THREADS']), "
            "ranks=int(os.environ.get('RANKS', '1')), nousersite=int(os.environ.get('PYTHONNOUSERSITE', '0')), "
            "value=float(sys.argv[2])), VERSIONS)")
@@ -123,7 +124,7 @@ def test_a_check_runs_in_its_environment_with_its_threads_ranks_and_fixed_variab
 def stating(id_: str, stated: str, quantities: str = "dict(value=1.0)", **fields) -> Check:
     """A check whose program reports ``quantities`` and states the versions ``stated``, each a
     Python dict's text."""
-    return ran_by(id_, f"import sys; from femkit.engines import summary; "
+    return ran_by(id_, f"import sys; from femkit.programs import summary; "
                        f"summary.write(sys.argv[1], {quantities}, {stated})", **fields)
 
 
@@ -172,7 +173,7 @@ def test_a_tool_environments_check_states_the_version_of_the_tool_by_its_name(gi
 
 
 # A GPU check program for femkit: fails, as a CUDA program does, where no GPU is allocated.
-GPU_PROGRAM = ("import os, sys; from femkit.engines import summary\n"
+GPU_PROGRAM = ("import os, sys; from femkit.programs import summary\n"
                "if not os.environ.get('CUDA_VISIBLE_DEVICES'): sys.exit('no CUDA device is visible')\n"
                "summary.write(sys.argv[1], dict(value=1.0), VERSIONS)")
 
@@ -219,7 +220,7 @@ def test_a_reference_that_fails_later_fails_the_gpu_result_kept_with_it(declared
     reference fails, or if `validate --gpu` that leaves the environment failing — through a
     reference it ran again — says only that the GPU path failed (envs.md §§ 6.3, 6.5)."""
     broken = tmp_path / "reference-broken"  # a flag file: a check sees no variable of the invocation (envs.md § 5)
-    reference = ran_by("reference", "import os, sys; from femkit.engines import summary\n"
+    reference = ran_by("reference", "import os, sys; from femkit.programs import summary\n"
                        f"if os.path.exists({str(broken)!r}): sys.exit('broken')\n"
                        f"summary.write(sys.argv[1], dict(value=1.0), {versions()})", agree="pair")
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")

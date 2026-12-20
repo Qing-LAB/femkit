@@ -28,15 +28,15 @@ import json
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Mapping
 
 from femkit.config.probe import GPU_QUERY
 from femkit.core import text
 from femkit.core.schema import parsed
 from femkit.definitions.models import JOB_ROLES, EnvironmentDefinition, SchedulerKind
-from femkit.engines import form
-from femkit.engines.stages import documents
-from femkit.engines.stages.monitor import JOB_STARTED, WALL
+from femkit.programs.engines import form
+from femkit.programs import documents
+from femkit.programs.documents import JOB_STARTED, WALL
 from femkit.envs import layout as env_layout, toolchain
 from femkit.envs.manager import EntryLines
 from femkit.jobs.layout import RunCatalogue
@@ -50,16 +50,8 @@ GOING_ON = ("USR1", "USR2")
 MONITOR_CLOSE = 10
 #: How often, in seconds, the exit trap looks whether the monitor opened its log, or closed.
 MONITOR_POLL = 0.1
-#: The one reader of "finished", by its path in `programs.toml`: in every run's zip, run at the run's
-#: end, named by no stage (jobs.md § 4, block 14; § 5.2).
-FINISHED = "stages/finished.py"
-#: The opener, by its path in `programs.toml`: in every run's zip, run as the run opens (jobs.md § 4.1).
-OPENER = "stages/opener.py"
 #: The schema of `ended.json`, the stage programs' document the script writes (jobs.md § 5.1).
 ENDED_SCHEMA = documents.schema(documents.ENDED)
-#: A run of sets' program, by its path in `programs.toml`: its take-over as it starts, and its records
-#: from its sets at its end (jobs.md § 5.6).
-SETS = "stages/sets.py"
 #: What the scheduler granted, as a job's script and its run scripts read it: femkit's name for each
 #: job role, `FEMKIT_JOB_` and the role in capitals, which `submit.sh` exports from its kind's
 #: `job_variables` (jobs.md § 4.4).
@@ -157,7 +149,9 @@ class StageScript:
     check: tuple[str, ...] | None
     outputs: tuple[str, ...]
     shares: tuple[Share, ...]
-    monitor: str                         # the monitor's path in femkit's zip: the registry's `every_run` (jobs.md § 4.3)
+    roles: Mapping[str, str]             # each program every run carries, by its role, at its path in femkit's zip:
+                                         # the opener, the reader of "finished", the run of sets and the monitor,
+                                         # each the registry's entry stating it (jobs.md § 1.1)
     before: tuple[str, ...] | None = None
     cut: tuple[str, ...] | None = None    # the cut of the mesh it takes for its ranks, run where ranks > 1 (jobs.md § 4)
     inputs: tuple[str, ...] = ()          # its inputs, those femkit rendered read by their markers in a dry run
@@ -552,7 +546,8 @@ def verify(s: StageScript) -> list[str]:
             *(f"inside {q(p)}" for p in programs),
             'doing="the opener"',
             "set +e",
-            f'opened=$("$python" "$zip" {q(OPENER)} {opener_words(s)} ${{from:+--from "$from"}} ${{dry:+--dry-run}})',
+            f'opened=$("$python" "$zip" {q(s.roles["opener"])} {opener_words(s)} ${{from:+--from "$from"}}'
+            f' ${{dry:+--dry-run}})',
             "status=$?",
             "set -e",
             'doing=""',
@@ -585,8 +580,8 @@ def monitor(s: StageScript) -> list[str]:
              f"--util {q(s.files.name('util'))}", f"--ended {q(s.files.name('ended'))}",
              f"--checked {q(s.files.record(documents.CHECKED))}"]
     return ['doing="starting the monitor"',
-            f'echo "femkit: monitor: starting {s.monitor} from $zip on $python"',
-            f'nice -n 19 "$python" "$zip" {q(s.monitor)} {" ".join(flags)} ${{{GRANTED["id"]}:+--in-job}} '
+            f'echo "femkit: monitor: starting {s.roles["monitor"]} from $zip on $python"',
+            f'nice -n 19 "$python" "$zip" {q(s.roles["monitor"])} {" ".join(flags)} ${{{GRANTED["id"]}:+--in-job}} '
             f'>/dev/null 2>>{q(s.files.name("log"))} &',
             "monitor=$!"]
 
@@ -678,7 +673,7 @@ def each_set(s: StageScript) -> list[str]:
             "}",
             'if [ "$status" -eq 0 ]; then',
             '  doing="the take-over of the sets done"',
-            f'  "$python" "$zip" {q(SETS)} take --prefix {q(f._numbered("run")[0])} {set_records(s)} '
+            f'  "$python" "$zip" {q(s.roles["sets"])} take --prefix {q(f._numbered("run")[0])} {set_records(s)} '
             f'${{cold:+--cold}} {" ".join(q(n) for n in s.sets)}',
             '  doing=""',
             f"  for name in {' '.join(q(n) for n in s.sets)}; do",
@@ -697,7 +692,7 @@ def check(s: StageScript) -> list[str]:
         return ['verdict=""',
                 'doing="the run\'s records from its sets"',
                 "set +e",
-                f'"$python" "$zip" {q(SETS)} close {set_records(s)} {" ".join(q(n) for n in s.sets)}',
+                f'"$python" "$zip" {q(s.roles["sets"])} close {set_records(s)} {" ".join(q(n) for n in s.sets)}',
                 "held=$?",
                 "set -e",
                 'if [ "$status" -eq 0 ]; then status=$held; fi',
@@ -735,11 +730,11 @@ def set_records(s: StageScript) -> str:
                                    f.record(documents.OUTPUTS), "--before", f.record(documents.BEFORE)))
 
 
-def finishing(files: RunCatalogue) -> list[str]:
-    """The one reader of "finished" as block 14 runs it in a run, after `{python}`: from the run's
-    copy of femkit's zip, given the run's records it reads and the one it writes, each by the
-    catalogue's name (jobs.md § 4, block 14; § 5.2)."""
-    return [files.name("zip"), FINISHED, "--request", files.name("request"), "--ended", files.name("ended"),
+def finishing(files: RunCatalogue, finished: str) -> list[str]:
+    """The one reader of "finished", ``finished`` by its path in femkit's zip, as block 14 runs it in
+    a run, after `{python}`: from the run's copy of femkit's zip, given the run's records it reads and
+    the one it writes, each by the catalogue's name (jobs.md § 4, block 14; § 5.2)."""
+    return [files.name("zip"), finished, "--request", files.name("request"), "--ended", files.name("ended"),
             "--checked", files.record(documents.CHECKED), "--outputs", files.record(documents.OUTPUTS),
             "--writes", files.record(documents.FINISHED)]
 
@@ -762,7 +757,7 @@ def ended(s: StageScript) -> list[str]:
              "ended_written=1",
              'echo "femkit: ended, exit $status"',
              "set +e",
-             f'"$python" {" ".join(q(w) for w in finishing(s.files))}',
+             f'"$python" {" ".join(q(w) for w in finishing(s.files, s.roles["finished"]))}',
              "set -e"]
     if s.check:
         lines.append('[ "$status" -ne 0 ] || [ "$verdict" = passed ] || exit 1')
@@ -804,7 +799,7 @@ def dry_run(s: StageScript) -> list[str]:
     run of sets: a solve's groups check its `on_groups.json`, what it holds to the built geometry; each count and its source; the wall it is
     told; the environment it entered and its python; each file it takes, and from which stage; each
     input femkit rendered, each entry under the origin femkit wrote directly above it, and its
-    parameters block, read by their markers (`engines/form.py`; models.md § 9.1)."""
+    parameters block, read by their markers (`programs/engines/form.py`; models.md § 9.1)."""
     res, source = s.resources, f"from {s.files.name('request')}"
     counts = [f"ranks: {res.ranks}, {source}", f"threads per rank: {res.threads}, {source}",
               f"GPUs: {res.gpus}, {source}"]

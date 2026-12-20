@@ -20,7 +20,7 @@ from pydantic import AfterValidator, Field, ValidationInfo, field_validator, mod
 from femkit.core.schema import Model, check_arguments, matching, refuse
 from femkit.core.sentence import Sentence, parsed, say
 from femkit.definitions.stages import ZIP
-from femkit.engines.stages import documents
+from femkit.programs import documents
 from femkit.models.axes import NAME_HOLDS
 from femkit.models.study import WALL, Resources
 
@@ -144,7 +144,7 @@ class JobRequest(Model):
                                              "and memory, and the largest counts its stages ask")
     programs: list[Annotated[str, matching(PROGRAM)]] = Field(
         default_factory=list, description="femkit programs the command or its check runs, each by its path in "
-                                          "femkit/engines/; prep writes each into femkit's zip")
+                                          "femkit/; prep writes each into femkit's zip")
     one_process: bool = Field(default=False, description="the command runs one process, with `ranks = 1`, even inside "
                                                          "a job that asks for more")
     outputs: list[File] = Field(default_factory=list, description="the files the command must leave; once its check "

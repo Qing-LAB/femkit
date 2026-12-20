@@ -195,16 +195,20 @@ def test_a_circle_of_computed_definitions_through_a_module_of_your_own_is_a_find
     assert len(circles) == 1 and circles[0] in ("definitions.a", "definitions.b")
 
 
-@pytest.mark.parametrize("module", ["json", "project", "binding"],
-                         ids=["the standard library's", "the module every script imports", "a runner's of femkit's"])
-def test_a_zip_module_named_as_one_a_run_already_holds_is_a_finding_at_the_zip(laplace, module):
+@pytest.mark.parametrize("module, held", [("json", True), ("project", True), ("femkit", True), ("binding", False)],
+                         ids=["the standard library's", "the module every script imports", "femkit's package",
+                              "a name inside femkit's package"])
+def test_a_zip_module_named_as_one_a_run_already_holds_is_a_finding_at_the_zip(laplace, module, held):
     """Fails if a module of a zip of yours named as one a run of a script already holds — a module of
-    Python's standard library, `project`, or a module of femkit's a runner carries — which the run
-    would import in its place, is not one error at the zip, `reserved-name`, naming the module by its
-    path inside the zip (models.md § 2)."""
+    Python's standard library, `project`, or femkit's package, `femkit` — which the run would import
+    in its place, is not one error at the zip, `reserved-name`, naming the module by its path inside
+    the zip; or if a module named as one inside femkit's package, which a run holds by no such name, is
+    one (models.md § 2: "a module of Python's standard library, `project`, or femkit's package,
+    `femkit`. Every module of femkit's a run carries lies inside `femkit`, so no other name is
+    held")."""
     kit.zip_module(laplace, "mine", {f"{module}.py": "X = 1\n"})
     found = [(i.code, kit.apart(i.sentence, "member")) for i in checked().issues if i.file == "modules/mine.zip"]
-    assert found == [("reserved-name", [f"{module}.py"])]
+    assert found == ([("reserved-name", [f"{module}.py"])] if held else [])
 
 
 def test_femkits_names_under_defs_for_a_study_are_the_layouts_tables(laplace):

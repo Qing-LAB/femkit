@@ -111,11 +111,12 @@ def folder_of(node) -> Path:
     return Path(shlex.split(node.opens.shell)[-1]).expanduser()
 
 
-def monitor() -> str:
-    """The monitor's path in femkit's zip: the registry's program marked `every_run` (workflow.md
-    § 2.1; jobs.md §§ 1.1, 4.3)."""
+def role(one: str) -> str:
+    """The path in femkit's zip of the program every run carries in the role ``one`` — the opener,
+    the reader of "finished", the run of sets or the monitor: the registry's entry stating it
+    (workflow.md § 2.1; jobs.md § 1.1)."""
     from femkit.jobs import prepare
-    return prepare.watched(ctx())
+    return prepare.carried(ctx())[one]
 
 
 def run(name: str, /, **request):
@@ -839,7 +840,7 @@ def lines(held: dict):
     never read as if current."""
     from fractions import Fraction
     from femkit.core.units import Quantity
-    from femkit.engines import form
+    from femkit.programs.engines import form
     from femkit.models import inputs
     from femkit.projects.addresses import Address
     assert held.get("schema") == form.SCHEMA, f"a writer's fixture of schema {held.get('schema')}, not {form.SCHEMA}"
@@ -1323,23 +1324,13 @@ def _program_name(argv: list) -> str:
 def staged(path: str, work: Path, *more: str) -> list[str]:
     """The program a stage's job runs, by its path in `programs.toml` (workflow.md § 2.1), in femkit's
     zip as prep writes it into ``work`` — with the programs ``more`` a request names beside it, every
-    module their chains reach, those every such program has, the monitor and the one reader of
-    "finished" (jobs.md § 1.1): the words that start it there after the python, `<zip> <path>`."""
+    module their chains reach, those every such program has, and the programs every run carries
+    (jobs.md § 1.1): the words that start it there after the python, `<zip> <path>`."""
     from femkit.core import persist
     from femkit.jobs import prepare
     name = files().name("zip")
     persist.write_stream(work / name, [prepare.zipped(ctx(), [path, *more])])
     return [name, path]
-
-
-def importable(path: str, work: Path) -> dict[str, str]:
-    """The variables under which the modules of the program ``path``'s chain import by the names its
-    file imports, from femkit's zip in ``work`` that `staged` wrote — as the zip's own start puts
-    them on Python's path (`prepare.chain`; jobs.md § 1.1): for a test that calls into one."""
-    import os
-    from femkit.jobs import prepare
-    zip_ = work / files().name("zip")
-    return {"PYTHONPATH": os.pathsep.join(str(zip_ / f) if f else str(zip_) for f in prepare.chain(ctx(), path))}
 
 
 def template_geometry(template: str, work: Path) -> dict:
@@ -1348,8 +1339,8 @@ def template_geometry(template: str, work: Path) -> dict:
     for it, from femkit's zip, handed the values document prep derives for the template's first case —
     each length it reads under `defs.frame`, in its frame's unit — into `geometry.xao`. Returns its
     contract as the stage's check is given it, a `contract` document
-    (`femkit/engines/stages/documents.py`)."""
-    from femkit.engines.stages import documents
+    (`femkit/programs/documents.py`)."""
+    from femkit.programs import documents
     from femkit.jobs import writing
     from femkit.models import cases, definitions
     from femkit.workflow import identity
@@ -1364,8 +1355,8 @@ def template_geometry(template: str, work: Path) -> dict:
     inputs = identity.fed(made[0].case, catalogue.units(c))[documents.INPUTS]
     write_json(work / "values.json", writing.drawn(inputs))
     (work / "geometry.py").write_bytes(project.held_by(part.address)["geometry.py"].data)
-    built = inside("gmsh", ["python", *staged("person/drawing.py", work), "geometry.py", "values.json",
-                            "geometry.xao"], work)
+    built = inside("gmsh", ["python", *staged("programs/runners/drawing.py", work), "geometry.py",
+                            "values.json", "geometry.xao"], work)
     assert built.ok, built.stdout
     return documents.make("contract", dimension=part.data.frame.dimension, groups=dict(part.data.groups),
                           mesh=part.data.outputs.mesh.order if part.data.outputs.mesh else None)
@@ -1381,7 +1372,7 @@ def piece(dimension: int, tag: int, centre: tuple, measure: float = 1.0, faces: 
 def built(groups: dict[str, list[dict]], dimension: int = 2) -> dict:
     """A built geometry's `groups` document, as its check writes it (geometry.md § 7): each group of
     ``groups`` with its pieces (`piece`), its dimension theirs."""
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     return documents.make(documents.GROUPS, dimension=dimension, unpromised=[], groups={
         name: {"dimension": pieces[0]["dimension"], "pieces": pieces} for name, pieces in groups.items()})
 
@@ -1420,10 +1411,10 @@ def drawing(work: Path, script: str, frame: dict, *outputs: str):
     the geometry stage runs one (geometry.md § 2): by femkit's program for it, from femkit's zip, handed
     a values document whose one set holds ``frame``, each length under `defs.frame`, its arguments
     ``outputs``. Its result."""
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     (work / "geometry.py").write_text(script)
     write_json(work / "values.json", documents.make(documents.DEFS, sets=[{"name": None, "defs": {"frame": frame}}]))
-    return inside("gmsh", ["python", *staged("person/drawing.py", work), "geometry.py", "values.json", *outputs],
+    return inside("gmsh", ["python", *staged("programs/runners/drawing.py", work), "geometry.py", "values.json", *outputs],
                   work)
 
 
@@ -1431,7 +1422,7 @@ def disk(work: Path) -> dict:
     """The unit disk, `DISK`, built in ``work`` by its script inside the `gmsh` environment, as the
     geometry stage runs a script (geometry.md § 2), into `geometry.xao`. Returns its contract, a
     `contract` document: the body `body`, its circle `rim`."""
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     assert drawing(work, DISK, {"radius": 1.0}, "geometry.xao").ok
     return documents.make("contract", dimension=2, groups={"body": 2, "rim": 1}, mesh=None)
 
@@ -1443,15 +1434,15 @@ def mesh(work: Path, contract: dict, **recipe):
     environment. The meshing's result where it failed, else the check's; `mesh.msh` and
     `regions.json` in ``work`` when it meshed, and the check's `checked.json` and, when it passed,
     `outputs.json`."""
-    from femkit.engines.stages import documents
+    from femkit.programs import documents
     write_json(work / "recipe.json", documents.make(
         "recipe", dimension=contract["dimension"], groups=contract["groups"],
         **{"growth": None, "sizes": {}, **recipe}))
-    meshed = inside("gmsh", ["python", *staged("stages/gmsh_mesh.py", work), "recipe.json", "geometry.xao", "mesh.msh",
-                             "regions.json"], work)
+    meshed = inside("gmsh", ["python", *staged("programs/stages/gmsh_mesh.py", work), "recipe.json",
+                             "geometry.xao", "mesh.msh", "regions.json"], work)
     if not meshed.ok:
         return meshed
-    return inside("gmsh", ["python", *staged("stages/check_mesh.py", work), "recipe.json", "regions.json",
+    return inside("gmsh", ["python", *staged("programs/stages/check_mesh.py", work), "recipe.json", "regions.json",
                            "checked.json", "outputs.json", "mesh.msh"], work)
 
 
@@ -1479,7 +1470,8 @@ def finished_run(folder: Path, given: dict[str, str] | None = None) -> Path:
     write them — started on another host, so its run's word is not asked — and its `finished.json`
     written by the one reader of "finished" itself, as a run's last act (jobs.md §§ 4, 5.1, 5.2)."""
     from femkit.core import persist
-    from femkit.engines.stages import documents, finished
+    from femkit.programs import documents
+    from femkit.programs.stages import finished
     from femkit.jobs import runs
     run = runs.next_run(ctx(), folder)
     run.mkdir()

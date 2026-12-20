@@ -184,7 +184,7 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     function once for each set of its case's loop"; § 10.1: "Its outputs are each observable's typed
     value over the loop's dimensions"; § 3: "The case's point is its values of the axes that make
     cases, never its ID"; §§ 10.1, 3: a coordinate's declared unit)."""
-    from femkit.results.operations import Observed
+    from femkit.results.readings import Observed
     root = tmp_path / "projects"
     project = kit.copy_template(root, "laplace_square", "square")
     study = project / "studies" / f"{STUDY}.toml"

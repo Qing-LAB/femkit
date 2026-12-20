@@ -26,7 +26,7 @@ from femkit.core.operations import Context
 from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.envs import start as clean_start
-from femkit.engines.stages.monitor import WALL
+from femkit.programs.documents import WALL
 from femkit.jobs import addresses, folder as run_folder, layout, record, runs, script, stages
 from femkit.jobs.addresses import How
 from femkit.jobs.folder import RunFolder

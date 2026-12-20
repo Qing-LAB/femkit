@@ -158,7 +158,7 @@ USE_CUDA = true
 [[checks]]
 id = "hcurl-serial"
 kind = "command"
-run = ["python", "ngsolve/checks/hcurl.py", "{work}", "{threads}"]
+run = ["python", "programs/engines/ngsolve/checks/hcurl.py", "{work}", "{threads}"]
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
 agree = "hcurl-field"
@@ -167,7 +167,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "hcurl-threaded"
 kind = "command"
-run = ["python", "ngsolve/checks/hcurl.py", "{work}", "{threads}"]
+run = ["python", "programs/engines/ngsolve/checks/hcurl.py", "{work}", "{threads}"]
 threads = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
@@ -177,7 +177,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "hcurl-mpi"
 kind = "command"
-run = ["python", "ngsolve/checks/hcurl.py", "{work}", "{threads}"]
+run = ["python", "programs/engines/ngsolve/checks/hcurl.py", "{work}", "{threads}"]
 ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
@@ -187,7 +187,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "mumps-mpi"
 kind = "command"
-run = ["python", "ngsolve/checks/linear_backend.py", "{work}", "mumps", "{threads}"]
+run = ["python", "programs/engines/ngsolve/checks/linear_backend.py", "{work}", "mumps", "{threads}"]
 ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
@@ -196,7 +196,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "hypre-mpi"
 kind = "command"
-run = ["python", "ngsolve/checks/linear_backend.py", "{work}", "hypre", "{threads}"]
+run = ["python", "programs/engines/ngsolve/checks/linear_backend.py", "{work}", "hypre", "{threads}"]
 ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
@@ -218,7 +218,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "cuda-solve"
 kind = "command"
-run = ["python", "ngsolve/checks/cuda_solve.py", "{work}", "{threads}"]
+run = ["python", "programs/engines/ngsolve/checks/cuda_solve.py", "{work}", "{threads}"]
 read = "summary"
 expect = { relative_difference = { max = 1e-9 }, cpu_relative_residual = { max = 1e-9 }, gpu_relative_residual = { max = 1e-9 } }
 device = true

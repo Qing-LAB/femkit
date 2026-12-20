@@ -71,7 +71,7 @@ from femkit.core.units import MEMORY_LETTERS, UnitError
 from femkit.core.sentence import Sentence, lines, one_of, say, spoken
 from femkit.definitions.formulations import FAMILIES, Family, FormulationDefinition, building, spoken_space
 from femkit.definitions.engines import Route, mesh_route
-from femkit.engines.program import tables
+from femkit.programs.engines.program import tables
 from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
 from femkit.geometry.recipe import ORDER
 from femkit.materials.material import ValueDataset, varies_with

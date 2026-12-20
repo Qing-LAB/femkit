@@ -14,8 +14,8 @@ key `unit` of whichever table declares the value.
 **Read by one typed model** (models.md § 3): every variable the one reader reads
 (`persist.read_record`) is a `Stored` — its dimensions, its attributes by the store's names, its
 values — and each file's model, a study's kept values and a case's observables, builds on
-`StoredFile`, which reads the coordinates by the writer's one rule (`values.coordinates`,
-`values.along`). A file missing what its `schema` promises does not read, and says why: a variable
+`StoredFile`, which reads the coordinates by the writer's one rule (`store.coordinates`,
+`store.along`). A file missing what its `schema` promises does not read, and says why: a variable
 without its `units` or its `declared_unit`; one that is no coordinate without its `long_name` or its
 `declared_type`; and, where the file says so (`EVERY_DIMENSION`), a dimension of a value with no
 coordinate along it. No reader puts a unit in place of one that is missing.
@@ -30,7 +30,7 @@ from pydantic import Field, model_validator
 from femkit.core.schema import Model, as_quantity, refuse
 from femkit.core.units import Dimension, UnitError, Units
 from femkit.core.sentence import Sentence, say
-from femkit.engines.person import values as store
+from femkit.programs import store
 from femkit.projects.layout import NUMBERS
 
 #: The types a typed value's numbers may be: a count, a double, a pair of them.
@@ -96,17 +96,20 @@ class StoredFile(Model):
     coordinate along it, as a case's observables' must."""
 
     EVERY_DIMENSION: ClassVar[bool] = False
+    #: How its bytes read: by the store's one reader, which `persist.read_record` hands them to
+    #: (core.md § 4), so the core imports nothing above it to read the store.
+    READER: ClassVar = staticmethod(store.read)
 
     variables: dict[str, Stored] = Field(description="each variable, by its name")
 
     def coordinates(self) -> set[str]:
         """Each variable that is a coordinate of the file, by the writer's one rule
-        (`values.coordinates`): never a value."""
+        (`store.coordinates`): never a value."""
         return store.coordinates(*self._described())
 
     def along(self, name: str) -> list[list[str]]:
         """The coordinates along each dimension of the variable ``name``, in its dimensions' order, by
-        the writer's one rule (`values.along`): a dimension's own, or each axis of a group stepping
+        the writer's one rule (`store.along`): a dimension's own, or each axis of a group stepping
         together, in the order `[together]` lists them."""
         return store.along(name, *self._described())
 

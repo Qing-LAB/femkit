@@ -48,7 +48,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, StrictBool, Strict
 
 from femkit.core.schema import Model, check_arguments, refuse, templated, whole
 from femkit.core.sentence import Sentence, parsed, say
-from femkit.engines.stages import documents
+from femkit.programs import documents
 
 #: A number a stage program's document holds: a whole number or a finite one, never a truth.
 _NUMBER = Union[StrictInt, Annotated[float, Field(strict=True, allow_inf_nan=False)]]
@@ -58,7 +58,7 @@ _NUMBER = Union[StrictInt, Annotated[float, Field(strict=True, allow_inf_nan=Fal
 def document(kind: str) -> type[Model]:
     """The model of the stage programs' document ``kind`` — a run's `checked.json`, `outputs.json`,
     `status.json`, `shared.json`, a geometry's `groups.json`, each document a stage is handed —
-    derived from its one shape, `femkit/engines/stages/documents.py`'s `SHAPES`, the one home of its
+    derived from its one shape, `femkit/programs/documents.py`'s `SHAPES`, the one home of its
     fields: each key of the shape a field typed as the shape types it, exactly those keys, and its
     `schema` the one its kind is written under (models.md § 2). What `persist.read_record` reads such
     a document by, and a stage's `stage.json` holds its documents by (jobs.md § 5.1; workflow.md
@@ -66,7 +66,7 @@ def document(kind: str) -> type[Model]:
     record holds documents and a run's records are documents (framework.md § 7.1)."""
     name = "".join(word.title() for word in kind.split("_"))
     return _shaped(name, {"schema": Literal[documents.schema(kind)], **documents.SHAPES[kind]},
-                   str(say("The stage programs' {kind} document, in the shape `femkit/engines/stages/documents.py` "
+                   str(say("The stage programs' {kind} document, in the shape `femkit/programs/documents.py` "
                            "declares, the one home of its fields.", kind=kind)))
 
 

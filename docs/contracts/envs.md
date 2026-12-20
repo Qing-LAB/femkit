@@ -563,7 +563,7 @@ rebuilds the environment whose toolchain holds it, and no other.
   that leaves the compiler's version open is refused at its definition.
 
 **Proven before any source is fetched.** The `toolchain` step (§ 4.1) runs
-`femkit/engines/toolchain.py` inside the prefix, and `envs/toolchain.py`
+`femkit/programs/toolchain.py` inside the prefix, and `envs/toolchain.py`
 judges its one JSON report:
 
 - every tool, compiler and MPI wrapper, and the launch line's launcher,
@@ -921,7 +921,7 @@ exact commands. Every command comes from data, never from an engine's name.
 | `configure:<build>` | run CMake with the framework's and the declared options, then require each declared option read and in `CMakeCache.txt` (§ 3.4), and the compilers inside the prefix | `[[builds]]` | build, in `after` order |
 | `compile:<build>` | `cmake --build`, `build.jobs` in parallel | — | build |
 | `install:<build>` | `cmake --install` into the prefix | — | build |
-| `audit` | every `provides` executable and module is found inside the prefix, and, with builds, each variable its toolchain's `compilers` names. The modules and compilers are found by `femkit/engines/audit.py`, run inside the prefix | `provides` | environment |
+| `audit` | every `provides` executable and module is found inside the prefix, and, with builds, each variable its toolchain's `compilers` names. The modules and compilers are found by `femkit/programs/audit.py`, run inside the prefix | `provides` | environment |
 | `dev-tools-…` | with `--with-dev-tools` only (§ 3.7) | the opt-in records | environment that declares some |
 | `manifest` | run the `version_command` and require the version it states (or its engine's version reader's); the manager's version must read. Write the manifest: the commit point | `version_command` | environment |
 | `validate` | run the CPU checks (§ 6.5) as their own operation, with its own event log, shown under this step. The step is done once every check has run, whatever its verdict | the checks | environment |
@@ -1078,7 +1078,7 @@ time. Nothing is filtered after it.
     stage does, by its run script (§ 5.4);
   - a program of femkit's that an environment's check runs, keyed by its
     path, which `env validate` starts by that path, from
-    `femkit/engines/` (§ 6.2).
+    `femkit/` (§ 6.2).
 
   No entry names an environment. A program runs where the run layer's
   table says its tool runs, and an environment's own checks and builds run
@@ -1243,7 +1243,7 @@ read the descriptor it was handed ([`web.md`](web.md) § 4).
 | fingerprint | covers | when it differs from the record |
 |---|---|---|
 | **install** | the plain packages and `forbid`, with what the toolchain adds to the solve (§ 3.3); the sources; the builds; the channels; the Python minor, where it provides Python; `build.cuda_architectures`, where a build has `cuda_architectures = true`; and the manager kind. For an installed environment, the kind is the one its manifest records, so another manager named now leaves it as built. Never an opt-in record, nor a package a project declares | the environment is `outdated`: rebuild |
-| **check** | the checks and agreements, the thread and fixed variables, and its MPI's launch line (§ 3.3; none where it runs on no MPI). No file of femkit's: git keeps femkit's code (ADR 0036), so an edit to it never leaves an environment `unchecked` | its results no longer count: `unchecked`, until validated |
+| **check** | the checks and agreements, the thread and fixed variables, and its MPI's launch line (§ 3.3; none where it runs on no MPI). A `command` check is held without its program's key, which names femkit's code. No file of femkit's: git keeps femkit's code (ADR 0036), so an edit to it, or a move of it, never leaves an environment `unchecked` | its results no longer count: `unchecked`, until validated |
 
 `build.jobs`, and anything else that changes how fast and not what, is
 outside both, as is every file of femkit's code. What an install proves rather than
@@ -1269,7 +1269,7 @@ only readers know an engine.
 [[checks]]
 id = "hcurl-mpi"
 kind = "command"
-run = ["python", "ngsolve/checks/hcurl.py", "{work}", "{threads}"]   # its program by its key in programs.toml; distributes when ranks > 1
+run = ["python", "programs/engines/ngsolve/checks/hcurl.py", "{work}", "{threads}"]   # its program by its key in programs.toml; distributes when ranks > 1
 ranks = 2
 threads = 1
 read = "summary"                       # reader ID (§ 6.4)
@@ -1308,9 +1308,9 @@ use `{prefix}`, `{work}`, `{ranks}` and `{threads}`.
 every program femkit runs inside an environment is (§ 5.2): a `command`
 check's program, keyed by its path and started by it, the `ctest` kind's
 listing and its test's run, and the `pytest` kind's run. A check program
-lies under `femkit/engines/`, an engine's in its `checks/`, and runs there
-under the import rule for `engines` ([`framework.md`](framework.md) § 1).
-Its chain is what its fingerprint holds (§ 6.1).
+lies under `femkit/programs/`, an engine's in its `checks/`, and runs under
+the programs layer's rule ([`framework.md`](framework.md) § 1). Its chain
+is femkit's code, outside the check fingerprint (§ 6.1).
 
 Every check states its `timeout`, in seconds, with its reason in a comment
 beside it, as every other limit femkit keeps does (§ 4.1): no default stands
@@ -1360,9 +1360,9 @@ with the reason. It opens no file.
 
 | reader | owned by | reads |
 |---|---|---|
-| `summary` | the runner | `{work}/summary.json`, written by a check program for femkit: `quantities`, as finite numbers or lists of them, and the runtime `versions` it observed, whose entry for the engine, or the tool environment's name, must be the pinned version (`femkit/engines/summary.py`) |
+| `summary` | the runner | `{work}/summary.json`, written by a check program for femkit: `quantities`, as finite numbers or lists of them, and the runtime `versions` it observed, whose entry for the engine, or the tool environment's name, must be the pinned version (`femkit/programs/summary.py`) |
 | `junit` | the runner | the `pytest` kind's JUnit report: exactly the named tests, once each, none failed, errored or skipped |
-| an engine's | its package, as `READERS` | output femkit does not write, such as a solver's own test log. An environment may name only its engine's readers and the runner's |
+| an engine's | its `readers.py`, as `READERS` ([`translation.md`](translation.md) § 11) | output femkit does not write, such as a solver's own test log. An environment may name only its engine's readers and the runner's |
 
 ### 6.5 `validate`, and the GPU qualification
 
@@ -1829,8 +1829,8 @@ the same door.
 | `env list`, `install`, `validate`, `clean`, `log` (§ 7.1), and their requests | `femkit/envs/operations.py`, `femkit/envs/requests.py` |
 | fingerprints (§ 6.1) | `femkit/envs/fingerprints.py` |
 | records and every path within a prefix (§ 4.3) | `femkit/envs/records.py`, `femkit/envs/layout.py` |
-| the check runner (§ 6) | `femkit/envs/checks.py`; the runner's readers, `femkit/engines/summary.py` and `femkit/engines/junit.py`; check programs and engines' readers in `femkit/engines/<engine>/`, each check's program an entry of `femkit/data/programs.toml`; the GPU helper the check programs share, `femkit/engines/cuda.py` |
-| the toolchain proof and its judgement, and the one reader of the launch line (§ 3.3) | `femkit/engines/toolchain.py`, `femkit/envs/toolchain.py` (`launch`) |
+| the check runner (§ 6) | `femkit/envs/checks.py`; the runner's readers, `femkit/programs/summary.py` and `femkit/programs/junit.py`; check programs and engines' readers in `femkit/programs/engines/<engine>/`, each check's program an entry of `femkit/data/programs.toml`; the GPU helper the check programs share, `femkit/programs/cuda.py` |
+| the toolchain proof and its judgement, and the one reader of the launch line (§ 3.3) | `femkit/programs/toolchain.py`, `femkit/envs/toolchain.py` (`launch`) |
 | the manager kind, the prefix the manager names so, a folder in its way, the person's settings, an environment's entry lines (§§ 3.1, 3.8, 5.3, 5.4) | `femkit/envs/manager.py` (`Manager.prefix`, `Manager.orphan`, `Manager.settings`, `Manager.entry`, over `entering` and `unusable`), over `femkit/data/managers/<kind>.toml` and `femkit/data/naming.toml` |
 | the clean start and what femkit's own process sheds (§§ 5.1, 5.5) | `femkit/data/process.toml`, `femkit/envs/start.py`, the one writer of their lines, in the script's data too |
 | a command inside an environment (§ 5.2) | `femkit/envs/inside.py`, over `femkit/data/programs.toml` |

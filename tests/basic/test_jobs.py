@@ -35,10 +35,10 @@ from femkit.core import clock, dirs, persist, process, reading
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
 from femkit.definitions import catalogue
-from femkit.engines.stages import documents
+from femkit.programs import documents, store
 from femkit.envs import layout as envs_layout
 from femkit.envs.records import Manifest
-from femkit.jobs import addresses, layout, prepare, record, runs
+from femkit.jobs import addresses, folders, layout, prepare, record, runs
 
 SOLVER = '#!/bin/sh\n. "./$1"\n'   # the stand-in solver: runs its input file, in the run directory
 STUDY, ENGINE = "potential_distribution", "elmer"
@@ -223,7 +223,6 @@ def test_each_job_prep_writes_and_each_stage_in_it_state_the_resources_the_study
 
 
 def folders_prepared(folder: Path):
-    from femkit.jobs import folders
     return folders.prepared(ctx(), folder).value
 
 
@@ -484,8 +483,8 @@ def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_i
     (stage,) = stage_folders(geometry)
     ran = kit.finished_run(stage)
     held, zip_ = kit.prepared_of(ran), files().name("zip")
-    kit.toml_changed(definitions / "programs.toml",
-                     lambda programs: programs["stages/check_geometry.py"]["modules"].append("stages/carry.py"))
+    kit.toml_changed(definitions / "programs.toml", lambda programs: programs["programs/stages/check_geometry.py"]
+                     ["modules"].append("programs/stages/carry.py"))
     assert stage_folders(jobs_of(prepped())["geometry"]) == [stage]      # the same stage ID, its one folder
     assert kit.prepared_of(stage)["files"][zip_] == persist.sha256(stage / zip_) != held["files"][zip_]
     assert kit.prepared_of(ran) == held                                  # its earlier run keeps its own copy
@@ -502,6 +501,29 @@ def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_i
     apply("job.launch", job=str(geometry), foreground=True, cold=True)
     assert [r.name for r in runs.runs(ctx(), stage)] == [files().run_name(1), files().run_name(2)]
     assert kit.prepared_of(newest(stage))["files"][zip_] == kit.prepared_of(stage)["files"][zip_]
+
+
+def test_prep_leaves_a_finished_stage_whose_request_names_a_program_femkit_holds_no_more(laplace, here):
+    """Fails if prep, meeting a finished stage whose request names a program femkit holds no more — every
+    stage an older femkit prepared, once femkit's programs move — refuses, fails, or writes into it,
+    rather than leaving it as it is, zip and run script together (jobs.md § 3). The older femkit's
+    request names the geometry's runner by the key it had, `person/drawing.py`, in its programs and its
+    command, and its `prepared.json` holds that request."""
+    (stage,) = stage_folders(jobs_of(prepped())["geometry"])
+    now, moved = runs.request_of(ctx(), stage), "programs/runners/drawing.py"
+    older = now.model_copy(update={key: ["person/drawing.py" if w == moved else w for w in getattr(now, key)]
+                                   for key in ("programs", "command")})
+    assert moved not in older.programs + older.command and moved in now.programs and moved in now.command
+    text = folders.request_text(ctx(), older)
+    (stage / files().name("request")).write_text(text)
+    held = kit.prepared_of(stage)
+    held["request"] = persist.digest(text)
+    persist.write_json(stage / files().name("prepared"), held)
+    kit.finished_run(stage)
+    kept = {n: (stage / n).read_bytes() for n in (files().name(one) for one in ("zip", "script", "prepared"))}
+    assert stage_folders(jobs_of(prepped())["geometry"]) == [stage]      # prep done, the same stage, its one folder
+    assert {n: (stage / n).read_bytes() for n in kept} == kept
+    assert state_of(stage) == "finished"
 
 
 def test_a_refresh_writes_the_run_script_prep_renders_now_so_a_cold_launch_opens_its_run(laplace, here):
@@ -701,7 +723,7 @@ def observed(file: Path, *, engine: str = ENGINE, amplitude: complex = complex(1
              profile: tuple = ((1.0, 2.0), (3.0, 4.0)), x: tuple[float, float] = (0.0, 1.5e-08),
              reals: dict[str, float] | None = None) -> None:
     """A case's observables laid out as femkit's writer of the one store lays them (models.md §§ 3,
-    10.1; `engines/person/values.py`, `write`), by the store's names, in their place, under the
+    10.1; `programs/store.py`, `write`), by the store's names, in their place, under the
     store's shape, its engine ``engine``: a complex value, `amplitude`, ``amplitude`` V — 1.5 - 0.25i
     V by default — a count, `count`, ``count``, 4 by default, each real value of ``reals``, in V, by its
     name — none by default — and an array, `profile`, over `samples` and `x` — `samples` a group of two
@@ -714,7 +736,6 @@ def observed(file: Path, *, engine: str = ENGINE, amplitude: complex = complex(1
     (tests/engine/test_person.py)."""
     import netCDF4
     import numpy
-    from femkit.engines.person import values as store
     from femkit.models.observables import OBSERVED
     file.unlink(missing_ok=True)
     with netCDF4.Dataset(str(file), "w", auto_complex=True) as ds:
@@ -764,7 +785,7 @@ def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whol
     kit.finished_run(stage_folders(jobs["geometry"])[0])
     observe = stage_folders(jobs["size-0.1m-elmer"])[-1]
     made = kit.finished_run(observe)
-    (file,) = [o for o in runs.request_of(ctx(), observe).outputs if o.endswith(persist.NETCDF)]
+    (file,) = [o for o in runs.request_of(ctx(), observe).outputs if o.endswith(store.SUFFIX)]
     observed(made / file)
     every = run("result.show", project="laplace_square", study=STUDY, engine=ENGINE)
     assert {r.observable for r in every.rows if r.observable} == {"amplitude", "count", "profile"}
@@ -801,7 +822,7 @@ def test_case_show_and_result_show_say_each_stages_outcomes_from_its_record(lapl
     jobs = jobs_of(prepped(engine=engine))
     kit.finished_run(stage_folders(jobs["geometry"])[0])
     observe = stage_folders(jobs[f"size-0.1m-{engine}"])[-1]
-    (file,) = [o for o in runs.request_of(ctx(), observe).outputs if o.endswith(persist.NETCDF)]
+    (file,) = [o for o in runs.request_of(ctx(), observe).outputs if o.endswith(store.SUFFIX)]
     observed(kit.finished_run(observe) / file)
     declared = kit.shipped("engines")[engine]
     rows = {**dict(declared.maps["electrostatics"].rows()), **{("femkit", *at): r for at, r in declared.declared.femkit.flat()}}
@@ -836,7 +857,7 @@ def finished_case(job: Path, report: dict[str, tuple[list, int]] | str | None = 
     for folder in stage_folders(job):
         outputs = runs.request_of(ctx(), folder).outputs
         made = kit.finished_run(folder, given={named: laid} if named in outputs else None)
-    (file,) = [o for o in runs.request_of(ctx(), folder).outputs if o.endswith(persist.NETCDF)]
+    (file,) = [o for o in runs.request_of(ctx(), folder).outputs if o.endswith(store.SUFFIX)]
     observed(made / file, **values)
     return made
 
@@ -882,19 +903,23 @@ def test_result_compare_holds_each_value_in_both_engines_their_difference_and_it
     """Fails if a compared value is held otherwise than as A's and B's numbers in the unit models.md § 3
     shows it in, A − B with A the first `--engine`, and |A − B| / max(|A|, |B|), a complex value's by
     its modulus, a count whole (models.md § 11.1) — or, where A and B are both 0, its relative size
-    otherwise than 0 (models.md § 11.1: "Where A and B are both 0, the relative size is 0")."""
+    otherwise than 0 (models.md § 11.1: "Where A and B are both 0, the relative size is 0"); or if A − B
+    is taken from two values rounded first, rather than from the two stored numbers exactly and
+    converted once (models.md § 11.1)."""
     kit.rewrite(laplace / "studies" / f"{STUDY}.toml", 'display = ["m", "V", "V/m"]', 'display = ["m", "mV", "V/m"]')
     elmer = jobs_of(prepped())
     kit.finished_run(stage_folders(elmer["geometry"])[0])
-    finished_case(elmer["size-0.1m-elmer"], amplitude=3, count=3, reals={"centre": 0.25, "nothing": 0.0})
+    finished_case(elmer["size-0.1m-elmer"], amplitude=3, count=3,
+                  reals={"centre": 0.25, "nothing": 0.0, "tenths": 0.0001})
     finished_case(jobs_of(prepped(engine="ngsolve"))["size-0.1m-ngsolve"], engine="ngsolve", amplitude=complex(3, 4),
-                  count=4, reals={"centre": 0.5, "nothing": 0.0})
+                  count=4, reals={"centre": 0.5, "nothing": 0.0, "tenths": 0.0003})
     compared = run("result.compare", project="laplace_square", study=STUDY, engine=["ngsolve", "elmer"])
     held = {v.observable: (v.a, v.b, v.difference, v.relative, v.unit) for v in compared.values}
     assert held["centre"] == (500, 250, 250, 0.5, "mV")
     assert held["amplitude"] == ([3000, 4000], [3000, 0], [0, 4000], 0.8, "mV")
     assert held["count"] == (4, 3, 1, 0.25, "1") and all(type(n) is int for n in held["count"][:3])
     assert held["nothing"] == (0, 0, 0, 0, "mV")
+    assert held["tenths"][:3] == (0.3, 0.1, 0.2) and held["tenths"][4] == "mV"
 
 
 @pytest.mark.parametrize("x", ["same", "different"])
@@ -907,12 +932,13 @@ def test_result_compare_holds_an_array_point_by_point_where_both_engines_hold_it
     and A − B (models.md § 11.1: "For one case, every compared array is kept whole"; "For every case,
     each array is one row holding its largest difference and its point, and no other point; each case
     holding an array compared has a next step that compares that case alone, naming both engines and
-    the machine")."""
+    the machine"); or if A − B is taken from two values rounded first, rather than from the two stored
+    numbers exactly and converted once (models.md § 11.1)."""
     elmer = jobs_of(prepped())
     kit.finished_run(stage_folders(elmer["geometry"])[0])
-    finished_case(elmer["size-0.1m-elmer"], profile=((1.0, 2.0), (3.0, 4.0)))
+    finished_case(elmer["size-0.1m-elmer"], profile=((0.3, 2.0), (3.0, 4.0)))
     finished_case(jobs_of(prepped(engine="ngsolve"))["size-0.1m-ngsolve"], engine="ngsolve",
-                  profile=((1.0, 3.5), (3.0, 3.0)), x=(0.0, 1.5e-08) if x == "same" else (0.0, 2e-08))
+                  profile=((0.1, 3.5), (3.0, 3.0)), x=(0.0, 1.5e-08) if x == "same" else (0.0, 2e-08))
     compared = run("result.compare", project="laplace_square", study=STUDY, engine=["elmer", "ngsolve"])
     (profile,) = [v for v in compared.values if v.observable == "profile"]
     if x == "same":
@@ -926,7 +952,8 @@ def test_result_compare_holds_an_array_point_by_point_where_both_engines_hold_it
         (whole,) = [v for v in run("result.compare", project="laplace_square", study=STUDY,
                                    engine=["elmer", "ngsolve"], case=profile.case).values if v.observable == "profile"]
         assert [p.coordinates for p in whole.points] == [p.coordinates for p in shown.points]
-        assert [(p.a, p.b, p.difference) for p in whole.points] == [(1, 1, 0), (2, 3.5, -1.5), (3, 3, 0), (4, 3, 1)]
+        assert [(p.a, p.b, p.difference) for p in whole.points] == [(0.3, 0.1, 0.2), (2, 3.5, -1.5), (3, 3, 0),
+                                                                    (4, 3, 1)]
         assert (whole.largest.difference, whole.largest.coordinates) == (-1.5, shown.points[1].coordinates)
     else:
         assert (profile.differs, profile.points, profile.largest) == (True, [], None)
@@ -1481,8 +1508,9 @@ def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path
     assert seen(made).state.value == expected
     if "dead" in words:
         assert (made / files().name("gone")).is_file()
-    kit.staged(script.FINISHED, made)                       # the run's copy of femkit's zip
-    answered = subprocess.run([sys.executable, *script.finishing(files())], cwd=made, capture_output=True, text=True)
+    kit.staged(kit.role("finished"), made)                  # the run's copy of femkit's zip
+    answered = subprocess.run([sys.executable, *script.finishing(files(), kit.role("finished"))], cwd=made,
+                              capture_output=True, text=True)
     assert answered.returncode == 0, answered.stderr
     assert (made / files().record(documents.FINISHED)).is_file() == (expected == "finished")
 
@@ -1501,7 +1529,7 @@ def test_a_sets_word_is_set_toml_s_and_the_run_of_sets_program_says_the_same(tmp
     sets' own program gives it, which codes those rows again for a run on its own — an `ended.json`
     that does not read among them, which stopped before its end (jobs.md § 5.6: "A set's state is one
     table, `set.toml`"; framework.md § 5)."""
-    from femkit.engines.stages import sets
+    from femkit.programs.stages import sets
     folder = tmp_path / "bias-1V"
     folder.mkdir()
     words = case.split(", ") if case else []
@@ -1537,7 +1565,7 @@ def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_proces
     (jobs.md § 4.3)."""
     watched = subprocess.Popen(["sleep", "1.5"])
     (tmp_path / "run.log").write_text("")
-    monitor = kit.staged(kit.monitor(), tmp_path)                # from femkit's zip, as a run starts it
+    monitor = kit.staged(kit.role("monitor"), tmp_path)                # from femkit's zip, as a run starts it
     child = subprocess.Popen([sys.executable, *monitor, "--watch-pid", str(watched.pid), "--cores", "1",
                               "--interval", "0.2", "--log", "run.log", "--writes", "monitor.log", "--util", "util.csv",
                               "--ended", "ended.json", "--checked", "checked.json"], cwd=tmp_path,
@@ -1560,7 +1588,7 @@ def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(t
     does"). The log is a named pipe here, so the monitor waits as it opens it until the test reads it;
     the stop is sent from outside, as the trap sends it, once the kernel shows the monitor holding its
     stops back: nothing depends on timing, and nothing of the monitor is replaced."""
-    program = kit.staged(kit.monitor(), tmp_path)                # from femkit's zip, as a run starts it
+    program = kit.staged(kit.role("monitor"), tmp_path)                # from femkit's zip, as a run starts it
     (tmp_path / "run.log").write_text("")
     os.mkfifo(tmp_path / "monitor.log")
     watched = subprocess.Popen(["sleep", "30"])

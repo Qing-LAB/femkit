@@ -365,21 +365,35 @@ def test_an_environment_is_observed_though_a_definition_of_another_kind_does_not
     assert {r.name: r.state for r in run("env.list").rows}[NAME] == "absent"
 
 
-def test_the_check_fingerprint_holds_no_file_of_femkits_code(manager, definitions):
+def _chain_one_more(definitions: Path) -> None:
+    """Each environment's check program reaching one module more, in the test's own definitions."""
+    def one_more(programs: dict) -> None:
+        for check in ("programs/stages/environment_check.py", "programs/engines/elmer/checks/mesh.py"):
+            programs[check]["modules"].append("programs/cuda.py")
+
+    kit.toml_changed(definitions / "programs.toml", one_more)
+
+
+def _another_key(definitions: Path) -> None:
+    """The `gmsh` environment's `command` check naming its program by another key the registry holds,
+    as a move of the program renames it, in the test's own definitions."""
+    rewrite(definitions / "environments" / "gmsh.toml",
+            'run = ["python", "programs/stages/environment_check.py", "{work}"]',
+            'run = ["python", "programs/stages/check_outputs.py", "{work}"]')
+
+
+@pytest.mark.parametrize("change", [_chain_one_more, _another_key], ids=["its chain", "its program's key"])
+def test_the_check_fingerprint_holds_no_file_of_femkits_code(manager, definitions, change):
     """Fails if femkit's code a check program travels with — the chain of modules its entry in
-    `programs.toml` names, which a newer femkit changes — enters an environment's check fingerprint,
-    so the environment reads `unchecked` after an update: femkit's code is kept by git, never
-    fingerprinted (envs.md § 6.1: "No file of femkit's"). The chain is changed in the test's own
-    definitions, each environment's check program reaching one module more."""
+    `programs.toml` names, or the key a `command` check names its program by, each of which a newer
+    femkit changes — enters an environment's check fingerprint, so the environment reads `unchecked`
+    after an update: femkit's code is kept by git, never fingerprinted (envs.md § 6.1: "A `command`
+    check is held without its program's key, which names femkit's code. No file of femkit's")."""
     def fingerprints() -> dict[str, str]:
         return {name: facts(ctx(), name).check_fingerprint for name in ("gmsh", "elmer")}
 
-    def one_more(programs: dict) -> None:
-        for check in ("stages/environment_check.py", "elmer/checks/mesh.py"):
-            programs[check]["modules"].append("cuda.py")
-
     before = fingerprints()
-    kit.toml_changed(definitions / "programs.toml", one_more)
+    change(definitions)
     assert fingerprints() == before
 
 

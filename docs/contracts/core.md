@@ -28,29 +28,48 @@ Importing any core module reads no file, probes nothing and starts nothing.
 
 ## 1. Modules
 
+The core's modules lie in one order, each importing only those before it
+([`framework.md`](framework.md) § 1.1). The table follows it:
+
+`sentence`, `clock`, `process`, `python` → `errors` → `paths` →
+`markdown` → `persist` → `schema` → `units` → `commandline` → `reports` →
+`actions` → `issues` → `homerule` → `dirs` → `reading` → `locks` →
+`eventlog` → `view` → `text` → `states` → `operations`
+
+The first three travel beside every program a run carries
+([`framework.md`](framework.md) § 1). Not built yet (plan § 4, item 14w,
+B): today `errors`, `issues`, `locks` and `dirs` reach up to `view` for a
+next step, which `actions` will hold; `persist` reaches up to `schema` for
+`read_record`, which moves to `schema`, and to `text` for `count`, which
+moves to `sentence`; `schema` and `reports` reach `dirs` for femkit's
+checkout, which moves to `paths`, as `commandline`'s and `homerule`'s file
+names move beside their readers.
+
 | module | offers | § |
 |---|---|---|
-| `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it. It also offers the checkout femkit runs from, its install script, and how femkit starts its own Python programs | 3 |
-| `homerule` | the schema of the home's rule, `home.toml`, which is `HomeRule` with its folders, `HomeFolders`, and its one load, `load(root)`. `VARIABLE` is the pattern of the variable's name it holds. `dirs` reads the rule by it, and so does the catalogue, for `schema check` | 3 |
-| `clock` | how femkit writes a moment, `stamp`: in UTC, as ISO 8601, to the second. Every record, event log and server log line writes moments so, and so do a study's kept values, in their `date_created` ([`models.md`](models.md) § 3). Its one reader, `from_stamp`, reads such a moment back from a record, as a job's start is read against its wall ([`jobs.md`](jobs.md) § 5.1, rule 4). It also offers the one moment for a name, `moment_name`: UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`, safe in any file system, and its one reader, `from_name`. An operation's folder, a trash entry and a demo's `replaced/<moment>/` are named by it. Each such moment is taken when its step runs, and a plan never holds one ([`api.md`](api.md) § 3). The module uses the standard library only, by design, because the supervisor and a program inside an environment write moments too. It travels beside each program a run carries, as `process` does ([`framework.md`](framework.md) § 1), so that program writes moments by it too | 6 |
 | `sentence` | the message renderer: a sentence a person reads, held as its template and its values, each value formed by its type. It also holds the placeholder grammar's one reader, `parsed`; the one exact complex number, `Complex`; the one reading of a number the store holds, `stored`; the one writer of a number a person reads, `number_text`, with its form in words, `numeral`; and the one writer of a number with its unit that a file's text names, `file_number`. It uses the standard library alone, lies below every other module of the core, and travels beside each program a run carries | 12 |
-| `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or a tree. `nearest_existing(path)`: where a place not made yet would be made | 3 |
-| `schema` | `Model`, the loader and `DefinitionError`. Each `Problem`, said in plain words with what would be right. The placeholder grammar. A field's help, and the check that holds a template to it. The one reading of what a name most likely meant, `nearest` and `meant`: "did you mean `x`?", and `closest`, the names that would do, the closest first | 2 |
-| `persist` | every write. It writes atomic files and streams, appends, copies and removes. It writes a new folder whole, empties or replaces a folder whole, and unpacks an archive. It reads and writes TOML and JSON, and reads a TOML text's keys with the comments above them | 4 |
-| `locks` | `subject_lock`, the grammar of a subject's name, and a lock file's name and place | 5 |
-| `eventlog` | `EventLog`, its file's name, the record kinds, the step outcomes, and its fold | 6 |
-| `states` | `StateTable`, a machine's table as data, with the model of each of its rows. `Binding`, what code gives the table. `load`. `Machine`, `Rule`, `Allowed` and `Refusing`. The grammar of a condition. The bindings femkit's start hands down, through `provide` and `bindings` | 7 |
+| `clock` | how femkit writes a moment, `stamp`: in UTC, as ISO 8601, to the second. Every record, event log and server log line writes moments so, and so do a study's kept values, in their `date_created` ([`models.md`](models.md) § 3). Its one reader, `from_stamp`, reads such a moment back from a record, as a job's start is read against its wall ([`jobs.md`](jobs.md) § 5.1, rule 4). It also offers the one moment for a name, `moment_name`: UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`, safe in any file system, and its one reader, `from_name`. An operation's folder, a trash entry and a demo's `replaced/<moment>/` are named by it. Each such moment is taken when its step runs, and a plan never holds one ([`api.md`](api.md) § 3). The module uses the standard library only, by design, because the supervisor and a program inside an environment write moments too. It travels beside each program a run carries, as `process` does ([`framework.md`](framework.md) § 1), so that program writes moments by it too | 6 |
 | `process` | `run`, `ProcessResult`, `tail` (a log's last lines), the `Child` block, `start_detached`, `reap`, `end`, `signal`, a process's `Identity`, `identify` and the boot it runs in, `boot_id`, and the one grace a stop waits | 8 |
+| `python` | a Python file read without running it, by Python's own parser: each function at its top level, with the arguments it takes and the names it calls; each module it imports; each chain of names it reads from the module its caller gives the file, with its first line; and each fault at its line. Its caller hands it what a file may import and the module it gives, `Given`: its name, the name a file imports it as, and the code of a use of it that is no chain of names | [`models.md`](models.md) §§ 3, 5.2 |
 | `errors` | `Refusal` and its seven kinds | 9 |
-| `issues` | `Issue` | 10 |
-| `units` | the unit table's schema, `Quantity` and `Units`. One grammar reads a quantity, a unit and an expression of named quantities, and converts between units. Beside it lies the grammar of a formula of a value varying in space, `Units.formula`, not built yet (§ 11.1) | 11, 11.1 |
-| `text` | how each of these is shown: a value as a person types it (`show`), a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block. A sentence, and each value in it, is the message renderer's (§ 12) | [`api.md`](api.md) § 4.4 |
+| `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or a tree. `nearest_existing(path)`: where a place not made yet would be made | 3 |
 | `markdown` | `headings(text)` gives a Markdown document's headings, each a `Heading` with its link anchor, and `anchor(title)` gives one title's anchor, by GitHub's rule. A formulation's section check, the document viewer and a field's own section of the manual (`schema.section`) read it, so a section named in data or on a field always agrees with its anchor. `plain(text, link)` turns a Markdown text into one line of plain text, writing each link as `link` writes it: an importer's citation is made so ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
-| `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field` and `Table`. Every next step is an `Action`. `column` is the one maker of a table's column: a field's, or one for each name a field holds ([`web.md`](web.md) § 7.5). A help's place in the manual is a `Chapter`, which `explained` alone reads from a field's own `manual`. `Verb` is an operation's name with its request model and its manual chapter, one per name. The module also holds the verbs femkit's start hands down, through `provide` and `verb` ([`api.md`](api.md) §§ 2, 6) | [`web.md`](web.md) § 7 |
+| `persist` | every write. It writes atomic files and streams, appends, copies and removes. It writes a new folder whole, empties or replaces a folder whole, and unpacks an archive. It reads and writes TOML and JSON, and reads a TOML text's keys with the comments above them | 4 |
+| `schema` | `Model`, the loader and `DefinitionError`. Each `Problem`, said in plain words with what would be right. The placeholder grammar. A field's help, and the check that holds a template to it. The one reading of what a name most likely meant, `nearest` and `meant`: "did you mean `x`?", and `closest`, the names that would do, the closest first | 2 |
+| `units` | the unit table's schema, `Quantity` and `Units`. One grammar reads a quantity, a unit and an expression of named quantities, and converts between units. Beside it lies the grammar of a formula of a value varying in space, `Units.formula`, not built yet (§ 11.1) | 11, 11.1 |
 | `commandline` | the one mapping between a request's fields and a command's arguments, both ways. The command line parses by it, and an `Action` is written as a command by it. `contradicting` is the one sentence for two options that clash, each named as the person gave it, and `neither` the one for none given of two a request takes one of, each named as the person types it, with its value (§ 9). The module also reads the command line's own declaration, `commandline.toml`, which holds its own options and words, by its model, `CommandLine`, once (`declared()`) | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
 | `reports` | each result's own report lines, the headings its next steps stand under and the help of each column its report names by data ([`web.md`](web.md) § 7.5), `femkit/data/reports.toml`, keyed by operation, by its model, `Reports`, read once (`declared()`): a report is built from its fields alone, with no context ([`api.md`](api.md) § 2.4). `said` and `line` fill a line's values by the message renderer (§ 12) | [`web.md`](web.md) § 7.7 |
-| `operations` | `Context`, `Plan`, `Step`, `Result`, `Outcome`, `Observer`, `operation` and `run_steps`. The one refusal of a bad request, at its one door, `Operation.request_from`: `refused`, and `paired` for what its fields declare of each other (§ 2). Also an operation's address and its folder | [`api.md`](api.md), § 6 |
+| `actions` | a next step, `Action`: an operation with its request, or a shell line that is no operation, with each value still to fill (`Fill`), what it does (`Help`, its place in the manual a `Chapter`), and the machine it is typed on; its command line and its effect, computed from it by `commandline`'s mapping; the makers of a step, `command`, `shell` and `at`; and the verbs femkit's start hands down, `provide` and `verb`, each `Verb` an operation's name with its request model and its manual chapter. A refusal holds its next steps by their type alone. Not built yet: these are `view`'s today (plan § 4, item 14w, B) | [`web.md`](web.md) § 7.2 |
+| `issues` | `Issue` | 10 |
+| `homerule` | the schema of the home's rule, `home.toml`, which is `HomeRule` with its folders, `HomeFolders`, and its one load, `load(root)`. `VARIABLE` is the pattern of the variable's name it holds. `dirs` reads the rule by it, and so does the catalogue, for `schema check` | 3 |
+| `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it. It also offers the checkout femkit runs from, its install script, and how femkit starts its own Python programs | 3 |
 | `reading` | what a read rests on, observed as it runs: `recorded()`, each file one request opens and each folder it lists, by the interpreter's audit events, with their times and sizes; `looked` and `until`, what no event shows, each added by the one place that does it; and `RestsOn.still()`, whether all of it still stands, by times and sizes alone, opening no file | [`api.md`](api.md) § 2.4 |
+| `locks` | `subject_lock`, the grammar of a subject's name, and a lock file's name and place | 5 |
+| `eventlog` | `EventLog`, its file's name, the record kinds, the step outcomes, and its fold | 6 |
+| `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field` and `Table`. Every next step is an `Action`. `column` is the one maker of a table's column: a field's, or one for each name a field holds ([`web.md`](web.md) § 7.5). A help's place in the manual is a `Chapter`, which `explained` alone reads from a field's own `manual`. `Verb` is an operation's name with its request model and its manual chapter, one per name. The module also holds the verbs femkit's start hands down, through `provide` and `verb` ([`api.md`](api.md) §§ 2, 6) | [`web.md`](web.md) § 7 |
+| `text` | how each of these is shown: a value as a person types it (`show`), a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block. A sentence, and each value in it, is the message renderer's (§ 12) | [`api.md`](api.md) § 4.4 |
+| `states` | `StateTable`, a machine's table as data, with the model of each of its rows. `Binding`, what code gives the table. `load`. `Machine`, `Rule`, `Allowed` and `Refusing`. The grammar of a condition. The bindings femkit's start hands down, through `provide` and `bindings` | 7 |
+| `operations` | `Context`, `Plan`, `Step`, `Result`, `Outcome`, `Observer`, `operation` and `run_steps`. The one refusal of a bad request, at its one door, `Operation.request_from`: `refused`, and `paired` for what its fields declare of each other (§ 2). Also an operation's address and its folder | [`api.md`](api.md), § 6 |
 
 ## 2. Schema — `core/schema.py`
 
@@ -468,15 +487,22 @@ and `gone-NNN.json` among them, state no shape.
 **A netCDF file of the one store** is read back by the same `read_record`.
 Such a file is a study's kept definitions, a case's observables, or what an
 output translator gives ([`models.md`](models.md) § 3). `read_record` is the
-one door for netCDF in the control process.
+one door for every file femkit writes in the control process, netCDF among
+them, and knows no file's form but JSON text.
 
-- A file named `.nc` (`persist.NETCDF`) is read through netCDF4, without
-  xarray, as one model describes it. The model covers its global attributes,
-  and each variable's dimensions, attributes and values. Each value is a
-  plain number of its stored type. A complex value follows netCDF4's complex
-  convention. A reader that needs a value as an exact number reads it by
-  `sentence.stored`, the one rule (§ 12). Each file's model builds on the one
-  typed model of a stored variable ([`models.md`](models.md) § 3).
+- A model whose file is no JSON text states how the file's bytes read,
+  `READER`: a file of the one store's model states the store's one reader
+  (`StoredFile`, [`models.md`](models.md) § 3). `read_record` reads the
+  file's bytes and hands them to it, and holds the plain data it gives to
+  the model. So the core imports nothing above it to read a file of the
+  store ([`framework.md`](framework.md) § 1.1).
+- The store's reader reads the file through netCDF4, without xarray. Its
+  model covers its global attributes, and each variable's dimensions,
+  attributes and values. Each value is a plain number of its stored type. A
+  complex value follows netCDF4's complex convention. A reader that needs a
+  value as an exact number reads it by `sentence.stored`, the one rule
+  (§ 12). Each file's model builds on the one typed model of a stored
+  variable ([`models.md`](models.md) § 3).
 - Its `schema` attribute is held to its model, as a record's `schema` is. A
   file that is no netCDF, or that states another shape, is there and does
   not read.
@@ -487,12 +513,12 @@ one door for netCDF in the control process.
   variable with its own. It is the one file `read_record` reads that femkit
   did not write. Not built (plan § 4, T).
 - Every call into the netCDF-C library in the control process holds one
-  process-wide lock, `persist.NETCDF_LOCK`. So two threads of one process,
-  such as the web server's threads that read there, are never inside the
-  library at once. That two threads inside it at once crash the process is
-  not measured in femkit: the lock rests on a note of the person's earlier
-  tool.
-- The store has one writer, `engines/person/values.py`. It runs inside the
+  process-wide lock, the store's, `store.LOCK`, which its reader holds. So
+  two threads of one process, such as the web server's threads that read
+  there, are never inside the library at once. That two threads inside it
+  at once crash the process is not measured in femkit: the lock rests on a
+  note of the person's earlier tool.
+- The store has one writer, `programs/store.py`. It runs inside the
   environment that computed the values, through xarray, in a process of its
   own with one thread. So it holds no lock ([`framework.md`](framework.md)
   § 5).
@@ -589,11 +615,10 @@ def json_value(text) -> Any                            # a JSON text, as plain P
                                                        # address carries
 def read_json(path: Path) -> Any                       # a file's JSON, its text read by json_value, the one reader
 def read_record(file, model) -> Read                   # a file femkit wrote: absent, read by its model, or why
-                                                       # not (no UTF-8 text, no JSON, another shape). JSON, or a
-                                                       # file of the one store, `.nc` (NETCDF)
+                                                       # not (no UTF-8 text, no JSON, another shape). JSON, or
+                                                       # bytes the model's `READER` reads (the store's)
 class Read: there, value, problem; reads               # its answer: there or not, what it holds, why it does not
                                                        # read; `reads` when there with no problem
-NETCDF_LOCK                                            # held around every call into the netCDF-C library
 def read_document(path, empty="") -> TOMLDocument     # a TOML file to edit, its comments and order kept
 def exact_number(text) -> Decimal | float              # a TOML float's text, as the exact decimal it states;
                                                        # it reads back a number in its file's form (below)
@@ -1370,9 +1395,10 @@ class Units:
                                                    # A text is an error whose right is the table to write
     def convert(self, quantity: Quantity, unit: str) -> Fraction   # its value in that unit
     def between(self, value, held: str, unit: str) -> float | complex
-                                                   # a number the store holds in the named unit `held`, in the
-                                                   # named unit `unit`: read by `sentence.stored`, then `nearest`;
-                                                   # a complex one part by part
+                                                   # a number in the named unit `held`, in the named unit `unit`:
+                                                   # one the store holds read by `sentence.stored`, an exact one
+                                                   # (Fraction, Complex) as it is; then `nearest`, once; a complex
+                                                   # one part by part
     def nearest(self, quantity: Quantity, unit: str) -> float      # its value in that unit, `convert`'s, as the
                                                    # nearest double: what a script and `between` are handed
     def nearest_in_base(self, quantity: Quantity, base) -> float   # `in_base`'s value as the nearest double: what an
@@ -1494,8 +1520,12 @@ engine's `engine.toml` declares them instead
   double a program is handed. A length a script reads in its frame's unit
   is one ([`geometry.md`](geometry.md) § 2). `nearest_in_base` is its twin
   for a value an engine's write is handed in its base units (`in_base`). `between` is the one conversion of a
-  number the store holds in one named unit into another: read exactly by
-  `sentence.stored` (§ 12), then `nearest`; a complex one part by part.
+  number in one named unit into another: a number the store holds, read
+  exactly by `sentence.stored` (§ 12), or an exact number a comparison
+  computed from two of them, a fraction or a `Complex`, taken as it is;
+  then `nearest`, once; a complex one part by part. So a difference of two
+  stored numbers is never rounded before it is converted
+  ([`models.md`](models.md) § 11.1).
 - **Shown in one unit, written one way.** Only a surface shows a value to a
   person. `Units.shown` shows a quantity in the unit `displayed` gives: the
   first unit of the list it is handed that measures the quantity's
@@ -1606,7 +1636,7 @@ decision 3). This section is the one home of its rules, and
   conversion. It keeps the operators and functions as the grammar names
   them. Each engine spells them by its **syntax table**, declared in its
   definition ([`models.md`](models.md) § 6.1), through the one speller of a
-  formula, `femkit/engines/form.py`, never by code of its own. The syntax
+  formula, `femkit/programs/engines/form.py`, never by code of its own. The syntax
   table holds the engine's spelling of each operator, of each function of
   `[functions]`, of `pi` and of each coordinate, and the line that names
   the coordinates a formula reads. Measured 2026-11-28:
@@ -1626,7 +1656,7 @@ decision 3). This section is the one home of its rules, and
 
 **Data**, an array over the coordinates, is no text, and no grammar reads
 it. It is either a definition returning a DataArray, kept by the one store,
-or a netCDF file the person brings, read by the one door for netCDF (§ 4).
+or a netCDF file the person brings, read by the one store's reader (§ 4).
 Its variable's `units` are read by this table and grammar, and so is each
 coordinate's. `in_base` gives the factor from each into the engine's base
 units, and these factors are handed to the input writer as converted values
@@ -1759,8 +1789,11 @@ carries.
     whole binary expansion. A complex number is read part by part, as a
     `Complex`. The basis: that decimal reads back as the same double, so it
     loses nothing the double holds, and a value written as `0.1`, or
-    computed as `5e-09`, reads as the decimal it was. Every reader of the
-    store reads its numbers by it ([`models.md`](models.md) § 3).
+    computed as `5e-09`, reads as the decimal it was. It takes what the
+    store holds alone, an integer, a double or a complex number, and
+    refuses anything else, a fraction among them, which it would round
+    through a double. Every reader of the store reads its numbers by it
+    ([`models.md`](models.md) § 3).
   - **A number a person reads is written one way**, by `number_text`,
     wherever femkit writes one for a person: in a sentence (above); in a
     report's line or a table's cell ([`api.md`](api.md) § 2.3;

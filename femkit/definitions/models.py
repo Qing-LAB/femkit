@@ -19,8 +19,8 @@ from femkit.core.schema import (SHA256, Model, check_placeholders, closed, match
                                  templated)
 from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.definitions.programs import PATH as PROGRAM_PATH, paths
-from femkit.engines import GENERIC
-from femkit.engines.toolchain import LANGUAGES
+from femkit.programs.outputs import GENERIC
+from femkit.programs.toolchain import LANGUAGES
 
 # ------------------------------------------------- channels.txt and control.txt
 
@@ -188,7 +188,7 @@ class Provides(Model):
     modules: list[str] = Field(default_factory=list, description="Python modules the install's audit step imports")
 
 
-#: A language a toolchain may name: the one list's, `engines/toolchain.py`'s `LANGUAGES`.
+#: A language a toolchain may name: the one list's, `programs/toolchain.py`'s `LANGUAGES`.
 LanguageName = Literal[tuple(LANGUAGES)]
 
 LAUNCH_PLACEHOLDERS = frozenset({"ranks"})
@@ -478,7 +478,7 @@ class Check(Model):
                                                          and re.fullmatch(PROGRAM_PATH, self.run[RUNS])):
             problems.append((("run",), say("a command check runs {python}, then its program by its key in "
                                            "`programs.toml`, its path from {folder}, then its arguments", python=PYTHON,
-                                           folder="femkit/engines/")))
+                                           folder="femkit/")))
         if not self.upstream_verdict and self.kind != "ctest":
             problems.append((("upstream_verdict",), say("only a ctest has an upstream verdict to set aside")))
         problems += [(("expect", name), say("the runner compares the {quantity} the reader reports with the check's own "

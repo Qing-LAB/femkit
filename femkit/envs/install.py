@@ -33,8 +33,8 @@ from femkit.definitions import catalogue
 from femkit.definitions.models import FRAMEWORK_OPTIONS, Build, EnvironmentDefinition
 from femkit.definitions.models import OptInStep
 from femkit.definitions.programs import Program
-from femkit import engines
-from femkit.engines import audit
+from femkit.programs.outputs import VersionReader, last_line
+from femkit.programs import audit
 from femkit.envs import layout, toolchain
 from femkit.envs import state as states_of
 from femkit.envs.inside import Inside, reported
@@ -71,7 +71,9 @@ class Installing:
     name: str
     managed: str                              # its name with the manager, by which every command names it (envs.md § 3.1)
     env: EnvironmentDefinition
-    engine: str | None                        # the engine the run layer's table runs in it; none for a tool's (§ 3.2)
+    read_version: VersionReader               # how its version command's output is read: by the adapter of the engine
+                                              # the run layer's table runs in it, where it registers one, else the last
+                                              # line, as for a tool's (§ 3.2)
     prefix: Path | None                       # as the manager lists it (envs.md § 3.1); none before its create
     manager: Manager
     channels: list[str]
@@ -120,6 +122,14 @@ class Installing:
         return layout.lock_file(self.name, self.install_fingerprint)
 
 
+def read_version(ctx: Context, name: str) -> VersionReader:
+    """How the environment ``name``'s version command's output is read (envs.md § 3.2): by the version
+    reader of the engine the run layer's table runs in it, as its adapter, loaded with the engine,
+    registers it — the last line where it registers none, and for a tool's environment."""
+    engine = catalogue.tools(ctx).engine_of(name)
+    return catalogue.engines(ctx)[engine].read_version if engine is not None else last_line
+
+
 def target(ctx: Context, name: str) -> Installing:
     """An install of ``name`` by the manager the invocation names, fingerprinted as that manager
     builds it — what its manifest records — at the prefix the manager lists for it now (envs.md § 3.1)."""
@@ -130,7 +140,7 @@ def target(ctx: Context, name: str) -> Installing:
     where = m.prefix(managed)
     found = m.settings()
     return Installing(
-        name=name, managed=managed, env=states_of.definition(ctx, name), engine=catalogue.tools(ctx).engine_of(name),
+        name=name, managed=managed, env=states_of.definition(ctx, name), read_version=read_version(ctx, name),
         prefix=where, manager=m,
         channels=control.channels, python_minor=control.python_minor,
         cuda_architectures=config.build.cuda_architectures, jobs=settings.build_jobs(config),
@@ -736,7 +746,7 @@ def step_manifest(t: Installing, step: Step, log: Path, note: Say) -> str:
     _note(log, result.stdout + result.stderr)
     if _ended(t, result, log) == KILLED:
         return KILLED
-    version = engines.version_reader(t.engine)(result.stdout, result.stderr)
+    version = t.read_version(result.stdout, result.stderr)
     if version != t.env.version:
         _note(log, str(say("the version probe reported {version}; the definition requires {wanted}", version=version,
                            wanted=t.env.version)))

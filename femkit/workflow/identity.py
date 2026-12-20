@@ -45,9 +45,9 @@ from femkit.core.units import Quantity, Units
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
 from femkit.core.errors import Refused
-from femkit.engines import form
-from femkit.engines.person import values as store
-from femkit.engines.stages import documents
+from femkit.programs.engines import form
+from femkit.programs import store
+from femkit.programs import documents
 from femkit.geometry import steps as geometry_steps
 from femkit.models import cases, defs, inputs, scripts
 from femkit.models.observables import OBSERVABLE, OBSERVED
@@ -123,7 +123,7 @@ def recorded(shape: Any) -> Any:
                   if (shape, f.name) not in form.UNRECORDED}
         name = "WriterInput" + ("" if shape is form.Handed else shape.__name__)
         return create_model(name, __base__=Model, __doc__=f"Of a solve's writer input, as its record holds it: "
-                                                        f"`{shape.__name__}` (`femkit/engines/form.py`).",
+                                                        f"`{shape.__name__}` (`femkit/programs/engines/form.py`).",
                             **fields)
     held, args = typing.get_origin(shape), typing.get_args(shape)
     if held is tuple:
@@ -136,13 +136,13 @@ def recorded(shape: Any) -> Any:
 
 #: Each document a stage's record holds, by its kind — every kind a stage may be handed
 #: (`documents.STAGE_DOCUMENTS`), each by its one model (`stages.document`), and a solve's writer
-#: input, in the shape its one home declares (`femkit/engines/form.py`): what a stage's record holds
+#: input, in the shape its one home declares (`femkit/programs/engines/form.py`): what a stage's record holds
 #: of each, its whole content.
 Documents = create_model(
     "Documents", __base__=_Held,
     __doc__="Each document of a stage's record, by its kind, with its whole content, in the shape the stage "
-            "programs' documents declare (`femkit/engines/stages/documents.py`), and a solve's writer input in "
-            "the shape `femkit/engines/form.py` declares",
+            "programs' documents declare (`femkit/programs/documents.py`), and a solve's writer input in "
+            "the shape `femkit/programs/engines/form.py` declares",
     **{kind: (document(kind) | None, Field(default=None, description=f"its `{kind}` document"))
        for kind in documents.STAGE_DOCUMENTS},
     **{WRITER_INPUT: (list[recorded(form.Handed)] | None, Field(

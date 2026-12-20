@@ -33,7 +33,7 @@ value whose unit the engine's keyword cannot take (models.md § 7, a row's `form
 heading, with the origin of each value it spells above it, each entry's line as the engine spelled
 it with its origin written as a comment directly above it, a `left_out` line's note where the line
 would stand, the section's close; a block as it is — then the parameters block, fenced by the
-markers `engines/form.py` declares. It keeps its own list of every line it rendered — each heading,
+markers `programs/engines/form.py` declares. It keeps its own list of every line it rendered — each heading,
 each entry's line, each note and each origin's line — which the check finds, verbatim, in the text
 (`check`), never through a parse of that text: a renderer's bug leaves no trace in what it failed to
 write. The check also holds every handed value spelled by an entry, or a `left_out` line's note,
@@ -59,8 +59,8 @@ from femkit.core.sentence import Sentence, say
 from femkit.core.units import Quantity, UnitError, Units
 from femkit.definitions.engines import (EVERY, JOINED, Default, Engine, KeyTable, Row, common, declared, mesh_route,
                                        schema_keys, stages_kept)
-from femkit.engines import form, parsing
-from femkit.engines.stages import documents
+from femkit.programs.engines import form, parsing
+from femkit.programs import documents
 from femkit.models import cases
 from femkit.models.physics import held as holding
 from femkit.projects import schemas

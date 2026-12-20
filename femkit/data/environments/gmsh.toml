@@ -19,13 +19,13 @@ modules = ["gmsh", "numpy"]
 
 # ---- its check (envs.md §§ 6.2, 6.3): Gmsh's own tools proven — a unit square built with Gmsh's
 # Python module, four groups named on it, meshed in two dimensions, and the groups that hold elements
-# counted (its program, `stages/environment_check.py` in programs.toml). Four regions: `domain`,
+# counted (its program, `programs/stages/environment_check.py` in programs.toml). Four regions: `domain`,
 # `left`, `right` and `sides`, each meshed.
 
 [[checks]]
 id = "square"
 kind = "command"
-run = ["python", "stages/environment_check.py", "{work}"]
+run = ["python", "programs/stages/environment_check.py", "{work}"]
 read = "summary"
 expect = { regions = { equals = 4 } }
 timeout = 300                          # the limit femkit kept for this check; not measured

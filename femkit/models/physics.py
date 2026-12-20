@@ -35,7 +35,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import DeclaredKey, as_reference, closest, help_text, written_keys
 from femkit.core.sentence import Sentence, say
 from femkit.definitions.formulations import FormulationDefinition, KindSpec
-from femkit.engines.stages import documents
+from femkit.programs import documents
 from femkit.models.parts import Parameterized, cited
 from femkit.projects.checking import Checking, Registration
 from femkit.projects.door import ProjectPart
