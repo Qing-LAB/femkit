@@ -12,7 +12,6 @@ import gzip
 import typing
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import Literal
 
 from femkit.core import clock, dirs
 from femkit.core.persist import move, open_private, read_bytes, remove, write_json
@@ -150,10 +149,11 @@ class Pidfile:
 def _shape() -> type:
     """The pidfile's model, made from `Pidfile`'s own fields and its shape when it is read — in the
     control process: the supervisor, which writes it, holds no model of it (web.md § 4)."""
+    # here, not at the top: the supervisor imports this module, and holds no model (web.md § 4)
     from pydantic import Field, create_model
     from femkit.core.schema import Model
     hints = typing.get_type_hints(Pidfile)
-    return create_model("PidfileShape", __base__=Model, schema_=(Literal[SHAPE], Field(alias="schema")),
+    return create_model("PidfileShape", __base__=Model, schema_=(typing.Literal[SHAPE], Field(alias="schema")),
                         **{f.name: (hints[f.name], ...) for f in fields(Pidfile)})
 
 

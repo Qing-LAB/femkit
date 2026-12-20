@@ -31,24 +31,22 @@ from typing import Literal, Mapping, get_args
 
 from pydantic import Field, model_validator
 
-from femkit.core import actions, commandline, paths, persist, sentence, view
-from femkit.core.actions import Effect
+from femkit.core import actions, commandline, paths, persist
 from femkit.core.eventlog import StepState
 from femkit.core.help import Chapter
 from femkit.core.issues import Issue
 from femkit.core.operations import Applying, FileOutcome, Operation, Started
 from femkit.core.schema import (DefinitionError, Model, allowed, alternatives, classes, closed, field_extras,
                                 items_of, key_path, load_toml, placeholders, refuse)
-from femkit.core.sentence import Sentence, one_of, parsed, say
-from femkit.core.view import OBJECT, PART, STAGE, Family, Shows, Wire
+from femkit.core.sentence import PLACEHOLDER, Sentence, one_of, parsed, say
+from femkit.core.view import OBJECT, PART, STAGE, DefectAnswer, Family, RefusalAnswer, Shows, Wire
 from femkit.definitions import catalogue
-from femkit.definitions import theme as themes
+from femkit.definitions import theme
 from femkit.definitions.groups import CommandGroup
 from femkit.definitions.stages import category
-from femkit.projects import addresses as grammar
-from femkit.projects import layout as layouts
+from femkit.projects import addresses
+from femkit.projects.layout import read
 from femkit.server import protocol
-from femkit.server.protocol import Listen
 
 Context = Literal["project", "study", "engine", "machine", "job"]
 #: The page's own commands, which a key may be bound to (web.md § 8.1): close what is open; choose the
@@ -627,7 +625,7 @@ class PageFile(Model):
     door: dict[DoorSaying, str] = Field(description="what the server's door answers each request it refuses, by what "
                                                     "it refuses, and what the page's address says while the page is "
                                                     "not built", json_schema_extra={"doc": "web.md § 5"})
-    effects: dict[Effect, str] = Field(description="what a command's mark says beside it, by what it does: only "
+    effects: dict[actions.Effect, str] = Field(description="what a command's mark says beside it, by what it does: only "
                                                    "reads, changes or removes",
                                                    json_schema_extra={"doc": "web.md § 7.2"})
     shortcuts: list[Shortcut] = Field(default_factory=list, description="each key the page answers and the page's "
@@ -795,7 +793,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
                                  operation=op.name, field=name, context=taken))
                  for op in ops.values() for name, field in op.request.model_fields.items()
                  if (taken := field_extras(field).get("context")) is not None and taken not in contexts]
-    layout = layouts.read(root)                              # refused, the layout's own refusal, when it does not load
+    layout = read(root)                              # refused, the layout's own refusal, when it does not load
     stages = defined.type("stages")
     unmade = [(key_path(("kinds", k, "section")), say("{section} is no section of the project layout's",
                                                       section=s.section))
@@ -840,7 +838,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
                  for c in sorted(set(p.files) - categories)]
     problems += [("shortcuts", say("the page's command {command} is bound to no key", command=c))
                  for c in get_args(Command) if c not in {s.command for s in p.shortcuts}]
-    theme = themes.load(root)                                    # refused, the theme's own refusal, when it does not load
+    design = theme.load(root)                                    # refused, the theme's own refusal, when it does not load
     seen = [(("shows", w), token) for w, token in p.shows.items()] \
         + [(("severities", s, "color"), look.color) for s, look in p.severities.items()] \
         + [(("outcomes", w), token) for w, token in p.outcomes.items()] \
@@ -848,14 +846,14 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
         + [(("wires", k, "colour"), c.colour) for k, c in p.wires.items()] \
         + [(("files", c), token) for c, token in p.files.items()] \
         + [(("tags", i), token) for i, token in enumerate(p.tags)]
-    problems += _colours(seen, theme, root)
-    accents = _colours([(("groups", g, "accent"), group.accent) for g, group in groups.items()], theme, root)
+    problems += _colours(seen, design, root)
+    accents = _colours([(("groups", g, "accent"), group.accent) for g, group in groups.items()], design, root)
     if accents:     # the table's own words, at its file: the page draws each group by its accent
         raise DefinitionError(catalogue.located(root, "groups"), accents)
     choices = [t.scheme for t in p.schemes]
-    if choices != [None, *theme.schemes]:
+    if choices != [None, *design.schemes]:
         problems.append(("schemes", say("the switch offers the system's first, then each scheme of {file} once, in its "
-                                        "order: {schemes}", file=themes.path(root).name, schemes=list(theme.schemes))))
+                                        "order: {schemes}", file=theme.path(root).name, schemes=list(design.schemes))))
     if p.breadcrumb.context not in contexts:
         problems.append(("breadcrumb.context", _no_context(p.breadcrumb.context)))
     problems += [(key_path(("breadcrumb", "titles", k)), say("no workspace has this key"))
@@ -886,7 +884,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
     problems += [(key_path(("door", s)), _names_each(sorted(DOOR_TEMPLATES.get(s, ())), "the sentence"))
                  for s, said in p.door.items() if sorted(placeholders_of(said)) != sorted(DOOR_TEMPLATES.get(s, ()))]
     problems += [("effects", say("what a command that {effect} says is not written", effect=say(e)))
-                 for e in get_args(Effect) if e not in p.effects]
+                 for e in get_args(actions.Effect) if e not in p.effects]
     for name in ("bundle", "api"):
         if not getattr(p.addresses, name).endswith("/"):
             problems.append((f"addresses.{name}", say("a path others are served under ends in {end}", end="/")))
@@ -912,7 +910,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
     problems += [(key_path(("editor", "languages", i, "files")), say("a language reads the files named here: none "
                                                                      "named"))
                  for i, e in enumerate(p.editor.languages) if not e.files]
-    addressed = {**{k: PART for k in named[PART]}, **{f: f for f in grammar.MADE if f in get_args(Family)}}
+    addressed = {**{k: PART for k in named[PART]}, **{f: f for f in addresses.MADE if f in get_args(Family)}}
     problems += [("workspaces", say("the family {family} is drawn by no workspace: an address of it opens none",
                                     family=f))
                  for f in sorted(set(addressed.values()) - set(drawn))]
@@ -925,16 +923,16 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
                                 "addressed": addressed, "file_types": files, "sheet": _css(_bound(files))})
 
 
-def _colours(seen: list[tuple[tuple, str]], theme: themes.Theme, root: Path) -> list[tuple[str, Sentence]]:
+def _colours(seen: list[tuple[tuple, str]], design: theme.Theme, root: Path) -> list[tuple[str, Sentence]]:
     """Each token ``seen`` names, at its key, that is no colour the theme declares, or one held to no
     contrast (web.md §§ 10.1, 10.2)."""
-    held = set(theme.color.contrast.text) | set(theme.color.contrast.graphic)
+    held = set(design.color.contrast.text) | set(design.color.contrast.graphic)
     return [(key_path(at), say("{token} is no colour the theme declares ({file})", token=token,
-                               file=themes.path(root).name))
-            for at, token in seen if token not in theme.color.named] \
+                               file=theme.path(root).name))
+            for at, token in seen if token not in design.color.named] \
         + [(key_path(at), say("{token} is held to no contrast in {file}: what a person must see meets WCAG AA on its "
-                              "surfaces", token=token, file=themes.path(root).name))
-           for at, token in seen if token in theme.color.named and token not in held]
+                              "surfaces", token=token, file=theme.path(root).name))
+           for at, token in seen if token in design.color.named and token not in held]
 
 
 def _not_read_only(operation: str) -> Sentence:
@@ -1104,10 +1102,10 @@ def _css(bound: list[ColourBinding]) -> str:
                    for b in bound)
 
 
-def tokens(theme: themes.Theme, p: Page) -> str:
-    """The page's `tokens.css`: the theme's tokens, written by the theme's one writer (`themes.sheet`),
+def tokens(design: theme.Theme, p: Page) -> str:
+    """The page's `tokens.css`: the theme's tokens, written by the theme's one writer (`theme.sheet`),
     then each of the declaration's words bound to its token, so no page code names a colour."""
-    return themes.sheet(theme).css(GENERATED) + "\n" + _css(bindings(p))
+    return theme.sheet(design).css(GENERATED) + "\n" + _css(bindings(p))
 
 
 def digest(p: Page, schemas: str) -> str:
@@ -1125,7 +1123,7 @@ def digest(p: Page, schemas: str) -> str:
 RESTART_HEADER = "Femkit-Restart"
 
 
-def restart(p: Page, listen: Listen) -> actions.Action:
+def restart(p: Page, listen: protocol.Listen) -> actions.Action:
     """The action that restarts the server listening at ``listen`` (web.md § 9.1): the declaration's
     `restart` naming that server's port or socket, so the line a page newer than it shows restarts it
     and no other."""
@@ -1150,10 +1148,10 @@ def spoken() -> dict:
     renderer's own pattern (core.md §§ 2.1, 12)."""
     return {"token": protocol.TOKEN, "header": protocol.AUTHORIZATION, "scheme": protocol.SCHEME,
             "apply": {name: name for name in Applying.model_fields}, "stream": protocol.STREAM,
-            "lines": {"started": _keyed(Started, "operation"), "refused": _keyed(view.RefusalAnswer, "refused"),
-                      "defect": _keyed(view.DefectAnswer, "defect")},
+            "lines": {"started": _keyed(Started, "operation"), "refused": _keyed(RefusalAnswer, "refused"),
+                      "defect": _keyed(DefectAnswer, "defect")},
             "tag": {"answer": protocol.TAG, "check": protocol.CHECK, "unchanged": protocol.UNCHANGED},
-            "form": grammar.FORM_END, "placeholder": sentence.PLACEHOLDER}
+            "form": addresses.FORM_END, "placeholder": PLACEHOLDER}
 
 
 def bundle(p: Page, schemas: str) -> dict:
@@ -1167,6 +1165,6 @@ def bundle(p: Page, schemas: str) -> dict:
     declaration may not hold them — and the header holding that line, which each server answers of
     itself (`restart`)."""
     return {"gate": p.gate.model_dump(mode="json"), "mark": p.addresses.bundle + p.app.mark,
-            "addresses": p.addresses.model_dump(mode="json"), "grammar": spoken(), "attribute": themes.CHOSEN,
+            "addresses": p.addresses.model_dump(mode="json"), "grammar": spoken(), "attribute": theme.CHOSEN,
             "digest": digest(p, schemas), "older": {"says": p.says["server-older"], "header": RESTART_HEADER,
                                                     "copy": p.controls["copy"].model_dump(mode="json")}}

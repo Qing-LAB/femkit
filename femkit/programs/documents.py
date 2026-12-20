@@ -203,6 +203,9 @@ CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, BEFORE = (
     "checked", "outputs", "returned", "shared", "ended", "finished", "before")
 #: A run of sets' index, written by its run as it starts and at its end (jobs.md § 5.6).
 SETS = "sets"
+#: Where a run of sets' stage folder holds each set's input, `sets/<name>/`; its run holds it in
+#: `<name>/` (jobs.md § 5.6).
+SET_INPUTS = "sets"
 #: The install of its environment a run entered, which the opener hands the run script for
 #: `started.json` (jobs.md §§ 4, block 9; 4.1): a run's record with no file of its own.
 INSTALL = "install"
@@ -617,6 +620,13 @@ def in_run(file, linked):
     where its run holds another file of its own name — its role in its stage, then its own name — else
     its own ``file``. The one rule, which the opener, the request and the run script share."""
     return linked or file
+
+
+def copied_in_run(name):
+    """Where a run holds a file of its stage folder the opener copies in, by its name there: a set's
+    input, from `sets/<set>/`, in `<set>/`; any other where it is. The one rule, which the opener and
+    the run folder's reading of a run's own files (`jobs/folders.py`) share."""
+    return name.removeprefix(f"{SET_INPUTS}/")
 
 
 def first_taken(source, takes_from):

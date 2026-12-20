@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 import tomllib
@@ -36,6 +37,7 @@ from femkit.core.operations import SilentObserver
 from femkit.core.schema import described
 from femkit.core.sentence import Piece, count, say
 from femkit.definitions import catalogue
+from femkit.definitions.stages import document
 from femkit.programs import store
 from femkit.programs import documents
 from femkit.jobs import record, runs
@@ -2838,6 +2840,29 @@ def test_project_stubs_writes_the_module_and_its_stub_where_a_script_run_by_hand
     assert json.loads(ran.stdout) == handed["defs"]["frame"]["side"]
 
 
+@pytest.mark.parametrize("name", ["os", "json"])
+def test_a_definition_named_as_a_module_the_module_imports_reads_as_your_value_by_hand(laplace, here, name):
+    """Fails if a definition of yours named as a module `project.definitions` imports, `os` or `json`,
+    reads under `defs` as that module rather than your value when your script runs by hand in its
+    stage's folder (framework.md § 1.1, rule 3: "so none hides a name of the person's"; translation.md
+    § 9)."""
+    with open(laplace / "project.toml", "a", encoding="utf-8") as f:
+        f.write(f'\n[definitions.{name}]\ntype = "float"\nvalue = 0.25\nunit = "1"\n')
+    kit.rewrite(laplace / "observables" / "midpoint_potential" / "observe.py", "    centre = defs.side / 2",
+                f"    centre = defs.side / 2 + 0 * defs.{name}")
+    assert prepped().ok()
+    assert kit.apply("project.stubs", project="laplace_square").ok()
+    (observe, *_) = by_kind(flow())["observe"]
+    folder = door.stage_folder(kit.opened(laplace), "potential_distribution", "local", "observe",
+                               observe.address.split("/")[-1])
+    ran = subprocess.run([sys.executable, "-c", "import json; import project.definitions as defs; "
+                                                f"print(json.dumps(defs.{name}))"],
+                         cwd=folder, capture_output=True, text=True, timeout=60,
+                         env={**os.environ, "PYTHONPATH": str(laplace / ".femkit" / "python")})
+    assert ran.returncode == 0, ran.stderr
+    assert json.loads(ran.stdout) == 0.25
+
+
 def test_each_read_of_defs_a_script_makes_is_in_its_stages_values_document_and_nothing_else(laplace, here):
     """Fails if a read of `defs` at a geometry script's top level, or in a function it calls, is not in
     its stage's values document, or anything the script does not read is; if a definition reaches it
@@ -3278,9 +3303,9 @@ def test_a_failed_set_fails_its_run_named_and_launching_again_takes_over_the_set
     for role, model in (("started", runs.RunStarted(time=now, host="h")),
                         ("ended", runs.RunEnded.model_validate({"schema": documents.schema(documents.ENDED),
                                                                 "status": 0, "time": now, "reason": None})),
-                        ("checked", runs.model("checked").model_validate({
+                        ("checked", document("checked").model_validate({
                             "schema": documents.schema("checked"), "passed": True, "reason": None, "warnings": []})),
-                        ("outputs", runs.model("outputs").model_validate({"schema": 1, "files": {
+                        ("outputs", document("outputs").model_validate({"schema": 1, "files": {
                             o: persist.sha256(done / o) for o in ("results/case_t0001.vtu", "status.json")}}))):
         persist.write_json(done / files().name(role), model.model_dump(mode="json", by_alias=True))
     taken = kit.tree(done)

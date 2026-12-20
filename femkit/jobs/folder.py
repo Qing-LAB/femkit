@@ -32,18 +32,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from femkit.core import dirs, reading, schema, states
+from femkit.core import dirs, reading, states
 from femkit.core.errors import Refusal
 from femkit.core.operations import Context
-from femkit.core.schema import DefinitionError
+from femkit.core.schema import DefinitionError, Read
 from femkit.jobs import addresses, folders, layout, record, runs, stages
-from femkit.jobs.record import MachineRecord
 from femkit.jobs.request import JobRequest
-from femkit.jobs.runs import Going
-from femkit.jobs.stages import JobFacts, StageFacts
-from femkit.projects import door, layout as project_layout, location, state as project_state
-from femkit.projects.addresses import Job as JobAddress, Stage as StageAddress
-from femkit.projects.door import Opened
+from femkit.projects import door, location
+from femkit.projects.addresses import Job, Stage
+from femkit.projects.layout import read_once
+from femkit.projects.state import JobIn, JobsAnswer
 from femkit.core.issues import Issue
 from femkit.workflow import held_back, identity
 
@@ -55,21 +53,21 @@ def _key(folder: Path) -> Path:
 
 # ------------------------------------------------------------------ a job going (jobs.md §§ 4.2, 5.1)
 
-def going(ctx: Context, folder: Path) -> Going:
+def going(ctx: Context, folder: Path) -> runs.Going:
     """Whether the job in ``folder`` still goes, by the one test of a job going in the reader of a
     run's and a job's records (`runs.job_going`; jobs.md § 5.1): its newest start and that start's end
     record or cut-off record, and the address the newest launch of it from this home wrote, which it
     goes by until its start record is written — asked once for each job folder in an invocation,
     however often it is asked: a stage `in_job`, a job `running`, prep, `job cancel`, and the jobs
     going under a folder (`under`). The addresses are read once in the invocation."""
-    def asked() -> Going:
+    def asked() -> runs.Going:
         launch = addresses.of_folder(folder, ctx.cached("job addresses", addresses.listing))
         return runs.job_going(ctx, folder, launch.job if launch is not None else None)
 
     return ctx.cached(f"job going {Path(folder).resolve()}", asked)
 
 
-def under(ctx: Context, top: Path) -> list[Going]:
+def under(ctx: Context, top: Path) -> list[runs.Going]:
     """Each job going under the folder ``top`` — a project, a demo — started by `job launch` or by
     hand, one started on another host among them, whose newest start has no end record or cut-off
     record, its wall not passed, which cannot be asked from here: each job folder the layout's job
@@ -78,7 +76,7 @@ def under(ctx: Context, top: Path) -> list[Going]:
     of a job going (`going`) — one whose newest start has its end record holds nothing, on any host.
     The one containment test (jobs.md § 5.4): what a project folder's `in_job`, a rename and a save's
     impact read."""
-    found = door.found_by(Path(top), project_layout.read_once(ctx), "job", copies=True)["job"]
+    found = door.found_by(Path(top), read_once(ctx), "job", copies=True)["job"]
     return [g for g in (going(ctx, folder) for _, folder in sorted(found, key=lambda f: f[1])) if g.holds]
 
 
@@ -159,25 +157,25 @@ class RunFolder:
         except DefinitionError:
             return None
 
-    def record(self, folder: Path) -> schema.Read:
+    def record(self, folder: Path) -> Read:
         """A stage's record, `stage.json`, read once (workflow.md § 4)."""
         return self._once("record", folder, lambda: identity.read(self.ctx, folder))
 
-    def prepared(self, folder: Path) -> schema.Read:
+    def prepared(self, folder: Path) -> Read:
         """A folder's `prepared.json`, read once (jobs.md § 3)."""
         return self._once("prepared", folder, lambda: folders.prepared(self.ctx, folder))
 
-    def copy_of(self, folder: Path) -> MachineRecord | DefinitionError | None:
+    def copy_of(self, folder: Path) -> record.MachineRecord | DefinitionError | None:
         """A folder's copy of its machine's record, read once: the record, why it does not load, or
         none where the folder holds none (jobs.md § 1) — looked at for whether it is there, added to what
         the read rests on (api.md § 2.4)."""
-        def read() -> MachineRecord | DefinitionError | None:
+        def read() -> record.MachineRecord | DefinitionError | None:
             file = folder / layout.read_once(self.ctx).name("machine")
             reading.looked(file)
             return _reading(lambda: record.read(file)) if file.is_file() else None
         return self._once("copy", folder, read)
 
-    def copy(self) -> tuple[Path, MachineRecord | DefinitionError] | None:
+    def copy(self) -> tuple[Path, record.MachineRecord | DefinitionError] | None:
         """The run folder's copy of its machine's record: its first folder's that holds one — its stage
         folders, then its job folders — with that folder's copy (jobs.md § 1); none where none holds
         one."""
@@ -259,7 +257,7 @@ class RunFolder:
         else its kind and its ID's first digits, as a folder alone names it (`stages.label`)."""
         at = door.stage_at(self.ctx, folder)
         if at is not None and self.study is not None:
-            return str(StageAddress(self.study, at[1], at[2]))
+            return str(Stage(self.study, at[1], at[2]))
         return stages.label(self.ctx, folder)
 
     def stage(self, folder: Path, placement: Placement | None = None) -> states.Seen:
@@ -286,7 +284,7 @@ class RunFolder:
         readable = there and self.asked(folder) is not None
         sources = self._sources(folder, job) if readable else placement.sources if placement is not None else ()
         takes = self._takes(folder) if readable else placement.takes if placement is not None else ()
-        prepared = self.prepared(folder) if there else schema.Read(False)
+        prepared = self.prepared(folder) if there else Read(False)
         if placement is not None and placement.held_back is not None:
             held, solvers = placement.held_back, placement.solvers
         else:
@@ -295,7 +293,7 @@ class RunFolder:
             held, solvers = (tuple(entry.findings), tuple(entry.solvers)) if entry is not None else ((), ())
         stopped = [s for s in (self.stage(x) for x in takes) if s.facts.held_back]   # held back first (§ 5.5)
         waiting = [s for s in (self.stage(x) for x in sources) if not stages.finished(s) and s not in stopped]
-        f = StageFacts(project=self.project, study=self.study, machine=self.machine, folder=folder, there=there,
+        f = stages.StageFacts(project=self.project, study=self.study, machine=self.machine, folder=folder, there=there,
                        stage=placement.address if placement is not None else self.address(folder), job=job,
                        prepared=prepared.reads, newest=newest,
                        waits_on=(*stopped, *waiting),
@@ -347,7 +345,7 @@ class RunFolder:
             return started.job_start < layout.read_once(self.ctx).number("start", g.file.name)
         return started.time < g.started.time
 
-    def _refreshed(self, prepared: schema.Read, newest: runs.RunSeen | None) -> bool:
+    def _refreshed(self, prepared: Read, newest: runs.RunSeen | None) -> bool:
         """Whether prep refreshed the stage's programs since its newest run finished (jobs.md §§ 3, 5.5,
         row 6): its folder's `prepared.json` records another SHA-256 of femkit's zip, or of the run
         script that runs it, than that run's copy of it — the two a refresh writes together."""
@@ -377,14 +375,14 @@ class RunFolder:
         if req is not None:
             seen = tuple(self.stage(f) for f in self.members(folder))
             first = next((s for s in seen if not stages.finished(s)), None)
-            f = JobFacts(folder=folder, name=req.name, request=req, going=going(self.ctx, folder), stages=seen,
+            f = stages.JobFacts(folder=folder, name=req.name, request=req, going=going(self.ctx, folder), stages=seen,
                          first=first)
         else:          # not written yet, or its request does not read: it goes by its start records (jobs.md § 5.1)
             seen = tuple(self.stage(p) for p in placed)
             first = next((s for s in seen if not stages.finished(s)), seen[-1] if seen else None)
-            f = JobFacts(folder=folder, name=name or folder.name, request=None, going=going(self.ctx, folder),
+            f = stages.JobFacts(folder=folder, name=name or folder.name, request=None, going=going(self.ctx, folder),
                          stages=seen, first=first)
-        address = str(JobAddress(self.study, self.machine, f.name)) if self.study and self.machine else str(folder)
+        address = str(Job(self.study, self.machine, f.name)) if self.study and self.machine else str(folder)
         return stages.job_machine(self.ctx).seen(address, f)
 
 
@@ -399,7 +397,7 @@ def _reading(read: Callable[[], Any]) -> Any:
 
 # ------------------------------------------------------------------ opening one
 
-def opened(ctx: Context, project: Opened, study: str, machine: str, engine: str | None = None) -> RunFolder:
+def opened(ctx: Context, project: door.Opened, study: str, machine: str, engine: str | None = None) -> RunFolder:
     """The study's run folder for ``machine`` in the opened project, `runs/<study>/<machine>/`, as the
     door forms it (`door.run_folder`), opened once in the invocation; ``engine``, the engine the
     command was asked (jobs.md § 1)."""
@@ -426,7 +424,7 @@ def of(ctx: Context, folder: Path) -> RunFolder:
             project = location.locate(ctx, None, run_folder)
         except Refusal:                                    # no projects root here, or the folder lies in none
             return RunFolder(ctx, run_folder, machine, None, None)
-        laid = project_layout.read_once(ctx)
+        laid = read_once(ctx)
         study = door.study_at(project, laid, run_folder) if machine is not None else None
         return RunFolder(ctx, run_folder, machine, study, project.name if study is not None else None,
                          held_file=project.path(door.held_back_file(laid, study)) if study is not None else None)
@@ -434,7 +432,7 @@ def of(ctx: Context, folder: Path) -> RunFolder:
     return ctx.cached(f"run folder {run_folder.resolve()}", made)
 
 
-def of_study(ctx: Context, project: Opened, study: str) -> dict[str, RunFolder]:
+def of_study(ctx: Context, project: door.Opened, study: str) -> dict[str, RunFolder]:
     """Each run folder of the study the project holds, by its machine's name: each machine whose run
     folder the layout's forms find a stage or a job folder in (jobs.md § 1)."""
     found = door.found_by(project.project.folder, project.layout, "stage", "job", study=study)
@@ -447,17 +445,17 @@ def of_study(ctx: Context, project: Opened, study: str) -> dict[str, RunFolder]:
 
 # ------------------------------------------------------------------ what the design layer is handed
 
-def for_projects() -> project_state.JobsAnswer:
+def for_projects() -> JobsAnswer:
     """The run layer's answers the projects domain is handed at femkit's start through the registry
     (framework.md § 7.1; jobs.md § 5.4): each job going under a folder, the one containment test
     (`under`), one started on another host with that host; the addresses of the jobs launched from
     this machine under a folder, by their IDs; and those addresses moved with it."""
     def going_in(ctx: Context, top: Path) -> list:
-        return [project_state.JobIn(str(g.folder), None if g.going is not None else g.job.host,
+        return [JobIn(str(g.folder), None if g.going is not None else g.job.host,
                                     tuple(str(r) for r in runs_going(ctx, g.folder)))
                 for g in under(ctx, top)]
 
-    return project_state.JobsAnswer(going=going_in, under=lambda top: [a.id for a in addresses.under(top)],
+    return JobsAnswer(going=going_in, under=lambda top: [a.id for a in addresses.under(top)],
                                     moved=addresses.moved)
 
 

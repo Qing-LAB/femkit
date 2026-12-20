@@ -30,17 +30,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping
 
-from femkit.core.sentence import count
+from femkit.core.sentence import count, parsed
 from femkit.config.probe import GPU_QUERY
-from femkit.core.schema import parsed
 from femkit.definitions.models import JOB_ROLES, EnvironmentDefinition, SchedulerKind
+from femkit.definitions.stages import ZIP
 from femkit.programs.engines import form
 from femkit.programs import documents
-from femkit.programs.documents import JOB_STARTED, WALL
-from femkit.envs import layout as env_layout, toolchain
+from femkit.envs import layout, toolchain
 from femkit.envs.manager import EntryLines
 from femkit.jobs.layout import RunCatalogue
-from femkit.jobs.request import PYTHON, SETS as SET_FOLDERS, ZIP, Resources, Share, wall_seconds
+from femkit.jobs.request import PYTHON, Share, wall_seconds
+from femkit.models.study import Resources
 
 #: The signals that stop a run, each logged and answered by an exit of 128 + its number with no
 #: ended.json; the two that are logged while the run goes on (jobs.md § 4, block 6).
@@ -328,7 +328,7 @@ ADDRESS = ('started="\\"time\\": \\"$(now)\\", \\"host\\": $(json_text "$HOSTNAM
            '\\"start\\": $(process_start $$), \\"boot\\": $(json_text "$boot_id")"')
 #: The shell text that adds to a start record the wall it was told, in seconds, where it was told
 #: one: a run's, and a job's, which a host that cannot ask its process reads (jobs.md §§ 4, 4.2, 5.1).
-WALL_HELD = f'[ -z "${{{WALL}:-}}" ] || started+=", \\"wall\\": $(json_text "${{{WALL}}}")"'
+WALL_HELD = f'[ -z "${{{documents.WALL}:-}}" ] || started+=", \\"wall\\": $(json_text "${{{documents.WALL}}}")"'
 #: The number of the job's start a run runs in, which `job.sh` exports once its start record is
 #: written, so each run names it in its own start record (jobs.md §§ 4, block 4; 4.2; 5.1).
 JOB_START_NUMBER = "FEMKIT_JOB_START_NUMBER"
@@ -338,7 +338,7 @@ def wall_told(resources: Resources) -> list[str]:
     """The wall a request states, exported in seconds as `FEMKIT_WALL_S` — an outer one kept, as a
     launch restating it sets it — or nothing where it states none (jobs.md §§ 4, block 10; 4.2; 5)."""
     seconds = wall_seconds(resources.wall) if resources.wall else None
-    return [f'export {WALL}="${{{WALL}:-{seconds}}}"'] if seconds is not None else []
+    return [f'export {documents.WALL}="${{{documents.WALL}:-{seconds}}}"'] if seconds is not None else []
 
 
 def tee(s: Script) -> list[str]:
@@ -354,7 +354,7 @@ def tee(s: Script) -> list[str]:
 
 
 def clock() -> str:
-    return f'export {JOB_STARTED}="${{{JOB_STARTED}:-$(date +%s)}}"'
+    return f'export {documents.JOB_STARTED}="${{{documents.JOB_STARTED}:-$(date +%s)}}"'
 
 
 # ------------------------------------------------------------------ a stage's run script
@@ -498,7 +498,7 @@ def verifying(env: Environment, what: str, files: RunCatalogue) -> list[str]:
             f'[ -n "$active" ] && [ "${{active##*/}}" = {q(env.managed)} ] || '
             f'{stopping(files, "wrong-environment", active=Expanded("${active:-none}"), managed=env.managed)}',
             'prefix="$active"',
-            f'python="$prefix/{env_layout.PYTHON}"',
+            f'python="$prefix/{layout.PYTHON}"',
             f'[ -x "$python" ] || {stopping(files, "no-python", python=Expanded("$python"))}']
 
 
@@ -519,7 +519,7 @@ def opener_words(s: StageScript) -> str:
              ("--shared", f.record(documents.SHARED)), ("--ended", f.name("ended")),
              ("--checked", f.record(documents.CHECKED))]
     named += [("--copy", name) for name in s.copies]
-    return (f'--stage "$stage" --manifest "$prefix/"{q(env_layout.manifest_file(Path()))} '
+    return (f'--stage "$stage" --manifest "$prefix/"{q(layout.manifest_file(Path()))} '
             + " ".join(f"{flag} {q(value)}" for flag, value in named))
 
 
@@ -804,7 +804,7 @@ def dry_run(s: StageScript) -> list[str]:
     counts = [f"ranks: {res.ranks}, {source}", f"threads per rank: {res.threads}, {source}",
               f"GPUs: {res.gpus}, {source}"]
     env = s.environment
-    read_before = [i for w in s.before or () for i in (w, *(f"{SET_FOLDERS}/{n}/{w}" for n in s.sets))
+    read_before = [i for w in s.before or () for i in (w, *(f"{documents.SET_INPUTS}/{n}/{w}" for n in s.sets))
                    if i in s.inputs]          # a run of sets: each set's own (jobs.md § 5.6)
     return ["said() { local IFS=' '; printf '%s\\n' \"$*\"; }",
             *([f"said {q('before the command:')} {words(s.before)}"] if s.before else []),
@@ -812,7 +812,7 @@ def dry_run(s: StageScript) -> list[str]:
             f"said {q('the command:')} {words(launched(s.command, s))}",
             f"said {q('the check:')} {words(s.check)}" if s.check else f"said {q('the check: none')}",
             *(f"said {q(line)}" for line in counts),
-            f'said "wall: ${{{WALL}:-none told}}"',
+            f'said "wall: ${{{documents.WALL}:-none told}}"',
             f'said {q(f"the environment: {env.name} ({env.managed}), entered at")} "$prefix," '
             '"its python" "$python"',
             *(f"said {q(f'its preamble: {line}')}" for line in env.entry.preamble),

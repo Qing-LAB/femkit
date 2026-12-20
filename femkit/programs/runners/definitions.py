@@ -67,7 +67,6 @@ from femkit.core import clock
 from femkit.core.sentence import Sentence, returned, say
 from femkit.programs import store
 from femkit.programs.runners import binding
-from femkit.programs.store import Failed
 
 DOCUMENT = 4                   # the shape of the document femkit hands it
 SHAPE = 7                      # the shape of the file of values, its `schema` (models.md § 2)
@@ -122,7 +121,7 @@ def imported(file: str, held: dict) -> types.ModuleType:
     try:
         spec.loader.exec_module(module)
     except Exception as exc:
-        raise Failed(where(exc, file, None), say("importing it raised {error}: {why}", error=type(exc).__name__,
+        raise store.Failed(where(exc, file, None), say("importing it raised {error}: {why}", error=type(exc).__name__,
                                                  why=Sentence.plain(str(exc)))) from None
     return module
 
@@ -156,7 +155,7 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict], dict[str
     current: dict = {}
     try:
         module = imported(file, current)
-    except Failed as exc:
+    except store.Failed as exc:
         return [], [{"definition": None, "point": None, "line": exc.line, "reason": exc.reason.data()}], {}
     values, failures, failed_once = [], [], set()
 
@@ -207,7 +206,7 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict], dict[str
 def failed_at(exc: BaseException, file: str, line: int | None) -> dict:
     """Where and why a call into the person's file failed: the line, and the reason, a sentence's
     data — a value its check refused said as the check says it, any other exception as raised."""
-    if isinstance(exc, Failed):
+    if isinstance(exc, store.Failed):
         return {"line": exc.line, "reason": exc.reason.data()}
     return {"line": where(exc, file, line), "reason": say("raised {error}: {why}", error=type(exc).__name__,
                                                           why=Sentence.plain(str(exc))).data()}
@@ -217,7 +216,7 @@ def listed(value, line: int | None) -> list[float]:
     """An axis's values as its function returned them (models.md § 5.1): a list of finite numbers,
     never empty, each held as a computed definition's result is, as a `float`; else `Failed`."""
     if not isinstance(value, (list, tuple)) or not value:
-        raise Failed(line, say("returned {value}, which is no list of numbers holding one at least",
+        raise store.Failed(line, say("returned {value}, which is no list of numbers holding one at least",
                                value=returned(value)))
     return [store.checked("float", v, line) for v in value]
 

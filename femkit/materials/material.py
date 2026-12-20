@@ -71,8 +71,8 @@ from femkit.core.sentence import Sentence, count, in_file, number_text, numeral,
 from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion, DispersionModel, Parameter
 from femkit.definitions.properties import Property
 from femkit.projects.checking import Checking, Registration
+from femkit.projects import layout
 from femkit.projects.door import Held, ProjectPart
-from femkit.projects.layout import held as holding
 from femkit.projects.schemas import PartFile
 
 KEY = "materials.material"   # the key the layout names this schema by (projects.md § 4)
@@ -156,7 +156,7 @@ FORMS: dict[str, type[Stated]] = {"value": ValueDataset, "table": TableDataset, 
 
 def _form(value: Any) -> str | None:
     """Which form a dataset is: the one key of `FORMS` it states; None for none or several."""
-    given = [key for key in FORMS if holding(value, key) is not None]
+    given = [key for key in FORMS if layout.held(value, key) is not None]
     return given[0] if len(given) == 1 else None
 
 

@@ -53,7 +53,6 @@ when an engine is chosen (`taking`, the models' one rule `study.takes`; workflow
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from fractions import Fraction
 from typing import Any, Callable, Mapping
 
 from femkit.core.errors import Refusal
@@ -67,12 +66,13 @@ from femkit.definitions.engines import Engine, Route, composed, mesh_route, stag
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, StageKind, Stages, is_placeholder
 from femkit.programs.engines import form, parsing
 from femkit.programs import documents
-from femkit.models import axes, cases, inputs as solving, scripts, study as studies
+from femkit.models import axes, cases, inputs, scripts
+from femkit.models.study import PhysicsStep, Study, cites, given, meshed_order, orders, solvers, takes
 from femkit.models.parts import called
-from femkit.projects import door, state as part_state
-from femkit.projects.addresses import Address, Stage as StageAddress
+from femkit.projects import state
+from femkit.projects.addresses import Address, Stage
 from femkit.projects.checking import Checking
-from femkit.projects.door import Opened, ProjectPart
+from femkit.projects.door import Opened, ProjectPart, case_file, finding
 from femkit.workflow import identity
 
 NO_INPUT = "no-input"   # the study's mesh no stage of the engine's route makes (workflow.md § 2.2)
@@ -87,16 +87,16 @@ def taking(c: Checking, study: ProjectPart, engine: str) -> Sentence:
     """Why ``engine`` — one the catalogue's `engines` holds, as every command checks first — cannot
     take the mesh the study's recipe asks for, in the words its refusal at the study's `mesh` says it
     (workflow.md § 2.2)."""
-    holder = studies.cites(c.opened, "component", study.data.component)
-    recipe = studies.cites(c.opened, "mesh", study.data.mesh)
+    holder = cites(c.opened, "component", study.data.component)
+    recipe = cites(c.opened, "mesh", study.data.mesh)
     if holder is None or recipe is None:
         return say("the engine {engine} cannot take this recipe's mesh", engine=engine)
-    if mesh_route(c.engines[engine].route, studies.given(holder.data)) is None:
+    if mesh_route(c.engines[engine].route, given(holder.data)) is None:
         return say("the engine {engine} has no route to a mesh the component's script writes", engine=engine)
     # Each order the case's mesh has where the route makes none: the contract's, for the script's own
-    # mesh, whatever the recipe's (`studies.meshed_order`).
-    missing = list(dict.fromkeys(studies.meshed_order(o, holder.data) for o in studies.orders(c, study, recipe)
-                                 if not studies.takes(c, c.engines[engine].route, holder.data, o)))
+    # mesh, whatever the recipe's (`meshed_order`).
+    missing = list(dict.fromkeys(meshed_order(o, holder.data) for o in orders(c, study, recipe)
+                                 if not takes(c, c.engines[engine].route, holder.data, o)))
     return (say("the route of {engine} makes no mesh at geometry order {orders}", engine=engine, orders=missing)
             if missing else say("the engine {engine} cannot take this recipe's mesh", engine=engine))
 
@@ -185,11 +185,6 @@ class Derived:
     issues: list[Issue]
     engines: list[str] | None = None
     made: list[cases.MadeCase] = field(default_factory=list)
-
-
-#: The role an output a solve writes takes, by its artifact type — its form's part, each `-` or `.`
-#: an `_` — the API's one rule (workflow.md § 2.1).
-role_of = parsing.role_of
 
 
 @dataclass(frozen=True)
@@ -304,8 +299,8 @@ def _brought(c: Checking, study: ProjectPart, kind: StageKind, readers: list[Pro
         return readers
     if kind.brings is None:
         return [None]
-    citing = next(n for n, f in studies.Study.model_fields.items() if field_extras(f).get("ref") == kind.brings)
-    return [studies.cites(c.opened, citing, getattr(study.data, citing))]
+    citing = next(n for n, f in Study.model_fields.items() if field_extras(f).get("ref") == kind.brings)
+    return [cites(c.opened, citing, getattr(study.data, citing))]
 
 
 def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"],
@@ -386,7 +381,7 @@ def _outputs(k: Context_, kind: StageKind, tool: Tool | None, handed: Any,
     if source == "tool":
         return dict(_from_tool(tool, "outputs")), {}
     if source == "form":
-        return {role_of(t): t for t in (*handed.writes, k.stages.status)}, {}
+        return {parsing.role_of(t): t for t in (*handed.writes, k.stages.status)}, {}
     declared = getattr(part.data, "outputs", None) if part is not None else None
     fields_ = type(declared).model_fields if declared is not None else {}
     asks = {role: getattr(declared, role) is not None if role in fields_ else ty in read_after
@@ -408,19 +403,19 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                  artifacts=catalogue.artifacts(ctx), programs=catalogue.programs(ctx),
                  declared=lambda kind: catalogue.declared(ctx, kind))
     units = catalogue.units(ctx)
-    component = studies.cites(c.opened, "component", study.data.component)
-    recipe = studies.cites(c.opened, "mesh", study.data.mesh)
-    given = studies.given(component.data)
+    component = cites(c.opened, "component", study.data.component)
+    recipe = cites(c.opened, "mesh", study.data.mesh)
+    own_mesh = given(component.data)
     physics = _physics(c, study)
     formulation = c.formulations[next(iter(physics.values())).data.formulation]
-    origins = solving.Origins(study=study, physics=physics, component=component)
+    origins = inputs.Origins(study=study, physics=physics, component=component)
     handing = identity.Handing(units=units, artifacts=k.artifacts, programs=k.programs,
                                status=k.stages.status,
                                formulation=formulation, opened=opened,
-                               check=tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
+                               check=tuple(state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
                                formulations=c.formulations, dimensions=c.dimensions, whole=c.whole)
-    reading, read_after = readers(opened, study), _read_after(k, given)
-    held = [r for r in reading if part_state.errors(opened, r, found)]
+    reading, read_after = readers(opened, study), _read_after(k, own_mesh)
+    held = [r for r in reading if state.errors(opened, r, found)]
     reading = [r for r in reading if r not in held]
     origin = [*(str(p.address) for p in physics.values()), str(component.address)]   # what a solve's writer is
     #   handed is read from
@@ -434,11 +429,11 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         handed = matched = None
         if kind.sourced("outputs") == "form":     # its tool the engine: each set of its case's loop matched against
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # its map, and what its write is handed
-            report = takes.get(solving.REPORT)     # the report it takes, by its role, the key it is named by
-            matched = [solving.matched(lines, k.definition, engine, units, k.artifacts,
+            report = takes.get(inputs.REPORT)     # the report it takes, by its role, the key it is named by
+            matched = [inputs.matched(lines, k.definition, engine, units, k.artifacts,
                                        mesh=(k.artifacts[mesh.type].file, role), route=route,
-                                       report=(k.artifacts[report.type].file, solving.REPORT) if report else None)
-                       for one in m.sets for lines, route in [stated_in(ctx, origins, one.case, k.definition, given)]]
+                                       report=(k.artifacts[report.type].file, inputs.REPORT) if report else None)
+                       for one in m.sets for lines, route in [stated_in(ctx, origins, one.case, k.definition, own_mesh)]]
             handed = [one.handed for one in matched]
         sets = [one.name for one in m.sets] if m.case.loop and (
             handed is not None or any(i.source.sets for i in takes.values())) else None
@@ -463,11 +458,11 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
             *([str(recipe.address)] if documents.RECIPE in probe.documents else []),
             *(origin if handed is not None else []), str(study.address)]))
         took = {r: identity.Took(kind=i.source.kind, id=i.source.id) for r, i in takes.items()}
-        record = identity.made(kind_name, took, documents=probe.documents,
+        record = identity.made(kind_name, took, stage_documents=probe.documents,
                                tool=identity.tool(tool.name, tool.declaration) if tool is not None else None,
                                brings=brings, engine=probe.engine)
         sid = identity.identity(record)
-        address = str(StageAddress(study.address.name, kind_name, sid))
+        address = str(Stage(study.address.name, kind_name, sid))
         if address not in stages:
             probe.record, probe.id, probe.address = record, sid, address
             stages[address] = probe
@@ -476,13 +471,13 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     for m in made_now:
         chain: list[Made] = []               # this case's stages so far, in order
         for name, phase in k.stages.phases.items():
-            for kind_name, named in _stages(k, name, phase, given):
+            for kind_name, named in _stages(k, name, phase, own_mesh):
                 kind = k.stages.kinds[kind_name]
                 for part in _brought(c, study, kind, reading):
                     chain.append(stage(m, chain, kind_name, kind, named, part))
         order.append((m.id, list(dict.fromkeys(s.address for s in chain))))
     return Derived(opened=opened, study=study, engine=engine, stages=stages, cases=order,
-                   issues=[_held_back(ctx, opened, r, study) for r in held], engines=studies.solvers(c, study),
+                   issues=[_held_back(ctx, opened, r, study) for r in held], engines=solvers(c, study),
                    made=list(made_now))
 
 
@@ -494,10 +489,10 @@ PART_ERRORS = "part-errors"
 def _held_back(ctx: Context, opened: Opened, part: ProjectPart, study: ProjectPart) -> Issue:
     """The warning `part-errors` of ``part``, which reads ``study`` and has an error: what holds its
     stages of the study back, its next step `project check` (workflow.md § 7)."""
-    return door.finding(opened, part.address, code=PART_ERRORS, severity="warning",
+    return finding(opened, part.address, code=PART_ERRORS, severity="warning",
                         sentence=say("{part} has errors, so its stages of {study} are held back until they are fixed",
                                      part=called(part.address), study=study.address.name),
-                        next=part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened))
+                        next=state.checking(ctx, opened.project.root, opened.layout, opened.project, opened))
 
 
 def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[identity.Record, cases.Case], Any]:
@@ -508,10 +503,10 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
     as the record holds them — what `case show` and a save's impact find a case's solves by, never
     its ID (`identity.of_case`). None where it cannot be built from the study as it is now."""
     def ref(field: str) -> str:
-        return field_extras(studies.Study.model_fields[field])["ref"]
+        return field_extras(Study.model_fields[field])["ref"]
 
     data = study.data
-    physics_ref = field_extras(studies.PhysicsStep.model_fields["physics"])["ref"]
+    physics_ref = field_extras(PhysicsStep.model_fields["physics"])["ref"]
     component = opened.parts.get(str(Address(ref("component"), data.component))) if data else None
     physics = {s.physics: opened.parts.get(str(Address(physics_ref, s.physics))) for s in data.steps.values()} \
         if data is not None else {}
@@ -522,18 +517,18 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
                 or record.engine not in engines:
             return None
         written = record.documents.writer_input[0].model_dump(mode="json")
-        mesh, report = solving.own_of(written, solving.MESH), solving.own_of(written, solving.REPORT)
+        mesh, report = inputs.own_of(written, inputs.MESH), inputs.own_of(written, inputs.REPORT)
         placed = next(r for r, i in catalogue.stages(ctx).kinds[record.kind].stated_inputs().items() if i.placed)
         definition = engines[record.engine]
-        origins = solving.Origins(study=study, component=component, physics=physics)
+        origins = inputs.Origins(study=study, component=component, physics=physics)
         try:
-            held = [form.recorded(solving.matched(lines, definition, record.engine, units, artifacts,
+            held = [form.recorded(inputs.matched(lines, definition, record.engine, units, artifacts,
                                                   mesh=(mesh, placed), route=route,
-                                                  report=(report, solving.REPORT) if report is not None else None
+                                                  report=(report, inputs.REPORT) if report is not None else None
                                                   ).handed)
                     for n in range(max(1, len(case.loop)))
                     for lines, route in [stated_in(ctx, origins, cases.at_set(case, n), definition,
-                                                   studies.given(component.data))]]
+                                                   given(component.data))]]
         except (Refusal, KeyError, StopIteration):
             return None
         return identity.Documents(writer_input=held).model_dump(mode="json")[identity.WRITER_INPUT]
@@ -541,13 +536,13 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
     return writer
 
 
-def stated_in(ctx: Context, origins: solving.Origins, case: cases.Case, definition: Engine, given: bool
-              ) -> tuple[solving.Lines, list[tuple[str, str, list[str]]]]:
+def stated_in(ctx: Context, origins: inputs.Origins, case: cases.Case, definition: Engine, given: bool
+              ) -> tuple[inputs.Lines, list[tuple[str, str, list[str]]]]:
     """A case's lines, before any engine (`inputs.stated`), and the route its mesh takes in the engine
     of ``definition``, each stage with the levels it keeps in the case's frame (`route_of`) — what
     matching the case in an engine starts from, the one way `derive`, `writer_of` and `elsewhere`
     each start it (models.md § 6.2)."""
-    lines = solving.stated(case, origins, catalogue.formulations(ctx), catalogue.units(ctx), catalogue.keys(ctx))
+    lines = inputs.stated(case, origins, catalogue.formulations(ctx), catalogue.units(ctx), catalogue.keys(ctx))
     return lines, route_of(definition, given, lines.dimension, lambda kind: catalogue.declared(ctx, kind),
                            catalogue.stages(ctx))
 
@@ -558,12 +553,12 @@ def elsewhere(ctx: Context, c: Checking, derived: Derived, s: Made) -> list[str]
     loop — the match of the case in that engine holding nothing back (`inputs.takes_every_line`), the
     maps alone, no engine's `write` run."""
     study = derived.study
-    component = studies.cites(c.opened, "component", study.data.component)
-    origins = solving.Origins(study=study, component=component, physics=_physics(c, study))
-    given = studies.given(component.data)
+    component = cites(c.opened, "component", study.data.component)
+    origins = inputs.Origins(study=study, component=component, physics=_physics(c, study))
+    own_mesh = given(component.data)
     return [e for e in derived.engines or () if e != derived.engine and all(
-        solving.takes_every_line(lines, c.engines[e], e, route) for one in s.made_case.sets
-        for lines, route in [stated_in(ctx, origins, one.case, c.engines[e], given)])]
+        inputs.takes_every_line(lines, c.engines[e], e, route) for one in s.made_case.sets
+        for lines, route in [stated_in(ctx, origins, one.case, c.engines[e], own_mesh)])]
 
 
 def route_of(engine: Engine, given: bool, frame: int, declared: Callable[[str], Mapping[str, Any]],
@@ -608,7 +603,7 @@ def _leading(start: Made, target: Made) -> list[Made]:
 
 def _physics(c: Checking, study: ProjectPart) -> dict[str, ProjectPart]:
     """Each physics the study's steps name, by its name: one for each step, as your study names it."""
-    return {s.physics: studies.cites(c.opened, "physics", s.physics, studies.PhysicsStep)
+    return {s.physics: cites(c.opened, "physics", s.physics, PhysicsStep)
             for s in study.data.steps.values()}
 
 
@@ -661,7 +656,7 @@ def _boxes(c: Checking, derived: Derived) -> list[Box]:
     study's geometries in a box of kind `shared`, its address the case boxes' joined by `+`; each
     called by `box_label` (web.md § 7.6)."""
     study = derived.study.address.name
-    address = {case_id: door.case_file(derived.opened, study, case_id) for case_id, _ in derived.cases}
+    address = {case_id: case_file(derived.opened, study, case_id) for case_id, _ in derived.cases}
     return [Box(address="+".join(address.values()) if case_id is None else address[case_id],
                 label=box_label(c, derived, case_id), kind=SHARED if case_id is None else CASE, members=members)
             for case_id, members in boxed(derived)]

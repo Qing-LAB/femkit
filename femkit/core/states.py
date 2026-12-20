@@ -40,8 +40,8 @@ from pydantic import Field, ValidationInfo, model_validator
 
 from femkit.core import actions, issues, view
 from femkit.core.errors import Busy, Refused
-from femkit.core.schema import DefinitionError, Model, key_path, load_toml, matching, parsed, refuse, render
-from femkit.core.sentence import Sentence, say, say_from
+from femkit.core.schema import DefinitionError, Model, key_path, load_toml, matching, refuse, render
+from femkit.core.sentence import Sentence, parsed, say, say_from
 
 F = TypeVar("F")
 S = TypeVar("S", bound=Enum)

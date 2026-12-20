@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { Help as HelpPart } from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import { viewerAddress } from "../kernel/client";
 import { ManualPlace } from "./ManualPlace";
 import { Sentence } from "./Sentence";
@@ -9,7 +9,7 @@ import "./Help.css";
 // chapter that explains it in the document viewer, at its section where it names one — never a
 // contract. The words are the server's.
 
-export function Help({ help }: { help?: HelpPart | null }) {
+export function Help({ help }: { help?: schemas.Help | null }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   if (!help) return null;

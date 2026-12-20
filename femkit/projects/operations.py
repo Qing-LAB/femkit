@@ -35,9 +35,8 @@ from femkit.core.schema import Model, none_of
 from femkit.core.sentence import Sentence, count, lines, numeral, say, spoken
 from femkit.definitions import catalogue
 from femkit.projects import demos, door, location, names, state
-from femkit.projects import layout as layouts
 from femkit.projects.addresses import Address
-from femkit.projects.layout import Layout
+from femkit.projects.layout import Layout, read_once
 from femkit.projects.project import PROJECT_FILE, Library, Project
 from femkit.projects.requests import (PROJECT_ARCHIVE, PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW,
                                       PROJECT_REMOVE, PROJECT_RENAME, PROJECT_RESTORE, PROJECT_UPLOAD, ArchiveRequest,
@@ -154,7 +153,7 @@ def project_list(req: ProjectListRequest, ctx: Context) -> ProjectList:
     """List the projects in the projects root, with their studies. The demos are among them. With
     --trash, list the trash's entries instead."""
     top = location.root(ctx)
-    layout = layouts.read_once(ctx)
+    layout = read_once(ctx)
     if req.trash:
         return ProjectList(root=str(top), trashed=True, trash=_trash(ctx, top, layout))
     rows, own = _rows(ctx, top, layout)
@@ -184,7 +183,7 @@ class NewOutcome(Outcome):
 
 def _no_root(top: Path) -> Refused:
     """The projects root stated, that is something other than a folder: no project goes there."""
-    return Refused(say("the projects root {root} ({key}) is not a folder", root=top, key=location.KEY), code="no-root",
+    return Refused(say("the projects root {root} ({key}) is not a folder", root=top, key=settings.PROJECTS), code="no-root",
                    subject=str(top))
 
 
@@ -264,7 +263,7 @@ def _planned(req: NewRequest, ctx: Context) -> tuple[Path, Project, Project, lis
     top = location.stated(ctx)
     if top.exists() and not top.is_dir():
         raise _no_root(top)
-    layout = layouts.read_once(ctx)
+    layout = read_once(ctx)
     target = _target(ctx, top, req.name, layout)
     source = _source(ctx, req.source, top, req.name)
     return top, target, source, *door.written(door.open_project(source, ctx)), _seeds(ctx, top, layout)
@@ -320,7 +319,7 @@ class ProjectNew:
         status, log = run_steps(plan, ctx, observer, do)
         return NewOutcome(plan=plan, status=status, log=str(log), name=req.name, path=held["path"],
                           source=req.source or "", copied=held["files"] if status == "done" else [],
-                          next=state.checking(ctx.fresh(), Path(held["root"]), layouts.read_once(ctx),
+                          next=state.checking(ctx.fresh(), Path(held["root"]), read_once(ctx),
                                               Project(Path(held["root"]), req.name)) if status == "done" else [])
 
 
@@ -329,7 +328,7 @@ class ProjectNew:
 def _project(ctx: Context, req: ProjectRequest) -> tuple[Path, Layout, Project]:
     """The projects root, the layout, and the project the request names — or the one the command
     runs in."""
-    return location.root(ctx), layouts.read_once(ctx), location.locate(ctx, req.project, Path.cwd())
+    return location.root(ctx), read_once(ctx), location.locate(ctx, req.project, Path.cwd())
 
 
 def _allowing(ctx: Context, top: Path, layout: Layout, project: Project, action: str
@@ -408,7 +407,7 @@ def _demoing(req: DemosRequest, ctx: Context) -> tuple[Path, Layout, list[_Demo]
     top = location.stated(ctx)
     if top.exists() and not top.is_dir():
         raise _no_root(top)
-    layout = layouts.read_once(ctx)
+    layout = read_once(ctx)
     templates = catalogue.templates(ctx)
     unknown = [n for n in req.names if n not in templates]
     if unknown:
@@ -505,7 +504,7 @@ class ProjectDemos:
         held, aside = plan.holds, aside or {}
         rows = [DemoRow.model_validate({**r, **({"aside": aside[r["name"]]} if r["name"] in aside else {})})
                 for r in held["rows"]]
-        top, layout, now = Path(held["root"]), layouts.read_once(ctx), ctx.fresh()    # as the folders are now
+        top, layout, now = Path(held["root"]), read_once(ctx), ctx.fresh()    # as the folders are now
         return DemosOutcome(plan=plan, status=status, log=log, root=held["root"], demos=rows,
                             next=[a for r in rows if r.task != state.LEAVE
                                   for a in state.checking(now, top, layout, Project(top, r.project))]
@@ -513,7 +512,7 @@ class ProjectDemos:
 
     def apply(self, plan: Plan, ctx: Context, observer) -> DemosOutcome:
         held, aside = plan.holds, {}
-        top, layout = Path(held["root"]), layouts.read_once(ctx)
+        top, layout = Path(held["root"]), read_once(ctx)
 
         def do(step: Step, where: Path):
             if step.id == "root":
@@ -588,7 +587,7 @@ class _Move:
         """The outcome's next steps, once moved: the check of the project where it arrived, as its
         folder's state allows it (projects.md § 8)."""
         top = location.root(ctx)
-        return state.checking(ctx.fresh(), top, layouts.read_once(ctx), Project(top, at["name"]))
+        return state.checking(ctx.fresh(), top, read_once(ctx), Project(top, at["name"]))
 
     def observe(self, req: Any, ctx: Context) -> dict:
         """What the move rests on: where from and to, the files it moves, and the jobs launched from it."""
@@ -674,7 +673,7 @@ class ProjectRemove(_Move):
         entry = _entry(held["project"], clock.moment_name(ctx.now()))
         return {"name": entry, "to": str(Path(held["to"]) / entry),
                 "next": [a.model_dump(mode="json")
-                         for a in state.restoring(ctx, layouts.read_once(ctx), entry, held["project"])]}
+                         for a in state.restoring(ctx, read_once(ctx), entry, held["project"])]}
 
 
 @operation(PROJECT_RESTORE, result=MoveOutcome, subject="plan")
@@ -684,7 +683,7 @@ class ProjectRestore(_Move):
 
     def _moving(self, req: RestoreRequest, ctx: Context) -> dict[str, Any]:
         top = location.root(ctx)
-        layout = layouts.read_once(ctx)
+        layout = read_once(ctx)
         entry = top / layout.trash / req.trashed
         found = TRASHED.fullmatch(req.trashed)
         if found is None or names.unflat(found["flat"]) is None or not entry.is_dir() or entry.is_symlink():
@@ -948,7 +947,7 @@ class ProjectUpload:
         top = location.root(ctx)
         return UploadOutcome(plan=plan, status=status, log=log, project=held["project"], file=held["file"],
                              size=req.file.size, sha256=req.file.sha256, replaces=held["replaces"],
-                             next=state.checking(ctx.fresh(), top, layouts.read_once(ctx), Project(top, held["project"]))
+                             next=state.checking(ctx.fresh(), top, read_once(ctx), Project(top, held["project"]))
                              if status == "done" else [])
 
     def apply(self, plan: Plan, ctx: Context, observer, upload) -> UploadOutcome:

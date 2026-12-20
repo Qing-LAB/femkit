@@ -39,31 +39,28 @@ each stage that runs a script is handed.
 from __future__ import annotations
 
 import keyword
-import typing
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Any, Iterable, Iterator, Literal, Mapping
+from typing import Any, Iterable, Iterator, Literal, Mapping, get_args, get_origin
 
 from pydantic import BaseModel, Field
 
 from femkit.core import schema, view
 from femkit.core.issues import Issue
-from femkit.core.schema import LENGTH, Model
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Units
-from femkit.programs.engines import form as forms
+from femkit.programs.engines import form
 from femkit.programs.documents import ENGINE, FRAME
 from femkit.definitions import engines
-from femkit.definitions.engines import schema_keys
-from femkit.geometry.component import KEY as COMPONENT, Component
-from femkit.models import cases, inputs, physics as physics_part, project as projects, scripts, study as studies
+from femkit.geometry import component
+from femkit.models import cases, inputs, physics, project, scripts
 from femkit.models.parts import contract
-from femkit.projects import checking, door, schemas
-from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import ProjectPart
+from femkit.models.study import cites, formulation, given, reads
+from femkit.projects.checking import DEFINITION, Checking, Registration
+from femkit.projects.door import ProjectPart, comment
 from femkit.projects.layout import DEFINITIONS, HOLDS
 from femkit.projects.names import bare, last
-from femkit.projects.schemas import PartFile
+from femkit.projects.schemas import PartFile, registered
 
 #: What a name holds, each by the layout's word (`HOLDS`): a number of its type, a word, a list, a table;
 #: and the word for each JSON schema type, the first the table gives it.
@@ -121,11 +118,11 @@ class Studied:
 def studied(c: Checking, study: ProjectPart) -> Studied:
     """The parts ``study`` pairs, as its names are read from them (`Studied`)."""
     data = study.data
-    holder = studies.cites(c.opened, "component", data.component)
+    holder = cites(c.opened, "component", data.component)
     return Studied(k=contract(c.opened, holder) if holder is not None else None,
-                   read=[(physics, f) for step in data.steps.values() for physics, f in [studies.formulation(c, step)]
-                         if physics is not None and f is not None],
-                   recipe=studies.cites(c.opened, "mesh", data.mesh))
+                   read=[(step_physics, f) for step in data.steps.values() for step_physics, f in [formulation(c, step)]
+                         if step_physics is not None and f is not None],
+                   recipe=cites(c.opened, "mesh", data.mesh))
 
 
 def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
@@ -144,13 +141,13 @@ def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for table in layout.defs.tables:
         if table == FRAME:
-            out[table] = {n: Leaf(COMPLEX if n in c.complex else FLOAT, dimension=LENGTH)
-                          for n, d in c.dimensions.items() if d == LENGTH}
+            out[table] = {n: Leaf(COMPLEX if n in c.complex else FLOAT, dimension=schema.LENGTH)
+                          for n, d in c.dimensions.items() if d == schema.LENGTH}
         elif table in layout.defs.keys:
             key = layout.defs.keys[table]
             out[table] = _declared_table(c, st, key, c.keys[key], promised)
         elif table == GROUPS:
-            out[table] = {g: {name: _schema_leaf(Component, path) for name, path in
+            out[table] = {g: {name: _schema_leaf(component.Component, path) for name, path in
                               ((DIMENSION, (GROUPS, g)), (MATERIAL, (ASSIGN, g, MATERIAL)))} for g in promised}
     if ENGINE in layout.defs.tables:
         own = _fixed(layout, promised)
@@ -162,7 +159,7 @@ def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
 def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mapping[str, Any]) -> dict[str, Any]:
     """The names of a table femkit's keys declare, the table of keys ``key`` (translation.md § 4), read
     as the load check reads it: a formulation's entries through `engines.declared` — each entry a name;
-    a property under each material filling a group the physics reads it in (`studies.reads`), at the
+    a property under each material filling a group the physics reads it in (`reads`), at the
     levels of those groups; a kind with parameters, each of the physics' entries of it, by its own name,
     its schema's fields and its kind's declared parameters, at its group's level — or a part's schema
     fields, a mesher's settings by their names, any other by `engines.schema_keys`."""
@@ -170,11 +167,11 @@ def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mappin
     frame = k.dimension if k is not None else None
 
     def level(group: str) -> str | None:
-        return physics_part.level(promised[group], frame) if group in promised and frame is not None else None
+        return physics.level(promised[group], frame) if group in promised and frame is not None else None
 
     out: dict[str, Any] = {}
     if t.declared == "schema":
-        model = schemas.registered()[t.part]
+        model = registered()[t.part]
         if t.rows == "mesher":                               # a mesher's settings, by their names
             held = st.recipe.data if st.recipe is not None else None
             for name in settings(model):
@@ -183,35 +180,35 @@ def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mappin
                 else:
                     out[name] = _schema_leaf(model, (name,))
             return out
-        for name in schema_keys(key, model, t.field, (), PartFile.model_fields):
+        for name in engines.schema_keys(key, model, t.field, (), PartFile.model_fields):
             *at, last_ = name.split(".")[1:]
             _put(out, (*at, last_), _schema_leaf(model, (*([t.field] if t.field else []), *at, last_)))
         return out
-    for physics, f in st.read:
+    for step_physics, f in st.read:
         declared = engines.declared({key: t}, f, c.properties)
         if not t.group:                                      # an entry of the formulation's, by its name
             for name, held in declared.items():
-                out[name.split(".", 1)[1]] = _key_leaf(c, held, physics.formulation)
+                out[name.split(".", 1)[1]] = _key_leaf(c, held, step_physics.formulation)
         elif t.unit == "property":                           # under each material filling a group read
             for group, a in (k.assign.items() if k is not None else ()):
-                for prop in studies.reads(st.read, k, group):
+                for prop in reads(st.read, k, group):
                     held = declared.get(f"{key}.{prop}")
                     if a.material and held is not None:
                         at = out.setdefault(material_name(a.material), {})
                         was = at.get(prop)
-                        at[prop] = _key_leaf(c, held, physics.formulation,
+                        at[prop] = _key_leaf(c, held, step_physics.formulation,
                                              (*(was.levels if was is not None else ()), level(group)),
                                              complex_=f.properties[prop].complex)
         else:                                                # each of the physics' entries of a kind
-            for name, entry in getattr(physics, t.field).items():
+            for name, entry in getattr(step_physics, t.field).items():
                 group = getattr(entry, "on", None) or name
                 kind = f"{key}.{entry.kind}"
                 given = {n.rsplit(".", 1)[1]: held for n, held in declared.items() if n.startswith(kind + ".")}
                 if group not in promised or not (given or kind in declared):
                     continue                                 # the check says why: not promised, no such kind
                 model = type(entry)
-                out[name] = {**{f: _schema_leaf(type(physics), (t.field, name, f)) for f in model.model_fields},
-                             **{p: _key_leaf(c, held, physics.formulation, (level(group),)) for p, held in given.items()}}
+                out[name] = {**{f: _schema_leaf(type(step_physics), (t.field, name, f)) for f in model.model_fields},
+                             **{p: _key_leaf(c, held, step_physics.formulation, (level(group),)) for p, held in given.items()}}
     return out
 
 
@@ -285,7 +282,7 @@ def _given_only(tree: Any) -> Any:
 
 # ------------------------------------------------------------------ the one list of the names
 
-class Name(Model):
+class Name(schema.Model):
     """One name under `defs`, as the one list of them gives it (translation.md § 10): its chain, what it
     holds, its unit, the scripts that can read it, and its sentence."""
 
@@ -315,22 +312,22 @@ def listed(c: Checking, study: ProjectPart | None = None) -> list[Name]:
     a definition's the comment above it in the project file, a key's or a field's its declaration's."""
     layout = c.opened.layout
     said = layout.defs.said
-    project = c.opened.parts.get(layout.project_kind)
-    declared = project.data.definitions if project is not None and project.data is not None else {}
-    keyed = layout.objects[checking.DEFINITION].keys
+    project_part = c.opened.parts.get(layout.project_kind)
+    declared = project_part.data.definitions if project_part is not None and project_part.data is not None else {}
+    keyed = layout.objects[DEFINITION].keys
 
     def readers(table: str, dimension: Any = None, complex_: bool = False) -> list[str]:
         return [f for f, r in layout.defs.scripts.items()
                 if scripts.refusal(r, table, dimension=dimension, complex_=complex_) is None]
 
-    own = {n: door.comment(c.opened, project, (*keyed, n)) or said.definition for n in declared}
+    own = {n: comment(c.opened, project_part, (*keyed, n)) or said.definition for n in declared}
     out = [Name(name=n, type=d.type, unit=c.units.coherent(d.unit, c.dimensions[n]) if n in c.dimensions else None,
                 dimension=dict(c.dimensions[n]) if n in c.dimensions else None,
                 scripts=readers(DEFINITIONS, c.dimensions.get(n), n in c.complex), sentence=own[n])
            for n, d in declared.items()]
-    out += [Name(name=f"{FRAME}.{n}", type=d.type, units=frames_of(c), dimension=dict(LENGTH),
-                 scripts=readers(FRAME, LENGTH, n in c.complex), sentence=f"{own[n]}, {said.frame}")
-            for n, d in declared.items() if c.dimensions.get(n) == LENGTH]
+    out += [Name(name=f"{FRAME}.{n}", type=d.type, units=frames_of(c), dimension=dict(schema.LENGTH),
+                 scripts=readers(FRAME, schema.LENGTH, n in c.complex), sentence=f"{own[n]}, {said.frame}")
+            for n, d in declared.items() if c.dimensions.get(n) == schema.LENGTH]
     if study is None or study.data is None:
         return out
     st = studied(c, study)
@@ -351,9 +348,9 @@ def _kept(c: Checking, st: Studied) -> dict[str, list[str]]:
     """The levels of group the route each engine's mesh takes for the study's component keeps, by the
     engine (`inputs.kept_in`); none for a component that does not load."""
     k = st.k
-    if k is None or not isinstance(k.part.data, Component) or k.dimension is None:
+    if k is None or not isinstance(k.part.data, component.Component) or k.dimension is None:
         return {}
-    return {name: inputs.kept_in(e, studies.given(k.part.data), k.dimension, c.stages, c.tools)
+    return {name: inputs.kept_in(e, given(k.part.data), k.dimension, c.stages, c.tools)
             for name, e in c.engines.items()}
 
 
@@ -374,7 +371,7 @@ def _given(c: Checking, leaf: Leaf, si: str | None, kept: Mapping[str, list[str]
 def frames_of(c: Checking) -> dict[str, str]:
     """Each component of the project, by its name, with its frame's unit: what a length under `frame`
     is in, for the geometry script of each (translation.md § 9)."""
-    kind = c.opened.layout.kind_of(COMPONENT)
+    kind = c.opened.layout.kind_of(component.KEY)
     out: dict[str, str] = {}
     for part in sorted(c.opened.parts.values(), key=lambda p: p.address.name or ""):
         k = contract(c.opened, part) if part.address.kind == kind and part.data is not None else None
@@ -402,7 +399,7 @@ def _field_at(model: type, path: tuple[str, ...]) -> Any:
         step = steps.pop(0)
         if field is not None:
             if _keyed(field.annotation):
-                inner = _model_in(typing.get_args(_dict_of(field.annotation))[1])
+                inner = _model_in(get_args(_dict_of(field.annotation))[1])
                 if inner is None or not steps:
                     return field
                 model, step = inner, steps.pop(0)
@@ -420,9 +417,9 @@ def _field_at(model: type, path: tuple[str, ...]) -> Any:
 
 def _dict_of(annotation: Any) -> Any:
     """The table type ``annotation`` is, an optional one's too."""
-    if typing.get_origin(annotation) is dict:
+    if get_origin(annotation) is dict:
         return annotation
-    return next((d for a in typing.get_args(annotation) if (d := _dict_of(a)) is not None), None)
+    return next((d for a in get_args(annotation) if (d := _dict_of(a)) is not None), None)
 
 
 def _keyed(annotation: Any) -> bool:
@@ -434,7 +431,7 @@ def _model_in(annotation: Any) -> type | None:
     """The schema model ``annotation`` holds, an optional one's too; none for any other value."""
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
         return annotation
-    return next((m for a in typing.get_args(annotation) if (m := _model_in(a)) is not None), None)
+    return next((m for a in get_args(annotation) if (m := _model_in(a)) is not None), None)
 
 
 #: The package and the module every script of the person's imports, by their paths from `femkit/`:
@@ -442,20 +439,20 @@ def _model_in(annotation: Any) -> type | None:
 STUB_PROGRAMS = ("programs/runners/project/__init__.py", "programs/runners/project/definitions.py")
 
 
-def unit_said(name: Name, component: str | None = None) -> str | None:
+def unit_said(name: Name, component_name: str | None = None) -> str | None:
     """A name's unit as a person reads it beside the name: the one unit, or each component's — only
-    ``component``'s where it is one's — or each engine's, beside its name; none for a word, a list, a
+    ``component_name``'s where it is one's — or each engine's, beside its name; none for a word, a list, a
     table or a plain number, whose unit is `1`."""
-    units = {component: name.units[component]} if component in name.units else name.units
+    units = {component_name: name.units[component_name]} if component_name in name.units else name.units
     said = name.unit or ", ".join(f"{u} ({who})" for who, u in units.items() if u != PLAIN)
     return said if said and said != PLAIN else None
 
 
-def said_of(name: Name, component: str | None = None) -> str:
+def said_of(name: Name, component_name: str | None = None) -> str:
     """A name's one sentence as a person reads it beside the name: its sentence, its unit (`unit_said`)
     and the scripts that can read it."""
     read = ", ".join(name.scripts) or "no script"
-    return f"{schema.help_text(name.sentence, unit=unit_said(name, component))}. Read by {read}."
+    return f"{schema.help_text(name.sentence, unit=unit_said(name, component_name))}. Read by {read}."
 
 
 def stub(names: Iterable[Name]) -> str:
@@ -497,10 +494,10 @@ def _quoted(text: str) -> str:
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def keys_of(names: Iterable[Name], script: str, units: Units, component: str | None = None,
+def keys_of(names: Iterable[Name], script: str, units: Units, component_name: str | None = None,
             manual: str | None = None) -> list[view.Field]:
     """The keys a script's file carries (web.md §§ 7.6, 8.3): each name of ``names`` the script ``script``
-    can read, its frame the component's ``component`` alone where it is one's, and each table above a
+    can read, its frame the component's ``component_name`` alone where it is one's, and each table above a
     name — what its editor offers after `defs.` and shows on hover — each built by the one builder of a
     key (`view.Field.named`): its label as a script writes it, `defs.<chain>`; its fragment's type, its
     unit where it is one, and its dimension's; and its sentence with its unit, ``manual`` the manual's
@@ -514,8 +511,8 @@ def keys_of(names: Iterable[Name], script: str, units: Units, component: str | N
             table = ".".join(steps[:i])
             out.setdefault(table, view.Field.named(table, f"{scripts.ALIAS}.{table}", None, manual,
                                                    HOLDS[TABLE][0], None, None, units))
-        said = unit_said(n, component)
-        one = n.unit or (said if component in n.units else None)
+        said = unit_said(n, component_name)
+        one = n.unit or (said if component_name in n.units else None)
         out[n.name] = view.Field.named(n.name, f"{scripts.ALIAS}.{n.name}",
                                        schema.help_text(n.sentence, unit=said), manual, HOLDS[n.type][0],
                                        one, tuple((k, v) for k, v in n.dimension.items()) if n.dimension else None,
@@ -541,12 +538,12 @@ def script(c: Checking, part: ProjectPart, read: list[ProjectPart]):
     layout lets it: each of its faults, and each chain it reads held to where each name can be read and
     to the studies ``read``; it gives the script as read, none where it is not there. A generator: its
     findings, then the script."""
-    project = c.opened.parts.get(c.opened.layout.project_kind)
+    project_part = c.opened.parts.get(c.opened.layout.project_kind)
     running = c.running.get(part.address.kind)
-    packages = projects.modules(project.data) if running is not None and project is not None \
-        and project.data is not None else []
+    packages = project.modules(project_part.data) if running is not None and project_part is not None \
+        and project_part.data is not None else []
     found = scripts.read(c.opened, part, modules=[*(running.modules if running is not None else ()), *packages],
-                         beyond=projects.adding if running is not None else None)
+                         beyond=project.adding if running is not None else None)
     if found is None:
         return None                                            # the door says it is missing
     yield from scripts.faults(c.opened, found)
@@ -632,7 +629,7 @@ def valued(case: cases.Case, definitions: Mapping[str, Any], exact: Mapping[str,
                            NoSingleValue(say("{name} is no whole, real or complex number at this case", name=n))
                            for n, v in definitions.items()}
     out[FRAME] = {n: units.nearest(q, case.component.frame.unit) for n, q in exact.items()
-                  if dimensions.get(n) == LENGTH and n in definitions}
+                  if dimensions.get(n) == schema.LENGTH and n in definitions}
     formulation = {s.physics.formulation for s in case.steps.values()}
     out["constants"] = {n: units.nearest(q := units.measure(k.value), units.si(q.dimension)) for f in sorted(formulation)
                         if f in formulations for n, k in formulations[f].constants.items()}
@@ -669,7 +666,7 @@ def _property(dataset: Any, group: str, prop: str) -> Any:
 BY_GROUP = "material"
 
 
-def engine(name: str, units: Mapping[str, str], handed: forms.Handed | None, made: forms.Form | None,
+def engine(name: str, units: Mapping[str, str], handed: form.Handed | None, made: form.Form | None,
            case: cases.Case, declared: Any) -> dict[str, Any]:
     """What ``name``, an engine, was given at one set (module docstring), by the names the layout
     declares under `engine`, ``declared`` (`[defs] names`, `[defs] given`): its name, its units, each
@@ -697,7 +694,7 @@ def engine(name: str, units: Mapping[str, str], handed: forms.Handed | None, mad
     given: dict[str, dict[str, Any]] = {table: {} for table in declared.given}
     by_group: dict[str, dict[str, Any]] = {}
     for line in handed.lines:
-        for v in line.values if line.made != forms.PLACEHOLDER else ():   # a held body's: nothing of the case
+        for v in line.values if line.made != form.PLACEHOLDER else ():   # a held body's: nothing of the case
             kind, *names = inputs.handled(v.handle)
             if kind not in tables:
                 continue
@@ -721,7 +718,7 @@ def signed(value: Any, sign: int | None) -> Any:
     return plain(value)
 
 
-def heading(made: forms.Form | None, handles: Iterable[str]) -> str | None:
+def heading(made: form.Form | None, handles: Iterable[str]) -> str | None:
     """The heading of the section of the input ``made`` whose heading or one of whose entries spells one
     of ``handles``: what names a group in the engine's input, and where a line stands; none where no
     section does."""
@@ -765,4 +762,4 @@ def no_single_value(values: Mapping[str, Any], at: str = "") -> list[tuple[str, 
     return out
 
 
-REGISTERS = Registration(checks={COMPONENT: _component, projects.KEY: _reserved})
+REGISTERS = Registration(checks={component.KEY: _component, project.KEY: _reserved})

@@ -2,10 +2,12 @@
 
 They report the device a check ran on and prove its data lived there. They
 decide nothing about whether a check runs: that is the user's request
-(envs.md § 6.5). The bindings are imported inside functions only.
+(envs.md § 6.5).
 """
 
 from __future__ import annotations
+
+from cuda.bindings import runtime
 
 
 def _result(value, operation):
@@ -16,8 +18,6 @@ def _result(value, operation):
 
 
 def allocated_devices() -> list[dict]:
-    from cuda.bindings import runtime
-
     result = runtime.cudaGetDeviceCount()
     # No driver or no device is an ordinary CPU machine; any other failure is an error,
     # not evidence that there is simply no GPU.
@@ -38,8 +38,6 @@ def allocated_devices() -> list[dict]:
 
 
 def current_device() -> dict:
-    from cuda.bindings import runtime
-
     ordinal, = _result(runtime.cudaGetDevice(), "cudaGetDevice")
     devices = allocated_devices()
     if not 0 <= ordinal < len(devices):
@@ -49,8 +47,6 @@ def current_device() -> dict:
 
 def require_device_pointer(pointer: int) -> None:
     """Fail unless ``pointer`` is CUDA device (or managed) memory on the current device."""
-    from cuda.bindings import runtime
-
     attributes, = _result(runtime.cudaPointerGetAttributes(pointer), "cudaPointerGetAttributes")
     if attributes.type not in (runtime.cudaMemoryType.cudaMemoryTypeDevice,
                                runtime.cudaMemoryType.cudaMemoryTypeManaged):

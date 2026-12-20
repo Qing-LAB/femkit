@@ -10,7 +10,7 @@ each part's state, once per invocation — a built geometry's groups a part chec
 registered through the registry's part modules. While an error stands, no part's next step is
 offered by any of the four that offer them — `project check`, `project graph`, `study list`, `case
 list` — the first error being the project's next step: one filter, the parts' states' own
-(`part_state.observe`; projects.md § 8). The rules each applies: `project graph`, models.md § 11.2;
+(`state.observe`; projects.md § 8). The rules each applies: `project graph`, models.md § 11.2;
 the studies and their cases, models.md § 5.3. An operation's docstring is its command's help, in the
 person's words."""
 
@@ -32,7 +32,7 @@ from femkit.models.requests import PROJECT_DEFS, PROJECT_GRAPH, PROJECT_STUBS, S
 from femkit.projects.requests import PROJECT_CHECK
 from femkit.projects.requests import ProjectRequest
 from femkit.projects import checking, door
-from femkit.projects import state as part_state
+from femkit.projects import state
 from femkit.projects.addresses import Address
 
 
@@ -66,7 +66,7 @@ class CheckResult(Result):
         counts = {s: sum(i.severity == s for i in self.issues) for s in checking.SEVERITIES}
         words = commandline.declared().severities          # each severity's one word, the page's too
         said = Sentence.plain(", ".join(count(n, getattr(words, s)) for s, n in counts.items() if n))
-        key = "erred" if part_state.erred(self.issues) else "warned" if counts["warning"] else \
+        key = "erred" if state.erred(self.issues) else "warned" if counts["warning"] else \
             "checks_noted" if said.template else "checks"
         head = reports.line(PROJECT_CHECK, key, project=self.project, **({"said": said} if key != "checks" else {}))
         return view.Report(blocks=[view.Text(text=head), view.Table.of(
@@ -90,7 +90,7 @@ def project_check(req: ProjectRequest, ctx: Context) -> CheckResult:
             for a, p in sorted(opened.parts.items(), key=lambda i: layout.reading(i[1].address.kind,
                                                                                    i[1].address.name))]
     return CheckResult(project=opened.project.name, parts=rows, issues=whole.found,
-                       next=part_state.steps(observed, [r.part for r in rows]), heading=part_state.heading(ctx))
+                       next=state.steps(observed, [r.part for r in rows]), heading=state.heading(ctx))
 
 
 # ------------------------------------------------------------------ project graph
@@ -305,6 +305,6 @@ def study_list(req: ProjectRequest, ctx: Context) -> StudyList:
     listed = studies(ctx, opened, c, found)
     kind = opened.layout.kind_of(study.KEY)
     return StudyList(project=opened.project.name, studies=[row for row, *_ in listed],
-                     next=part_state.steps(seen(ctx, opened, c, found, listed),
+                     next=state.steps(seen(ctx, opened, c, found, listed),
                                            [str(Address(kind, row.name)) for row, *_ in listed]),
-                     heading=part_state.heading(ctx), issues=[w for _, _, w, _ in listed if w is not None])
+                     heading=state.heading(ctx), issues=[w for _, _, w, _ in listed if w is not None])

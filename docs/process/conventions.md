@@ -221,7 +221,8 @@ These hold for every change; a review checks each.
   one's answer only through a slot it declares itself, which its caller
   fills or, at femkit's start, the registry. A piece lives at
   the lowest layer that owns its concern and is named for what it does,
-  never after one of its users. Importing a module never probes, reads user
+  never after one of its users. A module is imported by its own name, one
+  way in a file, never renamed. Importing a module never probes, reads user
   configuration, starts a process or writes a file.
 - **Surfaces translate.** No module outside `femkit/cli/` imports click; none
   outside `femkit/web/` imports flask; no domain module prints or reads a
@@ -330,7 +331,7 @@ Before a change lands:
 - Is this fact already owned elsewhere?
 - Does every import point down its layer's order, none from inside a function
   upward, and is each new piece named for what it does, at the lowest layer
-  that owns it?
+  that owns it? Is each module imported by its own name, one way in a file?
 - Did it create a second spelling or a second reader?
 - Is every default visible and stated by its owner?
 - Does malformed or unsupported input fail before a costly solve?

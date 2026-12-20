@@ -24,30 +24,32 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 from pydantic.fields import FieldInfo
+from pydantic.json_schema import models_json_schema
 from pydantic_core import PydanticUndefined
 
 from femkit.config.settings import UserConfig
-from femkit.core import actions, eventlog, homerule, markdown, operations, paths, persist, reports, states, text, view
+from femkit.core import actions, eventlog, homerule, markdown, operations, paths, reports, states, text, view
 from femkit.definitions.requests import CheckRequest, DocsRequest
 from femkit.core.issues import Issue
-from femkit.core.operations import Context, Operation, Outcome, Plan, Result, Step, operation, run_steps
-from femkit.core.persist import atomic_write_text, json_text, read_text
+from femkit.core.persist import atomic_write_text, digest, json_text, read_text, remove
 from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alternatives, classes, described,
                                 field_extras, items_of, keys_of, optional, values_of)
 from femkit.core.sentence import Sentence, count, say, toml_line
 from femkit.core.units import Units
 from femkit.definitions import catalogue
-from femkit.definitions import engines as engine_files
-from femkit.definitions import theme as themes
+from femkit.definitions import engines, theme
 from femkit.envs import control
-from femkit.jobs import addresses, folders, layout, runs
+from femkit.jobs import addresses, folders, runs
+from femkit.jobs.layout import RunCatalogue, file, read
 from femkit.jobs.record import MachineRecord
 from femkit.jobs.request import JobRequest
+from femkit.models import definitions, observables, study
 from femkit.models.cases import Case
-from femkit.projects import layout as layouts
-from femkit.projects import location
+from femkit.models.physics import Physics
+from femkit.projects import checking, door, layout, location
 from femkit.server import build
-from femkit.projects.project import PROJECT_FILE
+from femkit.projects.project import PROJECT_FILE, Project
+from femkit.projects.schemas import PartFile
 from femkit import page
 from femkit.definitions.requests import DOCS_SUBJECT, SCHEMA_CHECK, SCHEMA_DOCS
 
@@ -59,8 +61,8 @@ class Registered:
     part modules declare, by its key; and the module that binds each state machine, by the
     machine's name."""
 
-    operations: dict[str, Operation]
-    page: dict[str, Operation]
+    operations: dict[str, operations.Operation]
+    page: dict[str, operations.Operation]
     parts: dict[str, type[Model]]
     bound: dict[str, str]
 
@@ -102,7 +104,7 @@ def pages() -> dict[str, FormatPage]:
     return {
         "definitions": FormatPage("Shipped definitions", "`femkit/data/`",
                             [kind.metadata["model"] for kind in fields(catalogue.Catalogue) if kind.metadata["model"]]
-                            + [layouts.Layout, page.PageFile, themes.Theme], render_types),
+                            + [layout.Layout, page.PageFile, theme.Theme], render_types),
         "config": FormatPage("User configuration", "`<config>/config.toml`", [UserConfig]),
         "home": FormatPage("femkit's home", "`femkit/data/home.toml`, every folder femkit uses in its home", [],
                      render_home),
@@ -111,7 +113,7 @@ def pages() -> dict[str, FormatPage]:
         "jobs": FormatPage("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a stage folder, a "
                      "job folder and a run; `job.toml`, `prepared.json`, each run's records, a job's start and "
                      "end records, and a job's address",
-                     [layout.RunCatalogue, JobRequest, folders.Prepared, *runs.RECORDS.values(), *runs.CHECKS.values(),
+                     [RunCatalogue, JobRequest, folders.Prepared, *runs.RECORDS.values(), *runs.CHECKS.values(),
                       runs.JobEnded, addresses.JobAddress], render_files),
         "cases": FormatPage("Cases", "`<project>/cases/<study>/<id>/case.json`", [Case]),
         "parts": FormatPage("A project's parts", "each part of a project, as the layout, "
@@ -135,7 +137,7 @@ class LoadedType(Model):
     names: list[str] = Field(default_factory=list, description="each of its definitions, by name; none for one file")
 
 
-class SchemaCheckResult(Result):
+class SchemaCheckResult(operations.Result):
     loaded: list[LoadedType] = Field(default_factory=list, description="each type of shipped definition that loaded")
 
     @property
@@ -148,8 +150,8 @@ class SchemaCheckResult(Result):
                                    for row in self.loaded], "type", "names")])
 
 
-@operation(SCHEMA_CHECK, result=SchemaCheckResult)
-def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
+@operations.operation(SCHEMA_CHECK, result=SchemaCheckResult)
+def schema_check(req: CheckRequest, ctx: operations.Context) -> SchemaCheckResult:
     """Check every definition femkit ships. Each problem is shown with its file and key."""
     root = ctx.definitions
     try:
@@ -161,11 +163,11 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
     beside = [(lambda: catalogue.load_states(root, {"operations": {n: op.request for n, op in ops.items()}})),
               lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
               lambda: reports.load(root, {"operations": frozenset(ops), "results": {n: op.result for n, op in ops.items()}}),
-              lambda: layouts.read(root),
-              lambda: catalogue.load_stages(root, layouts.read(root).scripts(), {n: op.request for n, op in ops.items()}),
-              lambda: themes.load(root), lambda: themes.load_preset(root),
+              lambda: layout.read(root),
+              lambda: catalogue.load_stages(root, layout.read(root).scripts(), {n: op.request for n, op in ops.items()}),
+              lambda: theme.load(root), lambda: theme.load_preset(root),
               lambda: page.load(_registered().page, root),
-              lambda: layout.read(root, {n: op.request for n, op in ops.items()})]
+              lambda: read(root, {n: op.request for n, op in ops.items()})]
     for load in beside:   # what the catalogue's own rules cannot see: the operations, the layout, each stage kind's
         try:              # part kind against it, the page, its theme and the colour-blind preset
             load()
@@ -179,11 +181,11 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
     loaded = [LoadedType(type=kind.name, files=kind.metadata["files"],
                      names=list(part) if isinstance(part := getattr(cat, kind.name), dict) else [])
               for kind in fields(catalogue.Catalogue)]
-    return SchemaCheckResult(loaded=loaded + [LoadedType(type=name, files=str(file(root).relative_to(root)))
-                                              for name, file in (("layout", layouts.file), ("page", page.path),
-                                                                 ("theme", themes.path),
-                                                                 ("colour-blind preset", themes.preset_path),
-                                                                 ("jobs' files", layout.file))])
+    return SchemaCheckResult(loaded=loaded + [LoadedType(type=name, files=str(path_of(root).relative_to(root)))
+                                              for name, path_of in (("layout", layout.file), ("page", page.path),
+                                                                 ("theme", theme.path),
+                                                                 ("colour-blind preset", theme.preset_path),
+                                                                 ("jobs' files", file))])
 
 
 def _issues(err: DefinitionError) -> list[Issue]:
@@ -229,15 +231,13 @@ def _resource_issues(cat, root: Path) -> list[Issue]:
     """Each stage kind's resource table in the run layer's table, `jobs/tools.toml`, a table of the
     study's schema that holds a job's resources (definitions.md § 2.3; jobs.md § 1.3). Here, above
     both layers, as the definitions may not import `models`."""
-    from femkit.models.study import Study
-    from femkit.models.study import Resources
     out: list[Issue] = []
     for kind, row in cat.tools.kinds.items():
-        held: Any = Study
+        held: Any = study.Study
         for step in row.resources.split("."):
             field = held.model_fields.get(step) if isinstance(held, type) and issubclass(held, BaseModel) else None
             held = next((c for c in classes(field.annotation) if isinstance(c, type)), None) if field else None
-        if held is not Resources:
+        if held is not study.Resources:
             out += _issues(DefinitionError(catalogue.located(root, "tools"), [(
                 f"kinds.{kind}.resources", say("{table} is no table of a study's that holds a job's resources",
                                                table=row.resources))]))
@@ -254,7 +254,6 @@ def _schema_key_issues(cat, root: Path) -> list[Issue]:
     naming a part's schema the
     registry holds none of, refused at its key. Here, above both layers, as the definitions may not
     import the schemas, which the registry hands."""
-    from femkit.projects.schemas import PartFile
     parts, out, units = _registered().parts, [], Units(cat.units)
     for table, t in cat.keys.items():
         if t.declared != "schema":
@@ -272,11 +271,11 @@ def _schema_key_issues(cat, root: Path) -> list[Issue]:
                              for key in sorted(settings - set(mesher.recipe))]
                 out += _issues(DefinitionError(catalogue.located(root, "meshers", name), problems)) if problems else []
             continue
-        keys = engine_files.schema_keys(table, parts[t.part], t.field, t.joined, PartFile.model_fields)
+        keys = engines.schema_keys(table, parts[t.part], t.field, t.joined, PartFile.model_fields)
         for name, m in cat.maps.items():
             f = cat.formulations.get(name.partition("/")[2])
-            held = engine_files.building(keys, table, t, f.unknown.space) if f is not None else keys
-            problems = engine_files.held_to(held, [(place, r) for place, r in m.rows() if place[0] == table], [], units)
+            held = engines.building(keys, table, t, f.unknown.space) if f is not None else keys
+            problems = engines.held_to(held, [(place, r) for place, r in m.rows() if place[0] == table], [], units)
             out += _issues(DefinitionError(catalogue.located(root, "maps", name), problems)) if problems else []
     return out
 
@@ -291,21 +290,15 @@ def _template_issues(cat) -> list[Issue]:
             if "/" in name or location.project_at(folder.parent, name) is None]
 
 
-def _benchmark_issues(cat, ctx: Context) -> list[Issue]:
+def _benchmark_issues(cat, ctx: operations.Context) -> list[Issue]:
     """Each benchmark's project template passes `project check` where it can check without
     building its geometry, each of its studies — one per engine — solves the benchmark's
     formulation, and its reference names an observable of an observables part reading them, in that
     observable's dimension (models.md § 4.3). Here, above both layers, as the definitions may not
     import `models`."""
-    from femkit.models import definitions
-    from femkit.models.observables import KEY as OBSERVABLES_SCHEMA
-    from femkit.models.physics import Physics
-    from femkit.models.study import KEY as STUDY_SCHEMA, cites
-    from femkit.projects import checking, door
-    from femkit.projects.project import Project
     out: list[Issue] = []
     try:
-        layouts.read(ctx.definitions)
+        layout.read(ctx.definitions)
     except DefinitionError:
         return out                    # no project opens until the layout loads; its own loading says why
     for fid, f in cat.formulations.items():
@@ -325,17 +318,17 @@ def _benchmark_issues(cat, ctx: Context) -> list[Issue]:
                 if finding.severity == "error":
                     problem(say("{file}: {key}: {said}", file=finding.file, key=finding.key or say("<file>"),
                                 said=finding.sentence))
-            study_kind, part_kind = opened.layout.kind_of(STUDY_SCHEMA), opened.layout.kind_of(OBSERVABLES_SCHEMA)
+            study_kind, part_kind = opened.layout.kind_of(study.KEY), opened.layout.kind_of(observables.KEY)
             studies = [p for p in opened.parts.values() if p.address.kind == study_kind and p.data is not None]
             if not studies:
                 problem(say("its project {project} holds no study that loads", project=b.project))
                 continue
-            for study in studies:
-                for step in study.data.steps.values():
-                    physics = cites(c.opened, "physics", step.physics, type(step))
+            for study_part in studies:
+                for step in study_part.data.steps.values():
+                    physics = study.cites(c.opened, "physics", step.physics, type(step))
                     if physics is not None and isinstance(physics.data, Physics) and physics.data.formulation != fid:
                         problem(say("its study {study}'s step solves {solves}, not {formulation}",
-                                    study=study.address.name, solves=physics.data.formulation, formulation=fid))
+                                    study=study_part.address.name, solves=physics.data.formulation, formulation=fid))
             read = {s.address.name for s in studies}
             units = {o: spec.unit for p in opened.parts.values() if p.address.kind == part_kind and p.data is not None
                      and read & set(p.data.studies) for o, spec in p.data.observables.items()}
@@ -398,8 +391,8 @@ def _nested(annotation: Any) -> list[type[Model]]:
     return [*classes(annotation), *_nested(items_of(annotation)), *_nested(values_of(annotation))]
 
 
-def _cell(text: str) -> str:
-    return html.escape(text, quote=False).replace("|", "\\|")
+def _cell(value: str) -> str:
+    return html.escape(value, quote=False).replace("|", "\\|")
 
 
 #: A citation in a docstring: a parenthesised list of the documents and sections it rests on, the
@@ -539,7 +532,7 @@ def render_files(root: Path) -> list[str]:
     """Every file of a stage's folder, a job's folder and a run, as the jobs domain's catalogue,
     `jobs/files.toml`, declares it (jobs.md § 1.1): where it lies, who writes and reads it, whether
     a run takes a copy of it; and what the run script says when it stops."""
-    declared = layout.read(root)
+    declared = read(root)
     return ["## Every file", "",
             "Each file of a stage folder, a job folder and a run, by its role: its name, where it lies, "
             "who writes and reads it, whether a run writes it while it runs, whether a run takes a copy of it "
@@ -552,7 +545,7 @@ def render_files(root: Path) -> list[str]:
 def render_layout(root: Path) -> list[str]:
     """The project's layout as `project/layout.toml` declares it (projects.md § 4): its sections, each
     part kind, each folder that holds no part with what is formed in it, and each object type."""
-    declared = layouts.read(root)
+    declared = layout.read(root)
     return ["## The project's layout", "",
             "Where each part of a project lies, as femkit's layout declares it. The sections, in their order: "
             + ", ".join(declared.sections) + f". A removed project goes to the projects root's "
@@ -596,7 +589,7 @@ def render_machines(root: Path) -> list[str]:
 
 # ------------------------------------------------------------------ schema docs
 
-class DocsOutcome(Outcome):
+class DocsOutcome(operations.Outcome):
     written: list[str] = Field(default_factory=list, description="files written")
     removed: list[str] = Field(default_factory=list, description="files removed from docs/formats/ and "
                                                                  "frontend/src/generated/, which it no longer writes",
@@ -635,7 +628,6 @@ def page_schemas() -> str:
     """Every model the page reads — the vocabulary of core/view.py and core/actions.py, the models of
     core/operations.py and core/eventlog.py, every registered operation's result, the page
     declaration — as one JSON schema, in the form the server writes them."""
-    from pydantic.json_schema import models_json_schema
     vocabulary = [m for module in (view, actions, operations, eventlog) for m in vars(module).values()
                   if isinstance(m, type) and issubclass(m, Model) and m.__module__ == module.__name__]
     results = {op.result for op in _registered().operations.values()}
@@ -684,7 +676,7 @@ def tokens_file() -> Path:
 def page_tokens(root: Path) -> str:
     """Every value of the theme under ``root`` as a custom property, and the declaration's words
     bound to their tokens (`page.tokens`)."""
-    return page.tokens(themes.load(root), page.load(_registered().page, root))
+    return page.tokens(theme.load(root), page.load(_registered().page, root))
 
 
 def bundle_file() -> Path:
@@ -711,7 +703,7 @@ def logo_file() -> Path:
     return paths.checkout() / "docs" / "assets" / "femkit.svg"
 
 
-def generated(ctx: Context) -> dict[Path, str]:
+def generated(ctx: operations.Context) -> dict[Path, str]:
     """Every file `schema docs` writes, by its path, with the text the definitions under ``ctx`` give
     it now (definitions.md § 2.3): each format page; the page's generated inputs — its schemas, its
     icons, its tokens, its bundle, and its mark, femkit's one logo — from its declaration and theme;
@@ -727,7 +719,7 @@ def generated(ctx: Context) -> dict[Path, str]:
     return wanted
 
 
-def _stale(ctx: Context) -> dict[str, str | None]:
+def _stale(ctx: operations.Context) -> dict[str, str | None]:
     """file, from the checkout -> what `schema docs` makes of it now: its text, for each file it
     writes (`generated`) that differs from what is there, a file not there among them; none, for each
     file of a folder it owns whole that it no longer writes, which it removes (`owned`) — in the
@@ -748,45 +740,45 @@ def _stale(ctx: Context) -> dict[str, str | None]:
 def _digests(stale: dict[str, str | None]) -> dict[str, str | None]:
     """Each file the plan changes, by its path from the checkout, with the SHA-256 of what it writes
     there, or none where it removes it."""
-    return {name: persist.digest(body) if body is not None else None for name, body in stale.items()}
+    return {name: digest(body) if body is not None else None for name, body in stale.items()}
 
 
-@operation(SCHEMA_DOCS, result=DocsOutcome, subject=lambda req: [DOCS_SUBJECT])
+@operations.operation(SCHEMA_DOCS, result=DocsOutcome, subject=lambda req: [DOCS_SUBJECT])
 class SchemaDocs:
     """Write the format pages, the web page's generated inputs and the install script's data from femkit's
     definitions, only where they differ. A file it no longer writes in docs/formats/ or
     frontend/src/generated/ is removed."""
 
-    def plan(self, req: DocsRequest, ctx: Context) -> Plan:
+    def plan(self, req: DocsRequest, ctx: operations.Context) -> operations.Plan:
         """A step for each file that differs from what the definitions give now, and for each file of
         the folders it owns whole that it no longer writes, by its path from the checkout; and what
         each step leaves there, held — the SHA-256 of what it writes, or none where it removes the
         file — so a plan that runs this one within its own knows what its files will be before they
         are written (`web build`, web.md § 3)."""
         stale = _stale(ctx)
-        steps = tuple(Step(id=name, describe=f"write {text.path(paths.checkout() / name)}" if body is not None
+        steps = tuple(operations.Step(id=name, describe=f"write {text.path(paths.checkout() / name)}" if body is not None
                            else f"remove {text.path(paths.checkout() / name)}: no longer written")
                       for name, body in stale.items())
-        return Plan(steps=steps, holds={"sha256": _digests(stale)})
+        return operations.Plan(steps=steps, holds={"sha256": _digests(stale)})
 
-    def observe(self, req: DocsRequest, ctx: Context) -> dict:
+    def observe(self, req: DocsRequest, ctx: operations.Context) -> dict:
         """The files that differ from what the definitions give now, and those of the folders it owns
         whole that it no longer writes, each with what the plan leaves there: what it changes."""
         return {"stale": _digests(_stale(ctx))}
 
-    def apply(self, plan: Plan, ctx: Context, observer) -> DocsOutcome:
+    def apply(self, plan: operations.Plan, ctx: operations.Context, observer) -> DocsOutcome:
         files = _stale(ctx)
         written: list[str] = []
         removed: list[str] = []
 
-        def do(step: Step, where):
+        def do(step: operations.Step, where):
             path = paths.checkout() / step.id
             if files[step.id] is None:
-                persist.remove(path)
+                remove(path)
                 removed.append(str(path))
             else:
                 written.append(str(atomic_write_text(path, files[step.id])))
             return "done", None
 
-        status, log = run_steps(plan, ctx, observer, do)
+        status, log = operations.run_steps(plan, ctx, observer, do)
         return DocsOutcome(plan=plan, status=status, log=str(log), written=written, removed=removed)

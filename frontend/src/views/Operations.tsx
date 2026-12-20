@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { OperationInfo, Workspace as WorkspacePart } from "../generated/schemas";
+import type { OperationInfo, Workspace } from "../generated/schemas";
 import { actFor, TONE } from "../kernel/action";
 import { useControl, useDeclared } from "../kernel/declared";
 import { requestFor } from "../kernel/document";
@@ -36,7 +36,7 @@ function Form({ op }: { op: OperationInfo }) {
   );
 }
 
-export function Operations({ workspace }: { workspace: WorkspacePart }) {
+export function Operations({ workspace }: { workspace: Workspace }) {
   const { page, operations } = useDeclared();
   const state = usePage();
   const find = useControl("find");

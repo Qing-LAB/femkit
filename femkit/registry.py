@@ -10,15 +10,14 @@ from __future__ import annotations
 import importlib
 from typing import Callable, Iterable
 
-from femkit import page
+from femkit import page, reference
 from femkit.core import actions, schema, states
 from femkit.core.operations import Context, Operation
-from femkit.core.schema import Model
 from femkit.definitions import catalogue
 from femkit.definitions.requests import SCHEMA_CHECK, SCHEMA_DOCS, provide_docs
-from femkit.envs import state as env_state
-from femkit.projects import checking, schemas
-from femkit.projects import state as project_state
+from femkit.envs.state import provide
+from femkit.jobs import folder, writing
+from femkit.projects import checking, schemas, state
 from femkit.server import startup
 
 
@@ -27,7 +26,6 @@ def _choices() -> dict[str, Callable[[Context], Iterable[str]]]:
     gives the names it holds: the catalogue's loader, called when a help or a refusal is built,
     with the context it is asked under, so its names are that context's definitions'
     (definitions.md § 2.2) — the importers, the environments, the templates, the engines."""
-    from femkit.definitions import catalogue
     return {"importers": catalogue.importers, "environments": catalogue.environments,
             "templates": catalogue.templates, "engines": catalogue.engines}
 
@@ -72,8 +70,7 @@ PARTS: tuple[str, ...] = (
 
 
 def registrations() -> list[tuple[str, checking.Registration]]:
-    """What each module of ``PARTS`` registers, by its name, in their order; imports them only when
-    called."""
+    """What each module of ``PARTS`` registers, by its name, in their order."""
     return [(name, importlib.import_module(name).REGISTERS) for name in PARTS]
 
 
@@ -88,7 +85,7 @@ def _hand_parts(registered: dict[str, checking.Registration]) -> None:
     a schema (web.md § 8.3), in the order the names were first registered — then held as what was
     registered. One key with two models, or a check, or keys, of a schema no name registered, is
     refused, as a defect, and nothing is handed."""
-    models: dict[str, type[Model]] = {}
+    models: dict[str, type[schema.Model]] = {}
     for name, registers in registered.items():
         for key, model in registers.schemas.items():
             held = models.setdefault(key, model)
@@ -153,8 +150,7 @@ MACHINES: tuple[str, ...] = (
 
 
 def machines() -> list[states.Binding]:
-    """Every binding the modules of ``MACHINES`` declare, in their order, each once; imports them only
-    when called."""
+    """Every binding the modules of ``MACHINES`` declare, in their order, each once."""
     found = {id(b): b for name in MACHINES for b in vars(importlib.import_module(name)).values()
              if isinstance(b, states.Binding)}
     return list(found.values())
@@ -193,7 +189,7 @@ def _packages() -> Callable:
 
 
 def operations() -> dict[str, Operation]:
-    """Every declared operation by name; imports the domains' modules only when called. femkit's
+    """Every declared operation by name, the modules of ``DOMAINS`` collected when called. femkit's
     start (api.md § 6): every part schema is registered with the door, and every part's check with
     the check frame, first, and what gives the names of each declaration a request field may name
     in `choices`; a verb of femkit's that names no registered operation, or another's request, is
@@ -209,7 +205,7 @@ def operations() -> dict[str, Operation]:
     up in what happens to be imported (core.md § 7) — a verb of femkit's naming no chapter of the
     manual refused."""
     part_checks()
-    env_state.provide(_packages())
+    provide(_packages())
     for declaration, names in _choices().items():
         schema.provide(declaration, names)
     found: dict[str, Operation] = {}
@@ -256,8 +252,7 @@ def _bind_run_layer() -> None:
     carries (`jobs.folder.for_projects`); and the check frame's — where a script of the person's runs
     and what it may import there, the environments that take a project's packages, and where a
     project's `definitions.py` runs (`jobs.writing.for_checks`)."""
-    from femkit.jobs import folder, writing
-    project_state.provide(folder.for_projects())
+    state.provide(folder.for_projects())
     checking.provide_scripts(writing.for_checks())
 
 
@@ -270,7 +265,6 @@ def _bind_reference(found: dict[str, Operation]) -> None:
     (`definitions/requests.py`), which the operations that run its plan within their own read —
     `env bootstrap` and the page's — since they lie below `reference.py` and import nothing of it
     (api.md §§ 2, 6)."""
-    from femkit import reference
     reference.provide(reference.Registered(
         operations=found, page=offered(found, "page"),
         parts={key: model for _, registers in registrations() for key, model in registers.schemas.items()},

@@ -51,19 +51,18 @@ from femkit.core.sentence import count, parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
 from femkit.definitions.stages import ENGINE, PART_SCRIPT, RANKS, ZIP
-from femkit.programs.engines import form as forms
+from femkit.programs.engines.form import ROW, Form, rows
 from femkit.programs import documents
 from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folders, layout, prepare, stages
-from femkit.jobs.request import PYTHON, SETS, SHARE, JobRequest, NextStep, Resources, wall_seconds
+from femkit.jobs.request import PYTHON, SHARE, JobRequest, NextStep, wall_seconds
 from femkit.jobs.script import MARK, NextLine
-from femkit.models import axes, cases, defs as model_defs, scripts
-from femkit.models import physics as physics_part
-from femkit.models import definitions as project_definitions
-from femkit.models import inputs as solving
-from femkit.projects import checking, door, layout as project_layout, state as part_state
-from femkit.projects.checking import Checking
-from femkit.projects.door import Opened, ProjectPart
+from femkit.models import axes, cases, defs, definitions, physics, scripts
+from femkit.models.inputs import Rendered
+from femkit.models.study import Resources
+from femkit.projects import checking, state
+from femkit.projects.door import Opened, ProjectPart, job_folder
+from femkit.projects.layout import read_once
 from femkit.workflow import identity
 from femkit.workflow.graph import GEOMETRY, Derived, Made, boxed
 
@@ -80,7 +79,7 @@ def table(ctx: Context, opened: Opened, study: ProjectPart, kind: str) -> Resour
     if held is None:
         raise Unstated(say("the study {study} has no {table}: add it, with the resources its {kind} stages ask",
                            study=study.address.name, table=f"[{name}]", kind=kind),
-                       tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
+                       tuple(state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
                        code="resource-unstated", subject=name)
     return held
 
@@ -140,7 +139,7 @@ def for_checks() -> checking.ScriptsAnswer:
     `definitions.py` runs in, where the table runs prep's definitions program."""
     return checking.ScriptsAnswer(
         running=_running, taking=catalogue.scripts_run_in,
-        definitions=lambda ctx: catalogue.program_environment(ctx, project_definitions.DEFINITIONS))
+        definitions=lambda ctx: catalogue.program_environment(ctx, definitions.DEFINITIONS))
 
 
 @dataclass(frozen=True)
@@ -160,8 +159,8 @@ class SolveInput:
     """A solve's input at one set of its case's loop, as prep rendered it from its engine's parser's
     form (models.md § 9.1)."""
 
-    form: forms.Form
-    rendered: dict[str, solving.Rendered]
+    form: Form
+    rendered: dict[str, Rendered]
 
 
 def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Resources, engine: str,
@@ -189,7 +188,7 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     # set stands alone (jobs.md § 5.6): what it asked, and what its groups check holds to the geometry.
     each: dict[str, list[dict]] = {}
     if given is not None and documents.PARAMETERS in docs:
-        each[documents.PARAMETERS] = [documents.make(documents.PARAMETERS, rows=forms.rows(g.form)) for g in given]
+        each[documents.PARAMETERS] = [documents.make(documents.PARAMETERS, rows=rows(g.form)) for g in given]
     if documents.ON_GROUPS in derived:
         whole = derived.pop(documents.ON_GROUPS)
         each[documents.ON_GROUPS] = [{**whole, "sets": [one]} for one in whole["sets"]]
@@ -197,11 +196,11 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     by_set: dict[str, bytes] = {}
     for d, held in each.items():
         if s.sets:
-            by_set |= {f"{SETS}/{n}/{docs[d]}": persist.json_text(h).encode() for n, h in zip(s.sets, held)}
+            by_set |= {f"{documents.SET_INPUTS}/{n}/{docs[d]}": persist.json_text(h).encode() for n, h in zip(s.sets, held)}
         else:
             built[d] = persist.json_text(held[0]).encode()
     held = counts(ctx, s.kind, table)
-    script = project_layout.read_once(ctx).script(kind.brings) if kind.brings is not None else None
+    script = read_once(ctx).script(kind.brings) if kind.brings is not None else None
     fixed = {p: "{" + p + "}" if p in (PYTHON, ZIP) else str(held.ranks) if p == RANKS else script
              if p == PART_SCRIPT else files_.name(p) for p in catalogue.stages(ctx).placeholders}
     values: dict[str, str | None] = {**fixed, **docs, **s.programs}
@@ -262,7 +261,7 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     files = {name: built[d] for d, name in docs.items() if d in built}
     files |= s.brings | by_set
     if given is not None:
-        files |= {(f"{SETS}/{n}/{name}" if s.sets else name): r.text.encode("utf-8")
+        files |= {(f"{documents.SET_INPUTS}/{n}/{name}" if s.sets else name): r.text.encode("utf-8")
                   for n, g in zip(s.sets or [None], given) for name, r in g.rendered.items()}
     request = JobRequest(
         name=f"{s.kind}-{cases.short(s.id)}", environment=environment(ctx, s, engine, held), command=command,
@@ -323,13 +322,13 @@ def on_groups_of(ctx: Context, s: Made) -> dict:
         filled: dict[str, dict] = {}
         for line in h.lines:
             p = of.get((line.step, line.physics))
-            if line.group is None or p is None or line.made != forms.ROW or len(line.values) != 1:
+            if line.group is None or p is None or line.made != ROW or len(line.values) != 1:
                 continue
             table, entry = line.key.split(".")[:2]
             valued = _valued(line, units)
             if valued is None:
                 continue
-            if table == "conditions" and physics_part.fixes(entry, formulations[p.formulation]):
+            if table == "conditions" and physics.fixes(entry, formulations[p.formulation]):
                 fixed.setdefault(p.unknown, {})[line.group] = valued
             elif table == "properties":
                 filled.setdefault(entry, {})[line.group] = valued
@@ -373,9 +372,9 @@ def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[Solv
     for i, one in enumerate(held["sets"]):
         values = dict(one["defs"])
         if given is not None and read:
-            engine_values = model_defs.chosen({documents.ENGINE: model_defs.engine(
+            engine_values = defs.chosen({documents.ENGINE: defs.engine(
                 engine, units, solve.handed[i], given[i].form, case, opened.layout.defs)}, read)
-            identity.handed_whole(engine_values, s, opened.layout, tuple(part_state.checking(
+            identity.handed_whole(engine_values, s, opened.layout, tuple(state.checking(
                 ctx, opened.project.root, opened.layout, opened.project, opened)))
             values |= engine_values
         sets.append({"name": one["name"], "defs": values})
@@ -405,14 +404,14 @@ class PlannedJob:
     engine: str | None = None             # the engine of a case's job; none for the geometry job
 
 
-def job_name(c: Checking, study: ProjectPart, made: cases.MadeCase, engine: str) -> str:
+def job_name(c: checking.Checking, study: ProjectPart, made: cases.MadeCase, engine: str) -> str:
     """A case's job's name (jobs.md § 1.2; workflow.md § 7, step 6): the case's label and the engine,
     `size-0.05m-elmer`; the engine alone where no axis makes cases."""
     label = axes.label(c, study, made.point)
     return f"{label}-{engine}" if label else engine
 
 
-def jobs_of(ctx: Context, opened: Opened, c: Checking, derived: Derived, on: Mapping[str, Placed],
+def jobs_of(ctx: Context, opened: Opened, c: checking.Checking, derived: Derived, on: Mapping[str, Placed],
             machine: str) -> list[PlannedJob]:
     """The study's jobs in ``machine``'s run folder, which are the boxes of its graph (jobs.md § 1.2),
     each stage placed as ``on`` places it and lying where the one rule puts it (`graph.boxed`): the
@@ -427,7 +426,7 @@ def jobs_of(ctx: Context, opened: Opened, c: Checking, derived: Derived, on: Map
             continue
         name = GEOMETRY if case_id is None else job_name(c, derived.study, by_id[case_id], engine)
         if name not in out:
-            out[name] = PlannedJob(name=name, folder=door.job_folder(opened, study, machine, name),
+            out[name] = PlannedJob(name=name, folder=job_folder(opened, study, machine, name),
                                    engine=None if case_id is None else engine)
         out[name].stages += [on[a] for a in members]
     return list(out.values())

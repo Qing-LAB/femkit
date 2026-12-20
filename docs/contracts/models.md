@@ -331,8 +331,9 @@ def half_gap():
     typed value, its one writer and its one reader. It lies in the programs
     layer's first level, beside the documents, so a run and femkit's own
     process import it by one name. When it loads, it imports only the
-    standard library and the message renderer; numpy and xarray only where
-    it writes, netCDF4 only where it reads.
+    standard library and the message renderer; xarray only where it
+    writes or checks an array, netCDF4 only where it reads, and numpy only
+    in the functions that use it.
   - It has one writer, through xarray, inside the environment that
     computed the values.
   - It has one reader, through netCDF4, which needs no xarray: handed a
@@ -2278,7 +2279,7 @@ Engine code imports only the standard library, `femkit.core.process`,
 `femkit.core.clock`, the message renderer `femkit.core.sentence`
 ([`core.md`](core.md) § 12) and its own package
 ([`framework.md`](framework.md) § 1). What a read needs of its environment is imported in the function that
-reads. In a job, engine code runs with `form.py`, `parsing.py` and the
+reads ([`framework.md`](framework.md) § 1.1, rule 1). In a job, engine code runs with `form.py`, `parsing.py` and the
 stage programs' modules beside it, and `reporting.py`, which writes and
 reads a run's messages ([`translation.md`](translation.md) § 12.4). Every
 document crossing the boundary is

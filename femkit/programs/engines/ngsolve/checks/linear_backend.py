@@ -14,6 +14,11 @@ from pathlib import Path
 
 from femkit.programs import summary
 from femkit.programs.engines.ngsolve.checks.common import projected, relative_residual, start, versions
+# after common, which imports mpi4py first: MPI starts before Netgen and NGSolve (`start`)
+import netgen.meshing
+from netgen.csg import unit_cube
+from ngsolve import BilinearForm, GridFunction, H1, LinearForm, Mesh, Norm, Preconditioner, TaskManager, dx, grad, x
+from ngsolve.krylovspace import CGSolver
 
 BACKENDS = ("mumps", "hypre")
 
@@ -25,11 +30,6 @@ def main(argv: list[str]) -> int:
         return 2
     work, backend = Path(argv[0]), argv[1]
     comm = start(int(argv[2]))
-
-    import netgen.meshing
-    from netgen.csg import unit_cube
-    from ngsolve import BilinearForm, GridFunction, H1, LinearForm, Mesh, Norm, Preconditioner, TaskManager, dx, grad, x
-    from ngsolve.krylovspace import CGSolver
 
     if comm.rank == 0:
         mesh = Mesh(unit_cube.GenerateMesh(maxh=0.35).Distribute(comm))

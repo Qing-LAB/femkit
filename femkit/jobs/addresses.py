@@ -26,9 +26,7 @@ from pydantic import Field
 
 from femkit.core import dirs, persist, schema
 from femkit.core.operations import Context
-from femkit.core.schema import Model
 from femkit.jobs import runs
-from femkit.jobs.runs import RunJob
 
 class How(StrEnum):
     """How a job goes (jobs.md § 5): in the background; or waited on, in the foreground of a
@@ -38,13 +36,13 @@ class How(StrEnum):
     waited_on = "waited on"
 
 
-class JobAddress(Model):
+class JobAddress(schema.Model):
     """`<state>/jobs/<id>.json`: one job launched from this machine (jobs.md § 5.4)."""
 
     id: str = Field(description="`<host>-<pid>` for a job here: the file's name")
     how: How = Field(description="how it went: in the background, or waited on in the foreground")
     host: str = Field(description="the host it was launched on")
-    job: RunJob = Field(description="its process: host, process ID, start time and boot ID")
+    job: runs.RunJob = Field(description="its process: host, process ID, start time and boot ID")
     folder: str = Field(description="the job's folder, by its full path")
     time: str = Field(description="when it went")
 

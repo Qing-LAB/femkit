@@ -19,18 +19,16 @@ from femkit.core.commandline import spelling
 from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import Context
 from femkit.core.sentence import say
-from femkit.projects import layout as layouts
+from femkit.projects.layout import read_once
 from femkit.projects import names
 from femkit.projects.project import PROJECT_FILE, Project
 from femkit.projects.requests import PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW, ProjectRequest
-
-KEY = settings.PROJECTS        # the setting that names the root (config.md § 3)
 
 
 def _change_root() -> actions.Action:
     """The step that states another root in place of one stated: `config set`, its value to fill —
     `config init` never replaces a value (config.md § 3.2)."""
-    return settings.setting([KEY], note="the folder that holds your projects")[0]
+    return settings.setting([settings.PROJECTS], note="the folder that holds your projects")[0]
 
 
 def _make_root() -> tuple[actions.Action, ...]:
@@ -46,7 +44,7 @@ def stated(ctx: Context) -> Path:
     setting is (`settings.unset_refusal`): `config init`, which asks for it, its next step."""
     folder = settings.load(ctx).config.paths.projects
     if folder is None:
-        raise settings.unset_refusal([KEY], say("no projects root: {key} is unset", key=KEY))
+        raise settings.unset_refusal([settings.PROJECTS], say("no projects root: {key} is unset", key=settings.PROJECTS))
     return folder
 
 
@@ -57,7 +55,7 @@ def root(ctx: Context) -> Path:
     folder = stated(ctx)
     if not folder.is_dir():
         raise Refused(say("the projects root {root} ({key}) is not a folder: `project demos` or a first `project new` "
-                          "makes it", root=folder, key=KEY), (*_make_root(), _change_root()), code="no-root",
+                          "makes it", root=folder, key=settings.PROJECTS), (*_make_root(), _change_root()), code="no-root",
                       subject=str(folder))
     return folder
 
@@ -65,7 +63,7 @@ def root(ctx: Context) -> Path:
 def libraries(ctx: Context) -> frozenset[str]:
     """The folders at the root that hold no project: a global library, one for each kind the layout
     declares with one, and the trash (projects.md §§ 1, 4)."""
-    layout = layouts.read_once(ctx)
+    layout = read_once(ctx)
     return frozenset({*layout.libraries().values(), layout.trash})
 
 

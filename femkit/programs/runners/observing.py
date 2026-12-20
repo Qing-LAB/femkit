@@ -99,6 +99,8 @@ def over_loop(at_each: list, loop: list[dict], kind: str):
     """An observable's values at each set, in order, as one array over the loop's dimensions, then its
     own (models.md § 10.1): each loop dimension's coordinates, in order; what a function returned at
     one set, a number or an array over its own dimensions, at that set's place."""
+    # inside: xarray only the environment a run enters provides; the basic tier runs this program on the
+    # control environment's Python (testing.md § 4)
     import numpy
     import xarray
     shape = [len(d["coordinates"][0]["values"]) for d in loop]

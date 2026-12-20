@@ -18,7 +18,7 @@ import {
   highlightSpecialChars, hoverTooltip, keymap, lineNumbers, WidgetType,
 } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
-import type { Field, NodeFile, Issue as IssuePart } from "../generated/schemas";
+import type { Field, NodeFile, Issue } from "../generated/schemas";
 import { actOf } from "../kernel/action";
 import { useDeclared } from "../kernel/declared";
 import { changed } from "../kernel/document";
@@ -133,7 +133,7 @@ function isTable(k: Field): boolean {
 }
 
 /** Where a finding stands on its line: its key's last step, where the line writes it; else the line. */
-function spot(state: EditorState, issue: IssuePart): { from: number; to: number } | null {
+function spot(state: EditorState, issue: Issue): { from: number; to: number } | null {
   if (!issue.line || issue.line > state.doc.lines) return null;
   const line = state.doc.line(issue.line);
   const last = issue.key?.split(".").pop();
@@ -148,7 +148,7 @@ function spot(state: EditorState, issue: IssuePart): { from: number; to: number 
 
 /** A finding's sentence as the diagnostics' own tooltip shows it: each value from its pieces, a piece set
  *  apart as code (`drawn`). */
-function said(sentence: IssuePart["sentence"]): Node {
+function said(sentence: Issue["sentence"]): Node {
   const out = document.createElement("span");
   for (const p of drawn(sentence)) {
     const part = document.createElement(p.code ? "code" : "span");
@@ -159,7 +159,7 @@ function said(sentence: IssuePart["sentence"]): Node {
 }
 
 export function TextEditor({ file, keys = [], issues, line }: {
-  file: NodeFile; keys?: Field[]; issues: IssuePart[]; line?: number | null;
+  file: NodeFile; keys?: Field[]; issues: Issue[]; line?: number | null;
 }) {
   const { page, operations } = useDeclared();
   const controls = page.controls;
@@ -184,7 +184,7 @@ export function TextEditor({ file, keys = [], issues, line }: {
   const planned = writing ? marks.issues.filter((i) => i.file === file.path) : [];
   const shown = (planned.length ? planned : issues).filter((i) => i.file === file.path && i.line !== null);
   const groups = useMemo(() => {
-    const at = new Map<number, IssuePart[]>();
+    const at = new Map<number, Issue[]>();
     for (const i of shown) at.set(i.line!, [...(at.get(i.line!) ?? []), i]);
     return [...at.entries()];
   }, [JSON.stringify(shown)]);

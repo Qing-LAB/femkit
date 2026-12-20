@@ -26,13 +26,12 @@ from femkit.core import dirs, locks, paths, persist
 from femkit.core.process import Child, Identity, identify
 from femkit.core.sentence import number_text
 from femkit.server import protocol
-from femkit.server.protocol import Listen, LogRoll, Pidfile, event_line
 
 
 MODULE = "femkit.server.supervisor"   # started as `python -m femkit.server.supervisor`
 
 
-def argv(python: str, web_python: str, module: str, enter: str, listen: Listen, fds: dict, hold: str,
+def argv(python: str, web_python: str, module: str, enter: str, listen: protocol.Listen, fds: dict, hold: str,
          log_max_bytes: int, log_keep: int) -> list[str]:
     """The supervisor's command, as `serve start` runs it and its plan shows it: ``web_python``,
     ``module`` and ``enter`` its child's (`child_argv`); ``fds`` the descriptors it inherits — the
@@ -51,7 +50,7 @@ def child_env(start: Mapping[str, str]) -> dict[str, str]:
     return dirs.femkit_env(start)
 
 
-def child_argv(enter: str, python: str, module: str, listen: Listen, fd: int | str, parent: int | str) -> list[str]:
+def child_argv(enter: str, python: str, module: str, listen: protocol.Listen, fd: int | str, parent: int | str) -> list[str]:
     """The web application's command (web.md § 4): bash runs ``enter``, the lines that enter the web
     environment by the person's activation (`manager.entering`'s, as `serve` planned them), stopping
     at the first that fails, then `exec`s the environment's ``python`` with ``module`` as femkit
@@ -62,7 +61,7 @@ def child_argv(enter: str, python: str, module: str, listen: Listen, fd: int | s
                               "--listen", json.dumps(listen.as_json()))]
 
 
-def remove_files(listen: Listen) -> None:
+def remove_files(listen: protocol.Listen) -> None:
     """The pidfile, the token and the socket: what `stop` and a supervisor that gives up remove."""
     files = [protocol.pidfile(listen.name), protocol.token_file(listen.name)]
     if listen.socket:
@@ -71,7 +70,7 @@ def remove_files(listen: Listen) -> None:
         persist.remove(path)
 
 
-def supervise(listen: Listen, fd: int, python: str, module: str, enter: str, start: Mapping[str, str], *,
+def supervise(listen: protocol.Listen, fd: int, python: str, module: str, enter: str, start: Mapping[str, str], *,
               log_max_bytes: int, log_keep: int, echo: BinaryIO | None = None,
               on_child: Callable[[Identity], None] | None = None) -> int:
     """Run the child until a stop, a child that exits by itself, or two deaths by a signal
@@ -80,7 +79,7 @@ def supervise(listen: Listen, fd: int, python: str, module: str, enter: str, sta
     (envs.md § 5) — `serve foreground`'s, or the detached supervisor's own environment, which `serve
     start` began so; ``echo``: a terminal the child's output also goes to (`serve foreground`);
     ``on_child``: told each child started."""
-    roll = LogRoll(protocol.log_file(listen.name), max_bytes=log_max_bytes, keep=log_keep)
+    roll = protocol.LogRoll(protocol.log_file(listen.name), max_bytes=log_max_bytes, keep=log_keep)
     me = identify(os.getpid())
     assert me is not None
     asked = {"restart": False, "stop": False}
@@ -92,7 +91,7 @@ def supervise(listen: Listen, fd: int, python: str, module: str, enter: str, sta
             echo.flush()
 
     def note(message: str) -> None:
-        write(event_line("supervisor", message).encode())
+        write(protocol.event_line("supervisor", message).encode())
 
     def copy(child: Child) -> None:
         """The child's output into the log as it comes — read beside the main thread, so a
@@ -120,7 +119,7 @@ def supervise(listen: Listen, fd: int, python: str, module: str, enter: str, sta
             child = Child.start(child_argv(enter, python, module, listen, fd, me.pid), keep_fds=(fd,), output="pipe",
                                 cwd=paths.checkout(),  # femkit, from the checkout
                                 env=child_env(start))
-            Pidfile(me, child.identity, dirs.host(), listen, echo is not None).write()
+            protocol.Pidfile(me, child.identity, dirs.host(), listen, echo is not None).write()
             note(f"web process started: pid {child.identity.pid}")   # before its output: one writer at a time
             if on_child is not None:
                 on_child(child.identity)
@@ -173,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--log-max-bytes", type=int, required=True)
     parser.add_argument("--log-keep", type=int, required=True)
     args = parser.parse_args(argv)
-    listen = Listen.from_json(persist.json_value(args.listen))
+    listen = protocol.Listen.from_json(persist.json_value(args.listen))
     by, next = persist.json_value(args.hold)
     for fd in (args.lock_fd, *args.use_fd):  # held from here for as long as this process runs
         locks.adopt(fd, by, next)

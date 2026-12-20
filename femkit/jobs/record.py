@@ -25,7 +25,7 @@ from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, refuse
 from femkit.core.sentence import Sentence, in_file, lines, say
 from femkit.definitions import catalogue
-from femkit.envs import state as env_state
+from femkit.envs import state
 from femkit.jobs.requests import LOCAL, MACHINE_NAME
 
 SCHEMA = 7
@@ -345,9 +345,9 @@ def listed(ctx: Context, r: MachineRecord, name: str) -> Listing:
     if not isinstance(r.environments, dict):
         return Listing(known=False, why=r.environments.unknown, snapshot=None, state=None, qualified=False)
     snap = r.environments.get(name)
-    state = env_state.machine(ctx).observe_named(snap.facts) if snap is not None else None
-    return Listing(known=True, why=None, snapshot=snap, state=state,
-                   qualified=snap is not None and snap.gpu == env_state.QUALIFIED)
+    observed = state.machine(ctx).observe_named(snap.facts) if snap is not None else None
+    return Listing(known=True, why=None, snapshot=snap, state=observed,
+                   qualified=snap is not None and snap.gpu == state.QUALIFIED)
 
 
 def environments_now(ctx: Context, r: MachineRecord) -> dict[str, tuple[str | None, str]]:
@@ -356,16 +356,16 @@ def environments_now(ctx: Context, r: MachineRecord) -> dict[str, tuple[str | No
     against the record's snapshot (jobs.md § 9.3), which never makes the record stale; none where no
     manager is named here to ask where they are (envs.md § 2.1)."""
     held = r.environments if isinstance(r.environments, dict) else {}
-    m = env_state.machine(ctx)
+    m = state.machine(ctx)
     out = {}
     for name in sorted(catalogue.load(ctx).environments):
         try:
-            state = env_state.observe(ctx, name)[1]
+            now = state.observe(ctx, name)[1]
         except Unstated:
             return {}
         was = listed(ctx, r, name).said if name in held else None
-        if was != state.value and not (was is None and state is m.states.absent):   # never installed: no change
-            out[name] = (was, state.value)
+        if was != now.value and not (was is None and now is m.states.absent):   # never installed: no change
+            out[name] = (was, now.value)
     return out
 
 

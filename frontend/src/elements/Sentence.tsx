@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import type { Sentence as Said } from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import { piecesOf } from "../kernel/sentence";
 import "./Sentence.css";
 
@@ -7,7 +7,7 @@ import "./Sentence.css";
 // values — each value drawn from its pieces, a piece set apart as code — or a text of femkit's own, a
 // word between backticks as code. The one renderer of the server's sentences.
 
-export function Sentence({ text }: { text: string | Said }) {
+export function Sentence({ text }: { text: string | schemas.Sentence }) {
   return (
     <>{piecesOf(text).map((p, i) => (p.code ? <code key={i} className="sentence__code">{p.text}</code>
                                             : <Fragment key={i}>{p.text}</Fragment>))}</>

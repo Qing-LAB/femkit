@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import type { Graph as GraphPart, GraphNode, Issue as IssuePart } from "../generated/schemas";
+import type { Graph, GraphNode, Issue } from "../generated/schemas";
 import { carried, carrying, iconOf, kindOf, useDeclared } from "../kernel/declared";
 import { Actions } from "./ActionButton";
 import { Badge } from "./Badge";
@@ -33,7 +33,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function Inspector({ node, graph, lead }: { node: GraphNode; graph: GraphPart; lead?: (address: string) => void }) {
+export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph; lead?: (address: string) => void }) {
   const { page } = useDeclared();
   const says = page.says;
   const part = node.part ? graph.nodes.find((n) => n.address === node.part) : undefined;
@@ -44,7 +44,7 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
   const [file, setFile] = useState<string | undefined>(undefined);
   const [line, setLine] = useState<number | null>(null);
   const shown = files.find((f) => f.address === file) ?? files[0];
-  const open = (issue: IssuePart) => {          // a finding opened here: its file shown, at its line
+  const open = (issue: Issue) => {          // a finding opened here: its file shown, at its line
     const at = files.find((f) => f.path === issue.file);
     if (at) { setFile(at.address); setLine(issue.line); }
   };

@@ -1,7 +1,7 @@
 """The opener (jobs.md § 4.1): femkit's program that opens a run's inputs, run by the run script in
 its run's folder, on the environment's own python, once the environment is entered (§ 4, block 9).
 
-    python <stage>/femkit.zip stages/opener.py --stage DIR --request REQUEST --prepared PREPARED
+    python <stage>/femkit.zip programs/stages/opener.py --stage DIR --request REQUEST --prepared PREPARED
         --machine MACHINE --zip ZIP --script SCRIPT --outputs OUTPUTS --shared SHARED
         --ended ENDED --checked CHECKED --manifest MANIFEST --copy FILE ... [--from RUN] [--dry-run]
 
@@ -52,10 +52,8 @@ import tomllib
 
 from femkit.core.sentence import Sentence, say
 from femkit.programs import documents
-from femkit.programs.stages import finished as reader
+from femkit.programs.stages.finished import finished
 
-#: Where a stage folder holds each set's input, `sets/<name>/`, and a run `<name>/` (jobs.md § 5.6).
-SETS = "sets"
 #: The codes of the opener's refusals (jobs.md § 4.1): a prepared file changed since prep; a file it
 #: takes changed since the run that made it finished; a file it takes with no finished run.
 PREPARED_CHANGED, SHARES_CHANGED, SHARES_UNFINISHED = "prepared-changed", "shares-changed", "shares-unfinished"
@@ -75,12 +73,6 @@ def sha256(path: str) -> str:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
-
-
-def in_run(name: str) -> str:
-    """Where a run holds a file of its stage folder, by its name there: a set's input, from
-    `sets/<set>/`, in `<set>/`; any other where it is."""
-    return name[len(SETS) + 1:] if name.startswith(SETS + "/") else name
 
 
 def runs_of(folder: str, run_name: str) -> list[str]:
@@ -120,7 +112,7 @@ class Opener:
         a = self.args
         held = self.prepared.get("files", {})
         for name in [n for n in a.copy if n != a.prepared]:     # `prepared.json` last, unchecked: it holds the sums
-            source, target = os.path.join(self.stage, name), os.path.join(self.run, in_run(name))
+            source, target = os.path.join(self.stage, name), os.path.join(self.run, documents.copied_in_run(name))
             expected = self.prepared.get("request") if name == a.request else held.get(name)
             if self.dry:
                 self.say(f"would copy {name}")
@@ -146,7 +138,7 @@ class Opener:
         """The newest run of ``folder``, which must have finished, by the one reader of "finished"."""
         a = self.args
         held = runs_of(folder, os.path.basename(self.run))
-        if not held or not reader.finished(held[-1], request=a.request, ended=a.ended, checked=a.checked,
+        if not held or not finished(held[-1], request=a.request, ended=a.ended, checked=a.checked,
                                            outputs=a.outputs):
             raise Refusal(SHARES_UNFINISHED, say("it takes {file} from {stage}, which has no finished newest run",
                                                  file=file, stage=os.path.relpath(folder, self.stage)))
@@ -160,7 +152,7 @@ class Opener:
         named = self.frm is not None and os.path.dirname(self.frm) == first
         if named:
             a = self.args
-            if not reader.finished(self.frm, request=a.request, ended=a.ended, checked=a.checked, outputs=a.outputs):
+            if not finished(self.frm, request=a.request, ended=a.ended, checked=a.checked, outputs=a.outputs):
                 self.say(f"warning from-unfinished: {self.frm} has not finished: it is read as named")
             run = self.frm
         else:

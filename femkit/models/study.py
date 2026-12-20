@@ -74,16 +74,14 @@ from femkit.definitions.engines import Route, mesh_route
 from femkit.programs.engines.program import tables
 from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
 from femkit.geometry.recipe import ORDER
+from femkit.materials.assign import ASSIGNMENT, DATASETS, PROPERTY
 from femkit.materials.material import ValueDataset, varies_with
 from femkit.models import axes
-from femkit.models.parts import (ASSIGNMENT, DATASETS, PROPERTY, SIZE, Contract, cited, contract, datasets,
-                                 material, objects)
-from femkit.models import physics as physics_part
-from femkit.models.physics import TABLES, Physics
+from femkit.models.parts import SIZE, Contract, cited, contract, datasets, material, objects
+from femkit.models import physics
 from femkit.projects import door
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.names import STEP
 from femkit.projects.schemas import VERSION, PartFile
 
@@ -322,20 +320,20 @@ def _stated(c: Checking, text: str) -> list[DeclaredKey]:
                         manual=explained(field)) for step in named]
 
 
-def named(opened: Opened, field: str, name: str, model: type[Model] = Study) -> ProjectPart | None:
+def named(opened: door.Opened, field: str, name: str, model: type[Model] = Study) -> door.ProjectPart | None:
     """The part ``name`` names in the project ``opened``, through ``model``'s ``field`` and its `ref`,
     loaded or not; None for one the project lacks — its own finding says why."""
     return opened.parts.get(str(Address(field_extras(model.model_fields[field])["ref"], name)))
 
 
-def cites(opened: Opened, field: str, name: str, model: type[Model] = Study) -> ProjectPart | None:
+def cites(opened: door.Opened, field: str, name: str, model: type[Model] = Study) -> door.ProjectPart | None:
     """The loaded part ``name`` names in the project ``opened``, through ``model``'s ``field`` and its
     `ref`; None for one the project lacks or that does not load — its own finding says why."""
     found = named(opened, field, name, model)
     return found if found is not None and found.data is not None else None
 
 
-def used(opened: Opened, study: ProjectPart) -> list[tuple[tuple[str, ...], ProjectPart]]:
+def used(opened: door.Opened, study: door.ProjectPart) -> list[tuple[tuple[str, ...], door.ProjectPart]]:
     """Every part ``study`` uses in the project ``opened``, loaded or not, with the key of the study
     naming it: the project file, at none; its component, its steps' physics and its recipe; and the
     materials its component assigns — the project's own, or the global library's — at `component`
@@ -357,7 +355,7 @@ def used(opened: Opened, study: ProjectPart) -> list[tuple[tuple[str, ...], Proj
     return [(keys, p) for keys, p in found if p is not None]
 
 
-def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
+def check(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
     """The study's own rules, then its pairing (models.md § 5.1, projects.md § 3)."""
     data: Study = part.data
     yield from cited(c, part)
@@ -374,13 +372,13 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     yield from _pairing(c, part, data)
 
 
-def formulation(c: Checking, step: PhysicsStep) -> tuple[Physics | None, FormulationDefinition | None]:
+def formulation(c: Checking, step: PhysicsStep) -> tuple[physics.Physics | None, FormulationDefinition | None]:
     """A step's physics, loaded, and its formulation; None where either is missing."""
     p = cites(c.opened, "physics", step.physics, PhysicsStep)
     return (p.data, c.formulations.get(p.data.formulation)) if p is not None else (None, None)
 
 
-def _kinds(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
+def _kinds(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
     """Each step's kind, one its physics' formulation supports (models.md § 4.2) — whatever the
     component it is paired with; each step after the first, `not-built`: a study solves one step
     until several in one study are built (models.md § 5.1); and each step's physics named as none of
@@ -398,33 +396,33 @@ def _kinds(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
                           sentence=say("{name} names a step's own entry in the input femkit writes, as {taken} "
                                        "do: give the physics another name", name=step.physics,
                                        taken=sorted(tables.taken)))
-        physics, f = formulation(c, step)
+        step_physics, f = formulation(c, step)
         if f is not None and step.kind not in f.kinds:
             yield c.issue(part, *c.opened.layout.objects[STEP_TYPE].keys, name, "kind", code="unsupported-kind",
                           choices=closest(step.kind, f.kinds),
                           sentence=say("{formulation} does not support the {kind} kind of calculation",
-                                       formulation=physics.formulation, kind=step.kind))
+                                       formulation=step_physics.formulation, kind=step.kind))
 
 
-def _elements(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
+def _elements(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
     """The element family builds the function space of the unknown of each formulation the steps
     solve (models.md § 6.4) — whatever the component it is paired with: one that builds another,
     `wrong-element`, at the study's `numerics.element.family`, once, the families that build that
     space its choices."""
     family = data.numerics.element.family
     for step in data.steps.values():
-        physics, f = formulation(c, step)
+        step_physics, f = formulation(c, step)
         if f is not None and FAMILIES[family].name != f.unknown.space:
             yield c.issue(part, "numerics", "element", "family", code="wrong-element", label=family,
                           choices=building(f.unknown.space),
                           sentence=say("a {family} element builds {space}; {formulation} solves for its {unknown} in "
                                        "{its}", family=family, space=Sentence.plain(FAMILIES[family].plain),
-                                       formulation=physics.formulation, unknown=spoken(f.unknown.name),
+                                       formulation=step_physics.formulation, unknown=spoken(f.unknown.name),
                                        its=Sentence.plain(spoken_space(f.unknown.space))))
             return
 
 
-def _takes(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
+def _takes(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
     """Each hand-off between steps: the step taken from is another of the study's, and derives the
     quantity; no steps take from each other in a circle (models.md § 4.5)."""
     after: dict[str, list[str]] = {}
@@ -470,7 +468,7 @@ def _takes(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
         yield from visit(name)
 
 
-def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
+def _pairing(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
     """The component, physics and recipe the study pairs, read from the contract
     (projects.md § 3): every group they name is one the component promises — said at the key
     naming it, in its own file."""
@@ -479,29 +477,29 @@ def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     if k is None:
         return
     pairs = say("the study {study} pairs", study=part.address.name)
-    read: list[tuple[Physics, FormulationDefinition]] = []
+    read: list[tuple[physics.Physics, FormulationDefinition]] = []
     for step in data.steps.values():
         p = cites(c.opened, "physics", step.physics, PhysicsStep)
         f = c.formulations.get(p.data.formulation) if p is not None else None
         if f is None:
             continue
-        physics: Physics = p.data
-        read.append((physics, f))
+        step_physics: physics.Physics = p.data
+        read.append((step_physics, f))
         here = say("{pairs} this physics with the component {component}", pairs=pairs, component=k.part.address.name)
         dimension = str(k.dimension)
-        if k.dimension is not None and dimension not in physics.meaning:
+        if k.dimension is not None and dimension not in step_physics.meaning:
             yield c.issue(p, "meaning", dimension, code="no-meaning", choices=f.meanings.get(dimension, []),
                           sentence=say("{here}, which is {frame}: say under {meaning} what {frame} means for "
                                        "{formulation}", here=here, frame=Sentence.plain(f"{dimension}-D"),
-                                       meaning="meaning", formulation=physics.formulation))
-        elif physics.meaning.get(dimension) == AXISYMMETRIC and k.axis is None:
+                                       meaning="meaning", formulation=step_physics.formulation))
+        elif step_physics.meaning.get(dimension) == AXISYMMETRIC and k.axis is None:
             yield c.issue(holder, "frame", "symmetry", "axis", code="no-axis",
                           choices=closed(Symmetry.model_fields["axis"].annotation),
                           sentence=say("{pairs} this component with the physics {physics}, axisymmetric in {frame}: "
                                        "name in the frame the axis the drawing turns about", pairs=pairs,
                                        physics=step.physics, frame=Sentence.plain(f"{dimension}-D")))
-        for table in TABLES:
-            for key, entry in getattr(physics, table).items():
+        for table in physics.TABLES:
+            for key, entry in getattr(step_physics, table).items():
                 at, group = ((table, key), key) if table == "conditions" else ((table, key, "on"), entry.on)
                 yield from _promised(c, p, at, k, group, here)
     recipe = cites(c.opened, "mesh", data.mesh)
@@ -513,7 +511,7 @@ def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     yield from _varies(c, part, data, k)
 
 
-def pairing(c: Checking) -> Iterator[tuple[ProjectPart, Contract]]:
+def pairing(c: Checking) -> Iterator[tuple[door.ProjectPart, Contract]]:
     """Each study of the project that loads, in the order of their names, with the contract of the
     component it pairs where that loads and states its dimension — what a check said once for a
     physics or a component over every study reads (models.md § 5.1)."""
@@ -525,7 +523,7 @@ def pairing(c: Checking) -> Iterator[tuple[ProjectPart, Contract]]:
             yield study, k
 
 
-def _levels(c: Checking, part: ProjectPart) -> Iterator[Issue]:
+def _levels(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
     """Each condition and source of the physics ``part`` on a group the component of a study pairing
     it promises at a level its kind does not stand on (models.md §§ 4.3, 5.1): said once, `wrong-level`,
     at the physics' key naming the group, naming each study where it is wrong with its component, where
@@ -533,15 +531,15 @@ def _levels(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     such component promises at a level the kind stands on its choices. A group a component does not
     promise is the study's own finding, `not-promised`; a kind the formulation lacks the physics'; a
     group of a dimension its frame holds none of, the component's, `impossible-dimension`."""
-    data: Physics = part.data
+    data: physics.Physics = part.data
     f = c.formulations.get(data.formulation)
     if f is None:
         return
     paired = [(study, k) for study, k in pairing(c)
               if any(cites(c.opened, "physics", step.physics, PhysicsStep) is part
                      for step in study.data.steps.values())]
-    for table, _ in TABLES.items():
-        allowed = physics_part.kinds(f, table)
+    for table, _ in physics.TABLES.items():
+        allowed = physics.kinds(f, table)
         for name, entry in getattr(data, table).items():
             spec = allowed.get(entry.kind)
             group = name if table == "conditions" else entry.on
@@ -550,28 +548,28 @@ def _levels(c: Checking, part: ProjectPart) -> Iterator[Issue]:
                 continue
             wrong: dict[str, tuple[Contract, list[str]]] = {}
             for study, k in paired:              # a group of no level: the component's own finding names it
-                level = physics_part.level(k.groups[group], k.dimension) if group in k.groups else None
+                level = physics.level(k.groups[group], k.dimension) if group in k.groups else None
                 if level is not None and level not in spec.levels:
                     wrong.setdefault(str(k.part.address), (k, []))[1].append(study.address.name)
             if not wrong:
                 continue
             lacking = list(wrong.values())
             would = [g for g in lacking[0][0].groups
-                     if all(g in k.groups and physics_part.level(k.groups[g], k.dimension) in spec.levels
+                     if all(g in k.groups and physics.level(k.groups[g], k.dimension) in spec.levels
                             for k, _ in lacking)]
             pairs = lines((say("{the} {studies} {pair} this physics with the component {component}",
                                the=say("the study" if len(studies) == 1 else "the studies"),
                                studies=studies[0] if len(studies) == 1 else studies,
                                pair=say("pairs" if len(studies) == 1 else "pair"), component=k.part.address.name)
                            for k, studies in lacking), "; ")
-            where = list(dict.fromkeys(w for k, _ in lacking for w in physics_part.standing(spec, k.dimension)))
-            what = list(dict.fromkeys(physics_part.called(k.groups[group], k.dimension) for k, _ in lacking))
+            where = list(dict.fromkeys(w for k, _ in lacking for w in physics.standing(spec, k.dimension)))
+            what = list(dict.fromkeys(physics.called(k.groups[group], k.dimension) for k, _ in lacking))
             yield c.issue(part, *at, code="wrong-level", label=group, choices=closest(group, would),
                           sentence=say("{pairs}: {kind} stands on {where}; {group} is {what}", pairs=pairs,
                                        kind=entry.kind, where=one_of(where), group=group, what=one_of(what)))
 
 
-def _promised(c: Checking, holder: ProjectPart, at: tuple[str, ...], k: Contract, group: str,
+def _promised(c: Checking, holder: door.ProjectPart, at: tuple[str, ...], k: Contract, group: str,
               here: Sentence) -> Iterator[Issue]:
     """``group``, named at ``at`` of ``holder``, is a group the component promises (geometry.md
     § 7): one it does not, `not-promised`, the groups it promises its choices."""
@@ -582,17 +580,17 @@ def _promised(c: Checking, holder: ProjectPart, at: tuple[str, ...], k: Contract
                                    meant=meant(group, would)))
 
 
-def reads(read: list[tuple[Physics, FormulationDefinition]], k: Contract, group: str) -> list[str]:
+def reads(read: list[tuple[physics.Physics, FormulationDefinition]], k: Contract, group: str) -> list[str]:
     """The properties the steps' physics, ``read``, each with its formulation, read in ``group`` of
     ``k``'s component, in their order: each its formulation reads, but where the physics holds the
     group, which reads none there (`physics.held`; materials.md § 6)."""
-    return sorted({p for physics, f in read if group not in physics_part.held(physics.conditions, f, k.groups,
+    return sorted({p for step_physics, f in read if group not in physics.held(step_physics.conditions, f, k.groups,
                                                                                  k.dimension)
                    for p in f.properties})
 
 
-def _filled(c: Checking, part: ProjectPart, k: Contract,
-            read: list[tuple[Physics, FormulationDefinition]]) -> Iterator[Issue]:
+def _filled(c: Checking, part: door.ProjectPart, k: Contract,
+            read: list[tuple[physics.Physics, FormulationDefinition]]) -> Iterator[Issue]:
     """Each material the component assigns — the project's own, or the global library's, as its
     name finds it (materials.md § 4) — provides every property the steps' formulations read in the
     group it fills (`reads`), held under it or under an equivalent form of it (§ 1): said at the
@@ -612,7 +610,7 @@ def _filled(c: Checking, part: ProjectPart, k: Contract,
                                            component=k.part.address.name))
 
 
-def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterator[Issue]:
+def _varies(c: Checking, part: door.ProjectPart, data: Study, k: Contract) -> Iterator[Issue]:
     """Each dataset a step would take that no case can take yet (materials.md § 6) — the dataset the
     assignment names, or the one the property has, and each one an axis of the study names in its
     place — an error at the component's `assign.<group>.datasets.<property>`:
@@ -638,10 +636,10 @@ def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterato
     anywhere = {v for kind in c.step_kinds.values() for v in _supplied(c, kind.supplies)}
     said: set[tuple[str, str, str]] = set()
     for name, step in data.steps.items():
-        (physics, f), kind = formulation(c, step), c.step_kinds.get(step.kind)
+        (step_physics, f), kind = formulation(c, step), c.step_kinds.get(step.kind)
         if f is None or kind is None:
             continue
-        holds = physics_part.held(physics.conditions, f, k.groups, k.dimension)
+        holds = physics.held(step_physics.conditions, f, k.groups, k.dimension)
         supplied = _supplied(c, kind.supplies)
         solves = say("the step {step} of {study} is a {kind} calculation, which {supplies}", step=name,
                      study=part.address.name, kind=spoken(step.kind),
@@ -716,7 +714,7 @@ def _variables(variables: list[str]) -> list[Sentence]:
 
 # ------------------------------------------------------------------ the engines that can solve it
 
-def orders(c: Checking, study: ProjectPart, recipe: ProjectPart) -> list[int]:
+def orders(c: Checking, study: door.ProjectPart, recipe: door.ProjectPart) -> list[int]:
     """Each geometry order the study's cases have (workflow.md § 2.2): the recipe's, and each value
     an axis of the study gives the recipe's `order`, read from the axis's declared address."""
     found = [recipe.data.order]
@@ -759,7 +757,7 @@ def takes(c: Checking, p: Route, contract: Component, order: int) -> bool:
                                  and meshed_order(order, contract) in f.orders for s in r.stages)
 
 
-def solvers(c: Checking, study: ProjectPart) -> list[str] | None:
+def solvers(c: Checking, study: door.ProjectPart) -> list[str] | None:
     """The engines that can solve ``study`` (models.md § 5.1): each engine whose route makes a mesh
     at every geometry order of its cases (`takes`), by name; None where that cannot be told — its
     component or its recipe does not load, each its own finding."""
@@ -773,4 +771,4 @@ def solvers(c: Checking, study: ProjectPart) -> list[str] | None:
 
 
 KEY = "models.study"   # the key the layout names this schema by (projects.md § 4)
-REGISTERS = Registration(schemas={KEY: Study}, checks={KEY: check, physics_part.KEY: _levels}, keys={KEY: _stated})
+REGISTERS = Registration(schemas={KEY: Study}, checks={KEY: check, physics.KEY: _levels}, keys={KEY: _stated})

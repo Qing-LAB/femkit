@@ -32,12 +32,12 @@ from femkit.core.schema import LENGTH, Model, as_quantity, as_reference, closest
 from femkit.core.sentence import Sentence, say
 from femkit.definitions.meshers import FRAMES, Order
 from femkit.geometry.recipe import CURVED_SECTION
-from femkit.materials import assign as assignments
+from femkit.materials.assign import COMPONENT, Assignment, table
 from femkit.projects.checking import Checking, Registration
 from femkit.projects.door import ProjectPart
 from femkit.projects.schemas import VERSION, PartFile
 
-KEY = assignments.COMPONENT   # the key the layout names this schema by (projects.md § 4)
+KEY = COMPONENT   # the key the layout names this schema by (projects.md § 4)
 
 #: The meaning of a 2-D physics that revolves the drawing about an axis: a component a study pairs
 #: with one states that axis, `[frame.symmetry]` (geometry.md § 3; models.md § 3).
@@ -104,7 +104,7 @@ class Component(PartFile):
     groups: dict[str, int] = Field(description="the groups the script promises, each with its dimension: the "
                                                "frame's for a body, one less for a face, 0 for a point",
                                    json_schema_extra={"manual": COMPONENT_SECTION})
-    assign: dict[str, assignments.Assignment] = assignments.table()
+    assign: dict[str, Assignment] = table()
 
 
 def check(checking: Checking, part: ProjectPart) -> Iterator[Issue]:

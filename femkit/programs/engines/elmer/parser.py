@@ -38,6 +38,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+from xml.etree import ElementTree
 
 from femkit.core.sentence import Sentence, say
 from femkit.programs import documents
@@ -249,12 +250,10 @@ def pieces(folder: str) -> list[str]:
     """The VTU files of the solve whose results folder is ``folder``, as Elmer wrote them whatever the
     process count: the pieces its one `.pvtu` names, one for each rank, in their order; else its one
     `.vtu` (measured 2026-12-11 with Elmer 26.2). meshio reads each piece alone, never the `.pvtu`."""
-    import xml.etree.ElementTree as tree
-
     held = sorted(os.listdir(folder))
     parallel = [f for f in held if f.endswith("_t0001.pvtu")]
     if parallel:
-        root = tree.parse(os.path.join(folder, parallel[0])).getroot()
+        root = ElementTree.parse(os.path.join(folder, parallel[0])).getroot()
         return [os.path.join(folder, p.get("Source")) for p in root.iter("Piece")]
     return [os.path.join(folder, f) for f in held if f.endswith("_t0001.vtu")]
 
@@ -264,6 +263,7 @@ def read(source: "parsing.Source"):
     § 2.4): on one rank its one file; on several, each rank's piece, every node the pieces share
     taken once, by its coordinates, a member of each group any piece puts it in — so the same
     stages read a solve on one rank or many."""
+    # inside: only the environment a run enters provides them; femkit's own process imports this module too
     import meshio
     import numpy
 

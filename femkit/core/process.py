@@ -14,7 +14,7 @@ environment does not hold.
 from __future__ import annotations
 
 import os
-import signal as signals
+from signal import SIGKILL, SIGTERM
 import subprocess
 import threading
 import time
@@ -120,11 +120,11 @@ def identify(pid: int) -> Identity | None:
 def _escalate(send: Callable[[int], None], running: Callable[[], bool], grace: float) -> None:
     """The one way femkit stops a process or a group: ``SIGTERM``, then ``SIGKILL`` once
     ``grace`` seconds have passed with any of it still running."""
-    send(signals.SIGTERM)
+    send(SIGTERM)
     deadline = time.monotonic() + grace
     while running():
         if time.monotonic() >= deadline:
-            send(signals.SIGKILL)
+            send(SIGKILL)
             return
         time.sleep(LOOK)
 

@@ -3,7 +3,7 @@ import type { Action, DefectAnswer, RefusalAnswer, Shown } from "../generated/sc
 import bundle from "../generated/bundle.json";
 import { Act, actOf, Given, Phase, TONE, useAction } from "../kernel/action";
 import { useControl, useDeclared, useSaying } from "../kernel/declared";
-import { close as closeFlow, open as openFlow, type Opened, useOpened } from "../kernel/flows";
+import * as flows from "../kernel/flows";
 import { useCommand } from "../kernel/keys";
 import { mark } from "../kernel/marks";
 import { notify } from "../kernel/notify";
@@ -188,7 +188,7 @@ function Line({ action }: { action: Action }) {
  *  its group, opening its flow — given, by its holder, the values it already has, docked or in a dialog,
  *  and told how it ended (`kernel/flows.ts`) — or, for what the page does not run here, its line to copy. */
 export function ActionButton({ action, words = "label", how, disabled }: {
-  action: Action; words?: "label" | "command"; how?: Omit<Opened, "id" | "act">; disabled?: boolean;
+  action: Action; words?: "label" | "command"; how?: Omit<flows.Opened, "id" | "act">; disabled?: boolean;
 }) {
   const { operations } = useDeclared();
   const act = actOf(action, operations);
@@ -196,15 +196,15 @@ export function ActionButton({ action, words = "label", how, disabled }: {
   return (
     <span className="action" data-group={act.operation.group}>
       <Button tone={TONE[act.operation.effect as keyof typeof TONE]} small title={action.help?.sentence ?? action.command}
-              disabled={disabled} onClick={() => openFlow(act, how)}>{words === "command" ? action.command : action.label}</Button>
+              disabled={disabled} onClick={() => flows.open(act, how)}>{words === "command" ? action.command : action.label}</Button>
     </span>
   );
 }
 
 /** Every action open, in a dialog or docked, each until the person closes it: drawn once, by the shell. */
 export function Flows() {
-  return <>{useOpened().map((o) => <Flow key={o.id} act={o.act} values={o.values} docked={o.docked} done={o.done}
-                                         onClose={() => closeFlow(o.id)} />)}</>;
+  return <>{flows.useOpened().map((o) => <Flow key={o.id} act={o.act} values={o.values} docked={o.docked} done={o.done}
+                                         onClose={() => flows.close(o.id)} />)}</>;
 }
 
 /** Actions of one label — the same step for several subjects — as one press with their count, opening

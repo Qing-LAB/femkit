@@ -37,9 +37,9 @@ from femkit.core.operations import (Applying, Context, FileOutcome, Operation, O
 from femkit.core.process import TAIL_LINES, reap, tail
 from femkit.core.sentence import parsed
 from femkit.definitions import catalogue, groups
-from femkit.server import health, protocol
-from femkit import page as page_declaration
-from femkit.server.protocol import HEALTH_ROUTE, STREAM, TICK, Listen
+from femkit.page import RESTART_HEADER, Addresses, digest, load, restart
+from femkit.server import health
+from femkit.server.protocol import CHECK, HEALTH_ROUTE, STREAM, TAG, TICK, TOKEN_BYTES, UNCHANGED, Listen, told
 from femkit.web import access, docs
 
 STATIC = Path(__file__).parent / "static"
@@ -58,7 +58,7 @@ class _Downloads:
     or log (web.md § 1). Each is held as its operation and its outcome — names and sizes, never
     bytes — and made as it is sent."""
 
-    def __init__(self, addresses: page_declaration.Addresses) -> None:
+    def __init__(self, addresses: Addresses) -> None:
         self.held: dict[str, tuple[Operation, FileOutcome, float]] = {}
         self.lock = threading.Lock()
         self.addresses = addresses
@@ -67,7 +67,7 @@ class _Downloads:
         """``outcome`` with its download's address, where it is done."""
         if not outcome.ok():
             return outcome
-        token = secrets.token_urlsafe(protocol.TOKEN_BYTES)
+        token = secrets.token_urlsafe(TOKEN_BYTES)
         with self.lock:
             now = time.monotonic()
             self.held = {t: h for t, h in self.held.items() if h[2] > now}
@@ -117,7 +117,7 @@ class _Tags:
 def _sent_tags() -> set[str]:
     """The tags a read was sent with to be checked, in the header the grammar names (web.md §§ 1, 8.1);
     none for a read sent whole."""
-    sent = request.headers.get(protocol.CHECK)
+    sent = request.headers.get(CHECK)
     return parse_etags(sent).as_set(include_weak=True) if sent else set()
 
 
@@ -125,7 +125,7 @@ def _tagged(response: Response, tag: str | None) -> Response:
     """A read's answer with its tag, weak, in the header the grammar names; none where it carries none
     (web.md § 1)."""
     if tag is not None:
-        response.headers[protocol.TAG] = quote_etag(tag, weak=True)
+        response.headers[TAG] = quote_etag(tag, weak=True)
     return response
 
 
@@ -139,7 +139,7 @@ def _line(model) -> str:
     return model.model_dump_json(by_alias=True) + "\n"
 
 
-def _rule(addresses: page_declaration.Addresses, name: str) -> str:
+def _rule(addresses: Addresses, name: str) -> str:
     """The route ``name`` as flask writes a rule: each part the declaration writes `{name}` as
     `<name>`, and `{name:path}`, which may hold a `/`, as `<path:name>`."""
     route, out, at = addresses.route(name), [], 0
@@ -168,7 +168,7 @@ def _ended(kind: str, value) -> str:
 
 def _told(exc: BaseException) -> None:
     """A defect's traceback, into the server's log, as every line of it is written (web.md § 4)."""
-    protocol.told("defect", "".join(traceback.format_exception(exc)))
+    told("defect", "".join(traceback.format_exception(exc)))
 
 
 def _defect(exc: BaseException) -> Response:
@@ -223,7 +223,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     app.json.sort_keys = False         # an answer keeps its model's order: the declaration's groups in the person's (web.md § 8.1)
     ops = registry.offered(operations, "page")
     begun = Context.from_process()
-    declared = page_declaration.load(ops, begun.definitions)
+    declared = load(ops, begun.definitions)
     door, addresses = declared.door, declared.addresses
     access.install(app, token, listen, declared,
                    uploads={addresses.served(name, op.changes)["apply"] for name, op in ops.items()
@@ -233,9 +233,9 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     documents, document_limit = checkout, catalogue.units(begun).megabytes(docs.LIMIT_MB)
     # The digest of the declaration and the schemas this server serves, as its own code gives them: a page
     # built from others — femkit updated under a running server — says the server is older (web.md § 9.1).
-    served = page_declaration.digest(declared, reference.page_schemas())
+    served = digest(declared, reference.page_schemas())
     # The line that restarts this server, its own port or socket named: what such a page shows (§ 9.1).
-    restarting = page_declaration.restart(declared, listen).command
+    restarting = restart(declared, listen).command
     streams = threading.BoundedSemaphore(STREAMS)
     stopping = threading.Event()  # set when the server stops: every event stream ends
     app.extensions["femkit.stopping"] = stopping
@@ -291,8 +291,8 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     @app.get(_rule(addresses, "page"))
     def declaration_route():
         response = _json(declared)
-        response.headers[protocol.TAG] = quote_etag(served)
-        response.headers[page_declaration.RESTART_HEADER] = restarting
+        response.headers[TAG] = quote_etag(served)
+        response.headers[RESTART_HEADER] = restarting
         return response
 
     @app.post(_rule(addresses, "plan"))
@@ -382,7 +382,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         reap()                          # a process this server started and that ended: gone before a check
         for sent in _sent_tags():       # a check: its tag still stands, so the answer held stands (web.md § 1)
             if tags.stands(sent, op.name, body):
-                return _tagged(Response(status=protocol.UNCHANGED), sent)
+                return _tagged(Response(status=UNCHANGED), sent)
         ctx = Context.from_process()
         try:
             with reading.recorded() as rests:          # what the read rests on, as it reads (api.md § 2.4)

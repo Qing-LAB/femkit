@@ -28,18 +28,16 @@ from __future__ import annotations
 
 import dataclasses
 import types
-import typing
-from dataclasses import dataclass
 from fractions import Fraction
 from functools import cache
 from pathlib import Path
-from typing import Any, Callable, Literal, Mapping
+from typing import Any, Callable, Literal, Mapping, Union, get_args, get_origin, get_type_hints
 
 from pydantic import Field, create_model, model_serializer
 
-from femkit.core import actions, persist, schema
+from femkit.core import actions, persist
 from femkit.core.operations import Context
-from femkit.core.schema import LENGTH, Measure, Model
+from femkit.core.schema import LENGTH, Measure, Model, Read, read_record
 from femkit.core.sentence import Sentence, file_number, lines, say
 from femkit.core.units import Quantity, Units
 from femkit.definitions import catalogue
@@ -48,7 +46,7 @@ from femkit.core.errors import Refused
 from femkit.programs.engines import form
 from femkit.programs import store
 from femkit.programs import documents
-from femkit.geometry import steps as geometry_steps
+from femkit.geometry import steps
 from femkit.models import cases, defs, inputs, scripts
 from femkit.models.observables import OBSERVABLE, OBSERVED
 from femkit.models.typed import ONE
@@ -118,20 +116,20 @@ def recorded(shape: Any) -> Any:
     derived; a union each of its types but `complex`, which no handed value is; any other type
     itself — so each key of `stage.json` is typed."""
     if dataclasses.is_dataclass(shape):
-        hints = typing.get_type_hints(shape)
+        hints = get_type_hints(shape)
         fields = {f.name: (recorded(hints[f.name]), ...) for f in dataclasses.fields(shape)
                   if (shape, f.name) not in form.UNRECORDED}
         name = "WriterInput" + ("" if shape is form.Handed else shape.__name__)
         return create_model(name, __base__=Model, __doc__=f"Of a solve's writer input, as its record holds it: "
                                                         f"`{shape.__name__}` (`femkit/programs/engines/form.py`).",
                             **fields)
-    held, args = typing.get_origin(shape), typing.get_args(shape)
+    held, args = get_origin(shape), get_args(shape)
     if held is tuple:
         return list[recorded(args[0])]
     if held is dict:
         return dict[args[0], recorded(args[1])]
-    if held is typing.Union or held is types.UnionType:
-        return typing.Union[tuple(recorded(a) for a in args if a is not complex)]
+    if held is Union or held is types.UnionType:
+        return Union[tuple(recorded(a) for a in args if a is not complex)]
     return shape
 
 #: Each document a stage's record holds, by its kind — every kind a stage may be handed
@@ -205,12 +203,12 @@ def tool(name: str, declaration: Any) -> StageTool:
                      recipe={k: r.outcome for k, r in rows.items()} if rows is not None else None)
 
 
-def made(kind: str, takes_from: dict[str, Took] | None = None, *, documents: dict[str, Any] | None = None,
+def made(kind: str, takes_from: dict[str, Took] | None = None, *, stage_documents: dict[str, Any] | None = None,
          tool: StageTool | None = None, brings: dict[str, bytes] | None = None,
          engine: str | None = None) -> Record:
     """The record of a stage of ``kind``, by the one rule (workflow.md § 4): each file it brings by its
     SHA-256; never its case's ID, nor anything of where or how it runs."""
-    return Record(kind=kind, takes_from=takes_from or {}, documents=documents or {}, tool=tool,
+    return Record(kind=kind, takes_from=takes_from or {}, documents=stage_documents or {}, tool=tool,
                   brings={name: persist.digest(data) for name, data in sorted((brings or {}).items())},
                   engine=engine)
 
@@ -282,11 +280,11 @@ def file(ctx: Context, folder) -> Path:
     return Path(folder) / named(ctx)
 
 
-def read(ctx: Context, folder) -> schema.Read:
+def read(ctx: Context, folder) -> Read:
     """The record of the stage in ``folder``, as its `stage.json` says, in whichever machine's run
     folder it lies (workflow.md § 4): there or not, and, where it does not read in the shape femkit
     writes, why — a file stating another shape does not load (models.md § 2)."""
-    return schema.read_record(file(ctx, folder), StageFile)
+    return read_record(file(ctx, folder), StageFile)
 
 
 def programs_in(templates: list[list[str] | None], registry: Mapping[str, Any]) -> list[str]:
@@ -297,7 +295,7 @@ def programs_in(templates: list[list[str] | None], registry: Mapping[str, Any]) 
 
 # ------------------------------------------------------------------ its documents
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class Handing:
     """What building a stage's documents reads beside the stage (workflow.md § 5): the unit table;
     the artifact types; the programs; the artifact type of the run-status record (`stages.toml`'s
@@ -383,16 +381,16 @@ def _handed(s: Any, h: Handing) -> dict:
     converter, by its name."""
     dimension, _, groups = _frame(s)
     return documents.make(documents.HANDED, dimension=dimension,
-                          groups=geometry_steps.handed(s.declaration, dimension, groups),
+                          groups=steps.handed(s.declaration, dimension, groups),
                           keeps_shared=s.declaration.kept_shared(dimension), tool=s.tool)
 
 
 def _read(s: Any, h: Handing) -> dict:
     """The read's (workflow.md § 2.4): the formulation's field and its unit, the standard form the
     stage gives, the role it is handed the run-status record under, and its file's provenance."""
-    form = next(h.artifacts[ty].form for ty in s.gives.values() if h.artifacts[ty].form is not None)
+    artifact_form = next(h.artifacts[ty].form for ty in s.gives.values() if h.artifacts[ty].form is not None)
     return documents.make(documents.READ, field=h.formulation.unknown.name, unit=h.formulation.unknown.unit,
-                          dimension=_frame(s)[0], form=form.model_dump(mode="json"),
+                          dimension=_frame(s)[0], form=artifact_form.model_dump(mode="json"),
                           status=next(r for r, i in s.takes.items() if i.type == h.status),
                           attributes=_provenance(s, h))
 
@@ -494,10 +492,10 @@ def _loop(made: cases.MadeCase, h: Handing) -> list[dict]:
     out = []
     written = made.sets[0].point if made.sets else {}
     for dimension, coordinates in made.dims:
-        steps = list(dict.fromkeys(tuple(_coordinate(row[a], getattr(written.get(a), "unit", None), h)
-                                         for _, a in coordinates) for row in made.case.loop))
+        positions = list(dict.fromkeys(tuple(_coordinate(row[a], getattr(written.get(a), "unit", None), h)
+                                        for _, a in coordinates) for row in made.case.loop))
         out.append({"dimension": dimension, "coordinates": [
-            {"name": name, "values": [step[i][0] for step in steps], "unit": steps[0][i][1]}
+            {"name": name, "values": [position[i][0] for position in positions], "unit": positions[0][i][1]}
             for i, (name, _) in enumerate(coordinates)]})
     return out
 

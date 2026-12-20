@@ -45,9 +45,9 @@ by netCDF4's complex convention. It holds the one lock around the netCDF-C libra
 at once. Each file's model names it as its reader (`StoredFile.READER`, models.md § 3), and
 `schema.read_record` hands it the bytes and validates what it gives into that model.
 
-Standard library only at import, and the message renderer (framework.md §§ 1, 1.1): numpy and
-xarray, which the environments it runs in provide, are imported where it writes, netCDF4 where it
-reads. So it travels with every program that writes the store, and femkit's own process imports it
+Standard library only at import, and the message renderer (framework.md §§ 1, 1.1): xarray, which
+only the environments it writes in provide, is imported where it writes or checks an array; netCDF4
+where it reads, and numpy in each function that uses it, for femkit's start-up time. So it travels with every program that writes the store, and femkit's own process imports it
 by the same name.
 """
 
@@ -99,6 +99,7 @@ def checked(kind: str, value: Any, line: int | None, dims: Mapping[str, Any] | N
     `Failed`, saying what it is instead, at ``line``."""
     if dims:
         return _array(kind, value, line, dims)
+    # inside: start-up time, femkit's start importing this module (framework.md § 1.1, rule 1)
     import numpy
     real = (float, numpy.floating, int, numpy.integer)       # a whole number is a float's value too
     if kind in ("int", "float") and isinstance(value, real) and not isinstance(value, (bool, numpy.bool_)):
@@ -121,6 +122,8 @@ def checked(kind: str, value: Any, line: int | None, dims: Mapping[str, Any] | N
 
 def _array(kind: str, value: Any, line: int | None, dims: Mapping[str, Any]) -> Any:
     """An array declared over ``dims``, as `checked` holds it."""
+    # inside: xarray only the environment a run enters provides, and femkit's own process imports this
+    # module too; numpy for start-up time, femkit's start importing this module
     import numpy
     import xarray
     over = [str(d) for d in dims]
@@ -157,6 +160,8 @@ def one_set(arrays: Mapping[str, Any]) -> list[tuple[str, Sentence]]:
     other coordinates along it, and why, naming both and the dimension (models.md § 5.2): one file
     holds one set of coordinates along each dimension, and xarray, left to itself, would join them
     and fill the gaps with NaN. None where they agree."""
+    # inside: xarray only the environment a run enters provides, and femkit's own process imports this
+    # module too; numpy for start-up time, femkit's start importing this module
     import numpy
     import xarray
     seen: dict[str, tuple[str, dict[str, Any]]] = {}       # each dimension: the first observable over it, its coordinates
@@ -225,6 +230,8 @@ def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Map
     `coordinates`, each coordinate by its name with its attributes, put on it, those its dimensions
     are not named as written as its `coordinates` in the order they are handed (models.md § 3) — and
     ``attributes``, its `schema` and its provenance, as the file's own."""
+    # inside: xarray only the environment a run enters provides, and femkit's own process imports this
+    # module too; numpy for start-up time, femkit's start importing this module
     import numpy
     import xarray
     data, beside = {}, {}
@@ -253,6 +260,8 @@ def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Map
 def formed(dataset: Any, form: Mapping[str, Any]) -> Sentence | None:
     """Why ``dataset`` is not of the standard form ``form`` declares, a sentence, or None
     (workflow.md § 2.4)."""
+    # inside: xarray only the environment a run enters provides, and femkit's own process imports this
+    # module too; numpy for start-up time, femkit's start importing this module
     import numpy
     import xarray
     if not isinstance(dataset, xarray.Dataset):
@@ -299,7 +308,8 @@ def read(data: bytes, name: str = "") -> dict[str, Any]:
     (models.md § 3): its global attributes, and each variable's dimensions, attributes and values, each
     value a plain number of its stored type, an attribute a numpy number gave as its value — read
     through netCDF4, without xarray, under `LOCK`. An `OSError` where the bytes are no netCDF."""
-    import netCDF4                                       # where it reads: the control environment's
+    # inside: start-up time, femkit's start importing this module (framework.md § 1.1, rule 1)
+    import netCDF4
     import numpy
     with LOCK, netCDF4.Dataset(name or f"store{SUFFIX}", memory=data, auto_complex=True) as ds:
         return {"attributes": {k: _plain(ds.getncattr(k)) for k in ds.ncattrs()},

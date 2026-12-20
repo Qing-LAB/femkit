@@ -23,11 +23,11 @@ from femkit.core.errors import UsageError
 from femkit.core.sentence import say
 
 if TYPE_CHECKING:
-    from femkit.core.homerule import HomeRule
+    from femkit.core import homerule
 
 
 @functools.cache
-def rule() -> HomeRule:
+def rule() -> homerule.HomeRule:
     """The home's rule as `femkit/data/home.toml` declares it (config.md § 2): the variable, its
     default under the home folder and each folder's place — loaded by its model through the one TOML
     reader, from this checkout once, when first asked."""

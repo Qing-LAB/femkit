@@ -520,7 +520,7 @@ class Observer(Protocol):
     def step_start(self, step: Step, index: int, total: int) -> None
     def step_log(self, log: Path) -> None   # the running step writes its log here, as it runs
     def step_end(self, step: Step, outcome: str, log: Path | None) -> None
-    def note(self, text: str) -> None
+    def note(self, message: str) -> None
     def operation_end(self, plan: Plan, status: str) -> None
 ```
 
@@ -844,7 +844,7 @@ PARTS: tuple[str, ...] = ("femkit.models.project", "femkit.materials.material", 
 MACHINES: tuple[str, ...] = ("femkit.envs.control", "femkit.envs.state", ...)
                                              # the modules that bind a state machine of femkit's, each
                                              # declaring its states.Binding among its names
-def operations() -> dict[str, Operation]     # imports DOMAINS and PARTS when called, never at import
+def operations() -> dict[str, Operation]     # collects DOMAINS and PARTS when called
 def registrations() -> list[tuple[str, Registration]]   # what each module of PARTS registers, in their order
 def part_checks() -> dict[str, tuple[Check, ...]]   # each check PARTS declare, by the key of the schema it
                                              # checks, each registered with the check frame

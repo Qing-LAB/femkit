@@ -18,7 +18,6 @@ from pydantic import Field
 
 from femkit.core import schema
 from femkit.core.issues import Issue
-from femkit.core.schema import Model
 from femkit.core.sentence import say
 from femkit.workflow.identity import Record
 
@@ -29,7 +28,7 @@ SHAPE = 1
 UNREADABLE = "unreadable"
 
 
-class HeldStage(Model):
+class HeldStage(schema.Model):
     """One stage prep held back: what it is made from, the findings that hold it back, and the other
     engines that can solve its case."""
 
@@ -41,7 +40,7 @@ class HeldStage(Model):
                                json_schema_extra={"doc": "jobs.md § 5.5"})
 
 
-class HeldFile(Model):
+class HeldFile(schema.Model):
     """`held_back.json`: each stage prep held back, by its ID (workflow.md § 6)."""
 
     schema_: Literal[SHAPE] = Field(alias="schema", description="the shape of this file",

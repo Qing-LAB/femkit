@@ -41,10 +41,9 @@ from typing import Any, Iterator
 from femkit.core.issues import Issue
 from femkit.core.schema import Model, as_reference, closest, meant, nearest
 from femkit.core.sentence import one_of, say, spoken
-from femkit.materials import material as materials
+from femkit.materials.material import Material, answering
 from femkit.projects import door, names
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import ProjectPart
 
 COMPONENT = "geometry.component"   # the schema key of the component whose table this is (projects.md § 4)
 TABLE = "assign"                   # the component's table holding the assignment (projects.md § 2)
@@ -78,7 +77,7 @@ def table() -> Any:
                         extra={"doc": "materials.md § 5"}, default_factory=dict)
 
 
-def check(checking: Checking, part: ProjectPart) -> Iterator[Issue]:
+def check(checking: Checking, part: door.ProjectPart) -> Iterator[Issue]:
     """The findings on a component's assignment (module docstring), from the check frame
     (projects.md § 6): each assigned group one the component promises, and each material found —
     the project's own, or the global library's — with the datasets it names."""
@@ -101,12 +100,12 @@ def check(checking: Checking, part: ProjectPart) -> Iterator[Issue]:
         if found is None:
             yield _nowhere(checking, part, group, assignment.material, kind)
             continue
-        loaded: materials.Material | None = found.data
+        loaded: Material | None = found.data
         if loaded is not None:                        # one that does not load: its own finding says why
             yield from _datasets(checking, part, group, assignment, loaded)
 
 
-def _nowhere(checking: Checking, part: ProjectPart, group: str, name: str, kind: str) -> Issue:
+def _nowhere(checking: Checking, part: door.ProjectPart, group: str, name: str, kind: str) -> Issue:
     """A material in neither place a name is looked for (materials.md § 4): the project's own
     materials — not for a `GLOBAL/` name — and the global library's, or none where the projects
     root holds none yet, which the next `project new` makes. The name either place holds closest
@@ -131,12 +130,12 @@ def _nowhere(checking: Checking, part: ProjectPart, group: str, name: str, kind:
                                        none=none, meant=meant(names.bare(name), pool, names.whole_or_last)))
 
 
-def _datasets(checking: Checking, part: ProjectPart, group: str, assignment: Assignment,
-              loaded: materials.Material) -> Iterator[Issue]:
+def _datasets(checking: Checking, part: door.ProjectPart, group: str, assignment: Assignment,
+              loaded: Material) -> Iterator[Issue]:
     """The dataset of each property the material provides — held under it, or under an
     equivalent form of it (materials.md § 1): named where it provides several, by the property
     a formulation reads, and every name one it provides."""
-    answered = materials.answering(checking.properties, loaded.properties)
+    answered = answering(checking.properties, loaded.properties)
     for name, dataset in assignment.datasets.items():
         if name not in answered:
             of = [p for p, listed in checking.properties.items() if name in listed.equivalents and p in answered]

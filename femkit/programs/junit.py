@@ -5,10 +5,10 @@ everything under `programs/`, and the message renderer, by which it says what do
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
+from xml.etree import ElementTree
 
 from femkit.core.sentence import Sentence, numeral, say
 
@@ -46,8 +46,8 @@ def read(output: Output) -> dict:
     if held is None:
         raise ValueError(say("pytest wrote no {file}", file=FILE))
     try:
-        root = ET.fromstring(held)
-    except ET.ParseError as exc:
+        root = ElementTree.fromstring(held)
+    except ElementTree.ParseError as exc:
         raise ValueError(say("{file} does not parse: {why}", file=FILE, why=Sentence.plain(str(exc)))) from None
     observed: Counter = Counter()
     for suite in (list(root) if root.tag == "testsuites" else [root]):

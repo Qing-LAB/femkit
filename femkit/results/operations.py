@@ -43,11 +43,11 @@ from typing import Any, Mapping
 
 from pydantic import Field
 
-from femkit.core import actions, reports, schema, view
+from femkit.core import actions, reports, view
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Result, operation
-from femkit.core.schema import Measure, Model
+from femkit.core.schema import Measure, Model, read_record
 from femkit.core.sentence import count, number_text, say, stored
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
@@ -623,7 +623,7 @@ def _mesh(ctx: Context, r: Reading, placed: Mapping[str, Placed], groups: list[s
                  for run, p in [runs.came_from(r.run, s)] if run.parent == source), None)
     if path is None:
         return {}, unreadable(r.stage, runs.shared_file(ctx, r.run), say("it names no {file}", file=file))
-    report = schema.read_record(path, document(documents.REPORT))
+    report = read_record(path, document(documents.REPORT))
     if not report.reads:
         return {}, unreadable(r.stage, path, report.problem)
     return {g: report.value.groups[g].elements for g in groups if g in report.value.groups}, None

@@ -307,7 +307,7 @@ describe = "NGSolve's check of an MPI linear backend, MUMPS or hypre (envs.md §
 modules = ["programs/summary.py", "programs/engines/ngsolve/checks/common.py"]
 
 ["programs/cuda.py"]
-describe = "the GPU helper the check programs share: the device used, and data proven in its memory (envs.md § 6.3)"
+describe = "the GPU helper NGSolve's GPU check uses: the device used, and data proven in its memory (envs.md § 6.3)"
 
 ["programs/engines/ngsolve/checks/cuda_solve.py"]
 describe = "NGSolve's GPU check: a CG solve on the device against the same on the CPU (envs.md §§ 6.2, 6.3)"

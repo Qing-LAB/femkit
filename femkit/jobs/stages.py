@@ -42,7 +42,6 @@ from femkit.jobs import runs
 from femkit.models import cases
 from femkit.projects import door
 from femkit.jobs.request import JobRequest
-from femkit.jobs.runs import Going
 
 #: What `study prep` does to a stage that the code does by name, as the stage table's `[tasks]`
 #: names them (jobs.md § 5.5): write its folder, prepare it, use it, refresh its programs, leave it to
@@ -162,7 +161,7 @@ class JobFacts:
     folder: Path
     name: str
     request: JobRequest | None
-    going: Going
+    going: runs.Going
     stages: tuple[states.Seen, ...]
     first: states.Seen | None
 

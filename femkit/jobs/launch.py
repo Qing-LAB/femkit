@@ -25,37 +25,33 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.sentence import say
 from femkit.definitions import catalogue
-from femkit.envs import start as clean_start
+from femkit.envs.start import clean
 from femkit.programs.documents import WALL
-from femkit.jobs import addresses, folder as run_folder, layout, record, runs, script, stages
-from femkit.jobs.addresses import How
-from femkit.jobs.folder import RunFolder
+from femkit.jobs import addresses, folder, layout, record, runs, script, stages
 from femkit.jobs.prepare import record_steps, sends
-from femkit.jobs.record import LOCAL
 from femkit.jobs.request import JobRequest, wall_seconds
-from femkit.jobs.requests import JOB_LIST, JOB_STATUS, CancelRequest, LaunchRequest
-from femkit.jobs.runs import RunJob
+from femkit.jobs.requests import JOB_LIST, JOB_STATUS, LOCAL, CancelRequest, LaunchRequest
 
 #: How long a launch waited on and stopped at its terminal waits for the job to close: twice the
 #: run script's own wait for its monitor (jobs.md § 5).
 CLOSE = 2 * script.MONITOR_CLOSE
 
 
-def requested(ctx: Context, named: str, job: bool = True) -> tuple[Path, JobRequest, RunFolder]:
+def requested(ctx: Context, named: str, job: bool = True) -> tuple[Path, JobRequest, folder.RunFolder]:
     """The folder ``named`` names, its request and its opened run folder (jobs.md § 1): a job's
     folder, where ``job`` asks one, else a stage's or a job's; refused, `no-request`, where there is
     none there — for a job, a stage's folder among them: a stage is launched by its job (jobs.md §§ 5,
     5.3, 5.4). The one refusal of a folder with no request, which `job launch`, `job cancel` and `job
     status` share."""
-    folder = Path(named).resolve()
+    named_folder = Path(named).resolve()
     files = layout.read_once(ctx)
-    rf = run_folder.of(ctx, folder)
-    req = rf.request(folder) if (folder / files.name("request")).is_file() else None
+    rf = folder.of(ctx, named_folder)
+    req = rf.request(named_folder) if (named_folder / files.name("request")).is_file() else None
     if req is None or (job and not req.is_job):
         what = say("a job's") if job else say("a stage's or a job's")
         raise UsageError(say("{named} holds no {request} of {what} folder", named=named, request=files.name("request"),
                              what=what), (actions.command(JOB_LIST),), code="no-request", subject=named)
-    return folder, req, rf
+    return named_folder, req, rf
 
 
 @dataclass
@@ -72,13 +68,13 @@ class Launching:
     warnings: list[Issue] = field(default_factory=list)
 
 
-def taken_from(rf: RunFolder, folder: Path) -> list[Path]:
-    """Each stage folder the job in ``folder`` takes from, by its full path: the first folder each share
+def taken_from(rf: folder.RunFolder, job_folder: Path) -> list[Path]:
+    """Each stage folder the job in ``job_folder`` takes from, by its full path: the first folder each share
     of each of its stages takes from (jobs.md § 2), each request as its opened run folder ``rf`` read
     it; a `DefinitionError` where one does not load."""
     out: list[Path] = []
-    for s in rf.request(folder).stages or ():
-        stage = (folder / s).resolve()
+    for s in rf.request(job_folder).stages or ():
+        stage = (job_folder / s).resolve()
         held = rf.request(stage)
         for share in held.shares:
             first = (stage / share.first).resolve()
@@ -93,14 +89,14 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
     it, a job every stage of which finished allowing one — in its own words; a
     scheduler femkit does not know, or one it cannot submit to yet; another machine's job; `--from`
     naming no run of a stage the job takes from — one not finished is a warning."""
-    folder, prepared, rf = requested(ctx, req.job)
-    seen = rf.job(folder)
+    job_folder, prepared, rf = requested(ctx, req.job)
+    seen = rf.job(job_folder)
     m = stages.job_machine(ctx)                   # with --cold, a job every stage of which finished launches too
     m.require(seen.state, stages.COLD if req.cold and stages.COLD in m.allowed(seen.state) else stages.LAUNCH,
               seen.facts, req.job)
-    copy = rf.copy_of(folder)
+    copy = rf.copy_of(job_folder)
     if not isinstance(copy, record.MachineRecord):    # none there, or one that does not load: said as it reads
-        copy = record.read(folder / layout.read_once(ctx).name("machine"))
+        copy = record.read(job_folder / layout.read_once(ctx).name("machine"))
     kind = catalogue.schedulers(ctx).get(copy.scheduler.kind)
     if kind is None:
         raise UsageError(say("{named} is prepared for a machine whose scheduler {kind} femkit does not know",
@@ -122,16 +118,16 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
         raise Refused(say("{named} is prepared for the machine {identity}; {this}", named=req.job,
                           identity=record.shown(copy.identity), this=this),
                       record_steps(ctx, LOCAL) if local is None else (), code="not-this-machine", subject=req.job)
-    out = Launching(folder=folder, named=req.job, request=prepared, wall=req.wall, cold=req.cold)
+    out = Launching(folder=job_folder, named=req.job, request=prepared, wall=req.wall, cold=req.cold)
     if req.run is not None:
         frm, option = Path(req.run).resolve(), spelling("run", LaunchRequest.model_fields["run"]).flag
-        taken = taken_from(rf, folder)
+        taken = taken_from(rf, job_folder)
         if frm.parent not in taken:
             raise UsageError(say("{run} is not a run of a stage {named} takes from", run=req.run, named=req.job),
                              tuple(actions.command(JOB_STATUS, dir=str(t)) for t in taken), code="from-not-taken",
                              subject=option)
         out.frm = frm
-        named = run_folder.of(ctx, frm.parent).run(frm)
+        named = folder.of(ctx, frm.parent).run(frm)
         if not named.finished:                       # the one reader of "finished" (jobs.md § 5.2)
             out.warnings.append(Issue(severity="warning", code="from-unfinished", subject=option,
                                       sentence=say("{run} is {state}, not finished: its files are taken as it is",
@@ -150,7 +146,7 @@ def argv(ctx: Context, l: Launching) -> list[str]:
 def environment(ctx: Context, l: Launching) -> dict[str, str]:
     """What `job.sh` is started in: the clean start (envs.md § 5.1), which passes femkit's own
     variables, with the wall restated for this launch alone, `FEMKIT_WALL_S` (jobs.md § 5)."""
-    env = clean_start.clean(ctx)
+    env = clean(ctx)
     if l.wall is not None:
         env[WALL] = str(wall_seconds(l.wall))
     return env
@@ -160,7 +156,7 @@ def environment(ctx: Context, l: Launching) -> dict[str, str]:
 class LaunchStarted:
     """What a launch started, and the address it wrote."""
 
-    job: RunJob
+    job: runs.RunJob
     child: process.Child | None           # the job waited on; None in the background
     address: str
 
@@ -174,14 +170,14 @@ def start(ctx: Context, l: Launching, foreground: bool) -> LaunchStarted:
         identity = child.identity
     else:
         identity = process.start_detached(argv(ctx, l), env=environment(ctx, l), cwd=l.folder)
-    own = RunJob.of(dirs.host(), identity)
-    a = addresses.JobAddress(id=own.id, how=How.waited_on if foreground else How.background, host=own.host, job=own,
-                             folder=str(l.folder), time=clock.stamp(ctx.now()))
+    own = runs.RunJob.of(dirs.host(), identity)
+    a = addresses.JobAddress(id=own.id, how=addresses.How.waited_on if foreground else addresses.How.background,
+                             host=own.host, job=own, folder=str(l.folder), time=clock.stamp(ctx.now()))
     addresses.write(a)
     return LaunchStarted(job=own, child=child, address=a.id)
 
 
-def waited(ctx: Context, s: LaunchStarted, folder: Path) -> tuple[Context, states.Seen, bool, bool]:
+def waited(ctx: Context, s: LaunchStarted, job_folder: Path) -> tuple[Context, states.Seen, bool, bool]:
     """A job waited on, to its end: the context it was read in, the job seen once, by its opened run
     folder in that context, whether it closed, and whether every stage finished. Stopped at its
     terminal, it waits up to twice the run script's 10 seconds for the job to close; a job not
@@ -195,7 +191,7 @@ def waited(ctx: Context, s: LaunchStarted, folder: Path) -> tuple[Context, state
         except KeyboardInterrupt:
             closed = False
     now = ctx.fresh()
-    seen = run_folder.of(now, folder).job(folder)
+    seen = folder.of(now, job_folder).job(job_folder)
     if closed:
         addresses.remove(s.address)
     return now, seen, closed, seen.facts.all_finished
@@ -209,7 +205,7 @@ class Cancelling:
     the runs of its stages that have not ended."""
 
     folder: Path
-    job: RunJob
+    job: runs.RunJob
     going: bool
     runs: list[Path]
 
@@ -222,19 +218,19 @@ def cancelling(ctx: Context, req: CancelRequest) -> Cancelling:
     whose wall has passed; one started on another host, whose newest start has neither, its wall not
     passed; one waited on, stopped at its terminal; a start record that does
     not read; a process that is not the one its start record names."""
-    folder, request, rf = requested(ctx, req.job)
-    g = run_folder.going(ctx, folder)
+    job_folder, request, rf = requested(ctx, req.job)
+    g = folder.going(ctx, job_folder)
     if g.file is not None and g.started is None and not g.ended:
         raise Refused(say("{file} does not read", file=g.file), code="unreadable", subject=str(g.file))
     if g.going is None:
         raise Refused(say("{job} was started on {host}: cancel it there", job=req.job, host=g.job.host),
                       code="other-host", subject=g.job.host)
-    seen = rf.job(folder)
+    seen = rf.job(job_folder)
     if not g.going:
         raise stages.job_machine(ctx).refusal(seen.state, seen.facts, req.job, "job cancel")
     job = g.job
-    held = addresses.of_folder(folder)
-    if held is not None and held.how is How.waited_on and held.job.identity() == job.identity():
+    held = addresses.of_folder(job_folder)
+    if held is not None and held.how is addresses.How.waited_on and held.job.identity() == job.identity():
         raise Refused(say("{job} runs in the foreground of a terminal: stop it there with {keys}", job=req.job,
                           keys="Ctrl-C"), code="waited-on", subject=req.job)
     now = process.identify(job.pid)
@@ -244,7 +240,7 @@ def cancelling(ctx: Context, req: CancelRequest) -> Cancelling:
     running = runs.machine(ctx).states.running
     going_runs = [s.facts.newest.run for s in seen.facts.stages if s.facts.newest is not None
                   and s.facts.newest.state is running]
-    return Cancelling(folder=folder, job=job, going=True, runs=going_runs)
+    return Cancelling(folder=job_folder, job=job, going=True, runs=going_runs)
 
 
 def cancel(ctx: Context, c: Cancelling) -> bool:

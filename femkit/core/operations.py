@@ -17,7 +17,6 @@ from typing import IO, Any, Callable, Iterable, Iterator, Literal, Mapping, Prot
 from pydantic import Field, ValidationError, computed_field, field_validator
 
 from femkit.core import actions, clock, commandline, dirs, paths, persist, text, view
-from femkit.core.actions import Verb
 from femkit.core.errors import PlanStale, UsageError
 from femkit.core.eventlog import OUTCOMES, EventLog
 from femkit.core.issues import Issue
@@ -280,7 +279,7 @@ class Observer(Protocol):
     def step_start(self, step: Step, index: int, total: int) -> None: ...
     def step_log(self, log: Path) -> None: ...
     def step_end(self, step: Step, outcome: str, log: Path | None) -> None: ...
-    def note(self, text: str) -> None: ...
+    def note(self, message: str) -> None: ...
     def operation_end(self, plan: Plan, status: str) -> None: ...
 
 
@@ -297,7 +296,7 @@ class SilentObserver:
     def step_end(self, step: Step, outcome: str, log: Path | None) -> None:
         pass
 
-    def note(self, text: str) -> None:
+    def note(self, message: str) -> None:
         pass
 
     def operation_end(self, plan: Plan, status: str) -> None:
@@ -345,10 +344,6 @@ def operations_root(subject: str | None = None) -> Path:
     return dirs.folder("operations") / (subject or "")
 
 
-#: An operation folder's name: the moment its run started, the one moment for a name (core.md § 6).
-TIME = clock.NAME
-
-
 @dataclass(frozen=True)
 class OperationAddress:
     """`<subject>/<time>`: one operation's folder under `<state>/operations/` (core.md § 6) — how a
@@ -374,7 +369,7 @@ class OperationAddress:
     @classmethod
     def parse(cls, subject: str, time: str) -> "OperationAddress | None":
         """The address these name; None when either breaks its grammar (core.md §§ 5–6)."""
-        return cls(subject, time) if SUBJECT.fullmatch(subject) and TIME.fullmatch(time) else None
+        return cls(subject, time) if SUBJECT.fullmatch(subject) and clock.NAME.fullmatch(time) else None
 
 
 def operation_dir(plan: Plan, now: datetime) -> Path:
@@ -446,7 +441,7 @@ class Operation:
     whose plan rests on facts declares ``observe(req, ctx)``: core observes them before the
     plan is made, and again under the subjects' locks before any step runs (api.md § 3)."""
 
-    verb: Verb
+    verb: actions.Verb
     result: type[Result]
     doc: str
     impl: Any  # a function (read-only) or an instance with plan/apply (changing)
@@ -572,7 +567,7 @@ def changed(basis: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]:
     return [key for key in dict.fromkeys([*basis, *now]) if basis.get(key, gone) != now.get(key, gone)]
 
 
-def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageError:
+def refused(verb: actions.Verb, data: dict, errors: list[dict], ctx: Context) -> UsageError:
     """A request ``verb``'s model refuses, as every surface says it (api.md § 4.1; core.md §§ 2, 9):
     each field as the person writes it (`commandline.spelt`) — missing, with its help, the names a
     declaration holds as ``ctx``'s definitions hold them; outside its
@@ -623,7 +618,7 @@ def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageEr
     return UsageError(lines(said, "\n  "), tuple(again), code=code, subject=verb.name)
 
 
-def paired(verb: Verb, req: Model, data: dict, ctx: Context) -> None:
+def paired(verb: actions.Verb, req: Model, data: dict, ctx: Context) -> None:
     """The one check of what a request's fields declare of each other (core.md § 2), at its one
     door, `Operation.request_from`, once every field reads — so no request writes it, and its model
     stays below the command line's words: two fields given together where one `contradicts` the
@@ -652,7 +647,7 @@ def paired(verb: Verb, req: Model, data: dict, ctx: Context) -> None:
                              code="option-unchosen", subject=verb.name)
 
 
-def _right(verb: Verb, data: dict, wrong: Iterable[str]) -> dict:
+def _right(verb: actions.Verb, data: dict, wrong: Iterable[str]) -> dict:
     """What a refused request gave right, to give again in its next steps: each field given, by its
     name, none of ``wrong`` — given as `schema.given` says, a value other than its default, a
     default made by its factory too."""
@@ -663,7 +658,7 @@ def _right(verb: Verb, data: dict, wrong: Iterable[str]) -> dict:
 
 
 def operation(
-    verb: Verb,
+    verb: actions.Verb,
     *,
     result: type[Result],
     subject: Callable[[Any], list[str]] | Literal["plan"] | None = None,

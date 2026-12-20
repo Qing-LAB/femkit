@@ -25,7 +25,6 @@ from typing import Callable
 
 from femkit.core import persist, schema, states
 from femkit.core.operations import Context
-from femkit.core.schema import render
 from femkit.definitions import catalogue
 from femkit.projects import door, placed
 from femkit.projects.layout import Layout
@@ -178,7 +177,7 @@ def replaced_folder(layout: Layout) -> str:
 
 def replaced_at(layout: Layout, moment: str) -> str:
     """Where one replacement moves aside to, by its path from the demo's folder: `replaced/<moment>`."""
-    return render(layout.formed("moment"), {"moment": moment})
+    return schema.render(layout.formed("moment"), {"moment": moment})
 
 
 def record_of(fresh: Template) -> dict[str, placed.Copy]:

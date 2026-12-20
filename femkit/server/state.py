@@ -12,7 +12,6 @@ from femkit.core.operations import Context
 from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.server import protocol
-from femkit.server.protocol import Listen, Pidfile
 
 
 @dataclass(frozen=True)
@@ -21,7 +20,7 @@ class ServerFacts:
     here: str                  # this host
     locked: bool               # the server's lock is held: its supervisor, or a start, runs
     pidfile_exists: bool
-    pidfile: Pidfile | None    # None when absent or unreadable
+    pidfile: protocol.Pidfile | None    # None when absent or unreadable
 
     @property
     def supervisor_alive(self) -> bool:
@@ -62,7 +61,7 @@ BINDING = states.Binding("server", {
     "socket": lambda f: protocol.target(f.name).get("socket"),
     # what its sentences name: where it listens, its token's file, its supervisor's process and host,
     # and the process holding its lock, as the kernel's lock table names it
-    "address": lambda f: Listen.named(f.name).describe(),
+    "address": lambda f: protocol.Listen.named(f.name).describe(),
     "token": lambda f: text.path(protocol.token_file(f.name)),
     "pid": lambda f: f.pidfile.supervisor.pid if f.pidfile else None,
     "host": lambda f: f.pidfile.host if f.pidfile else None,
@@ -94,4 +93,4 @@ def require(ctx: Context, f: ServerFacts, state: Enum, action: str) -> None:
     """Refused as the state says (core.md § 7): `elsewhere` and `starting` in their table's own
     words, any other with what it allows."""
     machine(ctx).require(state, action, f, f.name, say("the server on {address}",
-                                                       address=Listen.named(f.name).describe()))
+                                                       address=protocol.Listen.named(f.name).describe()))

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Document as DocumentPart, Sentence as Said } from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import bundle from "../generated/bundle.json";
 import { server } from "../kernel/client";
 import { useDeclared } from "../kernel/declared";
@@ -7,7 +7,7 @@ import { Banner } from "../elements/Banner";
 import { Document } from "../elements/Document";
 import { Empty } from "../elements/Empty";
 import { Sentence } from "../elements/Sentence";
-import { fragment, place as here } from "../kernel/documents";
+import * as documents from "../kernel/documents";
 import "./Documents.css";
 
 // The document viewer (web.md § 2.3), in a tab of its own: the repository's documents as a tree of
@@ -32,7 +32,7 @@ function tree(paths: string[]): Folder {
 
 /** The document and section the address names, the declaration's first document where none. */
 function where(first: string): { doc: string; at: string } {
-  const named = here();
+  const named = documents.place();
   return { doc: named.doc ?? first, at: named.at ?? "" };
 }
 
@@ -54,7 +54,7 @@ function FolderView({ folder, open, toggle, current }: { folder: Folder; open: S
       ))}
       {folder.files.map((file) => (
         <li key={file}>
-          <a className={`documents__file ${file === current ? "documents__file--current" : ""}`} href={fragment({ doc: file })}>
+          <a className={`documents__file ${file === current ? "documents__file--current" : ""}`} href={documents.fragment({ doc: file })}>
             {file.split("/").pop()}
           </a>
         </li>
@@ -67,8 +67,8 @@ export function Documents() {
   const { page } = useDeclared();
   const [files, setFiles] = useState<string[] | null>(null);
   const [place, setPlace] = useState(where(page.documents.first));
-  const [doc, setDoc] = useState<DocumentPart | null>(null);
-  const [lost, setLost] = useState<string | Said | null>(null);
+  const [doc, setDoc] = useState<schemas.Document | null>(null);
+  const [lost, setLost] = useState<string | schemas.Sentence | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
 
   useEffect(() => {

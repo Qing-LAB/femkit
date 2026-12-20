@@ -27,7 +27,6 @@ import click
 from pydantic.fields import FieldInfo
 
 from femkit.core import actions, commandline, persist, process, text, view
-from femkit.core.commandline import OwnOption, declared
 from femkit.core.errors import ConsentDeclined, PlanStale, Refusal, Refused, UsageError
 from femkit.core.operations import Ask, Context, FileOutcome, Operation, Plan, PlanAnswer, Result, Step
 from femkit.core.schema import described, pointer
@@ -89,7 +88,7 @@ def _help(op: Operation, ctx: Context) -> str:
     if not arguments:
         return op.doc
     width = max(len(name) for name, _ in arguments)
-    return (op.doc + f"\n\n\b\n{declared().words.arguments}\n"
+    return (op.doc + f"\n\n\b\n{commandline.declared().words.arguments}\n"
             + "\n".join(f"  {name:<{width}}  {says}" for name, says in arguments))
 
 
@@ -130,7 +129,7 @@ def _again(op: Operation, req: Any, to: Path | None = None) -> str:
     """The command that asked for ``req``, as a person types it (api.md § 4.4) — with ``to``, its
     own `--to`."""
     words = commandline.words(op.name, op.request, req.model_dump(mode="json", exclude_defaults=True))
-    flag = declared().options.to_file.flags[0]
+    flag = commandline.declared().options.to_file.flags[0]
     return commandline.typed(words) + (f" {flag} {shlex.quote(str(to))}" if to is not None else "")
 
 
@@ -156,9 +155,9 @@ def _tag(operation: str) -> str:
     return " ".join(commandline.verb_words(operation))
 
 
-def _tagged(tag: str, text: str) -> str:
+def _tagged(tag: str, message: str) -> str:
     """The text with its first line tagged `[group verb]` (api.md § 4.4)."""
-    first, _, rest = text.partition("\n")
+    first, _, rest = message.partition("\n")
     return f"[{tag}] {first}" + (f"\n{rest}" if rest else "")
 
 
@@ -217,10 +216,10 @@ class TerminalObserver:
             click.echo("\r\x1b[K", nl=False, err=True, color=True)  # its codes kept: shown only on a terminal
             self.shown = False
 
-    def _say(self, text: str) -> None:
+    def _say(self, message: str) -> None:
         with self.lock:
             self._erase()
-            click.echo("    " * (len(self.runs) - 1) + text, err=True)
+            click.echo("    " * (len(self.runs) - 1) + message, err=True)
 
     def refresh(self) -> None:
         """Rewrite the live line: the running step's time so far and its log's last line."""
@@ -255,7 +254,7 @@ class TerminalObserver:
         self.runs.append({"total": len(plan.steps)})
         if plan.steps:  # `[group verb]`, as a refusal reads; the log folder names what it acts on
             self._say(f"[{_tag(plan.operation)}] "
-                      + str(say(declared().words.logs, steps=say(count(len(plan.steps), "step")), folder=where)))
+                      + str(say(commandline.declared().words.logs, steps=say(count(len(plan.steps), "step")), folder=where)))
 
     def step_start(self, step: Step, index: int, total: int) -> None:
         run = self.runs[-1]
@@ -267,7 +266,7 @@ class TerminalObserver:
     def step_end(self, step: Step, outcome: str, log: Path | None) -> None:
         self._unwatch()
         run = self.runs[-1]
-        seconds, words = time.monotonic() - run.get("started", time.monotonic()), declared().words
+        seconds, words = time.monotonic() - run.get("started", time.monotonic()), commandline.declared().words
         took = text.duration(seconds)
         if outcome == "done":
             if seconds >= 1:  # a step done at once needs no second line
@@ -279,8 +278,8 @@ class TerminalObserver:
         for line in _tail(log) if log else []:
             self._say(f"      | {line}")
 
-    def note(self, text: str) -> None:
-        self._say(f"      {text}")
+    def note(self, message: str) -> None:
+        self._say(f"      {message}")
 
     def operation_end(self, plan: Plan, status: str) -> None:
         self._unwatch()
@@ -312,7 +311,7 @@ def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> dict[str, Any]:
     one holding characters that are not text — an arrow or erase key the terminal passed through —
     or one the request refuses is said, visibly, and asked again."""
     is_list = commandline.spelling(ask.key, op.request.model_fields[ask.key]).many
-    words, warning = declared().words, declared().marks.warning      # its mark, a finding's (api.md § 4.4)
+    words, warning = commandline.declared().words, commandline.declared().marks.warning      # its mark, a finding's (api.md § 4.4)
     hints = [*([words.lines] if is_list else []),
              *([str(say(words.empty, none=words.none, says=Sentence.plain(ask.empty.says)))] if ask.empty else []),
              words.no_answer]
@@ -356,7 +355,7 @@ def _consent(plan: Plan, yes: bool, tag: str, again: str) -> None:
     if yes:  # the steps alone: the findings come again with the outcome
         click.echo(_tagged(tag, plan.text(brief=True)), err=True)
         return
-    words = declared().words
+    words = commandline.declared().words
     if not _can_ask():
         raise ConsentDeclined(say(words.no_terminal),
                               tuple(actions.shell(f"{again} {o.flags[0]}", note=o.help) for o in _own() if o.unasked),
@@ -392,7 +391,7 @@ def _execute(op: Operation, values: dict, handed: Context | None) -> int:
         outcome = op.apply(plan, ctx, TerminalObserver())  # an empty plan too: the result is always an outcome
         if to is not None and isinstance(outcome, FileOutcome) and outcome.ok():
             _write(op, outcome, to, _again(op, req))
-            click.echo(_tagged(tag, str(say(declared().words.wrote, name=outcome.name, path=to))), err=True)
+            click.echo(_tagged(tag, str(say(commandline.declared().words.wrote, name=outcome.name, path=to))), err=True)
         _emit(as_json, outcome, tag)
         return 0 if outcome.ok() else 1
     except Refusal as exc:
@@ -403,7 +402,7 @@ def _execute(op: Operation, values: dict, handed: Context | None) -> int:
         if as_json:
             click.echo(answer.model_dump_json(indent=2))
         else:   # the findings it rests on before its sentence (core.md § 9)
-            words = declared().words
+            words = commandline.declared().words
             lines = [str(say(words.refused, reason=answer.sentence))] + text.next_block(words.instead, answer.next)
             click.echo("\n".join([*text.findings(answer.issues), _tagged(tag, "\n".join(lines))]), err=True)
         return 2
@@ -416,7 +415,7 @@ def _defect(exc: Exception, as_json: bool) -> int:
     where it has one, and under `--json` one document (api.md § 4.2)."""
     click.echo(traceback.format_exc(), err=True)
     if getattr(exc, "femkit_log", None):
-        click.echo(str(say(declared().words.log, path=Path(exc.femkit_log))), err=True)
+        click.echo(str(say(commandline.declared().words.log, path=Path(exc.femkit_log))), err=True)
     if as_json:
         click.echo(view.DefectAnswer.of(exc).model_dump_json(indent=2))
     return 1
@@ -429,9 +428,9 @@ def _destination(op: Operation, given: str | None, dry_run: bool, again: str) ->
     before the plan is shown. None for an operation whose outcome is no file, or a dry run."""
     if not op.files or dry_run:
         return None
-    own = declared().options.to_file
+    own = commandline.declared().options.to_file
     if given is None:
-        raise UsageError(say(declared().words.to_missing, option=own.flags[0], help=Sentence.plain(own.help)),
+        raise UsageError(say(commandline.declared().words.to_missing, option=own.flags[0], help=Sentence.plain(own.help)),
                          (actions.shell(f"{again} {own.flags[0]} {own.takes}", note=own.help),),
                          code="to-missing", subject=op.name)
     to = Path(os.path.abspath(Path(given).expanduser()))   # from the folder the command runs in, `..` read
@@ -447,16 +446,16 @@ def _outside(op: Operation, plan: Plan, to: Path, again: str) -> None:
     real = Path(os.path.realpath(to))
     held = next((s for s in op.sources(plan) if real.is_relative_to(os.path.realpath(s))), None)
     if held is not None:
-        outside, words = Path.home() / to.name, declared().words
+        outside, words = Path.home() / to.name, commandline.declared().words
         raise Refused(say(words.to_inside, file=to, folder=Path(held), outside=outside),
-                      (actions.shell(f"{again} {declared().options.to_file.flags[0]} {shlex.quote(str(outside))}",
+                      (actions.shell(f"{again} {commandline.declared().options.to_file.flags[0]} {shlex.quote(str(outside))}",
                                      note=words.outside),),
                       code="to-inside", subject=str(to))
 
 
 def _there(to: Path, again: str) -> Refused:
     """``to`` refused, a file or folder being there: the command again with another."""
-    own, words = declared().options.to_file, declared().words
+    own, words = commandline.declared().options.to_file, commandline.declared().words
     return Refused(say(words.to_exists, file=to),
                    (actions.shell(f"{again} {own.flags[0]} {own.takes}", note=words.another),), code="to-exists",
                    subject=str(to))
@@ -471,16 +470,16 @@ def _write(op: Operation, outcome: FileOutcome, to: Path, again: str) -> None:
     except FileExistsError:
         raise _there(to, again) from None
     except PlanStale as exc:
-        words = declared().words
-        anew = actions.shell(f"{again} {declared().options.to_file.flags[0]} {shlex.quote(str(to))}",
+        words = commandline.declared().words
+        anew = actions.shell(f"{again} {commandline.declared().options.to_file.flags[0]} {shlex.quote(str(to))}",
                              note=words.plan_again)
         raise PlanStale(say(words.unwritten, reason=exc.sentence, file=to), (anew,), code=exc.code,
                         subject=exc.subject) from None
 
 
-def _own() -> list[OwnOption]:
+def _own() -> list[commandline.OwnOption]:
     """The command line's own options, as its declaration gives them (api.md § 4.2)."""
-    options = declared().options
+    options = commandline.declared().options
     return [getattr(options, name) for name in type(options).model_fields]
 
 
@@ -488,7 +487,7 @@ def _command(verb: str, op: Operation, handed: Context | None) -> click.Command:
     """An operation's command (api.md § 4.1): a parameter for each field of its request, then the
     command line's own options; a command with an argument whose words may begin with `-` takes a
     word it does not know as an option for that argument, as click's own setting does."""
-    options = declared().options
+    options = commandline.declared().options
     fields = op.request.model_fields
     params = [_param(name, field, handed) for name, field in fields.items()]
     params += [click.Option([*own.flags, name], help=own.help, **({"metavar": own.takes} if own.takes else

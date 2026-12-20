@@ -51,10 +51,10 @@ from femkit.core.sentence import Sentence, file_number, number_text, numeral, sa
 from femkit.core.units import Dimension, Quantity, UnitError
 from femkit.programs import documents
 from femkit.models import scripts
-from femkit.models.parts import ASSIGNMENT, DATASETS, contract, datasets, material, quantities, quantity_kind
-from femkit.projects import checking
+from femkit.materials.assign import ASSIGNMENT, DATASETS
+from femkit.models.parts import contract, datasets, material, quantities, quantity_kind
 from femkit.projects.addresses import Address
-from femkit.projects.checking import DEFINITION, Checking
+from femkit.projects.checking import DEFINITION, Checking, registered
 from femkit.projects.door import ProjectPart
 from femkit.projects.layout import held
 
@@ -393,7 +393,7 @@ def put(value: Any, unit: str | None) -> Any:
 def _own(c: Checking, part: ProjectPart, path: tuple[str, ...]) -> Sentence | None:
     """The first error ``part``'s own checks find at ``path``; None where they find none."""
     at = key_path(path)
-    for rule in checking.registered().get(c.opened.layout.kinds[part.address.kind].schema_, ()):
+    for rule in registered().get(c.opened.layout.kinds[part.address.kind].schema_, ()):
         mine = [i.sentence for i in rule(c, part) if i.key == at and i.severity == "error"]
         if mine:
             return mine[0]

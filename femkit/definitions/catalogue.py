@@ -27,29 +27,25 @@ from typing import Any, Callable, Mapping
 from femkit.core import actions, persist
 from femkit.core.dirs import CONTROL
 from femkit.core.paths import checkout
-from femkit.core.homerule import HomeRule
 from femkit.core.locks import SUBJECT
 from femkit.core.operations import Context
 from femkit.core import commandline, homerule, reports, states
-from femkit.core.commandline import CommandLine
-from femkit.core.reports import Reports
 from femkit.core.schema import DefinitionError, load_toml, problem_path, render, validate
 from femkit.core.sentence import Sentence, one_of, say, spoken
-from femkit.core.states import StateTable
 from femkit.core.units import UnitTable, Units
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind, StepKindList
 from femkit.definitions.groups import CommandGroup, Groups
 from femkit.definitions.importers import MAPS, Importer, TableRecord, property_of
-from femkit.definitions import engines as engine_files
-from femkit.definitions.engines import Engine, EngineFile, FormulationMap, KeyList, KeyTable
+from femkit.definitions.engines import (Engine, EngineFile, FormulationMap, KeyList, KeyTable, Problems, Route, assembled,
+                                        complete, keeps, programmed, routed, used)
 from femkit.definitions.meshers import ConverterDefinition, MesherDefinition
 from femkit.definitions.programs import Program, ProgramList, is_path, paths
 from femkit.definitions.properties import Property, PropertyList
-from femkit.definitions.stages import ENGINE, PART_SCRIPT, Artifact, ArtifactList, Stages, opened, tool_types
+from femkit.definitions.stages import ENGINE, PART_SCRIPT, Artifact, ArtifactList, Stages, opened
 from femkit.definitions.tools import ToolsTable
 from femkit.programs import documents
-from femkit.schedulers import readers as scheduler_readers
+from femkit.schedulers import readers
 from femkit.definitions.models import (ControlDefinition, EnvironmentDefinition, ManagerKind, Naming, ProcessStart,
                                        SchedulerKind, WhereTable, WhereWords, package_name)
 from femkit.definitions.requests import SCHEMA_CHECK
@@ -349,7 +345,7 @@ def _naming(root: Path, loaded_: Mapping[str, Any]) -> Naming:
     return load_toml(located(root, "naming"), Naming)
 
 
-def _home(root: Path, loaded_: Mapping[str, Any]) -> HomeRule:
+def _home(root: Path, loaded_: Mapping[str, Any]) -> homerule.HomeRule:
     """femkit's home rule, by the core's one load of it (config.md § 2)."""
     return homerule.load(root)
 
@@ -374,7 +370,7 @@ def _schedulers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, SchedulerKi
     `femkit/schedulers/` (jobs.md § 7): a kind without one, or naming roles it does not read, is refused."""
     kinds, errors = _load_dir(root, "schedulers", SchedulerKind), []
     for name, kind in kinds.items():
-        module, file = scheduler_readers(name), located(root, "schedulers", name)
+        module, file = readers(name), located(root, "schedulers", name)
         if module is None and (kind.commands or kind.probe):
             errors.append(DefinitionError(file, [("", say("no reader in {folder} reads the {name} kind's commands",
                                                           folder="femkit/schedulers/", name=name))]))
@@ -412,7 +408,7 @@ def _stages(root: Path, loaded_: Mapping[str, Any]) -> Stages:
     (`engines.Route`)."""
     return load_toml(located(root, "stages"), Stages,
                      {"documents": frozenset(documents.STAGE_DOCUMENTS),
-                      "routes": frozenset(engine_files.Route.model_fields),
+                      "routes": frozenset(Route.model_fields),
                       "types": {f.name: f.metadata["model"] for f in fields(Catalogue)}})
 
 
@@ -469,7 +465,7 @@ def _engines(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Engine]:
     out, errors = {}, []
     for name, declared_ in found.items():
         maps = {key.partition("/")[2]: m for key, m in loaded_["maps"].items() if key.partition("/")[0] == name}
-        out[name], problems = engine_files.assembled(name, declared_, maps)
+        out[name], problems = assembled(name, declared_, maps)
         errors += _engine_errors(root, name, problems)
     errors += [DefinitionError(located(root, "maps", key), [("", say("no engine's folder holds it: {file} is missing",
                                                                      file=located(root, "engines", key.partition("/")[0])
@@ -485,10 +481,10 @@ def state_file(root: Path, machine: str) -> Path:
     return located(root, "states", machine)
 
 
-def _states(root: Path, loaded_: Mapping[str, Any], context: dict | None = None) -> dict[str, StateTable]:
+def _states(root: Path, loaded_: Mapping[str, Any], context: dict | None = None) -> dict[str, states.StateTable]:
     """Every machine's table, each closed and total by its own rules; ``context`` adds what is
     known beside it — the registered operations, for `schema check` (core.md § 7)."""
-    return _load_dir(root, "states", StateTable, context)
+    return _load_dir(root, "states", states.StateTable, context)
 
 
 def templates_dir(root: Path) -> Path:
@@ -509,12 +505,12 @@ def _groups(root: Path, loaded_: Mapping[str, Any], context: dict | None = None)
     return load_toml(located(root, "groups"), Groups, context)
 
 
-def _commandline(root: Path, loaded_: Mapping[str, Any]) -> CommandLine:
+def _commandline(root: Path, loaded_: Mapping[str, Any]) -> commandline.CommandLine:
     """The command line's own declaration, by the core's one load of it (api.md § 4)."""
     return commandline.load(root)
 
 
-def _reports(root: Path, loaded_: Mapping[str, Any]) -> Reports:
+def _reports(root: Path, loaded_: Mapping[str, Any]) -> reports.Reports:
     """femkit's own report lines, by the core's one load of them (web.md § 7.7)."""
     return reports.load(root)
 
@@ -626,7 +622,7 @@ def _environments_run(root: Path, loaded_: Mapping[str, Any]) -> list[Definition
     return out
 
 
-def _engine_errors(root: Path, name: str, found: engine_files.Problems) -> list[DefinitionError]:
+def _engine_errors(root: Path, name: str, found: Problems) -> list[DefinitionError]:
     """The problems of the engine ``name``'s files, each at its file: its `engine.toml`'s, by None,
     and its map's of a formulation, by the formulation's name."""
     return [DefinitionError(located(root, "engines", name) if f is None else located(root, "maps", f"{name}/{f}"),
@@ -636,7 +632,7 @@ def _engine_errors(root: Path, name: str, found: engine_files.Problems) -> list[
 def _engines_used(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
     """Each engine one the run layer's table gives an environment: a map no environment uses is
     refused when it loads (translation.md § 8)."""
-    return [e for name in loaded_["engines"] for e in _engine_errors(root, name, engine_files.used(name, loaded_["tools"]))]
+    return [e for name in loaded_["engines"] for e in _engine_errors(root, name, used(name, loaded_["tools"]))]
 
 
 def _engines_programmed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
@@ -644,14 +640,14 @@ def _engines_programmed(root: Path, loaded_: Mapping[str, Any]) -> list[Definiti
     its solve entry's chain, and each hook a function of its parser (definitions.md § 2.2; translation.md
     § 8)."""
     return [e for name, engine in loaded_["engines"].items()
-            for e in _engine_errors(root, name, engine_files.programmed(engine, loaded_["programs"]))]
+            for e in _engine_errors(root, name, programmed(engine, loaded_["programs"]))]
 
 
 def _engines_routed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
     """What is wrong with each engine's route (definitions.md §§ 2.2, 4), at its keys in its
     `engine.toml` (`engines.routed`)."""
     return [e for name, engine in loaded_["engines"].items()
-            for e in _engine_errors(root, name, engine_files.routed(engine, loaded_["stages"], _tools_of(loaded_)))]
+            for e in _engine_errors(root, name, routed(engine, loaded_["stages"], _tools_of(loaded_)))]
 
 
 def _engines_complete(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
@@ -659,9 +655,9 @@ def _engines_complete(root: Path, loaded_: Mapping[str, Any]) -> list[Definition
     (translation.md § 8; `engines.complete`)."""
     units = Units(loaded_["units"])
     return [e for name, engine in loaded_["engines"].items()
-            for e in _engine_errors(root, name, engine_files.complete(
+            for e in _engine_errors(root, name, complete(
                 engine, loaded_["keys"], loaded_["formulations"], loaded_["properties"], units, loaded_["artifacts"],
-                engine_files.keeps(engine, loaded_["stages"], _tools_of(loaded_))))]
+                keeps(engine, loaded_["stages"], _tools_of(loaded_))))]
 
 
 def _tools_of(loaded_: Mapping[str, Any]) -> Callable[[str], Mapping[str, Any]]:
@@ -757,11 +753,11 @@ def _tools_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError
         kind = held.kinds.get(k)
         if kind is None:
             continue
-        routed = kind.tool not in (None, ENGINE)
-        if routed and row.runs is not None:
+        by_route = kind.tool not in (None, ENGINE)
+        if by_route and row.runs is not None:
             problems.append((("kinds", k, "runs"), say("its tool is one an engine's route names, which runs where its "
                                                        "own row among the {tools} says", tools=kind.tool)))
-        elif not routed and row.runs is None:
+        elif not by_route and row.runs is None:
             problems.append((("kinds", k, "runs"), say("where its tool runs is stated nowhere")))
         elif row.runs is not None:
             place_of(("kinds", k, "runs"), row.runs, shared="engine" not in kind.per)
@@ -799,12 +795,12 @@ def _tools_routed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionErro
         (("engines", engine), say("{engine} has no folder of its own, {folder}: no declaration holds it",
                                   engine=engine, folder=f"engines/{engine}/"))
         for engine in tools.engines if engine not in engines_]
-    routed = {(held.kinds[s.kind].tool, s.tool) for e in engines_.values()
+    route_tools = {(held.kinds[s.kind].tool, s.tool) for e in engines_.values()
               for r in type(e.route.mesh).model_fields if (taken := getattr(e.route.mesh, r)) is not None
               for s in taken.stages if s.kind in held.kinds and held.kinds[s.kind].tool not in (None, ENGINE)}
     problems += [((declarations,), say("{name}, which an engine's route names, has no row: where it runs is this "
                                        "table's", name=name))
-                 for declarations, name in sorted(routed) if name not in tools.routed(declarations)]
+                 for declarations, name in sorted(route_tools) if name not in tools.routed(declarations)]
     return _at(located(root, "tools"), ToolsTable, problems)
 
 
@@ -907,7 +903,7 @@ def managers(ctx: Context) -> dict[str, ManagerKind]:
     return _cached(ctx, "managers")
 
 
-def home(ctx: Context) -> HomeRule:
+def home(ctx: Context) -> homerule.HomeRule:
     """femkit's home rule under the context's definitions, loaded once per invocation: what the install
     script's data carries of it (envs.md § 8)."""
     return _cached(ctx, "home")
@@ -1031,7 +1027,7 @@ def load_stages(root: Path, parts: Mapping[str, str | None] | None = None,
     return held
 
 
-def load_states(root: Path, context: dict | None = None) -> dict[str, StateTable]:
+def load_states(root: Path, context: dict | None = None) -> dict[str, states.StateTable]:
     """Every machine's table; given ``context`` — the registered operations, as `schema check` gives
     them, last — read again against it (core.md § 7)."""
     return typed(root, "states") if context is None else _states(root, {}, context)
@@ -1065,7 +1061,7 @@ class Catalogue:
     managers: dict[str, ManagerKind] = _type("managers/<kind>.toml", ManagerKind, _managers)
     process: ProcessStart = _type("process.toml", ProcessStart, _process)
     naming: Naming = _type("naming.toml", Naming, _naming)
-    home: HomeRule = _type(homerule.FILE, HomeRule, _home)   # the core's name for it: its loader lies below
+    home: homerule.HomeRule = _type(homerule.FILE, homerule.HomeRule, _home)   # the core's name for it: its loader lies below
     programs: dict[str, Program] = _type("programs.toml", Program, _programs)
     schedulers: dict[str, SchedulerKind] = _type("schedulers/<kind>.toml", SchedulerKind, _schedulers)
     where: dict[str, WhereWords] = _type("where.toml", WhereWords, _where)
@@ -1083,11 +1079,11 @@ class Catalogue:
     keys: dict[str, KeyTable] = _type("keys.toml", KeyTable, _keys)
     maps: dict[str, FormulationMap] = _type("engines/<engine>/formulations/<formulation>.toml", FormulationMap, _maps)
     engines: dict[str, Engine] = _type("engines/<engine>/engine.toml", EngineFile, _engines)
-    states: dict[str, StateTable] = _type("states/<machine>.toml", StateTable, _states)
+    states: dict[str, states.StateTable] = _type("states/<machine>.toml", states.StateTable, _states)
     templates: dict[str, Path] = _type("templates/<name>/", None, _templates)
     groups: Groups = _type("groups.toml", Groups, _groups)
-    commandline: CommandLine = _type("commandline.toml", CommandLine, _commandline)
-    reports: Reports = _type("reports.toml", Reports, _reports)
+    commandline: commandline.CommandLine = _type("commandline.toml", commandline.CommandLine, _commandline)
+    reports: reports.Reports = _type("reports.toml", reports.Reports, _reports)
 
 
 #: The catalogue's types, by their names, in the list's order.

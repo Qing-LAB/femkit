@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Issue as IssuePart } from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import { said, useDeclared } from "../kernel/declared";
 import { piecesOf } from "../kernel/sentence";
 import { Actions } from "./ActionButton";
@@ -13,15 +13,15 @@ import "./Issue.css";
 // steps, each drawn as the action it is. A view that can lead from it to its node gives `OpenIssue`.
 
 /** Where a view leads a finding when the person opens it — its node; none: it leads nowhere. */
-export const OpenIssue = createContext<((issue: IssuePart) => void) | null>(null);
+export const OpenIssue = createContext<((issue: schemas.Issue) => void) | null>(null);
 
-export function Issue({ issue, also = [], compact }: { issue: IssuePart; also?: IssuePart[]; compact?: boolean }) {
+export function Issue({ issue, also = [], compact }: { issue: schemas.Issue; also?: schemas.Issue[]; compact?: boolean }) {
   const { page } = useDeclared();
   const look = page.severities[issue.severity];
   const open = useContext(OpenIssue);
-  const where = (i: IssuePart) => [i.file && (i.line ? said(page.says.line, { file: i.file, line: i.line }) : i.file), i.key]
+  const where = (i: schemas.Issue) => [i.file && (i.line ? said(page.says.line, { file: i.file, line: i.line }) : i.file), i.key]
     .filter(Boolean).join(": ") || i.label || i.subject;
-  const lead = (i: IssuePart) => (open ? <Press look="link" onClick={() => open(i)}>{where(i)}</Press> : <span>{where(i)}</span>);
+  const lead = (i: schemas.Issue) => (open ? <Press look="link" onClick={() => open(i)}>{where(i)}</Press> : <span>{where(i)}</span>);
   return (
     <article className={`issue ${compact ? "issue--compact" : ""}`} data-severity={issue.severity}>
       <span className="issue__mark" title={look.label}><Icon name={look.icon} size="sm" label={look.label} /></span>
@@ -50,9 +50,9 @@ export function Issue({ issue, also = [], compact }: { issue: IssuePart; also?: 
 
 /** Every finding, in the order the server gives them — the first is the next step — those of one code
  *  and sentence as one, with their count and each one it is about on demand. */
-export function Issues({ issues }: { issues: IssuePart[] }) {
+export function Issues({ issues }: { issues: schemas.Issue[] }) {
   if (!issues.length) return null;
-  const same = new Map<string, IssuePart[]>();
+  const same = new Map<string, schemas.Issue[]>();
   for (const i of issues) {
     const key = `${i.severity}\u0000${i.code}\u0000${i.message}`;
     same.set(key, [...(same.get(key) ?? []), i]);

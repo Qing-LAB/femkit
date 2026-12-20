@@ -21,17 +21,16 @@ from pydantic import Field
 
 from femkit.config import settings
 from femkit.config.probe import place
-from femkit.core import actions, commandline, dirs, locks, paths, persist, process, reports, text, view
+from femkit.core import actions, commandline, dirs, locks, paths, process, reports, text, view
 from femkit.core.errors import PlanStale, Refused, UsageError
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
-from femkit.core.persist import open_private, private_dir
-from femkit.core.process import GRACE, TAIL_LINES, Identity, end, start_detached, tail
+from femkit.core.persist import open_private, private_dir, read_text, remove
 from femkit.core.schema import DefinitionError, Model
 from femkit.core.sentence import Sentence, count, number_text, say
 from femkit.definitions import catalogue
-from femkit.envs import manager, start
+from femkit.envs import inside, layout, manager, start
+from femkit.envs.state import observe, usable
 from femkit.server import build, health, protocol, startup, supervisor
-from femkit.server.protocol import LOOPBACK, Listen
 from femkit.server.state import (ANSWER, ANSWERED, ATTACH, CLEAN, DETACH, GONE, LISTEN, NEW_CHILD, RESTART, STOP,
                                  TOKEN, does, facts, machine, require)
 from femkit.config.requests import CONFIG_SHOW
@@ -40,7 +39,7 @@ from femkit.server.requests import (DEFAULT_PORT, SERVE_FOREGROUND, SERVE_RESTAR
 
 ANSWER_WAIT = 30.0     # seconds a start or a restart waits for the child to answer
 ASKED = 2.0            # seconds one look at whether the child answers waits for its answer, within ANSWER_WAIT
-STOP_WAIT = GRACE + 5.0   # seconds `stop` waits for the supervisor to end: its grace with its child, and 5 s more
+STOP_WAIT = process.GRACE + 5.0   # seconds `stop` waits for the supervisor to end: its grace with its child, and 5 s more
 
 
 # ------------------------------------------------------------------ requests
@@ -51,17 +50,17 @@ def _socket_here(ctx: Context) -> bool:
     return catalogue.where(ctx)[place(catalogue.schedulers(ctx), ctx.env).where].socket
 
 
-def _target(req: TargetRequest | ServeStatusRequest, ctx: Context) -> Listen:
+def _target(req: TargetRequest | ServeStatusRequest, ctx: Context) -> protocol.Listen:
     """The server a request names: on the socket, or on its port (its schema refuses both); naming
     neither, the one a start naming neither makes here (`_listen`, web.md § 4)."""
     if req.socket:
-        return Listen.unix()
+        return protocol.Listen.unix()
     if req.port is not None:
-        return Listen(port=req.port)
-    return Listen.unix() if _socket_here(ctx) else Listen(port=DEFAULT_PORT)
+        return protocol.Listen(port=req.port)
+    return protocol.Listen.unix() if _socket_here(ctx) else protocol.Listen(port=DEFAULT_PORT)
 
 
-def _holds(ctx: Context, listen: Listen) -> tuple[str, list[dict]]:
+def _holds(ctx: Context, listen: protocol.Listen) -> tuple[str, list[dict]]:
     """What the server's locks' files say holds them, and what ends the hold — the `stop` of the
     running server's state, as its table gives it (api.md § 2.3) — as its JSON (core.md § 5):
     written by `serve start` and handed to the supervisor, which writes it."""
@@ -70,7 +69,7 @@ def _holds(ctx: Context, listen: Listen) -> tuple[str, list[dict]]:
             [a.model_dump(mode="json") for a in m.next(m.states.running, facts(listen.name), "stop")])
 
 
-def _listen(req: ServeRequest, ctx: Context, verb: actions.Verb) -> Listen:
+def _listen(req: ServeRequest, ctx: Context, verb: actions.Verb) -> protocol.Listen:
     """Where ``verb``, `serve start` or `serve foreground`, listens: a Unix socket when asked, or,
     unless TCP is asked, where the place this process runs declares it (`_socket_here`, web.md § 4).
     A port stated beside `--socket` its schema refuses; one stated there without `--tcp` is refused
@@ -80,8 +79,8 @@ def _listen(req: ServeRequest, ctx: Context, verb: actions.Verb) -> Listen:
             raise UsageError(say("the server would listen on a Unix socket here, not on port {port}", port=req.port),
                              (actions.command(verb, tcp=True, port=req.port), actions.command(verb, socket=True)),
                              code="port-without-tcp", subject="port")
-        return Listen.unix()
-    return Listen(port=req.port or DEFAULT_PORT)
+        return protocol.Listen.unix()
+    return protocol.Listen(port=req.port or DEFAULT_PORT)
 
 
 # ------------------------------------------------------------------ what start refuses
@@ -91,14 +90,12 @@ SERVER = "server"   # the server's child, by its name in programs.toml: its modu
 
 def _child(ctx: Context):
     """The server's child as `programs.toml` declares it: its module."""
-    from femkit.envs import inside
     return inside.program(ctx, SERVER)
 
 
 def _child_environment(ctx: Context) -> str:
     """The environment the server's child runs in, as the run layer's table says, `web` (jobs.md
     § 1.3)."""
-    from femkit.definitions import catalogue
     return catalogue.program_environment(ctx, SERVER)
 
 
@@ -106,7 +103,6 @@ def _uses(ctx: Context) -> tuple[str, ...]:
     """The environments a running server uses, each held shared for as long as it runs (web.md § 4):
     the web environment, which runs its child, and the control environment, which runs its
     supervisor — its subject the control environment's name (envs.md § 8.2)."""
-    from femkit.envs import layout
     return (layout.subject(_child_environment(ctx)), dirs.CONTROL)
 
 
@@ -114,8 +110,6 @@ def web_python(ctx: Context) -> str:
     """The Python of the environment the server's child runs in, `web`; refused where that
     environment's state does not allow its use, with that state's own next steps (web.md § 4;
     envs.md § 2.2)."""
-    from femkit.envs import layout
-    from femkit.envs.state import usable
     return str(layout.python(usable(ctx, _child_environment(ctx), "the web server").prefix))
 
 
@@ -138,7 +132,7 @@ def _why(exc: Exception):
     return exc.sentence if isinstance(exc, DefinitionError) else Sentence.plain(exc.strerror or type(exc).__name__)
 
 
-def _preflight(listen: Listen, ctx: Context) -> str:
+def _preflight(listen: protocol.Listen, ctx: Context) -> str:
     """Everything `start` refuses, refused before it detaches (web.md § 4): first what a fresh
     child meets first, config.toml, which everything after it reads; then each declared file the
     child loads before it serves (`startup`) — the project layout, and the page's declaration the
@@ -183,7 +177,7 @@ def _clear_left_socket(path: Path) -> None:
     try:
         probe.connect(str(path))
     except (ConnectionRefusedError, FileNotFoundError):
-        persist.remove(path)
+        remove(path)
         return
     finally:
         probe.close()
@@ -192,7 +186,7 @@ def _clear_left_socket(path: Path) -> None:
                   subject=str(path))
 
 
-def _bind(listen: Listen) -> socket.socket:
+def _bind(listen: protocol.Listen) -> socket.socket:
     """The listening socket, opened once: the supervisor hands it to each child, so the address
     is never free between two children."""
     if listen.socket:
@@ -212,7 +206,7 @@ def _bind(listen: Listen) -> socket.socket:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            sock.bind((LOOPBACK, listen.port))
+            sock.bind((protocol.LOOPBACK, listen.port))
         except OSError as exc:
             sock.close()
             if exc.errno == errno.EADDRINUSE:
@@ -227,11 +221,11 @@ def _bind(listen: Listen) -> socket.socket:
     return sock
 
 
-def _write_token(listen: Listen) -> str:
+def _write_token(listen: protocol.Listen) -> str:
     """A new token. Written under the server's lock, so one left there is an ended server's —
     one it could not remove — and is replaced."""
     token = secrets.token_urlsafe(protocol.TOKEN_BYTES)
-    persist.remove(protocol.token_file(listen.name))
+    remove(protocol.token_file(listen.name))
     with open_private(protocol.token_file(listen.name), "x") as fh:  # exclusively, never through a link
         fh.write(token)
     return token
@@ -240,35 +234,35 @@ def _write_token(listen: Listen) -> str:
 def _read_token(name: str) -> str | None:
     """The server's token; None when its file is gone — a stop may remove it as this reads."""
     try:
-        held = persist.read_text(protocol.token_file(name))
+        held = read_text(protocol.token_file(name))
     except OSError:
         return None
     return held.strip() if held is not None else None
 
 
-def address(listen: Listen, token: str) -> str:
+def address(listen: protocol.Listen, token: str) -> str:
     port = listen.port or DEFAULT_PORT    # a socket's: the local port its forwarding line names
-    return f"http://{LOOPBACK}:{port}/#{protocol.TOKEN}={token}"
+    return f"http://{protocol.LOOPBACK}:{port}/#{protocol.TOKEN}={token}"
 
 
-def forwarding(listen: Listen) -> str | None:
+def forwarding(listen: protocol.Listen) -> str | None:
     if not listen.socket:
         return None
-    return f"ssh -o ExitOnForwardFailure=yes -L {LOOPBACK}:{DEFAULT_PORT}:{listen.socket} {dirs.host()}"
+    return f"ssh -o ExitOnForwardFailure=yes -L {protocol.LOOPBACK}:{DEFAULT_PORT}:{listen.socket} {dirs.host()}"
 
 
 def _end_stale(f) -> list[str]:
     """A stale server's leftovers: a child it names that still runs is ended, the files removed."""
     said = []
     if f.pidfile is not None and f.pidfile.child is not None and f.pidfile.child.alive():
-        end(f.pidfile.child, group=True)   # a child leads its own group, as every child femkit starts
+        process.end(f.pidfile.child, group=True)   # a child leads its own group, as every child femkit starts
         said.append(f"ended its web process, still running, pid {f.pidfile.child.pid}")
-    listen = f.pidfile.listen if f.pidfile else Listen.named(f.name)
+    listen = f.pidfile.listen if f.pidfile else protocol.Listen.named(f.name)
     supervisor.remove_files(listen)
     return said
 
 
-def _wait_answer(listen: Listen, token: str, alive, *, previous: Identity | None = None) -> tuple[bool, str]:
+def _wait_answer(listen: protocol.Listen, token: str, alive, *, previous: process.Identity | None = None) -> tuple[bool, str]:
     """Until the child answers as this server — a child other than ``previous`` — the
     supervisor ends, or ANSWER_WAIT runs out."""
     deadline = time.monotonic() + ANSWER_WAIT
@@ -316,13 +310,13 @@ class ServeOutcome(Outcome):
         return view.Report(blocks=blocks)
 
 
-def _forwarding(listen: Listen) -> actions.Action | None:
+def _forwarding(listen: protocol.Listen) -> actions.Action | None:
     """For a socket, the line to run on the person's own machine, as every step a person runs is."""
     line = forwarding(listen)
     return actions.shell(line) if line else None
 
 
-def _outcome(plan: Plan, status: str, where: Path, listen: Listen, token: str | None,
+def _outcome(plan: Plan, status: str, where: Path, listen: protocol.Listen, token: str | None,
              brought: Sequence[Outcome] = ()) -> ServeOutcome:
     """What a start, a foreground run, a restart or a stop ends with. Where the step that brings the
     page up to date did not finish (``brought``, its outcome; a stop has none), the plan stopped there
@@ -341,7 +335,6 @@ def _outcome(plan: Plan, status: str, where: Path, listen: Listen, token: str | 
 def _start_basis(req: ServeRequest, ctx: Context, verb: actions.Verb) -> dict:
     """Where ``verb`` would listen, that server's state, and the state of the environment it runs
     in: what a start rests on."""
-    from femkit.envs.state import observe
     listen, environment = _listen(req, ctx, verb), _child_environment(ctx)
     return {"state": machine(ctx).observe(facts(listen.name)).value, "listen": listen.as_json(),
             environment: observe(ctx, environment)[1].value}
@@ -381,9 +374,9 @@ def _step(m, f, task: str, argv=None) -> Step:
     return Step(id=task, describe=str(m.said(task, f)), argv=tuple(argv) if argv is not None else None)
 
 
-def _started(plan: Plan) -> tuple[Listen, object]:
+def _started(plan: Plan) -> tuple[protocol.Listen, object]:
     """Where it listens, as the plan rested on it, and its facts read by the start that holds its lock."""
-    listen = Listen.from_json(plan.basis["listen"])
+    listen = protocol.Listen.from_json(plan.basis["listen"])
     return listen, facts(listen.name)
 
 
@@ -420,7 +413,7 @@ class ServeStart:
                 use_fds = {f"<{s}>": locks.held_fd(s) for s in plan.shared}
                 fds = {"<socket>": str(sock.fileno()), "<lock>": str(lock_fd), **{k: str(v) for k, v in use_fds.items()}}
                 argv = [fds.get(a, a) for a in step.argv]   # the plan's command, its descriptors now known
-                held["supervisor"] = start_detached(argv, keep_fds=(sock.fileno(), lock_fd, *use_fds.values()),
+                held["supervisor"] = process.start_detached(argv, keep_fds=(sock.fileno(), lock_fd, *use_fds.values()),
                                                     env=dirs.femkit_env(start.clean(ctx)), cwd=paths.checkout(),
                                                     log=protocol.supervisor_log(listen.name))
                 sock.close()  # the supervisor holds it now
@@ -429,7 +422,7 @@ class ServeStart:
                 observer.note(said)
                 if not ok:
                     for log in (protocol.supervisor_log(listen.name), protocol.log_file(listen.name)):
-                        for line in (tail(log, TAIL_LINES) if log.exists() else []):
+                        for line in (process.tail(log, process.TAIL_LINES) if log.exists() else []):
                             observer.note(f"  {line}")
                     return "failed", protocol.log_file(listen.name)
             return "done", None
@@ -462,7 +455,7 @@ class ServeForeground:
         held: dict = {}
         brought: list[Outcome] = []
 
-        def announce(child: Identity) -> None:
+        def announce(child: process.Identity) -> None:
             def wait() -> None:
                 ok, said = _wait_answer(listen, held["token"], lambda: True)
                 if ok:   # the report `start` ends with, written as every report is (web.md § 7.6)
@@ -519,7 +512,7 @@ def _child_locks(f, force: bool, verb: actions.Verb) -> None:
                       subject=f.name)
 
 
-def _signal(f, sig: int) -> Identity:
+def _signal(f, sig: int) -> process.Identity:
     """Signal the supervisor the pidfile names, only when it is that process (core.md § 8)."""
     who = f.pidfile.supervisor
     if not process.signal(who, sig):
@@ -603,7 +596,7 @@ class ServeStop:
         req = TargetRequest.model_validate(plan.request)
         name = _target(req, ctx).name
         f = facts(name)
-        listen = f.pidfile.listen if f.pidfile else Listen.named(name)
+        listen = f.pidfile.listen if f.pidfile else protocol.Listen.named(name)
         if any(s.id == STOP for s in plan.steps):
             _child_locks(f, req.force, SERVE_STOP)  # again: the page may have started one since the plan
 
@@ -622,9 +615,9 @@ class ServeStop:
                 while going() and time.monotonic() < deadline:
                     time.sleep(protocol.TICK)
                 if going():
-                    end(f.pidfile.supervisor, grace=0)   # alone: in a terminal it may share a group with others
+                    process.end(f.pidfile.supervisor, grace=0)   # alone: in a terminal it may share a group with others
                     if f.pidfile.child:
-                        end(f.pidfile.child, grace=0, group=True)
+                        process.end(f.pidfile.child, grace=0, group=True)
                     supervisor.remove_files(listen)
                     observer.note("it did not end in time: killed")
             return "done", None

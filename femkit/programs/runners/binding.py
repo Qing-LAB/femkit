@@ -13,8 +13,8 @@ import os
 import sys
 
 from femkit.programs import documents
-from femkit.programs.runners import project as _package
-from femkit.programs.runners.project import definitions as _module
+from femkit.programs.runners import project
+from femkit.programs.runners.project import definitions
 
 #: The module's name, as every script of the person's imports it (translation.md § 9).
 MODULE = "project.definitions"
@@ -24,10 +24,10 @@ def bind(values: dict) -> None:
     """`project.definitions` bound to ``values``, each name under `defs` with its value — a table of
     names a mapping, a complex number Python's or `{"complex": [real, imaginary]}` — so a script that
     imports it reads them, and nothing else."""
-    sys.modules.setdefault("project", _package)
-    sys.modules[MODULE] = _module
-    _package.definitions = _module
-    _module.__held__ = values
+    sys.modules.setdefault("project", project)
+    sys.modules[MODULE] = definitions
+    project.definitions = definitions
+    definitions.__held__ = values
 
 
 def put_on_path(folder: str) -> None:

@@ -15,11 +15,11 @@ import json
 import re
 import tomllib
 import types
-import typing
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Annotated, Any, Callable, Generic, Iterable, Iterator, Literal, NamedTuple, TypeVar
+from typing import (TYPE_CHECKING, Annotated, Any, Callable, Generic, Iterable, Iterator, Literal, NamedTuple, TypeVar,
+                    Union, get_args, get_origin)
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel, Strict, ValidationError
 from pydantic.fields import FieldInfo
@@ -28,8 +28,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 from femkit.core import paths, persist
 from femkit.core.errors import Refusal
 from femkit.core.markdown import headings
-from femkit.core.sentence import (BARE, Placeholder, Sentence, in_file, lines, numeral, one_of, parsed, say, spoken,
-                                   toml_line)
+from femkit.core.sentence import (BARE, Sentence, in_file, lines, numeral, one_of, parsed, say, spoken, toml_line)
 
 if TYPE_CHECKING:
     from femkit.core.actions import Action
@@ -198,8 +197,8 @@ def _member(annotation: Any, mark: Any) -> list:
     mark names none (`int`, `literal[…]`)."""
     tagged = []
     for arg in _union_args(annotation):
-        inner, metadata = (typing.get_args(arg)[0], typing.get_args(arg)[1:]) \
-            if typing.get_origin(arg) is typing.Annotated else (arg, ())
+        inner, metadata = (get_args(arg)[0], get_args(arg)[1:]) \
+            if get_origin(arg) is Annotated else (arg, ())
         if any(getattr(m, "tag", None) == mark for m in metadata):
             tagged.append(inner)
         elif isinstance(inner, type) and issubclass(inner, BaseModel) and (
@@ -210,10 +209,10 @@ def _member(annotation: Any, mark: Any) -> list:
 
 def _union_args(annotation: Any) -> list:
     """A union's members as written, each with its own annotations kept, through an outer `Annotated`."""
-    if typing.get_origin(annotation) is typing.Annotated:
-        return _union_args(typing.get_args(annotation)[0])
-    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
-        return list(typing.get_args(annotation))
+    if get_origin(annotation) is Annotated:
+        return _union_args(get_args(annotation)[0])
+    if get_origin(annotation) in (Union, types.UnionType):
+        return list(get_args(annotation))
     return [annotation]
 
 
@@ -647,19 +646,19 @@ def render_arguments(arguments: list[str], values: dict[str, str | None]) -> lis
 
 def alternatives(annotation: Any) -> list[Any]:
     """What an annotation may hold, through `Annotated`, `Optional` and unions; never `None`."""
-    if typing.get_origin(annotation) is typing.Annotated:
-        return alternatives(typing.get_args(annotation)[0])
-    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
-        return [a for arg in typing.get_args(annotation) for a in alternatives(arg)]
+    if get_origin(annotation) is Annotated:
+        return alternatives(get_args(annotation)[0])
+    if get_origin(annotation) in (Union, types.UnionType):
+        return [a for arg in get_args(annotation) for a in alternatives(arg)]
     return [] if annotation is type(None) else [annotation]
 
 
 def optional(annotation: Any) -> bool:
     """Whether an annotation allows `None`, through `Annotated` and unions."""
-    if typing.get_origin(annotation) is typing.Annotated:
-        return optional(typing.get_args(annotation)[0])
-    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
-        return any(optional(a) for a in typing.get_args(annotation))
+    if get_origin(annotation) is Annotated:
+        return optional(get_args(annotation)[0])
+    if get_origin(annotation) in (Union, types.UnionType):
+        return any(optional(a) for a in get_args(annotation))
     return annotation is type(None)
 
 
@@ -670,25 +669,25 @@ def classes(annotation: Any) -> list[type[BaseModel]]:
 
 def keys_of(annotation: Any) -> Any:
     """A table's keys' annotation; None when it holds no table."""
-    tables = [a for a in alternatives(annotation) if typing.get_origin(a) is dict]
-    return typing.get_args(tables[0])[0] if tables else None
+    tables = [a for a in alternatives(annotation) if get_origin(a) is dict]
+    return get_args(tables[0])[0] if tables else None
 
 
 def values_of(annotation: Any) -> Any:
     """A table's values' annotation; None when it holds no table."""
-    tables = [a for a in alternatives(annotation) if typing.get_origin(a) is dict]
-    return typing.get_args(tables[0])[1] if tables else None
+    tables = [a for a in alternatives(annotation) if get_origin(a) is dict]
+    return get_args(tables[0])[1] if tables else None
 
 
 def items_of(annotation: Any) -> Any:
     """A list's items' annotation; None when it holds no list."""
-    lists = [a for a in alternatives(annotation) if typing.get_origin(a) in (list, tuple)]
-    return (typing.get_args(lists[0]) or (str,))[0] if lists else None
+    lists = [a for a in alternatives(annotation) if get_origin(a) in (list, tuple)]
+    return (get_args(lists[0]) or (str,))[0] if lists else None
 
 
 def allowed(annotation: Any) -> list[Any]:
     """Every value a `Literal` among its alternatives allows, text or not."""
-    return [v for a in alternatives(annotation) if typing.get_origin(a) is typing.Literal for v in typing.get_args(a)]
+    return [v for a in alternatives(annotation) if get_origin(a) is Literal for v in get_args(a)]
 
 
 def closed(annotation: Any) -> list[str]:
@@ -735,8 +734,8 @@ class Measure(Model, Generic[V]):
         """`Measure` for one number; `MeasureList` for a point or a range, `MeasureListList` for a
         line: a name a format page heads it with."""
         depth, held = 0, params[0]
-        while typing.get_origin(held) is list:
-            depth, held = depth + 1, typing.get_args(held)[0]
+        while get_origin(held) is list:
+            depth, held = depth + 1, get_args(held)[0]
         return cls.__name__ + "List" * depth
 
 
@@ -857,11 +856,11 @@ def field_extras(field: FieldInfo) -> dict:
     found: dict = {}
 
     def walk(annotation: Any) -> None:
-        if typing.get_origin(annotation) is typing.Annotated:
-            for meta in typing.get_args(annotation)[1:]:
+        if get_origin(annotation) is Annotated:
+            for meta in get_args(annotation)[1:]:
                 if isinstance(meta, FieldInfo) and isinstance(meta.json_schema_extra, dict):
                     found.update(meta.json_schema_extra)
-        for arg in typing.get_args(annotation):
+        for arg in get_args(annotation):
             walk(arg)
 
     walk(field.annotation)
@@ -987,7 +986,7 @@ def choices(field: FieldInfo, ctx: "Context | None") -> tuple[str, list[str]] | 
 def _closed_list(annotation: Any) -> list[Any]:
     """Every value ``annotation`` allows, when it allows nothing but a `Literal`'s values."""
     options = alternatives(annotation) if annotation is not None else []
-    return allowed(annotation) if options and all(typing.get_origin(a) is typing.Literal for a in options) else []
+    return allowed(annotation) if options and all(get_origin(a) is Literal for a in options) else []
 
 
 def references(instance: BaseModel, at: tuple = ()) -> Iterator[tuple[tuple, str, str, str]]:

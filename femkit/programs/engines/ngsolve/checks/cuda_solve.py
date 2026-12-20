@@ -17,6 +17,10 @@ from pathlib import Path
 from femkit.programs import summary
 from femkit.programs.cuda import current_device, require_device_pointer
 from femkit.programs.engines.ngsolve.checks.common import projected, relative_residual, start, versions
+# after common, which imports mpi4py first: MPI starts before Netgen and NGSolve (`start`)
+from netgen.geom2d import unit_square
+from ngsolve import BilinearForm, GridFunction, H1, LinearForm, Mesh, Norm, TaskManager, dx, grad, x
+from ngsolve.krylovspace import CGSolver
 
 
 def main(argv: list[str]) -> int:
@@ -26,9 +30,7 @@ def main(argv: list[str]) -> int:
     work = Path(argv[0])
     start(int(argv[1]))
     os.environ["NGS_CUDA_DEVICE_INDEX"] = "0"
-    from netgen.geom2d import unit_square
-    from ngsolve import BilinearForm, GridFunction, H1, LinearForm, Mesh, Norm, TaskManager, dx, grad, x
-    from ngsolve.krylovspace import CGSolver
+    # here, after the device index is set: NGSolve's CUDA module reads it as it loads
     from ngsolve.ngscuda import DevCGSolver, DevSparseMatrix, UnifiedVector
 
     print(f"device: {current_device()}")

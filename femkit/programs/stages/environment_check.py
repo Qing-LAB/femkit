@@ -19,6 +19,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import gmsh   # the environment's own: its version is the one this check ran
+
 from femkit.programs import summary
 
 #: The square's corners, counter-clockwise from the origin, and its sides between them, in order:
@@ -32,8 +34,6 @@ SIZE = 0.25
 
 def regions() -> int:
     """How many of the square's groups hold elements once Gmsh meshed it."""
-    import gmsh  # the environment's own
-
     gmsh.model.add("square")
     for x, y in CORNERS:
         gmsh.model.geo.addPoint(x, y, 0.0, SIZE)
@@ -52,8 +52,6 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1:
         print("usage: python -P -m femkit.programs.stages.environment_check WORK", file=sys.stderr)
         return 2
-    import gmsh  # the environment's own, the version this check ran
-
     gmsh.initialize(readConfigFiles=False)   # Gmsh as it ships: no settings file of yours read
     try:
         found = regions()

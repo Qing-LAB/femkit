@@ -30,20 +30,16 @@ from femkit.core.schema import (DefinitionError, Model, as_reference, field_extr
                                 validate, whole)
 from femkit.core.sentence import Sentence, lines, say, spoken
 from femkit.definitions.models import CONSTRAINT, package_name
-from femkit.envs import state as env_state
+from femkit.envs.state import DeclaredPackages
 from femkit.models.definitions import Definition
 from femkit.models.parts import cited, missing
 from femkit.projects import door, location
-from femkit.projects import layout as layouts
+from femkit.projects.layout import read_once
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import ProjectPart
 from femkit.projects.project import PROJECT_FILE
 from femkit.projects.schemas import PartFile
 
-#: A conda package as the project file names it: its name, and the version it is held to, as conda
-#: reads a constraint (`scikit-image`, `scikit-image>=0.24`) — the one form of a constraint.
-PACKAGE = CONSTRAINT
 #: A module's name, as `import` names it: `skimage`, `scipy.signal`.
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
@@ -56,7 +52,7 @@ PACKAGES_SECTION = "1-install.md#your-scripts-own-packages"
 class Package(Model):
     """A conda package whose module a script imports by a name other than the package's own."""
 
-    conda: str = matching(PACKAGE, description="the conda package, with a version where one is needed: "
+    conda: str = matching(CONSTRAINT, description="the conda package, with a version where one is needed: "
                                                "`scikit-image>=0.24`")
     module: str = matching(MODULE, description="the name a script imports it by: `skimage`")
 
@@ -64,14 +60,14 @@ class Package(Model):
 class PipPackage(Model):
     """A package from pip, and the name a script imports it by (models.md § 2)."""
 
-    pip: str = matching(PACKAGE, description="the pip package, with a version where one is needed: "
+    pip: str = matching(CONSTRAINT, description="the pip package, with a version where one is needed: "
                                              "`example-tool>=1.2`")
     module: str = matching(MODULE, description="the name a script imports it by: `example_tool`")
 
 
 #: One entry of a project's list of packages: a conda package by its name, or a table naming the conda
 #: or pip package and the module a script imports it by (models.md § 2).
-Entry = Annotated[str, Field(pattern=whole(PACKAGE.pattern))] | Package | PipPackage
+Entry = Annotated[str, Field(pattern=whole(CONSTRAINT.pattern))] | Package | PipPackage
 
 
 class ProjectFile(PartFile):
@@ -95,7 +91,7 @@ class ProjectFile(PartFile):
                                   json_schema_extra={"doc": "models.md § 2", "manual": PACKAGES_SECTION})
 
 
-def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
+def check(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
     """The project file's own rules (projects.md § 3, models.md § 3). A part the project file does
     not name, but which a name it holds without a file most likely misspells, is that name's
     finding alone (`parts.cited`): one mistake, said once, its right value the list with the name
@@ -114,7 +110,7 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
                               sentence=say("the {kind} {name} is not listed in the project file, so it is not used",
                                            kind=spoken(kind), name=other))
     for entry in listed(data):
-        constraint = PACKAGE.fullmatch(_name(entry))
+        constraint = CONSTRAINT.fullmatch(_name(entry))
         name, version = constraint.group("name"), constraint.group("version")
         holding = sorted(e for e in c.taking if name in c.held.get(e, ()))
         if holding:
@@ -165,7 +161,7 @@ class Listed(Model):
     packages: list[Entry] = Field(default_factory=list, description=ProjectFile.model_fields["packages"].description)
 
 
-def declared(ctx: Context) -> env_state.DeclaredPackages:
+def declared(ctx: Context) -> DeclaredPackages:
     """Every package the projects under the projects root list in their one list, as each writes it
     (models.md § 2; envs.md § 3.6) — the conda ones, and the pip ones apart: what each environment
     that takes them is installed with on this machine beside femkit's own set. Each project file is
@@ -180,8 +176,8 @@ def declared(ctx: Context) -> env_state.DeclaredPackages:
     try:
         found = location.projects(ctx)
     except Refusal:
-        return env_state.DeclaredPackages()
-    layout = layouts.read_once(ctx)
+        return DeclaredPackages()
+    layout = read_once(ctx)
     for project in found:
         file = project.path(PROJECT_FILE)
 
@@ -204,7 +200,7 @@ def declared(ctx: Context) -> env_state.DeclaredPackages:
             continue
         packages += [_name(e) for e in held.packages if not isinstance(e, PipPackage)]
         pip += [e.pip for e in held.packages if isinstance(e, PipPackage)]
-    return env_state.DeclaredPackages(packages=packages, pip=pip, notes=notes)
+    return DeclaredPackages(packages=packages, pip=pip, notes=notes)
 
 
 def _why(exc: DefinitionError | OSError) -> Sentence:

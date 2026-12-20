@@ -21,7 +21,7 @@ from femkit.core.schema import DefinitionError, Model, key_path
 from femkit.core.sentence import Sentence, command_words, count, numeral, say, toml_line
 from femkit.config.requests import EMPTIES, OPTION_KEYS, PathRequest, SetRequest, ShowRequest, ThemeRequest
 from femkit.config.requests import CONFIG_INIT, CONFIG_PATH, CONFIG_SET, CONFIG_SHOW, CONFIG_THEME
-from femkit.definitions import theme as themes
+from femkit.definitions import theme
 
 
 
@@ -206,8 +206,8 @@ THEME = "theme.toml"
 #: commented out under its help; the colour-blind preset, each colour it sets under its help.
 DEFAULTS: dict[str, Callable[[Path], str]] = {
     settings.FILE_NAME + ".default": settings.template_text,
-    THEME + ".default": themes.template,
-    "theme-colorblind.toml.default": themes.preset_template,
+    THEME + ".default": theme.template,
+    "theme-colorblind.toml.default": theme.preset_template,
 }
 
 
@@ -218,7 +218,7 @@ DEFAULT = "default:"
 def _defaults(root: Path) -> dict[str, tuple[str, str | None]]:
     """Each file `config init` writes to copy, by its name: the text it should hold, and its SHA-256 now
     — none where there is no file."""
-    return {name: (text(root), persist.sha256(dirs.config_dir() / name)) for name, text in DEFAULTS.items()}
+    return {name: (default_text(root), persist.sha256(dirs.config_dir() / name)) for name, default_text in DEFAULTS.items()}
 
 
 class DefaultRow(Model):
@@ -399,9 +399,9 @@ def config_theme(req: ThemeRequest, ctx: Context) -> ThemeResult:
                          at=exc.start + 1))])
     if written is None:
         return ThemeResult(file=str(file), present=False)
-    laid = themes.laid(written, file, ctx.definitions)
-    shipped = themes.sheet(themes.load(ctx.definitions))
-    css = themes.sheet(laid.theme).changed(shipped).css(f"your theme, {file}, laid over femkit's") \
+    laid = theme.laid(written, file, ctx.definitions)
+    shipped = theme.sheet(theme.load(ctx.definitions))
+    css = theme.sheet(laid.theme).changed(shipped).css(f"your theme, {file}, laid over femkit's") \
         if laid.taken else ""
     return ThemeResult(file=str(file), present=True, issues=laid.issues, css=css,
                        values=[ThemeValue(key=key_path(at), value=toml_line(v)) for at, v in laid.taken])

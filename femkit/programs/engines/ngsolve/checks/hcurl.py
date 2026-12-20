@@ -15,28 +15,34 @@ import math
 import sys
 from pathlib import Path
 
+import meshio
+import numpy
+
 from femkit.programs import summary
 from femkit.programs.engines.ngsolve.checks.common import projected, relative_residual, start, versions
+# after common, which imports mpi4py first: MPI starts before Netgen and NGSolve (`start`)
+import netgen.meshing
+from netgen.csg import unit_cube
+from ngsolve import (BilinearForm, CoefficientFunction, GridFunction, HCurl, InnerProduct, LinearForm, Mesh, Norm,
+                     Preconditioner, TaskManager, VTKOutput, curl, dx)
+from ngsolve.krylovspace import CGSolver
 
 FIELDS = ("E_real", "E_imag")
 
 
 def _check_export(work: Path, stem: str) -> None:
     """The exported field reads back with finite points and both field components."""
-    import meshio
-    import numpy as np
-
     files = sorted(work.glob(stem + "*.vtu"))
     if not files:
         raise RuntimeError("the field export wrote no .vtu file")
     for path in files:
         mesh = meshio.read(path)
         points = len(mesh.points)
-        if points <= 0 or not sum(len(b.data) for b in mesh.cells) or not np.isfinite(mesh.points).all():
+        if points <= 0 or not sum(len(b.data) for b in mesh.cells) or not numpy.isfinite(mesh.points).all():
             raise RuntimeError(f"{path.name}: empty or non-finite mesh")
         for name in FIELDS:
             values = mesh.point_data.get(name)
-            if values is None or values.shape != (points, 3) or not np.isfinite(values).all():
+            if values is None or values.shape != (points, 3) or not numpy.isfinite(values).all():
                 raise RuntimeError(f"{path.name}: field {name} is missing or not finite")
 
 
@@ -47,12 +53,6 @@ def main(argv: list[str]) -> int:
     work, threads = Path(argv[0]), int(argv[1])
     comm = start(threads)
     distributed = comm.size > 1
-
-    import netgen.meshing
-    import ngsolve
-    from netgen.csg import unit_cube
-    from ngsolve import (BilinearForm, CoefficientFunction, GridFunction, HCurl, InnerProduct, LinearForm,
-                         Mesh, Norm, TaskManager, VTKOutput, curl)
 
     if distributed:
         if comm.rank == 0:
@@ -66,14 +66,12 @@ def main(argv: list[str]) -> int:
     space = HCurl(mesh, order=1, complex=True, dirichlet=".*")
     trial, test = space.TnT()
     form = BilinearForm(space)
-    form += InnerProduct(curl(trial), curl(test)) * ngsolve.dx
-    form += InnerProduct(trial, test) * ngsolve.dx
+    form += InnerProduct(curl(trial), curl(test)) * dx
+    form += InnerProduct(trial, test) * dx
     load = LinearForm(space)
-    load += InnerProduct(CoefficientFunction((1.0 + 0.25j, 0.0, 0.0)), test) * ngsolve.dx
+    load += InnerProduct(CoefficientFunction((1.0 + 0.25j, 0.0, 0.0)), test) * dx
     solution = GridFunction(space, name="E")
     if distributed:
-        from ngsolve import Preconditioner
-        from ngsolve.krylovspace import CGSolver
         preconditioner = Preconditioner(form, "local")
     with TaskManager():
         form.Assemble()

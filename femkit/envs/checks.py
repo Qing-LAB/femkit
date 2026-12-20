@@ -18,7 +18,6 @@ from pathlib import Path
 from femkit.core import clock, dirs, paths
 from femkit.core.operations import Context, Plan, Step, run_steps
 from femkit.core import persist
-from femkit.core.persist import write_json
 from femkit.core.schema import render
 from femkit.core.sentence import count, number_text
 from femkit.definitions import catalogue
@@ -315,7 +314,7 @@ def run_validation(ctx: Context, r: Runner, check_fingerprint: str, held: Checks
             kept.update(ran)  # judged together: a kept GPU outcome against a reference that ran again
             kept = agree(r.env, kept)
             recorded.extend(kept[c.id] for c in r.env.checks if c.id in kept)
-            write_json(layout.checks_file(r.prefix), ChecksRecord(
+            persist.write_json(layout.checks_file(r.prefix), ChecksRecord(
                 check_fingerprint=check_fingerprint, outcomes=recorded,
                 time=clock.stamp(ctx.now())).model_dump())
             return "done", None

@@ -25,8 +25,7 @@ from femkit.core.operations import Context
 from femkit.core.persist import TOMLDocument, document_set, plain_value, read_document, write_document
 from femkit.core.schema import DefinitionError, Model, classes, closed, described, field_extras, load_toml, validate
 from femkit.core.sentence import Sentence, say
-from femkit.definitions import catalogue
-from femkit.definitions.catalogue import shipped, templates_dir
+from femkit.definitions.catalogue import shipped, templates_dir, units
 
 FILE_NAME = "config.toml"
 #: The two operations that write it, by their names: `config init` and `config set`. Their verbs are
@@ -50,15 +49,15 @@ INSTALL_SECTION = f"{MANUAL}#install"
 PROJECTS_ROOT_SECTION = "2-start-a-project.md#your-projects-root"
 
 
-def _unset(text: str, **more: Any) -> dict:
-    """A key's annotations (config.md § 3.1): ``text``, what its absence means — its default, or
+def _unset(when_unset: str, **more: Any) -> dict:
+    """A key's annotations (config.md § 3.1): ``when_unset``, what its absence means — its default, or
     what it blocks; ``ask``, the question `config init` asks while it is unset; ``beside``, what is
     measured here and shown beside that question; ``propose``, what `config init` proposes it from;
     ``cli``, the option `config init` takes it by where its name is not that; ``empty``, for a list
     stated empty by a flag of `config init`'s and `config set`'s — and by the answer `none` to its
     question — that flag's field and what an empty list says (config.md § 3.2); ``manual``, its
     place in the manual (core.md § 2); ``doc``."""
-    return {"unset": text, **more}
+    return {"unset": when_unset, **more}
 
 
 #: A key's `empty` annotation (`_unset`): the field of `config init`'s and `config set`'s requests
@@ -437,7 +436,7 @@ def upload_limit(ctx: Context) -> UploadLimit | None:
     operation's refusal and the web adapter's cap on an upload's body alike (config.md § 3.1); none
     while it is unset, which the operation refuses."""
     limit = load(ctx).config.web.upload_max_mb
-    return None if limit is None else UploadLimit(limit, catalogue.units(ctx).megabytes(limit))
+    return None if limit is None else UploadLimit(limit, units(ctx).megabytes(limit))
 
 
 def value_of(config: UserConfig, k: Key) -> Any:

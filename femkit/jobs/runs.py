@@ -38,21 +38,19 @@ from femkit.core import clock, dirs, persist, process, reading, schema, states
 from femkit.core.errors import Busy
 from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
-from femkit.core.schema import DefinitionError, Model, load_toml
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions import catalogue
-from femkit.programs import documents
-from femkit.programs.stages import finished as reader
-from femkit.programs.documents import BEFORE, CHECKED, ENDED, INSTALL, OUTPUTS, SHARED
+from femkit.programs.stages import finished
+from femkit.programs.documents import BEFORE, CHECKED, ENDED, INSTALL, OUTPUTS, SETS, SHARED
 from femkit.programs.documents import CLOSED
-from femkit.definitions.stages import document as model
+from femkit.definitions.stages import document
 from femkit.jobs import folders, layout
 from femkit.jobs.request import JobRequest, context
 
 
 # ------------------------------------------------------------------ the records (jobs.md § 5.1)
 
-class RunJob(Model):
+class RunJob(schema.Model):
     """A process a record names, by its address: on a machine without a scheduler, a job's script or
     a run's (jobs.md §§ 5.1, 5.4)."""
 
@@ -76,10 +74,10 @@ class RunJob(Model):
 
 #: The install of its environment a run entered, as the opener hands it back and `started.json` holds
 #: it, in the shape of the stage programs' document it is (jobs.md §§ 4, block 9; 4.1; 5.1).
-RunInstall = model(INSTALL)
+RunInstall = document(INSTALL)
 
 
-class RunStarted(Model):
+class RunStarted(schema.Model):
     """`started.json`, written by the run script, its first write and the run's address (jobs.md § 4,
     block 4): when, the host, its process, its start time and the boot; with a scheduler, the job ID
     and the cluster; the wall it was told; every value the scheduler granted as its variable held it;
@@ -134,7 +132,7 @@ class RunStarted(Model):
         return began + timedelta(seconds=self.told) if began is not None and self.told is not None else None
 
 
-class JobEnded(Model):
+class JobEnded(schema.Model):
     """`end-NNN.json`, a job's end record, written once by `job.sh`'s exit trap as one start of the job
     ends, named by that start's number (jobs.md §§ 4.2, 5.1): when, the status it exited with, and the
     stop signal that ended it. It names no stage. Read or not, it says the job ended."""
@@ -146,7 +144,7 @@ class JobEnded(Model):
                                                          "null where none did")
 
 
-class Gone(Model):
+class Gone(schema.Model):
     """A start found over with no end of its own, written once by the first reader that finds it so
     (jobs.md §§ 4.2, 5.1): a run's `gone.json`, the job's word, with no `ended.json`; a job's
     `gone-NNN.json`, its cut-off record, for a start with no end record, written on the job's own
@@ -157,7 +155,7 @@ class Gone(Model):
     found: str = Field(description="what it found")
 
 
-class Cancelled(Model):
+class Cancelled(schema.Model):
     """`cancel.json`, written by `job cancel` once its signal was sent (jobs.md § 5.4)."""
 
     time: str = Field(description="when the signal was sent")
@@ -166,17 +164,17 @@ class Cancelled(Model):
 #: `ended.json`, written by the run script: how the command ended, or why the script stopped before
 #: its end — never on a stop signal — its reason a code and its sentence (jobs.md §§ 4, 5.1), in the
 #: shape of the stage programs' document it is, which the one reader of "finished" reads too.
-RunEnded = model(ENDED)
+RunEnded = document(ENDED)
 #: Each record a run's facts read that its run script and its readers write, by its role in the
 #: catalogue: its model.
-RECORDS: dict[str, type[Model]] = {"started": RunStarted, "ended": RunEnded, "gone": Gone, "cancel": Cancelled}
+RECORDS: dict[str, type[schema.Model]] = {"started": RunStarted, "ended": RunEnded, "gone": Gone, "cancel": Cancelled}
 #: Each record a stage's check writes, and the verdict of the program its request runs before its
 #: command, by the stage programs' document it holds — named there once, `documents.RECORDS` — its
 #: file the one the catalogue says holds it (jobs.md § 5.1): its model.
-CHECKS: dict[str, type[Model]] = {CHECKED: model(CHECKED), OUTPUTS: model(OUTPUTS), BEFORE: model(BEFORE)}
+CHECKS: dict[str, type[schema.Model]] = {CHECKED: document(CHECKED), OUTPUTS: document(OUTPUTS), BEFORE: document(BEFORE)}
 
 
-def write(file: Path, record: Model) -> Path:
+def write(file: Path, record: schema.Model) -> Path:
     """A record, written whole by its one writer."""
     return persist.write_json(file, record.model_dump(mode="json", by_alias=True))
 
@@ -184,7 +182,7 @@ def write(file: Path, record: Model) -> Path:
 def request_of(ctx: Context, folder: Path) -> JobRequest:
     """A request — a stage folder's, a job folder's, a run's own copy — by the one reader, its names
     held to the catalogue's (jobs.md § 2); a `DefinitionError` when it does not load."""
-    return load_toml(folder / layout.read_once(ctx).name("request"), JobRequest, context(layout.reserved(ctx)))
+    return schema.load_toml(folder / layout.read_once(ctx).name("request"), JobRequest, context(layout.reserved(ctx)))
 
 
 # ------------------------------------------------------------------ a stage folder's runs
@@ -415,10 +413,10 @@ class RunFacts:
     def outputs_exact(self) -> bool:
         """Its `outputs.json` reads and records exactly the outputs its own request lists, a folder by
         the files under it, one at least — by the one reader of "finished"'s own rule of it
-        (`reader.exactly`; jobs.md § 5.2, rule 1); false where either does not read."""
+        (`finished.exactly`; jobs.md § 5.2, rule 1); false where either does not read."""
         held = self[OUTPUTS]
         return self.request is not None and held.reads and \
-            reader.exactly(reader.of_sets(self.request.outputs, self.request.sets), held.value.files)
+            finished.exactly(finished.of_sets(self.request.outputs, self.request.sets), held.value.files)
 
     @property
     def finished(self) -> bool:
@@ -430,7 +428,7 @@ class RunFacts:
 
         if self.request is None:
             return False
-        return reader.holds(self.request.model_dump(mode="json"), plain("ended"), plain(CHECKED), plain(OUTPUTS))
+        return finished.holds(self.request.model_dump(mode="json"), plain("ended"), plain(CHECKED), plain(OUTPUTS))
 
     @property
     def started(self) -> RunStarted | None:
@@ -502,7 +500,7 @@ def _request(ctx: Context, run: Path) -> JobRequest | None:
     """A run's own copy of its request, by the one reader; none where it does not read."""
     try:
         return request_of(ctx, run)
-    except DefinitionError:
+    except schema.DefinitionError:
         return None
 
 
@@ -637,7 +635,7 @@ def count(ctx: Context, f: RunFacts) -> dict[str, int]:
     if not names:
         return {}
     m, files = set_machine(ctx), layout.read_once(ctx)
-    index = schema.read_record(run / files.record(documents.SETS), model(documents.SETS))
+    index = schema.read_record(run / files.record(SETS), document(SETS))
     taken = {s.name for s in index.value.sets if s.taken_from} if index.reads else set()
     held = [set_word(ctx, run / n) for n in names]
     done = m.states.done
@@ -676,13 +674,13 @@ def words(f: RunFacts, state: Enum, m: states.Machine) -> str:
     return "; ".join(out)
 
 
-def held_sentence(held: Model) -> Sentence:
+def held_sentence(held: schema.Model) -> Sentence:
     """A sentence a stage's program wrote into a record of its run (`documents.SENTENCE`), as its
     model reads it, back whole: its template and its values (core.md § 12)."""
     return Sentence.of(held.model_dump(by_alias=True))
 
 
-def _said(reason: Model | None) -> Sentence:
+def _said(reason: schema.Model | None) -> Sentence:
     """A verdict's reason, a code and its sentence (`documents.CODED`), as a person reads it: its
     sentence whole; none given said so."""
     return held_sentence(reason.sentence) if reason is not None else say("no reason given")
@@ -757,7 +755,7 @@ def shared(ctx: Context, run: Path) -> schema.Read:
     """A run's record of what it shared, `shared.json` — each share, the run it was read in and how
     that run was found — read by its one model through the run door (jobs.md § 5.1): there or not,
     and why it does not read."""
-    return schema.read_record(shared_file(ctx, run), model(SHARED))
+    return schema.read_record(shared_file(ctx, run), document(SHARED))
 
 
 def came_from(run: Path, share: Any) -> tuple[Path, Path]:

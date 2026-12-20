@@ -24,10 +24,9 @@ from femkit.core.schema import (Measured, Model, allowed, classes, field_extras,
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.materials.assign import ASSIGNMENT, DATASETS, GROUP, PROPERTY
 from femkit.materials.material import Answer, answering
-from femkit.projects import door
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking
-from femkit.projects.door import Opened, ProjectPart
+from femkit.projects.door import Opened, ProjectPart, known, named
 from femkit.projects.layout import held
 from femkit.models import scripts
 
@@ -116,7 +115,7 @@ def material(opened: Opened, name: str) -> ProjectPart | None:
     """The material ``name`` names, loaded (materials.md § 4): `GLOBAL/<name>` the global
     library's; any other the project's own first, then the library's. None for one in neither, or
     one that does not load."""
-    found = door.named(opened, opened.layout.objects[PROPERTY].part, name)
+    found = named(opened, opened.layout.objects[PROPERTY].part, name)
     return found if found is not None and found.data is not None else None
 
 
@@ -160,9 +159,9 @@ def missing(c: Checking, part: ProjectPart) -> Iterator[Missing]:
     of the global library of a kind with one (projects.md § 3; materials.md § 4)."""
     layout = c.opened.layout
     for location, ref, name, how in references(part.data):
-        if ref not in layout.kinds or door.named(c.opened, ref, name) is not None:
+        if ref not in layout.kinds or named(c.opened, ref, name) is not None:
             continue
-        there = sorted(set(door.known(c.opened, ref)))
+        there = sorted(set(known(c.opened, ref)))
         yield Missing(location, how, name, ref, there, nearest(name, there))
 
 

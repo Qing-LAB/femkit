@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Iterable, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field as Describe
+import pydantic
 
 from femkit.core import reports
 from femkit.core.actions import Action, Effect, Fill
@@ -26,20 +26,20 @@ class Field(Model):
     """One value as a person sees it, and the action that writes it: a setting, or a key a part's
     file may hold (web.md § 7.3)."""
 
-    label: str = Describe(description="what it is called")
-    key: str | None = Describe(default=None, description="for a key a file may hold, its path from the file's top, as "
+    label: str = pydantic.Field(description="what it is called")
+    key: str | None = pydantic.Field(default=None, description="for a key a file may hold, its path from the file's top, as "
                                                          "a finding names it (`Issue.key`)",
                                json_schema_extra={"doc": "web.md § 8.3"})
-    required: bool = Describe(default=False, description="whether what holds it must state it")
-    value: str | None = Describe(default=None, description="its value as its file writes it, in TOML; none when unset")
-    json_schema: dict[str, Any] = Describe(default_factory=dict, description="the JSON schema of what it may hold, "
+    required: bool = pydantic.Field(default=False, description="whether what holds it must state it")
+    value: str | None = pydantic.Field(default=None, description="its value as its file writes it, in TOML; none when unset")
+    json_schema: dict[str, Any] = pydantic.Field(default_factory=dict, description="the JSON schema of what it may hold, "
                                            "with a quantity's units as `units` and `unit`")
-    help: Help | None = Describe(default=None, description="its sentence, and the manual's chapter that "
+    help: Help | None = pydantic.Field(default=None, description="its sentence, and the manual's chapter that "
                                                                    "explains it")
-    set: Action | None = Describe(default=None, description="the action that writes it; its value is the fill")
+    set: Action | None = pydantic.Field(default=None, description="the action that writes it; its value is the fill")
 
     @classmethod
-    def keys(cls, model: type[BaseModel], text: str | None, declared: Iterable[DeclaredKey],
+    def keys(cls, model: type[pydantic.BaseModel], text: str | None, declared: Iterable[DeclaredKey],
              units: Units) -> list["Field"]:
         """Every key a file of ``model`` holding ``text`` may hold (web.md §§ 7.3, 8.3) — the one
         builder of a part's keys: each key its schema names there (`schema.may_hold`), and each key
@@ -70,7 +70,7 @@ class Field(Model):
         return out + [cls._declared(model, d, units, data) for d in stated.values()]
 
     @classmethod
-    def _declared(cls, model: type[BaseModel], d: DeclaredKey, units: Units, data: dict) -> "Field":
+    def _declared(cls, model: type[pydantic.BaseModel], d: DeclaredKey, units: Units, data: dict) -> "Field":
         """A key a declaration states, as `keys` builds it: one value, unless the loader's fragment at
         its path is a table of keys — a property's datasets."""
         dimensions = []
@@ -85,7 +85,7 @@ class Field(Model):
                         _set(data, d.path, leaf))
 
     @classmethod
-    def _key(cls, model: type[BaseModel], path: tuple[str, ...], sentence: str, manual: str | None, required: bool,
+    def _key(cls, model: type[pydantic.BaseModel], path: tuple[str, ...], sentence: str, manual: str | None, required: bool,
              added: dict[str, Any], dimensions: list[Dimension], units: Units, value: str | None) -> "Field":
         """One key: the loader's fragment at its path with what is ``added``, and its dimensions'."""
         return cls(label=str(path[-1]), key=key_path(path), required=required, value=value,
@@ -129,15 +129,15 @@ class Column(Model):
     """One column of a table: one field of its row model, or one for each name a field holds (web.md
     § 7.5)."""
 
-    key: str = Describe(description="the rows' key it shows: its field's name; for a column named by data, the "
+    key: str = pydantic.Field(description="the rows' key it shows: its field's name; for a column named by data, the "
                                     "field's name and the name, `<key>:<name>`")
-    label: str = Describe(description="its heading: its field's title, else its key, spaces for underscores; for a "
+    label: str = pydantic.Field(description="its heading: its field's title, else its key, spaces for underscores; for a "
                                       "column named by data, the name")
-    help: Help | None = Describe(default=None, description="what it holds: its field's description; for a "
+    help: Help | None = pydantic.Field(default=None, description="what it holds: its field's description; for a "
                                                                    "column named by data, its operation's own line")
 
 
-def column(model: type[BaseModel], key: str, name: str | None = None, operation: Any = None, **values: Any) -> Column:
+def column(model: type[pydantic.BaseModel], key: str, name: str | None = None, operation: Any = None, **values: Any) -> Column:
     """The one maker of a table's column (web.md § 7.5). The column of ``model``'s field ``key``: its
     label the field's short name — the `title` its declaration gives, else its key with spaces for
     underscores — its help the field's description, naming no chapter: a table knows no command,
@@ -181,11 +181,11 @@ class Table(Model):
     holds text its report wrote, or an `Action` — a row's own next step (`cell`)."""
 
     kind: Literal["table"] = "table"
-    columns: list[Column] = Describe(default_factory=list)
-    rows: list[dict[str, str | Action]] = Describe(default_factory=list)
+    columns: list[Column] = pydantic.Field(default_factory=list)
+    rows: list[dict[str, str | Action]] = pydantic.Field(default_factory=list)
 
     @classmethod
-    def of(cls, model: type[BaseModel], rows: Iterable[dict[str, Any]], *keys: str) -> "Table":
+    def of(cls, model: type[pydantic.BaseModel], rows: Iterable[dict[str, Any]], *keys: str) -> "Table":
         """A table of rows of ``model``: a column for each of its fields ``keys`` names, in order, as
         `column` makes it; each row its cells by those keys — one naming no column is refused."""
         return cls.over([column(model, k) for k in keys], rows)
@@ -222,14 +222,14 @@ class Next(Model):
 
     kind: Literal["next"] = "next"
     label: str
-    actions: list[Action] = Describe(default_factory=list)
+    actions: list[Action] = pydantic.Field(default_factory=list)
 
 
 class Report(Model):
     """What a result shows a person, as data; its findings follow its blocks (web.md § 7.7). A graph
     is a block like any other: the page draws it, the command line writes it as its tables."""
 
-    blocks: list[Annotated[Text | Code | Table | Graph | Next, Discriminator("kind")]] = Describe(default_factory=list)
+    blocks: list[Annotated[Text | Code | Table | Graph | Next, pydantic.Discriminator("kind")]] = pydantic.Field(default_factory=list)
 
 
 # ------------------------------------------------------------------ the graph (web.md § 7.6)
@@ -261,20 +261,20 @@ class NodeFile(Model):
     once by the door (projects.md § 6), which a save sends back (projects.md § 7); and, for a script,
     the names under `defs` it can read, its own keys (web.md § 8.3)."""
 
-    address: str = Describe(description="the file, by its address: a part's own, `mesh:fine`, or a folder part's "
+    address: str = pydantic.Field(description="the file, by its address: a part's own, `mesh:fine`, or a folder part's "
                                         "file, `component:bowtie@geometry.py`",
                             json_schema_extra={"doc": "projects.md § 5"})
-    path: str = Describe(description="the file as a finding names it: a project's by its path from the project's "
+    path: str = pydantic.Field(description="the file as a finding names it: a project's by its path from the project's "
                                      "folder, a global library's in full", json_schema_extra={"doc": "core.md § 10"})
-    text: str | None = Describe(default=None, description="its text as the file holds it, comments kept; none where "
+    text: str | None = pydantic.Field(default=None, description="its text as the file holds it, comments kept; none where "
                                                           "it could not be read")
-    sha256: str | None = Describe(default=None, description="the SHA-256 of its bytes as they were read; none where "
+    sha256: str | None = pydantic.Field(default=None, description="the SHA-256 of its bytes as they were read; none where "
                                                             "it could not be read")
-    save: Action | None = Describe(default=None, description="the action that saves it exactly as you typed "
+    save: Action | None = pydantic.Field(default=None, description="the action that saves it exactly as you typed "
                                                                      "it, `project save`; none where it cannot be "
                                                                      "saved here",
                                            json_schema_extra={"doc": "projects.md § 7"})
-    keys: list[Field] = Describe(default_factory=list, description="for a script, the names under `defs` it can read, "
+    keys: list[Field] = pydantic.Field(default_factory=list, description="for a script, the names under `defs` it can read, "
                                  "each a key its editor offers; none for a part's own file, whose keys are its "
                                  "node's", json_schema_extra={"doc": "web.md § 8.3"})
 
@@ -284,36 +284,36 @@ class Fact(Model):
     (web.md § 7.6), in the person's own names and values: the cases a study makes now, a definition's
     value, a condition's kind, the environment a stage runs in."""
 
-    label: str = Describe(description="what it is")
-    value: str = Describe(description="what it is now")
-    shows: Shows | None = Describe(default=None, description="the block word it shows, where it is a state's")
+    label: str = pydantic.Field(description="what it is")
+    value: str = pydantic.Field(description="what it is now")
+    shows: Shows | None = pydantic.Field(default=None, description="the block word it shows, where it is a state's")
 
 
 class Named(Model):
     """A node as what a person calls it, and by its address, which a press follows (web.md § 7.6,
     `record`): a part by its kind and its name, a stage by its job and its label."""
 
-    address: str = Describe(description="its address, which a press follows", json_schema_extra={"doc": "projects.md § 5"})
-    label: str = Describe(description="what a person calls it")
+    address: str = pydantic.Field(description="its address, which a press follows", json_schema_extra={"doc": "projects.md § 5"})
+    label: str = pydantic.Field(description="what a person calls it")
 
 
 class GraphPort(Model):
     """A field or an artifact a node takes or gives, typed by its declaration: a `ref` annotation
     (core.md § 2), or an artifact type (workflow.md § 2.2)."""
 
-    name: str = Describe(description="its key: the name a wire names it by — a group's, a key's, or a stage's role")
-    label: str = Describe(default="", description="what you read of it: the group it is on, or its key's last name; "
+    name: str = pydantic.Field(description="its key: the name a wire names it by — a group's, a key's, or a stage's role")
+    label: str = pydantic.Field(default="", description="what you read of it: the group it is on, or its key's last name; "
                                                   "none for a stage's, whose wire says what flows",
                           json_schema_extra={"doc": "web.md § 7.6"})
-    side: Side = Describe(description="`in` for what the node reads or takes; `out` for what it gives")
-    accepts: list[str] = Describe(description="the types it takes or gives: `physics`, `group`, `geometry/xao`")
-    names: list[str] = Describe(default_factory=list, description="what the field holds, as its file writes it: the "
+    side: Side = pydantic.Field(description="`in` for what the node reads or takes; `out` for what it gives")
+    accepts: list[str] = pydantic.Field(description="the types it takes or gives: `physics`, `group`, `geometry/xao`")
+    names: list[str] = pydantic.Field(default_factory=list, description="what the field holds, as its file writes it: the "
                                                                   "group, the material, the definition; none for a "
                                                                   "port a wire leaves")
-    file: str | None = Describe(default=None, description="for a stage's output, its file in the stage's newest "
+    file: str | None = pydantic.Field(default=None, description="for a stage's output, its file in the stage's newest "
                                                           "finished run; none before one finished",
                                 json_schema_extra={"doc": "workflow.md § 8"})
-    actions: list[Action] = Describe(default_factory=list, description="for a stage's output, the lines that "
+    actions: list[Action] = pydantic.Field(default_factory=list, description="for a stage's output, the lines that "
                                      "open it; none for a file femkit opens no way",
                                      json_schema_extra={"doc": "workflow.md § 8"})
 
@@ -322,64 +322,64 @@ class GraphNode(Model):
     """A part, an object inside one, or a stage, as a diagram shows it: one field list for every
     node (web.md § 7.6)."""
 
-    address: str = Describe(description="its address", title="node", json_schema_extra={"doc": "projects.md § 5"})
-    family: Family = Describe(description="what it is: a part, an object inside one, or a stage")
-    kind: str = Describe(description="its kind: a part's, an object's type, or a stage's")
-    type: str | None = Describe(default=None, description="its type within its kind, where its declaration has "
+    address: str = pydantic.Field(description="its address", title="node", json_schema_extra={"doc": "projects.md § 5"})
+    family: Family = pydantic.Field(description="what it is: a part, an object inside one, or a stage")
+    kind: str = pydantic.Field(description="its kind: a part's, an object's type, or a stage's")
+    type: str | None = pydantic.Field(default=None, description="its type within its kind, where its declaration has "
                                                           "one: a condition's kind, a source's")
-    part: str | None = Describe(default=None, description="for an object, the address of the part holding it")
-    label: str = Describe(description="what you call it: a part by its name, an object by its key, a stage by its "
+    part: str | None = pydantic.Field(default=None, description="for an object, the address of the part holding it")
+    label: str = pydantic.Field(description="what you call it: a part by its name, an object by its key, a stage by its "
                                        "kind, with what tells it apart from another of its kind in its job",
                           json_schema_extra={"doc": "web.md § 7.6"})
-    note: str | None = Describe(default=None, description="your note on it, from its file; none for a stage",
+    note: str | None = pydantic.Field(default=None, description="your note on it, from its file; none for a stage",
                                 json_schema_extra={"doc": "web.md § 2.2"})
-    section: str | None = Describe(default=None, description="the section it is shown in: for a stage, the one it "
+    section: str | None = pydantic.Field(default=None, description="the section it is shown in: for a stage, the one it "
                                                              "is made from, whose look its card wears",
                                    json_schema_extra={"doc": "web.md § 7.6"})
-    state: str | None = Describe(default=None, description="for a part or a stage, its state's name, as its table "
+    state: str | None = pydantic.Field(default=None, description="for a part or a stage, its state's name, as its table "
                                                            "names it: the inspector says it beside the word",
                                  json_schema_extra={"doc": "api.md § 4.4"})
-    shows: Shows | None = Describe(default=None, description="for a part or a stage, its block's one plain word")
-    ports: list[GraphPort] = Describe(default_factory=list, description="the fields or the artifacts it takes or "
+    shows: Shows | None = pydantic.Field(default=None, description="for a part or a stage, its block's one plain word")
+    ports: list[GraphPort] = pydantic.Field(default_factory=list, description="the fields or the artifacts it takes or "
                                                                         "gives, each typed")
-    issues: list[Issue] = Describe(default_factory=list, description="the findings that name it", title="findings")
-    files: list[NodeFile] = Describe(default_factory=list, description="for a part, its files with their text; none for an "
+    issues: list[Issue] = pydantic.Field(default_factory=list, description="the findings that name it", title="findings")
+    files: list[NodeFile] = pydantic.Field(default_factory=list, description="for a part, its files with their text; none for an "
                                  "object or a stage", json_schema_extra={"doc": "web.md § 8.3"})
-    keys: list[Field] = Describe(default_factory=list, description="for a part, every key its file may hold, with its "
+    keys: list[Field] = pydantic.Field(default_factory=list, description="for a part, every key its file may hold, with its "
                                  "help: what the page's editor explains and offers", json_schema_extra={
                                      "doc": "web.md § 8.3"})
-    facts: list[Fact] = Describe(default_factory=list, description="what its card says of it, in your names and "
+    facts: list[Fact] = pydantic.Field(default_factory=list, description="what its card says of it, in your names and "
                                  "values; for a stage, what it is made from, the same on every machine")
-    run: list[Fact] = Describe(default_factory=list, description="for a stage, its run part: what only the machine's "
+    run: list[Fact] = pydantic.Field(default_factory=list, description="for a stage, its run part: what only the machine's "
                                "runs give — the environment it runs in, whether it converged, what its newest run "
                                "read, its sets' count; none without a machine", json_schema_extra={"doc": "web.md § 7.6"})
-    opens: Action | None = Describe(default=None, title="folder", description="for a stage on a machine, the "
+    opens: Action | None = pydantic.Field(default=None, title="folder", description="for a stage on a machine, the "
                                             "line that opens its folder; none without a machine, or before prep "
                                             "writes the folder", json_schema_extra={"doc": "web.md § 7.6"})
-    record: list[Named] = Describe(default_factory=list, description="for a stage, the parts and stages its record "
+    record: list[Named] = pydantic.Field(default_factory=list, description="for a stage, the parts and stages its record "
                                    "names: what it is made from", json_schema_extra={"doc": "workflow.md § 3"})
-    engine: str | None = Describe(default=None, description="for a stage of a kind keyed by the engine, its engine; "
+    engine: str | None = pydantic.Field(default=None, description="for a stage of a kind keyed by the engine, its engine; "
                                                             "none for every other node",
                                   json_schema_extra={"doc": "web.md § 7.6"})
-    actions: list[Action] = Describe(default_factory=list, description="its state's next steps")
+    actions: list[Action] = pydantic.Field(default_factory=list, description="its state's next steps")
 
 
 class Wire(Model):
     """One reference, or one artifact flowing, of the type both ends declare, in one direction
     everywhere: from what gives or is named to what takes or names it (web.md § 7.6)."""
 
-    source: str = Describe(description="the node that gives, or is named", title="from")
-    source_port: str | None = Describe(default=None, description="the port it leaves by: an output, or a group a "
+    source: str = pydantic.Field(description="the node that gives, or is named", title="from")
+    source_port: str | None = pydantic.Field(default=None, description="the port it leaves by: an output, or a group a "
                                                                  "component promises; none for a whole node",
                                        title="from port")
-    target: str = Describe(description="the node that takes, or names", title="to")
-    target_port: str | None = Describe(default=None, description="the port it reaches: the input it feeds, or the key "
+    target: str = pydantic.Field(description="the node that takes, or names", title="to")
+    target_port: str | None = pydantic.Field(default=None, description="the port it reaches: the input it feeds, or the key "
                                        "that names; none for a definition used in a value, or an axis",
                                        title="to port")
-    type: str = Describe(description="what it carries: a reference's type, `definition`, a node's kind, or a file type")
-    address: str | None = Describe(default=None, description="for a reference, the address of the value that names; "
+    type: str = pydantic.Field(description="what it carries: a reference's type, `definition`, a node's kind, or a file type")
+    address: str | None = pydantic.Field(default=None, description="for a reference, the address of the value that names; "
                                                              "none for a file flowing", title="written at")
-    key: str | None = Describe(default=None, description="for a reference, the key that names it in the naming part's "
+    key: str | None = pydantic.Field(default=None, description="for a reference, the key that names it in the naming part's "
                                                          "file",
                                json_schema_extra={"doc": "web.md § 7.6"})
 
@@ -388,29 +388,29 @@ class Box(Model):
     """A box drawn around nodes: a grouping folder, a case, the study's geometries, or a job — a box,
     since "group" names a geometry's named group. Boxes of one kind never overlap."""
 
-    address: str = Describe(description="what it is: a folder by its path, a case by its file's, the study's "
+    address: str = pydantic.Field(description="what it is: a folder by its path, a case by its file's, the study's "
                                         "geometries by their cases' boxes joined by `+`")
-    label: str = Describe(description="what you call it: a grouping folder by its name, a case's job by its axis "
+    label: str = pydantic.Field(description="what you call it: a grouping folder by its name, a case's job by its axis "
                                        "values, the study's geometries `geometry`", title="box",
                           json_schema_extra={"doc": "web.md § 7.6"})
-    kind: BoxKind = Describe(description="what it groups")
-    members: list[str] = Describe(default_factory=list, description="the nodes and boxes inside it, by their "
+    kind: BoxKind = pydantic.Field(description="what it groups")
+    members: list[str] = pydantic.Field(default_factory=list, description="the nodes and boxes inside it, by their "
                                                                     "addresses")
-    state: str | None = Describe(default=None, description="for a job's box: the job's state; none before prep",
+    state: str | None = pydantic.Field(default=None, description="for a job's box: the job's state; none before prep",
                                  json_schema_extra={"doc": "jobs.md § 5.5"})
-    shows: Shows | None = Describe(default=None, description="for a job's box: the word its card shows")
-    actions: list[Action] = Describe(default_factory=list, description="for a job's box: the job's next steps")
+    shows: Shows | None = pydantic.Field(default=None, description="for a job's box: the word its card shows")
+    actions: list[Action] = pydantic.Field(default_factory=list, description="for a job's box: the job's next steps")
 
 
 class Graph(Model):
     """Every diagram the page draws, one shape (web.md § 7.6): a block of a report (§ 7.7)."""
 
     kind: Literal["graph"] = "graph"
-    nodes: list[GraphNode] = Describe(default_factory=list, description="its nodes, in reading order: by section, or "
+    nodes: list[GraphNode] = pydantic.Field(default_factory=list, description="its nodes, in reading order: by section, or "
                                                                         "a workflow's by case")
-    wires: list[Wire] = Describe(default_factory=list, description="its wires")
-    boxes: list[Box] = Describe(default_factory=list, description="its boxes")
-    heads: str | None = Describe(default=None, description="the node that heads it, by its address: listed and never "
+    wires: list[Wire] = pydantic.Field(default_factory=list, description="its wires")
+    boxes: list[Box] = pydantic.Field(default_factory=list, description="its boxes")
+    heads: str | None = pydantic.Field(default=None, description="the node that heads it, by its address: listed and never "
                                                            "drawn, its facts heading what is drawn; none for a workflow",
                                  json_schema_extra={"doc": "web.md § 7.6"})
 
@@ -421,15 +421,15 @@ class RefusalAnswer(Model):
     """A refusal, as `--json` prints it and a route answers it: its kind, why, and what a person
     may do instead."""
 
-    refused: str = Describe(description="the kind of refusal, `Refused`, `PlanStale`, …")
-    code: str = Describe(description="which refusal of its kind: what a script tells it apart by")
-    subject: str | None = Describe(default=None, description="what it is about")
-    message: str = Describe(description="why: its sentence written whole")
-    sentence: Sentence = Describe(description="why, its template and its values kept apart, each value by its name",
+    refused: str = pydantic.Field(description="the kind of refusal, `Refused`, `PlanStale`, …")
+    code: str = pydantic.Field(description="which refusal of its kind: what a script tells it apart by")
+    subject: str | None = pydantic.Field(default=None, description="what it is about")
+    message: str = pydantic.Field(description="why: its sentence written whole")
+    sentence: Sentence = pydantic.Field(description="why, its template and its values kept apart, each value by its name",
                                   json_schema_extra={"doc": "core.md § 12"})
-    issues: list[Issue] = Describe(default_factory=list, description="the findings it rests on, every one, shown "
+    issues: list[Issue] = pydantic.Field(default_factory=list, description="the findings it rests on, every one, shown "
                                    "before its sentence", json_schema_extra={"doc": "core.md § 9"})
-    next: list[Action] = Describe(default_factory=list, description="what you may do instead")
+    next: list[Action] = pydantic.Field(default_factory=list, description="what you may do instead")
 
     @classmethod
     def of(cls, exc: Refusal) -> "RefusalAnswer":
@@ -440,10 +440,10 @@ class RefusalAnswer(Model):
 class DefectAnswer(Model):
     """An error femkit did not expect: its kind and the operation's log, never a stack trace."""
 
-    defect: str = Describe(description="the kind of error")
-    message: str = Describe(default="an error femkit did not expect: a defect, or a system it needs that is "
+    defect: str = pydantic.Field(description="the kind of error")
+    message: str = pydantic.Field(default="an error femkit did not expect: a defect, or a system it needs that is "
                                     "unavailable", description="what is said")
-    log: str | None = Describe(default=None, description="the command's log, where one was written")
+    log: str | None = pydantic.Field(default=None, description="the command's log, where one was written")
 
     @classmethod
     def of(cls, exc: BaseException) -> "DefectAnswer":
@@ -453,21 +453,21 @@ class DefectAnswer(Model):
 class OperationInfo(Model):
     """One operation as `GET /api/operations` lists it."""
 
-    name: str = Describe(description="`group.verb`")
-    description: str = Describe(description="its help")
-    effect: Effect = Describe(description="whether it only reads, run at once, or changes or removes, "
+    name: str = pydantic.Field(description="`group.verb`")
+    description: str = pydantic.Field(description="its help")
+    effect: Effect = pydantic.Field(description="whether it only reads, run at once, or changes or removes, "
                                                   "planned and run once you agree",
                                       json_schema_extra={"doc": "api.md § 2"})
-    group: str = Describe(description="its command group, `\"\"` for none", json_schema_extra={"doc": "api.md § 6"})
-    words: list[str] = Describe(description="its command, the words after `femkit`, as the command line spells it",
+    group: str = pydantic.Field(description="its command group, `\"\"` for none", json_schema_extra={"doc": "api.md § 6"})
+    words: list[str] = pydantic.Field(description="its command, the words after `femkit`, as the command line spells it",
                                 json_schema_extra={"doc": "api.md § 4.1"})
-    routes: dict[str, str] = Describe(description="each route it is served at, by the route's name: its run for one "
+    routes: dict[str, str] = pydantic.Field(description="each route it is served at, by the route's name: its run for one "
                                                   "that reads; its plan and its apply for one that changes",
                                       json_schema_extra={"doc": "web.md § 1"})
-    fills: list[Fill] = Describe(default_factory=list, description="each value its form asks for")
-    request: dict[str, Any] = Describe(description="its request's JSON schema")
-    result: dict[str, Any] = Describe(description="its result's JSON schema")
-    choices: dict[str, list[str]] = Describe(default_factory=dict, description="for each field naming a template, an "
+    fills: list[Fill] = pydantic.Field(default_factory=list, description="each value its form asks for")
+    request: dict[str, Any] = pydantic.Field(description="its request's JSON schema")
+    result: dict[str, Any] = pydantic.Field(description="its result's JSON schema")
+    choices: dict[str, list[str]] = pydantic.Field(default_factory=dict, description="for each field naming a template, an "
                                              "importer or an environment, the names it takes now",
                                              json_schema_extra={"doc": "api.md § 4.1"})
 
@@ -477,16 +477,16 @@ class Shown(Model):
     live, and, for an outcome, how it ended and its log — every other field the result's own, carried
     as it is."""
 
-    model_config = ConfigDict(extra="allow", frozen=True)
+    model_config = pydantic.ConfigDict(extra="allow", frozen=True)
 
-    report: Report = Describe(description="what the command shows", json_schema_extra={"doc": "web.md § 7.7"})
-    issues: list[Issue] = Describe(default_factory=list, description="its findings")
-    live: bool = Describe(default=False, description="whether what it shows may change with no action of the "
+    report: Report = pydantic.Field(description="what the command shows", json_schema_extra={"doc": "web.md § 7.7"})
+    issues: list[Issue] = pydantic.Field(default_factory=list, description="its findings")
+    live: bool = pydantic.Field(default=False, description="whether what it shows may change with no action of the "
                                                      "page's: the page reads it again at an interval while it is so",
                           json_schema_extra={"doc": "web.md § 9.1"})
-    status: Literal["done", "failed", "planned"] | None = Describe(
+    status: Literal["done", "failed", "planned"] | None = pydantic.Field(
         default=None, description="for an outcome, how it ended; `planned` before it runs")
-    log: str | None = Describe(default=None, description="for an outcome, the folder of its log")
+    log: str | None = pydantic.Field(default=None, description="for an outcome, the folder of its log")
 
 
 class RunAnswer(Model):
@@ -504,21 +504,21 @@ class Ended(Model):
 
 
 class Lines(Model):
-    lines: list[str] = Describe(default_factory=list, description="a step's log's last lines")
+    lines: list[str] = pydantic.Field(default_factory=list, description="a step's log's last lines")
 
 
 class Proof(Model):
-    proof: str = Describe(description="the server's token's HMAC of the nonce given")
+    proof: str = pydantic.Field(description="the server's token's HMAC of the nonce given")
 
 
 class Documents(Model):
-    files: list[str] = Describe(description="every document the viewer shows")
+    files: list[str] = pydantic.Field(description="every document the viewer shows")
 
 
 class DocumentHeading(Model):
     level: int
     text: str
-    anchor: str = Describe(description="its link anchor, by GitHub's rule")
+    anchor: str = pydantic.Field(description="its link anchor, by GitHub's rule")
 
 
 class Document(Model):
@@ -529,6 +529,6 @@ class Document(Model):
 
 class Image(Model):
     path: str
-    type: str = Describe(description="its media type")
-    data: str = Describe(description="its bytes, in base64")
+    type: str = pydantic.Field(description="its media type")
+    data: str = pydantic.Field(description="its bytes, in base64")
 

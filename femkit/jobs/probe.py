@@ -15,20 +15,16 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from femkit.config import probe as config_probe
-from femkit.config import settings
+from femkit.config import probe, settings
 from femkit.core import actions, clock, dirs, persist
 from femkit.core.errors import Refusal, Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, command_words, one_of, say
 from femkit.definitions import catalogue
 from femkit.definitions.models import SchedulerKind
-from femkit.envs import inside
+from femkit.envs import inside, state
 from femkit.envs.manager import made, resolve
-from femkit.envs import state as env_state
-from femkit.envs.state import gpu, observe
-from femkit import schedulers
-from femkit.schedulers import unknown
+from femkit.schedulers import readers, unknown
 from femkit.jobs.record import SCHEMA, MachineRecord, settings_now
 from femkit.jobs.requests import JOB_PROBE
 
@@ -53,7 +49,7 @@ def scheduler_kind(ctx: Context, named: str | None, declared: dict[str, str]) ->
             raise UsageError(say("no scheduler {named}; femkit knows {kinds}", named=named, kinds=sorted(kinds)),
                              code="no-such-kind", subject=named)
         return named, kinds[named], "named by --scheduler"
-    name, why = config_probe.detect_scheduler(kinds, submit_declared=f"{SCHEDULER}.commands.submit" in declared)
+    name, why = probe.detect_scheduler(kinds, submit_declared=f"{SCHEDULER}.commands.submit" in declared)
     if name is None:
         raise Unstated(why, (actions.command(JOB_PROBE, note=str(say("one of: {kinds}", kinds=one_of(sorted(kinds)))),
                                             fills=[actions.Fill(field="scheduler", label="the scheduler")]),),
@@ -87,7 +83,7 @@ def _memory() -> Any:
 
 
 def _host() -> dict:
-    found, why = config_probe.gpus()
+    found, why = probe.gpus()
     return {"os": f"{platform.system()} {platform.release()}", "architecture": platform.machine(),
             "cores": os.cpu_count() or unknown("os.cpu_count() gave nothing"), "memory_mib": _memory(),
             "gpus": unknown(why) if found is None else found}
@@ -141,10 +137,10 @@ def _run_enters(ctx: Context, m) -> Any:
 
 def _environments(ctx: Context) -> Any:
     try:
-        out, m = {}, env_state.machine(ctx)
+        out, m = {}, state.machine(ctx)
         for name in sorted(catalogue.load(ctx).environments):
-            f, state = observe(ctx, name)
-            out[name] = {"facts": m.named(f), "gpu": gpu(ctx, f, state),       # its facts, never its state's name
+            f, observed = state.observe(ctx, name)
+            out[name] = {"facts": m.named(f), "gpu": state.gpu(ctx, f, observed),       # its facts, never its state's name
                          "install_fingerprint": f.manifest.install_fingerprint if f.manifest else None,
                          "version": f.manifest.version if f.manifest else None}
         return {k: {kk: vv for kk, vv in v.items() if vv is not None} for k, v in out.items()}
@@ -161,16 +157,16 @@ def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> Ma
             raise UsageError(say("{key}: {kind} has no {part} command {role}; it has {roles}", key=key, kind=kind_name,
                                  part=say(part), role=role, roles=list(getattr(kind, part))),
                              code="no-such-role", subject=key)
-    sources: dict[str, str] = {"scheduler.kind": why, "host": f"platform, {MEMINFO}, {config_probe.GPU_QUERY[0]}",
+    sources: dict[str, str] = {"scheduler.kind": why, "host": f"platform, {MEMINFO}, {probe.GPU_QUERY[0]}",
                                "manager": "the package manager's answers", "environments": "env list",
                                "settings": settings.FILE_NAME}
     commands = locate(kind.commands, "commands", declared, sources)
     probe_paths = locate(kind.probe, "probe", declared, sources)
-    where = config_probe.where(kind, ctx.env)
+    where = probe.where(kind, ctx.env)
 
     notes: list[str] = []
     if kind.commands:
-        module = schedulers.readers(kind_name)
+        module = readers(kind_name)
         if module is None:
             found = {"identity": unknown(f"femkit has no readers for {kind_name}"),
                      "partitions": unknown(f"femkit has no readers for {kind_name}"),

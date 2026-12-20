@@ -1,4 +1,4 @@
-import type { Issue as IssuePart, PlanAnswer, Report as ReportPart } from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import { useSaying } from "../kernel/declared";
 import { Issues } from "./Issue";
 import { Report } from "./Report";
@@ -10,10 +10,10 @@ import "./Plan.css";
 // and, where its operation foresees one, the report its outcome would show — the Preview, never shown
 // as done.
 
-export function Plan({ answer }: { answer: PlanAnswer }) {
+export function Plan({ answer }: { answer: schemas.PlanAnswer }) {
   const plan = answer.plan;
   const says = { steps: useSaying("steps"), preview: useSaying("preview"), nothing: useSaying("nothing-to-do") };
-  const preview = (plan.report as ReportPart).blocks.length > 0;
+  const preview = (plan.report as schemas.Report).blocks.length > 0;
   return (
     <div className="plan">
       <h4 className="plan__heading">{says.steps}</h4>
@@ -25,11 +25,11 @@ export function Plan({ answer }: { answer: PlanAnswer }) {
           </li>
         )} />
       )}
-      <Issues issues={plan.issues as IssuePart[]} />
+      <Issues issues={plan.issues as schemas.Issue[]} />
       {preview && (
         <section className="plan__preview">
           <h4 className="plan__heading">{says.preview}</h4>
-          <Report report={plan.report as ReportPart} />
+          <Report report={plan.report as schemas.Report} />
         </section>
       )}
     </div>

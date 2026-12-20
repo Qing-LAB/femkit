@@ -38,11 +38,10 @@ writes in its place (`renewed`)."""
 from __future__ import annotations
 
 import types
-import typing
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from fractions import Fraction
-from typing import Any, Iterable, Literal, Union
+from typing import Annotated, Any, Iterable, Literal, Union, get_args, get_origin
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
@@ -55,18 +54,16 @@ from femkit.core.sentence import Sentence, count, say, spoken
 from femkit.core.units import Quantity, UnitError, Units
 from femkit.geometry.component import Frame
 from femkit.geometry.recipe import Recipe
+from femkit.materials.assign import PROPERTY
 from femkit.materials.material import FORMS
-from femkit.models import axes, scripts
-from femkit.models import definitions as defined
-from femkit.models.parts import (PROPERTY, Contract, Parameterized, called, contract, datasets, material,
-                                 quantities, table)
+from femkit.models import axes, definitions, scripts
+from femkit.models.parts import (Contract, Parameterized, called, contract, datasets, material, quantities,
+                                 table)
 from femkit.models.physics import Physics
 from femkit.models.study import Numerics, PhysicsStep, Study, cites, reads, used
-from femkit.projects import door, names
-from femkit.projects import state as part_state
+from femkit.projects import door, names, state
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
-from femkit.projects.door import ProjectPart
 from femkit.projects.schemas import UNLOADABLE, PartFile
 
 
@@ -165,12 +162,12 @@ def in_case(model: type[BaseModel], **fields: Any) -> type[Model]:
 def _in_case(annotation: Any, measured: bool) -> Any:
     """What a value of ``annotation`` is in a case (`in_case`), ``measured`` where its field is a
     quantity read as one."""
-    origin, args = typing.get_origin(annotation), typing.get_args(annotation)
-    if origin is typing.Annotated:
+    origin, args = get_origin(annotation), get_args(annotation)
+    if origin is Annotated:
         return _in_case(args[0], measured)
-    if origin in (typing.Union, types.UnionType):
+    if origin in (Union, types.UnionType):
         return Union[tuple(dict.fromkeys(_in_case(a, measured) for a in args))]
-    if origin is typing.Literal:
+    if origin is Literal:
         return Literal[tuple(dict.fromkeys(plain(v) for v in args))]
     if origin is dict:
         return dict[args[0], _in_case(args[1], measured)]
@@ -189,7 +186,7 @@ def _in_case(annotation: Any, measured: bool) -> Any:
 def _measured(value: Any) -> Any:
     """What a `{value, unit}` of numbers ``value`` is in a case: an `Exact`; for a list of them — a
     range — a list of those."""
-    return list[_measured(typing.get_args(value)[0])] if typing.get_origin(value) is list else Exact
+    return list[_measured(get_args(value)[0])] if get_origin(value) is list else Exact
 
 
 #: The models in a case of the parts a case holds (models.md § 5.3): the component's frame, the mesh
@@ -313,12 +310,12 @@ class Waits(Exception):
     """A case's value resting on computed definitions whose values are not at hand at its point —
     not kept in sync (models.md § 3): their names."""
 
-    def __init__(self, names: Any):
-        super().__init__(", ".join(names))
-        self.names = tuple(names)
+    def __init__(self, waited_on: Any):
+        super().__init__(", ".join(waited_on))
+        self.names = tuple(waited_on)
 
 
-def content(value: BaseModel, names: dict[str, Quantity], units: Units, where: Address,
+def content(value: BaseModel, definition_values: dict[str, Quantity], units: Units, where: Address,
             waits: frozenset[str] = frozenset(), **stated: Any) -> Model:
     """A part's value as a case holds it, its model in a case (`in_case`): every field, defaults
     too; each quantity its schema writes in its exact form — read with the case's definitions
@@ -333,23 +330,23 @@ def content(value: BaseModel, names: dict[str, Quantity], units: Units, where: A
         node = tree
         for key in at[:-1]:
             node = node[key]
-        node[at[-1]] = exact(_read(written, names if QUANTITIES[kind].cites else None, units,
+        node[at[-1]] = exact(_read(written, definition_values if QUANTITIES[kind].cites else None, units,
                                    Address(where.kind, where.name, tuple(map(str, at))), waits))
     for name, f in (PartFile.model_fields.items() if isinstance(value, PartFile) else ()):
         tree.pop(f.alias or name)
     return in_case(type(value)).model_validate({**tree, **stated})
 
 
-def _read(given: Any, names: dict[str, Quantity] | None, units: Units, where: Address,
+def _read(given: Any, definition_values: dict[str, Quantity] | None, units: Units, where: Address,
           waits: frozenset[str] = frozenset()) -> Any:
     """A value written in the one quantity form, exactly, by the units' one reader — with
-    ``names``, a definition's name, as the field's whole value; one naming a definition of
+    ``definition_values``, a definition's name, as the field's whole value; one naming a definition of
     ``waits``, `Waits`."""
-    waiting = [n for n in names_in(given) if n in waits] if names is not None else []
+    waiting = [n for n in names_in(given) if n in waits] if definition_values is not None else []
     if waiting:
         raise Waits(waiting)
     try:
-        return units.measure(given, names)
+        return units.measure(given, definition_values)
     except UnitError as exc:
         raise Refused(say("{where} does not read at this point: {why}", where=str(where), why=exc.sentence),
                       code="bad-quantity", subject=str(where)) from None
@@ -357,12 +354,12 @@ def _read(given: Any, names: dict[str, Quantity] | None, units: Units, where: Ad
 
 # ------------------------------------------------------------------ one case
 
-def build(c: Checking, study: ProjectPart, point: dict[str, Any], applied: axes.Applied) -> Case:
+def build(c: Checking, study: door.ProjectPart, point: dict[str, Any], applied: axes.Applied) -> Case:
     """The case ``study`` makes at ``point`` (models.md § 5.3) — every axis's value — its axis point
     applied, every value resolved at it, ``applied``; its point every axis's, its loop none, until
     `made` sorts them; `Waits` where a value rests on a computed definition not at hand there."""
     data: Study = study.data
-    names, units, waits = applied.definitions, c.units, applied.waits
+    definition_values, units, waits = applied.definitions, c.units, applied.waits
     holder = cites(c.opened, "component", data.component)
     k = contract(c.opened, holder)
     steps, read = {}, []
@@ -370,18 +367,18 @@ def build(c: Checking, study: ProjectPart, point: dict[str, Any], applied: axes.
         p = cites(c.opened, "physics", step.physics, type(step))
         physics, f = p.data, c.formulations[p.data.formulation]
         read.append((physics, f))
-        steps[name] = content(step, names, units, study.address, waits, physics=content(
-            physics, names, units, p.address, waits, meaning=physics.meaning.get(str(k.dimension))))
+        steps[name] = content(step, definition_values, units, study.address, waits, physics=content(
+            physics, definition_values, units, p.address, waits, meaning=physics.meaning.get(str(k.dimension))))
     recipe = cites(c.opened, "mesh", data.mesh)
     changed = applied.parts.get(str(study.address))
     return Case(schema=SHAPE, component=_component(c, k, applied, read),
                 steps=steps,
-                mesh=content(applied.parts.get(str(recipe.address), recipe.data), names, units, recipe.address, waits),
-                numerics=content((changed or data).numerics, names, units, study.address, waits),
+                mesh=content(applied.parts.get(str(recipe.address), recipe.data), definition_values, units, recipe.address, waits),
+                numerics=content((changed or data).numerics, definition_values, units, study.address, waits),
                 point={key: _value(c, study, key, value, applied) for key, value in point.items()}, loop=[])
 
 
-def _value(c: Checking, study: ProjectPart, key: str, value: Any, applied: axes.Applied) -> Exact | str:
+def _value(c: Checking, study: door.ProjectPart, key: str, value: Any, applied: axes.Applied) -> Exact | str:
     """An axis's value as a case holds it: a quantity in its exact form — a definition's in SI,
     exactly; a name or a number as its exact text."""
     found = axes.target(c, study, key)
@@ -453,7 +450,7 @@ class MadeSet:
     name: str | None
     point: dict[str, Any]
     case: Case
-    definitions: dict[str, defined.Plain] = field(default_factory=dict)
+    definitions: dict[str, definitions.Plain] = field(default_factory=dict)
     exact: dict[str, Quantity] = field(default_factory=dict)       # each real definition there, exactly, in SI
 
 
@@ -467,7 +464,7 @@ class MadeCase:
     id: str
     point: dict[str, Any]
     case: Case
-    definitions: dict[str, defined.Plain] = field(default_factory=dict)
+    definitions: dict[str, definitions.Plain] = field(default_factory=dict)
     sets: tuple[MadeSet, ...] = ()
     dims: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()   # each dimension of its loop, in order: its
     #   name, and each coordinate on it by its name with the axis it is (models.md § 10.1)
@@ -481,11 +478,11 @@ class Valued:
 
     point: dict[str, Any]
     applied: axes.Applied
-    plain: dict[str, defined.Plain] = field(default_factory=dict)
+    plain: dict[str, definitions.Plain] = field(default_factory=dict)
     axis: str | None = None
 
 
-def makes(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue], source: defined.Values
+def makes(ctx: Context, c: Checking, study: door.ProjectPart, issues: list[Issue], source: definitions.Values
           ) -> tuple[list[MadeCase], list[Valued]]:
     """Every case ``study`` makes, one per axis point — two spellings of one point are one case
     (models.md § 5.3) — as `study prep`'s first two steps decide them (`ready`, `values`,
@@ -495,10 +492,10 @@ def makes(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue], so
     return made(c, study, values(c, study, source))
 
 
-def readable(ctx: Context, c: Checking, study: ProjectPart) -> ProjectPart:
+def readable(ctx: Context, c: Checking, study: door.ProjectPart) -> door.ProjectPart:
     """``study``, loaded; refused, `unloadable`, where its file does not load (`door.loaded`), its
     next step `project check`, as the project folder's state allows it (`projects.state.checking`)."""
-    return door.loaded(c.opened, study, part_state.checking(ctx, c.opened.project.root, c.opened.layout,
+    return door.loaded(c.opened, study, state.checking(ctx, c.opened.project.root, c.opened.layout,
                                                             c.opened.project, c.opened))
 
 
@@ -506,7 +503,7 @@ def readable(ctx: Context, c: Checking, study: ProjectPart) -> ProjectPart:
 HAS_FINDINGS = "has-findings"
 
 
-def _findings(c: Checking, study: ProjectPart, errors: list[Issue], again: tuple[actions.Action, ...]) -> None:
+def _findings(c: Checking, study: door.ProjectPart, errors: list[Issue], again: tuple[actions.Action, ...]) -> None:
     """Refused, `has-findings`, naming the part the first of ``errors`` counts for, while any stands —
     every finding it rests on carried, shown before its sentence (core.md § 9). Its sentence is the
     one line a study's card shows of why `study prep` cannot make its cases: where that part is one
@@ -519,7 +516,7 @@ def _findings(c: Checking, study: ProjectPart, errors: list[Issue], again: tuple
         raise Refused(said, again, code=HAS_FINDINGS, subject=str(first.address), issues=errors)
 
 
-def on_its_card(c: Checking, study: ProjectPart, refused: Refusal) -> Sentence:
+def on_its_card(c: Checking, study: door.ProjectPart, refused: Refusal) -> Sentence:
     """Why `study prep` cannot make ``study``'s cases, as its card says it in one line (projects.md
     § 8): a part it uses that does not load, or has an error, named by its kind and its name, as a card
     names a part — `uses the physics `electrostatics`, which has a problem`, `the physics
@@ -535,23 +532,23 @@ def on_its_card(c: Checking, study: ProjectPart, refused: Refusal) -> Sentence:
     return say("uses the {kind} {name}, which has a problem", kind=spoken(part.address.kind), name=part.address.name)
 
 
-def broken(c: Checking, study: ProjectPart, issues: list[Issue]) -> list[Issue]:
+def broken(c: Checking, study: door.ProjectPart, issues: list[Issue]) -> list[Issue]:
     """The errors on the parts ``study`` uses (`used`; models.md § 5.3), each part's by the one
     predicate (`projects.state.errors`) — a file that does not load has one, the door's finding —
     each once: what puts the study in its state `uses_errors` and refuses its prep (projects.md § 8)."""
-    found = {id(i): i for _, p in used(c.opened, study) for i in part_state.errors(c.opened, p, issues)}
+    found = {id(i): i for _, p in used(c.opened, study) for i in state.errors(c.opened, p, issues)}
     return list(found.values())
 
 
-def ready(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue]) -> None:
+def ready(ctx: Context, c: Checking, study: door.ProjectPart, issues: list[Issue]) -> None:
     """Refused, naming the part, while ``study`` has an error on it, or a part it uses does not load
     or has one (`broken`) — by the one predicate (`projects.state.errors`); a warning or a note stops
     nothing — and while the project file does not name the study or its component: inert, never
     made into a case (models.md § 5.3; projects.md §§ 3, 8)."""
-    again = tuple(part_state.checking(ctx, c.opened.project.root, c.opened.layout, c.opened.project, c.opened))
+    again = tuple(state.checking(ctx, c.opened.project.root, c.opened.layout, c.opened.project, c.opened))
     for _, p in used(c.opened, study):
         door.loaded(c.opened, p, again)
-    counted = {id(i) for i in (*part_state.errors(c.opened, study, issues), *broken(c, study, issues))}
+    counted = {id(i) for i in (*state.errors(c.opened, study, issues), *broken(c, study, issues))}
     _findings(c, study, [i for i in issues if id(i) in counted], again)
     project = c.opened.parts[c.opened.layout.project_kind].data
     component = field_extras(Study.model_fields["component"])["ref"]
@@ -562,7 +559,7 @@ def ready(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue]) ->
                               kind=spoken(kind), name=name), again, code="not-named", subject=str(Address(kind, name)))
 
 
-def values(c: Checking, study: ProjectPart, source: defined.Values) -> list[Valued]:
+def values(c: Checking, study: door.ProjectPart, source: definitions.Values) -> list[Valued]:
     """Every point of ``study``'s sweep, in its order, with every value resolved at it — the
     constants an axis sets put in place, and each computed definition as ``source`` gives it for
     that set of constants, computed in `model_prep` or as kept (models.md § 3) — what `study
@@ -577,13 +574,13 @@ def values(c: Checking, study: ProjectPart, source: defined.Values) -> list[Valu
     computed = source.at([d.constants(a.constants) for a in applied])
     out = []
     for point, a, got in zip(points, applied, computed):
-        known = {**d.exact, **a.constants, **(defined.quantities(d, got) if got is not None else {})}
+        known = {**d.exact, **a.constants, **(definitions.quantities(d, got) if got is not None else {})}
         out.append(Valued(point, replace(a, definitions=known, waits=frozenset(d.order) if got is None
                                          else frozenset()), {**d.constants(a.constants), **(got or {})}))
     return out
 
 
-def made(c: Checking, study: ProjectPart, valued: list[Valued]) -> tuple[list[MadeCase], list[Valued]]:
+def made(c: Checking, study: door.ProjectPart, valued: list[Valued]) -> tuple[list[MadeCase], list[Valued]]:
     """Every case ``study`` makes — one per point of the axes that make cases (`axes.makes_cases`),
     each with its loop, the sets of every other axis's values, in the cases' order; two spellings of
     one point are one case, and of one set one set (models.md §§ 5.1, 5.3) — what `study prep`'s
@@ -626,7 +623,7 @@ def made(c: Checking, study: ProjectPart, valued: list[Valued]) -> tuple[list[Ma
     return list(found.values()), waiting
 
 
-def _looped(c: Checking, study: ProjectPart, members: list[tuple[Valued, Case]], making: list[str],
+def _looped(c: Checking, study: door.ProjectPart, members: list[tuple[Valued, Case]], making: list[str],
             looping: list[str]) -> tuple[Case, tuple[MadeSet, ...]]:
     """One case, from every point of its loop (``members``, in order): its parts at its first set,
     its point the axes that make cases, and its loop — each distinct set once, in order — each set's
@@ -701,7 +698,7 @@ def _path(key: str) -> tuple[str, ...] | None:
     return tuple(path)
 
 
-def waiting(c: Checking, study: ProjectPart, waits: list[Valued]) -> Issue | None:
+def waiting(c: Checking, study: door.ProjectPart, waits: list[Valued]) -> Issue | None:
     """What the cases of ``study`` that wait say (models.md § 3; workflow.md § 3): one finding,
     `not-kept`, at the first computed definition they rest on — or the axis whose function computes
     their values — naming how many points wait and on what — their values computed and kept by `study
@@ -717,13 +714,13 @@ def waiting(c: Checking, study: ProjectPart, waits: list[Valued]) -> Issue | Non
                                          "{file}: their stages wait until `study prep` computes them",
                                          study=called(study.address), axis=axis,
                                          function=study.data.axes[axis].function, file="definitions.py"))
-    names = sorted({n for v in waits for n in v.applied.waits})
+    waited_on = sorted({n for v in waits for n in v.applied.waits})
     kind = c.opened.layout.project_kind
     keys = c.opened.layout.objects[DEFINITION].keys
-    return door.finding(c.opened, Address(kind, None, (*keys, names[0])), code="not-kept", severity="info",
+    return door.finding(c.opened, Address(kind, None, (*keys, waited_on[0])), code="not-kept", severity="info",
                         sentence=say("the cases of {study} at {points} rest on {names}, computed by {file}: their "
                                      "stages wait until `study prep` computes them", study=called(study.address),
-                                     points=say(count(len(waits), "point")), names=names, file="definitions.py"))
+                                     points=say(count(len(waits), "point")), names=waited_on, file="definitions.py"))
 
 
 # ------------------------------------------------------------------ the cases written
@@ -761,7 +758,7 @@ def as_written(value: Any) -> str:
     return axes.value_said(value)
 
 
-def now(c: Checking, part: ProjectPart | None, written: dict[str, Case | str], making: set[str]
+def now(c: Checking, part: door.ProjectPart | None, written: dict[str, Case | str], making: set[str]
         ) -> dict[str, tuple[list[Filled], str]]:
     """Each case of a study written and loading: each assigned group's material and dataset as the
     case holds them, where its material is found now — the global library's read where the project
@@ -779,7 +776,7 @@ def now(c: Checking, part: ProjectPart | None, written: dict[str, Case | str], m
     return out
 
 
-def renewed(c: Checking, part: ProjectPart, written: dict[str, Case | str], making: set[str]
+def renewed(c: Checking, part: door.ProjectPart, written: dict[str, Case | str], making: set[str]
             ) -> dict[str, tuple[str, list[Filled]]]:
     """Each case ``part`` makes now and has not written that takes the place of a case written
     before its materials' data changed (materials.md § 6), by its ID: the case it takes the place
@@ -835,7 +832,7 @@ class Filled:
     differs: tuple[DataChange, ...] = ()
 
 
-def held_now(c: Checking, study: ProjectPart | None, case: Case) -> tuple[list[Filled], str]:
+def held_now(c: Checking, study: door.ProjectPart | None, case: Case) -> tuple[list[Filled], str]:
     """Each assigned group's material and each property's dataset as ``case`` holds them, each
     with where its material is found now and how the dataset's data differs from what it holds now
     (`Filled`); and the ID the case would have with each dataset's data as its material now holds
@@ -858,7 +855,7 @@ def held_now(c: Checking, study: ProjectPart | None, case: Case) -> tuple[list[F
     return out, case_id(case.model_copy(update={"component": case.component.model_copy(update={"assign": assign})}))
 
 
-def _material_now(c: Checking, study: ProjectPart | None, group: str, name: str) -> ProjectPart | None:
+def _material_now(c: Checking, study: door.ProjectPart | None, group: str, name: str) -> door.ProjectPart | None:
     """The material a case's ``name`` for ``group`` is now, loaded or not (`held_now`); None where
     neither the project nor the global library holds it."""
     kind = c.opened.layout.objects[PROPERTY].part
@@ -871,7 +868,7 @@ def _material_now(c: Checking, study: ProjectPart | None, group: str, name: str)
     return door.named(c.opened, kind, name)
 
 
-def _data_now(c: Checking, part: ProjectPart | None, prop: str, dataset: str) -> tuple[Model | None, str | None]:
+def _data_now(c: Checking, part: door.ProjectPart | None, prop: str, dataset: str) -> tuple[Model | None, str | None]:
     """The data ``dataset`` of ``prop`` holds now in the material ``part``, as a case holds it
     (`content`); or None, and why there is none to compare."""
     if part is None:
@@ -927,7 +924,7 @@ def shown(value: Any, units: Units, display: Iterable[str] = (), declared: str |
     return units.shown(q, display, declared) if q is not None else axes.value_said(value)
 
 
-def point_shown(c: Checking, study: ProjectPart, point: dict[str, Any]) -> dict[str, str]:
+def point_shown(c: Checking, study: door.ProjectPart, point: dict[str, Any]) -> dict[str, str]:
     """A case's point as it holds it, for a person, by the one rule of an axis's value (models.md § 3:
     "an axis's value, as its study writes it, in its axis's unit"): each value in the unit its axis is
     written in, or, for an axis that states none, in the SI unit of what it varies, spelt by

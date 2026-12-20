@@ -23,9 +23,9 @@ from typing import Any, Literal, Mapping
 import tomlkit
 from pydantic import Field, ValidationError, model_validator
 
-from femkit.core import commandline, persist
+from femkit.core import commandline
 from femkit.core.issues import Issue
-from femkit.core.persist import Inline, Key, CommentedKey, commented_text, key_comments, key_line
+from femkit.core.persist import Inline, Key, CommentedKey, commented_text, key_comments, key_line, read_text, toml_document
 from femkit.core.schema import (DefinitionError, Model, closest, key_path, meant, parse_text, pointer, problems, refuse,
                                  render)
 from femkit.core.sentence import Sentence, number_text, numeral, say
@@ -259,7 +259,7 @@ def helps(text: str) -> dict[Key, str]:
 
 
 def _text(file: Path) -> str:
-    text = persist.read_text(file)
+    text = read_text(file)
     if text is None:
         raise DefinitionError(file, [("", say("there is no such file"))])
     return text
@@ -544,7 +544,7 @@ def template(root: Path) -> str:
     `theme.toml` it changes nothing, and each line uncommented changes that value alone."""
     text = _text(path(root))
     said = helps(text)
-    return commented_text(_written(persist.toml_document(text), shown=True), said.get,
+    return commented_text(_written(toml_document(text), shown=True), said.get,
                           prose=_prose(root, "theme"))
 
 
@@ -552,7 +552,7 @@ def preset_template(root: Path) -> str:
     """`theme-colorblind.toml.default` (web.md § 10.3): the colour-blind preset, each colour it sets under
     the help femkit's theme gives it — copied to `theme.toml`, it is the theme the page draws."""
     said = helps(_text(path(root)))
-    return commented_text(_written(persist.toml_document(_text(preset_path(root))), shown=False), said.get,
+    return commented_text(_written(toml_document(_text(preset_path(root))), shown=False), said.get,
                           prose=_prose(root, "preset"))
 
 

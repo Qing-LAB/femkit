@@ -43,8 +43,8 @@ def brought():
     """What NGSolve brings femkit's main loop: femkit's library for NGSolve, and the finder of its
     module of each formulation it solves, by the formulation's name."""
     # imported here, once the run's messages are open, so a library that fails to load is recorded there
-    from femkit.programs.engines.ngsolve import femkit_ngsolve as library
-    return library, formulation
+    from femkit.programs.engines.ngsolve import femkit_ngsolve
+    return femkit_ngsolve, formulation
 
 
 if __name__ == "__main__":

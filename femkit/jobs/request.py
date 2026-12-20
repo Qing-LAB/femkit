@@ -27,19 +27,9 @@ from femkit.models.study import WALL, Resources
 
 # A path's step: letters, digits and `_ + = , . -`. Nothing a shell, a JSON text or a scheduler's
 # header would have to quote, so a run script names it as written.
-_HELD = NAME_HOLDS
-_STEP = rf"[{_HELD}]+"
+_STEP = rf"[{NAME_HOLDS}]+"
 #: A set of a run of sets, by its name: one step, its folder in a run (jobs.md § 5.6).
 SET = re.compile(_STEP)
-#: Where a run of sets' stage folder holds each set's input, `sets/<name>/`; a run holds it in
-#: `<name>/` (jobs.md § 5.6).
-SETS = "sets"
-
-
-def in_run(name: str) -> str:
-    """Where a run holds a file of its stage's folder, by its name there: a set's input, from
-    `sets/<set>/`, in `<set>/`; any other where it is."""
-    return name.removeprefix(f"{SETS}/")
 #: A file of the stage folder or of a run, by its path from it: never leaving it.
 FILE = re.compile(rf"{_STEP}(?:/{_STEP})*")
 #: A program of femkit's, by its path in its one registry of programs (workflow.md § 2.1).

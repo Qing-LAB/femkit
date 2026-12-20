@@ -19,9 +19,8 @@ from __future__ import annotations
 
 import fnmatch
 import re
-import typing
 from pathlib import Path, PurePosixPath
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
@@ -30,7 +29,6 @@ from femkit.core.operations import Context
 from femkit.core.schema import Model, chapter_name, field_named, load_toml, refuse
 from femkit.core.sentence import Sentence, parsed, say
 from femkit.projects import addresses, schemas
-from femkit.projects.addresses import Address
 from femkit.projects.names import FILE, STEP
 
 Writer = Literal["person", "femkit", "run"]
@@ -310,7 +308,7 @@ class Layout(Model):
         problems += [(("kinds", k), say("a kind's name is one step of the name rule")) for k in self.kinds
                      if not re.fullmatch(STEP, k)]
         problems += [(("writers",), say("what is said of {writer} is not given: every writer's is", writer=w))
-                     for w in typing.get_args(Writer) if w not in self.writers]
+                     for w in get_args(Writer) if w not in self.writers]
         problems += [(("kinds", k), say("{form} names what femkit makes, so no part kind is named {kind} (they are: "
                                         "{made})", form=f"{k}:", kind=k, made=list(addresses.MADE)))
                      for k in self.kinds if k in addresses.MADE]
@@ -438,13 +436,13 @@ class Layout(Model):
         """Each kind, and whether its parts are named — what an address is parsed against."""
         return {k: v.named for k, v in self.kinds.items()}
 
-    def address(self, text: str, made: bool = False) -> Address | addresses.Made:
+    def address(self, text: str, made: bool = False) -> addresses.Address | addresses.Made:
         """``text`` read as an address against these kinds (projects.md § 5): a part, a value in
         it, or a folder part's file; with ``made``, or what femkit makes — a stage, a
         job's folder. Refused, `bad-address`, otherwise."""
         found = addresses.parse(text, self.named(), self.libraries(),
                                 {k: v.file for k, v in self.kinds.items() if v.shape == "folder"})
-        if not made and not isinstance(found, Address):
+        if not made and not isinstance(found, addresses.Address):
             raise UsageError(say("{text} names a stage, a job's folder or a job; name a part, a value in it, or a "
                                  "part's file", text=text), code="bad-address", subject=text)
         return found

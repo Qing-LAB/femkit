@@ -10,7 +10,7 @@ each other, and which contract governs each concern
 | rule | § |
 |---|---|
 | **The map**: each directory has one row, saying what it owns, its layer, and the sections to read first | 1 |
-| Packages depend downward only: **surfaces → registry → domains → programs and readers → core**. Inside each layer, every module has one place in one order and imports only below it, never from inside a function. One way up: a slot the lower module declares, filled by its caller or, at femkit's start, by the registry. A piece lives at the lowest layer that owns its concern, named for what it does, never after one of its users | 1, 1.1 |
+| Packages depend downward only: **surfaces → registry → domains → programs and readers → core**. Inside each layer, every module has one place in one order and imports only below it; an import inside a function goes downward alone, its reason beside it. A module is imported by its own name, never renamed. One way up: a slot the lower module declares, filled by its caller or, at femkit's start, by the registry. A piece lives at the lowest layer that owns its concern, named for what it does, never after one of its users | 1, 1.1 |
 | The **core** is the one implementation of files, processes, locks, logs, schemas and state machines ([`core.md`](core.md)) | 2 |
 | Every operation is declared once and served by **generic surfaces** ([`api.md`](api.md)) | 2 |
 | **State is observed, never stored.** Each machine is one closed table | 3 |
@@ -105,7 +105,7 @@ commands that own them (§ 5; [`web.md`](web.md) § 3).
 | layer | packages | may import |
 |---|---|---|
 | core | `core` | the standard library and declared third-party libraries |
-| programs and readers | `programs`, `schedulers` | The standard library, the three modules of the core that travel, `femkit.core.process`, `femkit.core.clock` and the message renderer `femkit.core.sentence` ([`core.md`](core.md) § 12), and the modules below their own in their package's order (§ 1.1), and nothing else, because their programs run inside an environment that holds no femkit dependency. Some of their modules also serve femkit's own process: a parser's `write` at prep, the form (`engines/form.py`), the parser's API (`engines/parsing.py`), the one store (`store.py`, [`models.md`](models.md) § 3), the comparison (`compare.py`, [`models.md`](models.md) § 11.1), and the readers of what a program reports back (`documents.py`, `outputs.py`, `summary.py`, `junit.py`, `toolchain.py`, `audit.py`, `engines/reporting.py`). They keep the same imports, so one file serves both. A scheduler's readers, which run in the control process, also import `femkit.core.units`, and `femkit.core.schema`'s `Measure`, the value it measures. A check program also imports what its environment provides (ngsolve, mpi4py, …). An engine never imports another engine. The domains import each engine's adapter by the engine's name, as `femkit/data/engines/` declares it: the definitions' catalogue, `femkit.programs.engines.<name>.readers`, never by searching folders. A program a run carries is stricter (below) |
+| programs and readers | `programs`, `schedulers` | The standard library, the three modules of the core that travel, `femkit.core.process`, `femkit.core.clock` and the message renderer `femkit.core.sentence` ([`core.md`](core.md) § 12), and the modules below their own in their package's order (§ 1.1), and the libraries the environment a program runs in provides — the store's netCDF4, NumPy and xarray, a check program's ngsolve and mpi4py — never a library only femkit's control environment holds (click, pydantic, tomlkit, pyyaml), because their programs run inside an environment that holds none of those (§ 1.1, rule 1, says where such a library is imported inside a function). Some of their modules also serve femkit's own process: a parser's `write` at prep, the form (`engines/form.py`), the parser's API (`engines/parsing.py`), the one store (`store.py`, [`models.md`](models.md) § 3), the comparison (`compare.py`, [`models.md`](models.md) § 11.1), and the readers of what a program reports back (`documents.py`, `outputs.py`, `summary.py`, `junit.py`, `toolchain.py`, `audit.py`, `engines/reporting.py`). They keep the same imports, so one file serves both. A scheduler's readers, which run in the control process, also import `femkit.core.units`, and `femkit.core.schema`'s `Measure`, the value it measures. An engine never imports another engine. The domains import each engine's adapter by the engine's name, as `femkit/data/engines/` declares it: the definitions' catalogue, `femkit.programs.engines.<name>.readers`, never by searching folders. A program a run carries is stricter (below) |
 | domains | `definitions`, `config`, `envs`, `projects`, `materials`, `geometry`, `models`, `workflow`, `jobs`, `results`, `server` | core, the programs and readers, and any domain earlier in this list |
 | registry | `registry.py`, `reference.py`, `page.py` | every domain |
 | surfaces | `cli`, `web` | everything below, and never each other |
@@ -211,10 +211,14 @@ the page's included:
    above it, not even inside a function. It may name a higher module's type
    only to annotate a value handed to it from above, never to call it. An
    import inside a function goes downward alone, with its reason beside it,
-   for one of two reasons: start-up time, or keeping the web server's
+   for one of three reasons: start-up time; keeping the web server's
    supervisor to the core's file and process building blocks
-   ([`web.md`](web.md) § 4; [`core.md`](core.md) § 1). No two modules
-   import each other.
+   ([`web.md`](web.md) § 4; [`core.md`](core.md) § 1); or a library a
+   run's environment provides, in a module also imported outside that
+   environment, or loaded when a run chooses: after the run sets a value the library reads
+   as it loads, or once the run's messages are open, so a failure to load
+   is recorded there (§ 1, the programs and readers). No two modules import
+   each other.
 2. **One way up.** A lower module that needs a higher one's answer uses
    it only through a slot it declares itself, and the caller fills the
    slot. The slot is the lower module's own field, parameter or type, such
@@ -226,7 +230,15 @@ the page's included:
    that owns its concern (§ 2) among those all its users reach. It is named
    for what it does. No folder and no module is named after one of its
    users: a piece the stage programs, the engines and the domains all use is
-   no stage program's.
+   no stage program's. A module is imported by its own name, and one way in
+   a file: as the module, or by the names it gives; never renamed. Where a
+   name of the file's own would hide a module, the file renames its own
+   name, or imports the module's names. A script of the person's, a
+   template's among them, imports as its author writes it (`import numpy
+   as np`), and femkit's module the one way
+   [`translation.md`](translation.md) § 9 says, `import project.definitions
+   as defs`; that module names each of its own with two underscores, its
+   imports among them, so none hides a name of the person's.
 4. **One name in a run and at home.** What travels with a run is imported
    by the same full name in a run and in femkit's own process (§ 1, "A
    program a run carries").
@@ -241,7 +253,7 @@ The orders:
 
   | level | what it holds | modules |
   |---|---|---|
-  | 1 | what crosses into a run and back | `documents.py`, the documents a stage's programs are handed and leave, and the names a job's start, wall and end are written under; `store.py`, the one store ([`models.md`](models.md) § 3); `compare.py`, two of its files compared ([`models.md`](models.md) § 11.1); `summary.py` and `junit.py`, a check's results; `outputs.py`, what a check program prints and reports, read back by its engine's reader; `mesh_report.py`, an engine's mesh report; `netgen_regions.py`, a group's regions in a mesh Netgen made; `cuda.py`, the GPU helper every engine's device check shows its device by |
+  | 1 | what crosses into a run and back | `documents.py`, the documents a stage's programs are handed and leave, and the names a job's start, wall and end are written under; `store.py`, the one store ([`models.md`](models.md) § 3); `compare.py`, two of its files compared ([`models.md`](models.md) § 11.1); `summary.py` and `junit.py`, a check's results; `outputs.py`, what a check program prints and reports, read back by its engine's reader; `mesh_report.py`, an engine's mesh report; `netgen_regions.py`, a group's regions in a mesh Netgen made; `cuda.py`, the GPU helper NGSolve's GPU check uses: the device used, and data proven in its memory |
   | 2 | the programs | `stages/`, the programs a stage's job runs; `runners/`, the programs that run the person's Python, after `runners/project/`, the module the person's scripts import, and `runners/binding.py`; `toolchain.py` and `audit.py`, the install's programs |
   | 2 | the engines | `engines/`: first what every engine's adapter shares, `form.py`, `reporting.py` and `parsing.py`; then `engines/program/`, the package every engine whose input is a program shares; then each engine's own folder, `elmer/` and `ngsolve/`, neither importing the other |
 

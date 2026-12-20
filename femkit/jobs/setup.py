@@ -31,17 +31,14 @@ from femkit.core.sentence import Sentence, count, lines, say
 from femkit.definitions import catalogue
 from femkit.definitions.requests import SCHEMA_DOCS, schema_docs
 from femkit.envs import control
-from femkit.envs.control import COMMAND
 from femkit.envs.manager import resolve
 from femkit.envs.operations import EnvInstall, failed_steps
-from femkit.envs.state import default_environments, sentences, tools_steps
-from femkit.envs import state as env_state
+from femkit.envs import state
 from femkit.jobs import prepare, record
 from femkit.projects.requests import PROJECT_DEMOS
 from femkit.jobs.operations import JobProbe
-from femkit.jobs.record import LOCAL
 from femkit.jobs.requests import BootstrapRequest, DoctorRequest
-from femkit.jobs.requests import DOCTOR, ENV_BOOTSTRAP
+from femkit.jobs.requests import DOCTOR, ENV_BOOTSTRAP, LOCAL
 
 
 # ------------------------------------------------------------------ doctor
@@ -88,13 +85,13 @@ def _control_row(ctx: Context) -> DoctorRow:
     it is."""
     m = control.machine(ctx)
     try:
-        facts, state = control.observe(ctx)
+        facts, observed = control.observe(ctx)
     except Refusal as exc:
         return DoctorRow(subject=m.label, state=UNKNOWN, detail=str(exc), ready=False, next=list(exc.next))
-    said = next(r.describe for r in m.rules if r.state is state)
-    return DoctorRow(subject=m.label, state=state.value,
+    said = next(r.describe for r in m.rules if r.state is observed)
+    return DoctorRow(subject=m.label, state=observed.value,
                      detail=f"{said}; its link: {text.path(facts.link)}" if facts.link else said,
-                     ready=state is m.states.current, next=list(m.next(state, facts)))
+                     ready=observed is m.states.current, next=list(m.next(observed, facts)))
 
 
 def _config_row(loaded: settings.Loaded) -> DoctorRow:
@@ -113,9 +110,9 @@ def _record_row(ctx: Context, config: settings.UserConfig) -> DoctorRow:
     writes it, from the one source every reader of it says it from — `config init` first while a
     key a person states is unset, since the probe is refused until then (`prepare.record_steps`)."""
     m = record.machine(ctx)
-    state, detail, _ = record.status(ctx, record.path(LOCAL), config)
-    ready = state is m.states.current
-    return DoctorRow(subject=m.label, state=state.value, detail=detail, ready=ready,
+    record_state, detail, _ = record.status(ctx, record.path(LOCAL), config)
+    ready = record_state is m.states.current
+    return DoctorRow(subject=m.label, state=record_state.value, detail=detail, ready=ready,
                      next=[] if ready else list(prepare.record_steps(ctx, LOCAL)))
 
 
@@ -152,7 +149,7 @@ def _generated_row(ctx: Context) -> DoctorRow:
 def named(ctx: Context) -> tuple[str, str]:
     """What doctor's rows call this machine's record — the item bootstrap writes last — and every
     environment, while none can be observed: each its table's `label` (envs.md § 7.2; core.md § 7)."""
-    return record.machine(ctx).label, env_state.machine(ctx).label
+    return record.machine(ctx).label, state.machine(ctx).label
 
 
 @operation(DOCTOR, result=DoctorResult)
@@ -176,20 +173,20 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
     except Refusal as exc:
         return DoctorResult(rows=[*rows, DoctorRow(subject=environments, state=UNKNOWN, detail=str(exc), ready=False,
                                                    next=list(exc.next))])
-    m = env_state.machine(ctx)
+    m = state.machine(ctx)
     for name, env in catalogue.load(ctx).environments.items():
-        f, state = env_state.observe(ctx, name)
-        if not env.default and state is m.states.absent:   # never installed: installed on request, never counted
-            rows.append(DoctorRow(subject=name, state=state.value, detail="installed only when you ask", ready=False,
-                                  counted=False, next=list(env_state.step(ctx, name, state, env_state.INSTALL))))
+        f, observed = state.observe(ctx, name)
+        if not env.default and observed is m.states.absent:   # never installed: installed on request, never counted
+            rows.append(DoctorRow(subject=name, state=observed.value, detail="installed only when you ask", ready=False,
+                                  counted=False, next=list(state.step(ctx, name, observed, state.INSTALL))))
             continue
-        deliver = env_state.delivering(ctx, f, state)   # what the projects add that it lacks (envs.md § 7.2)
-        ready = state is m.states.ready and not deliver
+        deliver = state.delivering(ctx, f, observed)   # what the projects add that it lacks (envs.md § 7.2)
+        ready = observed is m.states.ready and not deliver
         detail = f"to add: {', '.join(deliver)}" if deliver else \
             f"a folder in the way: {text.path(f.orphan)}" if f.orphan else ""
-        rows.append(DoctorRow(subject=name, state=state.value, detail=detail, ready=ready,
-                              next=[] if ready else list(env_state.step(ctx, name, state, env_state.INSTALL))
-                              if deliver else list(m.next(state, f))))
+        rows.append(DoctorRow(subject=name, state=observed.value, detail=detail, ready=ready,
+                              next=[] if ready else list(state.step(ctx, name, observed, state.INSTALL))
+                              if deliver else list(m.next(observed, f))))
         rows += _opt_in_row(ctx, f)
     return DoctorResult(rows=rows)
 
@@ -197,7 +194,7 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
 OPT_IN = "opt-in"   # the row beside an environment's own for its opt-in test tooling (envs.md § 7.2)
 
 
-def _opt_in_row(ctx: Context, f: env_state.EnvFacts) -> list[DoctorRow]:
+def _opt_in_row(ctx: Context, f: state.EnvFacts) -> list[DoctorRow]:
     """The `<name> opt-in` row beside an installed environment whose definition declares opt-in records
     (envs.md § 7.2): what its prefix lacks of its items — its packages, and its steps' results — in the
     one sentence `env list` says it in too (`EnvFacts.opt_in_lacking`), and the step their table's row
@@ -208,7 +205,7 @@ def _opt_in_row(ctx: Context, f: env_state.EnvFacts) -> list[DoctorRow]:
     lacking = f.opt_in_lacking
     return [DoctorRow(subject=f"{f.name} {OPT_IN}", state="absent" if lacking else "present", counted=False,
                       detail=str(lacking) if lacking else f"{count(len(f.opt_in_present), 'developer tool')} installed",
-                      ready=lacking is None, next=list(tools_steps(ctx, f.name, lacking is not None)))]
+                      ready=lacking is None, next=list(state.tools_steps(ctx, f.name, lacking is not None)))]
 
 
 # ------------------------------------------------------------------ env bootstrap
@@ -308,7 +305,7 @@ def bootstrapped(ctx: Context, dev_tools: bool) -> list[str]:
     ``dev_tools``, every one whose definition declares opt-in records, `web` among them, which it
     otherwise never installs — in order."""
     envs = catalogue.environments(ctx)
-    return sorted(set(default_environments(ctx)) | ({n for n, e in envs.items() if e.opted_in} if dev_tools else set()))
+    return sorted(set(state.default_environments(ctx)) | ({n for n, e in envs.items() if e.opted_in} if dev_tools else set()))
 
 
 @operation(ENV_BOOTSTRAP, result=BootstrapOutcome, subject=lambda req: ["bootstrap"],
@@ -338,15 +335,15 @@ class EnvBootstrap:
             linking, said = control.linking(ctx, req.bin)
         except Refusal as exc:   # said now, not after the installs
             linking, said = None, [Issue.of(exc, "error", say("the {command} will not be written: {why}",
-                                                              command=Sentence.plain(COMMAND), why=exc.sentence))]
-            refused[COMMAND] = str(exc)
+                                                              command=Sentence.plain(control.COMMAND), why=exc.sentence))]
+            refused[control.COMMAND] = str(exc)
         else:
             if linking is None:
-                left[COMMAND] = "current"
-                said.append(Issue(severity="info", code="ready", subject=COMMAND,
-                                  sentence=say("the {command} is current; left alone", command=Sentence.plain(COMMAND))))
+                left[control.COMMAND] = "current"
+                said.append(Issue(severity="info", code="ready", subject=control.COMMAND,
+                                  sentence=say("the {command} is current; left alone", command=Sentence.plain(control.COMMAND))))
             else:
-                steps.append(Step(id="link", describe=f"write the {COMMAND}, {text.path(linking.launcher)}, "
+                steps.append(Step(id="link", describe=f"write the {control.COMMAND}, {text.path(linking.launcher)}, "
                                                       f"and link it at {text.path(Path(linking.link))}"))
         issues += said
         envs = catalogue.environments(ctx)
@@ -366,9 +363,9 @@ class EnvBootstrap:
                                     sentence=say("{name} is ready; left alone", name=name)))
                 continue
             installs[name] = sub.model_dump(mode="json")
-            f, state = env_state.observe(planned, name)   # what it does there, its install's row (envs.md § 2.2)
-            does = "; ".join(sentences(planned, name, sub.holds.get("does", {}).get(name, [])))
-            steps.append(Step(id=f"install:{name}", describe=f"{name}, {state.value}: {does} "
+            f, observed = state.observe(planned, name)   # what it does there, its install's row (envs.md § 2.2)
+            does = "; ".join(state.sentences(planned, name, sub.holds.get("does", {}).get(name, [])))
+            steps.append(Step(id=f"install:{name}", describe=f"{name}, {observed.value}: {does} "
                                                              f"({count(len(sub.steps), 'step')}, as "
                                                              f"{f.managed})"))
         if installs:
@@ -376,18 +373,18 @@ class EnvBootstrap:
         will_be = settings.load(planned).config
         file = record.path(LOCAL)
         m = record.machine(ctx)
-        state, _, f = record.status(ctx, file, will_be)
+        record_state, _, f = record.status(ctx, file, will_be)
         # What bootstrap does to the record is what its table gives the record's state (jobs.md § 9.3;
         # core.md § 7): a current one is measured again only where environments are installed,
         # which it would list as they were.
-        why = [m.tasks[t] for t in m.does(state, replace(f, installs=bool(installs)))]
+        why = [m.tasks[t] for t in m.does(record_state, replace(f, installs=bool(installs)))]
         probe: Plan | None = None
         unset = settings.unstated(will_be, settings.ACTIVATION)
         if not why:   # its step, measuring it again, the one its table's row gives its state
             left[m.label] = f"kept: {text.path(file)}"
             issues.append(Issue(severity="info", code="record-kept", subject=str(file), label=m.label,
                                 sentence=say("{label} is kept: {file}", label=Sentence.plain(m.label or ""), file=file),
-                                next=m.next(state, f)))
+                                next=m.next(record_state, f)))
         elif unset:   # config init's findings say the probe is refused while a key is unset
             left[m.label] = f"not written while {unset[0]} is unset"
         else:
@@ -417,7 +414,7 @@ class EnvBootstrap:
         """What the plan decided on: the keys config.toml holds, each default environment's
         state, and this machine's record — each part's own apply checks its own besides."""
         return {"present": sorted(settings.load(ctx, fresh=True).present()),
-                "environments": {name: env_state.observe(ctx, name)[1].value
+                "environments": {name: state.observe(ctx, name)[1].value
                                  for name in bootstrapped(ctx, req.with_dev_tools)},
                 "record": persist.sha256(record.path(LOCAL))}
 
@@ -439,10 +436,10 @@ class EnvBootstrap:
                 try:
                     did = control.write_link(control.Linking.model_validate(plan.holds["link"]))
                 except Refusal as exc:
-                    rows.append(BootstrapRow(part=COMMAND, status="refused", detail=str(exc)))
+                    rows.append(BootstrapRow(part=control.COMMAND, status="refused", detail=str(exc)))
                     issues.append(Issue.of(exc, "error"))
                     return "failed", None
-                rows.append(BootstrapRow(part=COMMAND, status="done", detail=did))
+                rows.append(BootstrapRow(part=control.COMMAND, status="done", detail=did))
                 return "done", None
             if step.id.startswith("install:"):
                 name = step.id.split(":", 1)[1]
@@ -487,7 +484,7 @@ class EnvBootstrap:
             return out.status, Path(out.log) if out.log else None
 
         status, where = run_steps(plan, ctx, observer, do, keep_going=True)
-        order = [settings.FILE_NAME, COMMAND,
+        order = [settings.FILE_NAME, control.COMMAND,
                  *bootstrapped(ctx, BootstrapRequest.model_validate(plan.request).with_dev_tools), named(ctx)[0],
                  GENERATED]
         rows.sort(key=lambda r: order.index(r.part))

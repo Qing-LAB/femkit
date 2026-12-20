@@ -41,13 +41,11 @@ from femkit.core.schema import none_of
 from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.materials import importer, material
-from femkit.materials.importer import Imported
 from femkit.materials.requests import MATERIAL_IMPORT, ImportRequest
-from femkit.projects import door, location, names, state
-from femkit.projects import layout as layouts
+from femkit.projects import location, names, state
 from femkit.projects.addresses import Address
-from femkit.projects.door import Home
-from femkit.projects.layout import Layout
+from femkit.projects.door import Home, new_part, open_project, seeding, write_part
+from femkit.projects.layout import Layout, read_once
 from femkit.projects.project import Library, Project
 
 
@@ -79,7 +77,7 @@ def _library(ctx: Context, layout: Layout, kind: str) -> Home:
     library = Library(location.root(ctx), layout.libraries()[kind])
     if not library.place.is_dir():
         raise Refused(say("your projects root has no global library yet, {place}: a new project makes it",
-                          place=Path(library.place)), (door.seeding(),),
+                          place=Path(library.place)), (seeding(),),
                       code="no-library", subject=str(library.place))
     return library
 
@@ -87,7 +85,7 @@ def _library(ctx: Context, layout: Layout, kind: str) -> Home:
 def _target(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str]:
     """What the new material goes into — the global library, or the project the request names
     (projects.md § 1) — the layout, and the material's part kind in it."""
-    layout = layouts.read_once(ctx)
+    layout = read_once(ctx)
     kind = layout.kind_of(material.KEY)
     if req.library:
         return _library(ctx, layout, kind), layout, kind
@@ -111,7 +109,7 @@ def _free(home: Home, layout: Layout, kind: str, name: str) -> str | None:
     of the first `TRIED` may."""
     for n in range(2, 2 + TRIED):
         try:
-            door.new_part(home, layout, kind, f"{name}_{n}")
+            new_part(home, layout, kind, f"{name}_{n}")
         except Refusal:
             continue
         return f"{name}_{n}"
@@ -123,7 +121,7 @@ def _new(home: Home, layout: Layout, kind: str, req: ImportRequest) -> Path:
     door refuses, with what to do instead: import it under another name — one free there, where
     one is — and, to add its dataset to the material there, copy its lines (materials.md § 7)."""
     try:
-        return door.new_part(home, layout, kind, req.name)
+        return new_part(home, layout, kind, req.name)
     except Refused as exc:
         free = _free(home, layout, kind, req.name)
         fill = actions.Fill(field="name", label="another name for the new material", example=free)
@@ -139,7 +137,7 @@ def _found_first(home: Home, kind: str, req: ImportRequest, ctx: Context) -> lis
     naming it, and `GLOBAL/<name>` names the library's (materials.md §§ 4, 7)."""
     if isinstance(home, Library):
         return []
-    listed = door.open_project(home, ctx).libraries.get(kind)
+    listed = open_project(home, ctx).libraries.get(kind)
     if listed is None or req.name not in listed.names:
         return []
     return [Issue(severity="warning", code="found-first", subject=str(Address(kind, req.name)),
@@ -157,7 +155,7 @@ def _read(req: ImportRequest) -> bytes | None:
                              why=Sentence.plain(exc.strerror or str(exc))), code="unreadable", subject=req.file) from None
 
 
-def _planned(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str, Path, Imported]:
+def _planned(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str, Path, importer.Imported]:
     """What the new material goes into, the layout, its kind, its folder — refused where it cannot
     be new — and what the file becomes."""
     importers = catalogue.importers(ctx)
@@ -201,7 +199,7 @@ class MaterialImport:
         _new(home, layout, kind, req)                   # never over or into one: refused before any step
 
         def do(step: Step, where: Path):
-            door.write_part(home, layout, kind, req.name, {f: t.encode("utf-8") for f, t in held["files"].items()})
+            write_part(home, layout, kind, req.name, {f: t.encode("utf-8") for f, t in held["files"].items()})
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)

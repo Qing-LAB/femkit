@@ -62,7 +62,7 @@ from femkit.definitions.engines import (EVERY, JOINED, Default, Engine, KeyTable
 from femkit.programs.engines import form, parsing
 from femkit.programs import documents
 from femkit.models import cases
-from femkit.models.physics import held as holding
+from femkit.models.physics import held
 from femkit.projects import schemas
 from femkit.projects.addresses import Address
 
@@ -72,9 +72,6 @@ class Defect(RuntimeError):
     (models.md § 13) — never the person's to resolve."""
 
 
-#: The code of prep's refusal of a line femkit cannot write in its engine's input while the stages are
-#: derived, its outcome's word (models.md § 7).
-UNSUPPORTED = form.UNSUPPORTED
 #: How a handed value's handle is written (models.md § 9.1): the kind of what it states — `condition`,
 #: `source`, `material`, `constant`, `group` — then each name it is named by, each after `:`. The one
 #: home of that grammar, which forms a handle (`handle`) and reads one (`handled`).
@@ -218,7 +215,7 @@ def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], 
                                         f"formulation:{formulation}:constants.{name}"),),
                                  formulation=formulation, convention=f"{name} = value (femkit)")
                           for name, c in f.constants.items()]
-        holds = holding(physics.conditions, f, case.component.groups, frame)
+        holds = held(physics.conditions, f, case.component.groups, frame)
         placed = dict(step=step_name, physics=physics_name, formulation=formulation)
         for group, a in sorted(case.component.assign.items()):
             if group in holds:
@@ -349,7 +346,7 @@ class Matched:
 
     @property
     def unsupported(self) -> list[Matching]:
-        return [m for m in self.lines if m.outcome == UNSUPPORTED]
+        return [m for m in self.lines if m.outcome == form.UNSUPPORTED]
 
 
 #: femkit's own values, each by its key in `keys.toml`'s `[femkit]` (translation.md § 4, `femkit`): the
@@ -406,7 +403,7 @@ def matching(lines: Lines, definition: Engine, engine: str, route: list[tuple[st
     found: list[Matching] = []
     for s in (*own, *lines.lines):
         if not keeps(s.level, kept):
-            found.append(Matching(s, s.level, None, UNSUPPORTED, _dropped(s, route, lines.dimension, engine)))
+            found.append(Matching(s, s.level, None, form.UNSUPPORTED, _dropped(s, route, lines.dimension, engine)))
             continue
         at, row = row_at(rows[s.formulation], s.key, s.level, s.choice)
         if row is None:
@@ -415,14 +412,14 @@ def matching(lines: Lines, definition: Engine, engine: str, route: list[tuple[st
             continue                     # a row whose `when` does not hold writes nothing (translation.md § 6.2)
         if s.unspecified and (row.unspecified is None or row.unspecified.value is None):
             continue                     # a property unspecified where the engine needs no placeholder
-        found.append(Matching(s, at, row, row.outcome, Sentence.plain(row.why) if row.outcome == UNSUPPORTED else None))
+        found.append(Matching(s, at, row, row.outcome, Sentence.plain(row.why) if row.outcome == form.UNSUPPORTED else None))
     return _one_keyword(found, definition, engine)
 
 
 def takes_every_line(lines: Lines, definition: Engine, engine: str, route: list[tuple[str, str, list[str]]]) -> bool:
     """Whether the engine's map takes every line of ``lines``: their match holds nothing back (jobs.md
     § 5.5, row 1: an engine that can solve a held-back solve's case)."""
-    return not any(m.outcome == UNSUPPORTED for m in matching(lines, definition, engine, route))
+    return not any(m.outcome == form.UNSUPPORTED for m in matching(lines, definition, engine, route))
 
 
 def _missing(name: str) -> list:
@@ -507,7 +504,7 @@ def _one_keyword(found: list[Matching], definition: Engine, engine: str) -> list
             why = say("{lines} each write {keyword} in one section of {engine}'s input, which holds one value there",
                       lines=[found[i].line.origin for i in held], keyword=keyword, engine=engine)
             for i in held:
-                out[i] = replace(out[i], outcome=UNSUPPORTED, why=why)
+                out[i] = replace(out[i], outcome=form.UNSUPPORTED, why=why)
     return out
 
 
@@ -520,7 +517,7 @@ def _value(g: Given, row: Row, units: Units, eu: Mapping[str, str], s: Stated, e
         raise Refused(say("femkit writes a material property for {engine} as a single value alone, and the "
                           "{property} of {group} ({said}) is no single value", engine=engine,
                           property=s.key.split(".", 1)[1], group=s.group, said=Sentence.plain(g.said)),
-                      code=UNSUPPORTED, subject=g.handle)
+                      code=form.UNSUPPORTED, subject=g.handle)
     if not isinstance(g.value, Quantity):
         return g.value, row.unit or "1"
     if row.unit is None:
@@ -529,7 +526,7 @@ def _value(g: Given, row: Row, units: Units, eu: Mapping[str, str], s: Stated, e
         return units.nearest(g.value, row.unit), row.unit
     except UnitError as exc:
         raise Refused(say("{origin}: femkit writes {engine}'s {keyword} in {unit}, and {why}", origin=Sentence.plain(g.said),
-                          engine=engine, keyword=row.keyword, unit=row.unit, why=exc.sentence), code=UNSUPPORTED,
+                          engine=engine, keyword=row.keyword, unit=row.unit, why=exc.sentence), code=form.UNSUPPORTED,
                       subject=g.handle) from None
 
 

@@ -24,16 +24,13 @@ from femkit.core import dirs, paths, reports, schema, text, view
 from femkit.core.commandline import declared
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
 from femkit.core import persist
-from femkit.core.persist import atomic_write_text, write_json
-from femkit.core.schema import Model
 from femkit.core.sentence import count, say
 from femkit.definitions import catalogue
 from femkit.envs import inside, layout
 from femkit.envs.install import VERSION
 from femkit.envs.state import observe, usable
 from femkit.definitions.requests import DOCS_SUBJECT, schema_docs
-from femkit.server import state
-from femkit.server.state import BUILD, GENERATE
+from femkit.server.state import BUILD, GENERATE, said
 from femkit.server.requests import BuildRequest
 from femkit.server.requests import WEB_BUILD
 
@@ -100,7 +97,7 @@ def sources_digest(root: Path, written: dict[str, str | None] | None = None) -> 
     return persist.canonical_sha256(files)
 
 
-class Built(Model):
+class Built(schema.Model):
     """`femkit/web/static/build.json`, written last by `web build`: the digest of the declared sources
     the page was built from, and the Node.js and npm that built it (web.md § 3)."""
 
@@ -237,9 +234,9 @@ def _ship(work: Path, builds: inside.Inside, ctx: Context, written: list[str], s
     static, fresh = static_dir(), static_dir().with_name("static.new")
     persist.remove(fresh)
     persist.copy_tree(work / "dist", fresh)
-    atomic_write_text(fresh / "THIRD-PARTY-LICENSES.txt", licenses(work))
+    persist.atomic_write_text(fresh / "THIRD-PARTY-LICENSES.txt", licenses(work))
     persist.replace_folder(fresh, static)
-    write_json(static / BUILT, Built(sources=sources, **versions).model_dump(mode="json", by_alias=True))
+    persist.write_json(static / BUILT, Built(sources=sources, **versions).model_dump(mode="json", by_alias=True))
     written += [str(p) for p in sorted(static.rglob("*")) if p.is_file()]
     return "done"
 
@@ -266,7 +263,7 @@ def ahead(ctx: Context, tasks: Iterable[str] = (BUILD, GENERATE)) -> tuple[dict,
         task, held = GENERATE, planned.holds[GENERATED]
     else:
         return {}, ()
-    return {task: held}, (Step(id=task, describe=state.said(ctx, task)),)
+    return {task: held}, (Step(id=task, describe=said(ctx, task)),)
 
 
 def brings(step: Step) -> bool:

@@ -22,7 +22,7 @@ from __future__ import annotations
 import ngsolve
 
 from femkit.core.sentence import one_of, say
-from femkit.programs.engines.ngsolve import femkit_ngsolve as library
+from femkit.programs.engines.ngsolve import femkit_ngsolve
 from femkit.programs.engines.program import tables
 
 #: The meanings of a dimension, by femkit's words, whose weak form is the equation as written.
@@ -34,17 +34,17 @@ def parts(case: dict, step: str, physics: str, mesh, fields: dict) -> list:
     its field, holding those faces' and bodies' values, by the name the physics' tables give the unknown — its
     formulation's declared name, `potential`; its bilinear terms, ε₀ ε_r ∇φ · ∇v; and its load, each
     body's source less each face's flux. It takes no field of another step."""
-    meaning = library.setting(case, step, physics, tables.MEANING)
+    meaning = femkit_ngsolve.setting(case, step, physics, tables.MEANING)
     if meaning not in AS_WRITTEN:
         raise ValueError(say("electrostatics states its weak form here for {written}, not {meaning}",
                              written=one_of(AS_WRITTEN), meaning=meaning))
-    unknown = library.setting(case, step, physics, tables.UNKNOWN)
-    space = library.space(case, step, physics, mesh, unknown)
+    unknown = femkit_ngsolve.setting(case, step, physics, tables.UNKNOWN)
+    space = femkit_ngsolve.space(case, step, physics, mesh, unknown)
     phi, v = space.TnT()
-    permittivity = library.constant(case, "vacuum_permittivity") \
-        * library.coefficient(case, step, physics, mesh, "relative_permittivity")
-    field = library.fixed(case, step, physics, mesh, ngsolve.GridFunction(space, name=unknown))
-    return [library.Part(unknown=unknown, space=space, field=field,
+    permittivity = femkit_ngsolve.constant(case, "vacuum_permittivity") \
+        * femkit_ngsolve.coefficient(case, step, physics, mesh, "relative_permittivity")
+    field = femkit_ngsolve.fixed(case, step, physics, mesh, ngsolve.GridFunction(space, name=unknown))
+    return [femkit_ngsolve.Part(unknown=unknown, space=space, field=field,
                          form=permittivity * ngsolve.grad(phi) * ngsolve.grad(v) * ngsolve.dx,
-                         load=library.sources(case, step, physics, mesh, v)
-                         - library.fluxes(case, step, physics, mesh, v))]
+                         load=femkit_ngsolve.sources(case, step, physics, mesh, v)
+                         - femkit_ngsolve.fluxes(case, step, physics, mesh, v))]

@@ -1829,7 +1829,7 @@ the same door.
 | `env list`, `install`, `validate`, `clean`, `log` (§ 7.1), and their requests | `femkit/envs/operations.py`, `femkit/envs/requests.py` |
 | fingerprints (§ 6.1) | `femkit/envs/fingerprints.py` |
 | records and every path within a prefix (§ 4.3) | `femkit/envs/records.py`, `femkit/envs/layout.py` |
-| the check runner (§ 6) | `femkit/envs/checks.py`; the runner's readers, `femkit/programs/summary.py` and `femkit/programs/junit.py`; check programs and engines' readers in `femkit/programs/engines/<engine>/`, each check's program an entry of `femkit/data/programs.toml`; the GPU helper the check programs share, `femkit/programs/cuda.py` |
+| the check runner (§ 6) | `femkit/envs/checks.py`; the runner's readers, `femkit/programs/summary.py` and `femkit/programs/junit.py`; check programs and engines' readers in `femkit/programs/engines/<engine>/`, each check's program an entry of `femkit/data/programs.toml`; the GPU helper NGSolve's GPU check uses, `femkit/programs/cuda.py` |
 | the toolchain proof and its judgement, and the one reader of the launch line (§ 3.3) | `femkit/programs/toolchain.py`, `femkit/envs/toolchain.py` (`launch`) |
 | the manager kind, the prefix the manager names so, a folder in its way, the person's settings, an environment's entry lines (§§ 3.1, 3.8, 5.3, 5.4) | `femkit/envs/manager.py` (`Manager.prefix`, `Manager.orphan`, `Manager.settings`, `Manager.entry`, over `entering` and `unusable`), over `femkit/data/managers/<kind>.toml` and `femkit/data/naming.toml` |
 | the clean start and what femkit's own process sheds (§§ 5.1, 5.5) | `femkit/data/process.toml`, `femkit/envs/start.py`, the one writer of their lines, in the script's data too |

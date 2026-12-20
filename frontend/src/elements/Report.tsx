@@ -1,4 +1,4 @@
-import type { Issue as IssuePart, Report as ReportPart } from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import { Code } from "./Code";
 import { Graph } from "./Graph";
 import { Issues } from "./Issue";
@@ -11,7 +11,7 @@ import "./Report.css";
 // block, a table, a graph, a heading with the actions under it — then its findings. The one renderer
 // of every result: no operation has code of its own here.
 
-export function Report({ report, issues = [] }: { report?: ReportPart | null; issues?: IssuePart[] }) {
+export function Report({ report, issues = [] }: { report?: schemas.Report | null; issues?: schemas.Issue[] }) {
   return (
     <div className="report">
       {(report?.blocks ?? []).map((block, n) => (

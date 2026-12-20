@@ -1,4 +1,4 @@
-import type { Graph as GraphPart, GraphNode } from "../generated/schemas";
+import type { Graph, GraphNode } from "../generated/schemas";
 import { lookOf, useDeclared } from "../kernel/declared";
 import { Badge } from "./Badge";
 import { Entry } from "./Entry";
@@ -14,7 +14,7 @@ import "./Parts.css";
 // the node and brings its card into view; the list changes nothing.
 
 export function Parts({ graph, selected, find }: {
-  graph: GraphPart; selected?: string; find: (address: string) => void;
+  graph: Graph; selected?: string; find: (address: string) => void;
 }) {
   const { page } = useDeclared();
   const s = scene(graph, reading(page));

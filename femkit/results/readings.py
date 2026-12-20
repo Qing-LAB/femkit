@@ -26,10 +26,9 @@ from pydantic import Field
 from femkit.core import schema, states
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import Model
 from femkit.core.sentence import say
 from femkit.definitions import catalogue
-from femkit.jobs import flow, prepare, stages as stage_state
+from femkit.jobs import flow, prepare, stages
 from femkit.jobs.writing import Placed
 from femkit.models import cases
 from femkit.models.observables import OBSERVED
@@ -40,7 +39,7 @@ from femkit.workflow import identity
 from femkit.workflow.graph import Derived, Made
 
 
-class ObservedAttributes(Model):
+class ObservedAttributes(schema.Model):
     """What a case's observables' file says of itself (models.md §§ 3, 10.1): its shape and its
     provenance."""
 
@@ -101,7 +100,7 @@ def readings(ctx: Context, opened: Opened, c: Checking, derived: Derived, seen: 
                     and s.part.address.kind in reading]
         for s in observes:
             now = seen[s.address]
-            if not stage_state.finished(now):
+            if not stages.finished(now):
                 yield Reading(case=m, stage=s, now=now)
                 continue
             run = now.facts.newest.run
@@ -119,7 +118,7 @@ def readings(ctx: Context, opened: Opened, c: Checking, derived: Derived, seen: 
 def _converged(ctx: Context, seen: states.Seen) -> flow.Converged:
     """Whether a solve's solver converged, from its newest run's run-status record, in the run
     layer's one word for it (`flow.Converged`); `not solved` where its newest run did not finish."""
-    if not stage_state.finished(seen):
+    if not stages.finished(seen):
         return flow.NOT_SOLVED
     return flow.run_converged(ctx, seen.facts.newest) or flow.NOT_REPORTED
 

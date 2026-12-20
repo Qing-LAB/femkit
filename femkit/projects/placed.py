@@ -17,8 +17,8 @@ from typing import Literal, Mapping
 
 from pydantic import Field
 
-from femkit.core import persist, schema
-from femkit.core.schema import SHA256, Model, matching
+from femkit.core import persist
+from femkit.core.schema import SHA256, Model, Read, matching, read_record
 
 #: The shape this record is written in now.
 SHAPE = 2
@@ -68,7 +68,7 @@ def write(path: Path, copied: Mapping[str, Copy]) -> Path:
     return persist.write_json(path, record(copied))
 
 
-def read(path: Path) -> schema.Read:
+def read(path: Path) -> Read:
     """The record at ``path``, by the one reader of a file femkit writes (`schema.read_record`):
     absent, read, or why it does not read."""
-    return schema.read_record(path, Placed)
+    return read_record(path, Placed)

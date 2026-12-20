@@ -3,7 +3,7 @@
 // never found by splitting the sentence on backticks — and a text of femkit's own, a word of femkit's
 // between backticks drawn as code: one renderer for every place that draws a sentence.
 import bundle from "../generated/bundle.json";
-import type { Sentence as Said } from "../generated/schemas";
+import type { Sentence } from "../generated/schemas";
 
 export interface Piece { code: boolean; text: string }
 
@@ -19,7 +19,7 @@ export function pieces(text: string): Piece[] {
 
 /** A sentence the server wrote as data: its template's words as femkit's own, each placeholder its
  *  value's pieces — a piece set apart as code, any other femkit's own words. */
-export function drawn(said: Said): Piece[] {
+export function drawn(said: Sentence): Piece[] {
   const out: Piece[] = [];
   let at = 0;
   for (const found of said.template.matchAll(PLACEHOLDER)) {
@@ -31,6 +31,6 @@ export function drawn(said: Said): Piece[] {
 }
 
 /** A sentence of the server's, or a text of femkit's own, as its pieces: the one reading of both. */
-export function piecesOf(text: string | Said): Piece[] {
+export function piecesOf(text: string | Sentence): Piece[] {
   return typeof text === "string" ? pieces(text) : drawn(text);
 }

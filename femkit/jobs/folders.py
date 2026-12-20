@@ -18,12 +18,13 @@ from pydantic import Field
 
 from femkit.core import persist, schema
 from femkit.core.operations import Context
-from femkit.core.schema import Model, validate
 from femkit.jobs import layout
-from femkit.jobs.request import JobRequest, Resources, context, in_run
+from femkit.jobs.request import JobRequest, context
+from femkit.models.study import Resources
+from femkit.programs import documents
 
 
-class Prepared(Model):
+class Prepared(schema.Model):
     """`prepared.json`, written last by prep (jobs.md § 3, step 7): the one record of a folder's
     preparation, and, in a run's copy, of what the run ran."""
 
@@ -46,7 +47,7 @@ def request_text(ctx: Context, request: JobRequest) -> str:
     its names held to the catalogue's (jobs.md § 2) — the one text, whoever writes it, so a prepare
     planned in memory records its SHA-256 before it is written (jobs.md § 3)."""
     named = layout.read_once(ctx)
-    req = validate(JobRequest, request.model_dump(mode="json", exclude_defaults=True), named.name("request"),
+    req = schema.validate(JobRequest, request.model_dump(mode="json", exclude_defaults=True), named.name("request"),
                    context(layout.reserved(ctx)))
     return persist.toml_text(req.model_dump(mode="json", exclude_defaults=True))
 
@@ -90,7 +91,7 @@ def own_files(ctx: Context, run: Path, request: JobRequest | None) -> list[str]:
     """The files a run left (jobs.md § 5.1): everything in it but what the opener copied in
     (`copies`), as its own copy of its request, ``request``, says — none where it does not read —
     and the links it made."""
-    copied = {in_run(name) for name in copies(ctx, list(request.inputs) if request is not None else [])}
+    copied = {documents.copied_in_run(name) for name in copies(ctx, list(request.inputs) if request is not None else [])}
     if not run.is_dir():
         return []
     return sorted(p.relative_to(run).as_posix() for p in run.rglob("*")

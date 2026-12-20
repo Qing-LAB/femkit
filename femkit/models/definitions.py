@@ -76,25 +76,23 @@ from typing import Any, Iterable, Literal, Mapping, Protocol
 
 from pydantic import Field
 
-from femkit.core import dirs, persist, schema
+from femkit.core import dirs, persist
 from femkit.core.errors import Refusal, Refused
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import Model, closest, meant
+from femkit.core.schema import Model, closest, meant, read_record
 from femkit.core.sentence import Complex, Sentence, count, in_file, lines, number_text, numeral, say, stored, toml_line
 from femkit.core.units import Dimension, Quantity, Units
 from femkit.definitions import catalogue
-from femkit.programs.runners import definitions as program
+from femkit.programs.runners import definitions
 from femkit.core.python import Fault, Written
 from femkit.programs import store
 from femkit.envs import inside
-from femkit.envs import state as env_state
-from femkit.projects import door, state as part_state
+from femkit.envs.state import facts, usable
+from femkit.projects import checking, door, state
 from femkit.projects.addresses import Address
-from femkit.projects.checking import DEFINITION, Defined, at_line, scripts
-from femkit.projects.door import Held, Opened
 from femkit.projects.schemas import NOTE, Note
-from femkit.models import scripts as reader
+from femkit.models import scripts
 from femkit.models import study
 from femkit.models.typed import ONE, StoredFile, Typed, unit_said
 
@@ -104,10 +102,8 @@ from femkit.models.typed import ONE, StoredFile, Typed, unit_said
 DEFINITIONS = "definitions"
 #: The file that program writes the values into, a file of the one store (models.md § 3).
 VALUES = f"values{store.SUFFIX}"
-#: The file of the project's computed definitions' functions, the name `defs` is read by in it, and the
-#: modules it may import beside `project.definitions`, its project's own and those `model_prep` declares
-#: (models.md § 3).
-FILE, ALIAS = "definitions.py", reader.ALIAS
+#: The modules the file of the project's computed definitions' functions may import beside
+#: `project.definitions`, its project's own and those `model_prep` declares (models.md § 3).
 ALWAYS = ("math", "cmath")
 Plain = int | float | complex          # a value as a function reads it, and returns it: in SI
 
@@ -147,7 +143,7 @@ class Declared:
     order: tuple[str, ...] = ()
     needs: dict[str, tuple[str, ...]] = field(default_factory=dict)
     reads: dict[str, tuple[str, ...]] = field(default_factory=dict)     # every definition a computed one reads
-    held: Held | None = None
+    held: door.Held | None = None
     written: Written | None = None
     zips: dict[str, str] = field(default_factory=dict)      # each zip module it imports, by its path: its SHA-256
     broken: frozenset[str] = frozenset()
@@ -171,13 +167,13 @@ class Declared:
         return dict(sorted(out.items()))
 
 
-def project_file(opened: Opened) -> Any:
+def project_file(opened: door.Opened) -> Any:
     """The project file as loaded; None where it does not load."""
     part = opened.parts.get(opened.layout.project_kind)
     return part.data if part is not None else None
 
 
-def held(opened: Opened) -> Held | None:
+def held(opened: door.Opened) -> door.Held | None:
     """`definitions.py` as the project opened holds it — the one file the layout declares the
     project file may hold at the project's top (projects.md §§ 2, 4); None where it is not there."""
     (name,) = opened.layout.kinds[opened.layout.project_kind].optional
@@ -186,9 +182,9 @@ def held(opened: Opened) -> Held | None:
 
 def environment(ctx: Context) -> str:
     """The environment a project's `definitions.py` runs in: where the run layer's table runs prep's
-    definitions program, `model_prep`, as the run layer answers it through the registry (`scripts`;
+    definitions program, `model_prep`, as the run layer answers it through the registry (`checking.scripts`;
     models.md § 3; jobs.md § 1.3; framework.md § 7.1)."""
-    return scripts().definitions(ctx)
+    return checking.scripts().definitions(ctx)
 
 
 def provided(ctx: Context) -> list[str]:
@@ -197,13 +193,13 @@ def provided(ctx: Context) -> list[str]:
     return list(catalogue.environments(ctx)[environment(ctx)].provides.modules)
 
 
-def declared(opened: Opened, ctx: Context) -> Declared:
+def declared(opened: door.Opened, ctx: Context) -> Declared:
     """The project's definitions read and checked before anything runs (models.md § 3), once per
     invocation for ``opened``."""
     return ctx.cached(f"definitions {id(opened)}", lambda: _declared(opened, ctx))
 
 
-def _declared(opened: Opened, ctx: Context) -> Declared:
+def _declared(opened: door.Opened, ctx: Context) -> Declared:
     units = catalogue.units(ctx)
     data = project_file(opened)
     table: dict[str, Definition] = dict(data.definitions) if data is not None else {}
@@ -212,7 +208,7 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
     broken: set[str] = set()
 
     def at(name: str, *keys: str) -> Address:
-        return Address(kind, None, (*opened.layout.objects[DEFINITION].keys, name, *keys))
+        return Address(kind, None, (*opened.layout.objects[checking.DEFINITION].keys, name, *keys))
 
     def finding(name: str, *keys: str, code: str, sentence: Sentence, right: Any = None, choices: Iterable[Any] = ()
                 ) -> None:
@@ -229,12 +225,12 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
         if name in tables:
             finding(name, code="reserved-name",
                     sentence=say("{name} is a name femkit gives under {defs}: {read} is its table, never a "
-                                 "definition; give the definition another name", name=name, defs=ALIAS,
-                                 read=f"{ALIAS}.{name}"))
+                                 "definition; give the definition another name", name=name, defs=scripts.ALIAS,
+                                 read=f"{scripts.ALIAS}.{name}"))
         if not name.isidentifier() or keyword.iskeyword(name):
             finding(name, code="bad-name", sentence=say("{name} cannot be read as {read}: use letters, digits and "
                                                         "{mark}, not starting with a digit, and no Python keyword",
-                                                        name=name, read=f"{ALIAS}.{name}", mark="_"))
+                                                        name=name, read=f"{scripts.ALIAS}.{name}", mark="_"))
         if (d.value is None) == (d.function is None):
             finding(name, code="value-or-function",
                     sentence=say("{name} sets {which} of {value} and {function}: set one of them", name=name,
@@ -261,11 +257,11 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                 exact[name] = Quantity(units.in_si(held_value, d.unit), one.dimension)
     held_file = held(opened)
     part = opened.parts.get(str(Address(kind, None)))
-    read = reader.read(opened, part, modules=provided(ctx), always=ALWAYS) if part is not None and held_file \
+    read = scripts.read(opened, part, modules=provided(ctx), always=ALWAYS) if part is not None and held_file \
         else None
     script = read.written if read is not None else None
     if read is not None:
-        found += list(reader.faults(opened, read))
+        found += list(scripts.faults(opened, read))
     functions = script.functions if script is not None else {}
     runs = script is not None and not script.faults and not any(w.faults for w in script.within.values())
                                                            # a file with a fault runs nothing
@@ -279,13 +275,13 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                     sentence=say("{file} holds no function {function}{meant}", file=held_file.name if held_file
                                  else "definitions.py", function=d.function, meant=meant(d.function, functions)))
         elif functions[d.function].takes:
-            found.append(at_line(opened, held_file, Fault(functions[d.function].line, "takes-arguments",
+            found.append(checking.at_line(opened, held_file, Fault(functions[d.function].line, "takes-arguments",
                                                           say("{function}, which computes {name}, takes no arguments: "
                                                               "it reads definitions as {read}", function=d.function,
-                                                              name=name, read=f"{ALIAS}.<name>"))))
+                                                              name=name, read=f"{scripts.ALIAS}.<name>"))))
             broken.add(name)
     if read is not None:                    # each chain held to its row of `[defs.scripts]`, as every script's
-        found += list(reader.held_to(opened, read, defined=table, dimensions=dimensions,
+        found += list(scripts.held_to(opened, read, defined=table, dimensions=dimensions,
                                      complexes=[n for n, d in table.items() if d.type == "complex"]))
     reads = {n: list(dict.fromkeys(r.split(".")[0] for r in script.reads(d.function))) for n, d in table.items()
              if d.function is not None and d.value is None and script is not None and d.function in functions}
@@ -301,7 +297,7 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                     needs={n: tuple(r for r in _all(reads, n) if r in reads) for n in order},
                     reads={n: tuple(_all(reads, n)) for n in reads},
                     held=held_file, written=script, broken=frozenset(resting), issues=tuple(found),
-                    zips={z: opened.sha256[z] for z in reader.zips(opened, part)}
+                    zips={z: opened.sha256[z] for z in scripts.zips(opened, part)}
                     if read is not None else {})
 
 
@@ -368,7 +364,7 @@ def _ordered(reads: Mapping[str, list[str]]) -> tuple[list[str], list[list[str]]
     return order, circles
 
 
-def defined(opened: Opened, ctx: Context, *, compute: bool) -> Defined:
+def defined(opened: door.Opened, ctx: Context, *, compute: bool) -> checking.Defined:
     """The project's definitions as the check frame holds them (projects.md § 6; models.md § 3):
     every real constant, and — with ``compute``, as `project check` and `study prep` compute them —
     every computed one as its function returns it for the constants as written, each failure a
@@ -394,13 +390,13 @@ def defined(opened: Opened, ctx: Context, *, compute: bool) -> Defined:
             failed_axes = {f["axis"]: (f["line"], Sentence.of(f["reason"])) for f in ran.failures if f.get("axis")}
     real = {n for n, t in d.table.items() if t.type != "complex"}
     functions = {name: f.takes for name, f in d.written.functions.items()} if d.written is not None else {}
-    return Defined(values=values, dimensions=dict(d.dimensions), unresolved=frozenset(real - set(values)),
+    return checking.Defined(values=values, dimensions=dict(d.dimensions), unresolved=frozenset(real - set(values)),
                    complex=frozenset(set(d.table) - real), whole=d.whole,
                    issues=tuple(issues), functions=functions,
                    reads=dict(d.reads), axes=found_axes, axis_failures=failed_axes)
 
 
-def axis_functions(opened: Opened, d: Declared) -> list[str]:
+def axis_functions(opened: door.Opened, d: Declared) -> list[str]:
     """Every function of `definitions.py` an axis of a study names that can run (models.md §§ 3,
     5.1): one the file holds, taking no arguments, in a file with no fault — each once, in the
     studies' order; what each study's check says of the others."""
@@ -413,7 +409,7 @@ def axis_functions(opened: Opened, d: Declared) -> list[str]:
     return [f for f in dict.fromkeys(found) if f in d.written.functions and not d.written.functions[f].takes]
 
 
-def study_axes(opened: Opened, d: Declared, name: str) -> dict[str, str]:
+def study_axes(opened: door.Opened, d: Declared, name: str) -> dict[str, str]:
     """Each axis of the study ``name`` whose function computes its values, by its address, with that
     function, where it can run (`axis_functions`): what its kept values rest on beside the
     definitions (models.md § 3)."""
@@ -469,7 +465,7 @@ def fingerprint(ctx: Context) -> str | None:
     """`model_prep`'s install fingerprint, as its manifest records the install — None where it has
     none (envs.md §§ 6.1, 4.3): never read from its state, so one another command holds — a validate
     — is the install it is."""
-    f = env_state.facts(ctx, environment(ctx))
+    f = facts(ctx, environment(ctx))
     return f.manifest.install_fingerprint if f.manifest is not None else None
 
 
@@ -491,11 +487,11 @@ def provenance(ctx: Context) -> dict[str, str]:
     return {"environment": environment(ctx), "fingerprint": fingerprint(ctx) or ""}
 
 
-def described(opened: Opened, name: str) -> str:
+def described(opened: door.Opened, name: str) -> str:
     """What a definition is, as its file says it (models.md § 3): the comment above its table, else
     its name — the `long_name` its kept values carry."""
     part = opened.parts.get(opened.layout.project_kind)
-    found = door.comment(opened, part, (*opened.layout.objects[DEFINITION].keys, name)) if part is not None else None
+    found = door.comment(opened, part, (*opened.layout.objects[checking.DEFINITION].keys, name)) if part is not None else None
     return found or name
 
 
@@ -520,10 +516,10 @@ class KeptAttributes(RestsOn):
     environment: str = Field(description="the environment its script ran in: provenance alone, never compared")
     fingerprint: str = Field(description="that environment's install fingerprint: provenance alone, never compared")
 
-    schema_: Literal[program.SHAPE] = Field(alias=store.SCHEMA,
+    schema_: Literal[definitions.SHAPE] = Field(alias=store.SCHEMA,
                                             description="the shape of the file, raised when it changes",
                                             json_schema_extra={"doc": "models.md § 2"})
-    created: str = Field(alias=program.CREATED, description="when its values were computed, UTC: provenance alone, "
+    created: str = Field(alias=definitions.CREATED, description="when its values were computed, UTC: provenance alone, "
                                                             "never compared")
 
 
@@ -537,13 +533,13 @@ class KeptValues(StoredFile):
 
     def entries(self) -> list[dict[str, Plain]]:
         """Each set's values, every definition by its name as a plain number of its type."""
-        along = {name: v for name, v in self.variables.items() if v.dimensions == [program.DIMENSION]}
+        along = {name: v for name, v in self.variables.items() if v.dimensions == [definitions.DIMENSION]}
         n = len(next(iter(along.values())).values) if along else 0
         return [{name: v.values[i] for name, v in along.items()} for i in range(n)]
 
     def axes(self) -> dict[str, list[Plain]]:
         """Each computed axis's values, by its address, as its function returned them, in SI."""
-        return {name: list(v.values) for name, v in self.variables.items() if v.dimensions != [program.DIMENSION]}
+        return {name: list(v.values) for name, v in self.variables.items() if v.dimensions != [definitions.DIMENSION]}
 
     def rests_on(self) -> RestsOn:
         """What it is kept for and rests on, of its attributes; never when its values were computed,
@@ -575,7 +571,7 @@ class Ran:
     failures: list[dict[str, Any]] = field(default_factory=list)
     axes: dict[str, list[Plain]] = field(default_factory=dict)      # each computed axis's values, by its key
 
-    def findings(self, opened: Opened, d: Declared, points: list[Sentence] | None = None) -> list[Issue]:
+    def findings(self, opened: door.Opened, d: Declared, points: list[Sentence] | None = None) -> list[Issue]:
         """Each failure as a finding (models.md § 3): at its definition's key, its file and line
         said, and, given ``points`` — each set as a person names it — the point it failed at; one
         failing as the file is imported, at the file and its line. Each failure's reason is the
@@ -586,7 +582,7 @@ class Ran:
             if f.get("axis"):
                 continue                     # an axis's function: its study's check says it, at its key
             if f["definition"] is None:
-                out.append(at_line(opened, d.held, Fault(f["line"], "function-failed",
+                out.append(checking.at_line(opened, d.held, Fault(f["line"], "function-failed",
                                                          say("{file} {reason}", file=d.held.name if d.held
                                                              else "definitions.py", reason=reason))))
                 continue
@@ -594,7 +590,7 @@ class Ran:
             where = say(" at {point}", point=points[f["point"]]) if points and f.get("point") is not None else say("")
             line = say(", line {line}", line=numeral(f["line"])) if f.get("line") else say("")
             out.append(door.finding(opened, Address(opened.layout.project_kind, None,
-                                                    (*opened.layout.objects[DEFINITION].keys, name)),
+                                                    (*opened.layout.objects[checking.DEFINITION].keys, name)),
                                     code="function-failed",
                                     sentence=say("{function}, which computes {name}, {reason}{where} ({file}{line})",
                                                  function=d.table[name].function, name=name, reason=reason,
@@ -609,7 +605,7 @@ class Computing:
     (models.md § 3), each distinct request once, kept in femkit's cache."""
 
     ctx: Context
-    opened: Opened
+    opened: door.Opened
     d: Declared
     ran: Ran | None = None      # the last run `at` asked for: what a study keeps (models.md § 3)
     study: str | None = field(default=None, kw_only=True)   # the study its values are kept for, if any
@@ -620,22 +616,22 @@ class Computing:
     #   check ran them, by its key: what its cases' points are formed from before any point is (models.md § 3)
 
     def document(self, sets: list[dict[str, Plain]]) -> dict:
-        """What the program is handed, in the shape it defines (`program.document`): each
+        """What the program is handed, in the shape it defines (`definitions.document`): each
         definition, the order, the sets, each axis whose function it runs, the constants as written
         it runs them at, and what its values rest on."""
         units = catalogue.units(self.ctx)
         written = self.d.written
-        definitions = {}
+        each_definition = {}
         for name, t in self.d.table.items():
             if name in self.d.broken or name not in self.d.dimensions:
                 continue
-            spec: dict[str, Any] = {"type": t.type, "attributes": {
+            entry: dict[str, Any] = {"type": t.type, "attributes": {
                 store.UNITS: units.coherent(t.unit, self.d.dimensions[name]), store.DECLARED_UNIT: t.unit,
                 store.LONG_NAME: described(self.opened, name)}}
             if name in self.d.order:
-                spec |= {"function": t.function, "line": written.functions[t.function].line,
+                entry |= {"function": t.function, "line": written.functions[t.function].line,
                          "needs": list(self.d.needs[name])}
-            definitions[name] = spec
+            each_definition[name] = entry
         axes = {key: {"function": f, "line": written.functions[f].line,
                       "attributes": {store.UNITS: self.units.get(key, ONE), store.DECLARED_UNIT: self.units.get(key, ONE),
                                      store.LONG_NAME: key},
@@ -643,7 +639,7 @@ class Computing:
                                                          for r in (read, *self.d.reads.get(read, ())))
                                 if n in self.d.order]}
                 for key, f in self.axes.items()}
-        return program.document(self.d.held.name, definitions, list(self.d.order),
+        return definitions.document(self.d.held.name, each_definition, list(self.d.order),
                                 [_plain(s) for s in sets],
                                 attributes(self.ctx, self.d, self.study, self.axes).model_dump(),
                                 axes=axes, written=_plain(self.d.constants()))
@@ -663,30 +659,30 @@ class Computing:
         """A run's values: as femkit's cache keeps them by what they rest on, or computed where
         `model_prep`'s state allows its use, the file handed the run's provenance beside what they rest
         on (`provenance`)."""
-        held = schema.read_record(kept, KeptValues)
+        held = read_record(kept, KeptValues)
         if held.reads:
             return Ran(values=held.value.entries(), file=kept, axes=held.value.axes())
-        env_state.usable(self.ctx, environment(self.ctx), "the project's computed definitions")
+        usable(self.ctx, environment(self.ctx), "the project's computed definitions")
         work = kept.with_suffix(".work")
         persist.remove(work)
         handed = {**document, "attributes": {**document["attributes"], **provenance(self.ctx)}}
         persist.write_folder(work, {self.d.held.name: self.d.held.data,
                                     "document.json": persist.json_text(handed).encode("utf-8"),
-                                    **reader.carried(self.opened, self.d.zips)})
+                                    **scripts.carried(self.opened, self.d.zips)})
         declared, running = inside.program(self.ctx, DEFINITIONS), environment(self.ctx)
         where = inside.entered(self.ctx, running)
         result = where.run(where.program(declared, "document.json", VALUES), declared=declared, cwd=work,
                            log=work / "definitions.log")
         said = [line for line in (_json(t) for t in result.stdout.splitlines()) if line is not None]
         if result.timed_out:
-            last = next((s for s in reversed(said) if program.COMPUTING in s), None)
+            last = next((s for s in reversed(said) if definitions.COMPUTING in s), None)
             persist.remove(work)
-            return Ran(failures=[{"definition": last[program.COMPUTING] if last else None,
-                                  "point": last[program.POINT] if last else None, "line": None,
+            return Ran(failures=[{"definition": last[definitions.COMPUTING] if last else None,
+                                  "point": last[definitions.POINT] if last else None, "line": None,
                                   "reason": say("did not return within {limit}, the time limit of femkit's "
                                                 "program in {environment}", limit=number_text(declared.timeout, "s"),
                                                 environment=running).data()}])
-        failures = next((s[program.FAILURES] for s in reversed(said) if program.FAILURES in s), None)
+        failures = next((s[definitions.FAILURES] for s in reversed(said) if definitions.FAILURES in s), None)
         if failures is None or (result.ok and failures):
             raise RuntimeError(f"femkit's program in {running} ended with {result.returncode} and said "
                                f"nothing of its definitions: its log is {work / 'definitions.log'}")
@@ -695,7 +691,7 @@ class Computing:
             return Ran(failures=list(failures))
         persist.move(work / VALUES, kept)
         persist.remove(work)
-        held = schema.read_record(kept, KeptValues)
+        held = read_record(kept, KeptValues)
         if not held.reads:
             raise RuntimeError(f"femkit's program in {running} wrote values that do not read: "
                                f"{held.problem}")
@@ -711,7 +707,7 @@ class Computing:
         if ran.failures:   # every finding it rests on carried, shown before its sentence (core.md § 9)
             found = ran.findings(self.opened, self.d, [_point(self.d, s) for s in _distinct(sets)])
             raise Refused(say("{count} failed", count=say(count(len(found), "computed definition"))),
-                          tuple(part_state.checking(self.ctx, self.opened.project.root, self.opened.layout,
+                          tuple(state.checking(self.ctx, self.opened.project.root, self.opened.layout,
                                                     self.opened.project, self.opened)),
                           code="has-findings", subject=found[0].subject, issues=found)
         by_set = {_key(self.d, v): v for v in ran.values}
@@ -767,7 +763,7 @@ class Keeping:
     value used silently."""
 
     ctx: Context
-    opened: Opened
+    opened: door.Opened
     d: Declared
     study: str
 

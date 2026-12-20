@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from femkit.core import schema
-from femkit.jobs import runs
+from femkit.definitions.stages import document
 from tests import kit
 
 ENGINE = "elmer"
@@ -293,7 +293,7 @@ def msh_taken(engine: str) -> set[str]:
         if node.kind not in ("convert", "solve") or node.opens is None:
             continue
         for ran in kit.folder_of(node).glob("run-*"):
-            held = schema.read_record(ran / kit.files().record("shared"), runs.model("shared"))
+            held = schema.read_record(ran / kit.files().record("shared"), document("shared"))
             assert held.reads, held.problem
             taken |= {s.sha256 for s in held.value.shares if s.file == "mesh.msh"}
     return taken

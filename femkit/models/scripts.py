@@ -43,8 +43,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, closest, meant
 from femkit.core.sentence import Sentence, say
 from femkit.core import python
-from femkit.programs import documents
-from femkit.programs.documents import ENGINE, FRAME
+from femkit.programs.documents import ENGINE, FRAME, MODULES
 from femkit.projects.addresses import Address
 from femkit.projects.checking import at_line
 from femkit.projects.door import Held, Opened, ProjectPart
@@ -182,7 +181,7 @@ def carried(opened: Opened, paths: Iterable[str]) -> dict[str, bytes]:
     """The zip modules ``paths``, each by its path in the project, as a stage carries them: each under
     the stage's folder of them (`documents.MODULES`), by its file's name, which femkit's program for the
     script puts on Python's path (`binding.put_on_path`; models.md § 2)."""
-    return {f"{documents.MODULES}/{PurePosixPath(p).name}": opened.modules[p] for p in paths}
+    return {f"{MODULES}/{PurePosixPath(p).name}": opened.modules[p] for p in paths}
 
 
 # ------------------------------------------------------------------ the definitions a chain reads

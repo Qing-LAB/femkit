@@ -18,7 +18,7 @@ from pydantic import (AfterValidator, ConfigDict, Field, FiniteFloat, PositiveIn
 from femkit.core.schema import (SHA256, Model, check_placeholders, closed, matching, placeholders, refuse,
                                  templated)
 from femkit.core.sentence import Sentence, one_of, say, spoken
-from femkit.definitions.programs import PATH as PROGRAM_PATH, paths
+from femkit.definitions.programs import PATH, paths
 from femkit.programs.outputs import GENERIC
 from femkit.programs.toolchain import LANGUAGES
 
@@ -475,7 +475,7 @@ class Check(Model):
         problems = [((name,), say("a {kind} check needs {name}", kind=self.kind, name=name)) for name in needs
                     if not getattr(self, name)]
         if self.kind == "command" and self.run and not (len(self.run) > RUNS and self.run[0] == PYTHON
-                                                         and re.fullmatch(PROGRAM_PATH, self.run[RUNS])):
+                                                         and re.fullmatch(PATH, self.run[RUNS])):
             problems.append((("run",), say("a command check runs {python}, then its program by its key in "
                                            "`programs.toml`, its path from {folder}, then its arguments", python=PYTHON,
                                            folder="femkit/")))

@@ -195,6 +195,7 @@ def nodes(read: dict, points, field, groups: list[str], member):
     the names of the groups, ``groups``, and whether each node lies in each, ``member``, a row for
     each node and a column for each group. NumPy and xarray, which the environment a read runs in
     provides, are imported here."""
+    # inside: only the environment a run enters provides them; femkit's own process imports this module too
     import numpy
     import xarray
 

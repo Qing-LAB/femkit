@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type {
-  Action, ContextPart, Graph as GraphPart, Issue as IssuePart, Next as NextPart, OperationInfo, Shown,
-  Workspace as WorkspacePart,
-} from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import bundle from "../generated/bundle.json";
 import { actFor } from "../kernel/action";
 import { choiceOf, chosenOf, contextsOf, nextIn, ownContext, tagged, useChoices } from "../kernel/choices";
@@ -42,7 +39,7 @@ import "./Workspace.css";
 
 const INSPECTOR = "";      // the side column's tab of the selected node: no panel's key
 
-function answerOf(read: Read | null): Shown | null {
+function answerOf(read: Read | null): schemas.Shown | null {
   return read?.kind === "ok" ? read.value.result : null;
 }
 
@@ -55,7 +52,7 @@ function Lost({ read }: { read: Read }) {
 
 /** The first step offered before anything is shown: its operation as a form, in a dialog, the
  *  values ``given`` already filled — a template to copy. */
-function useFirst(op: OperationInfo | undefined): (given?: Record<string, string>) => void {
+function useFirst(op: schemas.OperationInfo | undefined): (given?: Record<string, string>) => void {
   const state = usePage();
   return (given = {}) => { if (op) open(actFor(op, { ...requestFor(op, state).request, ...given })); };
 }
@@ -65,7 +62,7 @@ function useFirst(op: OperationInfo | undefined): (given?: Record<string, string
  *  of its row (a demo, and its state), and its row's own actions, the server's, by the one
  *  `Actions` element (§ 8.6) — a project's copy, rename, download, upload, removal; and the first step
  *  started from each choice of the request field the declaration names. */
-function Landing({ workspace, op, part }: { workspace: WorkspacePart; op?: OperationInfo; part: ContextPart }) {
+function Landing({ workspace, op, part }: { workspace: schemas.Workspace; op?: schemas.OperationInfo; part: schemas.ContextPart }) {
   const { page } = useDeclared();
   const state = usePage();
   const choices = useChoices(part, state);
@@ -79,7 +76,7 @@ function Landing({ workspace, op, part }: { workspace: WorkspacePart; op?: Opera
         {(choices ?? []).map((c) => {
           const detail = landing.detail ? c.row[landing.detail] : undefined;
           const held = landing.actions ? c.row[landing.actions] : undefined;
-          const actions = Array.isArray(held) ? held as Action[] : [];
+          const actions = Array.isArray(held) ? held as schemas.Action[] : [];
           const tag = tagged(landing.tag, c.row);
           return (
             <Tile key={c.value} icon={workspace.icon} name={c.label} title={part.help}
@@ -117,11 +114,11 @@ function PanelBody({ read, shows = "report" }: { read: Read | null; shows?: stri
 }
 
 /** Whether a finding is the one a node carries: the same finding, by every field. */
-function same(a: IssuePart, b: IssuePart): boolean {
+function same(a: schemas.Issue, b: schemas.Issue): boolean {
   return a.code === b.code && a.subject === b.subject && a.file === b.file && a.line === b.line && a.message === b.message;
 }
 
-export function Workspace({ workspace }: { workspace: WorkspacePart }) {
+export function Workspace({ workspace }: { workspace: schemas.Workspace }) {
   const { page, operations } = useDeclared();
   const state = usePage();
   const drawer = useDrawer();
@@ -152,7 +149,7 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
 
   const answer = answerOf(read);
   const blocks = answer?.report?.blocks ?? [];
-  const whole = blocks.find((b): b is GraphPart => b.kind === "graph");
+  const whole = blocks.find((b): b is schemas.Graph => b.kind === "graph");
   // Where a context chooses one of this graph's boxes — Runs' job — that box alone is drawn.
   const boxed = ownContext(workspace, parts);
   const box = boxed && whole ? chosenOf(whole.boxes, boxed, state) : undefined;
@@ -164,7 +161,7 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
   // The next step as the server gives it (web.md § 8.4): the parts' next steps where it offers them,
   // else its first finding — the server orders them, the first the next step.
   const offered = [...blocks, ...reads.flatMap((r) => answerOf(r)?.report?.blocks ?? [])]
-    .find((b): b is NextPart => b.kind === "next");
+    .find((b): b is schemas.Next => b.kind === "next");
   const next = nextIn(offered, box);
   const first = next ? undefined : [...(answer?.issues ?? []), ...reads.flatMap((r) => answerOf(r)?.issues ?? [])][0];
   const selected = graph?.nodes.find((n) => n.address === state[SELECTED]);
@@ -203,7 +200,7 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
     select(address);
     setSought((s) => ({ address, n: (s?.n ?? 0) + 1 }));
   };
-  const openIssue = (issue: IssuePart) => {
+  const openIssue = (issue: schemas.Issue) => {
     const node = graph?.nodes.find((n) => n.issues.some((i) => same(i, issue)));
     if (node) select(node.address);
   };

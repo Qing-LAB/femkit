@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import type { Document as DocumentPart } from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import { server } from "../kernel/client";
 import { useSaying } from "../kernel/declared";
 import { adopt } from "../kernel/styles";
@@ -52,7 +52,7 @@ async function decorate(root: HTMLElement, broken: string): Promise<void> {
   }
 }
 
-export function Document({ document: doc, documents, at }: { document: DocumentPart; documents: string[]; at?: string }) {
+export function Document({ document: doc, documents, at }: { document: schemas.Document; documents: string[]; at?: string }) {
   const body = useRef<HTMLDivElement>(null);
   const md = useMemo(renderer, []);
   const broken = useSaying("no-drawing");

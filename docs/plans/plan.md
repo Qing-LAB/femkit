@@ -59,7 +59,9 @@ built: prep's `observe` reads facts and runs nothing, each run records the
 install it entered, a component's own mesh runs in NGSolve, groups that
 share a piece are held by the converter's check and before the engine, and
 `result compare` sets two engines' solves of a study side by side, case by
-case. Next, in the order § 4's "Now, in order" lists: T's slices 2–5 —
+case. Next, in the order § 4's "Now, in order" lists: environment
+families, the consolidation of the documents, a script of the person's
+using femkit's store; then T's slices 2–5 —
 slice 2's remaining steps (Netgen's local sizes, growth and order 2,
 NGSolve's own loop over a case's sets, the monitor reading an engine's
 progress), `layered_capacitor` in both
@@ -185,8 +187,8 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **14w**, the layers: C, the domains, the registry and the surfaces.
-   Then 14x.
+1. [ ] **14y**, environment families; then **14z**, the consolidation;
+   then 14x.
 2. [ ] T's slices 2–5 (15–18), 18b, 18c, 18d.
 3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
@@ -301,24 +303,67 @@ has not given yet; such an item is built only after it.
       counting `sys.argv`.
     S.
 
+**Environment families** (the person, 2026-12-20: "ngsolve and ngsolve with
+gpu are two env for the same engine - only one of them will be used
+throughout a case/run because they only differ in whether the user/run
+requires gpu support"; "we should not have a run that require both to run and
+the conflict is false given that the env should only be required to cover the
+max request (gpu or not) from the workflow/run"; "i don't want a patch -
+maybe this should be a framework to specify a category of env such that the
+actual env under the same category would be chosen based on additional
+parameter such as gpu?"; "we should expose this framework for the whole
+workflow and translation such that the expansion of env/engine in the future
+follows this clean structure without patching for any special cases")
+
+14y. [ ] A family of environments, its member chosen once per job by the
+    job's largest need. An engine's environment and its GPU build
+    (`ngsolve` and `ngsolve-cuda`, `elmer` and `elmer-cuda`) are one family:
+    a job uses one of them for every stage the tools table places in the
+    engine's environment, the GPU build where any stage of the job asks a
+    GPU, else the plain one. Today the choice is made per stage
+    (`jobs.md` § 1.3; ADR 0037, "GPUs are used per stage"; `envs.md`
+    § 3.5), so a GPU case needs both environments installed. One
+    framework, never a patch: a family declares its members as data, each
+    with what it provides; a run's needs are gathered once from its whole
+    workflow; one selection picks the member that covers them; the
+    workflow and the translation name families, so a new environment or
+    engine is a declaration. The earlier tool chooses its engine's
+    environment so, once per job, by the job's one GPU request. The step
+    first lists each place femkit chooses among such members, and brings
+    the framework to the person in the contracts (`framework.md` § 5,
+    `envs.md`, `jobs.md`, ADR 0037, `workflow.md`, `translation.md`) before
+    any code; then the tests the test designer lists, one builder, the
+    tiers and one review. Acceptance includes `env validate ngsolve-cuda
+    --gpu` on a GPU node, the person's run. M.
+
+**The consolidation** (the person, 2026-12-20: "yes, consolidate after C")
+
+14z. [ ] `PROJECT_CONTRACT.md`, `conventions.md`, `docs/README.md` and the
+    contracts read whole together: each fact at one home, nothing repeated,
+    nothing obsolete. With it, what the review of the layers' step C left:
+    the file name `definitions.py` written in several places
+    (`layout.toml` its home; `models/axes.py`, `models/definitions.py`,
+    `models/cases.py`, `core/units.py`); "handed" in `workflow/graph.py`
+    where the glossary says "writer input"; whether a case's mesh is the
+    component's own, `given` in `engine.toml`, `definitions/engines.py` and
+    `workflow/graph.py`'s parameters, `own_mesh` in its locals; modules of
+    one name meeting in a file — the three named `layout` (`jobs/writing.py`
+    reads two, `jobs/script.py` the environments'), `config/probe.py` in
+    `jobs/probe.py`, the person's runner `definitions` in
+    `models/definitions.py`, the `provide` of three modules in
+    `registry.py` — and the machine record's functions called bare in
+    `jobs/operations.py` (`read`, `write`, `path`); the opener's own SHA-256
+    beside `documents.sha256`; an unused import in
+    `programs/engines/elmer/readers.py`. S–M.
+
 **The layers** (the person, 2026-12-19: "lower layer api is called by higher
 layer api and never the other way"; "make sure this principle of api and
 framework level design is honored throughout this project")
 
-14w. [ ] The order inside each layer, and plain names (`framework.md`
-    § 1.1; `core.md` § 1): one step, with its contract text, the tests the
-    test designer lists, one builder, the tiers and one review:
-    - **C, the domains, the registry and the surfaces** (the person,
-      2026-12-19: "yes, land and commit, then do step C"): rule 3 saying a
-      module is imported by its own name, and one way in a file, as the
-      module or by the names it gives, never renamed; every renamed import
-      under `femkit/` and `tests/` brought to it, and every file importing
-      a module both ways; each import inside a function in the registry,
-      `reference.py`, `server/` and `web/` moved to the top, or given its
-      reason under rule 1. M.
 14x. [ ] A script of the person's using femkit's `store` and `compare`, by
-    the one name 14w gives them: the import the static reader allows, the
-    modules a stage carries, what `project stubs` writes. After 14w. S–M.
+    the one name each has in a run and at home (`framework.md` § 1.1,
+    rule 4): the import the static reader allows, the modules a stage
+    carries, what `project stubs` writes. S–M.
 
 **The translation, the rest (T)**
 

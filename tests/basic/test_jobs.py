@@ -35,6 +35,7 @@ from femkit.core import clock, dirs, persist, process, reading, schema
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
 from femkit.definitions import catalogue
+from femkit.definitions.stages import document
 from femkit.programs import documents, store
 from femkit.envs import layout as envs_layout
 from femkit.envs.records import Manifest
@@ -368,7 +369,7 @@ def test_a_case_job_copied_with_its_run_folder_runs_by_bash_job_sh_without_femki
     assert done.returncode == 1                                   # the stand-in gmsh holds no Gmsh
     mesh = stage_folders(case)[0]
     made = newest(mesh)
-    shared = schema.read_record(made / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(made / files().record("shared"), document("shared")).value
     (taken,) = shared.shares
     link = made / taken.file
     assert link.is_symlink() and not os.path.isabs(os.readlink(link))
@@ -651,7 +652,7 @@ def test_shares_are_read_where_they_were_made_checked_and_their_path_written_in(
     with kit.inside_folder(mesh):
         subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
     second = newest(mesh)
-    shared = schema.read_record(second / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(second / files().record("shared"), document("shared")).value
     assert [s.run for s in shared.shares] == [os.path.relpath(made, second)]
     out = made / shared.shares[0].file
     out.chmod(0o644)
@@ -683,7 +684,7 @@ def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_r
     link = newest(mesh) / "given" / "mesh.msh"
     assert link.is_symlink() and link.resolve() == (made / "mesh.msh").resolve()
     assert not (newest(mesh) / "mesh.msh").is_symlink()
-    shared = schema.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(newest(mesh) / files().record("shared"), document("shared")).value
     assert [(s.file, s.placed) for s in shared.shares] == [("mesh.msh", "given/mesh.msh")]
 
 
@@ -710,8 +711,8 @@ def test_ngsolves_solve_of_a_components_own_mesh_links_the_very_mesh_its_convers
     kit.finished_run(passed)
     with kit.inside_folder(solve):
         subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
-    shared = schema.read_record(newest(solve) / files().record("shared"), runs.model("shared")).value
-    took = schema.read_record(conversion / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(newest(solve) / files().record("shared"), document("shared")).value
+    took = schema.read_record(conversion / files().record("shared"), document("shared")).value
     (mesh,) = [s for s in shared.shares if s.file == "mesh.msh"]
     (given,) = [s for s in took.shares if s.file == "mesh.msh"]
     assert ((newest(solve) / mesh.run).resolve(), mesh.sha256) == (read.resolve(), given.sha256)
@@ -1068,7 +1069,7 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
     launched_ = apply("job.launch", job=str(case), run=str(made), foreground=True)
     assert [i.code for i in launched_.plan.issues] == ["from-unfinished"]
     mesh = stage_folders(case)[0]
-    shared = schema.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(newest(mesh) / files().record("shared"), document("shared")).value
     assert [s.named for s in shared.shares] == [True]
 
 
@@ -1486,7 +1487,7 @@ def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path
                 {"schema": documents.schema(documents.ENDED), "status": int(word.split()[1]), "time": now,
                  "reason": None}))
     if "passed" in words or "not passed" in words:
-        runs.write(made / files().name("checked"), runs.model("checked").model_validate(
+        runs.write(made / files().name("checked"), document("checked").model_validate(
             {"schema": documents.schema("checked"), "passed": "not passed" not in words, "reason": None, "warnings": []}))
     recorded = {}
     if "outputs" in words:
@@ -1498,7 +1499,7 @@ def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path
         (made / "mesh" / "mesh.header").write_text("made\n")
         recorded["mesh/mesh.header"] = persist.sha256(made / "mesh" / "mesh.header")
     if recorded or "a folder of none" in words:
-        runs.write(made / files().name("outputs"), runs.model("outputs").model_validate(
+        runs.write(made / files().name("outputs"), document("outputs").model_validate(
             {"schema": documents.schema("outputs"), "files": recorded}))
     if "gone" in words:
         runs.write(made / files().name("gone"), runs.Gone(time=now, where="h", found="its process ended"))
@@ -1544,10 +1545,10 @@ def test_a_sets_word_is_set_toml_s_and_the_run_of_sets_program_says_the_same(tmp
                 {"schema": documents.schema(documents.ENDED), "status": int(word.split()[1]), "time": now,
                  "reason": None}))
     if "passed" in words:
-        runs.write(folder / files().name("checked"), runs.model("checked").model_validate(
+        runs.write(folder / files().name("checked"), document("checked").model_validate(
             {"schema": documents.schema("checked"), "passed": True, "reason": None, "warnings": []}))
     if "outputs" in words:
-        runs.write(folder / files().name("outputs"), runs.model("outputs").model_validate(
+        runs.write(folder / files().name("outputs"), document("outputs").model_validate(
             {"schema": documents.schema("outputs"), "files": {}}))
     state = runs.set_word(ctx(), folder)
     assert state.value == expected

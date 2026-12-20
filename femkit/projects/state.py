@@ -30,8 +30,8 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
-from femkit.projects import demos, door, names
-from femkit.projects.door import Opened, ProjectPart
+from femkit.projects import demos, names
+from femkit.projects.door import Opened, ProjectPart, walk
 from femkit.projects.layout import Layout
 from femkit.projects.project import Project
 
@@ -241,7 +241,7 @@ def upload_folders(project: Project, layout: Layout) -> tuple[str, ...]:
     for top in tops:
         base = project.folder / top
         if not base.is_symlink():
-            found |= {f"{top}/{f.path}" for f in door.walk(base, lambda path: not PurePosixPath(path).name.startswith("."))
+            found |= {f"{top}/{f.path}" for f in walk(base, lambda path: not PurePosixPath(path).name.startswith("."))
                       if f.kind == "folder" and not PurePosixPath(f.path).name.startswith(".")}
     return tuple(sorted(found))
 

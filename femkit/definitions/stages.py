@@ -496,14 +496,14 @@ def _kind_problems(name: str, kind: StageKind, whole_: Stages, routed: bool,
     roles = kind.stated_inputs()
     problems += [(("inputs", r, "takes_from"), say("{role} is no input role of the kind", role=i.takes_from))
                  for r, i in roles.items() if i.takes_from is not None and i.takes_from not in roles]
-    documents = context.get("documents")
+    handed_documents = context.get("documents")
     problems += [(("documents", d), say("{file} is no file's name in a run: letters, digits, {marks}, in no folder and "
                                         "not hidden", file=f, marks=_marks()))
                  for d, f in kind.documents.items() if not FILE.fullmatch(f)]
-    if documents is not None and set(kind.documents) - documents:
+    if handed_documents is not None and set(kind.documents) - handed_documents:
         problems.append((("documents",), say("{named}: no document a stage is handed (they are: {documents})",
-                                             named=sorted(set(kind.documents) - documents),
-                                             documents=sorted(documents))))
+                                             named=sorted(set(kind.documents) - handed_documents),
+                                             documents=sorted(handed_documents))))
     for field in ("program", "check", "before"):
         template = getattr(kind, field)
         if isinstance(template, list) and (why := arguments_problem(template)) is not None:
@@ -627,11 +627,11 @@ def file_of(path: str) -> str:
     return PurePosixPath(path).name
 
 
-def reserved(fixed: Iterable[str], documents: Iterable[str]) -> set[str]:
+def reserved(fixed: Iterable[str], handed_documents: Iterable[str]) -> set[str]:
     """The names no role may take, since its placeholder names another file: those of the closed
     list ``fixed`` — `stages.toml`'s `placeholders`, `{python}` and the records a run writes — and
     the documents a stage is handed (workflow.md § 2.1)."""
-    return {*fixed, *documents}
+    return {*fixed, *handed_documents}
 
 
 def arguments_problem(template: list[str], run: bool = True) -> Sentence | None:

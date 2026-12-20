@@ -18,13 +18,12 @@ from femkit.core.errors import Refused
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.sentence import say
-from femkit.models import requests as engine_field
+from femkit.models import requests
 from femkit.models import study
 from femkit.models.check import kept, study_of
-from femkit.projects import door
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking
-from femkit.projects.door import Opened, ProjectPart
+from femkit.projects.door import Opened, ProjectPart, finding
 from femkit.workflow import graph
 
 
@@ -46,25 +45,25 @@ def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPar
     no mesh at a geometry order of the study's cases (`study.solvers`) — each refusal's next steps
     ``verb`` with each way of completing the field from the engines that can solve the study
     (`requests.completions`)."""
-    named, address = engine_field.named(req.engine), part.address
+    named, address = requests.named(req.engine), part.address
     can = study.solvers(c, part)
     able = sorted(c.engines) if can is None else can
-    steps = tuple(again(req, opened, verb, engine=e) for e in engine_field.completions(verb.request, named, able))
+    steps = tuple(again(req, opened, verb, engine=e) for e in requests.completions(verb.request, named, able))
     unknown = next((e for e in named if e not in c.engines), None)
     if unknown is not None:
-        raise engine_field.unknown(unknown, verb.request, steps, ctx)
+        raise requests.unknown(unknown, verb.request, steps, ctx)
     twice = next((e for e in named if named.count(e) > 1), None)
     if twice is not None:
-        raise engine_field.same(twice, verb.request, steps)
-    if len(named) < engine_field.taken(verb.request):
-        raise engine_field.unchosen(address.name, verb.request, steps, able)
+        raise requests.same(twice, verb.request, steps)
+    if len(named) < requests.taken(verb.request):
+        raise requests.unchosen(address.name, verb.request, steps, able)
     for e in named:
         if can is not None and e not in can:
             why = graph.taking(c, part, e)
             mesh = Address(address.kind, address.name, ("mesh",))
             raise Refused(say("the engine {engine} cannot make the mesh the study {study} asks for", engine=e,
                               study=address.name), steps, code="has-findings", subject=str(mesh),
-                          issues=[door.finding(opened, mesh, code=graph.NO_INPUT, sentence=why)])
+                          issues=[finding(opened, mesh, code=graph.NO_INPUT, sentence=why)])
     return named
 
 

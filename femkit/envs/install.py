@@ -8,7 +8,6 @@ framework options are femkit's own (envs.md § 3.4: not declarable).
 
 from __future__ import annotations
 
-import shlex
 import signal
 import tarfile
 import urllib.error
@@ -26,9 +25,8 @@ from femkit.core.errors import Refused
 from femkit.core.eventlog import StepOutcome
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Step
-from femkit.core.persist import atomic_write_text, write_json
-from femkit.core.schema import parsed, render
-from femkit.core.sentence import Sentence, command_words, count, in_file, say
+from femkit.core.schema import render
+from femkit.core.sentence import Sentence, command_words, count, in_file, parsed, say
 from femkit.definitions import catalogue
 from femkit.definitions.models import FRAMEWORK_OPTIONS, Build, EnvironmentDefinition
 from femkit.definitions.models import OptInStep
@@ -36,7 +34,7 @@ from femkit.definitions.programs import Program
 from femkit.programs.outputs import VersionReader, last_line
 from femkit.programs import audit
 from femkit.envs import layout, toolchain
-from femkit.envs import state as states_of
+from femkit.envs import state
 from femkit.envs.inside import Inside, reported
 from femkit.envs.manager import Manager, resolve
 from femkit.envs.records import Manifest
@@ -140,12 +138,12 @@ def target(ctx: Context, name: str) -> Installing:
     where = m.prefix(managed)
     found = m.settings()
     return Installing(
-        name=name, managed=managed, env=states_of.definition(ctx, name), read_version=read_version(ctx, name),
+        name=name, managed=managed, env=state.definition(ctx, name), read_version=read_version(ctx, name),
         prefix=where, manager=m,
         channels=control.channels, python_minor=control.python_minor,
         cuda_architectures=config.build.cuda_architectures, jobs=settings.build_jobs(config),
-        install_fingerprint=states_of.install_fingerprint(ctx, name, m.kind_name), programs=catalogue.programs(ctx),
-        now=ctx.now, projects=states_of.added(ctx, name), projects_pip=states_of.added_pip(ctx, name),
+        install_fingerprint=state.install_fingerprint(ctx, name, m.kind_name), programs=catalogue.programs(ctx),
+        now=ctx.now, projects=state.added(ctx, name), projects_pip=state.added_pip(ctx, name),
         settings=found.neutralised if found.read else None, step_variables=catalogue.process(ctx).step_variables,
     )
 
@@ -314,7 +312,7 @@ def _lock(t: Installing) -> Step:
 
 def deliver_steps(t: Installing) -> list[Step]:
     """What delivers into an installed environment, as it stands, the packages the projects declare,
-    where its prefix lacks one (`states_of.lacking`; envs.md §§ 2.2, 4.1): every one of them handed to
+    where its prefix lacks one (`state.lacking`; envs.md §§ 2.2, 4.1): every one of them handed to
     the manager's own `install`, which keeps each package there as it is and solves the rest with
     them; its manifest written again — never a removal or a create. Its saved lock stays its
     create's, keyed by its install fingerprint: saved again, it would also hold any opt-in package
@@ -394,10 +392,10 @@ class Planning:
     its install's target asked only where a builder needs it, since asking reads the manager's
     settings (`target`)."""
 
-    def __init__(self, ctx: Context, name: str, f: states_of.EnvFacts, does: tuple[str, ...],
+    def __init__(self, ctx: Context, name: str, f: state.EnvFacts, does: tuple[str, ...],
                  finished: frozenset[str]) -> None:
         self.ctx, self.name, self.f, self.does, self.finished = ctx, name, f, does, finished
-        self.machine = states_of.machine(ctx)
+        self.machine = state.machine(ctx)
 
     @cached_property
     def target(self) -> Installing:
@@ -410,7 +408,7 @@ class Planning:
     def validate(self) -> Step:
         """The validate a task ends with, run as its own operation: the `validate` task's own step,
         its sentence the task's (envs.md §§ 4.1, 6.5)."""
-        return Step(id=VALIDATE, describe=self.said(states_of.VALIDATE))
+        return Step(id=VALIDATE, describe=self.said(state.VALIDATE))
 
     def creates(self) -> None:
         """Refused before a create or a delivery while a setting of the person's that nothing sets
@@ -420,7 +418,7 @@ class Planning:
 
 def _discarded(p: Planning) -> list[Step]:
     """`discard`: the saved lock deleted, so the constraints are solved again — the task alone."""
-    return [Step(id=DISCARD_LOCK, describe=p.said(states_of.DISCARD))]
+    return [Step(id=DISCARD_LOCK, describe=p.said(state.DISCARD))]
 
 
 def _built(p: Planning, *, resumed: bool = False) -> list[Step]:
@@ -438,8 +436,8 @@ def _built(p: Planning, *, resumed: bool = False) -> list[Step]:
                                                                        "unset", name=p.name, builds=cuda_builds,
                                                                        key="build.cuda_architectures"))
     removed = p.f.prefix_kind != "absent" and not resumed
-    steps = [*plan_steps(t, remove_first=p.said(states_of.REMOVE) if removed else None,
-                         discard_lock=states_of.DISCARD in p.does), p.validate()]
+    steps = [*plan_steps(t, remove_first=p.said(state.REMOVE) if removed else None,
+                         discard_lock=state.DISCARD in p.does), p.validate()]
     return [s for s in steps if s.id not in p.finished or kind(s) in AGAIN] if resumed else steps
 
 
@@ -472,12 +470,12 @@ def _tooled(p: Planning) -> list[Step]:
 #: is the table's `[does]` and its guards, never code. `remove` is `env clean`'s (`remove_step`), and
 #: `use` a program's: neither is an install's.
 TASKS: dict[str, Callable[[Planning], list[Step]]] = {
-    states_of.DISCARD: _discarded,
-    states_of.BUILD: _built, states_of.RESTART: _built, states_of.REBUILD: _built,
-    states_of.RESUME: lambda p: _built(p, resumed=True),
-    states_of.DELIVER: _delivered,
-    states_of.VALIDATE: _validated,
-    states_of.DEV_TOOLS: _tooled,
+    state.DISCARD: _discarded,
+    state.BUILD: _built, state.RESTART: _built, state.REBUILD: _built,
+    state.RESUME: lambda p: _built(p, resumed=True),
+    state.DELIVER: _delivered,
+    state.VALIDATE: _validated,
+    state.DEV_TOOLS: _tooled,
 }
 
 
@@ -486,8 +484,8 @@ def planned(p: Planning) -> list[Step]:
     lists them — the `dev-tools` task's placed before the manifest where another writes one, so the
     manifest stays the commit point (envs.md § 4.2)."""
     built = [(task, TASKS[task](p)) for task in p.does if task in TASKS]
-    tools = [s for task, steps in built if task == states_of.DEV_TOOLS for s in steps]
-    rest = [s for task, steps in built if task != states_of.DEV_TOOLS for s in steps]
+    tools = [s for task, steps in built if task == state.DEV_TOOLS for s in steps]
+    rest = [s for task, steps in built if task != state.DEV_TOOLS for s in steps]
     at = next((i for i, s in enumerate(rest) if s.id == MANIFEST), None)
     return [s for _, steps in built for s in steps] if at is None else [*rest[:at], *tools, *rest[at:]]
 
@@ -532,8 +530,8 @@ def _run(t: Installing, step: Step, log: Path, *, inside: bool = False) -> str:
     return _ended(t, ran, log)
 
 
-def _note(log: Path, text: str) -> None:
-    persist.append_text(log, text + "\n")
+def _note(log: Path, message: str) -> None:
+    persist.append_text(log, message + "\n")
 
 
 def step_remove(t: Installing, step: Step, log: Path, note: Say) -> str:
@@ -568,7 +566,7 @@ def step_lock(t: Installing, step: Step, log: Path, note: Say) -> str:
     if lock == EXPLICIT:
         _note(log, "the package list holds no package URL")
         return "failed"
-    atomic_write_text(t.lock, lock)
+    persist.atomic_write_text(t.lock, lock)
     return "done"
 
 
@@ -584,12 +582,12 @@ def explicit(listing: str) -> str:
 
 
 def locked(lock_text: str) -> set[str]:
-    """The package names in an explicit lock, each by the file its URL names (`states_of.conda_name`)."""
+    """The package names in an explicit lock, each by the file its URL names (`state.conda_name`)."""
     names = set()
     for line in lock_text.splitlines():
         line = line.split("#", 1)[0].strip()
         if line and not line.startswith("@") and "/" in line:
-            names.add(states_of.conda_name(PurePosixPath(urllib.parse.urlsplit(line).path).name))
+            names.add(state.conda_name(PurePosixPath(urllib.parse.urlsplit(line).path).name))
     return names
 
 
@@ -610,7 +608,7 @@ def step_toolchain(t: Installing, step: Step, log: Path, note: Say) -> str:
     """Prove the toolchain inside the prefix before any source is fetched (envs.md § 4.1): the
     program measures, `envs/toolchain.py` judges, and each finding is said and logged."""
     work = persist.empty_folder(layout.toolchain_dir(t.prefix))
-    spec = write_json(work / "spec.json", toolchain.spec(t.env))
+    spec = persist.write_json(work / "spec.json", toolchain.spec(t.env))
     report, result = toolchain.run(t.inside, t.programs[TOOLCHAIN], "check", str(spec), str(work), more=t.in_prefix())
     _note(log, result.stdout + result.stderr)
     if report is None:
@@ -658,7 +656,7 @@ def step_unpack(t: Installing, step: Step, log: Path, note: Say) -> str:
         _note(log, "the archive does not hold exactly one top folder")
         return "failed"
     if source.version_text is not None:
-        atomic_write_text(destination / "version.txt", source.version_text + "\n")
+        persist.atomic_write_text(destination / "version.txt", source.version_text + "\n")
     _note(log, f"unpacked {source.id} into {destination}")
     return "done"
 
@@ -759,7 +757,7 @@ def step_manifest(t: Installing, step: Step, log: Path, note: Say) -> str:
     if lock_sha256 is None:
         _note(log, f"no saved lock at {t.lock}")
         return "failed"
-    write_json(layout.manifest_file(t.prefix), Manifest(
+    persist.write_json(layout.manifest_file(t.prefix), Manifest(
         install_fingerprint=t.install_fingerprint, lock_sha256=lock_sha256, manager_kind=t.manager.kind_name,
         manager_version=manager_version, version=version, settings=t.settings,
         time=clock.stamp(t.now()),
@@ -793,7 +791,7 @@ def step_dev_tools_step(t: Installing, step: Step, log: Path, note: Say) -> str:
     declared = t.env.steps[n - 1]
     hooks, active = t.manager.kind.activate.hooks, t.manager.kind.activate.active
     if declared.hook and hooks is not None:
-        written = atomic_write_text(layout.hook_file(t.prefix, hooks, n), hook_text(declared, active))
+        written = persist.atomic_write_text(layout.hook_file(t.prefix, hooks, n), hook_text(declared, active))
         _note(log, f"hook written: {written}")
     sets = {k: render(v, {"prefix": str(t.prefix)}) for k, v in declared.hook.items()}
     return _ended(t, t.inside.run(step.argv, more={**t.in_prefix(), **sets}, log=log), log)

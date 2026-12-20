@@ -43,12 +43,11 @@ from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
 from femkit.definitions.engines import Engine
 from femkit.envs.state import DeclaredPackages
-from femkit.definitions import stages as stage_kinds
-from femkit.definitions.stages import ENGINE
+from femkit.definitions.stages import ENGINE, StageKind
 from femkit.definitions.properties import Property
-from femkit.projects import door, schemas
+from femkit.projects import schemas
 from femkit.projects.addresses import Address
-from femkit.projects.door import Held, Opened, ProjectPart
+from femkit.projects.door import Held, Opened, ProjectPart, finding
 from femkit.core.python import Fault
 
 DEFINITION = "definition"   # the object type the project file holds its definitions as (projects.md § 4)
@@ -204,7 +203,7 @@ class Checking:
                                          # that kind and the modules it may import there, beside its project's
                                          # packages — `observe.py`'s — as the run layer answers it (`scripts`;
                                          # jobs.md § 1.3; models.md § 5.2)
-    stages: Mapping[str, stage_kinds.StageKind]   # the stage kinds (workflow.md § 2.1)
+    stages: Mapping[str, StageKind]   # the stage kinds (workflow.md § 2.1)
     held: Mapping[str, frozenset[str]]   # for each environment, by its name, every package femkit's recipe
                                          # declares or pins for it, by name: what a project's package list
                                          # never adds there (models.md § 2; envs.md § 3.6)
@@ -312,7 +311,7 @@ class Checking:
         """A finding at ``part``'s file and the key ``keys`` name (core.md § 10): ``right``, the one
         value that would be right, or ``choices``, the values that would — each a plain value,
         written as the file would write it (`sentence.toml_line`), never cut (core.md § 12)."""
-        return door.finding(self.opened, Address(part.address.kind, part.address.name, keys), code=code,
+        return finding(self.opened, Address(part.address.kind, part.address.name, keys), code=code,
                             sentence=sentence, severity=severity, label=label, next=next,
                             right=None if right is None else toml_line(right),
                             choices=[toml_line(c) for c in choices])

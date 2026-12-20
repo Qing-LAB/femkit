@@ -10,7 +10,7 @@ import {
 import ELK, { type ElkNode } from "elkjs/lib/elk-api.js";
 import worker from "elkjs/lib/elk-worker.min.js?url";
 import "@xyflow/react/dist/style.css";
-import type { Box, Fact as FactPart, Graph as GraphPart, GraphNode, GraphPort, Page, Wire } from "../generated/schemas";
+import type * as schemas from "../generated/schemas";
 import {
   carried, carrying, iconOf, kindOf, lookOf, said, sectionLook, sentence, useControl, useDeclared, type Look,
 } from "../kernel/declared";
@@ -91,7 +91,7 @@ type Tone = "lit" | "dim" | undefined;
 type Reading = { cards: string[] };
 
 /** The canvas's reading of the declaration ``page``. */
-export function reading(page: Page): Reading {
+export function reading(page: schemas.Page): Reading {
   return { cards: page.canvas.cards };
 }
 
@@ -99,18 +99,18 @@ export function reading(page: Page): Reading {
  *  type drawn on its own — and the objects each part shows as its rows, in the graph's order; the card
  *  an address is drawn on, none for what is listed and not drawn; the node heading it itself. */
 export interface Scene {
-  cards: GraphNode[];
-  objects: Map<string, GraphNode[]>;
-  byAddress: Map<string, GraphNode>;
+  cards: schemas.GraphNode[];
+  objects: Map<string, schemas.GraphNode[]>;
+  byAddress: Map<string, schemas.GraphNode>;
   cardOf: (address: string) => string | undefined;
-  listed?: GraphNode;
+  listed?: schemas.GraphNode;
 }
 
-export function scene(graph: GraphPart, reading: Reading): Scene {
+export function scene(graph: schemas.Graph, reading: Reading): Scene {
   const byAddress = new Map(graph.nodes.map((n) => [n.address, n]));
-  const alone = (n: GraphNode) => !!n.part && reading.cards.includes(n.kind);   // inside a part, drawn on its own
-  const listed = (n: GraphNode) => n.address === graph.heads;
-  const objects = new Map<string, GraphNode[]>();
+  const alone = (n: schemas.GraphNode) => !!n.part && reading.cards.includes(n.kind);   // inside a part, drawn on its own
+  const listed = (n: schemas.GraphNode) => n.address === graph.heads;
+  const objects = new Map<string, schemas.GraphNode[]>();
   for (const n of graph.nodes) if (n.part && !alone(n)) objects.set(n.part, [...(objects.get(n.part) ?? []), n]);
   const cards = graph.nodes.filter((n) => (!n.part || alone(n)) && !listed(n));
   const drawn = new Set(cards.map((c) => c.address));
@@ -128,7 +128,7 @@ export function scene(graph: GraphPart, reading: Reading): Scene {
  *  colour: none where they carry several kinds (web.md § 2.2). */
 interface Line {
   key: string;
-  wires: Wire[];
+  wires: schemas.Wire[];
   source: string;
   target: string;
   sourceHandle: string;
@@ -136,7 +136,7 @@ interface Line {
   carries?: string;
 }
 
-function lines(s: Scene, wires: Wire[], whole: (card: string) => boolean,
+function lines(s: Scene, wires: schemas.Wire[], whole: (card: string) => boolean,
                carriedBy: (type: string) => string | undefined): Line[] {
   // A slot as drawn: a port the node declares on that side, or the card's title, or its object's row.
   const slot = (address: string, card: string, side: Side, port: string | null): string => {
@@ -215,9 +215,9 @@ interface Row {
   slots: Slot[];
   label?: string;
   words?: string;
-  facts?: FactPart[];
+  facts?: schemas.Fact[];
   title?: string;
-  object?: GraphNode;
+  object?: schemas.GraphNode;
   count: number;
   severity?: string;
   selected: boolean;
@@ -226,7 +226,7 @@ interface Row {
 }
 
 interface CardData extends Record<string, unknown> {
-  node: GraphNode;
+  node: schemas.GraphNode;
   small: boolean;              // an object drawn on its own: its name, its value, its one slot
   look: Look;                  // its section's colour and shape, and its kind's icon
   copy: boolean;               // a copy the person put on the canvas, not the first card of its node
@@ -446,7 +446,7 @@ function texts(model: object, and: string): Record<string, string | undefined> {
     typeof v === "string" ? v : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(and) : undefined]));
 }
 
-function Canvas({ graph, selected, marked, select, place, sought }: { graph: GraphPart } & Selecting) {
+function Canvas({ graph, selected, marked, select, place, sought }: { graph: schemas.Graph } & Selecting) {
   const { page } = useDeclared();
   const flow = useReactFlow();
   const controls = { fit: useControl("fit"), in: useControl("zoom-in"), out: useControl("zoom-out"),
@@ -471,7 +471,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   const initialized = useNodesInitialized();
   const run = useRef(0);     // each layout's number: one a newer graph began meanwhile is dropped
   const why = useRef<Why>(back ? "refresh" : "first");
-  const last = useRef<{ epoch: number; graph?: GraphPart }>({ epoch: 0 });
+  const last = useRef<{ epoch: number; graph?: schemas.Graph }>({ epoch: 0 });
   const held = useRef(back?.held ?? new Map<string, XYPosition>());   // where each card stands now
   const area = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
@@ -512,7 +512,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   const s = useMemo(() => scene(graph, reading(page)), [graph, page]);
   const carriedBy = (type: string) => carried(page, type);
   // A node whose family's card has no rows: every wire of a side meets at one connector (web.md § 2.2).
-  const sided = (n?: GraphNode) => !!n && page.families[n.family as keyof Page["families"]]?.ports === "sides";
+  const sided = (n?: schemas.GraphNode) => !!n && page.families[n.family as keyof schemas.Page["families"]]?.ports === "sides";
   const drawn = useMemo(() => lines(s, graph.wires, (c) => folded.has(c) || sided(s.byAddress.get(c)), carriedBy),
                         [s, graph, folded, page]);
   // Each node's cards: its first, and each copy the person put down — the same node, its file one.
@@ -594,17 +594,17 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   // giving, its target the part that names, or the node that takes; a file it carries by the words its
   // file type is declared with (web.md § 8.1), a part kind or an object type by its own name.
   const label = (address: string) => s.byAddress.get(address)?.label ?? address;
-  const say = (w: Wire) => sentence(page.sentences.wire, {
+  const say = (w: schemas.Wire) => sentence(page.sentences.wire, {
     ...texts(w, page.says.and), source: label(w.source), target: label(s.cardOf(w.target) ?? w.target),
     type: w.type in page.file_types ? page.file_types[w.type].says : w.type,
   });
 
   // A port whose names are no node of the graph: none of its types is a kind of node the declaration knows,
   // nor anything a wire carries; no wire ever reaches it.
-  const nodeless = (p: GraphPort) => p.accepts.length > 0 && p.accepts.every((type) =>
+  const nodeless = (p: schemas.GraphPort) => p.accepts.length > 0 && p.accepts.every((type) =>
     !Object.values(page.kinds).some((kinds) => type in kinds) && carried(page, type) === undefined);
 
-  const card = (n: GraphNode, id = n.address): Node<CardData> => {
+  const card = (n: schemas.GraphNode, id = n.address): Node<CardData> => {
     const mine = used.get(n.address) ?? new Map<string, string | undefined>();
     const slot = (id: string, side: Side, carries?: string): Slot =>
       ({ id, side, carries: mine.has(id) ? mine.get(id) : carries, lit: lit.slots.has(`${n.address}${FACES}${id}`) });
@@ -613,10 +613,10 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     // reaching it whole — named by the object, the object's findings counted there. An object with no
     // slot is read in the inspector, its findings counted on the card's title. A port's slot stands on
     // its own side.
-    const portSlots = (p: GraphPort, id: (side: Side) => string): Slot[] =>
+    const portSlots = (p: schemas.GraphPort, id: (side: Side) => string): Slot[] =>
       [slot(id(p.side as Side), p.side as Side, carried(page, p.accepts[0] ?? ""))];
     // A port of the card's own: its label, and the names its field holds where they say more than it.
-    const named = (p: GraphPort) => p.names.filter((x) => x !== p.label).join(page.says.and) || undefined;
+    const named = (p: schemas.GraphPort) => p.names.filter((x) => x !== p.label).join(page.says.and) || undefined;
     // Its own ports: rows, each with its words; or, where its family's card has none, no slot of their
     // own: every wire of a side meets at its title's (web.md § 2.2).
     const alone = sided(n), reached = alone ? [] : n.ports.filter((p) => !nodeless(p));
@@ -625,7 +625,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
       return { key: `${p.side}:${p.name}`, slots, label: p.label || undefined, words: named(p), title: p.label || undefined,
                count: 0, selected: false, marked: false, lit: slots.some((x) => x.lit) };
     });
-    const unslotted: GraphNode[] = [];
+    const unslotted: schemas.GraphNode[] = [];
     for (const o of s.objects.get(n.address) ?? []) {
       const ends = [...whole(`${o.address}${OF}${IN}`, IN), ...whole(`${o.address}${OF}${OUT}`, OUT)];
       const ports = o.ports.filter((p) => !nodeless(p)).map((p) => ({ p, id: `${o.address}${OF}${p.side}:${p.name}`,
@@ -819,7 +819,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   // several kinds.
   const groups = new Map<string, { look: Look; says: string }>();
   for (const c of s.cards) {
-    const byKind = page.families[c.family as keyof Page["families"]]?.legend === "kind";
+    const byKind = page.families[c.family as keyof schemas.Page["families"]]?.legend === "kind";
     const key = byKind ? `${c.family} ${c.kind}` : `${c.section}`;
     if (!groups.has(key)) groups.set(key, byKind ? { look: lookOf(page, c), says: c.kind }
                                                  : { look: sectionLook(page, c.section ?? ""), says: c.section ?? "" });
@@ -913,14 +913,14 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   );
 }
 
-export function Graph({ graph, ...selecting }: { graph: GraphPart } & Selecting) {
+export function Graph({ graph, ...selecting }: { graph: schemas.Graph } & Selecting) {
   return <ReactFlowProvider><Canvas graph={graph} {...selecting} /></ReactFlowProvider>;
 }
 
 /** ``graph`` cut to one of its boxes (web.md §§ 2.4, 7.6: "its members alone are drawn"): its
  *  members, and once each node that feeds one of them — a stage of another job it reads, drawn at the
  *  input it feeds. The box is the drawing, chosen in the header, and no card shows it: it is no tag. */
-export function oneBox(graph: GraphPart, box: Box): GraphPart {
+export function oneBox(graph: schemas.Graph, box: schemas.Box): schemas.Graph {
   const own = new Set(box.members);
   const fed = new Set(graph.wires.filter((w) => own.has(w.target)).map((w) => w.source));
   return { ...graph, nodes: graph.nodes.filter((n) => own.has(n.address) || fed.has(n.address)),
@@ -929,7 +929,7 @@ export function oneBox(graph: GraphPart, box: Box): GraphPart {
 
 /** The nodes related to ``selected`` by the one relation between the diagrams (web.md § 2.4): a
  *  stage's `record`, both ways — what it is made from, and what is made from it. */
-export function related(graph: GraphPart, selected?: string): Set<string> {
+export function related(graph: schemas.Graph, selected?: string): Set<string> {
   const out = new Set<string>();
   if (!selected) return out;
   for (const n of graph.nodes) {

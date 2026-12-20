@@ -18,12 +18,13 @@ from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, pointer
 from femkit.core.sentence import Sentence, count, say
-from femkit.jobs import addresses, folder as run_folder, folders, launch, layout, probe, record, runs, stages, writing
-from femkit.jobs.addresses import How
-from femkit.jobs.record import LOCAL, MachineRecord, shown
+from femkit.jobs import addresses, folder, folders, launch, layout, probe, runs, stages, writing
+from femkit.jobs.record import (MachineRecord, NodeGroup, NotMeasured, Partition, Queue, copied, differences,
+                                environments_now, facts, listed, listing, machine, made, of_this_machine, path, planned,
+                                read, shown, status, unknowns, write)
 from femkit.jobs.requests import (CancelRequest, LaunchRequest, JobListRequest, MachinesRequest, ProbeRequest,
                                   JobStatusRequest)
-from femkit.jobs.requests import JOB_CANCEL, JOB_LAUNCH, JOB_LIST, JOB_MACHINES, JOB_PROBE, JOB_STATUS
+from femkit.jobs.requests import JOB_CANCEL, JOB_LAUNCH, JOB_LIST, JOB_MACHINES, JOB_PROBE, JOB_STATUS, LOCAL
 from femkit.projects import door, location
 
 
@@ -76,7 +77,7 @@ def environment_rows(ctx: Context, r: MachineRecord,
     if not isinstance(r.environments, dict):
         return []
     now = now or {}
-    return [EnvironmentRow(name=n, state=record.listed(ctx, r, n).said, gpu=e.gpu if e and e.gpu else "",
+    return [EnvironmentRow(name=n, state=listed(ctx, r, n).said, gpu=e.gpu if e and e.gpu else "",
                            now=f"{now[n][1]} here now" if n in now else "")
             for n, e in sorted({**dict.fromkeys(now), **r.environments}.items())]
 
@@ -88,16 +89,16 @@ def _record(r: MachineRecord, environments: list[EnvironmentRow]) -> list[view.T
     def mib(value) -> str:
         return f"{value} MiB" if isinstance(value, int) else shown(value)
 
-    def gpus(g: record.NodeGroup) -> str:
+    def gpus(g: NodeGroup) -> str:
         if isinstance(g.gpus, dict):
             return "".join(f", {n} {t}" for t, n in g.gpus.items())
         return f", GPUs {shown(g.gpus)}"
 
-    def nodes(p: record.Partition) -> str:
+    def nodes(p: Partition) -> str:
         return "; ".join(f"{g.count}× {shown(g.cores)} cores, {mib(g.memory_mib)}{gpus(g)}, {shown(g.architecture)}"
                          for g in p.node_groups) or "no nodes listed"
 
-    def policy(p: record.Partition) -> str:
+    def policy(p: Partition) -> str:
         memory = [f"{name} {mib(v)}" for name, v in (("DefMemPerCPU", p.def_mem_per_cpu_mib),
                                                       ("DefMemPerNode", p.def_mem_per_node_mib)) if v is not None]
         return "; ".join([f"MaxTime {shown(p.max_time)}", f"MaxCPUsPerNode {shown(p.max_cpus_per_node)}", *memory,
@@ -131,7 +132,7 @@ def _record(r: MachineRecord, environments: list[EnvironmentRow]) -> list[view.T
         blocks.append(said("queues_said", queues=r.queues))
     elif r.queues:
         blocks += [said("queues"), view.Table.of(
-            record.Queue, [{"partition": q.partition, "qos": q.qos or "(no QOS)", "max_time": shown(q.max_time),
+            Queue, [{"partition": q.partition, "qos": q.qos or "(no QOS)", "max_time": shown(q.max_time),
                             "max_cpus": shown(q.max_cpus), "max_memory_mib": mib(q.max_memory_mib),
                             "max_gpus": shown(q.max_gpus),
                             "max_submit_jobs_per_user": shown(q.max_submit_jobs_per_user)} for q in r.queues],
@@ -144,7 +145,7 @@ def _record(r: MachineRecord, environments: list[EnvironmentRow]) -> list[view.T
     else:
         blocks.append(said("no_environments"))
     blocks += [said("settings"), view.Table.of(SettingRow, [
-        {"key": d, "value": settings.key(d).shown(record.copied(r.settings, d))} for d in settings.ACTIVATION],
+        {"key": d, "value": settings.key(d).shown(copied(r.settings, d))} for d in settings.ACTIVATION],
         "key", "value")]
     return [b for b in blocks if not isinstance(b, view.Table) or b.rows]   # no command found: no table
 
@@ -181,13 +182,13 @@ class JobProbe:
 
     def plan(self, req: ProbeRequest, ctx: Context) -> Plan:
         name = _name(req)
-        file = record.path(name)
+        file = path(name)
         declared = probe.declarations(req.set)
         if req.write and (unset := settings.unstated(settings.load(ctx).config, settings.ACTIVATION)):
             raise settings.unset_refusal(unset, say("{key} is unset: every job prepared for this record needs it "
                                                     "{manual}", key=unset[0], manual=say(pointer(settings.MANUAL))))
         new = probe.measure(ctx, req.scheduler, declared)
-        if req.write and isinstance(new.scheduler.commands.get("submit"), record.NotMeasured):
+        if req.write and isinstance(new.scheduler.commands.get("submit"), NotMeasured):
             raise Unstated(say("the {kind} submit command was not found", kind=new.scheduler.kind),
                           (actions.command(JOB_PROBE, write=True, scheduler=new.scheduler.kind,
                                            fills=[actions.Fill(field="set", label="scheduler.commands.submit",
@@ -196,13 +197,13 @@ class JobProbe:
         issues = [Issue(severity="info", code="note", subject=name, sentence=Sentence.plain(n)) for n in new.notes]
         issues += [Issue(severity="info", code="not-measured", subject=where,
                          sentence=say("{key}: {why}", key=where, why=Sentence.plain(why)))
-                   for where, why in record.unknowns(new)]
+                   for where, why in unknowns(new)]
         steps: tuple[Step, ...] = ()
         if req.write:
             describe = f"write {text.path(file)}"
             if file.exists():
                 try:
-                    changed = record.differences(record.read(file), new)
+                    changed = differences(read(file), new)
                     describe += f" — {count(len(changed), 'difference')} from the record there"
                     issues += [Issue(severity="info", code="changed", subject=name, sentence=c) for c in changed]
                 except DefinitionError as exc:  # a file there that does not load is said, and replaced only on consent
@@ -211,19 +212,19 @@ class JobProbe:
             else:
                 describe += " — a new record"
             steps = (Step(id="write", describe=describe),)
-        return Plan(holds={"record": record.planned(new), "file": str(file)}, steps=steps, issues=issues)
+        return Plan(holds={"record": planned(new), "file": str(file)}, steps=steps, issues=issues)
 
     def observe(self, req: ProbeRequest, ctx: Context) -> dict:
         """The record file as it is now: what a write replaces."""
-        return {"existing_sha256": persist.sha256(record.path(_name(req)))}
+        return {"existing_sha256": persist.sha256(path(_name(req)))}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> ProbeOutcome:
         req = ProbeRequest.model_validate(plan.request)
         file = Path(plan.holds["file"])
-        new = record.made(plan.holds["record"], ctx.now())      # measured when it is made, never when planned
+        new = made(plan.holds["record"], ctx.now())      # measured when it is made, never when planned
 
         def do(step: Step, where):
-            record.write(file, new)
+            write(file, new)
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)   # its event log is written, steps or none (api.md § 3)
@@ -286,13 +287,13 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
     """List the machine records, or show one. One record is shown with what measured each fact; a record that does
     not load is marked."""
     config = settings.load(ctx).config
-    found = record.listing()
+    found = listing()
     if req.name is not None:
         found = [f for f in found if f[0] == req.name]
         if not found:
-            raise UsageError(say("no machine record {name} at {file}", name=req.name, file=record.path(req.name)),
+            raise UsageError(say("no machine record {name} at {file}", name=req.name, file=path(req.name)),
                              (actions.command(JOB_MACHINES),), code="no-such-record", subject=req.name)
-    m = record.machine(ctx)
+    m = machine(ctx)
     rows, issues, now = [], [], {}
     for name, file, r, problem in found:
         summary = detail = ""
@@ -301,18 +302,18 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
             queues = len(r.queues) if isinstance(r.queues, list) else 0
             summary = f"{r.scheduler.kind}, {count(groups, 'node group')}, {count(queues, 'queue')}"
             detail = f"measured {r.measured.time} on a {r.measured.where}"
-        if r is not None and not record.of_this_machine(r):
+        if r is not None and not of_this_machine(r):
             # Another machine's record cannot be compared from here: its settings never drift (§ 9.3).
-            rows.append(MachineRow(name=name, path=str(file), state=m.observe(record.facts(file, None)).value,
+            rows.append(MachineRow(name=name, path=str(file), state=m.observe(facts(file, None)).value,
                                    detail=detail, summary=summary))
             continue
-        state, why, f = record.status(ctx, file, config)   # this machine's, or one whose machine cannot be read
+        state, why, f = status(ctx, file, config)   # this machine's, or one whose machine cannot be read
         rows.append(MachineRow(name=name, path=str(file), state=state.value, detail=problem or detail,
                                summary=summary))
         if state is not m.states.current:
             issues.append(Issue(severity="error" if r is None and name == req.name else "warning",
                                 code=state.value, subject=name, sentence=Sentence.plain(why), next=m.next(state, f)))
-        if r is not None and name == req.name and (now := record.environments_now(ctx, r)):
+        if r is not None and name == req.name and (now := environments_now(ctx, r)):
             changed = [say("{env} {was} -> {here}", env=env, was=was or say("none"), here=here)
                        for env, (was, here) in now.items()]
             issues.append(Issue(severity="info", code="environments-changed", subject=name,
@@ -344,20 +345,20 @@ def _basis(ctx: Context, paths) -> dict:
     return out
 
 
-def made_for(ctx: Context, folder: Path) -> actions.OtherMachine | None:
+def made_for(ctx: Context, prepared_folder: Path) -> actions.OtherMachine | None:
     """The machine a stage's or a job's folder was prepared for, as a step for it is made (jobs.md § 1;
     workflow.md § 7): none where its copy of the record names this machine, or does not read, or
     where the folder is no stage's or job's; otherwise that machine, by its run folder's name as the
     door reads it from the folder (`door.stage_at`, `door.job_at`), with the project's folder a line
     there is typed in, where the folder lies in a project here (`actions.at`)."""
-    copy = run_folder.of(ctx, folder).copy_of(folder)
-    if not isinstance(copy, MachineRecord) or record.of_this_machine(copy):
+    copy = folder.of(ctx, prepared_folder).copy_of(prepared_folder)
+    if not isinstance(copy, MachineRecord) or of_this_machine(copy):
         return None
-    at = door.stage_at(ctx, folder) or door.job_at(ctx, folder)     # its machine, by the door's pattern
+    at = door.stage_at(ctx, prepared_folder) or door.job_at(ctx, prepared_folder)     # its machine, by the door's pattern
     if at is None:
         return None
     try:
-        project = location.locate(ctx, None, folder).folder
+        project = location.locate(ctx, None, prepared_folder).folder
     except Refusal:                                    # no projects root here, or the folder lies in none
         project = None
     return actions.OtherMachine(at[0], project)
@@ -384,7 +385,7 @@ def stage_rows(f: stages.JobFacts) -> list[StageRow]:
 
 class LaunchOutcome(Outcome):
     job: str = Field(default="", description="the job's folder, as named")
-    how: How = Field(default=How.background, description="how the job went")
+    how: addresses.How = Field(default=addresses.How.background, description="how the job went")
     id: str = Field(default="", description="the job, as `job list` names it: `<host>-<pid>`")
     stages: list[StageRow] = Field(default_factory=list, description="waited on: each stage, as the job ended")
     closed: bool = Field(default=True, description="waited on: whether the job had ended when the launch read it")
@@ -395,7 +396,7 @@ class LaunchOutcome(Outcome):
                                        "the line it ends with", json_schema_extra={"doc": "jobs.md § 5"})
 
     def ok(self) -> bool:
-        if self.how is not How.waited_on:
+        if self.how is not addresses.How.waited_on:
             return super().ok()
         return super().ok() and self.closed and self.finished
 
@@ -403,7 +404,7 @@ class LaunchOutcome(Outcome):
     def report(self) -> view.Report:
         if self.status != "done":
             return view.Report(blocks=[view.Text(text=reports.line(JOB_LAUNCH, "failed", job=Path(self.job)))])
-        said = "background" if self.how is How.background else "ran" if self.closed else "waiting"
+        said = "background" if self.how is addresses.How.background else "ran" if self.closed else "waiting"
         blocks: list = [view.Text(text=reports.line(JOB_LAUNCH, said, id=self.id, job=Path(self.job)))]
         if self.stages:
             blocks.append(view.Table.of(StageRow, [{**r.model_dump(), "folder": text.path(r.folder)} for r in self.stages],
@@ -421,9 +422,9 @@ class JobLaunch:
 
     def plan(self, req: LaunchRequest, ctx: Context) -> Plan:
         l = launch.launching(ctx, req)
-        how = How.waited_on if req.foreground else How.background
+        how = addresses.How.waited_on if req.foreground else addresses.How.background
         script = l.folder / layout.read_once(ctx).name("job_script")
-        held = run_folder.of(ctx, l.folder).job(l.folder).facts
+        held = folder.of(ctx, l.folder).job(l.folder).facts
         return Plan(subjects=_subjects([l.folder, *(s.facts.folder for s in held.stages)]),
                     steps=(Step(id="start", describe=f"start {text.path(script)}: {how}",
                                 argv=tuple(launch.argv(ctx, l))),),
@@ -433,17 +434,17 @@ class JobLaunch:
 
     def observe(self, req: LaunchRequest, ctx: Context) -> dict:
         """The job's folder and its stages' folders, as they are now."""
-        folder = Path(req.job).resolve()
-        held = run_folder.of(ctx, folder).job(folder).facts
-        return {"folders": _basis(ctx, [folder, *(s.facts.folder for s in held.stages)])}
+        job_folder = Path(req.job).resolve()
+        held = folder.of(ctx, job_folder).job(job_folder).facts
+        return {"folders": _basis(ctx, [job_folder, *(s.facts.folder for s in held.stages)])}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> LaunchOutcome:
         req = LaunchRequest.model_validate(plan.request)
         h = plan.holds
         l = launch.Launching(folder=Path(h["folder"]), named=req.job,
-                             request=run_folder.of(ctx, Path(h["folder"])).request(Path(h["folder"])), wall=h["wall"],
+                             request=folder.of(ctx, Path(h["folder"])).request(Path(h["folder"])), wall=h["wall"],
                              frm=Path(h["from"]) if h["from"] else None, cold=h["cold"])
-        how = How.waited_on if req.foreground else How.background
+        how = addresses.How.waited_on if req.foreground else addresses.How.background
         got: dict = {"id": "", "stages": [], "closed": True, "finished": True}
         ended: list = []
 
@@ -459,9 +460,9 @@ class JobLaunch:
 
         status, where = run_steps(plan, ctx, observer, do)
         steps = [actions.command(JOB_STATUS, dir=str(l.folder))] if status == "done" else []
-        if status == "done" and how is How.background:
+        if status == "done" and how is addresses.How.background:
             m = stages.job_machine(ctx)                   # it goes: what the job table's `running` row allows
-            steps = list(m.next(m.states.running, run_folder.of(ctx, l.folder).job(l.folder).facts))
+            steps = list(m.next(m.states.running, folder.of(ctx, l.folder).job(l.folder).facts))
         elif status == "done" and ended and got["closed"]:
             now, seen = ended[0]
             steps = [*writing.job_steps(now, l.folder, seen, made_for(now, l.folder)), *steps]
@@ -527,10 +528,10 @@ def _said(m, state, words: str = "") -> str:
 def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
     """Show a job's state and its stages', or a stage's and its runs. Each run with its state and the
     files it left."""
-    folder, held, rf = launch.requested(ctx, req.dir, job=False)
+    named_folder, held, rf = launch.requested(ctx, req.dir, job=False)
     if held.is_job:
         m = stages.job_machine(ctx)
-        seen = rf.job(folder)
+        seen = rf.job(named_folder)
         f = seen.facts
         first = f.first.facts.newest.words if f.first is not None and f.first.facts.newest else ""
         there = reports.line(JOB_STATUS, "elsewhere", host=f.going.job.host) if f.going.going is None else ""
@@ -538,13 +539,13 @@ def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
                                         f.going.asked]))                                 # its cut-off record unwritten
         return JobStatusResult(folder=req.dir, shows=seen.word or "", state=seen.state.value,
                                describe=_said(m, seen.state, words),
-                               stages=stage_rows(f), next=writing.job_steps(ctx, folder, seen, made_for(ctx, folder)))
+                               stages=stage_rows(f), next=writing.job_steps(ctx, named_folder, seen, made_for(ctx, named_folder)))
     m = stages.machine(ctx)
-    seen = rf.stage(folder)
+    seen = rf.stage(named_folder)
     rows = [FileRun(run=r.name, shows=(x := rf.run(r)).shows, state=x.state.value, words=x.words, sets=x.sets,
-                    files=folders.own_files(ctx, r, x.facts.request)) for r in rf.runs(folder)]
+                    files=folders.own_files(ctx, r, x.facts.request)) for r in rf.runs(named_folder)]
     words = seen.facts.newest.words if seen.facts.newest is not None and not m.own(seen.state) else ""
-    machine = made_for(ctx, folder)
+    machine = made_for(ctx, named_folder)
     return JobStatusResult(folder=req.dir, shows=seen.word or "", state=seen.state.value,
                            describe=_said(m, seen.state, words), runs=rows,
                            next=[actions.at(a, machine) for a in seen.next])
@@ -604,16 +605,16 @@ def job_list(req: JobListRequest, ctx: Context) -> JobListResult:
             jobs.append(JobRow(id=a.id, how=f"{a.how}, {a.time}", folder=a.folder,
                                going=f"on {a.host}: run job list there"))
             continue
-        folder = Path(a.folder)
-        seen = run_folder.of(ctx, folder).job(folder) if folder.is_dir() else None
+        job_folder = Path(a.folder)
+        seen = folder.of(ctx, job_folder).job(job_folder) if job_folder.is_dir() else None
         f, state = (seen.facts, seen.state) if seen is not None else (None, None)
         steps = []                              # its job table's steps: a job going, its `running` row's (§ 5.5)
         if seen is not None:
             shown = m.states.running if going else state
-            only = (stages.STATUS,) if going and a.how is How.waited_on else ()     # stopped at its terminal
-            machine = made_for(ctx, folder)
+            only = (stages.STATUS,) if going and a.how is addresses.How.waited_on else ()     # stopped at its terminal
+            machine = made_for(ctx, job_folder)
             steps = [actions.at(s, machine) for s in m.next(shown, f, *only)] if going \
-                else writing.job_steps(ctx, folder, seen, machine)
+                else writing.job_steps(ctx, job_folder, seen, machine)
         steps.append(actions.command(JOB_STATUS, dir=a.folder))      # each job comes with its status line
         jobs.append(JobRow(id=a.id, how=f"{a.how}, {a.time}", folder=a.folder,
                            going="running" if going else "ended -- shown once, now dropped from the list",
@@ -656,8 +657,8 @@ class JobCancel:
 
     def observe(self, req: CancelRequest, ctx: Context) -> dict:
         """The job's newest start record, and whether it goes, as they are now."""
-        folder = Path(req.job).resolve()
-        g = run_folder.going(ctx, folder)
+        job_folder = Path(req.job).resolve()
+        g = folder.going(ctx, job_folder)
         return {"start": persist.sha256(g.file) if g.file is not None else None, "going": g.going}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> CancelOutcome:
@@ -670,7 +671,7 @@ class JobCancel:
 
         status, where = run_steps(plan, ctx, observer, do)
         now = ctx.fresh()
-        folder = Path(req.job).resolve()
-        seen = run_folder.of(now, folder).job(folder)
+        job_folder = Path(req.job).resolve()
+        seen = folder.of(now, job_folder).job(job_folder)
         return CancelOutcome(plan=plan, status=status, log=str(where), job=req.job, stopped=bool(stopped and stopped[0]),
-                             runs=plan.holds["runs"], next=writing.job_steps(now, folder, seen, made_for(now, folder)))
+                             runs=plan.holds["runs"], next=writing.job_steps(now, job_folder, seen, made_for(now, job_folder)))

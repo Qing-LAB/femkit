@@ -24,6 +24,8 @@ NODES = "solve/nodes-npz"
 
 def read(source: "parsing.Source"):
     """`form/nodes` from the nodes the main loop exported (models.md § 9.1; workflow.md § 2.4)."""
+    # inside: a library the run's environment provides; femkit's own process imports this module at prep
+    # (framework.md § 1.1, rule 1)
     import numpy
 
     doc = source.read

@@ -69,8 +69,6 @@ from femkit.programs.outputs import Reader, VersionReader, last_line
 #: What becomes of a line (translation.md § 5): the one vocabulary of every row, an engine's map's
 #: and a mesher's, the form's closed list. "Result" is kept for how a run ended.
 Outcome = Literal[form.OUTCOMES]
-#: The outcomes whose line is written: in its row's section, where the row names one.
-WRITTEN = form.WRITTEN
 #: A group's level, the stage programs' documents module's closed list (translation.md § 4).
 Level = Literal[documents.LEVELS]
 #: What a section of an engine's input is written for, the form's closed list (translation.md § 6.4).
@@ -92,7 +90,7 @@ def outcome_problems(outcome: str, section: str | None, note: str | None, why: s
     engine's input — or where its note stands, where it is left out; a note, where it is approximated
     or left out; a reason, where it is unsupported."""
     problems: list[tuple[tuple, Sentence]] = []
-    if sectioned and outcome in (*WRITTEN, form.LEFT_OUT) and section is None:
+    if sectioned and outcome in (*form.WRITTEN, form.LEFT_OUT) and section is None:
         problems.append((("section",), say("an {outcome} row names the section its line goes in, or where its note "
                                            "stands", outcome=outcome)))
     if outcome in (form.APPROXIMATED, form.LEFT_OUT) and note is None:
@@ -411,7 +409,7 @@ class Row(Model):
     @property
     def written(self) -> bool:
         """Whether its line is written: `exact` or `approximated`."""
-        return self.outcome in WRITTEN
+        return self.outcome in form.WRITTEN
 
 
 def _which(held: Any) -> str:

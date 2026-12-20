@@ -22,7 +22,7 @@ from femkit.core.schema import Model
 from femkit.models import axes, cases
 from femkit.models.check import PREPS, StudyRow, checked, seen, studies
 from femkit.models import study
-from femkit.projects import state as part_state
+from femkit.projects import state
 from femkit.projects.addresses import Address
 from femkit.projects.door import ProjectPart
 from femkit.projects.requests import ProjectRequest
@@ -81,9 +81,9 @@ class CaseList(Result):
         blocks: list[Any] = [view.Text(text=reports.line(CASE_LIST, "written", project=self.project, cases=say(
             count(sum(len(s.written) for s in self.studies), "case"))))]
         for s in self.studies:
-            state = reports.said(CASE_LIST, "makes", cases=say(count(s.cases, "case"))) if s.makes else \
+            study_state = reports.said(CASE_LIST, "makes", cases=say(count(s.cases, "case"))) if s.makes else \
                 reports.said(CASE_LIST, "cannot", why=Sentence.plain(s.why or ""))
-            blocks.append(view.Text(text=reports.line(CASE_LIST, "study", study=s.name, state=state,
+            blocks.append(view.Text(text=reports.line(CASE_LIST, "study", study=s.name, state=study_state,
                                                       cases=say(count(len(s.written), "case")))))
             if s.written:
                 blocks.append(view.Table.of(
@@ -138,8 +138,8 @@ def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
                              source=f.source, changed=list(f.differs))
                 for f in held_now[case_id][0]]))
         out.append(StudyCases(**row.model_dump(), written=rows))
-    return CaseList(project=opened.project.name, studies=out, issues=unread, heading=part_state.heading(ctx),
-                    next=part_state.steps(seen(ctx, opened, c, found, said),
+    return CaseList(project=opened.project.name, studies=out, issues=unread, heading=state.heading(ctx),
+                    next=state.steps(seen(ctx, opened, c, found, said),
                                           [str(Address(kind, row.name)) for row, *_ in said]))
 
 

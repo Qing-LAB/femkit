@@ -12,6 +12,16 @@ import signal
 import sys
 import threading
 
+from femkit import registry
+from femkit.config import settings
+from femkit.core import paths
+from femkit.core.operations import Context
+from femkit.core.persist import json_value, open_private, read_text
+from femkit.core.schema import DefinitionError
+from femkit.server import protocol
+from femkit.web.app import create_app
+from femkit.web.serving import READ_TIMEOUT, THREADS, BoundedServer
+
 PR_SET_PDEATHSIG = 1
 
 
@@ -33,17 +43,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     _end_with_parent(args.parent)
 
-    from femkit.core.operations import Context
-    from femkit.core.persist import json_value, open_private, read_text
-    from femkit.server import protocol
-    from femkit.server.protocol import Listen
-
-    listen = Listen.from_json(json_value(args.listen))
+    listen = protocol.Listen.from_json(json_value(args.listen))
     stacks = open_private(protocol.stacks_log(listen.name), "a")
     faulthandler.register(signal.SIGUSR1, file=stacks, all_threads=True)  # `kill -USR1`: every thread's stack
 
-    from femkit.config import settings
-    from femkit.core.schema import DefinitionError
     try:
         settings.load(Context.from_process(), fresh=True)
     except (DefinitionError, OSError) as exc:  # a configuration that does not load: exit, not respawned
@@ -54,11 +57,6 @@ def main(argv: list[str] | None = None) -> int:
         protocol.told("error", "the token file is gone")
         return 2
     token = token.strip()
-
-    from femkit import registry
-    from femkit.core import paths
-    from femkit.web.app import create_app
-    from femkit.web.serving import READ_TIMEOUT, THREADS, BoundedServer
 
     app = create_app(token, listen, operations=registry.operations(), checkout=paths.checkout())
     server = BoundedServer(listen, app, args.fd, threads=THREADS, read_timeout=READ_TIMEOUT)

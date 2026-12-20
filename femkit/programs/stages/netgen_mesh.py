@@ -1,12 +1,11 @@
 """Netgen's mesher (geometry.md §§ 5, 6, 8; workflow.md § 2.3), the mesh stage's program on NGSolve's
 route from the geometry, in the `ngsolve` environment:
 
-    python netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE
+    python <stage>/femkit.zip programs/stages/netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE
 
 A program run in the stage's job with `documents.py`, `carry.py`, `netgen_regions.py`, `mesh_report.py`
 and the message renderer, `sentence.py`, travelling with it (framework.md § 1): it imports the standard
-library, Netgen's and NGSolve's Python modules, and those alone. Its name is not Netgen's: a
-program's folder is first on its path, so a `netgen.py` there would stand in for Netgen's own module.
+library, Netgen's and NGSolve's Python modules, and those alone.
 
 RECIPE is a `recipe` document; GEOMETRY the geometry stage's shapes as BREP, `geometry.brep`;
 GROUPS the geometry stage's `groups` document, each promised group's pieces with their centres and
@@ -40,7 +39,7 @@ import math
 import os
 import sys
 
-import netgen.occ as occ
+from netgen import occ
 import ngsolve
 
 from femkit.core.sentence import Sentence, lines, numeral, say

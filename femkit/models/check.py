@@ -22,16 +22,15 @@ from femkit.core.schema import Model
 from femkit.core.sentence import say
 from femkit.models import cases, definitions, study
 from femkit.models.requests import STUDY_LIST, StudyRequest
-from femkit.projects import checking, door, location
-from femkit.projects import state as part_state
+from femkit.projects import checking, location, state
 from femkit.projects.addresses import Address
-from femkit.projects.door import Opened, ProjectPart
+from femkit.projects.door import Opened, ProjectPart, open_project
 from femkit.projects.requests import ProjectRequest
 
 
 def opened_of(req: ProjectRequest, ctx: Context) -> Opened:
     """The project the request names, or the one the command runs in, opened once."""
-    return door.open_project(location.locate(ctx, req.project, Path.cwd()), ctx)
+    return open_project(location.locate(ctx, req.project, Path.cwd()), ctx)
 
 
 def checked(req: ProjectRequest, ctx: Context, *, compute: bool = False
@@ -97,12 +96,12 @@ def seen(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue],
     one of those that can solve the study (`study.solvers`; workflow.md § 7) — told here, the layer
     that reads a study's cases (``listed``, `studies`, where it is at hand), as is each loaded study
     a part it uses has an error on (`cases.broken`, what refuses its prep too; models.md § 5.3) — and,
-    ``filtered``, none while an error stands anywhere in the project (`part_state.observe`)."""
+    ``filtered``, none while an error stands anywhere in the project (`state.observe`)."""
     listed = studies(ctx, opened, c, found) if listed is None else listed
     kind = opened.layout.kind_of(study.KEY)
     broken = [str(p.address) for p in opened.parts.values()
               if p.address.kind == kind and p.data is not None and cases.broken(c, p, found)]
-    return part_state.observe(ctx, opened, found,
+    return state.observe(ctx, opened, found,
                               {str(Address(kind, row.name)): row.engines for row, *_ in listed if row.makes}, broken,
                               filtered)
 

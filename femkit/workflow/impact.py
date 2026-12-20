@@ -39,13 +39,11 @@ from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, count, say
-from femkit.models import cases, definitions, study as studies
-from femkit.models.check import kept, seen as part_steps
-from femkit.projects import state as part_state
-from femkit.projects import checking, door
+from femkit.models import cases, definitions, study
+from femkit.models.check import kept, seen
+from femkit.projects import checking, state
 from femkit.projects.addresses import Address
-from femkit.projects.checking import DEFINITION, Checking
-from femkit.projects.door import Opened, ProjectPart
+from femkit.projects.door import Opened, ProjectPart, file, finding, line_of, with_texts
 from femkit.workflow import graph
 from femkit.workflow.requests import CASE_LIST
 
@@ -61,7 +59,7 @@ class Side:
     study's cases, made once."""
 
     opened: Opened
-    c: Checking
+    c: checking.Checking
     found: list[Issue]
     made: dict[str, tuple[list[cases.MadeCase], int] | Refusal] = field(default_factory=dict)
     parts: dict[str, states.Seen] | None = None
@@ -73,42 +71,42 @@ class Side:
 
     def studies(self) -> dict[str, ProjectPart]:
         """Each study, by its name."""
-        kind = self.opened.layout.kind_of(studies.KEY)
+        kind = self.opened.layout.kind_of(study.KEY)
         return {p.address.name: p for p in self.opened.parts.values() if p.address.kind == kind}
 
-    def cases(self, ctx: Context, study: ProjectPart) -> tuple[list[cases.MadeCase], int] | Refusal:
-        """The cases ``study`` makes, and how many of its points wait for computed values `study prep`
+    def cases(self, ctx: Context, study_part: ProjectPart) -> tuple[list[cases.MadeCase], int] | Refusal:
+        """The cases ``study_part`` makes, and how many of its points wait for computed values `study prep`
         has not kept for them — or why it makes none (models.md § 5.3)."""
-        name = study.address.name
+        name = study_part.address.name
         if name not in self.made:
             try:
-                made, waits = cases.makes(ctx, self.c, study, self.found, kept(ctx, self.opened, name))
+                made, waits = cases.makes(ctx, self.c, study_part, self.found, kept(ctx, self.opened, name))
                 self.made[name] = (made, len(waits))
             except Refusal as exc:
                 self.made[name] = exc
         return self.made[name]
 
-    def prep(self, ctx: Context, study: ProjectPart) -> tuple[actions.Action, ...]:
+    def prep(self, ctx: Context, study_part: ProjectPart) -> tuple[actions.Action, ...]:
         """The study's next steps on this side, its own row of its state's table (projects.md § 8):
         its prep, asking the engine of those that can solve it, whatever error stands elsewhere in
         the project — the next step of a line that waits for prep (workflow.md §§ 7, 10)."""
         if self.parts is None:
-            self.parts = part_steps(ctx, self.opened, self.c, self.found, filtered=False)
-        seen = self.parts.get(str(study.address))
-        return seen.next if seen is not None else ()
+            self.parts = seen(ctx, self.opened, self.c, self.found, filtered=False)
+        study_seen = self.parts.get(str(study_part.address))
+        return study_seen.next if study_seen is not None else ()
 
     def check(self, ctx: Context) -> list[actions.Action]:
         """The project's check, as its folder's state allows it (projects.md § 8): the next step of a
         line the project's own check settles."""
         project = self.opened.project
-        return part_state.checking(ctx, project.root, self.opened.layout, project, self.opened)
+        return state.checking(ctx, project.root, self.opened.layout, project, self.opened)
 
 
 def sides(ctx: Context, opened: Opened, address: Address, typed: str) -> tuple[Side, Side]:
     """The project as it is, ``opened`` as the invocation opened it, and as it would be with ``typed``
     as the file ``address`` names, built in memory from that side's own bytes, no file read again
     (workflow.md § 10; `door.with_texts`)."""
-    return Side.of(ctx, opened), Side.of(ctx, door.with_texts(opened, ctx, {address: typed}))
+    return Side.of(ctx, opened), Side.of(ctx, with_texts(opened, ctx, {address: typed}))
 
 
 def paired(before: Side, after: Side) -> list[tuple[ProjectPart, ProjectPart]]:
@@ -132,7 +130,7 @@ def _file(after: Side, address: Address) -> list[Issue]:
     """Whether the new text loads (projects.md § 6): where not, each problem the door finds at the
     saved file, at its key, as opening it says."""
     part = after.opened.part(address)
-    saved = door.file(after.opened, address).path
+    saved = file(after.opened, address).path
     return [i for i in after.opened.issues if i.file == saved and after.opened.owner(i.subject) is part]
 
 
@@ -150,7 +148,7 @@ def _new_and_resolved(before: Side, after: Side, said: list[Issue]) -> list[Issu
     new = [i for i in after.found if _told(i) not in was and _told(i) not in told]
     gone = [i.model_copy(update={"severity": "info", "code": RESOLVED, "sentence": say("resolved: {was}", was=i.sentence),
                                  "right": None, "choices": (), "next": (),
-                                 "line": door.line_of(after.opened, i.file, i.key) if i.file else None})
+                                 "line": line_of(after.opened, i.file, i.key) if i.file else None})
             for i in before.found if _told(i) not in now]
     return new + gone
 
@@ -162,8 +160,8 @@ def _computed_again(ctx: Context, before: Side, after: Side) -> list[Issue]:
     was, now = definitions.declared(before.opened, ctx), definitions.declared(after.opened, ctx)
     if not now.order or definitions.attributes(ctx, was, None) == definitions.attributes(ctx, now, None):
         return []
-    kind, keys = after.opened.layout.project_kind, after.opened.layout.objects[DEFINITION].keys
-    return [door.finding(after.opened, Address(kind, None, (*keys, now.order[0])), code=COMPUTED_AGAIN, severity="info",
+    kind, keys = after.opened.layout.project_kind, after.opened.layout.objects[checking.DEFINITION].keys
+    return [finding(after.opened, Address(kind, None, (*keys, now.order[0])), code=COMPUTED_AGAIN, severity="info",
                          sentence=say("this changes what {names} are computed from: the next `study prep` of each "
                                       "study computes them again", names=list(now.order)),
                          next=tuple(after.check(ctx)))]
@@ -179,7 +177,7 @@ def study_cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: 
     held, made = before.cases(ctx, was), after.cases(ctx, now)
 
     def line(code: str, severity: str, sentence: Sentence, *next_: actions.Action) -> Issue:
-        return door.finding(after.opened, now.address, code=code, severity=severity, sentence=sentence, next=next_)
+        return finding(after.opened, now.address, code=code, severity=severity, sentence=sentence, next=next_)
 
     if isinstance(made, Refusal):
         return [] if isinstance(held, Refusal) else [line(
@@ -222,22 +220,22 @@ class Compared:
     impossible: Issue | None
 
 
-def _derived(ctx: Context, side: Side, study: ProjectPart, engine: str) -> graph.Derived | Refusal:
+def _derived(ctx: Context, side: Side, study_part: ProjectPart, engine: str) -> graph.Derived | Refusal:
     """A study's workflow graph on one side for the engine ``engine``, with no machine (workflow.md
     § 3); or why its stages cannot form, the one reason deriving gives — its cases' refusal, or the
     stages'. A defect is never one of these: it is raised, never a line left unsaid."""
-    made = side.cases(ctx, study)
+    made = side.cases(ctx, study_part)
     if isinstance(made, Refusal):
         return made
     try:
-        return graph.derive(ctx, side.opened, side.c, study, made[0], engine, side.found)
+        return graph.derive(ctx, side.opened, side.c, study_part, made[0], engine, side.found)
     except Refusal as exc:
         return exc
 
 
-def _points(side: Side, ctx: Context, study: ProjectPart, derived: graph.Derived) -> dict[str, set[str]]:
+def _points(side: Side, ctx: Context, study_part: ProjectPart, derived: graph.Derived) -> dict[str, set[str]]:
     """Each stage of ``derived``, by its address, with the points of the cases it serves."""
-    made = side.cases(ctx, study)
+    made = side.cases(ctx, study_part)
     point = {m.id: cases.at_point(m.point) for m in made[0]} if not isinstance(made, Refusal) else {}
     out: dict[str, set[str]] = {}
     for case_id, members in derived.cases:
@@ -269,7 +267,7 @@ def compared(ctx: Context, before: Side, after: Side, was: ProjectPart, now: Pro
             anew.append((s, gone[0] if gone else None))
     replacing = {o.address for s in new.stages.values() if s.address not in old.stages for o in replaced_by(s)}
     dropped = [o for a, o in old.stages.items() if a not in new.stages]
-    impossible = next((i for i in part_state.on(after.opened, now, after.found) if i.code == graph.NO_INPUT),
+    impossible = next((i for i in state.on(after.opened, now, after.found) if i.code == graph.NO_INPUT),
                       None)          # the study's error: its mesh has no input (§ 2.2)
     return Compared(anew=anew, gone=[o for o in dropped if o.address not in replacing], dropped=dropped,
                     impossible=impossible)
