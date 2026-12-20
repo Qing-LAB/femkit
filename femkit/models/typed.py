@@ -12,7 +12,7 @@ of a variable the one store holds, `Stored`, which each file of the store is rea
 key `unit` of whichever table declares the value.
 
 **Read by one typed model** (models.md § 3): every variable the one reader reads
-(`persist.read_record`) is a `Stored` — its dimensions, its attributes by the store's names, its
+(`schema.read_record`) is a `Stored` — its dimensions, its attributes by the store's names, its
 values — and each file's model, a study's kept values and a case's observables, builds on
 `StoredFile`, which reads the coordinates by the writer's one rule (`store.coordinates`,
 `store.along`). A file missing what its `schema` promises does not read, and says why: a variable
@@ -96,7 +96,7 @@ class StoredFile(Model):
     coordinate along it, as a case's observables' must."""
 
     EVERY_DIMENSION: ClassVar[bool] = False
-    #: How its bytes read: by the store's one reader, which `persist.read_record` hands them to
+    #: How its bytes read: by the store's one reader, which `schema.read_record` hands them to
     #: (core.md § 4), so the core imports nothing above it to read the store.
     READER: ClassVar = staticmethod(store.read)
 

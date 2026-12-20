@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 from typing import BinaryIO, Callable
 
-from femkit.core import dirs, locks, persist
+from femkit.core import dirs, locks, paths, persist
 from femkit.core.process import Child, Identity, identify
 from femkit.core.sentence import number_text
 from femkit.server import protocol
@@ -64,10 +64,10 @@ def child_argv(enter: str, python: str, module: str, listen: Listen, fd: int | s
 
 def remove_files(listen: Listen) -> None:
     """The pidfile, the token and the socket: what `stop` and a supervisor that gives up remove."""
-    paths = [protocol.pidfile(listen.name), protocol.token_file(listen.name)]
+    files = [protocol.pidfile(listen.name), protocol.token_file(listen.name)]
     if listen.socket:
-        paths.append(Path(listen.socket))
-    for path in paths:
+        files.append(Path(listen.socket))
+    for path in files:
         persist.remove(path)
 
 
@@ -118,7 +118,7 @@ def supervise(listen: Listen, fd: int, python: str, module: str, enter: str, sta
         while not asked["stop"]:
             asked["restart"] = False
             child = Child.start(child_argv(enter, python, module, listen, fd, me.pid), keep_fds=(fd,), output="pipe",
-                                cwd=dirs.checkout(),  # femkit, from the checkout
+                                cwd=paths.checkout(),  # femkit, from the checkout
                                 env=child_env(start))
             Pidfile(me, child.identity, dirs.host(), listen, echo is not None).write()
             note(f"web process started: pid {child.identity.pid}")   # before its output: one writer at a time

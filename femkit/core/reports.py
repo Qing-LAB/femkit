@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import functools
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
-from pydantic import AfterValidator, Field, ValidationInfo, model_validator
+from pydantic import AfterValidator, BaseModel, Field, ValidationInfo, model_validator
 
-from femkit.core import dirs
+from femkit.core import paths
 from femkit.core.schema import Model, field_extras, load_toml, refuse
 from femkit.core.sentence import parsed, say
 
@@ -72,7 +72,6 @@ COLUMN = "column"
 def columns(model: type) -> list[tuple[type, str, str]]:
     """Each field of ``model``, and of each model its fields hold, that declares `column`: the model,
     the field's name and the line's key (web.md § 7.5)."""
-    from pydantic import BaseModel
     out, seen, walking = [], set(), [model]
     while walking:
         held = walking.pop()
@@ -89,7 +88,6 @@ def columns(model: type) -> list[tuple[type, str, str]]:
 
 def _types(annotation: Any) -> list[Any]:
     """Every type an annotation names, through its arguments: `list[Row]`, `dict[str, Row]`, `Row | None`."""
-    from typing import get_args
     return [annotation, *(t for a in get_args(annotation) for t in _types(a))]
 
 
@@ -103,7 +101,7 @@ def load(root: Path, context: dict[str, Any] | None = None) -> Reports:
 def declared() -> Reports:
     """The report lines, read from the checkout's definitions once, when first asked: what every
     report's own line is read from."""
-    return load(dirs.definitions())
+    return load(paths.definitions())
 
 
 def said(operation: Any, key: str, /, **values: Any) -> Any:

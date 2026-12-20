@@ -63,12 +63,11 @@ from typing import Annotated, Any, Iterator, Literal, Mapping, NamedTuple, Seque
 from pydantic import BaseModel, Discriminator, Field, Tag, create_model
 
 from femkit.core import persist
-from femkit.core.text import count
 from femkit.core.issues import Issue
 from femkit.core.schema import (SHA256, DeclaredKey, Measure, Measured, Model, NumberOrName, as_quantity,
                                 as_reference, closest, field_extras, matching, written_keys)
 from femkit.core.units import Dimension, Quantity, UnitError, Units, number
-from femkit.core.sentence import Sentence, in_file, number_text, numeral, one_of, say, spoken
+from femkit.core.sentence import Sentence, count, in_file, number_text, numeral, one_of, say, spoken
 from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion, DispersionModel, Parameter
 from femkit.definitions.properties import Property
 from femkit.projects.checking import Checking, Registration

@@ -13,9 +13,10 @@ from typing import Literal
 
 from pydantic import Field
 
-from femkit.core import dirs
 from femkit.core.schema import Model, load_toml, matching
 
+#: The home's rule, in `femkit/data/`: the file this module's model reads (the install script, its data).
+FILE = "home.toml"
 #: A shell variable's name, as the rule names one: the home's.
 VARIABLE = r"[A-Z_][A-Z0-9_]*"
 
@@ -68,4 +69,4 @@ class HomeRule(Model):
 def load(root: Path) -> HomeRule:
     """The home rule in the folder of definitions ``root``, by its model, through the one TOML reader
     (core.md § 2)."""
-    return load_toml(root / dirs.HOME_RULE, HomeRule)
+    return load_toml(root / FILE, HomeRule)

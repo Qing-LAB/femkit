@@ -24,7 +24,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import dirs, persist
+from femkit.core import dirs, persist, schema
 from femkit.core.operations import Context
 from femkit.core.schema import Model
 from femkit.jobs import runs
@@ -67,15 +67,15 @@ def remove(job_id: str) -> None:
     persist.remove(path(job_id))
 
 
-def listing() -> list[tuple[Path, persist.Read]]:
+def listing() -> list[tuple[Path, schema.Read]]:
     """Every address there, oldest first by its file's name, each read or not."""
     if not folder().is_dir():
         return []
-    return [(p, persist.read_record(p, JobAddress)) for p in sorted(folder().glob("*.json"))]
+    return [(p, schema.read_record(p, JobAddress)) for p in sorted(folder().glob("*.json"))]
 
 
-def find(job_id: str) -> persist.Read:
-    return persist.read_record(path(job_id), JobAddress)
+def find(job_id: str) -> schema.Read:
+    return schema.read_record(path(job_id), JobAddress)
 
 
 # ------------------------------------------------------------------ under a folder (jobs.md § 5.4)
@@ -136,7 +136,7 @@ def moved(ctx: Context, folder: Path, to: Path, forget: bool = False) -> list[st
     return done
 
 
-def of_folder(folder: Path, listed: list[tuple[Path, persist.Read]] | None = None) -> JobAddress | None:
+def of_folder(folder: Path, listed: list[tuple[Path, schema.Read]] | None = None) -> JobAddress | None:
     """The address of the newest job launched from this home from the job folder ``folder``, among
     ``listed``, every address as `listing` read them — read now where none is handed; none where none
     was."""

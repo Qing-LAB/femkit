@@ -56,11 +56,11 @@ def main(argv: list[str] | None = None) -> int:
     token = token.strip()
 
     from femkit import registry
-    from femkit.core import dirs
+    from femkit.core import paths
     from femkit.web.app import create_app
     from femkit.web.serving import READ_TIMEOUT, THREADS, BoundedServer
 
-    app = create_app(token, listen, operations=registry.operations(), checkout=dirs.checkout())
+    app = create_app(token, listen, operations=registry.operations(), checkout=paths.checkout())
     server = BoundedServer(listen, app, args.fd, threads=THREADS, read_timeout=READ_TIMEOUT)
 
     def stop(signum, frame) -> None:  # streams end, no new request starts; the supervisor kills after its grace

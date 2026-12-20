@@ -14,7 +14,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import states, view
+from femkit.core import actions, states
 from femkit.core.errors import Refusal, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -114,7 +114,7 @@ def named_study(opened: Opened, name: str) -> ProjectPart:
     part = opened.parts.get(str(asked))
     if part is None:
         raise UsageError(say("the project {project} has no study {name}", project=opened.project.name, name=name),
-                         (view.command(STUDY_LIST, project=opened.project.name),), code="no-such-part",
+                         (actions.command(STUDY_LIST, project=opened.project.name),), code="no-such-part",
                          subject=str(asked))
     return part
 

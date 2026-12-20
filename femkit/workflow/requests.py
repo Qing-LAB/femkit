@@ -5,7 +5,7 @@ layer's, `femkit/jobs/requests.py` (framework.md § 7.1)."""
 
 from __future__ import annotations
 
-from femkit.core.view import Verb
+from femkit.core.actions import Verb
 from femkit.projects.requests import ProjectRequest
 
 

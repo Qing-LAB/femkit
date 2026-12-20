@@ -28,7 +28,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context, Step
 from femkit.core.persist import atomic_write_text, write_json
 from femkit.core.schema import parsed, render
-from femkit.core.sentence import Sentence, command_words, in_file, say
+from femkit.core.sentence import Sentence, command_words, count, in_file, say
 from femkit.definitions import catalogue
 from femkit.definitions.models import FRAMEWORK_OPTIONS, Build, EnvironmentDefinition
 from femkit.definitions.models import OptInStep
@@ -271,7 +271,7 @@ def plan_steps(t: Installing, *, remove_first: str | None = None, discard_lock: 
     for b in _order_builds(t.env.builds):
         steps.append(Step(id=f"{CONFIGURE}:{b.id}", describe=f"configure {b.id}",
                           argv=tuple(inside.argv(configure_argv(t, b)))))
-        steps.append(Step(id=f"{COMPILE}:{b.id}", describe=f"compile {b.id} with {text.count(t.jobs, 'job')}",
+        steps.append(Step(id=f"{COMPILE}:{b.id}", describe=f"compile {b.id} with {count(t.jobs, 'job')}",
                           argv=tuple(inside.argv(["cmake", "--build", str(t.build_dir(b.id)), "--parallel", str(t.jobs)]))))
         steps.append(Step(id=f"{INSTALL}:{b.id}", describe=f"install {b.id} into {text.path(p)}",
                           argv=tuple(inside.argv(["cmake", "--install", str(t.build_dir(b.id))]))))

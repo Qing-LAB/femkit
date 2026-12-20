@@ -24,7 +24,7 @@ import pytest
 from tests import kit
 from tests.kit import copy_template, server_started, tab, this_machine, wait_until  # noqa: F401 -- fixtures
 from femkit import page, registry
-from femkit.core import dirs, view
+from femkit.core import paths, view
 from femkit.projects import door
 from femkit.core.schema import render
 
@@ -154,7 +154,7 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
     is chosen")."""
     port, token = served
     opened(tab, port, token)
-    declared = page.load(registry.offered(registry.operations(), "page"), dirs.definitions())
+    declared = page.load(registry.offered(registry.operations(), "page"), paths.definitions())
     label = NODE.rsplit(".", 1)[-1]
     named = render(declared.says["labelled"], {"label": declared.controls["duplicate"].label, "value": label})
 

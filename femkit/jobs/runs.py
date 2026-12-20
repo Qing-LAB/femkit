@@ -34,7 +34,7 @@ from typing import Any
 
 from pydantic import Field
 
-from femkit.core import clock, dirs, persist, process, reading, states
+from femkit.core import clock, dirs, persist, process, reading, schema, states
 from femkit.core.errors import Busy
 from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
@@ -274,7 +274,7 @@ def ended(ctx: Context, start: Path) -> bool:
     record or its cut-off record — each opened by its name, there or not, so a read rests on it (api.md
     § 2.4); read or not, either says so."""
     end, cut = _ends(ctx, start)
-    return persist.read_record(end, JobEnded).there or persist.read_record(cut, Gone).there
+    return schema.read_record(end, JobEnded).there or schema.read_record(cut, Gone).there
 
 
 def job_going(ctx: Context, folder: Path, launch: RunJob | None = None) -> Going:
@@ -292,7 +292,7 @@ def job_going(ctx: Context, folder: Path, launch: RunJob | None = None) -> Going
     nothing is written of it; before it, the read rests on that moment (api.md § 2.4)."""
     found = starts(ctx, folder)
     file = found[-1] if found else None
-    held = persist.read_record(file, RunStarted) if file is not None else persist.Read(False)
+    held = schema.read_record(file, RunStarted) if file is not None else schema.Read(False)
     started = held.value if held.reads else None
     if launch is not None and not _names(found, started, launch):     # its start record not written yet
         if launch.host != dirs.host():
@@ -321,7 +321,7 @@ def _names(found: list[Path], newest: RunStarted | None, job: RunJob) -> bool:
     address names it (jobs.md § 5.4): the newest, ``newest`` as read already, first."""
     if newest is not None and newest.address() == job:
         return True
-    return any((held := persist.read_record(s, RunStarted)).reads and held.value.address() == job
+    return any((held := schema.read_record(s, RunStarted)).reads and held.value.address() == job
                for s in reversed(found[:-1]))
 
 
@@ -394,16 +394,16 @@ class RunFacts:
     here: str                                 # this machine's identity
     now: datetime
     files: layout.RunCatalogue                   # what each record of it is named
-    records: dict[str, persist.Read] = field(default_factory=dict)
+    records: dict[str, schema.Read] = field(default_factory=dict)
     request: JobRequest | None = None         # its own copy of its request, read once; none where it does not read
-    prepared: persist.Read = field(default_factory=lambda: persist.Read(False))   # its copy of prepared.json
+    prepared: schema.Read = field(default_factory=lambda: schema.Read(False))   # its copy of prepared.json
     closed: bool = False                      # the monitor's closing record is in monitor.log
     newest_write: float | None = None         # its newest own write, in seconds since the epoch
     asked: str | None = None                  # what asking for the job's word met that could not be written
     stage_job: str | None = None              # its job folder as its stage folder names it, where its own copy names none
     job_ended: StartEnd | None = None         # started on another host, how the start of its job it ran in ended
 
-    def __getitem__(self, role: str) -> persist.Read:
+    def __getitem__(self, role: str) -> schema.Read:
         return self.records[role]
 
     @property
@@ -493,9 +493,9 @@ def machine(ctx: Context) -> states.Machine:
     return catalogue.machine(ctx, BINDING)
 
 
-def _records(files: layout.RunCatalogue, run: Path) -> dict[str, persist.Read]:
-    return {**{role: persist.read_record(run / files.name(role), model) for role, model in RECORDS.items()},
-            **{kind: persist.read_record(run / files.record(kind), model) for kind, model in CHECKS.items()}}
+def _records(files: layout.RunCatalogue, run: Path) -> dict[str, schema.Read]:
+    return {**{role: schema.read_record(run / files.name(role), model) for role, model in RECORDS.items()},
+            **{kind: schema.read_record(run / files.record(kind), model) for kind, model in CHECKS.items()}}
 
 
 def _request(ctx: Context, run: Path) -> JobRequest | None:
@@ -527,15 +527,15 @@ def facts(ctx: Context, run: Path, here: str, now: datetime) -> RunFacts:
     """What is observed of ``run`` from its files alone, each read once."""
     files = layout.read_once(ctx)
     f = RunFacts(run=run, here=here, now=now, files=files, records=_records(files, run), request=_request(ctx, run),
-                 prepared=persist.read_record(run / files.name("prepared"), folders.Prepared),
+                 prepared=schema.read_record(run / files.name("prepared"), folders.Prepared),
                  closed=_closed(files, run), newest_write=_newest_write(files, run))
     if not (f.prepared.reads and f.prepared.value.job):       # stopped before its opener copied it (§ 4.1)
-        stage = persist.read_record(run.parent / files.name("prepared"), folders.Prepared)
+        stage = schema.read_record(run.parent / files.name("prepared"), folders.Prepared)
         f.stage_job = str((run.parent / stage.value.job).resolve()) if stage.reads and stage.value.job else None
     held, job = f.started, f.job
     if held is not None and held.host != here and held.job_start is not None and job is not None:
         start = Path(job) / files.numbered("start", held.job_start)                       # § 5.2, rule 3
-        f.job_ended = start_ended(ctx, start, persist.read_record(start, RunStarted).value)
+        f.job_ended = start_ended(ctx, start, schema.read_record(start, RunStarted).value)
     return f
 
 
@@ -560,7 +560,7 @@ def ask(ctx: Context, f: RunFacts) -> RunFacts:
 
 def _with_word(f: RunFacts, gone: Gone) -> RunFacts:
     """The facts, with the job's word held as read: as written, or as it could not be written."""
-    return replace(f, records={**f.records, "gone": persist.Read(True, gone)})
+    return replace(f, records={**f.records, "gone": schema.Read(True, gone)})
 
 
 @dataclass(frozen=True)
@@ -602,9 +602,9 @@ def observe(ctx: Context, run: Path) -> RunSeen:
 class SetFacts:
     """What is observed of one set of a run of sets: its records in its folder of the run."""
 
-    records: dict[str, persist.Read]
+    records: dict[str, schema.Read]
 
-    def __getitem__(self, role: str) -> persist.Read:
+    def __getitem__(self, role: str) -> schema.Read:
         return self.records[role]
 
 
@@ -637,7 +637,7 @@ def count(ctx: Context, f: RunFacts) -> dict[str, int]:
     if not names:
         return {}
     m, files = set_machine(ctx), layout.read_once(ctx)
-    index = persist.read_record(run / files.record(documents.SETS), model(documents.SETS))
+    index = schema.read_record(run / files.record(documents.SETS), model(documents.SETS))
     taken = {s.name for s in index.value.sets if s.taken_from} if index.reads else set()
     held = [set_word(ctx, run / n) for n in names]
     done = m.states.done
@@ -753,11 +753,11 @@ def shared_file(ctx: Context, run: Path) -> Path:
     return run / layout.read_once(ctx).record(SHARED)
 
 
-def shared(ctx: Context, run: Path) -> persist.Read:
+def shared(ctx: Context, run: Path) -> schema.Read:
     """A run's record of what it shared, `shared.json` — each share, the run it was read in and how
     that run was found — read by its one model through the run door (jobs.md § 5.1): there or not,
     and why it does not read."""
-    return persist.read_record(shared_file(ctx, run), model(SHARED))
+    return schema.read_record(shared_file(ctx, run), model(SHARED))
 
 
 def came_from(run: Path, share: Any) -> tuple[Path, Path]:

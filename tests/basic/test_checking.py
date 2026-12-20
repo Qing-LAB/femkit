@@ -10,6 +10,7 @@ import pytest
 from tests import kit
 from tests.kit import slab  # noqa: F401 -- a fixture
 from femkit import registry
+from femkit.core import actions
 from femkit.core.sentence import Piece, say
 from femkit.models import definitions
 from femkit.projects import checking, door, schemas
@@ -115,11 +116,10 @@ def test_a_refusal_becomes_a_finding_one_way_placed_where_the_person_opens_its_p
     file; or one naming no subject becomes a finding at all (core.md § 10: `Issue.of`, "its code,
     subject, next and sentence kept, unless another sentence is given: the one way, never by hand";
     § 9: every refusal names its subject; projects.md § 6)."""
-    from femkit.core import view
     from femkit.core.errors import Refused, Unstated
     from femkit.projects.requests import PROJECT_CHECK
     opened = kit.opened(slab)
-    about = Unstated(say("no engine takes the mesh {mesh}", mesh="uniform"), (view.command(PROJECT_CHECK, project="slab"),),
+    about = Unstated(say("no engine takes the mesh {mesh}", mesh="uniform"), (actions.command(PROJECT_CHECK, project="slab"),),
                      code="no-input", subject="study:potential_distribution:mesh")
     given = say("its stages wait")
     found = door.finding_of(opened, about, "warning", given)

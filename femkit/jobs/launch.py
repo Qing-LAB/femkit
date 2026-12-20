@@ -18,7 +18,7 @@ import signal
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from femkit.core import clock, dirs, process, states, view
+from femkit.core import actions, clock, dirs, process, states
 from femkit.core.commandline import spelling
 from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
@@ -54,7 +54,7 @@ def requested(ctx: Context, named: str, job: bool = True) -> tuple[Path, JobRequ
     if req is None or (job and not req.is_job):
         what = say("a job's") if job else say("a stage's or a job's")
         raise UsageError(say("{named} holds no {request} of {what} folder", named=named, request=files.name("request"),
-                             what=what), (view.command(JOB_LIST),), code="no-request", subject=named)
+                             what=what), (actions.command(JOB_LIST),), code="no-request", subject=named)
     return folder, req, rf
 
 
@@ -128,7 +128,7 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
         taken = taken_from(rf, folder)
         if frm.parent not in taken:
             raise UsageError(say("{run} is not a run of a stage {named} takes from", run=req.run, named=req.job),
-                             tuple(view.command(JOB_STATUS, dir=str(t)) for t in taken), code="from-not-taken",
+                             tuple(actions.command(JOB_STATUS, dir=str(t)) for t in taken), code="from-not-taken",
                              subject=option)
         out.frm = frm
         named = run_folder.of(ctx, frm.parent).run(frm)
@@ -240,7 +240,7 @@ def cancelling(ctx: Context, req: CancelRequest) -> Cancelling:
     now = process.identify(job.pid)
     if now is not None and now != job.identity():
         raise Refused(say("process {pid} is not the one {job} started: that job has ended", pid=job.pid, job=req.job),
-                      (view.command(JOB_STATUS, dir=req.job),), code="not-the-job", subject=req.job)
+                      (actions.command(JOB_STATUS, dir=req.job),), code="not-the-job", subject=req.job)
     running = runs.machine(ctx).states.running
     going_runs = [s.facts.newest.run for s in seen.facts.stages if s.facts.newest is not None
                   and s.facts.newest.state is running]

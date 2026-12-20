@@ -34,11 +34,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from femkit.core import states, text, view
+from femkit.core import actions, states
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, count, say
 from femkit.models import cases, definitions, study as studies
 from femkit.models.check import kept, seen as part_steps
 from femkit.projects import state as part_state
@@ -88,7 +88,7 @@ class Side:
                 self.made[name] = exc
         return self.made[name]
 
-    def prep(self, ctx: Context, study: ProjectPart) -> tuple[view.Action, ...]:
+    def prep(self, ctx: Context, study: ProjectPart) -> tuple[actions.Action, ...]:
         """The study's next steps on this side, its own row of its state's table (projects.md § 8):
         its prep, asking the engine of those that can solve it, whatever error stands elsewhere in
         the project — the next step of a line that waits for prep (workflow.md §§ 7, 10)."""
@@ -97,7 +97,7 @@ class Side:
         seen = self.parts.get(str(study.address))
         return seen.next if seen is not None else ()
 
-    def check(self, ctx: Context) -> list[view.Action]:
+    def check(self, ctx: Context) -> list[actions.Action]:
         """The project's check, as its folder's state allows it (projects.md § 8): the next step of a
         line the project's own check settles."""
         project = self.opened.project
@@ -178,7 +178,7 @@ def study_cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: 
     name, project = now.address.name, after.opened.project.name
     held, made = before.cases(ctx, was), after.cases(ctx, now)
 
-    def line(code: str, severity: str, sentence: Sentence, *next_: view.Action) -> Issue:
+    def line(code: str, severity: str, sentence: Sentence, *next_: actions.Action) -> Issue:
         return door.finding(after.opened, now.address, code=code, severity=severity, sentence=sentence, next=next_)
 
     if isinstance(made, Refusal):
@@ -189,18 +189,18 @@ def study_cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: 
     out = []
     if made[1]:
         out.append(line(CASES_WAIT, "info", say("the cases of {study} at {points} wait for `study prep` to compute "
-                                                "their definitions", study=name, points=say(text.count(made[1], "point"))),
+                                                "their definitions", study=name, points=say(count(made[1], "point"))),
                         *after.prep(ctx, now)))
     gone = sorted(old - {m.id for m in made[0]}) if not made[1] else []
     new = [m.id for m in made[0] if m.id not in old]
     if gone:
         out.append(line(CASES_GONE, "info", say("{count} of {study} no longer made, kept as written: {cases}",
-                                                count=say(text.count(len(gone), "case")), study=name,
+                                                count=say(count(len(gone), "case")), study=name,
                                                 cases=[cases.short(i) for i in gone]),
-                        view.command(CASE_LIST, project=project)))
+                        actions.command(CASE_LIST, project=project)))
     if new:
         out.append(line(CASES_NEW, "info", say("{count} of {study}, which `study prep` writes: {cases}",
-                                               count=say(text.count(len(new), "new case")), study=name,
+                                               count=say(count(len(new), "new case")), study=name,
                                                cases=[cases.short(i) for i in new]), *after.prep(ctx, now)))
     return out
 

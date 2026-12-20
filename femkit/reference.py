@@ -27,14 +27,14 @@ from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
 
 from femkit.config.settings import UserConfig
-from femkit.core import dirs, homerule, markdown, persist, reports, states, text, view
+from femkit.core import actions, eventlog, homerule, markdown, operations, paths, persist, reports, states, text, view
 from femkit.definitions.requests import CheckRequest, DocsRequest
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Operation, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.persist import atomic_write_text, json_text, read_text
 from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alternatives, classes, described,
                                 field_extras, items_of, keys_of, optional, values_of)
-from femkit.core.sentence import Sentence, say, toml_line
+from femkit.core.sentence import Sentence, count, say, toml_line
 from femkit.core.units import Units
 from femkit.definitions import catalogue
 from femkit.definitions import engines as engine_files
@@ -124,7 +124,7 @@ def pages() -> dict[str, FormatPage]:
 def formats_dir() -> Path:
     """The format pages' folder, `docs/formats/` in the checkout: the one place it is named, which
     `schema docs` writes on each machine and git never keeps (definitions.md § 2.3)."""
-    return dirs.checkout() / "docs" / "formats"
+    return paths.checkout() / "docs" / "formats"
 
 
 # ----------------------------------------------------------------- schema check
@@ -609,7 +609,7 @@ class DocsOutcome(Outcome):
         blocks: list = []
         for line, column, files in (("wrote", "written", self.written), ("removed", "removed", self.removed)):
             if files:
-                blocks += [view.Text(text=reports.line(SCHEMA_DOCS, line, files=say(text.count(len(files), "file")))),
+                blocks += [view.Text(text=reports.line(SCHEMA_DOCS, line, files=say(count(len(files), "file")))),
                            view.Table.of(DocsOutcome, [{column: p} for p in files], column)]
         return view.Report(blocks=blocks)
 
@@ -632,12 +632,11 @@ def schemas_file() -> Path:
 
 
 def page_schemas() -> str:
-    """Every model the page reads — the vocabulary of core/view.py and core/operations.py, every
-    registered operation's result, the page declaration — as one JSON schema, in the form the
-    server writes them."""
+    """Every model the page reads — the vocabulary of core/view.py and core/actions.py, the models of
+    core/operations.py and core/eventlog.py, every registered operation's result, the page
+    declaration — as one JSON schema, in the form the server writes them."""
     from pydantic.json_schema import models_json_schema
-    from femkit.core import eventlog, operations as surface
-    vocabulary = [m for module in (view, surface, eventlog) for m in vars(module).values()
+    vocabulary = [m for module in (view, actions, operations, eventlog) for m in vars(module).values()
                   if isinstance(m, type) and issubclass(m, Model) and m.__module__ == module.__name__]
     results = {op.result for op in _registered().operations.values()}
     models = sorted({*vocabulary, *results, page.Page}, key=lambda m: (m.__module__, m.__qualname__))
@@ -709,7 +708,7 @@ def mark_file() -> Path:
 
 def logo_file() -> Path:
     """femkit's one logo: the README's and the repository's, the source of the page's mark."""
-    return dirs.checkout() / "docs" / "assets" / "femkit.svg"
+    return paths.checkout() / "docs" / "assets" / "femkit.svg"
 
 
 def generated(ctx: Context) -> dict[Path, str]:
@@ -724,7 +723,7 @@ def generated(ctx: Context) -> dict[Path, str]:
     wanted[tokens_file()] = page_tokens(root)
     wanted[bundle_file()] = page_bundle(root)
     wanted[mark_file()] = read_text(logo_file())
-    wanted[dirs.checkout() / control.SCRIPT_DATA] = control.script_data(ctx)
+    wanted[paths.checkout() / control.SCRIPT_DATA] = control.script_data(ctx)
     return wanted
 
 
@@ -736,11 +735,11 @@ def _stale(ctx: Context) -> dict[str, str | None]:
     rests on read one answer, and its apply observes again with a fresh context (§ 3)."""
     def stale() -> dict[str, str | None]:
         wanted = generated(ctx)
-        out: dict[str, str | None] = {str(path.relative_to(dirs.checkout())): body
+        out: dict[str, str | None] = {str(path.relative_to(paths.checkout())): body
                                       for path, body in wanted.items() if read_text(path) != body}
         for folder in owned():
             left = sorted(folder.rglob("*")) if folder.is_dir() else []
-            out |= {str(path.relative_to(dirs.checkout())): None for path in left
+            out |= {str(path.relative_to(paths.checkout())): None for path in left
                     if (path.is_file() or path.is_symlink()) and path not in wanted}
         return dict(sorted(out.items()))
     return ctx.cached("schema docs", stale)
@@ -765,8 +764,8 @@ class SchemaDocs:
         file — so a plan that runs this one within its own knows what its files will be before they
         are written (`web build`, web.md § 3)."""
         stale = _stale(ctx)
-        steps = tuple(Step(id=name, describe=f"write {text.path(dirs.checkout() / name)}" if body is not None
-                           else f"remove {text.path(dirs.checkout() / name)}: no longer written")
+        steps = tuple(Step(id=name, describe=f"write {text.path(paths.checkout() / name)}" if body is not None
+                           else f"remove {text.path(paths.checkout() / name)}: no longer written")
                       for name, body in stale.items())
         return Plan(steps=steps, holds={"sha256": _digests(stale)})
 
@@ -781,7 +780,7 @@ class SchemaDocs:
         removed: list[str] = []
 
         def do(step: Step, where):
-            path = dirs.checkout() / step.id
+            path = paths.checkout() / step.id
             if files[step.id] is None:
                 persist.remove(path)
                 removed.append(str(path))

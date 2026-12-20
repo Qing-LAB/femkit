@@ -43,7 +43,7 @@ netCDF4, which needs no xarray: `{"attributes": {...}, "variables": {name: {"dim
 by netCDF4's complex convention. It holds the one lock around the netCDF-C library while it reads
 (`LOCK`, core.md § 4), so no two threads of femkit's process, the web server's, are inside the library
 at once. Each file's model names it as its reader (`StoredFile.READER`, models.md § 3), and
-`persist.read_record` hands it the bytes and validates what it gives into that model.
+`schema.read_record` hands it the bytes and validates what it gives into that model.
 
 Standard library only at import, and the message renderer (framework.md §§ 1, 1.1): numpy and
 xarray, which the environments it runs in provide, are imported where it writes, netCDF4 where it

@@ -15,7 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Mapping
 
-from femkit.core import persist
+from femkit.core import schema
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
 from femkit.definitions.meshers import ConverterDefinition
@@ -33,7 +33,7 @@ def built(ctx: Context, run: Path) -> dict | None:
     document's plain values; None where it is not there, or does not read. The run is the run
     layer's to find and hand here: the geometry reads it, and imports nothing of the run layer
     (framework.md § 7.1)."""
-    held = persist.read_record(run / catalogue.artifacts(ctx)[GROUPS].file, document(documents.GROUPS))
+    held = schema.read_record(run / catalogue.artifacts(ctx)[GROUPS].file, document(documents.GROUPS))
     return held.value.model_dump(mode="json", by_alias=True) if held.reads else None
 
 

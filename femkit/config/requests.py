@@ -3,8 +3,7 @@ that runs them, so a next step can name one without importing that code (web.md 
 
 from __future__ import annotations
 
-from femkit.core.view import Verb
-
+from femkit.core.actions import Verb
 from femkit.core.commandline import ARGUMENT, WORDS
 from femkit.config import settings
 from femkit.core.schema import Model
@@ -75,8 +74,8 @@ InitRequest = create_model(
 
 # ------------------------------------------------------------------ the operations these requests are for
 
-CONFIG_INIT = Verb("config.init", InitRequest, on_machine=True, effect="changes", manual="1-install.md")
+CONFIG_INIT = Verb(settings.INIT, InitRequest, on_machine=True, effect="changes", manual="1-install.md")
 CONFIG_PATH = Verb("config.path", PathRequest, on_machine=True, effect="reads", manual="1-install.md")
-CONFIG_SET = Verb("config.set", SetRequest, on_machine=True, effect="changes", manual="1-install.md")
+CONFIG_SET = Verb(settings.SET, SetRequest, on_machine=True, effect="changes", manual="1-install.md")
 CONFIG_SHOW = Verb("config.show", ShowRequest, on_machine=True, effect="reads", manual="1-install.md")
 CONFIG_THEME = Verb("config.theme", ThemeRequest, on_machine=True, effect="reads", manual="1-install.md")

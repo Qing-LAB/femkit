@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from femkit.core.view import Verb
 
+from femkit.core.actions import Verb
 from femkit.core.schema import Model
 
 if TYPE_CHECKING:

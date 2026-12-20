@@ -26,12 +26,12 @@ from typing import Any
 import click
 from pydantic.fields import FieldInfo
 
-from femkit.core import commandline, dirs, persist, process, text, view
+from femkit.core import actions, commandline, persist, process, text, view
 from femkit.core.commandline import OwnOption, declared
 from femkit.core.errors import ConsentDeclined, PlanStale, Refusal, Refused, UsageError
 from femkit.core.operations import Ask, Context, FileOutcome, Operation, Plan, PlanAnswer, Result, Step
 from femkit.core.schema import described, pointer
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, count, say
 from femkit.definitions import catalogue
 from femkit.definitions.groups import CommandGroup, group_name
 from femkit.registry import offered, operations
@@ -255,7 +255,7 @@ class TerminalObserver:
         self.runs.append({"total": len(plan.steps)})
         if plan.steps:  # `[group verb]`, as a refusal reads; the log folder names what it acts on
             self._say(f"[{_tag(plan.operation)}] "
-                      + str(say(declared().words.logs, steps=say(text.count(len(plan.steps), "step")), folder=where)))
+                      + str(say(declared().words.logs, steps=say(count(len(plan.steps), "step")), folder=where)))
 
     def step_start(self, step: Step, index: int, total: int) -> None:
         run = self.runs[-1]
@@ -359,7 +359,7 @@ def _consent(plan: Plan, yes: bool, tag: str, again: str) -> None:
     words = declared().words
     if not _can_ask():
         raise ConsentDeclined(say(words.no_terminal),
-                              tuple(view.shell(f"{again} {o.flags[0]}", note=o.help) for o in _own() if o.unasked),
+                              tuple(actions.shell(f"{again} {o.flags[0]}", note=o.help) for o in _own() if o.unasked),
                               code="no-terminal", subject=plan.operation)
     click.echo(_tagged(tag, plan.text()), err=True)
     if not click.confirm(words.proceed, default=False, err=True):
@@ -396,20 +396,30 @@ def _execute(op: Operation, values: dict, handed: Context | None) -> int:
         _emit(as_json, outcome, tag)
         return 0 if outcome.ok() else 1
     except Refusal as exc:
+        try:   # the one answer every surface gives, each next step checked as an action (core.md § 9)
+            answer = view.RefusalAnswer.of(exc)
+        except Exception as defect:
+            return _defect(defect, as_json)
         if as_json:
-            click.echo(view.RefusalAnswer.of(exc).model_dump_json(indent=2))
+            click.echo(answer.model_dump_json(indent=2))
         else:   # the findings it rests on before its sentence (core.md § 9)
             words = declared().words
-            lines = [str(say(words.refused, reason=exc.sentence))] + text.next_block(words.instead, exc.next)
-            click.echo("\n".join([*text.findings(exc.issues), _tagged(tag, "\n".join(lines))]), err=True)
+            lines = [str(say(words.refused, reason=answer.sentence))] + text.next_block(words.instead, answer.next)
+            click.echo("\n".join([*text.findings(answer.issues), _tagged(tag, "\n".join(lines))]), err=True)
         return 2
-    except Exception as exc:  # a defect or an unavailable system (core.md § 9): the surface's one report of it
-        click.echo(traceback.format_exc(), err=True)
-        if getattr(exc, "femkit_log", None):
-            click.echo(str(say(declared().words.log, path=Path(exc.femkit_log))), err=True)
-        if as_json:   # stdout holds exactly one document (api.md § 4.2)
-            click.echo(view.DefectAnswer.of(exc).model_dump_json(indent=2))
-        return 1
+    except Exception as exc:
+        return _defect(exc, as_json)
+
+
+def _defect(exc: Exception, as_json: bool) -> int:
+    """A defect or an unavailable system (core.md § 9): the surface's one report of it, its log named
+    where it has one, and under `--json` one document (api.md § 4.2)."""
+    click.echo(traceback.format_exc(), err=True)
+    if getattr(exc, "femkit_log", None):
+        click.echo(str(say(declared().words.log, path=Path(exc.femkit_log))), err=True)
+    if as_json:
+        click.echo(view.DefectAnswer.of(exc).model_dump_json(indent=2))
+    return 1
 
 
 def _destination(op: Operation, given: str | None, dry_run: bool, again: str) -> Path | None:
@@ -422,7 +432,7 @@ def _destination(op: Operation, given: str | None, dry_run: bool, again: str) ->
     own = declared().options.to_file
     if given is None:
         raise UsageError(say(declared().words.to_missing, option=own.flags[0], help=Sentence.plain(own.help)),
-                         (view.shell(f"{again} {own.flags[0]} {own.takes}", note=own.help),),
+                         (actions.shell(f"{again} {own.flags[0]} {own.takes}", note=own.help),),
                          code="to-missing", subject=op.name)
     to = Path(os.path.abspath(Path(given).expanduser()))   # from the folder the command runs in, `..` read
     if to.exists() or to.is_symlink():
@@ -439,8 +449,8 @@ def _outside(op: Operation, plan: Plan, to: Path, again: str) -> None:
     if held is not None:
         outside, words = Path.home() / to.name, declared().words
         raise Refused(say(words.to_inside, file=to, folder=Path(held), outside=outside),
-                      (view.shell(f"{again} {declared().options.to_file.flags[0]} {shlex.quote(str(outside))}",
-                                  note=words.outside),),
+                      (actions.shell(f"{again} {declared().options.to_file.flags[0]} {shlex.quote(str(outside))}",
+                                     note=words.outside),),
                       code="to-inside", subject=str(to))
 
 
@@ -448,7 +458,7 @@ def _there(to: Path, again: str) -> Refused:
     """``to`` refused, a file or folder being there: the command again with another."""
     own, words = declared().options.to_file, declared().words
     return Refused(say(words.to_exists, file=to),
-                   (view.shell(f"{again} {own.flags[0]} {own.takes}", note=words.another),), code="to-exists",
+                   (actions.shell(f"{again} {own.flags[0]} {own.takes}", note=words.another),), code="to-exists",
                    subject=str(to))
 
 
@@ -462,8 +472,8 @@ def _write(op: Operation, outcome: FileOutcome, to: Path, again: str) -> None:
         raise _there(to, again) from None
     except PlanStale as exc:
         words = declared().words
-        anew = view.shell(f"{again} {declared().options.to_file.flags[0]} {shlex.quote(str(to))}",
-                          note=words.plan_again)
+        anew = actions.shell(f"{again} {declared().options.to_file.flags[0]} {shlex.quote(str(to))}",
+                             note=words.plan_again)
         raise PlanStale(say(words.unwritten, reason=exc.sentence, file=to), (anew,), code=exc.code,
                         subject=exc.subject) from None
 
@@ -501,7 +511,7 @@ def build(ops: dict[str, Operation] | None = None, *, ctx: Context | None = None
     with definitions of its own (testing.md § 2.1) — each is that one made fresh."""
     offering = offered(ops if ops is not None else operations(), "cli")
     rows = catalogue.groups(_context(ctx))
-    root = _Group(dirs.COMMAND, rows.get(""))
+    root = _Group(commandline.COMMAND, rows.get(""))
     for name, op in offering.items():
         group, verb = group_name(name), commandline.verb_words(name)[-1]     # its group by the one function
         if not group:
@@ -516,4 +526,4 @@ def build(ops: dict[str, Operation] | None = None, *, ctx: Context | None = None
 
 
 def main() -> None:
-    build()(prog_name=dirs.COMMAND)  # the form every printed command uses (api.md § 4.4)
+    build()(prog_name=commandline.COMMAND)  # the form every printed command uses (api.md § 4.4)

@@ -8,8 +8,10 @@ import pytest
 
 from tests import kit
 from tests.kit import apply, planned, refused, run
+from femkit import registry
 from femkit.config import probe, settings
 from femkit.core import dirs
+from femkit.core.help import Chapter
 from femkit.core.operations import Context
 from femkit.core.errors import UsageError
 from femkit.core.persist import key_comments
@@ -169,10 +171,10 @@ def test_a_settings_next_step_links_the_place_in_the_manual_its_key_states():
     (web.md § 7.1: "A help of a field or a key links the manual only where its field states its own
     place there, `manual`"; core.md § 2: "A settings key's request field, in `config init`, `config
     set` and `bootstrap`, carries its key's `manual`")."""
-    from femkit.core import view
+    registry.operations()                # femkit's start: the verbs a settings step is built from, handed
     seen = 0
     for dotted in ("activation.preamble", "paths.projects"):
-        place = view.Chapter.of(settings.key(dotted).extras["manual"])
+        place = Chapter.of(settings.key(dotted).extras["manual"])
         for step in (*settings.options([dotted]), *settings.setting([dotted])):
             for fill in step.fills:
                 assert fill.help.manual == place, (dotted, step.call.request)
@@ -237,6 +239,7 @@ def test_a_settings_step_is_chosen_from_its_fields_declaration():
     (`propose`), `build.cuda_architectures` (config.md § 3.2: "A setting's next step is built in one
     place"; "For a key the person states, it is `config init`"; "For a key `config init` proposes
     but cannot propose here, it is `config set`")."""
+    registry.operations()                # femkit's start: the verbs a settings step is built from, handed
     def said(keys):
         return [(a.call.operation, a.call.request, [f.field for f in a.fills]) for a in settings.steps(keys)]
     assert said(["paths.projects"]) == [("config.init", {}, [])]
@@ -253,6 +256,7 @@ def test_a_settings_example_is_the_words_that_set_its_key():
     "a value that would do (its `examples`). Every step that states the key shows it"; § 3.2: "It
     takes the value as `config init` takes its options: plain words"; web.md § 7.2: "Its `example`
     is a value the field takes: a word, or a list of words where the field takes several")."""
+    registry.operations()                # femkit's start: the verbs a settings step is built from, handed
     for key, words in [("paths.projects", ["/path/to/projects"]), ("build.cuda_architectures", ["80", "90"])]:
         (step,) = settings.setting([key])
         (fill,) = step.fills
@@ -267,6 +271,7 @@ def test_a_settings_value_to_fill_takes_the_words_its_key_takes():
     the page would ask a list key for one text, one value for several, or a choice as any text
     (web.md § 7.2: "the words a key takes in `config set`: one, or one for each item of a list";
     config.md § 3.2)."""
+    registry.operations()                # femkit's start: the verbs a settings step is built from, handed
     def fragment(key):
         (fill,) = settings.setting([key])[0].fills
         return fill.json_schema

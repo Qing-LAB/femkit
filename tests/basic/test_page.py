@@ -11,12 +11,12 @@ from pydantic import Field
 from tests import kit
 from tests.kit import laplace, rewrite  # noqa: F401 -- fixtures
 from femkit import page, registry
+from femkit.core.actions import Verb
 from femkit.definitions import theme as themes
 from femkit.core.operations import Result, operation
 from femkit.core.schema import DefinitionError, Model
-from femkit.core import view
+from femkit.core import actions, view
 from femkit.core.sentence import say
-from femkit.core.view import Verb
 
 
 def test_every_model_the_page_reads_has_a_name_no_other_has():
@@ -267,8 +267,8 @@ def test_a_fields_label_is_its_declared_title_else_its_key_in_words_in_its_fill_
         made_from: int = Field(description="a field untitled")
         inner_part: Inner = Field(description="a record")
 
-    assert view.Fill.of(Outer, "named_here").label == "its own title" == view.column(Outer, "named_here").label
-    assert view.Fill.of(Outer, "made_from").label == "made from" == view.column(Outer, "made_from").label
-    fragment = view.Fill.of(Outer, "inner_part").json_schema
+    assert actions.Fill.of(Outer, "named_here").label == "its own title" == view.column(Outer, "named_here").label
+    assert actions.Fill.of(Outer, "made_from").label == "made from" == view.column(Outer, "made_from").label
+    fragment = actions.Fill.of(Outer, "inner_part").json_schema
     held = fragment["$defs"]["Inner"]["properties"]["made_from"]
     assert held["title"] == "made from"

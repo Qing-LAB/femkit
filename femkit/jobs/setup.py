@@ -22,12 +22,12 @@ from femkit.config import settings
 from femkit.config.operations import ConfigInit
 from femkit.config.probe import place
 from femkit.config.requests import CONFIG_INIT
-from femkit.core import commandline, dirs, persist, reports, text, view
+from femkit.core import actions, commandline, dirs, persist, reports, text, view
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model
-from femkit.core.sentence import Sentence, lines, say
+from femkit.core.sentence import Sentence, count, lines, say
 from femkit.definitions import catalogue
 from femkit.definitions.requests import SCHEMA_DOCS, schema_docs
 from femkit.envs import control
@@ -51,7 +51,7 @@ class DoctorRow(Model):
     state: str = Field(description="its state; for config.toml, whether it is found")
     detail: str = Field(default="", description="what the state is based on, or why it is unknown")
     ready: bool = Field(description="whether it is ready")
-    next: list[view.Action] = Field(default_factory=list, description="what makes it ready")
+    next: list[actions.Action] = Field(default_factory=list, description="what makes it ready")
     counted: bool = Field(default=True, description="whether this machine needs it to be ready; developer tools, "
                           "and an environment installed only when you ask, never count",
                           json_schema_extra={"doc": "envs.md § 7.2"})
@@ -128,7 +128,7 @@ GENERATED, WRITE = "the generated files", "generated"
 def _differing(n: int) -> str:
     """How many of the generated files differ from what femkit's definitions give now: what doctor's row
     says, and bootstrap's step brings up to date."""
-    return f"{text.count(n, 'file')} {'differs' if n == 1 else 'differ'} from femkit's definitions"
+    return f"{count(n, 'file')} {'differs' if n == 1 else 'differ'} from femkit's definitions"
 
 
 def _generated_row(ctx: Context) -> DoctorRow:
@@ -146,7 +146,7 @@ def _generated_row(ctx: Context) -> DoctorRow:
         return DoctorRow(subject=GENERATED, state=UNKNOWN, detail=str(exc), ready=False, next=list(exc.next))
     return DoctorRow(subject=GENERATED, state="current" if not steps else "out of date",
                      detail=_differing(len(steps)) if steps else "", ready=not steps,
-                     next=[] if not steps else [view.command(SCHEMA_DOCS)])
+                     next=[] if not steps else [actions.command(SCHEMA_DOCS)])
 
 
 def named(ctx: Context) -> tuple[str, str]:
@@ -207,7 +207,7 @@ def _opt_in_row(ctx: Context, f: env_state.EnvFacts) -> list[DoctorRow]:
         return []
     lacking = f.opt_in_lacking
     return [DoctorRow(subject=f"{f.name} {OPT_IN}", state="absent" if lacking else "present", counted=False,
-                      detail=str(lacking) if lacking else f"{text.count(len(f.opt_in_present), 'developer tool')} installed",
+                      detail=str(lacking) if lacking else f"{count(len(f.opt_in_present), 'developer tool')} installed",
                       ready=lacking is None, next=list(tools_steps(ctx, f.name, lacking is not None)))]
 
 
@@ -224,10 +224,10 @@ class BootstrapRow(Model):
 class BootstrapOutcome(Outcome):
     rows: list[BootstrapRow] = Field(default_factory=list, description="each item, in order")
     doctor: DoctorResult | None = Field(default=None, description="doctor, run last")
-    entry: list[view.Action] = Field(default_factory=list, description="the lines that enter femkit's environment "
-                                     "in a shell here, where `femkit` is not on its path")
-    next: list[view.Action] = Field(default_factory=list, description="what to do next: set your projects root if "
-                                    "unset, then place femkit's demos in it", json_schema_extra={"doc": "envs.md § 7.3"})
+    entry: list[actions.Action] = Field(default_factory=list, description="the lines that enter femkit's environment "
+                                        "in a shell here, where `femkit` is not on its path")
+    next: list[actions.Action] = Field(default_factory=list, description="what to do next: set your projects root if "
+                                       "unset, then place femkit's demos in it", json_schema_extra={"doc": "envs.md § 7.3"})
 
     def ok(self) -> bool:
         return super().ok() and self.doctor is not None and self.doctor.ok()
@@ -235,7 +235,7 @@ class BootstrapOutcome(Outcome):
     @property
     def report(self) -> view.Report:
         failed = [r.part for r in self.rows if r.status not in ("done", "left alone")]
-        problems = ([reports.said(ENV_BOOTSTRAP, "unfinished", items=say(text.count(len(failed), "item")),
+        problems = ([reports.said(ENV_BOOTSTRAP, "unfinished", items=say(count(len(failed), "item")),
                                   parts=failed)] if failed else []) + \
             ([reports.said(ENV_BOOTSTRAP, "doctor_problem")] if self.doctor and not self.doctor.ok() else [])
         blocks = [view.Text(text=reports.line(ENV_BOOTSTRAP, "not_finished", problems=lines(problems, "; "))
@@ -257,10 +257,10 @@ class BootstrapOutcome(Outcome):
 def _as_bootstrap(issue: Issue) -> Issue:
     """A config init finding as bootstrap says it: bootstrap takes config init's options, so
     the `config init …` it names is `env bootstrap …`."""
-    def as_bootstrap(step: view.Action) -> view.Action:
+    def as_bootstrap(step: actions.Action) -> actions.Action:
         if step.call is None or step.call.operation != CONFIG_INIT.name:
             return step
-        return view.command(ENV_BOOTSTRAP, note=step.note, fills=step.fills, **step.call.request)
+        return actions.command(ENV_BOOTSTRAP, note=step.note, fills=step.fills, **step.call.request)
     return issue.model_copy(update={"next": tuple(as_bootstrap(n) for n in issue.next)})
 
 
@@ -275,8 +275,8 @@ def _login_node(ctx: Context, req: BootstrapRequest) -> list[Issue]:
         return []
     return [Issue(severity="warning", code="login-node", subject=here.scheduler,
                   sentence=say(words.warns, scheduler=here.scheduler),
-                  next=(view.shell(here.kind.interactive, note=words.opens),
-                        view.command(ENV_BOOTSTRAP, note=words.inside, **req.model_dump(exclude_defaults=True))))]
+                  next=(actions.shell(here.kind.interactive, note=words.opens),
+                        actions.command(ENV_BOOTSTRAP, note=words.inside, **req.model_dump(exclude_defaults=True))))]
 
 
 def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
@@ -285,11 +285,11 @@ def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
     entry lines bootstrap ends with, and every run script here, enter an environment by it
     (config.md § 3.1; envs.md § 7.3)."""
     given = req.model_dump(exclude_defaults=True)
-    again = (lambda f: view.command(ENV_BOOTSTRAP, **{**given, "command": f})) if "command" in given else None
+    again = (lambda f: actions.command(ENV_BOOTSTRAP, **{**given, "command": f})) if "command" in given else None
     resolve(ctx).entry(ctx, dirs.CONTROL, (), command, retry=again)   # given on its line: that line again
 
 
-def entry_lines(ctx: Context, config: settings.UserConfig) -> list[view.Action]:
+def entry_lines(ctx: Context, config: settings.UserConfig) -> list[actions.Action]:
     """The lines that enter femkit's control environment as a person enters any of the manager's,
     which bootstrap ends with only where `femkit` is not on this shell's path (envs.md § 7.3): the
     preamble, then the activation the person stated of the control environment, by its name — which
@@ -299,8 +299,8 @@ def entry_lines(ctx: Context, config: settings.UserConfig) -> list[view.Action]:
     while the invocation names none, or while its kind has no form of the command, which
     bootstrap's plan refuses first."""
     entered = resolve(ctx).entry(ctx, dirs.CONTROL, config.activation.preamble or (), config.activation.command)
-    return [*(view.shell(line) for line in entered.lines),
-            *settings.steps(settings.unstated(config, settings.ACTIVATION)), view.command(DOCTOR)]
+    return [*(actions.shell(line) for line in entered.lines),
+            *settings.steps(settings.unstated(config, settings.ACTIVATION)), actions.command(DOCTOR)]
 
 
 def bootstrapped(ctx: Context, dev_tools: bool) -> list[str]:
@@ -369,7 +369,7 @@ class EnvBootstrap:
             f, state = env_state.observe(planned, name)   # what it does there, its install's row (envs.md § 2.2)
             does = "; ".join(sentences(planned, name, sub.holds.get("does", {}).get(name, [])))
             steps.append(Step(id=f"install:{name}", describe=f"{name}, {state.value}: {does} "
-                                                             f"({text.count(len(sub.steps), 'step')}, as "
+                                                             f"({count(len(sub.steps), 'step')}, as "
                                                              f"{f.managed})"))
         if installs:
             issues += _login_node(ctx, req)
@@ -470,7 +470,7 @@ class EnvBootstrap:
                     issues.append(Issue.of(exc, "error"))
                     return "failed", None
                 rows.append(BootstrapRow(part=GENERATED, status=out.status, log=out.log,
-                                         detail=", ".join([f"{text.count(len(out.written), 'file')} written",
+                                         detail=", ".join([f"{count(len(out.written), 'file')} written",
                                                            *([f"{len(out.removed)} removed"] if out.removed else [])])))
                 issues.extend(out.issues)
                 return out.status, Path(out.log) if out.log else None
@@ -495,6 +495,6 @@ class EnvBootstrap:
         config = settings.load(c).config
         entry = [] if control.reachable(c) else entry_lines(c, config)   # its manager named, as its plan required
         then = [*(settings.steps([settings.PROJECTS]) if config.paths.projects is None else ()),
-                view.command(PROJECT_DEMOS, note="place the demos in your projects root")]
+                actions.command(PROJECT_DEMOS, note="place the demos in your projects root")]
         return BootstrapOutcome(plan=plan, status=status, log=str(where), rows=rows, issues=issues,
                                 doctor=doctor.run(doctor.request(), c), entry=entry, next=then)

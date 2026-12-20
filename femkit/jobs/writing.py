@@ -43,11 +43,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from femkit.core import persist, states, text, view
+from femkit.core import actions, persist, states
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import render, render_arguments
-from femkit.core.sentence import parsed, say
+from femkit.core.sentence import count, parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
 from femkit.definitions.stages import ENGINE, PART_SCRIPT, RANKS, ZIP
@@ -112,8 +112,8 @@ def environment(ctx: Context, s: Made, engine: str, resources: Resources | None 
     gpu = tools.engines[engine].gpu if engine in tools.engines else None
     if gpu is None:
         raise UsageError(say("the request asks {gpus}, and {engine} has no GPU environment",
-                             gpus=say(text.count(resources.gpus, "GPU")), engine=engine),
-                         (view.command(ENV_LIST),), code="no-such-environment", subject=held)
+                             gpus=say(count(resources.gpus, "GPU")), engine=engine),
+                         (actions.command(ENV_LIST),), code="no-such-environment", subject=held)
     return gpu
 
 
@@ -492,15 +492,15 @@ def next_of(ctx: Context, opened: Opened, study: str, machine: str, job: Planned
 JOB_LAUNCH = "job.launch"
 
 
-def placed_step(step: NextStep, folder: Path, machine: view.OtherMachine | None) -> NextStep:
+def placed_step(step: NextStep, folder: Path, machine: actions.OtherMachine | None) -> NextStep:
     """A step a job ends with, as its request holds it — each folder it names by its path from the
     job's folder ``folder`` — named by the one rule of a step's paths (jobs.md § 1): each field its
     operation's request declares a path by its full path; for another machine, ``machine``, from the
-    project's folder there, by the core's one way (`view.at`), so both its ways name it alike."""
-    verb = view.verb(step.operation)
+    project's folder there, by the core's one way (`actions.at`), so both its ways name it alike."""
+    verb = actions.verb(step.operation)
     named = path_fields(verb.request)
     full = {k: str(folders.at(folder, v)) if k in named and isinstance(v, str) else v for k, v in step.request.items()}
-    return NextStep(operation=step.operation, request=view.at(view.command(verb, **full), machine).call.request)
+    return NextStep(operation=step.operation, request=actions.at(actions.command(verb, **full), machine).call.request)
 
 
 def lines(ctx: Context, steps: list[NextStep]) -> list[NextLine]:
@@ -509,51 +509,51 @@ def lines(ctx: Context, steps: list[NextStep]) -> list[NextLine]:
     folder, so the script names it from its own folder as it runs."""
     out = []
     for step in steps:
-        named = [k for k in path_fields(view.verb(step.operation).request) if isinstance(step.request.get(k), str)]
+        named = [k for k in path_fields(actions.verb(step.operation).request) if isinstance(step.request.get(k), str)]
         marked = step.model_copy(update={"request": {**step.request, **{k: MARK for k in named}}})
         out += [NextLine(text=a.command, folder=step.request[named[0]] if named else None)
                 for a in ways(ctx, marked, True)]
     return out
 
 
-def ways(ctx: Context, step: NextStep, here: bool) -> list[view.Action]:
+def ways(ctx: Context, step: NextStep, here: bool) -> list[actions.Action]:
     """A step a job ends with, both ways where it is a job's launch (jobs.md § 1.2): `femkit job launch`
     of the job's folder, by its full path, and `bash job.sh` typed in that folder, with no femkit —
     each saying where and how it runs, in the run layer's words (`[next]`), ``here`` whether its
     machine is this one; any other step as it is. The one function that composes them: prep's
     outcome, a job's script's end, and `job status` of a job that finished read it."""
     words, files = layout.read_once(ctx).next, layout.read_once(ctx)
-    action = view.command(view.verb(step.operation), **step.request)
+    action = actions.command(actions.verb(step.operation), **step.request)
     if step.operation != JOB_LAUNCH:
         return [action]
     how = "; ".join([words.here, words.background] if here else [words.background])
-    by_hand = view.shell(f"cd {shlex.quote(step.request['job'])} && bash {files.name('job_script')}")
+    by_hand = actions.shell(f"cd {shlex.quote(step.request['job'])} && bash {files.name('job_script')}")
     return [action.model_copy(update={"note": how}), by_hand.model_copy(update={"note": words.by_hand})]
 
 
 # ------------------------------------------------------------------ a job's next steps (jobs.md § 5.5)
 
-def ended_with(ctx: Context, folder: Path, f: stages.JobFacts, machine: view.OtherMachine | None
-               ) -> list[view.Action]:
+def ended_with(ctx: Context, folder: Path, f: stages.JobFacts, machine: actions.OtherMachine | None
+               ) -> list[actions.Action]:
     """The line a job ends with, as prep wrote it into its request (jobs.md § 1.2): each step, both
     ways where it is a job's launch (`ways`), each folder it names — by its path from the job's folder
     ``folder`` — named by the one rule of a step's paths (`placed_step`, § 1) as ``machine`` takes it,
     the machine the job was prepared for where it is another; none for a job prep has not written."""
     if f.request is None:
         return []
-    return [view.at(a, machine) for step in f.request.next
+    return [actions.at(a, machine) for step in f.request.next
             for a in ways(ctx, placed_step(step, folder, machine), machine is None)]
 
 
-def job_steps(ctx: Context, folder: Path, seen: states.Seen, machine: view.OtherMachine | None
-              ) -> list[view.Action]:
+def job_steps(ctx: Context, folder: Path, seen: states.Seen, machine: actions.OtherMachine | None
+              ) -> list[actions.Action]:
     """What a job's state allows, each its next step (jobs.md § 5.5), as ``machine`` takes it
-    (`view.at`), the machine the job was prepared for where it is another: its table's, and, for a job
+    (`actions.at`), the machine the job was prepared for where it is another: its table's, and, for a job
     every stage of which finished, the line it ends with, its subject's own (`ended_with`). The one
     function the job commands and `study flow`'s boxes give a job's next steps by (web.md § 7.6,
     `Box`)."""
     m = stages.job_machine(ctx)
-    steps = [view.at(a, machine) for a in seen.next]
+    steps = [actions.at(a, machine) for a in seen.next]
     if seen.state is m.states.finished:
         steps += ended_with(ctx, folder, seen.facts, machine)
     return steps

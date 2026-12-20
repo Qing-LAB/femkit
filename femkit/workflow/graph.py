@@ -56,12 +56,11 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Callable, Mapping
 
-from femkit.core import text
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import field_extras
-from femkit.core.sentence import Sentence, say, spoken
+from femkit.core.sentence import Sentence, count, say, spoken
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Named, Wire
 from femkit.definitions import catalogue
 from femkit.definitions.engines import Engine, Route, composed, mesh_route, stages_kept
@@ -726,14 +725,14 @@ def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
                 out.setdefault(at, []).append(Fact(label=names[key], value=axes.value_said(value)))
         looped = [names[k] for k in keys if k not in m.point]
         if looped and (at := first(members, identity.WRITER_INPUT)) is not None:
-            sets = say(text.count(max(len(m.sets), 1), "set"))
+            sets = say(count(max(len(m.sets), 1), "set"))
             out.setdefault(at, []).append(Fact(label=shown.loop, value=str(say(shown.looped, axes=looped,
                                                                                          sets=sets))))
     shared = next((members for case_id, members in boxed(derived) if case_id is None), [])
     for a in shared:
         served = sum(a in members for _, members in derived.cases)
         if served > 1:
-            out.setdefault(a, []).append(Fact(label=shown.shared, value=text.count(served, "case")))
+            out.setdefault(a, []).append(Fact(label=shown.shared, value=count(served, "case")))
     engine = c.engines[derived.engine]
     for a, s in derived.stages.items():
         if said := identity.outcomes_said(identity.outcomes(s.record, engine), derived.engine):

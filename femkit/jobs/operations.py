@@ -12,12 +12,12 @@ from pathlib import Path
 from pydantic import Field
 
 from femkit.config import settings
-from femkit.core import commandline, dirs, persist, reports, text, view
+from femkit.core import actions, commandline, dirs, persist, reports, text, view
 from femkit.core.errors import Refusal, Unstated, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, pointer
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, count, say
 from femkit.jobs import addresses, folder as run_folder, folders, launch, layout, probe, record, runs, stages, writing
 from femkit.jobs.addresses import How
 from femkit.jobs.record import LOCAL, MachineRecord, shown
@@ -156,7 +156,7 @@ class ProbeOutcome(Outcome):
     environments: list[EnvironmentRow] = Field(default_factory=list, description="each environment it lists, with "
                                                "its state, observed from the facts it holds")
     file: str | None = Field(default=None, description="the file written; none when not written")
-    write: view.Action | None = Field(default=None, description="the command that saves the record shown")
+    write: actions.Action | None = Field(default=None, description="the command that saves the record shown")
 
     @property
     def report(self) -> view.Report:
@@ -189,9 +189,9 @@ class JobProbe:
         new = probe.measure(ctx, req.scheduler, declared)
         if req.write and isinstance(new.scheduler.commands.get("submit"), record.NotMeasured):
             raise Unstated(say("the {kind} submit command was not found", kind=new.scheduler.kind),
-                          (view.command(JOB_PROBE, write=True, scheduler=new.scheduler.kind,
-                                        fills=[view.Fill(field="set", label="scheduler.commands.submit",
-                                                                example="scheduler.commands.submit=PATH")]),),
+                          (actions.command(JOB_PROBE, write=True, scheduler=new.scheduler.kind,
+                                           fills=[actions.Fill(field="set", label="scheduler.commands.submit",
+                                                               example="scheduler.commands.submit=PATH")]),),
                           code="command-not-found", subject="scheduler.commands.submit")
         issues = [Issue(severity="info", code="note", subject=name, sentence=Sentence.plain(n)) for n in new.notes]
         issues += [Issue(severity="info", code="not-measured", subject=where,
@@ -203,7 +203,7 @@ class JobProbe:
             if file.exists():
                 try:
                     changed = record.differences(record.read(file), new)
-                    describe += f" — {text.count(len(changed), 'difference')} from the record there"
+                    describe += f" — {count(len(changed), 'difference')} from the record there"
                     issues += [Issue(severity="info", code="changed", subject=name, sentence=c) for c in changed]
                 except DefinitionError as exc:  # a file there that does not load is said, and replaced only on consent
                     describe += " — replacing a file that does not load"
@@ -233,9 +233,9 @@ class JobProbe:
                             write=_write(req))
 
 
-def _write(req: ProbeRequest) -> view.Action:
+def _write(req: ProbeRequest) -> actions.Action:
     """The probe that writes what ``req`` showed: the same request, writing."""
-    return view.command(JOB_PROBE, **{**req.model_dump(exclude_defaults=True), "write": True})
+    return actions.command(JOB_PROBE, **{**req.model_dump(exclude_defaults=True), "write": True})
 
 
 # ------------------------------------------------------------------ job machines
@@ -275,7 +275,7 @@ class MachinesResult(Result):
             return view.Report(blocks=[view.Text(text=reports.line(JOB_MACHINES, "none",
                                                                    directory=Path(self.directory)))])
         return view.Report(blocks=[view.Text(text=reports.line(JOB_MACHINES, "counted",
-                                                               records=say(text.count(len(self.rows), "machine record")))),
+                                                               records=say(count(len(self.rows), "machine record")))),
                                    view.Table.of(
             MachineRow, [{"name": r.name, "state": r.state, "summary": r.summary, "detail": r.detail}
                          for r in self.rows], "name", "state", "summary", "detail")])
@@ -291,7 +291,7 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
         found = [f for f in found if f[0] == req.name]
         if not found:
             raise UsageError(say("no machine record {name} at {file}", name=req.name, file=record.path(req.name)),
-                             (view.command(JOB_MACHINES),), code="no-such-record", subject=req.name)
+                             (actions.command(JOB_MACHINES),), code="no-such-record", subject=req.name)
     m = record.machine(ctx)
     rows, issues, now = [], [], {}
     for name, file, r, problem in found:
@@ -299,7 +299,7 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
         if r is not None:
             groups = sum(len(p.node_groups) for p in r.partitions.values()) if isinstance(r.partitions, dict) else 0
             queues = len(r.queues) if isinstance(r.queues, list) else 0
-            summary = f"{r.scheduler.kind}, {text.count(groups, 'node group')}, {text.count(queues, 'queue')}"
+            summary = f"{r.scheduler.kind}, {count(groups, 'node group')}, {count(queues, 'queue')}"
             detail = f"measured {r.measured.time} on a {r.measured.where}"
         if r is not None and not record.of_this_machine(r):
             # Another machine's record cannot be compared from here: its settings never drift (§ 9.3).
@@ -344,12 +344,12 @@ def _basis(ctx: Context, paths) -> dict:
     return out
 
 
-def made_for(ctx: Context, folder: Path) -> view.OtherMachine | None:
+def made_for(ctx: Context, folder: Path) -> actions.OtherMachine | None:
     """The machine a stage's or a job's folder was prepared for, as a step for it is made (jobs.md § 1;
     workflow.md § 7): none where its copy of the record names this machine, or does not read, or
     where the folder is no stage's or job's; otherwise that machine, by its run folder's name as the
     door reads it from the folder (`door.stage_at`, `door.job_at`), with the project's folder a line
-    there is typed in, where the folder lies in a project here (`view.at`)."""
+    there is typed in, where the folder lies in a project here (`actions.at`)."""
     copy = run_folder.of(ctx, folder).copy_of(folder)
     if not isinstance(copy, MachineRecord) or record.of_this_machine(copy):
         return None
@@ -360,7 +360,7 @@ def made_for(ctx: Context, folder: Path) -> view.OtherMachine | None:
         project = location.locate(ctx, None, folder).folder
     except Refusal:                                    # no projects root here, or the folder lies in none
         project = None
-    return view.OtherMachine(at[0], project)
+    return actions.OtherMachine(at[0], project)
 
 
 # ------------------------------------------------------------------ job launch
@@ -390,9 +390,9 @@ class LaunchOutcome(Outcome):
     closed: bool = Field(default=True, description="waited on: whether the job had ended when the launch read it")
     finished: bool = Field(default=True, description="waited on: whether every stage finished",
                            json_schema_extra={"doc": "jobs.md § 5"})
-    next: list[view.Action] = Field(default_factory=list, description="what follows: `job status` of the job; for a "
-                                    "job in the background, the line that stops it; for one waited on that ended, "
-                                    "the line it ends with", json_schema_extra={"doc": "jobs.md § 5"})
+    next: list[actions.Action] = Field(default_factory=list, description="what follows: `job status` of the job; for a "
+                                       "job in the background, the line that stops it; for one waited on that ended, "
+                                       "the line it ends with", json_schema_extra={"doc": "jobs.md § 5"})
 
     def ok(self) -> bool:
         if self.how is not How.waited_on:
@@ -458,7 +458,7 @@ class JobLaunch:
             return "done", None
 
         status, where = run_steps(plan, ctx, observer, do)
-        steps = [view.command(JOB_STATUS, dir=str(l.folder))] if status == "done" else []
+        steps = [actions.command(JOB_STATUS, dir=str(l.folder))] if status == "done" else []
         if status == "done" and how is How.background:
             m = stages.job_machine(ctx)                   # it goes: what the job table's `running` row allows
             steps = list(m.next(m.states.running, run_folder.of(ctx, l.folder).job(l.folder).facts))
@@ -466,7 +466,7 @@ class JobLaunch:
             now, seen = ended[0]
             steps = [*writing.job_steps(now, l.folder, seen, made_for(now, l.folder)), *steps]
         elif status == "done":
-            steps.append(view.command(JOB_LIST))
+            steps.append(actions.command(JOB_LIST))
         return LaunchOutcome(plan=plan, status=status, log=str(where), job=req.job, how=how,
                              next=list({a.command: a for a in steps}.values()), **got)
 
@@ -496,7 +496,7 @@ class JobStatusResult(Result):
     runs: list[FileRun] = Field(default_factory=list, description="for a stage's folder, each run, oldest first, and "
                                                                   "the files it left")
     stages: list[StageRow] = Field(default_factory=list, description="for a job's folder, its stages")
-    next: list[view.Action] = Field(default_factory=list, description="what its state allows")
+    next: list[actions.Action] = Field(default_factory=list, description="what its state allows")
 
     @property
     def report(self) -> view.Report:
@@ -547,7 +547,7 @@ def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
     machine = made_for(ctx, folder)
     return JobStatusResult(folder=req.dir, shows=seen.word or "", state=seen.state.value,
                            describe=_said(m, seen.state, words), runs=rows,
-                           next=[view.at(a, machine) for a in seen.next])
+                           next=[actions.at(a, machine) for a in seen.next])
 
 
 # ------------------------------------------------------------------ job list
@@ -560,9 +560,9 @@ class JobRow(Model):
     shows: str = Field(default="", description="the job's state's word", json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(default="", description="the job's state", json_schema_extra={"doc": "jobs.md § 5.5"})
     stages: list[StageRow] = Field(default_factory=list, description="each of its stages, with its state")
-    next: list[view.Action] = Field(default_factory=list, description="its next steps: `job status`; while it runs, "
-                                    "`job cancel`; when it has ended, the line it ends with",
-                                    json_schema_extra={"doc": "jobs.md § 5.4"})
+    next: list[actions.Action] = Field(default_factory=list, description="its next steps: `job status`; while it runs, "
+                                       "`job cancel`; when it has ended, the line it ends with",
+                                       json_schema_extra={"doc": "jobs.md § 5.4"})
 
 
 class JobListResult(Result):
@@ -573,7 +573,7 @@ class JobListResult(Result):
     def report(self) -> view.Report:
         if not self.jobs and not self.unreadable:
             return view.Report(blocks=[view.Text(text=reports.line(JOB_LIST, "none"))])
-        blocks: list = [view.Text(text=reports.line(JOB_LIST, "counted", jobs=say(text.count(len(self.jobs), "job"))))]
+        blocks: list = [view.Text(text=reports.line(JOB_LIST, "counted", jobs=say(count(len(self.jobs), "job"))))]
         for j in self.jobs:
             job = dict(id=j.id, how=Sentence.plain(j.how), folder=Path(j.folder), going=Sentence.plain(j.going))
             blocks.append(view.Text(text=reports.line(JOB_LIST, "job_state", shows=Sentence.plain(j.shows),
@@ -612,9 +612,9 @@ def job_list(req: JobListRequest, ctx: Context) -> JobListResult:
             shown = m.states.running if going else state
             only = (stages.STATUS,) if going and a.how is How.waited_on else ()     # stopped at its terminal
             machine = made_for(ctx, folder)
-            steps = [view.at(s, machine) for s in m.next(shown, f, *only)] if going \
+            steps = [actions.at(s, machine) for s in m.next(shown, f, *only)] if going \
                 else writing.job_steps(ctx, folder, seen, machine)
-        steps.append(view.command(JOB_STATUS, dir=a.folder))      # each job comes with its status line
+        steps.append(actions.command(JOB_STATUS, dir=a.folder))      # each job comes with its status line
         jobs.append(JobRow(id=a.id, how=f"{a.how}, {a.time}", folder=a.folder,
                            going="running" if going else "ended -- shown once, now dropped from the list",
                            shows=m.word(state) or "" if state is not None else "",
@@ -632,8 +632,8 @@ class CancelOutcome(Outcome):
     job: str = Field(default="", description="the job's folder")
     stopped: bool = Field(default=False, description="whether it was running when it was stopped")
     runs: list[str] = Field(default_factory=list, description="each run of its stages that had not ended")
-    next: list[view.Action] = Field(default_factory=list, description="what its state allows once stopped",
-                                    json_schema_extra={"doc": "jobs.md § 5.4"})
+    next: list[actions.Action] = Field(default_factory=list, description="what its state allows once stopped",
+                                       json_schema_extra={"doc": "jobs.md § 5.4"})
 
     @property
     def report(self) -> view.Report:
@@ -652,7 +652,7 @@ class JobCancel:
         return Plan(holds={"runs": [str(r) for r in c.runs]}, steps=(Step(
             id="cancel", describe=f"send SIGTERM to the job in {text.path(c.folder)} (process {c.job.pid}); write "
                                   f"{layout.read_once(ctx).name('cancel')} into its "
-                                  f"{text.count(len(c.runs), 'run')} going"),))
+                                  f"{count(len(c.runs), 'run')} going"),))
 
     def observe(self, req: CancelRequest, ctx: Context) -> dict:
         """The job's newest start record, and whether it goes, as they are now."""

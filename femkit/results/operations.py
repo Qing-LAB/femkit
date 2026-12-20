@@ -43,12 +43,12 @@ from typing import Any, Mapping
 
 from pydantic import Field
 
-from femkit.core import persist, reports, text, view
+from femkit.core import actions, reports, schema, view
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Measure, Model
-from femkit.core.sentence import number_text, say, stored
+from femkit.core.sentence import count, number_text, say, stored
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
 from femkit.programs import compare, documents, store
@@ -153,8 +153,8 @@ class StudyResults(Result):
     study: str = Field(description="the study, by its name")
     case: str | None = Field(default=None, description="the case alone, as you named it; none: every case",
                              json_schema_extra={"doc": "models.md § 11.1"})
-    next: list[view.Action] = Field(default_factory=list, description="the next steps: each case holding an array, "
-                                    "alone and whole; the study's stages in each engine")
+    next: list[actions.Action] = Field(default_factory=list, description="the next steps: each case holding an array, "
+                                       "alone and whole; the study's stages in each engine")
 
 
 # ------------------------------------------------------------------ result show (models.md § 11.1)
@@ -197,7 +197,7 @@ class ResultShow(StudyResults):
         shown = [r for r in self.rows if r.observable]
         waiting = [r for r in self.rows if not r.observable]
         blocks: list[Any] = [view.Text(text=reports.line(RESULT_SHOW, "results", study=self.study, engine=self.engine,
-                                                         cases=say(text.count(len({r.case for r in shown}), "case"))))]
+                                                         cases=say(count(len({r.case for r in shown}), "case"))))]
         if shown and self.case is not None:
             columns = ("case", "point", "observable", "value", "outcomes", "converged")
             blocks.append(view.Table.of(ResultRow, [{**self._cells(r), "observable": r.observable,
@@ -348,7 +348,7 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
     named = _cases(req, derived.made)
     rows: list[ResultRow] = []
     arrays: list[ResultArray] = []
-    alone: dict[str, view.Action] = {}
+    alone: dict[str, actions.Action] = {}
     display = part.data.display
     for r in readings(ctx, opened, c, derived, seen, named):
         m = r.case
@@ -368,17 +368,17 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
                     if req.case is not None:
                         arrays.append(_array(c, m.id, name, held, display))
                     else:
-                        alone.setdefault(m.id, view.command(RESULT_SHOW, project=opened.project.name,
-                                                            study=req.study, engine=req.engine, case=m.id,
-                                                            machine=t.name))
+                        alone.setdefault(m.id, actions.command(RESULT_SHOW, project=opened.project.name,
+                                                               study=req.study, engine=req.engine, case=m.id,
+                                                               machine=t.name))
                     continue
                 rows.append(ResultRow(case=m.id, point=point, observable=name, unit=unit,
                                       value=_held(c, variable.values, variable.attributes, unit),
                                       outcomes=r.outcomes, converged=r.converged))
     return ResultShow(project=opened.project.name, study=req.study, engine=req.engine, case=req.case, rows=rows,
                       arrays=arrays,
-                      next=[*alone.values(), view.command(STUDY_FLOW, project=opened.project.name, study=req.study,
-                                                          engine=req.engine, machine=t.name)])
+                      next=[*alone.values(), actions.command(STUDY_FLOW, project=opened.project.name, study=req.study,
+                                                             engine=req.engine, machine=t.name)])
 
 
 # ------------------------------------------------------------------ result compare (models.md § 11.1)
@@ -465,7 +465,7 @@ class ResultCompare(StudyResults):
         number written by the one writer of a number, each outcome by the one function that says
         them."""
         a, b = self.engines
-        compared = say(text.count(len({v.case for v in self.values}), "case"))
+        compared = say(count(len({v.case for v in self.values}), "case"))
         blocks: list[Any] = [view.Text(text=reports.line(RESULT_COMPARE, "compared", study=self.study, a=a, b=b,
                                                          cases=compared))]
         if self.values:
@@ -623,7 +623,7 @@ def _mesh(ctx: Context, r: Reading, placed: Mapping[str, Placed], groups: list[s
                  for run, p in [runs.came_from(r.run, s)] if run.parent == source), None)
     if path is None:
         return {}, unreadable(r.stage, runs.shared_file(ctx, r.run), say("it names no {file}", file=file))
-    report = persist.read_record(path, document(documents.REPORT))
+    report = schema.read_record(path, document(documents.REPORT))
     if not report.reads:
         return {}, unreadable(r.stage, path, report.problem)
     return {g: report.value.groups[g].elements for g in groups if g in report.value.groups}, None
@@ -643,7 +643,7 @@ def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
     values: list[ComparedValue] = []
     solves: list[ComparedSolve] = []
     named: list[NotCompared] = []
-    alone: dict[str, view.Action] = {}
+    alone: dict[str, actions.Action] = {}
     for m in named_cases:
         point = {k: _axis_value(v) for k, v in m.point.items()}
         compared: list[tuple[Reading, Reading]] = []
@@ -658,8 +658,8 @@ def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
             compared.append(pair)
             values += _compared(c, m.id, point, pair, display, whole=req.case is not None)
         if req.case is None and any(v.case == m.id and v.dimensions and not v.differs for v in values):
-            alone[m.id] = view.command(RESULT_COMPARE, project=opened.project.name, study=req.study,
-                                       engine=list(engines), case=m.id, machine=t.name)
+            alone[m.id] = actions.command(RESULT_COMPARE, project=opened.project.name, study=req.study,
+                                          engine=list(engines), case=m.id, machine=t.name)
         if compared:
             groups = list(dict.fromkeys(g for mine, _ in compared
                                         for g in scripts.groups_read(opened, mine.stage.part)))
@@ -669,6 +669,6 @@ def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
                                             mesh=mesh, finding=finding))
     return ResultCompare(project=opened.project.name, study=req.study, case=req.case, engines=engines,
                          values=values, solves=solves, named=named,
-                         next=[*alone.values(), *(view.command(STUDY_FLOW, project=opened.project.name,
-                                                               study=req.study, engine=e, machine=t.name)
+                         next=[*alone.values(), *(actions.command(STUDY_FLOW, project=opened.project.name,
+                                                                  study=req.study, engine=e, machine=t.name)
                                                   for e in engines)])

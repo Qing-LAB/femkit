@@ -28,7 +28,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.http import parse_etags, quote_etag
 
 from femkit import reference, registry
-from femkit.core import commandline, eventlog, reading, view
+from femkit.core import actions, commandline, eventlog, reading, view
 from femkit.core.schema import choices
 from femkit.core.markdown import headings
 from femkit.core.errors import Busy, PlanStale, Refusal
@@ -281,7 +281,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
                                            group=groups.group_name(op.name),
                                            words=commandline.words(op.name, op.request, {}),
                                            routes=addresses.served(op.name, op.changes),
-                                           fills=[view.Fill.of(op.request, n) for n in op.request.model_fields],
+                                           fills=[actions.Fill.of(op.request, n) for n in op.request.model_fields],
                                            request=op.request.model_json_schema(),
                                            result=op.result.model_json_schema(mode="serialization"),
                                            choices={name: held[1] for name, field in op.request.model_fields.items()
@@ -327,7 +327,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         plan = op.plan(req, ctx)
         if plan.digest() != applying.digest:   # the same request planned again, its next step (api.md § 3)
             raise PlanStale(access.said_by(door["plan-differs"]),
-                            (view.command(op.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
+                            (actions.command(op.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
                             code="plan-differs", subject=op.name)
         observer, done = _Started(), queue.Queue(maxsize=1)
 

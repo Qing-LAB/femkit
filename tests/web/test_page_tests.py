@@ -7,7 +7,7 @@ from __future__ import annotations
 import shlex
 
 from tests.kit import apply, installed, manager_doing  # noqa: F401 -- a fixture
-from femkit.core import dirs
+from femkit.core import paths
 
 WEB = "web"   # the environment the page's tests run in, as the runner's declaration names it (programs.toml)
 
@@ -31,7 +31,7 @@ def test_the_runner_starts_in_the_web_environment_from_the_checkout_and_its_last
     monkeypatch.chdir(tmp_path)                                   # femkit typed in another folder
     outcome = apply("web.test", tests=["tests/web/test_serve.py"])
     where, line = seen.read_text().splitlines()
-    assert where == str(dirs.checkout())
+    assert where == str(paths.checkout())
     assert line.split()[:4] == ["run", "--no-capture-output", "-n", f"femkit-{WEB}"]
     assert line.endswith("tools/testrun.py run tests/web/test_serve.py")
     assert (outcome.status, outcome.said) == ("failed", RUNNER_SAID)

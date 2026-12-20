@@ -25,14 +25,14 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Mapping
 
 from femkit.config import settings
-from femkit.core import persist, reading, text, view
+from femkit.core import actions, persist, reading
 from femkit.core.commandline import spelling
 from femkit.core.errors import Refusal, Refused, Unstated, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Measure, Number
 from femkit.core.units import MEMORY_LETTERS
-from femkit.core.sentence import Sentence, lines, numeral, say
+from femkit.core.sentence import Sentence, count, lines, numeral, say
 from femkit.definitions import catalogue
 from femkit.definitions.programs import ROLES, beside, is_path, reached, role
 from femkit.definitions.models import SchedulerKind
@@ -69,10 +69,10 @@ class ChosenMachine:
     here: bool                     # the record is this machine's
 
     @property
-    def machine(self) -> view.OtherMachine | None:
+    def machine(self) -> actions.OtherMachine | None:
         """The machine a step for this machine's choice is for, where it is not this one (web.md § 7.2): what
-        `view.command` takes a step there by."""
-        return None if self.here else view.OtherMachine(self.name)
+        `actions.command` takes a step there by."""
+        return None if self.here else actions.OtherMachine(self.name)
 
 
 @dataclass
@@ -90,7 +90,7 @@ class Writing:
     submit: str | None = None      # a job's `submit.sh`, on a machine with a scheduler
 
 
-def probe(ctx: Context, name: str) -> view.Action:
+def probe(ctx: Context, name: str) -> actions.Action:
     """The probe that writes the record ``name``, run on the machine it describes, as the record's
     table declares it for its state (jobs.md § 9.3) — observed without comparing its settings, which
     only a record of this machine has: every state's, a current one's measuring it again — on that
@@ -99,10 +99,10 @@ def probe(ctx: Context, name: str) -> view.Action:
     m = record.machine(ctx)
     f = record.facts(record.path(name), None)
     step = m.allowed(m.observe(f))[record.PROBE].next(f)
-    return view.at(step, None if record.of_this_machine(name) else view.OtherMachine(name))
+    return actions.at(step, None if record.of_this_machine(name) else actions.OtherMachine(name))
 
 
-def record_steps(ctx: Context, name: str) -> tuple[view.Action, ...]:
+def record_steps(ctx: Context, name: str) -> tuple[actions.Action, ...]:
     """What writes this machine's record ``name`` (envs.md § 7.2; workflow.md § 7) — the one source
     `doctor`'s row and the machine step's refusals read: `config init` first, asking each key the person
     states that is unset, since the probe is refused until then (jobs.md § 9.2); then the steps the
@@ -115,7 +115,7 @@ def record_steps(ctx: Context, name: str) -> tuple[view.Action, ...]:
 
 # ------------------------------------------------------------------ step 2: the machine
 
-def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action],
+def choose(ctx: Context, asked: str | None, again: Callable[[str], actions.Action],
            run_folders: Mapping[str, RunFolder] = {}) -> ChosenMachine:
     """The record a first prepare takes (jobs.md § 3, step 2) — the jobs domain's one choice of a
     machine, whose run folder a study's stages are written in (jobs.md § 1): the one `--machine`
@@ -212,7 +212,7 @@ def same_machine(t: ChosenMachine, rf: RunFolder) -> None:
             raise Refused(say("{folder} is prepared for the machine {copied}, and the record {name} names {named}: a "
                               "run folder is one machine's", folder=rf.folder, copied=record.shown(copy.identity),
                               name=t.name, named=record.shown(t.record.identity)),
-                          (view.command(JOB_MACHINES),), code=MACHINE_DIFFERS, subject=str(rf.folder))
+                          (actions.command(JOB_MACHINES),), code=MACHINE_DIFFERS, subject=str(rf.folder))
 
 
 # ------------------------------------------------------------------ the machine a reader of run facts takes
@@ -232,7 +232,7 @@ def machine_step(exc: Refusal) -> bool:
     return any(isinstance(exc, kind) and exc.code == code for kind, code in MACHINE_STEP)
 
 
-def machine(req: Any, ctx: Context, opened: Opened, study_name: str, verb: view.Verb) -> ChosenMachine:
+def machine(req: Any, ctx: Context, opened: Opened, study_name: str, verb: actions.Verb) -> ChosenMachine:
     """The machine the request names, chosen as prep chooses it (jobs.md §§ 1, 3, step 2) — with none
     named, the one whose run folder of the study names this machine's identity — each refusal's next
     step ``verb`` typed again with each machine, and its run folder held to it (`held_to`)."""
@@ -252,7 +252,7 @@ def _named_record(ctx: Context, asked: str) -> Path:
     file = record.path(asked)
     if not file.is_file():
         raise UsageError(say("there is no record {asked} at {file}", asked=asked, file=file),
-                         (view.command(JOB_MACHINES), probe(ctx, asked)), code=NO_RECORD, subject=MACHINE)
+                         (actions.command(JOB_MACHINES), probe(ctx, asked)), code=NO_RECORD, subject=MACHINE)
     return file
 
 
@@ -310,7 +310,7 @@ def statements(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequ
     _activation(ctx, t)
     if req.one_process and res.ranks != 1:
         raise Refused(say("{where} runs one process but asks for {ranks}: set {fix}", where=where,
-                          ranks=say(text.count(res.ranks, "rank")), fix="ranks = 1"), code="one-process",
+                          ranks=say(count(res.ranks, "rank")), fix="ranks = 1"), code="one-process",
                       subject="resources.ranks")
     if not req.is_job:
         return []
@@ -385,18 +385,18 @@ def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, whe
     r, name = t.record, t.name
     cores, gpus = res.cores, res.gpus
     asked = say("{ranks} × {threads} = {cores}, {gpus}", ranks=res.ranks, threads=res.threads,
-                cores=say(text.count(cores, "core")), gpus=say(text.count(gpus, "GPU")))
+                cores=say(count(cores, "core")), gpus=say(count(gpus, "GPU")))
     if not kind.commands:
         h = r.host
         has_gpus = len(h.gpus) if isinstance(h.gpus, list) else None
-        lacks = ([say("{cores}, and it has {has}", cores=say(text.count(cores, "core")), has=h.cores)]
+        lacks = ([say("{cores}, and it has {has}", cores=say(count(cores, "core")), has=h.cores)]
                  if isinstance(h.cores, int) and cores > h.cores else []) + \
-                ([say("{gpus}, and it has {has}", gpus=say(text.count(gpus, "GPU")), has=has_gpus)]
+                ([say("{gpus}, and it has {has}", gpus=say(count(gpus, "GPU")), has=has_gpus)]
                  if has_gpus is not None and gpus > has_gpus else [])
         shown = say("{asked} on {name}, the host {host}: {cores}, {gpus}", asked=asked, name=name,
                     host=r.identity if isinstance(r.identity, str) else name,
-                    cores=say(text.count(h.cores, "core") if isinstance(h.cores, int) else "cores unknown"),
-                    gpus=say(text.count(has_gpus, "GPU") if has_gpus is not None else "GPUs unknown"))
+                    cores=say(count(h.cores, "core") if isinstance(h.cores, int) else "cores unknown"),
+                    gpus=say(count(has_gpus, "GPU") if has_gpus is not None else "GPUs unknown"))
         return [Issue(severity="warning" if lacks else "info", code="over-host" if lacks else "fit", subject=where,
                       sentence=say("{shown}; it asks for {lacks}", shown=shown, lacks=lacks) if lacks else shown)]
     partitions = r.partitions if isinstance(r.partitions, dict) else {}
@@ -412,17 +412,17 @@ def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, whe
     memory = mebibytes(ctx, res.memory) if res.memory else None
     holding, total, lacks = 0, 0, []
     for g in part.node_groups:
-        lack = ([say(text.count(g.cores, "core"))] if isinstance(g.cores, int) and g.cores < cores else []) + \
+        lack = ([say(count(g.cores, "core"))] if isinstance(g.cores, int) and g.cores < cores else []) + \
                ([say("{memory}", memory=f"{g.memory_mib} MiB")] if isinstance(g.memory_mib, int) and memory   # a quantity
                 and g.memory_mib < memory
                 else []) + \
-               ([say(text.count(sum(g.gpus.values()), "GPU"))] if gpus and isinstance(g.gpus, dict)
+               ([say(count(sum(g.gpus.values()), "GPU"))] if gpus and isinstance(g.gpus, dict)
                 and sum(g.gpus.values()) < gpus else [])   # GPUs the record could not read are no limit (framework.md § 4)
         total += g.count
         holding += 0 if lack else g.count
-        lacks += [say("{nodes} with only {lack}", nodes=say(text.count(g.count, "node")), lack=lack)] if lack else []
+        lacks += [say("{nodes} with only {lack}", nodes=say(count(g.count, "node")), lack=lack)] if lack else []
     share = say("{holding} of {total} of {partition} hold it", holding=numeral(holding),   # a count, of nodes
-                total=say(text.count(total, "node")),
+                total=say(count(total, "node")),
                 partition=res.partition)
     if holding == 0 and total:
         return issues + [Issue(severity="warning", code="fits-no-node", subject=where,
@@ -442,8 +442,8 @@ def twin(ctx: Context, environment: str, gpus: int) -> str:
     env = environment if gpus <= 0 else catalogue.tools(ctx).with_gpus(environment)
     if env is None:
         raise UsageError(say("the request asks {gpus}, and {environment} has no CUDA environment",
-                             gpus=say(text.count(gpus, "GPU")), environment=environment),
-                         (view.command(ENV_LIST),), code="no-such-environment", subject=environment)
+                             gpus=say(count(gpus, "GPU")), environment=environment),
+                         (actions.command(ENV_LIST),), code="no-such-environment", subject=environment)
     return env
 
 
@@ -523,7 +523,7 @@ def target_environment(ctx: Context, name: str, r: MachineRecord, env: str) -> s
                                            r.settings.activation.command, where=say("in the record {name}, ",
                                                                                      name=name),
                                            then=(probe(ctx, name),),
-                                           machine=None if record.of_this_machine(name) else view.OtherMachine(name))
+                                           machine=None if record.of_this_machine(name) else actions.OtherMachine(name))
     kinds = catalogue.schedulers(ctx)
     held = [kinds[r.scheduler.kind]] if r.scheduler.kind in kinds else []
     return script.Environment(name=env, managed=entered.managed, entry=entered, active=entered.active,
@@ -657,7 +657,7 @@ def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, folder: Path, nam
     definition = env_state.definition(ctx, env)
     if req.resources.ranks > 1 and toolchain.launch(definition, req.resources.ranks) is None:
         raise Refused(say("{named} asks for {ranks}, and {env} runs on no MPI, so nothing starts them: set {fix}",
-                          named=named, ranks=say(text.count(req.resources.ranks, "rank")), env=env, fix="ranks = 1"),
+                          named=named, ranks=say(count(req.resources.ranks, "rank")), env=env, fix="ranks = 1"),
                       code="no-mpi", subject="resources.ranks")
     files = layout.read_once(ctx)
     text_ = run_script(ctx, t, kind, req, env)
@@ -703,7 +703,7 @@ def once(issues: list[Issue]) -> list[Issue]:
         by.setdefault((i.severity, i.code, i.message), []).append(i)
     return [held[0] if len(held) == 1 else held[0].model_copy(update={
         "sentence": say("{said} — for each of {count}", said=held[0].sentence,
-                        count=say(text.count(len(held), "folder")))})
+                        count=say(count(len(held), "folder")))})
             for held in by.values()]
 
 

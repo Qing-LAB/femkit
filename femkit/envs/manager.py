@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from femkit.config import settings
-from femkit.core import dirs, persist, process, view
+from femkit.core import actions, dirs, persist, process
 from femkit.core.errors import Refused, Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import render
@@ -213,9 +213,9 @@ class Manager:
                 self.printed.pop(tuple(self.argv(q.argv)), None)
 
     def entry(self, ctx: Context, environment: str, preamble: Sequence[str], command: str | None, *,
-              where: Sentence = Sentence("", {}), machine: view.OtherMachine | None = None,
-              then: tuple[view.Action, ...] = (),
-              retry: Callable[[str], view.Action] | None = None) -> EntryLines:
+              where: Sentence = Sentence("", {}), machine: actions.OtherMachine | None = None,
+              then: tuple[actions.Action, ...] = (),
+              retry: Callable[[str], actions.Action] | None = None) -> EntryLines:
         """The lines that enter ``environment``, by femkit's name for it, with this manager: the
         ``preamble``, then the activation ``command`` of the environment by its name with the manager
         (`catalogue.managed`), written by `entering` — or, where ``command`` cannot enter as written,
@@ -332,8 +332,8 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
 
 
 def unusable(kind_name: str, kind: ManagerKind, command: str | None, problem: Sentence,
-             machine: view.OtherMachine | None = None, then: tuple[view.Action, ...] = (),
-             retry: Callable[[str], view.Action] | None = None) -> UsageError:
+             machine: actions.OtherMachine | None = None, then: tuple[actions.Action, ...] = (),
+             retry: Callable[[str], actions.Action] | None = None) -> UsageError:
     """The one refusal of an `activation.command` that cannot enter an environment with a manager of
     ``kind``, ``problem`` saying why (envs.md § 3.8): `activation-unusable`, about the key; its next
     steps each of the kind's forms — as ``retry`` makes the line that gave the command again with
@@ -384,10 +384,10 @@ def made(prefix: Path, kinds: Mapping[str, ManagerKind]) -> bool:
     return any((prefix / kind.environment).is_dir() for kind in kinds.values())
 
 
-def _listing() -> view.Action:
+def _listing() -> actions.Action:
     """The install script's `list`, by its absolute path: it lists every manager in reach, of a kind
     femkit has or not, and runs femkit with the one it proposes (envs.md § 8.1)."""
-    return view.shell(f"{dirs.install_command()} list")
+    return actions.shell(f"{dirs.install_command()} list")
 
 
 def recorded(ctx: Context, kind_name: str, path: str | None) -> Manager:

@@ -7,7 +7,7 @@ femkit's files it came from (`digest`: the canonical SHA-256 of each file the co
 path from the copy's folder, with that file's SHA-256) and each placed file's SHA-256, by the same
 path. Nothing else: what a replacement moved aside is observed in the demo's folder, never listed
 here. Its shape is 2: one stating another does not read, as no record femkit wrote of another
-shape does (`persist.read_record`, core.md § 4).
+shape does (`schema.read_record`, core.md § 4).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from typing import Literal, Mapping
 
 from pydantic import Field
 
-from femkit.core import persist
+from femkit.core import persist, schema
 from femkit.core.schema import SHA256, Model, matching
 
 #: The shape this record is written in now.
@@ -68,7 +68,7 @@ def write(path: Path, copied: Mapping[str, Copy]) -> Path:
     return persist.write_json(path, record(copied))
 
 
-def read(path: Path) -> persist.Read:
-    """The record at ``path``, by the one reader of a file femkit writes (`persist.read_record`):
+def read(path: Path) -> schema.Read:
+    """The record at ``path``, by the one reader of a file femkit writes (`schema.read_record`):
     absent, read, or why it does not read."""
-    return persist.read_record(path, Placed)
+    return schema.read_record(path, Placed)

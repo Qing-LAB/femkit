@@ -14,7 +14,7 @@ from tests import kit
 from tests.kit import apply, planned, rewrite, run
 from femkit import page, registry
 from femkit.config import settings
-from femkit.core import dirs, persist
+from femkit.core import dirs, paths, persist
 from femkit.core.schema import DefinitionError
 from femkit.definitions import theme as themes
 
@@ -187,7 +187,7 @@ def test_each_theme_default_file_opens_naming_a_chapter_the_manual_has():
     manual has"; projects.md § 7: "the theme's templates that `config init` writes" open "the same
     way"; docs/README.md § 3.1, M5)."""
     from femkit.core.schema import MANUAL_DIR, help_findings
-    assert (dirs.checkout() / MANUAL_DIR / themes.MANUAL).is_file(), themes.MANUAL
+    assert (paths.checkout() / MANUAL_DIR / themes.MANUAL).is_file(), themes.MANUAL
     for text in (themes.template(_root()), themes.preset_template(_root())):
         head = [f for f in help_findings(text, themes.Theme, manual=themes.MANUAL) if (f.line, f.key) == (None, "")]
         assert head == [], head

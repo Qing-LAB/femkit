@@ -24,8 +24,9 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from femkit.core import persist, view
-from femkit.core.dirs import CONTROL, HOME_RULE, checkout
+from femkit.core import actions, persist
+from femkit.core.dirs import CONTROL
+from femkit.core.paths import checkout
 from femkit.core.homerule import HomeRule
 from femkit.core.locks import SUBJECT
 from femkit.core.operations import Context
@@ -64,7 +65,7 @@ class CatalogueError(DefinitionError):
             root,
             [(f"{Path(e.file).relative_to(root) if Path(e.file).is_relative_to(root) else e.file}"
               f":{p.where}", p.reason) for e in errors for p in e.problems],
-            (view.command(SCHEMA_CHECK),),
+            (actions.command(SCHEMA_CHECK),),
         )
 
 
@@ -1064,7 +1065,7 @@ class Catalogue:
     managers: dict[str, ManagerKind] = _type("managers/<kind>.toml", ManagerKind, _managers)
     process: ProcessStart = _type("process.toml", ProcessStart, _process)
     naming: Naming = _type("naming.toml", Naming, _naming)
-    home: HomeRule = _type(HOME_RULE, HomeRule, _home)   # the core's name for it: its loader lies below
+    home: HomeRule = _type(homerule.FILE, HomeRule, _home)   # the core's name for it: its loader lies below
     programs: dict[str, Program] = _type("programs.toml", Program, _programs)
     schedulers: dict[str, SchedulerKind] = _type("schedulers/<kind>.toml", SchedulerKind, _schedulers)
     where: dict[str, WhereWords] = _type("where.toml", WhereWords, _where)

@@ -4,7 +4,7 @@ the results' operations stand on, below them, so the operations module serves th
 (framework.md § 5).
 
 A case's observables are its observe stage's newest finished run's file, `observables.nc`, read by
-the one reader of the one store (`persist.read_record`) on the one typed model of a stored variable
+the one reader of the one store (`schema.read_record`) on the one typed model of a stored variable
 (`typed.StoredFile`), `Observed`. Each observe stage of a case is found by the study's workflow graph
 in an engine: the stages that bring a part reading the study, by the layout's reading relation, each
 output it gives read by the one reader, and the solve each reads, the stage it takes from that gives
@@ -23,7 +23,7 @@ from typing import Any, ClassVar, Iterable, Iterator, Literal, Mapping, Sequence
 
 from pydantic import Field
 
-from femkit.core import persist, states
+from femkit.core import schema, states
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Model
@@ -111,7 +111,7 @@ def readings(ctx: Context, opened: Opened, c: Checking, derived: Derived, seen: 
             held: list[Observed | Issue] = []
             for ty in s.gives.values():
                 file = run / artifacts[ty].file
-                found = persist.read_record(file, Observed)
+                found = schema.read_record(file, Observed)
                 held.append(found.value if found.reads else unreadable(s, file, found.problem))
             yield Reading(case=m, stage=s, now=now, run=run, outcomes=o, converged=converged, held=tuple(held))
 

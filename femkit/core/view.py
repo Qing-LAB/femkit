@@ -1,392 +1,25 @@
-"""The one vocabulary of what a person may read and do (web.md § 7).
+"""The one vocabulary of what a person reads (web.md § 7).
 
-Every document the page renders, and every next step any surface shows, is built from these: a
-`Help`, an `Action` — an operation with its request, or a shell line — a `Field`, a `Table`. The
-command line writes an action as the command a person types (core/commandline.py); the page
-draws it as a button.
+Every document the page renders is built from these — a `Field`, a `Table` and its columns, a
+report's blocks, a graph, and each answer of a route — from a help (core/help.py), and from the
+next steps `actions` makes, each an `Action` (core/actions.py): both below this module (core.md § 1).
 """
 
 from __future__ import annotations
 
-import json
-import shlex
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Annotated, Any, Iterable, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field as Describe, computed_field, model_validator
-from pydantic.fields import FieldInfo
+from pydantic import BaseModel, ConfigDict, Discriminator, Field as Describe
 
-from femkit.core import commandline, reports
+from femkit.core import reports
+from femkit.core.actions import Action, Effect, Fill
+from femkit.core.help import Help, explained
 from femkit.core.errors import Refusal
-from femkit.core.schema import (MANUAL_DIR, PAIRS, QUANTITIES, DeclaredKey, DefinitionError, Model, chapter, chapter_name,
-                                described, field_extras, field_named, fragment, key_path, may_hold, naming, narrowed,
-                                parse_text, path_fields, render, section, titled, written_keys)
+from femkit.core.issues import Issue
+from femkit.core.schema import (QUANTITIES, DeclaredKey, DefinitionError, Model, described, field_extras, field_named,
+                                fragment, key_path, may_hold, parse_text, titled, written_keys)
 from femkit.core.units import Dimension, UnitError, Units
-from femkit.core.sentence import Sentence, say, toml_line, typed
-
-
-#: What an operation does when it runs (api.md § 2; web.md § 7.2): it only reads; or, planned and
-#: applied, it changes things, or removes them — what the page tones its button by.
-Effect = Literal["reads", "changes", "removes"]
-EFFECTS: tuple[str, ...] = Effect.__args__
-
-
-@dataclass(frozen=True)
-class Verb:
-    """An operation by its name, with its request model: declared once, beside the request,
-    and read both by the operation's declaration and by every next step that names it. Each
-    is known here as it is declared, so a surface writes an action from its call alone; a
-    second of one name with another request is a defect, refused where it is made (api.md § 2).
-    ``on_machine``: whether the operation acts on the machine it runs on — its environments, its
-    settings, its records, the jobs and servers started there: `job launch`, `env install`, `doctor`
-    — so a step of it for another machine carries that machine (`Action.on`; api.md § 2.2, web.md
-    § 7.2); any other — `study prep`, `study flow` — runs here for any machine, and stays an
-    operation. ``effect``: whether it reads, changes or removes (`EFFECTS`) — the one home of whether
-    it changes anything: one that does more than read is planned, shown and applied once the person
-    agrees (`Operation.changes`), and every action of it carries it, so the page tones its button by
-    it and asks before applying one whose effect is not `reads`, deciding neither (web.md § 7.2).
-    ``manual``: the chapter of the user manual that explains the command, by its file's name in
-    `docs/manual/` — what the command's help ends with, once; never a field's link, which is the
-    field's own `manual` (`explained`; core.md § 2; web.md § 7.1); none for a test's own verb,
-    as femkit's start refuses one of femkit's naming none (api.md § 6). Every verb declares all
-    three: none has a default (api.md § 2)."""
-
-    name: str
-    request: type[BaseModel]
-    on_machine: bool = field(kw_only=True)
-    effect: Effect = field(kw_only=True)
-    manual: str | None = field(kw_only=True)
-
-    def __post_init__(self) -> None:
-        if self.effect not in EFFECTS:
-            raise ValueError(f"the verb {self.name!r} declares the effect {self.effect!r}; an effect is one of "
-                             f"{', '.join(EFFECTS)}")
-        if self.manual is not None and not chapter_name(self.manual):
-            raise ValueError(f"the verb {self.name!r} names {self.manual!r}: a chapter of the manual is a file's "
-                             f"name in {MANUAL_DIR}/, ending in .md")
-        for key in PAIRS:
-            for name, f in self.request.model_fields.items():
-                for other in (o for o in naming(f, key) if o not in self.request.model_fields):
-                    raise ValueError(f"the verb {self.name!r}: its field {name!r} names {other!r} in `{key}`, which "
-                                     f"its request {self.request.__name__} has no field of")
-        held = _DECLARED.get(self.name)
-        if held is not None and held.request is not self.request:
-            raise TypeError(f"the verb {self.name!r} is declared twice: with {held.request.__name__} "
-                            f"and with {self.request.__name__}")
-        _DECLARED[self.name] = self
-
-
-#: Every verb declared in this process, one per name: what refuses a second of one name with another
-#: request where it is made, and what the registry checks against the operations at start.
-_DECLARED: dict[str, Verb] = {}
-#: The verbs femkit's start handed down (api.md § 6), by name: the one set a verb is looked up in by
-#: its name; None before the start.
-_HANDED: dict[str, Verb] | None = None
-
-
-def declared() -> list[Verb]:
-    """Every verb declared in this process so far: what the registry, once every domain is imported,
-    checks against the operations it found (api.md § 6) — never a set to look a verb up in."""
-    return list(_DECLARED.values())
-
-
-def provide(verbs: Iterable[Verb]) -> None:
-    """The verbs femkit's start hands down (api.md § 6), by `registry.register_verbs`: every name's
-    together, what every lookup by name reads from then on, replacing what was handed before."""
-    global _HANDED
-    _HANDED = {v.name: v for v in verbs}
-
-
-def _handed() -> dict[str, Verb]:
-    if _HANDED is None:
-        raise RuntimeError("a verb is looked up by its name before femkit's start handed the verbs down "
-                           "(registry.operations, api.md § 6)")
-    return _HANDED
-
-
-def verb(name: str) -> Verb | None:
-    """The verb of the operation ``name`` among those femkit's start handed (api.md § 6); None for a
-    name no operation has — an action read back that names a withdrawn one. Asked before the start,
-    a defect: never an answer from what happens to be imported."""
-    return _handed().get(name)
-
-
-def verbs() -> list[Verb]:
-    """Every verb femkit's start handed (api.md § 6); asked before the start, a defect."""
-    return list(_handed().values())
-
-
-class Chapter(Model):
-    """A chapter of the user manual, as a help names it, and the section in it where the help names
-    one (core.md § 2; docs/README.md § 3.1, M5)."""
-
-    document: str = Describe(description="its file, by its path from the repository's root, "
-                                         "`docs/manual/4-check-it.md`: what the document viewer opens")
-    title: str = Describe(description="its title, its first heading, `4 · Check it`")
-    at: str | None = Describe(default=None, description="the anchor of the section the viewer opens at; none for "
-                                                        "the chapter's top")
-    section: str | None = Describe(default=None, description="that section's heading, as written: its code spans "
-                                                             "said as code")
-
-    @classmethod
-    def of(cls, manual: str) -> "Chapter":
-        """The chapter ``manual``, by its file's name in `docs/manual/`, and, after `#`, the anchor of
-        a section in it — `6-materials.md#a-table`; a name no chapter could have is a ValueError
-        (`schema.chapter`)."""
-        file, _, at = manual.partition("#")
-        return cls(document=str(MANUAL_DIR / file), title=chapter(file), at=at or None,
-                   section=section(file, at) if at else None)
-
-
-class Help(Model):
-    """What a person reads beside something they may not understand (web.md § 7.1): its sentence,
-    and the chapter of the user manual that explains it — never a contract (core.md § 2)."""
-
-    sentence: str = Describe(description="one plain sentence")
-    manual: Chapter | None = Describe(default=None, description="the chapter of the user manual that explains it, "
-                                                                "and its section; none where it names none")
-
-    @classmethod
-    def of(cls, sentence: str | None, manual: str | None = None) -> "Help | None":
-        """A sentence, and ``manual``, where the user manual explains it, by its chapter's file's name
-        in `docs/manual/` and, after `#`, a section's anchor (`Chapter.of`) — a field's own place
-        there (`explained`), a setting's among them: the one builder of a help a person reads, which
-        never cites a contract or the plan (core.md § 2; web.md § 7.1). A name no chapter could have
-        is a ValueError."""
-        if not sentence:
-            return None
-        return cls(sentence=sentence, manual=Chapter.of(manual) if manual is not None else None)
-
-
-def explained(field: FieldInfo) -> str | None:
-    """Where the page's help of ``field`` links the manual: the field's own place there, its
-    `manual` — a chapter and the section that explains it beyond its sentence, chosen field by
-    field — else none (core.md § 2; web.md § 7.1)."""
-    return field_extras(field).get("manual")
-
-
-class Fill(Model):
-    """A value an action still needs, asked of the person before it runs: a request field's
-    whole value."""
-
-    field: str = Describe(description="the request field it fills")
-    label: str = Describe(description="what the value is")
-    help: Help | None = Describe(default=None, description="its sentence")
-    json_schema: dict[str, Any] = Describe(default_factory=dict, description="the JSON schema fragment of what it may "
-                                           "hold, whole: each definition it names carried with it")
-    example: str | list[str] | None = Describe(default=None, description="a value that would do: a word, or a list "
-                                               "of words where the field takes several")
-    required: bool = Describe(default=True, description="whether it must be given: always for an action's value; "
-                                                        "for a form's field, where it has no default")
-
-    @classmethod
-    def of(cls, request: type[BaseModel], name: str, *, choices: Iterable[str] | None = None,
-           **given: Any) -> "Fill":
-        """The fill of ``request``'s field ``name`` — the one builder of a fill (web.md § 7.2): ``given``
-        what its maker says of it, the rest read from the field — its label its title, a table's column's
-        (`schema.titled`), its help
-        its description and its own place in the manual (`explained`), its schema fragment whole,
-        whether it is required; with ``choices``, the names the field may take for the action's
-        subject, narrower than its declaration — the engines that can solve a study — its fragment a
-        closed list of them (`schema.narrowed`), so a surface offers those alone."""
-        field = request.model_fields[name]
-        held = given.get("json_schema") or fragment(request, (field.alias or name,))
-        return cls(**{"field": name, "label": field.title or titled(name, field),
-                      "help": Help.of(field.description, explained(field)), "required": field.is_required(),
-                      **given, "json_schema": held if choices is None else narrowed(held, choices)})
-
-
-class Call(Model):
-    """An operation and its request — the values a fill leaves out are asked for."""
-
-    operation: str = Describe(description="the operation's name, `study.prep`")
-    request: dict[str, Any] = Describe(default_factory=dict, description="the request's values, as JSON")
-
-
-class Action(Model):
-    """Something a person may do: an operation with its request, or a shell line that is no
-    operation — a shell's activation, a scheduler's interactive command — on this machine, or on
-    another, `on`, where a surface writes it as a line for that machine and never runs it. Its
-    line and its effect are its operation's, computed from its call and serialized with it (web.md
-    § 7.2), never stored beside it: each is computed from the verb femkit's start handed under its
-    operation's name (`verb`), an action read back from a file femkit keeps as one just made."""
-
-    label: str = Describe(description="what it says")
-    note: str | None = Describe(default=None, description="a remark the command line writes after it")
-    call: Call | None = Describe(default=None, description="the command it runs; none for a shell line")
-    shell: str | None = Describe(default=None, description="the shell line to type, for what is no femkit command")
-    fills: list[Fill] = Describe(default_factory=list, description="each value still to fill, in the order asked")
-    help: Help | None = Describe(default=None, description="what it does")
-    on: str | None = Describe(default=None, description="the machine to type it on, by its record's name, its paths "
-                              "from the project's folder; none: this machine", json_schema_extra={"doc": "web.md § 7.2"})
-
-    @model_validator(mode="before")
-    @classmethod
-    def _computed_unread(cls, data: Any) -> Any:
-        """What is computed from its call — its line, its effect — is never read back, the one place
-        it is dropped: an action written as JSON, as a lock's file and a plan held in another's hold
-        it, reads as itself."""
-        return {k: v for k, v in data.items() if k not in cls.model_computed_fields} if isinstance(data, dict) else data
-
-    def verb(self) -> Verb | None:
-        """The verb its call runs, the one femkit's start handed under its operation's name (api.md
-        § 6) — none for a shell line. A name no verb was handed for is a defect where it is read:
-        `schema check` and the maker's check refuse it first."""
-        if self.call is None:
-            return None
-        found = verb(self.call.operation)
-        if found is None:
-            raise KeyError(f"no operation is named {self.call.operation!r}")
-        return found
-
-    @computed_field(description="the line to type, a value still to fill written as what it asks for",
-                    json_schema_extra={"doc": "web.md § 7.2"})
-    @property
-    def command(self) -> str:
-        """The command a person types, written from the call by the command line's own mapping
-        (core/commandline.py): a value still to fill as what it asks for, never its example
-        (`filled`); a shell line with each of its placeholders so (`shell`)."""
-        if self.call is None:
-            return _line(self.shell or "", self.fills)
-        held = self.verb()
-        return commandline.typed(commandline.words(held.name, held.request, self.call.request, filled(self.fills)))
-
-    @computed_field(description="whether its command reads, changes or removes; none for a shell line",
-                    json_schema_extra={"doc": "api.md § 2"})
-    @property
-    def effect(self) -> Effect | None:
-        return self.verb().effect if self.call is not None else None
-
-    def named(self) -> str | None:
-        """Its label, where it says more than its command — the words a state's table or the step's
-        maker gives it (web.md § 7.2: "what a person reads on it"); None where it is the command's
-        own words, as `command` and `shell` label a step that is given none."""
-        if self.call is None:
-            bare = _line(self.shell or "", self.fills)
-        else:
-            held = self.verb()
-            bare = " ".join(commandline.words(held.name, held.request, self.call.request, filled(self.fills)))
-        return None if self.label == bare else self.label
-
-    def remarks(self) -> list[str]:
-        """What a command line writes after it, as help (web.md § 7.2): its note; for another machine,
-        where it is typed — on that machine, in the project's folder there where a path field of its
-        request is given; and each value still to fill's example, said as one, as words of a shell
-        line, one for each of its words, so it runs as typed."""
-        where = []
-        if self.on is not None:
-            given = self.call is not None and any(self.call.request.get(k) is not None
-                                                  for k in path_fields(self.verb().request))
-            where = [f"on the machine {self.on} describes" + (", in the project's folder there" if given else "")]
-        examples = [f"{f.field.upper()} e.g. {typed(commandline.as_words(f.example))}"
-                    for f in self.fills if f.example is not None]
-        return [*filter(None, [self.note]), *where, *examples]
-
-    def __str__(self) -> str:
-        """The one line the command line writes for it, wherever it stands — under a next block's
-        heading, under a finding, in a table's cell (api.md § 4.4): its command, then after `#` its
-        label where it says more than the command (`named`), then its remarks."""
-        said = [*filter(None, [self.named()]), *self.remarks()]
-        return self.command + (f"   # {'; '.join(said)}" if said else "")
-
-
-def filled(fills: Iterable[Fill]) -> dict[str, str]:
-    """Each value still to fill, as a command line writes it: what it asks for — the field, in
-    capitals, as the command line's help names it — never its example, which is said apart as help
-    (workflow.md § 7: "never an example written as if it were theirs")."""
-    return {f.field: f.field.upper() for f in fills}
-
-
-def _line(line: str, fills: Iterable[Fill]) -> str:
-    """A shell line as a person types it: each value still to fill, a placeholder of the core's
-    grammar (`{name}`, core.md § 2.1), written as what it asks for (`filled`)."""
-    fills = list(fills)
-    return render(line, filled(fills)) if fills else line
-
-
-@dataclass(frozen=True)
-class OtherMachine:
-    """The machine a step is for, where it is not the one the page or the command line runs on
-    (web.md § 7.2): its record's name, and the folder a line typed there starts in — the project's —
-    from which each path field of a step's request is given; none where a step names no path."""
-
-    name: str
-    folder: Path | None = None
-
-
-def at(action: Action, machine: OtherMachine | None) -> Action:
-    """``action`` as the machine ``machine`` takes it (web.md § 7.2; workflow.md § 7): for this
-    machine — no ``machine`` — as it is; for another, a step of an operation that acts on the machine it
-    runs on, as its verb declares it (`Verb.on_machine`), or a shell line, carrying that machine,
-    `on` — a line for that machine, never run here — each field its request's model declares names
-    a folder or a file (`path`), and no other, given by its path from ``machine.folder`` where it
-    lies there; any other operation runs here for any machine, and stays the operation it is. The one
-    way a step is made for another machine."""
-    if machine is None:
-        return action
-    if action.call is None:
-        return action.model_copy(update={"on": machine.name})
-    held = action.verb()
-    if not held.on_machine:
-        return action
-    request = action.call.request
-    inside = {k: _from(machine.folder, request[k]) for k in path_fields(held.request) if isinstance(request.get(k), str)}
-    return action.model_copy(update={"on": machine.name, "call": action.call.model_copy(
-        update={"request": {**request, **inside}})})
-
-
-def _from(folder: Path | None, path: str) -> str:
-    """A folder's or a file's path as a line typed in ``folder`` names it: from there where it lies
-    there, else as it is."""
-    return path if folder is None or not Path(path).is_relative_to(folder) else \
-        Path(path).relative_to(folder).as_posix()
-
-
-def command(verb: Verb, *, label: str | None = None, note: str | None = None,
-            fills: Iterable[Fill] = (), on: OtherMachine | None = None, **values: Any) -> Action:
-    """The action that runs ``verb``'s operation with ``values`` — for the machine ``on``, where it
-    is another's, as `at` takes it there: its command written once, by the command line's own
-    mapping, a value still to fill shown as what it asks for (`filled`), the help of each field
-    linking its own place in the manual (`explained`). Never `machine`: a request may hold a field
-    of that name, the machine whose run folder a command reads (jobs.md § 1)."""
-    operation, request = verb.name, verb.request
-    fields = request.model_fields
-    unknown = (set(values) | {f.field for f in fills}) - set(fields)
-    if unknown:
-        raise ValueError(f"{operation}: {request.__name__} has no field {sorted(unknown)}")
-    fills = [Fill.of(request, f.field, **f.model_dump(exclude={"required"}, exclude_defaults=True)) for f in fills]
-    words = commandline.words(operation, request, values, filled(fills))
-    return at(Action(label=label or " ".join(words), note=note,
-                     call=Call(operation=operation, request=json.loads(json.dumps(values, default=str))),
-                     fills=fills), on)
-
-
-def shell(line: str, *, note: str | None = None, fills: Iterable[Fill] = (),
-          machine: OtherMachine | None = None) -> Action:
-    """A line a person types that is no operation of femkit's — for the machine ``machine``, where it
-    is another's — each value it still needs, one only the person knows, a placeholder of the core's
-    grammar, `{name}`, with its fill: written as what it asks for, its example said apart as help,
-    never an example written into the line as if it were theirs (web.md § 7.2)."""
-    fills = list(fills)
-    return at(Action(label=_line(line, fills), shell=line, note=note, fills=fills), machine)
-
-
-#: The shell's word that enters a folder: the line that opens a stage's folder (web.md § 7.6, `opens`).
-ENTER = "cd"
-
-
-def entering(folder: str, machine: OtherMachine | None = None) -> Action:
-    """The line that opens ``folder`` — a shell line entering it, `cd <folder>`, the folder quoted where
-    the shell needs it — for the machine ``machine``, where it is another's, as every line for another
-    machine is written (`shell`; web.md §§ 7.2, 7.6): the one writer of it."""
-    return shell(shlex.join([ENTER, folder]), machine=machine)
-
-
-def entered(action: Action) -> str:
-    """The folder the line `entering` wrote enters, as the shell splits the line: what the command line,
-    which has no inspector, writes as the folder's path (web.md § 7.6)."""
-    return shlex.split(action.shell or "")[-1]
+from femkit.core.sentence import Sentence, say, toml_line
 
 
 class Field(Model):
@@ -401,7 +34,8 @@ class Field(Model):
     value: str | None = Describe(default=None, description="its value as its file writes it, in TOML; none when unset")
     json_schema: dict[str, Any] = Describe(default_factory=dict, description="the JSON schema of what it may hold, "
                                            "with a quantity's units as `units` and `unit`")
-    help: Help | None = Describe(default=None, description="its sentence, and the manual's chapter that explains it")
+    help: Help | None = Describe(default=None, description="its sentence, and the manual's chapter that "
+                                                                   "explains it")
     set: Action | None = Describe(default=None, description="the action that writes it; its value is the fill")
 
     @classmethod
@@ -499,8 +133,8 @@ class Column(Model):
                                     "field's name and the name, `<key>:<name>`")
     label: str = Describe(description="its heading: its field's title, else its key, spaces for underscores; for a "
                                       "column named by data, the name")
-    help: Help | None = Describe(default=None, description="what it holds: its field's description; for a column "
-                                                           "named by data, its operation's own line")
+    help: Help | None = Describe(default=None, description="what it holds: its field's description; for a "
+                                                                   "column named by data, its operation's own line")
 
 
 def column(model: type[BaseModel], key: str, name: str | None = None, operation: Any = None, **values: Any) -> Column:
@@ -521,7 +155,8 @@ def column(model: type[BaseModel], key: str, name: str | None = None, operation:
         if line is None:
             raise ValueError(f"{model.__name__}.{key} declares no `{reports.COLUMN}` line: a column named by data takes its "
                              "help from its operation's words")
-        return Column(key=f"{key}:{name}", label=name, help=Help.of(reports.line(operation, line, name=name, **values)))
+        return Column(key=f"{key}:{name}", label=name, help=Help.of(reports.line(operation, line, name=name,
+                                                                                         **values)))
     described = found[1].description
     if not described:
         raise ValueError(f"{model.__name__}.{key} has no description: a column's label and help are its field's")
@@ -602,7 +237,7 @@ class Report(Model):
 # One document shape for every diagram the page draws — the description a person writes, the
 # workflow derived from it, its execution — built by the operation that derives it and drawn by
 # the one graph element. A node's issues are the vocabulary's findings, `Issue` (core.md § 10),
-# which names its next steps by `Action` above: its module is bound at the end of this one.
+# each naming its next steps by `Action`.
 
 #: One plain word per block a diagram draws (web.md § 7.6): the closed list a state table of a thing
 #: drawn as a block declares its states' words in (core.md § 7), and the page colors a block by.
@@ -635,9 +270,10 @@ class NodeFile(Model):
                                                           "it could not be read")
     sha256: str | None = Describe(default=None, description="the SHA-256 of its bytes as they were read; none where "
                                                             "it could not be read")
-    save: Action | None = Describe(default=None, description="the action that saves it exactly as you typed it, "
-                                                             "`project save`; none where it cannot be saved here",
-                                   json_schema_extra={"doc": "projects.md § 7"})
+    save: Action | None = Describe(default=None, description="the action that saves it exactly as you typed "
+                                                                     "it, `project save`; none where it cannot be "
+                                                                     "saved here",
+                                           json_schema_extra={"doc": "projects.md § 7"})
     keys: list[Field] = Describe(default_factory=list, description="for a script, the names under `defs` it can read, "
                                  "each a key its editor offers; none for a part's own file, whose keys are its "
                                  "node's", json_schema_extra={"doc": "web.md § 8.3"})
@@ -677,8 +313,8 @@ class GraphPort(Model):
     file: str | None = Describe(default=None, description="for a stage's output, its file in the stage's newest "
                                                           "finished run; none before one finished",
                                 json_schema_extra={"doc": "workflow.md § 8"})
-    actions: list[Action] = Describe(default_factory=list, description="for a stage's output, the lines that open "
-                                     "it; none for a file femkit opens no way",
+    actions: list[Action] = Describe(default_factory=list, description="for a stage's output, the lines that "
+                                     "open it; none for a file femkit opens no way",
                                      json_schema_extra={"doc": "workflow.md § 8"})
 
 
@@ -706,8 +342,7 @@ class GraphNode(Model):
     shows: Shows | None = Describe(default=None, description="for a part or a stage, its block's one plain word")
     ports: list[GraphPort] = Describe(default_factory=list, description="the fields or the artifacts it takes or "
                                                                         "gives, each typed")
-    issues: list[_issues.Issue] = Describe(default_factory=list, description="the findings that name it",
-                                           title="findings")
+    issues: list[Issue] = Describe(default_factory=list, description="the findings that name it", title="findings")
     files: list[NodeFile] = Describe(default_factory=list, description="for a part, its files with their text; none for an "
                                  "object or a stage", json_schema_extra={"doc": "web.md § 8.3"})
     keys: list[Field] = Describe(default_factory=list, description="for a part, every key its file may hold, with its "
@@ -718,9 +353,9 @@ class GraphNode(Model):
     run: list[Fact] = Describe(default_factory=list, description="for a stage, its run part: what only the machine's "
                                "runs give — the environment it runs in, whether it converged, what its newest run "
                                "read, its sets' count; none without a machine", json_schema_extra={"doc": "web.md § 7.6"})
-    opens: Action | None = Describe(default=None, title="folder", description="for a stage on a machine, the line that "
-                                    "opens its folder; none without a machine, or before prep writes the folder",
-                                    json_schema_extra={"doc": "web.md § 7.6"})
+    opens: Action | None = Describe(default=None, title="folder", description="for a stage on a machine, the "
+                                            "line that opens its folder; none without a machine, or before prep "
+                                            "writes the folder", json_schema_extra={"doc": "web.md § 7.6"})
     record: list[Named] = Describe(default_factory=list, description="for a stage, the parts and stages its record "
                                    "names: what it is made from", json_schema_extra={"doc": "workflow.md § 3"})
     engine: str | None = Describe(default=None, description="for a stage of a kind keyed by the engine, its engine; "
@@ -792,8 +427,8 @@ class RefusalAnswer(Model):
     message: str = Describe(description="why: its sentence written whole")
     sentence: Sentence = Describe(description="why, its template and its values kept apart, each value by its name",
                                   json_schema_extra={"doc": "core.md § 12"})
-    issues: list[_issues.Issue] = Describe(default_factory=list, description="the findings it rests on, every one, "
-                                           "shown before its sentence", json_schema_extra={"doc": "core.md § 9"})
+    issues: list[Issue] = Describe(default_factory=list, description="the findings it rests on, every one, shown "
+                                   "before its sentence", json_schema_extra={"doc": "core.md § 9"})
     next: list[Action] = Describe(default_factory=list, description="what you may do instead")
 
     @classmethod
@@ -820,9 +455,9 @@ class OperationInfo(Model):
 
     name: str = Describe(description="`group.verb`")
     description: str = Describe(description="its help")
-    effect: Effect = Describe(description="whether it only reads, run at once, or changes or removes, planned and run "
-                                          "once you agree",
-                              json_schema_extra={"doc": "api.md § 2"})
+    effect: Effect = Describe(description="whether it only reads, run at once, or changes or removes, "
+                                                  "planned and run once you agree",
+                                      json_schema_extra={"doc": "api.md § 2"})
     group: str = Describe(description="its command group, `\"\"` for none", json_schema_extra={"doc": "api.md § 6"})
     words: list[str] = Describe(description="its command, the words after `femkit`, as the command line spells it",
                                 json_schema_extra={"doc": "api.md § 4.1"})
@@ -845,7 +480,7 @@ class Shown(Model):
     model_config = ConfigDict(extra="allow", frozen=True)
 
     report: Report = Describe(description="what the command shows", json_schema_extra={"doc": "web.md § 7.7"})
-    issues: list[_issues.Issue] = Describe(default_factory=list, description="its findings")
+    issues: list[Issue] = Describe(default_factory=list, description="its findings")
     live: bool = Describe(default=False, description="whether what it shows may change with no action of the "
                                                      "page's: the page reads it again at an interval while it is so",
                           json_schema_extra={"doc": "web.md § 9.1"})
@@ -897,8 +532,3 @@ class Image(Model):
     type: str = Describe(description="its media type")
     data: str = Describe(description="its bytes, in base64")
 
-
-# The findings a graph's node holds are `Issue`s, whose next steps are this module's `Action`s: the
-# module is bound here, at the end, so either module may be imported first. Each model above that
-# names it is completed when it is first used.
-import femkit.core.issues as _issues  # noqa: E402

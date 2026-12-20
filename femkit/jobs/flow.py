@@ -22,12 +22,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Literal, Mapping, get_args
 
-from femkit.core import persist, reports, states, text, view
+from femkit.core import actions, reports, schema, states
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import render_arguments
-from femkit.core.sentence import lines, say
+from femkit.core.sentence import count, lines, say
 from femkit.core.view import Fact, Graph
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
@@ -112,16 +112,16 @@ def located(opened: Opened, t: ChosenMachine, path: Path) -> str:
         else opened.project.relative(Path(path))
 
 
-def other(opened: Opened, t: ChosenMachine) -> view.OtherMachine | None:
+def other(opened: Opened, t: ChosenMachine) -> actions.OtherMachine | None:
     """The machine ``t`` as a step for it is made (workflow.md § 7; web.md § 7.2): none for this one;
     another by its name, its lines typed in the project's folder there."""
-    return None if t.here else view.OtherMachine(t.name, opened.project.folder)
+    return None if t.here else actions.OtherMachine(t.name, opened.project.folder)
 
 
-def there(opened: Opened, t: ChosenMachine, action: view.Action) -> view.Action:
+def there(opened: Opened, t: ChosenMachine, action: actions.Action) -> actions.Action:
     """A next step as the machine takes it (workflow.md § 7; web.md § 7.2), by the core's one way
-    (`view.at`)."""
-    return view.at(action, other(opened, t))
+    (`actions.at`)."""
+    return actions.at(action, other(opened, t))
 
 
 # ------------------------------------------------------------------ the outputs, opened
@@ -132,7 +132,7 @@ class StageOutput:
     lines that open it."""
 
     file: Path
-    actions: list[view.Action]
+    actions: list[actions.Action]
 
 
 def outputs(ctx: Context, derived: Derived, t: ChosenMachine, seen: Mapping[str, states.Seen]
@@ -149,7 +149,7 @@ def outputs(ctx: Context, derived: Derived, t: ChosenMachine, seen: Mapping[str,
         for role, ty in s.gives.items() if run is not None else ():
             if s.sets and (s.handed is not None or artifacts[ty].form is not None):
                 continue                        # one file for each set of its case's loop, none for the run
-            a, file, actions = artifacts[ty], run / artifacts[ty].file, []
+            a, file, opening = artifacts[ty], run / artifacts[ty].file, []
             if a.opened is not None:
                 tools = catalogue.tools(ctx)
                 env = tools.environment(tools.meshers[a.opened.tool], derived.engine)
@@ -161,9 +161,9 @@ def outputs(ctx: Context, derived: Derived, t: ChosenMachine, seen: Mapping[str,
                         say("the outputs made in {env} are shown without the command that opens them: {why}", env=env,
                             why=exc.sentence)))
                 else:
-                    actions = [there(derived.opened, t, view.shell(" && ".join([*entry.lines, shlex.join(
+                    opening = [there(derived.opened, t, actions.shell(" && ".join([*entry.lines, shlex.join(
                         render_arguments(a.opened.command, {"file": located(derived.opened, t, file)}))])))]
-            out[(s.address, role)] = StageOutput(file=file, actions=actions)
+            out[(s.address, role)] = StageOutput(file=file, actions=opening)
     return out, list(said.values())
 
 
@@ -214,10 +214,10 @@ def unused_said(found: Unused) -> list[str]:
     its path; none where there are none (workflow.md § 7)."""
     said = []
     if found.stages:
-        said.append(reports.line(STUDY_FLOW, "unused_stages", count=say(text.count(len(found.stages), "stage folder")),
+        said.append(reports.line(STUDY_FLOW, "unused_stages", count=say(count(len(found.stages), "stage folder")),
                                  folders=found.stages))
     if found.jobs:
-        said.append(reports.line(STUDY_FLOW, "unused_jobs", count=say(text.count(len(found.jobs), "job folder")),
+        said.append(reports.line(STUDY_FLOW, "unused_jobs", count=say(count(len(found.jobs), "job folder")),
                                  folders=found.jobs))
     return said
 
@@ -291,14 +291,14 @@ def read_in_words(ctx: Context, run: Path, named: Callable[[Path], Any] | None =
     return str(lines(said, "; ")) if said else ""
 
 
-def run_status(ctx: Context, run: Path) -> persist.Read:
+def run_status(ctx: Context, run: Path) -> schema.Read:
     """A solve's run-status record in its run, read by its one model (models.md § 9.1): the artifact
     type `stages.toml` declares it by, `status`."""
     file = catalogue.artifacts(ctx)[catalogue.stages(ctx).status].file
-    return persist.read_record(run / file, document(documents.STATUS))
+    return schema.read_record(run / file, document(documents.STATUS))
 
 
-def converged(held: persist.Read) -> Converged:
+def converged(held: schema.Read) -> Converged:
     """Whether a solve's solver converged, from its run-status record, in the one word every
     command shows it by (models.md § 9.1, a column of its own): `no` where one of its solves did
     not, `yes` where each did, `not reported` where the engine said nothing of one, or the record
@@ -307,11 +307,11 @@ def converged(held: persist.Read) -> Converged:
     return NO if False in found else YES if found and all(found) else NOT_REPORTED
 
 
-def held_findings(seen: states.Seen, actions: list[view.Action]) -> list[Issue]:
+def held_findings(seen: states.Seen, steps: list[actions.Action]) -> list[Issue]:
     """The findings that hold a stage back, as the held-back record keeps them, each with the stage's
-    next steps, ``actions`` (workflow.md § 6; jobs.md § 5.5, row 1): what a card and `case show` carry
+    next steps, ``steps`` (workflow.md § 6; jobs.md § 5.5, row 1): what a card and `case show` carry
     of it, the line and its row's reason; none for a stage not held back."""
-    return [f.model_copy(update={"next": tuple(actions)}) for f in seen.facts.held_back]
+    return [f.model_copy(update={"next": tuple(steps)}) for f in seen.facts.held_back]
 
 
 def drawn(ctx: Context, c: Checking, derived: Derived, placed: Mapping[str, Placed], t: ChosenMachine,
@@ -338,11 +338,11 @@ def drawn(ctx: Context, c: Checking, derived: Derived, placed: Mapping[str, Plac
         now = seen[node.address]
         ports = [p.model_copy(update={"file": str(o.file), "actions": o.actions})
                  if p.side == "out" and (o := made.get((node.address, p.name))) is not None else p for p in node.ports]
-        actions = [there(derived.opened, t, a) for a in now.next]
+        steps = [there(derived.opened, t, a) for a in now.next]
         nodes.append(node.model_copy(update={
-            "state": now.state.value, "shows": now.word, "ports": ports, "actions": actions,
-            "issues": [*node.issues, *held_findings(now, actions)],
+            "state": now.state.value, "shows": now.word, "ports": ports, "actions": steps,
+            "issues": [*node.issues, *held_findings(now, steps)],
             "run": facts(ctx, placed[node.address], shown, now, named),
-            "opens": view.entering(located(derived.opened, t, placed[node.address].folder), other(derived.opened, t))
+            "opens": actions.entering(located(derived.opened, t, placed[node.address].folder), other(derived.opened, t))
             if now.facts.there else None}))
     return g.model_copy(update={"nodes": nodes})

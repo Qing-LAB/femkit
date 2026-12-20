@@ -16,7 +16,7 @@ from typing import Mapping
 
 from pydantic import Field
 
-from femkit.core import persist
+from femkit.core import persist, schema
 from femkit.core.operations import Context
 from femkit.core.schema import Model, validate
 from femkit.jobs import layout
@@ -72,10 +72,10 @@ def write(ctx: Context, folder: Path, request: JobRequest, files: Mapping[str, b
     return persist.write_folder(folder, {named.name("request"): text.encode("utf-8"), **files, **(prepared or {})})
 
 
-def prepared(ctx: Context, folder: Path) -> persist.Read:
+def prepared(ctx: Context, folder: Path) -> schema.Read:
     """``folder``'s `prepared.json`, or a run's copy of it (jobs.md § 3, step 7): there or not, and,
     where it does not read, why."""
-    return persist.read_record(folder / layout.read_once(ctx).name("prepared"), Prepared)
+    return schema.read_record(folder / layout.read_once(ctx).name("prepared"), Prepared)
 
 
 def copies(ctx: Context, inputs: list[str]) -> list[str]:

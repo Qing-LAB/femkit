@@ -1,7 +1,7 @@
 """The one way femkit runs the person's Python (framework.md §§ 5, 6; models.md §§ 3, 5.2): the one
 static reader of a file of their functions, told what it may import and the module it is given,
 each function's signature read for its caller to hold; the one check of a typed value a function
-returned; and the one reader of the one store, `persist.read_record`, through netCDF4 under one
+returned; and the one reader of the one store, `schema.read_record`, through netCDF4 under one
 process-wide lock (core.md § 4). The store's writer and an array's check run through xarray, which
 the control environment does not hold: their tests are the engine tier's (tests/engine/test_person.py)."""
 
@@ -14,7 +14,7 @@ from typing import ClassVar, Literal
 import pytest
 from pydantic import Field
 
-from femkit.core import persist
+from femkit.core import schema
 from femkit.core.schema import Model
 from femkit.core.sentence import Piece
 from femkit.core import python
@@ -111,8 +111,9 @@ class Stored(Model):
     variables: dict[str, Point]
 
 
-def stored(path: Path, schema: int = 2, **variables) -> Path:
-    """A netCDF file holding ``variables`` along `point`, its attributes `schema` and `study`."""
+def stored(path: Path, version: int = 2, **variables) -> Path:
+    """A netCDF file holding ``variables`` along `point`, its attributes `schema`, ``version``, and
+    `study`."""
     import netCDF4
     import numpy
     with netCDF4.Dataset(str(path), "w", auto_complex=True) as ds:
@@ -122,7 +123,7 @@ def stored(path: Path, schema: int = 2, **variables) -> Path:
             v = ds.createVariable(name, array.dtype, ("point",))
             v[:] = array
             v.units = "m"
-        ds.setncattr("schema", schema)
+        ds.setncattr("schema", version)
         ds.setncattr("study", "potential_distribution")
     return path
 
@@ -133,21 +134,21 @@ def test_a_netcdf_file_of_the_store_is_read_by_its_model_its_schema_checked(tmp_
     types, a complex one as complex — or if one stating another `schema`, or one that is no netCDF,
     reads, or an absent one is there (core.md § 4: "Every file femkit writes is read back by one
     reader", "Every such file states its shape (`schema`)"; models.md § 3: the store "has one reader
-    in the control process, `persist.read_record`")."""
+    in the control process, `schema.read_record`")."""
     file = stored(tmp_path / "values.nc", gap=[1e-8, 2e-8], layers=[2, 5], amplitude=[1 + 0.5j, -1j])
-    held = persist.read_record(file, Stored)
+    held = schema.read_record(file, Stored)
     assert held.reads, held.problem
     assert held.value.attributes.study == "potential_distribution"
     assert {n: v.values for n, v in held.value.variables.items()} == {
         "gap": [1e-8, 2e-8], "layers": [2, 5], "amplitude": [1 + 0.5j, -1j]}
     assert type(held.value.variables["layers"].values[0]) is int
     assert held.value.variables["gap"].attributes == {"units": "m"}
-    other = persist.read_record(stored(tmp_path / "other.nc", schema=1, gap=[1.0]), Stored)
+    other = schema.read_record(stored(tmp_path / "other.nc", version=1, gap=[1.0]), Stored)
     assert other.there and not other.reads and "schema" in str(other.problem)
     (tmp_path / "text.nc").write_text("no netCDF")
-    broken = persist.read_record(tmp_path / "text.nc", Stored)
+    broken = schema.read_record(tmp_path / "text.nc", Stored)
     assert broken.there and not broken.reads
-    assert not persist.read_record(tmp_path / "absent.nc", Stored).there
+    assert not schema.read_record(tmp_path / "absent.nc", Stored).there
 
 
 def test_every_read_of_the_store_holds_the_one_process_wide_lock(tmp_path):
@@ -158,7 +159,7 @@ def test_every_read_of_the_store_holds_the_one_process_wide_lock(tmp_path):
     file = stored(tmp_path / "values.nc", gap=[1.0])
     done = threading.Event()
     with store.LOCK:
-        reader = threading.Thread(target=lambda: (persist.read_record(file, Stored), done.set()))
+        reader = threading.Thread(target=lambda: (schema.read_record(file, Stored), done.set()))
         reader.start()
         assert not done.wait(0.5)
     assert done.wait(10)

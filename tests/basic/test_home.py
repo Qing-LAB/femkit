@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from femkit.core import dirs
+from femkit.core import dirs, homerule, paths
 from femkit.core.errors import UsageError
 from femkit.core.sentence import Piece
 from tests.kit import refused, run
@@ -51,10 +51,10 @@ def test_schema_check_holds_the_home_rule_to_its_model_at_its_key(definitions, o
     """Fails if `schema check` passes a home rule that breaks its model — a folder of the home
     missing — so a command would first meet it while it reads the home (config.md § 2; core.md § 3)."""
     from tests import kit
-    kit.rewrite(definitions / dirs.HOME_RULE, old, new)
+    kit.rewrite(definitions / homerule.FILE, old, new)
     result = run("schema.check")
     found = [i.sentence.values for i in result.issues if i.code == "definition-invalid"
-             and Path(i.subject) == definitions / dirs.HOME_RULE]
+             and Path(i.subject) == definitions / homerule.FILE]
     assert not result.ok() and any(v["at"] == (Piece(where, True),) and Piece(said, True) in v["reason"]
                                    for v in found), found
 
@@ -66,7 +66,7 @@ def test_git_keeps_out_every_folder_of_a_home_pointed_into_the_checkout():
     of femkit's home as `femkit/data/home.toml` names them")."""
     import subprocess
     places = dirs.rule().folders.model_dump().values()
-    found = subprocess.run(["git", "check-ignore", "--stdin", "-v", "-n"], cwd=dirs.checkout(), capture_output=True,
+    found = subprocess.run(["git", "check-ignore", "--stdin", "-v", "-n"], cwd=paths.checkout(), capture_output=True,
                            text=True, input="".join(f"{place}/a-file\n" for place in places), timeout=30)
     kept_out = {line.split("\t")[1].split("/")[0] for line in found.stdout.splitlines()
                 if not line.startswith("::")}
@@ -86,9 +86,9 @@ def test_git_keeps_none_of_what_femkit_generates_but_the_install_scripts_data():
     from femkit.server import build
     from tests.kit import ctx
     registry.operations()                # femkit's start: what `schema docs` reads of the registry, handed
-    written = [str(path.relative_to(dirs.checkout())) for path in reference.generated(ctx())]
-    asked = [*written, str((build.static_dir() / build.BUILT).relative_to(dirs.checkout()))]
-    found = subprocess.run(["git", "check-ignore", "--stdin", "-v", "-n"], cwd=dirs.checkout(), capture_output=True,
+    written = [str(path.relative_to(paths.checkout())) for path in reference.generated(ctx())]
+    asked = [*written, str((build.static_dir() / build.BUILT).relative_to(paths.checkout()))]
+    found = subprocess.run(["git", "check-ignore", "--stdin", "-v", "-n"], cwd=paths.checkout(), capture_output=True,
                            text=True, input="".join(f"{path}\n" for path in asked), timeout=30)
     ignored = {line.split("\t")[1] for line in found.stdout.splitlines() if not line.startswith("::")}
     kept = str(SCRIPT_DATA)

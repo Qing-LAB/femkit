@@ -1,7 +1,7 @@
 """The one mapping between a request's fields and a command's arguments (api.md § 4.1), and the
 command line's own declaration (api.md §§ 4.2, 4.4).
 
-The command line builds its parameters by it, and an `Action` (core/view.py) is written as the
+The command line builds its parameters by it, and an `Action` (core/actions.py) is written as the
 command a person types by it — so a next step, wherever it is made, is the command the adapter
 would accept. What the command line says of its own — its own options, the question that asks
 consent, its headings and the lines its progress writes — is data, `femkit/data/commandline.toml`,
@@ -19,7 +19,7 @@ from typing import Any, Iterable, Literal, Mapping
 from pydantic import BaseModel, Field
 from pydantic.fields import FieldInfo
 
-from femkit.core import dirs
+from femkit.core import paths
 from femkit.core.schema import Model, alternatives, closed, field_extras, items_of, load_toml, templated
 from femkit.core.sentence import Sentence, one_of, say, word
 
@@ -30,6 +30,9 @@ ARGUMENT = {"cli": "argument"}
 WORDS = {"cli": "words"}
 #: The command line's declaration, in `femkit/data/`.
 FILE = "commandline.toml"
+#: The command a person types, as `env bootstrap` writes it and links it (envs.md § 8.3): every printed
+#: command starts with it (api.md § 4.4).
+COMMAND = "femkit"
 
 #: How an option of the command line's own is spelt: `--name`, or one letter, `-y`.
 FLAG = r"--[a-z][a-z-]*|-[a-z]"
@@ -173,7 +176,7 @@ def load(root: Path) -> CommandLine:
 def declared() -> CommandLine:
     """The command line's declaration, read from the checkout's definitions once, when first asked
     (api.md § 4): what every text of the command line's own is read from."""
-    return load(dirs.definitions())
+    return load(paths.definitions())
 
 
 def unwrap(annotation: Any) -> tuple[Any, bool]:
@@ -289,7 +292,7 @@ def words(operation: str, request: type[BaseModel], values: Mapping[str, Any],
 def typed(args: list[str]) -> str:
     """A femkit command as a person types it: `femkit ARGS`, each word quoted only when it
     needs it — the command the declaration names, the one `env bootstrap` links (envs.md § 8.3)."""
-    return " ".join([dirs.COMMAND, *(word(a) for a in args)])
+    return " ".join([COMMAND, *(word(a) for a in args)])
 
 
 def metavar(name: str, field: FieldInfo) -> str:

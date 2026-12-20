@@ -60,7 +60,7 @@ def document(kind: str) -> type[Model]:
     `status.json`, `shared.json`, a geometry's `groups.json`, each document a stage is handed —
     derived from its one shape, `femkit/programs/documents.py`'s `SHAPES`, the one home of its
     fields: each key of the shape a field typed as the shape types it, exactly those keys, and its
-    `schema` the one its kind is written under (models.md § 2). What `persist.read_record` reads such
+    `schema` the one its kind is written under (models.md § 2). What `schema.read_record` reads such
     a document by, and a stage's `stage.json` holds its documents by (jobs.md § 5.1; workflow.md
     § 4); the same model each time it is asked. It lies here, below both layers, since a stage's
     record holds documents and a run's records are documents (framework.md § 7.1)."""

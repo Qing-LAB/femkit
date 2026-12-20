@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 from femkit.core import clock, dirs
-from femkit.core.persist import move, open_private, read_bytes, read_record, remove, write_json
+from femkit.core.persist import move, open_private, read_bytes, remove, write_json
 from femkit.core.process import Identity
 
 SOCKET_NAME = "sock"          # <name> of a server on a Unix socket; a TCP server's is its port
@@ -158,9 +158,10 @@ def _shape() -> type:
 
 
 def read_pidfile(path: Path) -> Pidfile | None:
-    """The pidfile at ``path``, by the one reader of a file femkit writes (`persist.read_record`,
+    """The pidfile at ``path``, by the one reader of a file femkit writes (`schema.read_record`,
     core.md § 4); None when it is absent or does not read as one — one stating another shape, or
     none, among them."""
+    from femkit.core.schema import read_record  # here, not at the top: the supervisor imports this module (web.md § 4)
     held = read_record(path, _shape()).value
     return None if held is None else Pidfile(**{f.name: getattr(held, f.name) for f in fields(Pidfile)})
 

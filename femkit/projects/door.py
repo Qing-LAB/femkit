@@ -87,14 +87,13 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Literal, Mapping
 
 
-from femkit.core import clock, persist, view
+from femkit.core import actions, clock, persist, schema, view
+from femkit.core.actions import Action
 from femkit.core.errors import Refusal, Refused, UsageError
-from femkit.core.text import count
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, Problem, key_path, load_text, references as cited, render
-from femkit.core.sentence import Sentence, parsed, say, spoken
-from femkit.core.view import Action
+from femkit.core.sentence import Sentence, count, parsed, say, spoken
 from femkit.definitions import catalogue
 from femkit.projects import layout as layouts
 from femkit.projects import addresses, names, placed, schemas
@@ -174,7 +173,7 @@ class Opened:
     libraries: dict[str, OpenedLibrary] = field(default_factory=dict)    # each kind's global library, by the kind
     cases: dict[str, dict[str, str]] = field(default_factory=dict)       # each case's file, by its study, then its
                                                                          # ID, found by the layout's form
-    outputs: dict[tuple[str, type], persist.Read] = field(default_factory=dict)   # each of femkit's outputs read,
+    outputs: dict[tuple[str, type], schema.Read] = field(default_factory=dict)   # each of femkit's outputs read,
                                                                          # by its path and its model, once
     as_is: "Opened | None" = None                                 # where it is built from another side's bytes
                                                                   # with a text in place (`with_texts`), that side
@@ -531,9 +530,9 @@ def _take(opened: Opened, kind: str, wanted: Iterable[str], context: dict,
 def seeding() -> Action:
     """What makes a projects root's global library, where it has none yet: the next `project new`,
     which makes it holding femkit's shipped parts (materials.md § 4)."""
-    return view.command(PROJECT_NEW, note="a new project makes your global library, with femkit's materials",
-                        fills=[view.Fill(field="name", label="the new project's name"),
-                               view.Fill(field="source", label="a template, or a project to copy")])
+    return actions.command(PROJECT_NEW, note="a new project makes your global library, with femkit's materials",
+                           fills=[actions.Fill(field="name", label="the new project's name"),
+                                  actions.Fill(field="source", label="a template, or a project to copy")])
 
 
 def load_library(opened: Opened, kind: str, wanted: Iterable[str], units: Any) -> None:
@@ -664,15 +663,15 @@ def read_output(opened: Opened, relative: str, *, binary: bool = False) -> str |
     return persist.read_bytes(path) if binary else persist.read_text(path)
 
 
-def read_record(opened: Opened, relative: str, model: type) -> persist.Read:
+def read_record(opened: Opened, relative: str, model: type) -> schema.Read:
     """One of femkit's own outputs in the project, by its model — a case's file, a study's kept
-    definitions — read by the core's one reader of a file femkit writes (`persist.read_record`,
+    definitions — read by the core's one reader of a file femkit writes (`schema.read_record`,
     core.md § 4), by its POSIX path from the project's folder, once for the opened project however
     often it is asked (projects.md § 6): absent, read, or why it does not; refused, `not-femkits`,
     outside a folder femkit writes (projects.md §§ 6, 7)."""
     path = _output(opened, relative)
     if (relative, model) not in opened.outputs:
-        opened.outputs[(relative, model)] = persist.read_record(path, model)
+        opened.outputs[(relative, model)] = schema.read_record(path, model)
     return opened.outputs[(relative, model)]
 
 
@@ -1157,9 +1156,9 @@ def file(opened: Opened, address: Address) -> view.NodeFile:
     except UsageError:
         return view.NodeFile(address=str(address), path=path)
     kept = held.sha256 if held is not None else opened.sha256[part.file]
-    save = view.command(PROJECT_SAVE, label=f"save {path}", note="saves it as typed, showing first what changes",
-                        project=opened.project.name, address=str(address), sha256=kept,
-                        fills=[view.Fill(field="text", label="the file's new text, as typed")])
+    save = actions.command(PROJECT_SAVE, label=f"save {path}", note="saves it as typed, showing first what changes",
+                           project=opened.project.name, address=str(address), sha256=kept,
+                           fills=[actions.Fill(field="text", label="the file's new text, as typed")])
     return view.NodeFile(address=str(address), path=path, text=read, sha256=kept, save=save)
 
 

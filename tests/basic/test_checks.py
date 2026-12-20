@@ -26,10 +26,10 @@ from femkit.core.operations import SilentObserver
 from femkit.definitions.models import Agreement, Check, Expectation
 from femkit.programs.outputs import Output
 from femkit.programs import junit
-from femkit.core.schema import render
+from femkit.core.schema import read_record, render
 from femkit.definitions import catalogue
 from femkit.envs import checks, layout, state as state_module
-from femkit.core.persist import read_record, write_toml
+from femkit.core.persist import write_toml
 from femkit.envs.records import CheckOutcome, ChecksRecord
 from femkit.envs.state import facts, observe
 

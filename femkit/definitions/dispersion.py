@@ -20,7 +20,7 @@ from typing import Any, Literal, Mapping
 
 from pydantic import Field, ValidationInfo, model_validator
 
-from femkit.core import dirs, persist
+from femkit.core import paths, persist
 from femkit.core.markdown import headings
 from femkit.core.schema import Measure, Model, Number, as_quantity, refuse
 from femkit.core.sentence import Sentence, say, spoken
@@ -112,7 +112,7 @@ class Dispersion(Model):
     def _declared(self, info: ValidationInfo) -> "Dispersion":
         units = (info.context or {}).get("units")
         problems: list[tuple[tuple, Sentence]] = []
-        science = persist.read_text(dirs.checkout() / self.science)
+        science = persist.read_text(paths.checkout() / self.science)
         if science is None:
             problems.append((("science",), say("{science} does not exist", science=self.science)))
         anchors = {h.anchor for h in headings(science)} if science is not None else set()

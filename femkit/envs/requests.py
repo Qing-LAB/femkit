@@ -3,8 +3,8 @@ that runs them, so a next step can name one without importing that code (web.md 
 
 from __future__ import annotations
 
-from femkit.core.view import Verb
 
+from femkit.core.actions import Verb
 from femkit.core.commandline import ARGUMENT
 from femkit.core.schema import Model
 from pydantic import Field

@@ -185,7 +185,8 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **14w**, the layers: B, the core in one line. Then 14x.
+1. [ ] **14w**, the layers: C, the domains, the registry and the surfaces.
+   Then 14x.
 2. [ ] T's slices 2–5 (15–18), 18b, 18c, 18d.
 3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
@@ -219,7 +220,7 @@ has not given yet; such an item is built only after it.
     an answer today:
     - One-line JSON written and read by hand beside `persist.json_text` and
       `json_value`: the event log, the lock's line, the supervisor's
-      arguments, a request's copy in `view`, a kept definition's axes.
+      arguments, a request's copy in `actions`, a kept definition's axes.
     - Joins and words written by hand in tables' cells, beside the message
       renderer's one joiner (`core.md` § 12): prep's table (`to write`,
       `now`, `before`), `case show`'s cells, the run's read words in
@@ -307,14 +308,14 @@ framework level design is honored throughout this project")
 14w. [ ] The order inside each layer, and plain names (`framework.md`
     § 1.1; `core.md` § 1): one step, with its contract text, the tests the
     test designer lists, one builder, the tiers and one review:
-    - **B, the core in one line** (`core.md` § 1): "a next step" and what
-      makes one in `core/actions.py`, above the command line's mapping, a
-      refusal holding its steps by type alone; `persist.read_record` →
-      `schema.read_record`; `text.count` → `sentence.count`; femkit's
-      checkout in `paths`, `COMMAND` in `commandline`, `HOME_RULE` in
-      `homerule`; `config/settings.py`'s steps built from the verbs
-      femkit's start hands down; `models/definitions.py` importing
-      `models/study.py` at its top. M.
+    - **C, the domains, the registry and the surfaces** (the person,
+      2026-12-19: "yes, land and commit, then do step C"): rule 3 saying a
+      module is imported by its own name, and one way in a file, as the
+      module or by the names it gives, never renamed; every renamed import
+      under `femkit/` and `tests/` brought to it, and every file importing
+      a module both ways; each import inside a function in the registry,
+      `reference.py`, `server/` and `web/` moved to the top, or given its
+      reason under rule 1. M.
 14x. [ ] A script of the person's using femkit's `store` and `compare`, by
     the one name 14w gives them: the import the static reader allows, the
     modules a stage carries, what `project stubs` writes. After 14w. S–M.
@@ -1151,7 +1152,7 @@ the document `groups` tied by a declaration, not two literals in
 written by the command line as where it is in the page (`api.md` § 2,
 `surfaces`). Carried: the docs viewer's test pointing femkit at a checkout
 through what femkit already reads — its home, its context (F) — never a
-variable only a test sets, and not by replacing `dirs.checkout`; a test's request time limit
+variable only a test sets, and not by replacing `paths.checkout`; a test's request time limit
 set by the server's configuration, not by replacing `READ_TIMEOUT`. Left
 by R1: the controls of `views/Documents.tsx` on `Entry` and `Press`;
 `Workspace.css`'s surfaces reduced to arrangement; `Help.css`'s own focus

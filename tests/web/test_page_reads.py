@@ -18,7 +18,7 @@ import pytest
 from tests import kit
 from tests.kit import laplace, server_started, sleeper, tab, this_machine, wait_until  # noqa: F401 -- fixtures
 from femkit import page, registry
-from femkit.core import dirs
+from femkit.core import paths
 from femkit.definitions import theme as themes
 
 PROJECT, STUDY = "laplace_square", "potential_distribution"
@@ -30,12 +30,12 @@ SETTLES = 60
 
 def declared() -> page.Page:
     """The page declaration the server serves."""
-    return page.load(registry.offered(registry.operations(), "page"), dirs.definitions())
+    return page.load(registry.offered(registry.operations(), "page"), paths.definitions())
 
 
 def interval(name: str) -> float:
     """A wait of the theme's, `motion.timing`, in seconds (web.md § 10.1)."""
-    return themes.load(dirs.definitions()).motion.timing[name] / 1000
+    return themes.load(paths.definitions()).motion.timing[name] / 1000
 
 
 class Reads:

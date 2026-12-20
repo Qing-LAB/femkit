@@ -11,9 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from femkit.core import view
+from femkit.core import actions
+from femkit.core.actions import Action
 from femkit.core.operations import Context
-from femkit.core.view import Action
 from femkit.definitions.requests import SCHEMA_CHECK
 from femkit.projects import layout as layouts
 
@@ -42,5 +42,5 @@ def registered() -> tuple[Load, ...]:
     """Every file loaded before the server starts, in order: the project layout first, as the
     page's declaration names its kinds."""
     layout = Load(what="the project layout", code="layout-does-not-load",
-                  load=lambda ctx: layouts.load(ctx.definitions), next=(view.command(SCHEMA_CHECK),))
+                  load=lambda ctx: layouts.load(ctx.definitions), next=(actions.command(SCHEMA_CHECK),))
     return (layout, *_LOADS.values())

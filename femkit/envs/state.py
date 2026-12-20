@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Callable, Literal, Sequence
 
 from femkit.config import settings
-from femkit.core import eventlog, locks, states, text, view
+from femkit.core import actions, eventlog, locks, states
 from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -32,9 +32,8 @@ from femkit.definitions import catalogue
 from femkit.definitions.models import EnvironmentDefinition, ManagerKind, package_name, taken
 from femkit.envs import fingerprints, layout, manager
 
-from femkit.core.persist import read_record
-from femkit.core.schema import none_of
-from femkit.core.sentence import Sentence, lines, numeral, say
+from femkit.core.schema import none_of, read_record
+from femkit.core.sentence import Sentence, count, lines, numeral, say
 from femkit.envs.records import ChecksRecord, Manifest
 from femkit.envs.requests import ENV_LIST, LogRequest
 
@@ -164,7 +163,7 @@ class EnvFacts:
         if not absent or self.prefix_kind != "environment":
             return None
         return say("{name} lacks {n} of its {tools}: {items}", name=self.name, n=numeral(len(absent)),
-                   tools=say(text.count(len(self.opt_in_present), "developer tool")), items=opt_in_said(absent))
+                   tools=say(count(len(self.opt_in_present), "developer tool")), items=opt_in_said(absent))
 
     @property
     def opt_in_missing(self) -> list[OptIn]:
@@ -245,7 +244,7 @@ BINDING = states.Binding("environment", {
             # and what a task's sentence names (environment.toml's `[tasks]`)
             "managed": lambda f: f.managed,
             "folder": lambda f: f.prefix,
-            "checks": lambda f: say(text.count(len(f.declared_checks - f.device_checks), "CPU check"))},
+            "checks": lambda f: say(count(len(f.declared_checks - f.device_checks), "CPU check"))},
    reads=frozenset({"busy", "absent", "failing", "ready"}),   # read by envs, jobs and server
    acts=frozenset({"clean", INSTALL, "install --clean", "validate", VALIDATE_GPU}),
    tasks=frozenset({USE, VALIDATE, DELIVER, RESUME, BUILD, RESTART, REBUILD, DISCARD, DEV_TOOLS, REMOVE}))
@@ -296,21 +295,22 @@ class _Named:
     device_checks: frozenset[str] = frozenset()
 
 
-def steps(ctx: Context, name: str, state: Enum, where: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
+def steps(ctx: Context, name: str, state: Enum, where: actions.OtherMachine | None = None
+          ) -> tuple[actions.Action, ...]:
     """What ``state`` allows the environment ``name``, as its table gives each step (envs.md § 2.2)
     — for the machine ``where``, where it is another's record that lists it in that state, as
-    `view.at` takes each step there."""
-    return tuple(view.at(a, where) for a in machine(ctx).next(state, _Named(name)))
+    `actions.at` takes each step there."""
+    return tuple(actions.at(a, where) for a in machine(ctx).next(state, _Named(name)))
 
 
 def step(ctx: Context, name: str, state: Enum, action: str,
-         where: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
+         where: actions.OtherMachine | None = None) -> tuple[actions.Action, ...]:
     """The one step the row ``action`` of ``state`` is for the environment ``name``, as its table
     gives it (envs.md § 2.2) — for the machine ``where``, as `steps` takes it; none where the state
     allows no such action."""
     allowed = machine(ctx).allowed(state).get(action)
     found = allowed.next(_Named(name)) if allowed is not None else None
-    return (view.at(found, where),) if found is not None else ()
+    return (actions.at(found, where),) if found is not None else ()
 
 
 def usable(ctx: Context, name: str, by: str) -> EnvFacts:
@@ -396,7 +396,7 @@ TOOLS = states.Binding("developer_tools", {"opt_in_missing": lambda t: t.opt_in_
                        values={"name": lambda t: t.name})
 
 
-def tools_steps(ctx: Context, name: str, opt_in_missing: bool) -> tuple[view.Action, ...]:
+def tools_steps(ctx: Context, name: str, opt_in_missing: bool) -> tuple[actions.Action, ...]:
     """What the state of the environment ``name``'s developer tools allows, by their table's row
     (`developer_tools.toml`; api.md § 2.3): the install that adds them while one is missing
     (``opt_in_missing``), nothing otherwise — the one source of that step, for `env list`, `doctor`
@@ -412,8 +412,8 @@ def definition(ctx: Context, name: str) -> EnvironmentDefinition:
     of."""
     envs = catalogue.environments(ctx)
     if name not in envs:
-        raise UsageError(none_of(name, LogRequest, "name", ctx), (view.command(ENV_LIST),), code="no-such-environment",
-                         subject=name)
+        raise UsageError(none_of(name, LogRequest, "name", ctx), (actions.command(ENV_LIST),),
+                         code="no-such-environment", subject=name)
     return envs[name]
 
 

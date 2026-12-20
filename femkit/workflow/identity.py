@@ -37,7 +37,7 @@ from typing import Any, Callable, Literal, Mapping
 
 from pydantic import Field, create_model, model_serializer
 
-from femkit.core import persist, view
+from femkit.core import actions, persist, schema
 from femkit.core.operations import Context
 from femkit.core.schema import LENGTH, Measure, Model
 from femkit.core.sentence import Sentence, file_number, lines, say
@@ -282,11 +282,11 @@ def file(ctx: Context, folder) -> Path:
     return Path(folder) / named(ctx)
 
 
-def read(ctx: Context, folder) -> persist.Read:
+def read(ctx: Context, folder) -> schema.Read:
     """The record of the stage in ``folder``, as its `stage.json` says, in whichever machine's run
     folder it lies (workflow.md § 4): there or not, and, where it does not read in the shape femkit
     writes, why — a file stating another shape does not load (models.md § 2)."""
-    return persist.read_record(file(ctx, folder), StageFile)
+    return schema.read_record(file(ctx, folder), StageFile)
 
 
 def programs_in(templates: list[list[str] | None], registry: Mapping[str, Any]) -> list[str]:
@@ -312,7 +312,7 @@ class Handing:
     status: str
     formulation: Any
     opened: door.Opened
-    check: tuple[view.Action, ...]
+    check: tuple[actions.Action, ...]
     formulations: Mapping[str, Any] = dataclasses.field(default_factory=dict)
     dimensions: Mapping[str, Any] = dataclasses.field(default_factory=dict)
     whole: frozenset[str] = frozenset()       # each definition declared an `int`, handed as a whole number
@@ -403,7 +403,7 @@ def solve_of(s: Any) -> Any:
     return next(i.source for i in s.takes.values() if i.source.declared.sourced("outputs") == "form")
 
 
-def handed_whole(values: Mapping[str, Any], s: Any, layout: Any, check: tuple[view.Action, ...]) -> None:
+def handed_whole(values: Mapping[str, Any], s: Any, layout: Any, check: tuple[actions.Action, ...]) -> None:
     """Refused, `no-single-value`, where a value a stage's script reads has no single number at its case —
     a definition that is an array, a material's table or model, one material with two values, two
     materials of one name (`defs.NoSingleValue`) — naming the chain, its subject the script (models.md

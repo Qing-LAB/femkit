@@ -20,7 +20,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import commandline, dirs, locks, persist, states, text, view
+from femkit.core import actions, commandline, dirs, locks, paths, persist, states, text
 from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -33,7 +33,8 @@ from femkit.envs.manager import VARIABLE, resolve
 
 STAMP = "control.sha256"           # in the control prefix's records; written last by the install script
 LINK_RECORD = "control.link"       # beside it: where `env bootstrap` linked the `femkit` command (envs.md § 8.3)
-LAUNCHER = layout.BIN / dirs.COMMAND  # in the control prefix: the `femkit` command `env bootstrap` writes (§ 8.3)
+#: In the control prefix: the `femkit` command `env bootstrap` writes (§ 8.3).
+LAUNCHER = layout.BIN / commandline.COMMAND
 LAUNCHER_SOURCE = "launcher.sh"    # in femkit/data/: that command's one source, which `launcher_text` fills
 #: Under the home folder: where `env bootstrap` links the `femkit` command where neither `--bin` nor
 #: the link's record names a folder — one most shells put on their path once it exists (envs.md § 8.3).
@@ -43,7 +44,7 @@ LINK_FOLDER = Path(".local") / "bin"
 #: into launcher.sh and written into the script's data.
 START_FLAGS = ("-I",)
 ENTRY = Path("femkit") / "__main__.py"
-COMMAND = f"{dirs.COMMAND} command"   # what bootstrap's plan and outcome call its part that writes and links it
+COMMAND = f"{commandline.COMMAND} command"   # what bootstrap's plan and outcome call its part that writes and links it
 SCRIPT_DATA = dirs.INSTALL_SCRIPT.with_name("install-env-data.sh")   # in the checkout: the install script's
                                                                      # data, which it sources by this name (§ 8)
 
@@ -101,9 +102,9 @@ def script_data(ctx: Context) -> str:
     home = catalogue.home(ctx)
     words = catalogue.load(ctx).commandline.words
     group = group_name(requests.ENV_INSTALL.name)                  # by the one function (api.md § 6)
-    changing = [commandline.verb_words(v.name)[-1] for v in view.verbs()
+    changing = [commandline.verb_words(v.name)[-1] for v in actions.verbs()
                 if v.effect != "reads" and group_name(v.name) == group]
-    definitions = dirs.definitions().relative_to(dirs.checkout())
+    definitions = paths.definitions().relative_to(paths.checkout())
     records = layout.records(Path())
     out = ["# What scripts/install-env.sh reads of femkit's declarations (envs.md § 8), written by",
            "# `femkit schema docs` from them; a basic test fails when it is not what they give now.",
@@ -131,7 +132,7 @@ def script_data(ctx: Context) -> str:
            f"HOME_LOCKS={shlex.quote(home.folders.locks)}",
            f"CONTROL_LOCK={shlex.quote(locks.lock_name(dirs.CONTROL))}",
            "# The line that lists the web servers running, each of which uses the control environment.",
-           f"SERVERS={shlex.quote(view.command(view.verb(SERVERS)).command)}",
+           f"SERVERS={shlex.quote(actions.command(actions.verb(SERVERS)).command)}",
            "# The command line's own words for a refusal and the heading of its next steps: {reason} and",
            "# {sentence} are filled by the script; INSTEAD is the sentence of a refusal's next steps.",
            f"REFUSED={shlex.quote(words.refused)}",
@@ -245,7 +246,7 @@ def written(ctx: Context, launcher: bytes | None, python: Path) -> bool:
         return False
     mark = "\x00"   # no shell word holds it: it stands for the manager's
     before, after = (part.encode("utf-8", "surrogateescape") for part in
-                     launcher_text(ctx, dirs.checkout(), python, mark).split(shell_word(mark), 1))
+                     launcher_text(ctx, paths.checkout(), python, mark).split(shell_word(mark), 1))
     held = launcher[len(before):len(launcher) - len(after)]
     return (len(launcher) > len(before) + len(after) and launcher.startswith(before) and launcher.endswith(after)
             and held.startswith(b"'") and held.endswith(b"'") and b"\n" not in held)
@@ -279,8 +280,8 @@ def not_a_link(at: Path) -> UsageError:
     """The refusal of a file of the person's at the link, which bootstrap never replaces, with the line
     that moves it aside (envs.md § 8.3)."""
     return UsageError(say("{file} is a file of yours, not femkit's link; nothing is changed there", file=at),
-                      (view.shell(f"mv {shlex.quote(str(at))} {shlex.quote(str(at))}.yours",
-                                  note="then run bootstrap again"),),
+                      (actions.shell(f"mv {shlex.quote(str(at))} {shlex.quote(str(at))}.yours",
+                                     note="then run bootstrap again"),),
                       code="not-a-link", subject=str(at))
 
 
@@ -313,13 +314,13 @@ def linking(ctx: Context, folder: Path | None) -> tuple[Linking | None, list[Iss
         raise Refused(say("the {label} is {state}", label=say(m.label or ""), state=state.value), m.next(state, f),
                       code="control-absent", subject=COMMAND)
     folder = folder or (f.link.parent if f.link else Path.home() / LINK_FOLDER)
-    at, launcher = folder / dirs.COMMAND, where / LAUNCHER
+    at, launcher = folder / commandline.COMMAND, where / LAUNCHER
     issues = [] if on_path(ctx, folder) else [Issue(
         severity="info", code="not-on-path", subject=str(folder),
         sentence=say("{folder} is not on this shell's PATH: add this line to your {rc}, or enter the control "
                      "environment by the lines bootstrap ends with", folder=folder, rc="~/.bashrc"),
-        next=(view.shell(f'export PATH={shlex.quote(str(folder))}:"$PATH"'),))]
-    held = launcher_text(ctx, dirs.checkout(), layout.python(where), str(resolve(ctx).path))
+        next=(actions.shell(f'export PATH={shlex.quote(str(folder))}:"$PATH"'),))]
+    held = launcher_text(ctx, paths.checkout(), layout.python(where), str(resolve(ctx).path))
     if f.launcher == held.encode("utf-8", "surrogateescape") and f.linked and f.link == at:
         return None, issues
     if at.exists() and not at.is_symlink():

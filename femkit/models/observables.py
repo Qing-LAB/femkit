@@ -41,11 +41,10 @@ from typing import Annotated, Generator, Iterator, Literal
 
 from pydantic import Field
 
-from femkit.core import text
 from femkit.core.issues import Issue
 from femkit.core.schema import field_extras, Model, as_quantity, as_reference, closest, meant, whole
 from femkit.core.units import UnitError
-from femkit.core.sentence import lines, say
+from femkit.core.sentence import count, lines, say
 from femkit.core import python
 from femkit.models import axes, defs
 from femkit.models.parts import cited
@@ -190,7 +189,7 @@ def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[
                           sentence=say("{script} has no function {function}{meant}", script=script,
                                        function=o.function, meant=meant(o.function, there)))
         elif f is not None and f.arguments != ARGUMENTS:
-            took = say("other arguments") if f.arguments is None else say(text.count(f.arguments, "argument"))
+            took = say("other arguments") if f.arguments is None else say(count(f.arguments, "argument"))
             yield c.issue(part, *table, name, "function", code="takes-arguments", label=o.function,
                           sentence=say("{function} takes {took}; an observable's function takes one, {case}",
                                        function=o.function, took=took, case="case"))

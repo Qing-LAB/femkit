@@ -31,12 +31,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
+from femkit.core.actions import Action
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import DeclaredKey, closest, names_in
 from femkit.core.units import Dimension, Quantity, UnitError, Units
 from femkit.core.sentence import Sentence, in_file, say, toml_line
-from femkit.core.view import Action, Field
+from femkit.core.view import Field
 from femkit.definitions import catalogue
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind

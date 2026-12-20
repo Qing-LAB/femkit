@@ -25,7 +25,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, Mapping, Sequence
 
-from femkit.core import states, view
+from femkit.core import actions, states
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, say
@@ -114,7 +114,7 @@ def heading(ctx: Context) -> str:
     return catalogue.machine(ctx, BINDING).heading or ""
 
 
-def steps(seen: dict[str, states.Seen], order: Iterable[str]) -> list[view.Action]:
+def steps(seen: dict[str, states.Seen], order: Iterable[str]) -> list[actions.Action]:
     """Every part's next steps, the parts in ``order``, each step once (projects.md § 8)."""
     return list({a.command: a for address in order if address in seen for a in seen[address].next}.values())
 
@@ -213,7 +213,7 @@ def folder_machine(ctx: Context) -> states.Machine:
 
 
 def checking(ctx: Context, top: Path, layout: Layout, project: Project,
-             opened: Opened | None = None) -> list[view.Action]:
+             opened: Opened | None = None) -> list[actions.Action]:
     """The check of the project ``project`` under the projects root ``top``, as its folder's state
     allows it — its table's `check` row: what an operation that writes the project's files ends with
     (projects.md § 8; api.md § 2.3); ``opened``, the project as the invocation opened it, where it
@@ -222,7 +222,7 @@ def checking(ctx: Context, top: Path, layout: Layout, project: Project,
 
 
 def folder_steps(ctx: Context, top: Path, layout: Layout, project: Project, *only: str,
-                 opened: Opened | None = None) -> list[view.Action]:
+                 opened: Opened | None = None) -> list[actions.Action]:
     """The steps of the rows ``only`` names that the folder of the project ``project`` under ``top``
     allows in its state (`Machine.next`): one operation's step of the project's, never written by
     hand (api.md § 2.3)."""
@@ -264,7 +264,7 @@ TRASHED = states.Binding("trash_entry", {"demo": lambda f: f.demo}, values={"ent
                          acts=frozenset({RESTORE}))
 
 
-def restoring(ctx: Context, layout: Layout, entry: str, name: str, *only: str) -> list[view.Action]:
+def restoring(ctx: Context, layout: Layout, entry: str, name: str, *only: str) -> list[actions.Action]:
     """What brings the trash's ``entry`` back — removed from ``name`` — and the trash's list, as its
     table's rows give them (`trash_entry.toml`; projects.md § 7), given ``only``, the rows it names
     alone: the one home of a removed project's restore, for its removal's next steps and its row in

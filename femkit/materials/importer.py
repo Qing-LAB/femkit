@@ -48,10 +48,9 @@ import yaml
 from femkit.core.errors import UsageError
 from femkit.core.markdown import plain
 from femkit.core import persist
-from femkit.core.text import count
 from femkit.core.persist import Inline, CommentedKey, commented_text
 from femkit.core.schema import Declared, Model, allowed, declared_by, described, field_named, pointer
-from femkit.core.sentence import Sentence, numeral, one_of, say, spoken
+from femkit.core.sentence import Sentence, count, numeral, one_of, say, spoken
 from femkit.core.units import Quantity, UnitError, Units, number
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.importers import Importer, ModelRecord, TableRecord, property_of

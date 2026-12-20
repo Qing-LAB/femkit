@@ -13,7 +13,7 @@ from click.testing import CliRunner
 from pydantic import Field
 
 from femkit.cli import build
-from femkit.core import dirs, persist, text
+from femkit.core import actions, dirs, paths, persist, text
 from femkit.core import view
 from femkit.core.sentence import Piece, say
 from femkit.core.errors import PlanStale, Refused, UsageError
@@ -39,6 +39,7 @@ class EchoRequest(Model):
     fail: bool = Field(default=False, description="report a failure")
     times: int = Field(default=1, description="how many times")
     crash: bool = Field(default=False, description="raise an error femkit did not expect")
+    astray: bool = Field(default=False, description="refuse, naming a next step that is no action")
 
 
 class EchoResult(Result):
@@ -57,11 +58,13 @@ READS = dict(on_machine=False, effect="reads", manual=None)
 CHANGES = dict(on_machine=False, effect="changes", manual=None)
 
 
-@operation(view.Verb("toy.echo", EchoRequest, **READS), result=EchoResult)
+@operation(actions.Verb("toy.echo", EchoRequest, **READS), result=EchoResult)
 def echo(req: EchoRequest, ctx: Context) -> EchoResult:
     """Repeat the words."""
     if req.crash:
         raise RuntimeError("a defect")
+    if req.astray:
+        raise Refused(say("astray"), ("femkit toy echo",))   # held by its type alone (core.md § 1)
     said = " ".join(req.words * req.times)
     return EchoResult(said="FAIL" if req.fail else said.upper() if req.shout else said)
 
@@ -85,14 +88,14 @@ class WriteOutcome(Outcome):
         return view.Report(blocks=[view.Text(text="written")])
 
 
-@operation(view.Verb("toy.write", WriteRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
+@operation(actions.Verb("toy.write", WriteRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
 class Write:
     """Write the word down."""
 
     def plan(self, req: WriteRequest, ctx: Context) -> Plan:
         if req.refuse:
-            raise Refused(say("the toy is busy"), (view.command(view.Verb("toy.write", WriteRequest, **CHANGES),
-                                                                word="later"),))
+            raise Refused(say("the toy is busy"), (actions.command(actions.Verb("toy.write", WriteRequest, **CHANGES),
+                                                                   word="later"),))
         if req.refuse_with_findings:
             raise Refused(say("the findings stand"), code="has-findings", subject="a", issues=FOUND)
         steps = () if req.noop else (Step(id="w", describe=f"write {req.word}"),)
@@ -109,7 +112,7 @@ class SignRequest(Model):
     name: str | None = Field(default=None, pattern=r"^[A-Z]", description="who signs, capitalized; asked on a terminal when not given")
 
 
-@operation(view.Verb("toy.sign", SignRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
+@operation(actions.Verb("toy.sign", SignRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
 class Sign:
     """Sign the book, asking who signs."""
 
@@ -129,7 +132,7 @@ class InviteRequest(Model):
     nobody: bool = Field(default=False, description="nobody comes: the list of guests empty")
 
 
-@operation(view.Verb("toy.invite", InviteRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
+@operation(actions.Verb("toy.invite", InviteRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
 class Invite:
     """Invite the guests, asking who comes: a list a flag states empty."""
 
@@ -153,7 +156,7 @@ class BookRequest(Model):
     book: str = Field(default="book", description="the book")
 
 
-@operation(view.Verb("toy.shelve", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
+@operation(actions.Verb("toy.shelve", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
 class Shelve:
     """Shelve the book as it stands."""
 
@@ -168,7 +171,7 @@ class Shelve:
         return WriteOutcome(plan=plan, status=status, log=str(where))
 
 
-@operation(view.Verb("toy.logged", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy-inner"])
+@operation(actions.Verb("toy.logged", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy-inner"])
 class Logged:
     """One step that reports its log."""
 
@@ -183,7 +186,7 @@ class Logged:
         return WriteOutcome(plan=plan, status=status, log=str(where))
 
 
-@operation(view.Verb("toy.nest", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy-outer"])
+@operation(actions.Verb("toy.nest", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy-outer"])
 class Nest:
     """An apply that runs another's, as bootstrap runs each install."""
 
@@ -206,7 +209,7 @@ class Nest:
 HOLDERS: list[set[str]] = []
 
 
-@operation(view.Verb("toy.wait", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy-wait"])
+@operation(actions.Verb("toy.wait", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy-wait"])
 class Wait:
     """Write, then wait on what was written, as a launch waited on does."""
 
@@ -223,7 +226,7 @@ class Wait:
         return WriteOutcome(plan=plan, status=status, log=str(where))
 
 
-@operation(view.Verb("toy.save", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"],
+@operation(actions.Verb("toy.save", BookRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"],
            surfaces=("page",))
 class Save:
     """Save a text a person typed in the page."""
@@ -255,7 +258,7 @@ class TuneRequest(Model):
     name: str = Field(description="what the tuning is called", json_schema_extra={"cli": "--as"})
 
 
-@operation(view.Verb("toy.tune", TuneRequest, **READS), result=EchoResult)
+@operation(actions.Verb("toy.tune", TuneRequest, **READS), result=EchoResult)
 def tune(req: TuneRequest, ctx: Context) -> EchoResult:
     """Tune the instrument to a key of a closed list, under a name its option spells `--as`."""
     return EchoResult(said=f"{req.name}: {req.key}")
@@ -332,6 +335,17 @@ def test_a_defect_under_json_prints_one_json_document_naming_it():
     assert json.loads(out.stdout)["defect"] == "RuntimeError"
 
 
+@pytest.mark.parametrize("output", [(), ("--json",)], ids=["text", "json"])
+def test_a_refusals_next_step_that_is_no_action_is_a_defect_on_either_output(output):
+    """Fails if a refusal's next step that is no action reaches a person as a step on one output of
+    the command line and as a defect on the other: every surface gives a refusal by its one answer,
+    `RefusalAnswer`, which checks each step as an action (core.md § 9)."""
+    out = run("toy", "echo", "x", "--astray", *output)
+    assert out.exit_code == 1
+    if output:
+        assert json.loads(out.stdout)["defect"] == "ValidationError"
+
+
 def test_an_arguments_description_is_in_the_commands_help():
     """Fails if a positional argument's description — which a click argument cannot carry — is
     missing from its command's help (api.md § 4.1: "the field's description is the help")."""
@@ -380,7 +394,7 @@ def test_a_bool_field_that_does_not_default_to_false_is_refused_when_declared(re
     (api.md § 4.1)."""
     field = next(iter(request_model.model_fields))
     with pytest.raises(TypeError):
-        @operation(view.Verb(f"toy.{field}", request_model, **READS), result=EchoResult)
+        @operation(actions.Verb(f"toy.{field}", request_model, **READS), result=EchoResult)
         def speak(req, ctx):
             """Speak."""
             return EchoResult(said="")
@@ -411,15 +425,15 @@ def test_a_second_verb_of_one_name_with_another_request_is_refused():
     """Fails if a verb already declared could be declared again with another request: every next
     step naming the operation would then be written with the wrong request (api.md § 2)."""
     with pytest.raises(TypeError):
-        view.Verb("toy.echo", WriteRequest, **READS)
-    assert view.Verb("toy.echo", EchoRequest, **READS).request is EchoRequest     # the same declaration again is the same
+        actions.Verb("toy.echo", WriteRequest, **READS)
+    assert actions.Verb("toy.echo", EchoRequest, **READS).request is EchoRequest     # the same declaration again is the same
 
 
 #: A verb of femkit's own declared over one of its request models, then femkit started.
 STRAY_VERB = """
 from femkit.config.requests import SetRequest
-from femkit.core import view
-view.Verb("config.put", SetRequest, on_machine=False, effect="changes", manual=MANUAL)
+from femkit.core import actions
+actions.Verb("config.put", SetRequest, on_machine=False, effect="changes", manual=MANUAL)
 from femkit import registry
 registry.operations()
 """
@@ -439,16 +453,16 @@ def test_femkit_refuses_to_start_while_one_of_its_verbs_names_no_registered_oper
 
 BEFORE_START = """
 import sys
-from femkit.core import states, view
+from femkit.core import actions, states
 import femkit.server.state, femkit.jobs.requests        # a domain imported, femkit not started
-for ask in (lambda: view.verb("doctor"), states.bindings):
+for ask in (lambda: actions.verb("doctor"), states.bindings):
     try:
         ask()
     except RuntimeError as exc:
         print("defect:", exc)
 from femkit import registry
 registry.operations()
-print("after:", view.verb("doctor").name, len(states.bindings()))
+print("after:", actions.verb("doctor").name, len(states.bindings()))
 """
 
 
@@ -499,7 +513,7 @@ def test_an_operation_whose_result_builds_no_report_or_a_text_of_its_own_is_refu
 
     for result in (Bare, Called, Own):
         with pytest.raises(TypeError):
-            @operation(view.Verb("toy.bare", EchoRequest, **READS), result=result)
+            @operation(actions.Verb("toy.bare", EchoRequest, **READS), result=result)
             def bare(req, ctx):
                 """Answers with nothing a person can read on the page."""
                 return result()
@@ -603,12 +617,12 @@ def test_a_value_still_to_fill_is_asked_for_and_its_example_only_given_as_help()
     `FEMKIT_HOME` offers among them (workflow.md § 7: "It is never an example written as if it were
     theirs"; web.md § 7.2: `fills`, "Its `example` is a value the field takes")."""
     from femkit.core import dirs
-    verb = view.Verb("toy.echo", EchoRequest, **READS)
-    step = view.command(verb, words=["hi"], fills=[view.Fill(field="times", label="how many times", example="3")])
+    verb = actions.Verb("toy.echo", EchoRequest, **READS)
+    step = actions.command(verb, words=["hi"], fills=[actions.Fill(field="times", label="how many times", example="3")])
     assert step.call.request == {"words": ["hi"]}
     assert [(f.field, f.example) for f in step.fills] == [("times", "3")]
-    line = view.shell("export X={path}", fills=[view.Fill(field="path", label="an absolute path",
-                                                          example="/absolute/path")])
+    line = actions.shell("export X={path}", fills=[actions.Fill(field="path", label="an absolute path",
+                                                                example="/absolute/path")])
     assert [(f.field, f.example) for f in line.fills] == [("path", "/absolute/path")]
     with refused(UsageError, "not-absolute", "FEMKIT_HOME") as caught:
         dirs.folder_from("FEMKIT_HOME", "relative/place", "femkit's home")
@@ -623,7 +637,7 @@ def _results_holding_what_once_decided_a_next_step():
     from femkit.server.operations import ServerRow, StatusResult
     from femkit.jobs.study import FlowResult
     from femkit.jobs.requests import JOB_LIST
-    step = view.command(JOB_LIST)
+    step = actions.command(JOB_LIST)
     return [InstallOutcome(plan=Plan(), status="failed", environments=[EnvResult(name="x", status="failed")]),
             StatusResult(servers=[ServerRow(name="8000", host="h", state="running", child=7, answers=False,
                                             log="l")]),
@@ -653,8 +667,8 @@ def _example(annotation, whole: bool):
         return items if origin is list else tuple(items)
     if origin is dict:
         return {_example(args[0], whole): _example(args[1], whole)} if whole else {}
-    if annotation is view.Action:
-        return view.shell("a step a field holds")
+    if annotation is actions.Action:
+        return actions.shell("a step a field holds")
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
         return annotation.model_construct(**{n: f.examples[0] if f.examples else _example(f.annotation, whole)
                                              for n, f in annotation.model_fields.items()})
@@ -663,10 +677,10 @@ def _example(annotation, whole: bool):
     return {str: "x", bool: True, int: 1, float: 1.0, Path: Path("/x")}.get(annotation, "x")
 
 
-def _held(value) -> list[view.Action]:
+def _held(value) -> list[actions.Action]:
     """Every next step a value holds, through its fields, its items and its tables."""
     from pydantic import BaseModel
-    if isinstance(value, view.Action):
+    if isinstance(value, actions.Action):
         return [value]
     if isinstance(value, BaseModel):
         return [a for name in type(value).model_fields for a in _held(getattr(value, name, None))]
@@ -697,7 +711,7 @@ def test_every_registered_results_report_draws_its_next_steps_from_its_fields_al
             shown = result.report
         drawn = [a for b in shown.blocks if isinstance(b, view.Next) for a in b.actions] + \
                 [c for b in shown.blocks if isinstance(b, view.Table) for row in b.rows for c in row.values()
-                 if isinstance(c, view.Action)]
+                 if isinstance(c, actions.Action)]
         held = _held(result)
         wrong += [f"{name}: {a.command}" for a in drawn if a not in held]
     assert not wrong, "\n".join(wrong)
@@ -711,7 +725,7 @@ def test_every_registered_results_report_draws_its_next_steps_from_its_fields_al
 class NextRow(Model):
     """A row of a table of the test's own: a step, the row's own next step."""
 
-    step: view.Action = Field(description="what to do")
+    step: actions.Action = Field(description="what to do")
 
 
 def test_a_steps_label_is_said_by_the_one_rendering_of_an_action_wherever_it_stands():
@@ -723,9 +737,9 @@ def test_a_steps_label_is_said_by_the_one_rendering_of_an_action_wherever_it_sta
     `label`, "what a person reads on it"). Each surface's line is held to the action's one rendering,
     `str`, and what that rendering says beside the command to the action's label and note."""
     from femkit.jobs.requests import JOB_LAUNCH, JOB_LIST
-    labelled = view.command(JOB_LAUNCH, job="/p/runs/potential_distribution/local/jobs/geometry", label="launch it",
-                            note="on this machine")
-    steps = [labelled, view.command(JOB_LIST), view.shell("ss -ltn")]
+    labelled = actions.command(JOB_LAUNCH, job="/p/runs/potential_distribution/local/jobs/geometry", label="launch it",
+                               note="on this machine")
+    steps = [labelled, actions.command(JOB_LIST), actions.shell("ss -ltn")]
     assert [(s.named(), s.remarks()) for s in steps] == [("launch it", ["on this machine"]), (None, []), (None, [])]
     one = [str(s) for s in steps]
     lines = text.report(view.Report(blocks=[view.Next(label="what to do", actions=steps)])).splitlines()
@@ -745,14 +759,14 @@ def test_an_actions_json_carries_its_command_and_its_verbs_effect_alone_and_read
     (web.md § 7.2: "`command` … serialized with it"; "`effect` … from its operation's declaration";
     the page confirms an action whose effect is not `reads`; api.md § 2: one home, the verb)."""
     from femkit.envs.requests import ENV_CLEAN, ENV_LIST
-    for step, effect in ((view.command(Write.verb, word="a"), "changes"),
-                         (view.command(echo.verb, words=["a"]), "reads"),
-                         (view.command(ENV_CLEAN, name="elmer"), "removes"), (view.command(ENV_LIST), "reads"),
-                         (view.shell("ss -ltn"), None)):
+    for step, effect in ((actions.command(Write.verb, word="a"), "changes"),
+                         (actions.command(echo.verb, words=["a"]), "reads"),
+                         (actions.command(ENV_CLEAN, name="elmer"), "removes"), (actions.command(ENV_LIST), "reads"),
+                         (actions.shell("ss -ltn"), None)):
         held = step.model_dump(mode="json")
         assert (held["command"], held["effect"]) == (step.command, effect)
-        assert view.Action.model_validate(held) == step
-    schema = view.Action.model_json_schema(mode="serialization")["properties"]
+        assert actions.Action.model_validate(held) == step
+    schema = actions.Action.model_json_schema(mode="serialization")["properties"]
     assert {"command", "effect"} <= set(schema) and "confirms" not in schema
 
 
@@ -766,7 +780,7 @@ def test_an_operation_is_planned_and_applied_exactly_when_its_verb_does_more_tha
     § 2.2, its effect: "`reads`: one function, `(req, ctx) -> result` … `changes` or `removes`: a
     class with `plan` and `apply`"; web.md § 7.2: the page confirms an action whose effect is not
     `reads`)."""
-    verb = view.Verb(f"toy.shaped-{effect}", BookRequest, on_machine=False, effect=effect, manual=None)
+    verb = actions.Verb(f"toy.shaped-{effect}", BookRequest, on_machine=False, effect=effect, manual=None)
 
     class Planned:
         """Planned and applied."""
@@ -802,7 +816,7 @@ class Foreseen(Outcome):
         return view.Report(blocks=[view.Text(text=f"{self.status}: {' '.join(self.words)}")])
 
 
-@operation(view.Verb("toy.foresee", EchoRequest, **CHANGES), result=Foreseen, subject=lambda r: ["toy"])
+@operation(actions.Verb("toy.foresee", EchoRequest, **CHANGES), result=Foreseen, subject=lambda r: ["toy"])
 class Foresee:
     """Write the words, the outcome foreseen by the plan."""
 
@@ -931,7 +945,7 @@ def test_a_verb_whose_request_pairs_a_field_with_no_such_field_is_refused_where_
         one: bool = Field(False, json_schema_extra={key: "nothing"})
 
     with pytest.raises(ValueError):
-        view.Verb(f"toy.{key}", Pairing, **READS)
+        actions.Verb(f"toy.{key}", Pairing, **READS)
 
 
 def test_a_plan_whose_facts_changed_is_refused_before_any_step_and_offered_again():
@@ -979,7 +993,7 @@ def test_an_operation_of_one_surface_is_offered_there_alone():
     the page; or if an operation's surfaces are not both by default (api.md § 2, `surfaces`; § 4;
     web.md § 4)."""
     from femkit.registry import offered
-    shout = operation(view.Verb("toy.shout", EchoRequest, **READS), result=EchoResult, surfaces=("cli",))(echo.impl)
+    shout = operation(actions.Verb("toy.shout", EchoRequest, **READS), result=EchoResult, surfaces=("cli",))(echo.impl)
     toys = {"toy.echo": echo, "toy.save": Save, "toy.shout": shout}
     assert set(build(toys).commands["toy"].commands) == {"echo", "shout"}
     assert (Save.surfaces, shout.surfaces, echo.surfaces) == (("page",), ("cli",), ("cli", "page"))
@@ -1022,7 +1036,7 @@ def test_every_help_ends_with_a_chapter_of_the_manual_its_declaration_names():
     declared = {(): rows[""].manual, **{(g,): row.manual for g, row in rows.items() if g},
                 **{path: ops[".".join(path)].verb.manual for path in kit.commands()}}
     assert len(built) > 30 and built == declared
-    assert all(manual and (dirs.checkout() / MANUAL_DIR / manual).is_file() for manual in built.values())
+    assert all(manual and (paths.checkout() / MANUAL_DIR / manual).is_file() for manual in built.values())
     assert built[("project", "check")] != built[("project",)]
 
 
@@ -1038,7 +1052,7 @@ def test_a_fills_help_links_the_section_its_field_states_and_nothing_else():
              for name, field in op.request.model_fields.items()]
     said = {}
     for verb, name, _ in asked:
-        chapter = view.command(verb, fills=[view.Fill(field=name, label=name)]).fills[0].help.manual
+        chapter = actions.command(verb, fills=[actions.Fill(field=name, label=name)]).fills[0].help.manual
         said[(verb.name, name)] = (chapter.document, chapter.at) if chapter else None
     stated = {(verb.name, name): field_extras(field).get("manual") for verb, name, field in asked}
     assert said == {key: (str(MANUAL_DIR / m.partition("#")[0]), m.partition("#")[2]) if m else None
@@ -1146,7 +1160,7 @@ def test_every_command_names_a_chapter_of_the_manual_that_shows_it():
     from femkit.core.schema import MANUAL_DIR
     ops = operations()
     elsewhere = sorted(" ".join(path) for path in kit.commands()
-                       if f"femkit {' '.join(path)}" not in (dirs.checkout() / MANUAL_DIR
+                       if f"femkit {' '.join(path)}" not in (paths.checkout() / MANUAL_DIR
                                                             / ops[".".join(path)].verb.manual).read_text())
     assert len(kit.commands()) > 30 and elsewhere == []
 
@@ -1168,7 +1182,7 @@ def test_every_field_of_an_operation_is_a_sentence_and_names_where_it_is_defined
     def found(doc: str) -> bool:
         """Whether a `doc` annotation names a document of the repository, and a section it holds."""
         document, _, section = doc.partition(" § ")
-        held = persist.read_text(dirs.checkout() / (document if "/" in document else f"docs/contracts/{document}"))
+        held = persist.read_text(paths.checkout() / (document if "/" in document else f"docs/contracts/{document}"))
         return held is not None and (not section or any(
             h.anchor == section or h.text.split(" ", 1)[0].rstrip(".") == section for h in headings(held)))
 
@@ -1232,7 +1246,7 @@ class NotedRequest(Model):
 NOTE = Issue(severity="warning", code="noted", subject="toy", sentence=say("the plan found this"))
 
 
-@operation(view.Verb("toy.noted", NotedRequest, **CHANGES), result=WriteOutcome,
+@operation(actions.Verb("toy.noted", NotedRequest, **CHANGES), result=WriteOutcome,
            subject=lambda r: ["toy"])
 class Noted:
     """Write, the plan finding one thing."""
@@ -1291,14 +1305,14 @@ def test_a_step_for_another_machine_is_made_by_the_one_core_function_from_its_ve
     from femkit.jobs.requests import JOB_LAUNCH, JOB_STATUS
     project = Path("/p/square")
     folder = project / "runs/potential_distribution/far/jobs/geometry"
-    cluster = view.OtherMachine("cluster", project)
-    launched = view.command(JOB_LAUNCH, job=str(folder), on=cluster)
+    cluster = actions.OtherMachine("cluster", project)
+    launched = actions.command(JOB_LAUNCH, job=str(folder), on=cluster)
     assert (launched.on, launched.call.request["job"]) == ("cluster", "runs/potential_distribution/far/jobs/geometry")
-    status = view.command(JOB_STATUS, dir=str(folder), on=cluster)
+    status = actions.command(JOB_STATUS, dir=str(folder), on=cluster)
     assert (status.on, status.call.request["dir"]) == (None, str(folder))
-    assert view.shell("gmsh mesh.msh", machine=cluster).on == "cluster"
-    assert view.command(JOB_LAUNCH, job=str(folder)) == view.at(view.command(JOB_LAUNCH, job=str(folder)), None)
-    assert view.at(view.command(JOB_LAUNCH, job=str(folder)), cluster) == launched
+    assert actions.shell("gmsh mesh.msh", machine=cluster).on == "cluster"
+    assert actions.command(JOB_LAUNCH, job=str(folder)) == actions.at(actions.command(JOB_LAUNCH, job=str(folder)), None)
+    assert actions.at(actions.command(JOB_LAUNCH, job=str(folder)), cluster) == launched
 
 
 def test_a_fill_built_for_a_request_field_carries_its_whole_schema_its_help_and_whether_required():
@@ -1315,9 +1329,9 @@ def test_a_fill_built_for_a_request_field_carries_its_whole_schema_its_help_and_
         inner: Inner = F(description="a record of its own")
         maybe: str | None = F(default=None, description="a word, or none")
 
-    held = view.Fill.of(Asked, "inner")
+    held = actions.Fill.of(Asked, "inner")
     assert held.required and "$defs" in held.json_schema and held.help.sentence == "a record of its own"
-    assert not view.Fill.of(Asked, "maybe").required
+    assert not actions.Fill.of(Asked, "maybe").required
 
 
 # ------------------------------------------------------------------ a plan made again later is the same plan

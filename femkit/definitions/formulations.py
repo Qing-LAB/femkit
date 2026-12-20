@@ -7,7 +7,7 @@ from typing import Any, Literal, Mapping, NamedTuple
 
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
-from femkit.core import dirs, persist
+from femkit.core import paths, persist
 from femkit.core.markdown import headings
 from femkit.core.schema import Measure, Model, Number, as_quantity, refuse
 from femkit.core.sentence import Sentence, say
@@ -202,7 +202,7 @@ class FormulationDefinition(Model):
     def _units_and_science(self, info: ValidationInfo) -> "FormulationDefinition":
         units = (info.context or {}).get("units")
         problems: list[tuple[tuple, Sentence]] = []
-        science = persist.read_text(dirs.checkout() / self.science)
+        science = persist.read_text(paths.checkout() / self.science)
         if science is None:
             problems.append((("science",), say("{science} does not exist", science=self.science)))
         texts = [(("unknown", "unit"), self.unknown.unit)]

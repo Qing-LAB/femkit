@@ -239,7 +239,7 @@ and writes nothing. Importing a schema module loads nothing.
 definitions is one field of the operation's context, `Context.definitions`
 ([`api.md`](api.md) § 2.4). femkit fills it by one function,
 `Context.from_process`, from its shipped folder, `femkit/data/` (the
-checkout's, `dirs.definitions()`). It does so for every surface: the command
+checkout's, `paths.definitions()`). It does so for every surface: the command
 line, the page's server, and a job's own femkit. No variable, setting or
 option fills it otherwise. **Every reader of shipped data reads under
 `ctx.definitions` alone**, and none forms `femkit/data/` on its own. The

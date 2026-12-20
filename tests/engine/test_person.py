@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from femkit.core import clock, persist
+from femkit.core import clock, persist, schema
 from femkit.core.sentence import Sentence
 from femkit.core.units import Quantity
 from femkit.programs.runners import definitions as program
@@ -74,10 +74,10 @@ def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_
     argv = ["python", "-P", "-m", program.__name__, "document.json", "values.nc"]
     ran = kit.inside("model_prep", argv, tmp_path, checkout=True)
     assert ran.ok, ran.stdout
-    first = persist.read_record(tmp_path / "values.nc", definitions.KeptValues)
+    first = schema.read_record(tmp_path / "values.nc", definitions.KeptValues)
     assert first.reads, first.problem
     assert kit.inside("model_prep", argv, tmp_path, checkout=True).ok
-    held = persist.read_record(tmp_path / "values.nc", definitions.KeptValues)
+    held = schema.read_record(tmp_path / "values.nc", definitions.KeptValues)
     assert held.reads, held.problem
     assert held.value.digest() == first.value.digest() and held.value.variables == first.value.variables
     assert all(clock.stamp(datetime.fromisoformat(f.value.attributes.created)) == f.value.attributes.created

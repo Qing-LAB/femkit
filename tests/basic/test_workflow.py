@@ -30,11 +30,11 @@ from tests import kit
 from tests.kit import ctx, files, laplace, sleeper, slab, workstation  # noqa: F401 -- fixtures
 from femkit import registry
 from femkit.config import settings
-from femkit.core import dirs, persist, reading, text, view
+from femkit.core import actions, dirs, persist, reading, text, view
 from femkit.core.errors import PlanStale, Refusal, Refused, Unstated, UsageError
 from femkit.core.operations import SilentObserver
 from femkit.core.schema import described
-from femkit.core.sentence import Piece, say
+from femkit.core.sentence import Piece, count, say
 from femkit.definitions import catalogue
 from femkit.programs import store
 from femkit.programs import documents
@@ -481,7 +481,7 @@ def test_a_geometry_says_how_many_cases_meshes_take_from_it_where_two_or_more_do
         swept(laplace)
     label = catalogue.stages(ctx()).shown.shared
     said = [[f.value for f in g.facts if f.label == label] for g in by_kind(flow())["geometry"]]
-    assert said == ([[text.count(shared, "case")]] if shared else [[], [], []])
+    assert said == ([[count(shared, "case")]] if shared else [[], [], []])
 
 
 @pytest.mark.parametrize("drawn", ["slab", "laplace"],
@@ -855,7 +855,7 @@ def prepped(project: str = "laplace_square", study: str = "potential_distributio
     return kit.apply("study.prep", project=project, study=study, **{"engine": "elmer", **more})
 
 
-def nexts(outcome) -> list[view.Action]:
+def nexts(outcome) -> list[actions.Action]:
     """The next steps an outcome's report gives."""
     return [a for b in outcome.report.blocks if isinstance(b, view.Next) for a in b.actions]
 
@@ -1369,9 +1369,9 @@ def test_a_job_prepared_for_another_machine_names_every_folder_from_the_projects
     What `job.sh` prints names each folder from where it runs, as test_jobs.py holds by running a
     copy of its run folder."""
 
-    def on_this_machine(actions) -> list[str]:
+    def on_this_machine(steps) -> list[str]:
         """Each value of a step's request that names a path of this machine's project folder."""
-        return [v for a in actions if a.call is not None for v in a.call.request.values()
+        return [v for a in steps if a.call is not None for v in a.call.request.values()
                 if isinstance(v, str) and Path(v).is_relative_to(laplace)]
 
     write_record("other", identity="elsewhere", **SOLVED)
@@ -2095,7 +2095,7 @@ def test_a_saves_plan_shows_each_studys_cases_no_longer_made_and_new(laplace):
     the new ones"; § 7: "A missing one is refused one way, in every command that requires it,
     `engine-unchosen`, offering the engines that can solve the study"); or if the cases no longer
     made offer anything but the project's `case list`, a demo's too (api.md § 2.3: "a step whose
-    situation is no state of any table is built by `view.command`")."""
+    situation is no state of any table is built by `actions.command`")."""
     study = "studies/potential_distribution.toml"
     fewer = changed(laplace, study, "values = [0.1, 0.05, 0.025]", "values = [0.1, 0.05]")
     gone = lines(saving(laplace, "study:potential_distribution", study, fewer)[1], "cases-no-longer-made", "cases-new")
@@ -2492,12 +2492,12 @@ def _own_mesh(laplace: Path) -> None:
     _cornered(laplace)
 
 
-def _offered(actions) -> list[tuple]:
+def _offered(steps) -> list[tuple]:
     """Each next step as data: its operation, its request, and each value it asks with the names it may
     take (web.md § 7.2)."""
     def names(held: dict) -> list[str] | None:
         return held.get("enum") or next((a["enum"] for a in held.get("anyOf", []) if "enum" in a), None)
-    return [(a.call.operation, a.call.request, {f.field: names(f.json_schema) for f in a.fills}) for a in actions]
+    return [(a.call.operation, a.call.request, {f.field: names(f.json_schema) for f in a.fills}) for a in steps]
 
 
 #: The lines held back in each case of the next test, by their origins.
@@ -3615,8 +3615,8 @@ def test_a_stages_next_step_carries_its_run_folders_machine_and_its_engine(lapla
     for folder in (solve, geometry):
         (folder / files().name("prepared")).unlink()
 
-    def preps(actions) -> list[dict]:
-        return [a.call.request for a in actions if a.call is not None and a.call.operation == "study.prep"]
+    def preps(steps) -> list[dict]:
+        return [a.call.request for a in steps if a.call is not None and a.call.operation == "study.prep"]
 
     nodes = {kit.folder_of(n): n for n in flow().graph.nodes}
     shown = next(c for c in (kit.run("case.show", project="laplace_square", case=c) for c in out.added)

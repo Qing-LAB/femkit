@@ -10,11 +10,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from femkit.core.actions import Action, entered
 from femkit.core.commandline import declared
 from femkit.core.issues import Issue
-from femkit.core.sentence import LONG, Sentence, from_home, numeral, one_of, say, typed
-from femkit.core.view import (OUT, Action, Box, Code, Column, Graph, GraphNode, GraphPort, Next, Report, Table, Text,
-                              Wire, column, entered)
+from femkit.core.sentence import LONG, Sentence, count, from_home, numeral, one_of, say, typed
+from femkit.core.view import (OUT, Box, Code, Column, Graph, GraphNode, GraphPort, Next, Report, Table, Text, Wire,
+                              column)
 
 PAD = "    "
 
@@ -52,17 +53,6 @@ def duration(seconds: float) -> str:
     return f"{h} h {m:02d} min"
 
 
-def count(n: int, noun: str) -> str:
-    """``n`` and ``noun``, plural unless it is one, as English writes it: `1 step`, `16 steps`;
-    `-y` after a consonant becomes `-ies`, `2 studies`; after `s`, `x`, `z`, `ch` or `sh`, `-es`
-    is added, `2 meshes`. The one plural of a count a person reads."""
-    if n == 1:
-        return f"{n} {noun}"
-    if noun.endswith("y") and len(noun) > 1 and noun[-2] not in "aeiou":
-        return f"{n} {noun[:-1]}ies"
-    return f"{n} {noun}{'es' if noun.endswith(('s', 'x', 'z', 'ch', 'sh')) else 's'}"
-
-
 def table(rows: Iterable[Sequence[str]], indent: str = "  ") -> list[str]:
     """Rows of cells, each column as wide as its widest cell; the last column is free."""
     rows = [list(map(str, r)) for r in rows]
@@ -81,12 +71,12 @@ def commands(steps: Iterable[Action]) -> list[str]:
     return [PAD + str(step) for step in steps]
 
 
-def next_block(sentence: str | Sentence, steps: Sequence[Action]) -> list[str]:
+def next_block(heading: str | Sentence, steps: Sequence[Action]) -> list[str]:
     """The declaration's heading of next steps, `next -- <sentence>:`, and the commands under it, each
     written as every step is, its label and its remarks after `#` (`Action.__str__`); nothing when
-    there are none (api.md § 4.4). The heading's sentence is a sentence's part, its words as they
-    are (core.md § 12)."""
-    part = sentence if isinstance(sentence, Sentence) else Sentence.plain(sentence)
+    there are none (api.md § 4.4). The heading's sentence, ``heading``, is a sentence's part, its words
+    as they are (core.md § 12)."""
+    part = heading if isinstance(heading, Sentence) else Sentence.plain(heading)
     return [str(say(declared().words.next, sentence=part)), *commands(steps)] if steps else []
 
 

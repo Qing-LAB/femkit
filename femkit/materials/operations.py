@@ -33,7 +33,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import persist, reports, text, view
+from femkit.core import actions, persist, reports, text, view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
@@ -59,8 +59,8 @@ class ImportOutcome(Outcome):
     dataset: str = Field(description="its dataset, by its name")
     files: list[str] = Field(default_factory=list, description="each file written, by its path in the material's "
                                                                "folder")
-    next: list[view.Action] = Field(default_factory=list, description="the next step: for an import into a project, "
-                                    "check it", json_schema_extra={"doc": "projects.md § 8"})
+    next: list[actions.Action] = Field(default_factory=list, description="the next step: for an import into a project, "
+                                       "check it", json_schema_extra={"doc": "projects.md § 8"})
 
     @builtins.property      # `property`, above, is the field naming the material's property
     def report(self) -> view.Report:
@@ -94,12 +94,12 @@ def _target(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str]:
     return location.named(ctx, req.project), layout, kind     # the request names one (`either`)
 
 
-def _again(req: ImportRequest, note: str, fill: view.Fill | None = None, **changes) -> view.Action:
+def _again(req: ImportRequest, note: str, fill: actions.Fill | None = None, **changes) -> actions.Action:
     """The import as ``req`` asks it but for ``changes``, and for the value ``fill`` asks for."""
     values = req.model_dump(mode="json", exclude_defaults=True) | changes
     if fill is not None:
         values.pop(fill.field, None)
-    return view.command(MATERIAL_IMPORT, note=note, fills=[fill] if fill is not None else [], **values)
+    return actions.command(MATERIAL_IMPORT, note=note, fills=[fill] if fill is not None else [], **values)
 
 
 #: How many names `_free` tries, `<name>_2` onward.
@@ -126,7 +126,7 @@ def _new(home: Home, layout: Layout, kind: str, req: ImportRequest) -> Path:
         return door.new_part(home, layout, kind, req.name)
     except Refused as exc:
         free = _free(home, layout, kind, req.name)
-        fill = view.Fill(field="name", label="another name for the new material", example=free)
+        fill = actions.Fill(field="name", label="another name for the new material", example=free)
         raise Refused(say("{why}{free}; to add the dataset to the material there, copy its lines and table into it",
                           why=exc.sentence, free=say(" ({name} is free)", name=free) if free else say("")),
                       (_again(req, "the import under another name", fill),), code=exc.code,

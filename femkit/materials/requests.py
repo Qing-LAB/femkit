@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from femkit.core.actions import Verb
 from femkit.core.commandline import ARGUMENT
 from femkit.core.schema import Model
-from femkit.core.view import Verb
 
 
 # Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).

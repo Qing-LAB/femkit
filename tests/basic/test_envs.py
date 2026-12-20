@@ -13,7 +13,7 @@ from femkit.core.errors import Busy, PlanStale, Refused, Unstated
 from femkit.core.persist import write_json
 from femkit.core.sentence import Piece
 from femkit.definitions.models import Check
-from femkit.core import dirs
+from femkit.core import dirs, paths
 from femkit.definitions import catalogue
 from tests.basic.conftest import CHECK_PROGRAM
 from femkit.envs import install, layout
@@ -505,7 +505,7 @@ def test_the_persons_script_starts_clean_through_the_one_door(manager_doing, mon
     run("project.check", project=laplace.name)
     env = dict(line.split("=", 1) for line in seen.read_text().splitlines() if "=" in line)
     assert kit.kept(env) and not kit.leaked(env), kit.leaked(env)
-    assert env["PATH"] == "/usr/bin:/bin" and env["PYTHONPATH"] == str(dirs.checkout())
+    assert env["PATH"] == "/usr/bin:/bin" and env["PYTHONPATH"] == str(paths.checkout())
     assert any(line.startswith("run --no-capture-output -n femkit-model_prep ") for line in log.read_text().splitlines())
 
 

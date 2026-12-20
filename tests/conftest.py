@@ -25,7 +25,7 @@ from pathlib import Path  # noqa: E402
 
 import pytest  # noqa: E402
 
-from femkit.core import dirs  # noqa: E402
+from femkit.core import dirs, paths  # noqa: E402
 from femkit.core.errors import Refusal  # noqa: E402
 from femkit.core.operations import Context  # noqa: E402
 from femkit.definitions import catalogue  # noqa: E402
@@ -105,7 +105,7 @@ def definitions(tmp_path) -> Path:
     import shutil
     from tests import kit
     copy = tmp_path / "definitions"
-    shutil.copytree(dirs.definitions(), copy)
+    shutil.copytree(paths.definitions(), copy)
     with kit.own_definitions(copy):
         yield copy
 

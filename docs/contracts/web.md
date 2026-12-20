@@ -1230,7 +1230,9 @@ what may be added and what may be done next, and the page's own structure
 
 ## 7. The vocabulary — one data structure
 
-The vocabulary is Pydantic models in `femkit/core/view.py`. Every document
+The vocabulary is Pydantic models in `femkit/core/view.py`; a next step's,
+an `Action`, in `femkit/core/actions.py`; and a help, `Help`, in
+`femkit/core/help.py`: both below it ([`core.md`](core.md) § 1). Every document
 the page renders is built from them, and so is every answer of a route
 (§ 1) but two. Each is built in one place, so a refusal's JSON, for one,
 exists once. The two exceptions:
@@ -2133,7 +2135,7 @@ holds this ([`testing.md`](testing.md) § 3).
     an engine adds makes no page newer than its server.
   - The line is the answer's `Femkit-Restart`, the server's own. The server
     writes it when it starts, by the command line's own mapping
-    (`view.command`, `page.restart`), from the declared `restart` and the
+    (`actions.command`, `page.restart`), from the declared `restart` and the
     address it listens on. It is a header, since the page reads nothing of
     an older server's declaration.
   - The sentence and the header's name are the bundle's own, generated from

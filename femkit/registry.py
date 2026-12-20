@@ -11,7 +11,7 @@ import importlib
 from typing import Callable, Iterable
 
 from femkit import page
-from femkit.core import schema, states, view
+from femkit.core import actions, schema, states
 from femkit.core.operations import Context, Operation
 from femkit.core.schema import Model
 from femkit.definitions import catalogue
@@ -162,22 +162,22 @@ def machines() -> list[states.Binding]:
 
 #: The verbs each name handed the vocabulary in this process (`register_verbs`): each module of
 #: ``DOMAINS``, at each start, its operations' verbs, and a test's own.
-_VERBS: dict[str, tuple[view.Verb, ...]] = {}
+_VERBS: dict[str, tuple[actions.Verb, ...]] = {}
 
 
-def register_verbs(name: str, verbs: Iterable[view.Verb]) -> None:
+def register_verbs(name: str, verbs: Iterable[actions.Verb]) -> None:
     """The verbs the module ``name`` declares, handed to the vocabulary beside every other name's,
-    replacing what ``name`` handed before (`view.provide`; api.md § 6): the one call femkit's start
+    replacing what ``name`` handed before (`actions.provide`; api.md § 6): the one call femkit's start
     makes for each module of ``DOMAINS``, its operations' verbs, and the call a test makes for verbs of
     its own, under a name of its own — and, at its end, with nothing, by the same call (testing.md
     § 2.1). Two verbs of one name handed by two names are a defect, and nothing is handed."""
     handed = {**_VERBS, name: tuple(verbs)}
-    seen: dict[str, view.Verb] = {}
+    seen: dict[str, actions.Verb] = {}
     for held in handed.values():
         for v in held:
             if seen.setdefault(v.name, v) is not v:
                 raise RuntimeError(f"the verb {v.name!r} is handed twice")
-    view.provide(seen.values())
+    actions.provide(seen.values())
     _VERBS.clear()
     _VERBS.update(handed)
 
@@ -213,7 +213,7 @@ def operations() -> dict[str, Operation]:
     for declaration, names in _choices().items():
         schema.provide(declaration, names)
     found: dict[str, Operation] = {}
-    declared: dict[str, list[view.Verb]] = {}
+    declared: dict[str, list[actions.Verb]] = {}
     for module_name in DOMAINS:
         module = importlib.import_module(module_name)
         for value in vars(module).values():
@@ -223,7 +223,7 @@ def operations() -> dict[str, Operation]:
                 found[value.name] = value
                 declared.setdefault(module_name, []).append(value.verb)
     _bind_run_layer()
-    ours = [v for v in view.declared() if v.request.__module__.startswith("femkit.")]   # a test's own are its own
+    ours = [v for v in actions.declared() if v.request.__module__.startswith("femkit.")]   # a test's own are its own
     unexplained = sorted(v.name for v in ours if v.manual is None)
     if unexplained:
         raise RuntimeError(f"verbs naming no chapter of the manual: {', '.join(unexplained)}")
@@ -239,7 +239,7 @@ def operations() -> dict[str, Operation]:
     startup.register(startup.Load(what="the page's definition, page.toml", code="page-does-not-load",
                                   load=lambda ctx: page.load(offered(found, "page"), ctx.definitions,
                                                             catalogue.state(ctx)),
-                                  next=(view.command(SCHEMA_CHECK),)))
+                                  next=(actions.command(SCHEMA_CHECK),)))
     return found
 
 

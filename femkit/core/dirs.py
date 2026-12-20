@@ -1,26 +1,29 @@
 """femkit's home, `FEMKIT_HOME`, and every folder derived from it (config.md § 2; core.md § 3).
 
 The home's rule is data, `femkit/data/home.toml`, loaded by its model (`core/homerule.py`) through
-the one TOML reader, from the checkout when first asked, never at import; `FEMKIT_HOME` is read from
-the environment on every call. The web server's supervisor imports this module (web.md § 4), so it
-imports only the standard library and the core's errors at its top.
+the one TOML reader, from the checkout `paths` names when first asked, never at import; `FEMKIT_HOME`
+is read from the environment on every call. The web server's supervisor imports this module (web.md
+§ 4), so it imports only the standard library and the core's `sentence`, `errors` and `paths` at its
+top, and what it needs of another module of the core inside the function that needs it (core.md
+§ 1).
 """
 
 from __future__ import annotations
 
 import functools
 import os
+import shlex
 import socket
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from femkit.core import paths
 from femkit.core.errors import UsageError
+from femkit.core.sentence import say
 
 if TYPE_CHECKING:
     from femkit.core.homerule import HomeRule
-
-HOME_RULE = "home.toml"   # in femkit/data/: the home's rule, which this module reads (the install script, its data)
 
 
 @functools.cache
@@ -29,7 +32,7 @@ def rule() -> HomeRule:
     default under the home folder and each folder's place — loaded by its model through the one TOML
     reader, from this checkout once, when first asked."""
     from femkit.core import homerule  # here, not at the top: the supervisor imports this module (web.md § 4)
-    return homerule.load(definitions())
+    return homerule.load(paths.definitions())
 
 
 def folder_from(variable: str, value: str, what: str) -> Path:
@@ -37,11 +40,10 @@ def folder_from(variable: str, value: str, what: str) -> Path:
     the command runs (config.md § 2). scripts/install-env.sh applies the same rule."""
     path = Path(value).expanduser()
     if not path.is_absolute():
-        from femkit.core import view  # here, not at the top: the supervisor imports this module (web.md § 4)
-        from femkit.core.sentence import say
-        raise UsageError(say("{what} must be an absolute path, not {path}", what=say(what), path=path), (view.shell(
-            f"export {variable}={{path}}", fills=[view.Fill(field="path", label=f"{what}, an absolute path",
-                                                            example="/absolute/path")]),),
+        from femkit.core import actions  # here, not at the top: the supervisor imports this module (web.md § 4)
+        raise UsageError(say("{what} must be an absolute path, not {path}", what=say(what), path=path), (actions.shell(
+            f"export {variable}={{path}}", fills=[actions.Fill(field="path", label=f"{what}, an absolute path",
+                                                               example="/absolute/path")]),),
             code="not-absolute", subject=variable)
     return path
 
@@ -50,9 +52,9 @@ def home_step(label: str):
     """The line that gives femkit a home at another place — `export FEMKIT_HOME=PATH` — the folder
     still to fill, ``label`` saying what it is: the one way a step names the home's variable, so a
     socket path too long is met by a shorter home (web.md § 4)."""
-    from femkit.core import view  # here, not at the top: the supervisor imports this module (web.md § 4)
-    return view.shell(f"export {rule().variable}={{path}}",
-                      fills=[view.Fill(field="path", label=label, example="/absolute/path")])
+    from femkit.core import actions  # here, not at the top: the supervisor imports this module (web.md § 4)
+    return actions.shell(f"export {rule().variable}={{path}}",
+                         fills=[actions.Fill(field="path", label=label, example="/absolute/path")])
 
 
 def home_source() -> tuple[Path, str]:
@@ -125,20 +127,6 @@ def runtime_dir() -> Path:
 
 
 CONTROL = "control"  # the control environment's name (envs.md § 3.1)
-COMMAND = "femkit"   # the command a person types, as `env bootstrap` writes it and links it (envs.md § 8.3):
-                     # every printed command starts with it (api.md § 4.4)
-
-
-def checkout() -> Path:
-    """The checkout femkit runs from; it is never installed (envs.md § 8)."""
-    return Path(__file__).resolve().parents[2]
-
-
-def definitions() -> Path:
-    """The checkout's shipped definitions, `femkit/data/`: what `Context.from_process` fills a
-    context with for every surface (api.md § 2.4; definitions.md § 2.2) — never a folder a
-    variable, setting or option names."""
-    return checkout() / "femkit" / "data"
 
 
 INSTALL_SCRIPT = Path("scripts") / "install-env.sh"   # in the checkout: the install script (envs.md § 8)
@@ -147,13 +135,12 @@ INSTALL_SCRIPT = Path("scripts") / "install-env.sh"   # in the checkout: the ins
 def install_script() -> Path:
     """The install script, by its absolute path in the checkout femkit runs from: what every step
     that names it prints, so the line pastes from any folder (envs.md § 8)."""
-    return checkout() / INSTALL_SCRIPT
+    return paths.checkout() / INSTALL_SCRIPT
 
 
 def install_command(at: Path | None = None) -> str:
     """`bash` and the install script, by ``at`` — by default its absolute path in this checkout —
     one shell word: the one way a step writes the line that runs it, its verb after (envs.md § 8)."""
-    import shlex   # here, not at the top: the supervisor imports this module (web.md § 4)
     return f"bash {shlex.quote(str(at or install_script()))}"
 
 
@@ -171,4 +158,4 @@ def femkit_env(start: Mapping[str, str]) -> dict[str, str]:
     import path, the door's one addition, so no module of the person's stands in for one femkit
     imports. A run is no program of femkit's: it starts clean and enters its environment by its run
     script (jobs.md § 4, block 8)."""
-    return {**start, "PYTHONPATH": str(checkout())}
+    return {**start, "PYTHONPATH": str(paths.checkout())}

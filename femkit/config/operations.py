@@ -18,7 +18,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Ask, Context, Empty, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core import persist
 from femkit.core.schema import DefinitionError, Model, key_path
-from femkit.core.sentence import Sentence, command_words, numeral, say, toml_line
+from femkit.core.sentence import Sentence, command_words, count, numeral, say, toml_line
 from femkit.config.requests import EMPTIES, OPTION_KEYS, PathRequest, SetRequest, ShowRequest, ThemeRequest
 from femkit.config.requests import CONFIG_INIT, CONFIG_PATH, CONFIG_SET, CONFIG_SHOW, CONFIG_THEME
 from femkit.definitions import theme as themes
@@ -244,7 +244,7 @@ class InitOutcome(Outcome):
     def report(self) -> view.Report:
         added = sum(r.status == "added" for r in self.rows)
         return view.Report(blocks=[
-            view.Text(text=reports.line(CONFIG_INIT, "added", file=Path(self.file), keys=say(text.count(added, "key")))),
+            view.Text(text=reports.line(CONFIG_INIT, "added", file=Path(self.file), keys=say(count(added, "key")))),
             view.Table.of(InitRow, [{"status": r.status, "key": r.key, "value": settings.key(r.key).shown(r.value),
                                      "note": r.note} for r in self.rows], "status", "key", "value", "note"),
             *([view.Text(text=reports.line(CONFIG_INIT, "defaults")),
@@ -382,7 +382,7 @@ class ThemeResult(Result):
             return view.Report(blocks=[view.Text(text=reports.line(CONFIG_THEME, "none", file=Path(self.file)))])
         return view.Report(blocks=[
             view.Text(text=reports.line(CONFIG_THEME, "laid", file=Path(self.file),
-                                        values=say(text.count(len(self.values), "value")))),
+                                        values=say(count(len(self.values), "value")))),
             view.Table.of(ThemeValue, [v.model_dump() for v in self.values], "key", "value")])
 
 

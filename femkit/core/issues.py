@@ -10,7 +10,7 @@ from pydantic import Field, computed_field, model_validator
 from femkit.core.errors import Refusal
 from femkit.core.schema import Model, matching
 from femkit.core.sentence import Sentence
-from femkit.core.view import Action
+from femkit.core.actions import Action
 
 CODE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")   # kebab-case: what tests and programs match on
 

@@ -31,14 +31,16 @@ from typing import Literal, Mapping, get_args
 
 from pydantic import Field, model_validator
 
-from femkit.core import commandline, dirs, persist, sentence, view
+from femkit.core import actions, commandline, paths, persist, sentence, view
+from femkit.core.actions import Effect
 from femkit.core.eventlog import StepState
+from femkit.core.help import Chapter
 from femkit.core.issues import Issue
 from femkit.core.operations import Applying, FileOutcome, Operation, Started
 from femkit.core.schema import (DefinitionError, Model, allowed, alternatives, classes, closed, field_extras,
                                 items_of, key_path, load_toml, placeholders, refuse)
 from femkit.core.sentence import Sentence, one_of, parsed, say
-from femkit.core.view import OBJECT, PART, STAGE, Effect, Family, Shows, Wire
+from femkit.core.view import OBJECT, PART, STAGE, Family, Shows, Wire
 from femkit.definitions import catalogue
 from femkit.definitions import theme as themes
 from femkit.definitions.groups import CommandGroup
@@ -388,7 +390,7 @@ class Viewer(Model):
 #: What the page says in a list of sentences (web.md §§ 7.1, 8.1, 9.2): a wire, and a help's place in the
 #: manual — each by the vocabulary's model whose fields its templates' placeholders name. A port's
 #: words are its node's, never a sentence of the page's (web.md § 7.6).
-SPOKEN: dict[str, type[Model]] = {"wire": Wire, "manual": view.Chapter}
+SPOKEN: dict[str, type[Model]] = {"wire": Wire, "manual": Chapter}
 
 
 def _texts(model: type[Model]) -> tuple[set[str], set[str]]:
@@ -871,7 +873,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
                                             operation=p.theme.operation, field=p.theme.sheet)))
     problems += [(f"download.{key}", say("a file outcome has no field {field} holding a text", field=field))
                  for key, field in p.download if not _text_field(FileOutcome, field, maybe=True)]
-    if view.verb(p.restart) is None:
+    if actions.verb(p.restart) is None:
         problems.append(("restart", say("{operation} is no operation of femkit's", operation=p.restart)))
     problems += [("controls", say("the control {control} has no words", control=c)) for c in get_args(Control)
                  if c not in p.controls]
@@ -901,7 +903,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
     if not protocol.HEALTH_ROUTE.startswith(p.addresses.api):
         problems.append(("addresses.api", say("the health route, {route}, lies under no other path",
                                               route=protocol.HEALTH_ROUTE)))
-    if not (dirs.checkout() / p.documents.first).is_file():
+    if not (paths.checkout() / p.documents.first).is_file():
         problems.append(("documents.first", say("{file} is no file of the repository", file=p.documents.first)))
     languages = [e.language for e in p.editor.languages]
     problems += [("editor.languages", say("the language {language} is declared twice: a file would be read in two",
@@ -1034,7 +1036,7 @@ def _landing(landing: Landing, first: str | None, at: tuple, context: list[Conte
     if landing.tag is not None:
         out += _tag(landing.tag, records, part.choices, at)
     held = records[0].model_fields.get(landing.actions) if records and landing.actions is not None else None
-    if landing.actions is not None and (held is None or items_of(held.annotation) is not view.Action):
+    if landing.actions is not None and (held is None or items_of(held.annotation) is not actions.Action):
         out.append((key_path((*at, "actions")), _no_row_key(part.choices, landing.actions, "their actions")))
     if landing.starts is not None:
         field = ops[first].request.model_fields.get(landing.starts) if first in ops else None
@@ -1123,11 +1125,11 @@ def digest(p: Page, schemas: str) -> str:
 RESTART_HEADER = "Femkit-Restart"
 
 
-def restart(p: Page, listen: Listen) -> view.Action:
+def restart(p: Page, listen: Listen) -> actions.Action:
     """The action that restarts the server listening at ``listen`` (web.md § 9.1): the declaration's
     `restart` naming that server's port or socket, so the line a page newer than it shows restarts it
     and no other."""
-    return view.command(view.verb(p.restart), **protocol.target(listen.name))
+    return actions.command(actions.verb(p.restart), **protocol.target(listen.name))
 
 
 def _keyed(model: type[Model], name: str) -> str:

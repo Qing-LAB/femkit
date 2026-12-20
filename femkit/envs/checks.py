@@ -15,12 +15,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from femkit.core import clock, dirs, paths, text
+from femkit.core import clock, dirs, paths
 from femkit.core.operations import Context, Plan, Step, run_steps
 from femkit.core import persist
 from femkit.core.persist import write_json
 from femkit.core.schema import render
-from femkit.core.sentence import number_text
+from femkit.core.sentence import count, number_text
 from femkit.definitions import catalogue
 from femkit.definitions.models import RUN_QUANTITIES, RUNS, Check, EnvironmentDefinition, Expectation
 from femkit.definitions.programs import Program, module_of
@@ -98,8 +98,8 @@ def steps(r: Runner, checks: list[Check]) -> list[Step]:
 
 def _describe(c: Check) -> str:
     what = {"command": lambda: " ".join(c.run or []), "ctest": lambda: f"ctest {c.test} ({c.build})",
-            "pytest": lambda: f"pytest {text.count(len(c.tests), 'upstream test')} ({c.source})"}[c.kind]()
-    where = f"{text.count(c.ranks, 'rank')} x {text.count(c.threads, 'thread')}"
+            "pytest": lambda: f"pytest {count(len(c.tests), 'upstream test')} ({c.source})"}[c.kind]()
+    where = f"{count(c.ranks, 'rank')} x {count(c.threads, 'thread')}"
     return f"check {c.id}: {what}; {where}" + ("; needs a GPU" if c.device else "")
 
 
@@ -124,7 +124,7 @@ def _ctest_dir(r: Runner, check: Check) -> Path:
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"ctest's listing does not load: {exc}") from None
     if len(tests) != 1:
-        raise ValueError(f"ctest lists {check.test} {text.count(len(tests), 'time')} in {build}")
+        raise ValueError(f"ctest lists {check.test} {count(len(tests), 'time')} in {build}")
     props = {p.get("name"): p.get("value") for p in tests[0].get("properties", []) if isinstance(p, dict)}
     where = Path(props.get("WORKING_DIRECTORY") or build)
     where = (where if where.is_absolute() else build / where).resolve()

@@ -9,7 +9,7 @@ import pytest
 
 from tests import kit
 from tests.kit import ctx as kit_ctx, planned, refused, run, workstation  # noqa: F401 -- a fixture
-from femkit.core import dirs
+from femkit.core import paths
 from femkit.core.dirs import CONTROL
 from femkit.core.persist import write_toml
 from femkit.core.schema import DefinitionError, load_toml, validate
@@ -19,7 +19,7 @@ from femkit.core.view import RefusalAnswer
 from femkit.definitions.catalogue import CatalogueError
 from femkit.definitions.models import EnvironmentDefinition
 
-SHIPPED = dirs.definitions()   # femkit's shipped definitions, read where a test edits no copy of its own
+SHIPPED = paths.definitions()   # femkit's shipped definitions, read where a test edits no copy of its own
 
 
 def test_every_shipped_definition_loads():

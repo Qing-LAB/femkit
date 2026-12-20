@@ -38,7 +38,7 @@ from typing import Any, Callable, Generic, Iterable, Literal, Mapping, Sequence,
 
 from pydantic import Field, ValidationInfo, model_validator
 
-from femkit.core import issues, view
+from femkit.core import actions, issues, view
 from femkit.core.errors import Busy, Refused
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, matching, parsed, refuse, render
 from femkit.core.sentence import Sentence, say, say_from
@@ -66,7 +66,7 @@ def _nothing(facts: Any) -> dict[str, Any]:
 @dataclass(frozen=True)
 class Allowed:
     """What a state allows: the operation that does it, by its name — its verb looked up only as its
-    next step is built, among those femkit's start handed (`view.verb`) — and its request's values,
+    next step is built, among those femkit's start handed (`actions.verb`) — and its request's values,
     read from the facts of the subject the machine describes; or a shell line that is no operation;
     or neither — the request allowed, nothing asked of a person, never a next step — save where its
     operation is its subject's own (`subject`), which that subject's code offers in its place
@@ -82,7 +82,7 @@ class Allowed:
     choices: Mapping[str, Callable[[Any], Sequence[str] | None]] = field(default_factory=dict)
     given: Callable[[Any], dict[str, Any]] = _nothing   # each value the subject gives, which a shell line names
 
-    def next(self, facts: Any) -> view.Action | None:
+    def next(self, facts: Any) -> actions.Action | None:
         """The next step it is for the subject of ``facts``, as every surface shows one — a shell line
         with each value it names the subject's; none where it names neither an operation nor a shell
         line — one whose operation is its subject's is that subject's code to offer — or where the
@@ -91,10 +91,10 @@ class Allowed:
         field's whole fill, its choices the names the subject's facts give where the binding narrows
         them (`Binding.choices`) — no step where they give none, there being nothing to choose."""
         if self.shell is not None:
-            return view.shell(render(self.shell, {k: str(v) for k, v in self.given(facts).items()}))
+            return actions.shell(render(self.shell, {k: str(v) for k, v in self.given(facts).items()}))
         if self.operation is None:
             return None
-        verb = view.verb(self.operation)
+        verb = actions.verb(self.operation)
         if verb is None:
             raise KeyError(f"no operation is named {self.operation!r}: `schema check` refuses its table")
         values = self.values(facts)
@@ -104,8 +104,8 @@ class Allowed:
         narrowed = {f: self.choices[f](facts) for f in self.fills if f in self.choices}
         if any(held is not None and not held for held in narrowed.values()):
             return None                     # a value it asks its subject gives no choice of: nothing to choose
-        fills = [view.Fill.of(verb.request, f, choices=narrowed.get(f)) for f in self.fills]
-        return view.command(verb, label=self.describe, fills=fills, **values)
+        fills = [actions.Fill.of(verb.request, f, choices=narrowed.get(f)) for f in self.fills]
+        return actions.command(verb, label=self.describe, fills=fills, **values)
 
 
 @dataclass(frozen=True)
@@ -229,7 +229,7 @@ class Machine(Generic[F, S]):
         """The state's block word (web.md § 7.6); None for a machine whose subject is not drawn."""
         return self.shows.get(state) if self.own(state) else self.past.word(state)
 
-    def next(self, state: Enum, facts: F, *only: str) -> tuple[view.Action, ...]:
+    def next(self, state: Enum, facts: F, *only: str) -> tuple[actions.Action, ...]:
         """What the state allows the subject of ``facts``, each step once, in table order — for a
         state whose next steps are another subject's (`[next_from.<state>]`), that subject's, as
         this machine observes the facts the binding hands by its name — its own, where the binding
@@ -288,7 +288,7 @@ class Seen(Generic[F]):
     address: str
     state: Enum
     word: view.Shows | None
-    next: tuple[view.Action, ...]
+    next: tuple[actions.Action, ...]
     facts: F
 
 
@@ -786,12 +786,12 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
     def filled(text: str, facts: Any) -> str:
         return render(text, {k: str(v) for k, v in given(facts).items()} if parsed(text) else {})
 
-    actions = {states(state): {name: Allowed(a.describe, a.operation, values(a),
+    allowed = {states(state): {name: Allowed(a.describe, a.operation, values(a),
                                              a.shell, a.subject, tuple(a.fills),
                                              {f: binding.choices[f] for f in a.fills if f in binding.choices}, given)
                                for name, a in row.items()}
                for state, row in table.actions.items()}
-    return Machine(binding.machine, states, rules, actions, {states(s): w for s, w in (table.shows or {}).items()},
+    return Machine(binding.machine, states, rules, allowed, {states(s): w for s, w in (table.shows or {}).items()},
                    past, binding.hands if past is not None else None,
                    {state: tuple(done) for state, done in (table.does or {}).items()},
                    {task: row.describe for task, row in (table.tasks or {}).items()},

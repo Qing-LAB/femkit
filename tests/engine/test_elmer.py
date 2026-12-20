@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from femkit.core import persist
+from femkit.core import schema
 from femkit.core.persist import read_json, write_json
 from femkit.core.schema import Model
 from femkit.definitions import catalogue
@@ -93,7 +93,7 @@ def test_every_parser_reads_its_fixtures_into_the_standard_form_they_must_give(e
                                   f"{parsing.REPORT}=report.json"], tmp_path)
     assert read.ok, read.stdout
     assert json.loads((tmp_path / "returned.json").read_text())["refused"] == []
-    stored = persist.read_record(tmp_path / "nodes.nc", _Stored)
+    stored = schema.read_record(tmp_path / "nodes.nc", _Stored)
     assert stored.reads, stored.problem
     variables = stored.value.variables
     names = list(variables["group"]["values"])

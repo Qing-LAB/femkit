@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from femkit.core import persist, states
+from femkit.core import persist, schema, states
 from femkit.core.operations import Context
 from femkit.core.schema import render
 from femkit.definitions import catalogue
@@ -131,7 +131,7 @@ def facts(ctx: Context, top: Path, layout: Layout, name: str, folders: tuple[str
     demo as the invocation opened it, where it did."""
     project = place_of(top, layout, name)
     there = project.folder.exists() or project.folder.is_symlink()
-    held = placed.read(project.path(RECORD)) if project.folder.is_dir() else persist.Read(False)
+    held = placed.read(project.path(RECORD)) if project.folder.is_dir() else schema.Read(False)
     copy = held.value.copied.get(name) if held.reads else None
     shipped = template(ctx, name)
     return DemoFacts(template=name, project=project.name, folder=project.folder, there=there, copy=copy,

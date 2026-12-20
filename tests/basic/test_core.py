@@ -18,7 +18,7 @@ import pytest
 
 from tests import kit
 from tests.kit import hold, refused, wait_until
-from femkit.core import persist, text, view
+from femkit.core import actions, persist, schema, text, view
 from pydantic import Field, ValidationError
 from femkit.core.schema import DefinitionError, Model, described, help_findings, load_text, load_toml
 
@@ -81,7 +81,7 @@ class LampOff(Model):
     dim: bool = False
 
 
-LAMP_OFF = view.Verb("lamp.off", LampOff, on_machine=False, effect="changes", manual=None)
+LAMP_OFF = actions.Verb("lamp.off", LampOff, on_machine=False, effect="changes", manual=None)
 
 
 @pytest.fixture(autouse=True)
@@ -792,7 +792,7 @@ def test_a_graph_in_a_report_is_written_on_the_command_line_as_its_tables():
     written as its tables: its nodes, its wires, and each output holding a file, with the line that
     opens it")."""
     found = Issue(severity="error", code="x", subject="part:a", sentence=say("m"))
-    opens = view.shell("gmsh run/geometry.xao")
+    opens = actions.shell("gmsh run/geometry.xao")
     graph = view.Graph(nodes=[view.GraphNode(address="part:a", family=view.PART, kind="part", type="kind-a", label="a",
                                              state="errors", shows="needs attention", issues=[found]),
                               view.GraphNode(address="part:b", family=view.PART, kind="part", label="b",
@@ -1253,17 +1253,17 @@ def test_one_reader_says_whether_a_file_femkit_writes_is_absent_reads_or_why_not
         word: str
 
     file = tmp_path / "record.json"
-    assert not persist.read_record(file, Shaped).there
+    assert not schema.read_record(file, Shaped).there
     for held, reads in (('{"schema": 1, "word": "w"}', True), ('{"schema": 2, "word": "w"}', False),
                         ("{", False), ('{"word": "w"}', False)):
         file.write_text(held)
-        got = persist.read_record(file, Shaped)
+        got = schema.read_record(file, Shaped)
         assert (got.there, got.reads, got.problem is None) == (True, reads, reads), held
     file.write_bytes(b'{"schema": 1, "word": "\xff"}')                    # no UTF-8 text: said, never raised
-    got = persist.read_record(file, Shaped)
+    got = schema.read_record(file, Shaped)
     assert (got.there, got.reads, got.problem is None) == (True, False, False)
     file.write_text('{"schema": 1, "word": "w"}')
-    assert persist.read_record(file, Shaped).value.word == "w"
+    assert schema.read_record(file, Shaped).value.word == "w"
 
 
 # ------------------------------------------------------------------ a moment for a name, a move, a zip (core.md §§ 1, 4)

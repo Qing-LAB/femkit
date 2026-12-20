@@ -63,7 +63,7 @@ from typing import Annotated, Any, Iterator, Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from femkit.core import view
+from femkit.core.help import explained
 from femkit.core.issues import Issue
 from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_reference, closed, closest, field_extras,
                                 meant, whole, written_keys)
@@ -312,14 +312,14 @@ def _stated(c: Checking, text: str) -> list[DeclaredKey]:
     """The keys a study's text holds that a declaration states, not its schema (core.md § 2; web.md
     § 8.3): each step's `kind`, one of the step kinds the formulations support (models.md § 4.2), the
     page's help of it linking its field's own place in the manual, where it has one
-    (`view.explained`) — for each step the text writes, set or shown commented out, in the table the
+    (`explained`) — for each step the text writes, set or shown commented out, in the table the
     layout declares its steps in."""
     supported = tuple(dict.fromkeys(k for f in c.formulations.values() for k in f.kinds))
     field = PhysicsStep.model_fields["kind"]
     steps = c.opened.layout.objects[STEP_TYPE].keys
     named = sorted({p[len(steps)] for p in written_keys(text) if len(p) > len(steps) and p[:len(steps)] == steps})
     return [DeclaredKey((*steps, step, "kind"), field.description, values=supported, required=field.is_required(),
-                        manual=view.explained(field)) for step in named]
+                        manual=explained(field)) for step in named]
 
 
 def named(opened: Opened, field: str, name: str, model: type[Model] = Study) -> ProjectPart | None:

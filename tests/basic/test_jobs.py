@@ -31,7 +31,7 @@ import pytest
 from tests import kit
 from tests.kit import a_record, apply, ctx, files, laplace, refused, run, sleeper, wait_until  # noqa: F401 -- fixtures
 from femkit.config import settings
-from femkit.core import clock, dirs, persist, process, reading
+from femkit.core import clock, dirs, persist, process, reading, schema
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
 from femkit.definitions import catalogue
@@ -130,7 +130,7 @@ def nothing_left_running(tmp_path):
     for hold_ in tmp_path.rglob("hold"):
         hold_.unlink()
     for start in tmp_path.rglob("start-*.json"):
-        found = persist.read_record(start, runs.RunStarted).value
+        found = schema.read_record(start, runs.RunStarted).value
         job = found.address() if found is not None else None
         if job is not None and job.pid != os.getpid() and job.identity().alive():
             process.end(job.identity(), grace=1, group=True)
@@ -368,7 +368,7 @@ def test_a_case_job_copied_with_its_run_folder_runs_by_bash_job_sh_without_femki
     assert done.returncode == 1                                   # the stand-in gmsh holds no Gmsh
     mesh = stage_folders(case)[0]
     made = newest(mesh)
-    shared = persist.read_record(made / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(made / files().record("shared"), runs.model("shared")).value
     (taken,) = shared.shares
     link = made / taken.file
     assert link.is_symlink() and not os.path.isabs(os.readlink(link))
@@ -555,7 +555,7 @@ def test_a_refresh_writes_the_run_script_prep_renders_now_so_a_cold_launch_opens
     apply("job.launch", job=str(geometry), foreground=True, cold=True)
     again = newest(stage)
     assert again.name == files().run_name(2)
-    ended = persist.read_record(again / files().name("ended"), runs.RunEnded).value
+    ended = schema.read_record(again / files().name("ended"), runs.RunEnded).value
     assert (ended.status, ended.reason) == (3, None)
 
 
@@ -646,12 +646,12 @@ def test_shares_are_read_where_they_were_made_checked_and_their_path_written_in(
     with kit.inside_folder(mesh):
         subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
     first = newest(mesh)
-    assert persist.read_record(first / files().name("ended"), runs.RunEnded).value.reason.code == "shares-unfinished"
+    assert schema.read_record(first / files().name("ended"), runs.RunEnded).value.reason.code == "shares-unfinished"
     made = kit.finished_run(geometry)
     with kit.inside_folder(mesh):
         subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
     second = newest(mesh)
-    shared = persist.read_record(second / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(second / files().record("shared"), runs.model("shared")).value
     assert [s.run for s in shared.shares] == [os.path.relpath(made, second)]
     out = made / shared.shares[0].file
     out.chmod(0o644)
@@ -659,7 +659,7 @@ def test_shares_are_read_where_they_were_made_checked_and_their_path_written_in(
     with kit.inside_folder(mesh):
         subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
     third = newest(mesh)
-    assert persist.read_record(third / files().name("ended"), runs.RunEnded).value.reason.code == "shares-changed"
+    assert schema.read_record(third / files().name("ended"), runs.RunEnded).value.reason.code == "shares-changed"
 
 
 def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_role(laplace, here):
@@ -683,7 +683,7 @@ def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_r
     link = newest(mesh) / "given" / "mesh.msh"
     assert link.is_symlink() and link.resolve() == (made / "mesh.msh").resolve()
     assert not (newest(mesh) / "mesh.msh").is_symlink()
-    shared = persist.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
     assert [(s.file, s.placed) for s in shared.shares] == [("mesh.msh", "given/mesh.msh")]
 
 
@@ -710,8 +710,8 @@ def test_ngsolves_solve_of_a_components_own_mesh_links_the_very_mesh_its_convers
     kit.finished_run(passed)
     with kit.inside_folder(solve):
         subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
-    shared = persist.read_record(newest(solve) / files().record("shared"), runs.model("shared")).value
-    took = persist.read_record(conversion / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(newest(solve) / files().record("shared"), runs.model("shared")).value
+    took = schema.read_record(conversion / files().record("shared"), runs.model("shared")).value
     (mesh,) = [s for s in shared.shares if s.file == "mesh.msh"]
     (given,) = [s for s in took.shares if s.file == "mesh.msh"]
     assert ((newest(solve) / mesh.run).resolve(), mesh.sha256) == (read.resolve(), given.sha256)
@@ -1004,10 +1004,10 @@ def test_a_run_records_the_install_it_entered_as_the_envs_model_reads_it_and_nev
         manifest.write_text('{"install_fingerprint": ')
     bash_job(jobs["geometry"])
     ran = newest(stage_folders(jobs["geometry"])[0])
-    ended = persist.read_record(ran / files().name("ended"), runs.RunEnded).value
+    ended = schema.read_record(ran / files().name("ended"), runs.RunEnded).value
     assert (ended.status, ended.reason) == (3, None)
-    install = persist.read_record(ran / files().name("started"), runs.RunStarted).value.install
-    expected = persist.read_record(manifest, Manifest).value
+    install = schema.read_record(ran / files().name("started"), runs.RunStarted).value.install
+    expected = schema.read_record(manifest, Manifest).value
     held = (install.install_fingerprint, install.lock_sha256, install.version)
     if expected is not None:
         assert held == (expected.install_fingerprint, expected.lock_sha256, expected.version)
@@ -1031,7 +1031,7 @@ def test_case_show_gives_a_stages_install_from_its_newest_runs_own_record(laplac
     case = run("case.list", project="laplace_square").studies[0].written[0].id
     shown = run("case.show", project="laplace_square", case=case)
     (geometry,) = [s for s in shown.stages if s.stage.split()[0] == "geometry"]
-    held = persist.read_record(second / files().name("started"), runs.RunStarted).value.install
+    held = schema.read_record(second / files().name("started"), runs.RunStarted).value.install
     assert geometry.install == held and geometry.install.install_fingerprint == "b" * 64
 
 
@@ -1045,7 +1045,7 @@ def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):
     (geometry / "geometry.py").write_text("# changed\n")
     with kit.inside_folder(geometry):
         subprocess.run(["bash", files().name("script")], capture_output=True, text=True)
-    reason = persist.read_record(newest(geometry) / files().name("ended"), runs.RunEnded).value.reason
+    reason = schema.read_record(newest(geometry) / files().name("ended"), runs.RunEnded).value.reason
     from femkit.core.sentence import Piece
     assert (reason.code, runs.held_sentence(reason.sentence).values["file"]) == \
         ("prepared-changed", (Piece("geometry.py", True),))
@@ -1068,7 +1068,7 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
     launched_ = apply("job.launch", job=str(case), run=str(made), foreground=True)
     assert [i.code for i in launched_.plan.issues] == ["from-unfinished"]
     mesh = stage_folders(case)[0]
-    shared = persist.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
+    shared = schema.read_record(newest(mesh) / files().record("shared"), runs.model("shared")).value
     assert [s.named for s in shared.shares] == [True]
 
 
@@ -1150,13 +1150,13 @@ def test_a_wall_restated_at_launch_is_its_runs_wall_alone(laplace, here):
     written = (geometry / files().name("request")).read_bytes()
     out = apply("job.launch", job=str(geometry), wall="01:00:00", foreground=True)
     assert out.status == "done"
-    started = persist.read_record(newest(stage_folders(geometry)[0]) / files().name("started"), runs.RunStarted).value
+    started = schema.read_record(newest(stage_folders(geometry)[0]) / files().name("started"), runs.RunStarted).value
     assert started.wall == "3600"
     assert (geometry / files().name("request")).read_bytes() == written
     assert bash_job(geometry).returncode == 1
-    told = persist.read_record(newest(stage_folders(geometry)[0]) / files().name("started"), runs.RunStarted).value
+    told = schema.read_record(newest(stage_folders(geometry)[0]) / files().name("started"), runs.RunStarted).value
     assert told.wall == "300"
-    starts = [persist.read_record(geometry / files().numbered("start", n), runs.RunStarted).value for n in (1, 2)]
+    starts = [schema.read_record(geometry / files().numbered("start", n), runs.RunStarted).value for n in (1, 2)]
     assert [s.wall for s in starts] == ["3600", "300"]
 
 
@@ -1232,7 +1232,7 @@ def test_a_killed_run_reads_failed_its_word_written_once_and_read_the_same_from_
                            stderr=subprocess.DEVNULL, start_new_session=True)
     assert wait_until(lambda: (stage / "held.pid").exists(), 60)
     made = newest(stage)
-    started = persist.read_record(made / files().name("started"), runs.RunStarted).value
+    started = schema.read_record(made / files().name("started"), runs.RunStarted).value
     os.killpg(job.pid, signal.SIGKILL)
     job.wait()
     assert wait_until(lambda: not started.address().identity().alive())
@@ -1274,7 +1274,7 @@ def test_a_job_whose_newest_start_ended_reads_so_from_another_host_and_holds_not
                 os.killpg(job.pid, signal.SIGTERM)
                 assert job.wait(timeout=60) == 143
             else:
-                started = persist.read_record(start, runs.RunStarted).value
+                started = schema.read_record(start, runs.RunStarted).value
                 os.killpg(job.pid, signal.SIGKILL)
                 job.wait()
                 assert wait_until(lambda: not started.address().identity().alive())
@@ -1300,7 +1300,7 @@ def test_job_list_shows_a_job_launched_on_another_host_once_its_start_has_its_en
     bash_job(geometry)
     start = geometry / files().numbered("start", 1)
     elsewhere(start)
-    named = persist.read_record(start, runs.RunStarted).value.address()
+    named = schema.read_record(start, runs.RunStarted).value.address()
     addresses.write(addresses.JobAddress(id=named.id, how="background", host=named.host, job=named,
                                          folder=str(geometry), time="2026-01-01T00:00:00+00:00"))
     assert ([j.folder for j in run("job.list").jobs], run("job.list").jobs) == ([str(geometry)], [])
@@ -1338,7 +1338,7 @@ def test_a_job_started_on_another_host_holds_its_project_until_its_wall_has_pass
     else:
         assert (status.state, held) == ("running", "in_job")
     assert sorted(os.listdir(geometry)) == before
-    began = datetime.fromisoformat(persist.read_record(start, runs.RunStarted).value.time)
+    began = datetime.fromisoformat(schema.read_record(start, runs.RunStarted).value.time)
     assert (began + hour in rests.moments) == (wall == "not passed")
 
 
@@ -1361,7 +1361,7 @@ def test_a_run_read_from_another_host_is_over_once_the_start_of_its_job_has_ende
     try:
         assert wait_until(lambda: (stage / "held.pid").exists(), 60)
         made = newest(stage)
-        started = persist.read_record(start, runs.RunStarted).value
+        started = schema.read_record(start, runs.RunStarted).value
         os.killpg(job.pid, signal.SIGKILL)
         job.wait()
         assert wait_until(lambda: not started.address().identity().alive())
@@ -1369,13 +1369,13 @@ def test_a_run_read_from_another_host_is_over_once_the_start_of_its_job_has_ende
         if job.poll() is None:
             job.kill()
     told = made / files().name("started")
-    assert persist.read_record(told, runs.RunStarted).value.job_start == 1
+    assert schema.read_record(told, runs.RunStarted).value.job_start == 1
     if ended == "cut off":
         runs.job_going(ctx(), geometry)        # its own host asks the job alone: its cut-off record, the run unasked
     elsewhere(start)
     elsewhere(told)
     if ended == "past its wall":
-        held = persist.read_record(start, runs.RunStarted).value
+        held = schema.read_record(start, runs.RunStarted).value
         persist.write_json(start, held.model_copy(update={
             "time": clock.stamp(datetime.now(timezone.utc) - timedelta(hours=2)), "wall": "3600",
         }).model_dump(mode="json", exclude_none=True, exclude_defaults=True))

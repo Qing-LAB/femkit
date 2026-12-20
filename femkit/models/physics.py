@@ -30,7 +30,7 @@ from typing import Any, Iterator, Mapping
 
 from pydantic import Field
 
-from femkit.core import view
+from femkit.core.help import explained
 from femkit.core.issues import Issue
 from femkit.core.schema import DeclaredKey, as_reference, closest, help_text, written_keys
 from femkit.core.sentence import Sentence, say
@@ -144,14 +144,14 @@ def keys(formulations: Mapping[str, FormulationDefinition], text: str) -> list[D
     § 8.3): `formulation`, one of the declared families; and, for the formulation the text names,
     each condition's and source's `kind`, one of its formulation's kinds, and each parameter its
     kind lists, as the formulation states it — the page's help of a key linking its field's own
-    place in the manual, where it has one (`view.explained`). A kind is read from the text as it
+    place in the manual, where it has one (`explained`). A kind is read from the text as it
     writes it — set, or shown commented out — so an entry shown as an example has its keys too; an
     entry whose kind the text does not write, or writes as none of the formulation's, holds each
     parameter every kind listing it agrees on, if they do."""
     written = written_keys(text)
     field = Physics.model_fields["formulation"]
     out = [DeclaredKey(("formulation",), field.description, values=tuple(formulations), required=field.is_required(),
-                       manual=view.explained(field))]
+                       manual=explained(field))]
     named = written.get(("formulation",))
     f = formulations.get(named) if isinstance(named, str) else None
     if f is None:
@@ -160,7 +160,7 @@ def keys(formulations: Mapping[str, FormulationDefinition], text: str) -> list[D
         allowed, model = kinds(f, table), TABLES[table][1]
         kind = model.model_fields["kind"]
         out.append(DeclaredKey((table, entry, "kind"), kind.description, values=tuple(allowed),
-                               required=kind.is_required(), manual=view.explained(kind)))
+                               required=kind.is_required(), manual=explained(kind)))
         written_kind = written.get((table, entry, "kind"))
         specs = [allowed[written_kind]] if isinstance(written_kind, str) and written_kind in allowed \
             else list(allowed.values())

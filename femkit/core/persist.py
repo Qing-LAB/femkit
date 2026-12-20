@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import errno
+import grp
 import io
 import json
 import hashlib
 import os
+import pwd
 import re
 import shutil
 import stat
@@ -27,7 +29,7 @@ import tomlkit
 
 from femkit.core.errors import PlanStale, Refused, UsageError
 from femkit.core.paths import nearest_existing
-from femkit.core.sentence import BARE, Sentence, say, toml_line
+from femkit.core.sentence import BARE, Sentence, count, say, toml_line
 
 PRIVATE_FILE = 0o600
 PRIVATE_DIR = 0o700
@@ -388,7 +390,6 @@ def zip_bytes(files: Mapping[str, bytes]) -> bytes:
 
 def _changed(entry: ZipEntry) -> PlanStale:
     """A file of a zip that is shorter when it is read than when it was measured."""
-    from femkit.core.text import count   # here, not at the top: the text a person reads lies above this module
     return PlanStale(say("{source} got shorter since the zip was planned ({size} then); the zip stops here",
                          source=Path(entry.source), size=say(count(entry.size, "byte"))), code="changed-since",
                      subject=str(entry.source))
@@ -492,58 +493,8 @@ def json_value(text: str) -> Any:
     return json.loads(text)
 
 
-@dataclass(frozen=True)
-class Read:
-    """A file femkit writes, as found (`read_record`): there or not, what it holds when it reads,
-    and why it does not, a sentence's part (core.md § 12)."""
-
-    there: bool
-    value: Any = None
-    problem: Sentence | None = None
-
-    @property
-    def reads(self) -> bool:
-        return self.there and self.problem is None
-
-
-def read_record(file: Path, model: type) -> Read:
-    """A file femkit writes, by its model — the one reader of every such file (core.md § 4): absent,
-    read, or there and not reading, with why — one that is no UTF-8 text, no JSON, or whose shape is
-    not the model's: a file stating another `schema` among them. A model whose file is no JSON text
-    states how its bytes read, `READER` — a file of the one store's, the store's one reader
-    (`StoredFile`, models.md § 3) — handed the bytes read here, the plain data it gives held to the
-    model as a record's is: so this module knows no file's form above it (framework.md § 1.1)."""
-    from femkit.core.schema import DefinitionError, validate   # the schema reads its files through this module
-    reader = getattr(model, "READER", None)
-    try:
-        if reader is not None:
-            data = read_bytes(file)
-            if data is None:
-                return Read(False)
-            try:
-                held = reader(data, Path(file).name)
-            except (OSError, ValueError) as exc:
-                return Read(True, None, say("does not read: {why}", why=Sentence.plain(str(exc))))
-        else:
-            text = read_text(file)
-            if text is None:
-                return Read(False)
-            try:
-                held = json_value(text)
-            except ValueError as exc:
-                return Read(True, None, say("is not JSON: {why}", why=Sentence.plain(str(exc))))
-    except UnicodeDecodeError as exc:
-        return Read(True, None, say("is not UTF-8 text: byte {at} is not", at=exc.start + 1))
-    try:
-        return Read(True, validate(model, held, file))
-    except DefinitionError as exc:
-        return Read(True, None, exc.summary())
-
-
 def _own_group(gid: int) -> bool:
     """The account's private group: its primary group, named after it, with no other member."""
-    import grp
-    import pwd
     try:
         group, me = grp.getgrgid(gid), pwd.getpwuid(os.getuid())
     except KeyError:

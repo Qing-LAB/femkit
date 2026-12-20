@@ -91,8 +91,9 @@ def _label(fd: int, by: str | None = None, next: Iterable[dict] = ()) -> None:
 def _busy(subject: str, fd: int) -> Busy:
     """Busy naming the holders the file names that still run — each one's last line — and
     offering the commands that end their holds; what the file says only names, never decides."""
+    # here, not at the top: the supervisor imports this module and loads neither (web.md § 4)
     from pydantic import ValidationError
-    from femkit.core.view import Action
+    from femkit.core.actions import Action
     said: dict[object, dict] = {}
     for raw in os.pread(fd, 1 << 16, 0).decode("utf-8", "replace").splitlines():
         try:

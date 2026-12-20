@@ -20,11 +20,11 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import commandline, persist, reports, text, view
+from femkit.core import actions, commandline, persist, reports, text, view
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import Model
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, count, say
 from femkit.definitions import catalogue
 from femkit.models import cases, defs, definitions, graph, study
 from femkit.models.check import PREPS, SOLVERS, Checked, StudyRow, check, checked, named_study, seen, studies
@@ -54,8 +54,8 @@ class CheckResult(Result):
     project: str = Field(description="the project checked, by its path under the projects root")
     parts: list[PartRow] = Field(default_factory=list, description="each part with its state, by section",
                                  json_schema_extra={"doc": "projects.md § 4"})
-    next: list[view.Action] = Field(default_factory=list, description=PREPS,
-                                    json_schema_extra={"doc": "models.md § 11.2"})
+    next: list[actions.Action] = Field(default_factory=list, description=PREPS,
+                                       json_schema_extra={"doc": "models.md § 11.2"})
     heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
@@ -65,7 +65,7 @@ class CheckResult(Result):
         § 11.2; projects.md § 8) — and claims no more."""
         counts = {s: sum(i.severity == s for i in self.issues) for s in checking.SEVERITIES}
         words = commandline.declared().severities          # each severity's one word, the page's too
-        said = Sentence.plain(", ".join(text.count(n, getattr(words, s)) for s, n in counts.items() if n))
+        said = Sentence.plain(", ".join(count(n, getattr(words, s)) for s, n in counts.items() if n))
         key = "erred" if part_state.erred(self.issues) else "warned" if counts["warning"] else \
             "checks_noted" if said.template else "checks"
         head = reports.line(PROJECT_CHECK, key, project=self.project, **({"said": said} if key != "checks" else {}))
@@ -141,8 +141,8 @@ class GraphResult(Result):
         if self.mermaid:
             return view.Report(blocks=[view.Code(text=text.mermaid(self.graph))])
         return view.Report(blocks=[view.Text(text=reports.line(
-            PROJECT_GRAPH, "counted", project=self.project, nodes=say(text.count(len(self.graph.nodes), "node")),
-            wires=say(text.count(len(self.graph.wires), "wire")))), self.graph])
+            PROJECT_GRAPH, "counted", project=self.project, nodes=say(count(len(self.graph.nodes), "node")),
+            wires=say(count(len(self.graph.wires), "wire")))), self.graph])
 
 
 @operation(PROJECT_GRAPH, result=GraphResult)
@@ -180,7 +180,7 @@ class DefsResult(Result):
 
     @property
     def report(self) -> view.Report:
-        counted = say(text.count(len(self.names), "name"))
+        counted = say(count(len(self.names), "name"))
         head = reports.line(PROJECT_DEFS, "listed", project=self.project, names=counted) if self.study is None else \
             reports.line(PROJECT_DEFS, "listed_for", project=self.project, study=self.study, names=counted)
         return view.Report(blocks=[view.Text(text=head), view.Table.of(NameRow, [
@@ -202,8 +202,8 @@ def project_defs(req: DefsRequest, ctx: Context) -> DefsResult:
         sentence=say("a study adds the names of its physics, its materials, its groups, its mesh, its numerics and "
                      "its engine: name one with {option}",
                      option=commandline.spelling("study", DefsRequest.model_fields["study"]).flag),
-        next=(view.command(PROJECT_DEFS, project=opened.project.name,
-                           fills=[view.Fill(field="study", label="the study whose names to add")]),))]
+        next=(actions.command(PROJECT_DEFS, project=opened.project.name,
+                              fills=[actions.Fill(field="study", label="the study whose names to add")]),))]
     return DefsResult(project=opened.project.name, study=req.study, names=defs.listed(c, paired), issues=issues)
 
 
@@ -281,15 +281,15 @@ class StudyList(Result):
     project: str = Field(description="the project, by its path under the projects root")
     studies: list[StudyRow] = Field(default_factory=list, description="each study, whether `study prep` can make its "
                                                                       "cases now and, if not, why")
-    next: list[view.Action] = Field(default_factory=list, description=PREPS,
-                                    json_schema_extra={"doc": "projects.md § 8"})
+    next: list[actions.Action] = Field(default_factory=list, description=PREPS,
+                                       json_schema_extra={"doc": "projects.md § 8"})
     heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
     def report(self) -> view.Report:
         return view.Report(blocks=[
             view.Text(text=reports.line(STUDY_LIST, "studies", project=self.project,
-                                        studies=say(text.count(len(self.studies), "study")))),
+                                        studies=say(count(len(self.studies), "study")))),
             view.Table.of(StudyRow, [{"name": s.name, "makes": "yes" if s.makes else "no", "cases": s.cases,
                                       "engines": ", ".join(s.engines) if s.engines is not None else "",
                                       "why": s.why or ""} for s in self.studies],

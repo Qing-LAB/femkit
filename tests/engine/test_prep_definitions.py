@@ -20,7 +20,7 @@ import pytest
 
 from tests import kit
 from femkit.config import settings
-from femkit.core import clock, dirs, persist
+from femkit.core import clock, dirs, schema
 from femkit.core.errors import PlanStale
 from femkit.jobs import record
 
@@ -93,7 +93,7 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
     assert ran
     op.apply(plan, c)
     assert runs_kept() == ran
-    held = persist.read_record(laplace / "computed" / "potential_distribution" / "definitions.nc", definitions.KeptValues)
+    held = schema.read_record(laplace / "computed" / "potential_distribution" / "definitions.nc", definitions.KeptValues)
     assert held.reads, held.problem
     values = held.value.entries()
     assert [v["half"] for v in values] == [0.5, 0.5, 1.0, 1.0, 1.5, 1.5]
@@ -136,7 +136,7 @@ def test_kept_values_rest_on_each_zip_module_definitions_py_imports(laplace):
     kept = laplace / "computed" / "potential_distribution" / "definitions.nc"
 
     def halves() -> list[float]:
-        held = persist.read_record(kept, definitions.KeptValues)
+        held = schema.read_record(kept, definitions.KeptValues)
         assert held.reads, held.problem
         return [v["half"] for v in held.value.entries()]
 
@@ -228,7 +228,7 @@ def test_an_axis_takes_its_values_from_its_function(laplace):
     held = sorted(Fraction(json.loads(f.read_text())["point"]["mesh:uniform:size"]["value"])
                   for f in (laplace / "cases" / "potential_distribution").glob("*/case.json"))
     assert held == [Fraction(1, 20), Fraction(1, 10)]
-    kept = persist.read_record(laplace / "computed" / "potential_distribution" / "definitions.nc",
-                               definitions.KeptValues)
+    kept = schema.read_record(laplace / "computed" / "potential_distribution" / "definitions.nc",
+                              definitions.KeptValues)
     assert kept.reads, kept.problem
     assert kept.value.axes() == {"mesh:uniform:size": [0.1, 0.05]}

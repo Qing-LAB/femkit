@@ -17,9 +17,10 @@ from pydantic import AfterValidator, ConfigDict, Field, PositiveInt, TypeAdapter
 from pydantic.fields import FieldInfo
 from typing import Annotated
 
-from femkit.core import dirs, text, view
+from femkit.core import actions, dirs, text
 from femkit.core.commandline import as_words, unwrap
 from femkit.core.errors import Unstated, UsageError
+from femkit.core.help import Help, explained
 from femkit.core.operations import Context
 from femkit.core.persist import TOMLDocument, document_set, plain_value, read_document, write_document
 from femkit.core.schema import DefinitionError, Model, classes, closed, described, field_extras, load_toml, validate
@@ -28,6 +29,11 @@ from femkit.definitions import catalogue
 from femkit.definitions.catalogue import shipped, templates_dir
 
 FILE_NAME = "config.toml"
+#: The two operations that write it, by their names: `config init` and `config set`. Their verbs are
+#: declared with their requests (`config/requests.py`); a step stating a key takes each from
+#: femkit's start by its name (api.md § 6).
+INIT = "config.init"
+SET = "config.set"
 
 #: The chapter of the user manual that explains the settings file, by its file's name in
 #: `docs/manual/`: its template's first comment names it, once (core.md § 2; projects.md § 7).
@@ -277,7 +283,8 @@ def unstated(values: Any, among: Iterable[str] | None = None) -> list[str]:
     return [d for d in person_states(among) if value_of(values, key(d)) is None]
 
 
-def steps(dotted: list[str], note: str | None = None, machine: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
+def steps(dotted: list[str], note: str | None = None, machine: actions.OtherMachine | None = None
+          ) -> tuple[actions.Action, ...]:
     """The step that states each of these keys — for the machine ``machine``, where it is another's —
     chosen from its field's declaration (config.md § 3.2): a key `config init` asks for (`ask`) is
     `config init`, which asks for it in words (`asking`), once for all of them; any other — one
@@ -287,30 +294,28 @@ def steps(dotted: list[str], note: str | None = None, machine: view.OtherMachine
     return (*asking(asked, machine), *setting([d for d in dotted if d not in asked], note, machine))
 
 
-def asking(unset: list[str], machine: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
+def asking(unset: list[str], machine: actions.OtherMachine | None = None) -> tuple[actions.Action, ...]:
     """The step for the keys `config init` asks for, ``unset`` — bare `config init`, which asks for
     each in words — for the machine ``machine``, where it is another's; none where none is unset —
     never an example written as if it were the person's (config.md § 3.2; workflow.md § 7)."""
-    from femkit.config.requests import CONFIG_INIT  # the requests are built from this module's keys
-    return (view.command(CONFIG_INIT, note=f"asks for {' and '.join(unset)}", on=machine),) if unset else ()
+    return (actions.command(actions.verb(INIT), note=f"asks for {' and '.join(unset)}", on=machine),) if unset else ()
 
 
-def setting(dotted: list[str], note: str | None = None, machine: view.OtherMachine | None = None
-            ) -> tuple[view.Action, ...]:
+def setting(dotted: list[str], note: str | None = None, machine: actions.OtherMachine | None = None
+            ) -> tuple[actions.Action, ...]:
     """Each form of `config set` for each of these keys, one step for each — for the machine
     ``machine``, where it is another's (config.md § 3.2): its value to fill, the words the key takes,
     carrying the key's help, its place in the manual and its example as help (config.md § 3.1),
     never written as if it were the person's (workflow.md § 7); and, for a list its field declares
     a flag stating empty (`empty`), that flag."""
-    from femkit.config.requests import CONFIG_SET  # the requests are built from this module's keys
-    out: list[view.Action] = []
+    out: list[actions.Action] = []
     for k in map(key, dotted):
         example = None if k.example is None else as_words(k.example)
-        out.append(view.command(CONFIG_SET, key=k.dotted, note=note, on=machine, fills=[
-            view.Fill(field="value", label=k.dotted, example=example,
-                      help=view.Help.of(k.description, view.explained(k.field)), json_schema=k.fragment)]))
+        out.append(actions.command(actions.verb(SET), key=k.dotted, note=note, on=machine, fills=[
+            actions.Fill(field="value", label=k.dotted, example=example,
+                         help=Help.of(k.description, explained(k.field)), json_schema=k.fragment)]))
         if k.empty is not None:
-            out.append(view.command(CONFIG_SET, note=empty_said(k), on=machine, **_stating(k, [])))
+            out.append(actions.command(actions.verb(SET), note=empty_said(k), on=machine, **_stating(k, [])))
     return tuple(out)
 
 
@@ -318,8 +323,8 @@ def setting(dotted: list[str], note: str | None = None, machine: view.OtherMachi
 UNSET = "setting-unset"
 
 
-def unset_refusal(dotted: list[str], said: Sentence, machine: view.OtherMachine | None = None,
-                  more: Iterable[view.Action] = ()) -> Unstated:
+def unset_refusal(dotted: list[str], said: Sentence, machine: actions.OtherMachine | None = None,
+                  more: Iterable[actions.Action] = ()) -> Unstated:
     """The refusal of a step that needs these keys while they are unset — `Unstated` · `setting-unset`,
     about the first of them, one key, never several joined — its next steps each key's (`steps`), for
     the machine ``machine`` where it is another's, then ``more`` (config.md § 3.2): the one refusal
@@ -327,12 +332,12 @@ def unset_refusal(dotted: list[str], said: Sentence, machine: view.OtherMachine 
     return Unstated(said, (*steps(dotted, machine=machine), *more), code=UNSET, subject=dotted[0])
 
 
-def setting_to(dotted: str, values: list[Any], machine: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
+def setting_to(dotted: str, values: list[Any], machine: actions.OtherMachine | None = None
+               ) -> tuple[actions.Action, ...]:
     """`config set` of the key ``dotted`` to each of ``values`` — for the machine ``machine``, where it
     is another's (`_stating`): values that would do here, where the one set does not, or one given
     that is not the one set (config.md § 3.2), never an example written as if it were the person's."""
-    from femkit.config.requests import CONFIG_SET  # the requests are built from this module's keys
-    return tuple(view.command(CONFIG_SET, on=machine, **_stating(key(dotted), v)) for v in values)
+    return tuple(actions.command(actions.verb(SET), on=machine, **_stating(key(dotted), v)) for v in values)
 
 
 def _stating(k: Key, value: Any) -> dict[str, Any]:
@@ -346,23 +351,22 @@ def _stating(k: Key, value: Any) -> dict[str, Any]:
     return {"key": k.dotted, k.empty[0]: True}
 
 
-def options(dotted: list[str], note: str | None = None) -> tuple[view.Action, ...]:
+def options(dotted: list[str], note: str | None = None) -> tuple[actions.Action, ...]:
     """Each form of `config init`'s option for each of these keys, one step for each form, each read
     from the key's field (config.md § 3.2): its value to fill, carrying its help and its place in the
     manual; the alternatives of a closed list one step, their choices said beside it; and, for a list
     its field declares a flag stating empty (`empty`), that flag. A value to fill is written as what
     it asks for, its example only as help (workflow.md § 7)."""
-    from femkit.config.requests import CONFIG_INIT  # the requests are built from this module's keys
-    out: list[view.Action] = []
+    out: list[actions.Action] = []
     for k in map(key, dotted):
         values, many = closed(k.annotation), k.many
         example = None if values or k.example is None else str(k.example[0] if many else k.example)
         said = note or (f"one of: {', '.join(values)}" if values else "once per value" if many else None)
-        out.append(view.command(CONFIG_INIT, note=said, fills=[
-            view.Fill(field=k.name, label=k.dotted, example=example,
-                      help=view.Help.of(k.description, view.explained(k.field)))]))
+        out.append(actions.command(actions.verb(INIT), note=said, fills=[
+            actions.Fill(field=k.name, label=k.dotted, example=example,
+                         help=Help.of(k.description, explained(k.field)))]))
         if k.empty is not None:
-            out.append(view.command(CONFIG_INIT, note=empty_said(k), **{k.empty[0]: True}))
+            out.append(actions.command(actions.verb(INIT), note=empty_said(k), **{k.empty[0]: True}))
     return tuple(out)
 
 

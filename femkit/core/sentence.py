@@ -13,7 +13,7 @@ Numbers are read and written here one way too (core.md § 12): the one exact com
 `Complex`; the one reading of a number the store holds, `stored`; and the one writer of a number a
 person reads, `number_text` — never of a number in a file, which keeps each value in its own type
 (core.md § 4): a value on one line by `toml_line`, a number with its unit a file's text names by
-`file_number`.
+`file_number` — and the one plural of a count a person reads, `count`.
 
 Standard library alone, importing nothing of femkit's: it lies below every other module of the core,
 and travels beside every program a run carries (`programs.toml`'s `beside`), as `process` and `clock`
@@ -209,6 +209,17 @@ def numeral(value: Any, unit: str = "1") -> Sentence:
     """A number as words of a sentence, never set apart — a line's number, a count, a time — written
     by the one writer of a number a person reads (`number_text`): a sentence's part (core.md § 12)."""
     return Sentence("{number}", {"number": (Piece(number_text(value, unit), False),)})
+
+
+def count(n: int, noun: str) -> str:
+    """``n`` and ``noun``, plural unless it is one, as English writes it: `1 step`, `16 steps`;
+    `-y` after a consonant becomes `-ies`, `2 studies`; after `s`, `x`, `z`, `ch` or `sh`, `-es`
+    is added, `2 meshes`. The one plural of a count a person reads."""
+    if n == 1:
+        return f"{n} {noun}"
+    if noun.endswith("y") and len(noun) > 1 and noun[-2] not in "aeiou":
+        return f"{n} {noun[:-1]}ies"
+    return f"{n} {noun}{'es' if noun.endswith(('s', 'x', 'z', 'ch', 'sh')) else 's'}"
 
 
 def spoken(name: str) -> Sentence:

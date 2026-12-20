@@ -8,8 +8,8 @@ from typing import Any
 
 from pydantic import Field
 
+from femkit.core.actions import Verb
 from femkit.core.commandline import ARGUMENT
-from femkit.core.view import Verb
 from femkit.jobs.requests import machine
 from femkit.models.requests import StudyRequest, engine
 

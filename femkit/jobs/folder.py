@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from femkit.core import dirs, persist, reading, states
+from femkit.core import dirs, reading, schema, states
 from femkit.core.errors import Refusal
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError
@@ -159,11 +159,11 @@ class RunFolder:
         except DefinitionError:
             return None
 
-    def record(self, folder: Path) -> persist.Read:
+    def record(self, folder: Path) -> schema.Read:
         """A stage's record, `stage.json`, read once (workflow.md § 4)."""
         return self._once("record", folder, lambda: identity.read(self.ctx, folder))
 
-    def prepared(self, folder: Path) -> persist.Read:
+    def prepared(self, folder: Path) -> schema.Read:
         """A folder's `prepared.json`, read once (jobs.md § 3)."""
         return self._once("prepared", folder, lambda: folders.prepared(self.ctx, folder))
 
@@ -286,7 +286,7 @@ class RunFolder:
         readable = there and self.asked(folder) is not None
         sources = self._sources(folder, job) if readable else placement.sources if placement is not None else ()
         takes = self._takes(folder) if readable else placement.takes if placement is not None else ()
-        prepared = self.prepared(folder) if there else persist.Read(False)
+        prepared = self.prepared(folder) if there else schema.Read(False)
         if placement is not None and placement.held_back is not None:
             held, solvers = placement.held_back, placement.solvers
         else:
@@ -347,7 +347,7 @@ class RunFolder:
             return started.job_start < layout.read_once(self.ctx).number("start", g.file.name)
         return started.time < g.started.time
 
-    def _refreshed(self, prepared: persist.Read, newest: runs.RunSeen | None) -> bool:
+    def _refreshed(self, prepared: schema.Read, newest: runs.RunSeen | None) -> bool:
         """Whether prep refreshed the stage's programs since its newest run finished (jobs.md §§ 3, 5.5,
         row 6): its folder's `prepared.json` records another SHA-256 of femkit's zip, or of the run
         script that runs it, than that run's copy of it — the two a refresh writes together."""

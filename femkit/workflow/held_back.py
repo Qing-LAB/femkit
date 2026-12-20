@@ -16,7 +16,7 @@ from typing import Literal, Mapping
 
 from pydantic import Field
 
-from femkit.core import persist
+from femkit.core import schema
 from femkit.core.issues import Issue
 from femkit.core.schema import Model
 from femkit.core.sentence import say
@@ -49,18 +49,18 @@ class HeldFile(Model):
     stages: dict[str, HeldStage] = Field(default_factory=dict, description="each stage held back, by its ID")
 
 
-def read(file: Path) -> persist.Read:
+def read(file: Path) -> schema.Read:
     """The held-back record at ``file``, read by its model: there or not, and why it does not read."""
-    return persist.read_record(file, HeldFile)
+    return schema.read_record(file, HeldFile)
 
 
-def stages_of(held: persist.Read) -> dict[str, HeldStage]:
+def stages_of(held: schema.Read) -> dict[str, HeldStage]:
     """Each stage a held-back record holds back, by its ID; none where it is not there or does not read
     — its stages then read by their own facts until the next prep writes it anew."""
     return dict(held.value.stages) if held.reads else {}
 
 
-def unreadable(file: Path, held: persist.Read) -> Issue | None:
+def unreadable(file: Path, held: schema.Read) -> Issue | None:
     """The warning of a held-back record that is there and does not read, at its file (workflow.md
     § 6); none for one that reads or is not there."""
     if not held.there or held.reads:

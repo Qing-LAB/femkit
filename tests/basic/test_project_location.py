@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.kit import ctx, refused, rewrite, run, set_root
+from femkit import registry
 from femkit.core.errors import Refused, Unstated, UsageError
 from femkit.projects import location
 from femkit.projects.project import PROJECT_FILE, Project
@@ -44,6 +45,7 @@ def test_an_unset_root_is_refused_naming_the_setting_and_how_to_state_it(tmp_pat
     refusing as unstated, or the refusal does not offer the step its field's declaration chooses:
     `config init`, which asks for it, since the key declares its question (projects.md § 1;
     config.md § 3.2)."""
+    registry.operations()                # femkit's start: the verbs a settings step is built from, handed
     for call in (lambda c: location.root(c), lambda c: location.projects(c),
                  lambda c: location.locate(c, "bowtie", tmp_path), lambda c: location.locate(c, None, tmp_path)):
         with refused(Unstated, "setting-unset", "paths.projects") as caught:

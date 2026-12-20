@@ -15,7 +15,7 @@ import pytest
 
 from tests import kit
 from tests.kit import apply, ctx, made, planned, rewrite
-from femkit.core import dirs
+from femkit.core import paths
 from femkit.definitions import catalogue
 from femkit.programs.toolchain import LANGUAGES
 from femkit.envs import checks, install, layout, toolchain
@@ -120,7 +120,7 @@ def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(mana
         for argv, handed in inside:
             assert argv[:4] == ["run", "--no-capture-output", "-n", "femkit-ngsolve"], (step_id, argv)
             assert kit.kept(handed) and not kit.leaked(handed), (step_id, kit.leaked(handed))
-            assert kind not in OWN or handed["PYTHONPATH"] == str(dirs.checkout()), step_id
+            assert kind not in OWN or handed["PYTHONPATH"] == str(paths.checkout()), step_id
             assert kind == "check" or handed["TMPDIR"] == f"{t.prefix}/var/tmp", step_id
     create = next(s for s in steps if s.id == "create")            # the manager's own command, from the same start
     created = [handed for argv, handed in seen(lambda: install.run_step(t, create, tmp_path / "logs"))

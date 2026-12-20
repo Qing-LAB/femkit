@@ -125,7 +125,7 @@ class EnvInstall:
 
 | declaration part | meaning |
 |---|---|
-| verb | a `Verb` (`core/view.py`): the name and the request model, declared once beside the request. The declaration, and every next step that names the operation, read it. A withdrawn operation's name is kept nowhere (conventions § 2). A test holds every operation to its declaration. Every verb also states three things, none with a default. The first is whether the operation acts on the machine it runs on: this machine's environments, settings, records, jobs or servers. So a step of it for another machine carries that machine ([`web.md`](web.md) § 7.2). The second is its `effect`: `reads`, `changes` or `removes`. It is the one statement of whether the operation changes anything, and each `Action` of it carries it. Before applying one that is not `reads`, the command line asks consent and the page confirms ([`web.md`](web.md) § 7.2). The third is its `manual`: the chapter of the user manual that explains the command, by its file's name in `docs/manual/`. It is never its group's chapter where another chapter explains the command. The command's help ends with it, once. An option's or an argument's help never names it, and neither does the page's help of a field. That help links the field's own section of the manual, its `manual`. Every option the manual explains states one ([`core.md`](core.md) § 2; [`web.md`](web.md) § 7.1). A test holds each command of the command line to a chapter that shows it. A test's own verb names no chapter (`manual=None`). femkit's start refuses a verb of femkit's that names none (§ 6) |
+| verb | a `Verb` (`core/actions.py`): the name and the request model, declared once beside the request. The declaration, and every next step that names the operation, read it. A withdrawn operation's name is kept nowhere (conventions § 2). A test holds every operation to its declaration. Every verb also states three things, none with a default. The first is whether the operation acts on the machine it runs on: this machine's environments, settings, records, jobs or servers. So a step of it for another machine carries that machine ([`web.md`](web.md) § 7.2). The second is its `effect`: `reads`, `changes` or `removes`. It is the one statement of whether the operation changes anything, and each `Action` of it carries it. Before applying one that is not `reads`, the command line asks consent and the page confirms ([`web.md`](web.md) § 7.2). The third is its `manual`: the chapter of the user manual that explains the command, by its file's name in `docs/manual/`. It is never its group's chapter where another chapter explains the command. The command's help ends with it, once. An option's or an argument's help never names it, and neither does the page's help of a field. That help links the field's own section of the manual, its `manual`. Every option the manual explains states one ([`core.md`](core.md) § 2; [`web.md`](web.md) § 7.1). A test holds each command of the command line to a chapter that shows it. A test's own verb names no chapter (`manual=None`). femkit's start refuses a verb of femkit's that names none (§ 6) |
 | name | `group.verb` (`env.install`), or one word for a top-level verb (`doctor`). It is the command `femkit env install` and the route `/api/env/install` |
 | request | a `Model`. Its fields are every input the operation takes. A `bool` field defaults to `False`, or the declaration is refused (§ 4.1) |
 | `result` | a `Result` subclass (§ 2.3) |
@@ -195,7 +195,7 @@ class Outcome(Result):                    # the result of apply
   written into the job's folder ([`jobs.md`](jobs.md) § 1.2), and no domain
   hands one down (§ 6). No operation writes by hand a step its subject's
   table holds. A step whose situation is no state of any table is built
-  by `view.command` where that situation is found: an install that failed
+  by `actions.command` where that situation is found: an install that failed
   offers its log, a name that is none of its kind's offers their listing,
   a request is offered again, a setting a command lacks is offered by
   `config/settings.py`. The job commands' next steps are their stages' and
@@ -266,7 +266,7 @@ class Context:
   a test gives femkit a home of its own there, as every run apart from the
   person's does ([`testing.md`](testing.md) § 2.1).
 - **The definitions are the context's.** `from_process` fills `definitions`
-  with femkit's shipped folder, `dirs.definitions()`, for every surface: the
+  with femkit's shipped folder, `paths.definitions()`, for every surface: the
   command line, the page's server, and a job's own femkit. Nothing else
   fills it: no variable, setting or option. Every operation reads its
   definitions under `ctx.definitions` alone, through the one loader
@@ -823,7 +823,7 @@ written by [`../README.md`](../README.md) § 3.2.
     full path. So does a command offered as a next step, since the shell
     never expands a quoted `~`.
   - A count names its noun in English's plural (`1 study`, `2 studies`), by
-    the one helper, `text.count`.
+    the one helper, `sentence.count`.
   - With `--yes`, the plan is printed first, its steps only. Its findings
     come with the outcome. The runner carries them there, once, for every
     operation; no apply copies them. `--dry-run --json` and the page's
@@ -977,10 +977,13 @@ it:
   made. A test's own operations, over models of its own, are the test's.
 - **The verbs and the bindings.** It hands the vocabulary every registered
   operation's verb, by `register_verbs` for each module of `DOMAINS`,
-  through the one `view.provide`. That is the one set a verb is looked up in
-  by its name (`view.verb`): for an action's line and effect, an action read
-  back from a file as one just made, and a state table's action as its
-  next step is built. It hands the state machines
+  through the one `actions.provide`. That is the one set a verb is looked up
+  in by its name (`actions.verb`): for an action's line and effect, an
+  action read back from a file as one just made, a state table's action as
+  its next step is built, and a step a module makes of an operation
+  declared in a module that imports it, as `config/settings.py` makes
+  `config init`'s and `config set`'s, whose requests `config/requests.py`
+  builds from its keys ([`framework.md`](framework.md) § 1.1, rule 2). It hands the state machines
   every binding the modules of `MACHINES` declare (`states.provide`). That
   is the one set `schema check` loads every table bound to, one to one
   ([`core.md`](core.md) § 7). A test's own bindings are declared beside its

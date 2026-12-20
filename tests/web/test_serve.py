@@ -20,13 +20,13 @@ from tests import kit
 from tests.kit import (activation_stated, apply, ctx, free_port, hold, laplace, planned, refused, run,  # noqa: F401
                        server_started, this_machine, wait_until)
 from femkit import registry
-from femkit.core import clock, dirs, locks
+from femkit.core import actions, clock, dirs, locks, paths
+from femkit.core.actions import Verb
 from femkit.core.eventlog import EventLog
 from femkit.core.errors import Busy, PlanStale, Refused, UsageError
 from femkit.core.operations import Context, OperationAddress, operations_root
 from femkit.core import view
 from femkit.core.operations import Outcome
-from femkit.core.view import Verb
 from femkit.core.process import GRACE, Identity, end, identify, start_detached
 from femkit.server import health, protocol
 from femkit.server.protocol import Listen, LogRoll, Pidfile
@@ -484,7 +484,7 @@ def test_the_log_is_private_capped_and_rotated(tmp_path):
 @pytest.fixture
 def client():
     from femkit.web.app import create_app
-    app = create_app("the-token", Listen(port=8000), operations=registry.operations(), checkout=dirs.checkout())
+    app = create_app("the-token", Listen(port=8000), operations=registry.operations(), checkout=paths.checkout())
     return app.test_client()
 
 
@@ -534,7 +534,7 @@ def test_an_apply_without_its_request_is_refused_never_applied_as_the_default():
     from femkit.web.app import create_app
     op, _ = fake_operation(runs=1)
     client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
-                        checkout=dirs.checkout()).test_client()
+                        checkout=paths.checkout()).test_client()
     headers = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000", "Content-Type": "application/json"}
     digest = client.post("/api/demo/multi/plan", headers=headers, data="{}").get_json()["digest"]
     for body in ({"digest": digest}, {"request": [], "digest": digest}):
@@ -552,7 +552,7 @@ def test_the_page_declaration_is_served_in_its_own_order(client):
     from femkit import page
     answer = client.get("/api/page", headers=AUTH)
     assert answer.status_code == 200
-    declared = page.load(registry.offered(registry.operations(), "page"), dirs.definitions())
+    declared = page.load(registry.offered(registry.operations(), "page"), paths.definitions())
     assert list(json.loads(answer.get_data(as_text=True))["groups"]) == list(declared.groups)   # keys as written
 
 
@@ -586,7 +586,7 @@ def test_a_page_newer_than_its_server_is_given_the_line_that_restarts_that_serve
     from femkit.web.app import create_app
     listen = Listen.unix() if on_socket else Listen(port=free_port())      # never the default port, 8000
     header = _bundle()["older"]["header"]
-    answer = create_app("t", listen, operations=registry.operations(), checkout=dirs.checkout()).test_client().get(
+    answer = create_app("t", listen, operations=registry.operations(), checkout=paths.checkout()).test_client().get(
         "/api/page", headers={"Authorization": "Bearer t", "Host": f"127.0.0.1:{listen.port or 8000}"})
     line = answer.headers.get(header)
     assert line, f"the server answers no line that restarts it in {header}"
@@ -638,7 +638,7 @@ def test_the_operations_carry_their_group_their_command_and_their_values_to_fill
     `project new`'s source, the names declared now, so the page could offer no template to start from
     (web.md § 1: "group and command words …, its `fills` (`Fill.of`, the one builder) … `choices`: for
     each request field whose values are declared data, the names declared now"; api.md §§ 4.1, 6)."""
-    from femkit.core.view import Fill
+    from femkit.core.actions import Fill
     from femkit.definitions import catalogue
     answer = {op["name"]: op for op in client.get("/api/operations", headers=AUTH).get_json()}
     new, doctor = answer["project.new"], answer["doctor"]
@@ -822,7 +822,7 @@ def test_each_runs_start_line_carries_the_steps_it_runs_by_its_own_ids_under_the
     op = Operation(Verb("demo.headed", _NoInputs, on_machine=False, effect="changes", manual=None), _Done,
                    "a test operation", Impl())
     client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
-                        checkout=dirs.checkout()).test_client()
+                        checkout=paths.checkout()).test_client()
     headers = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000", "Content-Type": "application/json"}
     digest = client.post("/api/demo/headed/plan", headers=headers, data="{}").get_json()["digest"]
     *started, ended = [json.loads(l) for l in client.post("/api/demo/headed/apply", headers=headers,
@@ -852,7 +852,7 @@ def test_a_defect_anywhere_in_a_route_is_answered_in_json_with_no_trace(route):
                         manual=None),
                    Result, "a test operation", Impl())
     client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
-                        checkout=dirs.checkout()).test_client()
+                        checkout=paths.checkout()).test_client()
     answer = client.post(route, headers={"Authorization": "Bearer t", "Host": "127.0.0.1:8000",
                                          "Content-Type": "application/json"}, data="{}")
     assert answer.status_code == 500 and answer.is_json and answer.get_json()["defect"] == "RuntimeError"
@@ -867,7 +867,7 @@ def test_a_running_steps_log_is_found_while_it_runs():
     from femkit.web.app import create_app
     op, release = fake_operation(runs=1, step_log=True)
     client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
-                        checkout=dirs.checkout()).test_client()
+                        checkout=paths.checkout()).test_client()
     auth = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000"}
     c = Ctx.from_process()
     plan = op.plan(op.request_from({}, c), c)
@@ -938,7 +938,7 @@ def in_process_server(timeout: float):
     listener.listen(8)
     port = listener.getsockname()[1]
     server = serving.BoundedServer(Listen(port=port), create_app("t", Listen(port=port), operations=registry.operations(),
-                                                                 checkout=dirs.checkout()),
+                                                                 checkout=paths.checkout()),
                                    listener.fileno(), threads=serving.THREADS, read_timeout=timeout)
     _t.Thread(target=server.serve_forever, daemon=True).start()
     return server, port
@@ -1044,7 +1044,7 @@ def test_start_on_a_socket_offers_its_forwarding_line_as_an_action(short_home):
     started = apply("serve.start", socket=True)
     assert started.ok(), started.text()
     offered = [a for b in started.report.blocks if isinstance(b, view.Next) for a in b.actions]
-    assert offered == [view.shell(forwarding(Listen.unix()))]
+    assert offered == [actions.shell(forwarding(Listen.unix()))]
 
 
 #: The web environment's `python` as the server's child: it says whether the descriptor after `--fd`
@@ -1084,7 +1084,7 @@ def test_the_servers_child_enters_the_web_environment_by_the_activation_holding_
     assert kit.kept(env) and not kit.leaked(env), kit.leaked(env)
     assert env.get(active) == str(web_environment.prefix) and env["PATH"].endswith(f":{path}"), \
         (env.get(active), env["PATH"])
-    assert env["PYTHONPATH"] == str(dirs.checkout()) and held.read_text().strip() == "socket"
+    assert env["PYTHONPATH"] == str(paths.checkout()) and held.read_text().strip() == "socket"
 
 
 # ------------------------------------------------------------------ an upload in, a file out (web.md §§ 1, 5)
@@ -1173,7 +1173,7 @@ def test_each_operation_is_reached_at_the_routes_its_listing_gives_and_an_apply_
     from femkit.web.app import create_app
     op, _ = fake_operation(runs=1)
     client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
-                        checkout=dirs.checkout()).test_client()
+                        checkout=paths.checkout()).test_client()
     said = _grammar()
     token = {said["header"]: f"{said['scheme']} t", "Host": "127.0.0.1:8000"}
     headers = {**token, "Content-Type": "application/json"}

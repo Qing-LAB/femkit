@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
+from femkit.core.actions import Verb
 from femkit.core.commandline import ARGUMENT, spelling
 from femkit.core.errors import UsageError
 from femkit.core.schema import none_of
 from femkit.core.sentence import say
-from femkit.core.view import Verb
 from femkit.projects.requests import ProjectRequest
 
 if TYPE_CHECKING:

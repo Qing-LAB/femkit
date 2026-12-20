@@ -21,13 +21,13 @@ from pydantic import Field
 
 from femkit.config import settings
 from femkit.config.probe import place
-from femkit.core import commandline, dirs, locks, persist, process, reports, text, view
+from femkit.core import actions, commandline, dirs, locks, paths, persist, process, reports, text, view
 from femkit.core.errors import PlanStale, Refused, UsageError
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.persist import open_private, private_dir
 from femkit.core.process import GRACE, TAIL_LINES, Identity, end, start_detached, tail
 from femkit.core.schema import DefinitionError, Model
-from femkit.core.sentence import Sentence, number_text, say
+from femkit.core.sentence import Sentence, count, number_text, say
 from femkit.definitions import catalogue
 from femkit.envs import manager, start
 from femkit.server import build, health, protocol, startup, supervisor
@@ -70,7 +70,7 @@ def _holds(ctx: Context, listen: Listen) -> tuple[str, list[dict]]:
             [a.model_dump(mode="json") for a in m.next(m.states.running, facts(listen.name), "stop")])
 
 
-def _listen(req: ServeRequest, ctx: Context, verb: view.Verb) -> Listen:
+def _listen(req: ServeRequest, ctx: Context, verb: actions.Verb) -> Listen:
     """Where ``verb``, `serve start` or `serve foreground`, listens: a Unix socket when asked, or,
     unless TCP is asked, where the place this process runs declares it (`_socket_here`, web.md § 4).
     A port stated beside `--socket` its schema refuses; one stated there without `--tcp` is refused
@@ -78,7 +78,7 @@ def _listen(req: ServeRequest, ctx: Context, verb: view.Verb) -> Listen:
     if req.socket or (_socket_here(ctx) and not req.tcp):
         if req.port is not None:  # a port stated is never dropped
             raise UsageError(say("the server would listen on a Unix socket here, not on port {port}", port=req.port),
-                             (view.command(verb, tcp=True, port=req.port), view.command(verb, socket=True)),
+                             (actions.command(verb, tcp=True, port=req.port), actions.command(verb, socket=True)),
                              code="port-without-tcp", subject="port")
         return Listen.unix()
     return Listen(port=req.port or DEFAULT_PORT)
@@ -149,7 +149,8 @@ def _preflight(listen: Listen, ctx: Context) -> str:
     except (DefinitionError, OSError) as exc:
         raise Refused(say("{file} does not load, so the server could not start: {why}", file=settings.FILE_NAME,
                           why=_why(exc)),
-                      (view.command(CONFIG_SHOW),), code="config-does-not-load", subject=settings.FILE_NAME) from None
+                      (actions.command(CONFIG_SHOW),), code="config-does-not-load",
+                      subject=settings.FILE_NAME) from None
     for declared in startup.registered():
         try:
             declared.load(ctx)
@@ -162,7 +163,7 @@ def _preflight(listen: Listen, ctx: Context) -> str:
     private_dir(dirs.runtime_dir(), make=False)   # made by the apply, never by a plan
     if listen.socket and len(listen.socket.encode()) > protocol.SOCKET_PATH_MAX:
         raise UsageError(say("the socket's path is longer than a Unix socket's {most}: {socket}; give femkit's home a "
-                             "shorter path", most=say(text.count(protocol.SOCKET_PATH_MAX, "byte")),
+                             "shorter path", most=say(count(protocol.SOCKET_PATH_MAX, "byte")),
                              socket=Path(listen.socket)),
                          (dirs.home_step("femkit's home, at a shorter path"),),
                          code="socket-path-too-long", subject=listen.socket)
@@ -186,7 +187,7 @@ def _clear_left_socket(path: Path) -> None:
         return
     finally:
         probe.close()
-    raise Refused(say("{path} is held by another program", path=path), (view.command(SERVE_STATUS),),
+    raise Refused(say("{path} is held by another program", path=path), (actions.command(SERVE_STATUS),),
                   code="address-held",
                   subject=str(path))
 
@@ -216,9 +217,9 @@ def _bind(listen: Listen) -> socket.socket:
             sock.close()
             if exc.errno == errno.EADDRINUSE:
                 raise Refused(say("{address} is held by another program", address=listen.describe()),
-                              (view.shell(f"ss -ltnp 'sport = :{listen.port}'", note="which one"),
-                               view.command(SERVE_START, note="another port",
-                                            fills=[view.Fill(field="port", label="another port")])),
+                              (actions.shell(f"ss -ltnp 'sport = :{listen.port}'", note="which one"),
+                               actions.command(SERVE_START, note="another port",
+                                               fills=[actions.Fill(field="port", label="another port")])),
                               code="address-held", subject=listen.describe()) from None
             raise
     sock.listen(socket.SOMAXCONN)
@@ -286,7 +287,7 @@ def _wait_answer(listen: Listen, token: str, alive, *, previous: Identity | None
 
 # ------------------------------------------------------------------ results
 
-def _serving(listen: str, forwarding: view.Action | None, address: str) -> list:
+def _serving(listen: str, forwarding: actions.Action | None, address: str) -> list:
     """What a person reads once a server answers: where it listens; for a socket, the line to
     run on their own machine, an action as every command to run is; the address to open."""
     blocks: list = [view.Text(text=reports.line(SERVE_START, "serving", listen=Sentence.plain(listen)))]
@@ -298,8 +299,8 @@ def _serving(listen: str, forwarding: view.Action | None, address: str) -> list:
 class ServeOutcome(Outcome):
     listen: str | None = Field(default=None, description="where it listens")
     address: str | None = Field(default=None, description="the address to open, with its token")
-    forwarding: view.Action | None = Field(default=None, description="for a socket: the line to run on your own "
-                                                                     "machine")
+    forwarding: actions.Action | None = Field(default=None, description="for a socket: the line to run on your own "
+                                                                        "machine")
     server_log: str | None = Field(default=None, description="the server's log")
 
     @property
@@ -315,10 +316,10 @@ class ServeOutcome(Outcome):
         return view.Report(blocks=blocks)
 
 
-def _forwarding(listen: Listen) -> view.Action | None:
+def _forwarding(listen: Listen) -> actions.Action | None:
     """For a socket, the line to run on the person's own machine, as every step a person runs is."""
     line = forwarding(listen)
-    return view.shell(line) if line else None
+    return actions.shell(line) if line else None
 
 
 def _outcome(plan: Plan, status: str, where: Path, listen: Listen, token: str | None,
@@ -337,7 +338,7 @@ def _outcome(plan: Plan, status: str, where: Path, listen: Listen, token: str | 
 
 # ------------------------------------------------------------------ start and foreground
 
-def _start_basis(req: ServeRequest, ctx: Context, verb: view.Verb) -> dict:
+def _start_basis(req: ServeRequest, ctx: Context, verb: actions.Verb) -> dict:
     """Where ``verb`` would listen, that server's state, and the state of the environment it runs
     in: what a start rests on."""
     from femkit.envs.state import observe
@@ -420,7 +421,7 @@ class ServeStart:
                 fds = {"<socket>": str(sock.fileno()), "<lock>": str(lock_fd), **{k: str(v) for k, v in use_fds.items()}}
                 argv = [fds.get(a, a) for a in step.argv]   # the plan's command, its descriptors now known
                 held["supervisor"] = start_detached(argv, keep_fds=(sock.fileno(), lock_fd, *use_fds.values()),
-                                                    env=dirs.femkit_env(start.clean(ctx)), cwd=dirs.checkout(),
+                                                    env=dirs.femkit_env(start.clean(ctx)), cwd=paths.checkout(),
                                                     log=protocol.supervisor_log(listen.name))
                 sock.close()  # the supervisor holds it now
             elif step.id == ANSWER:
@@ -505,7 +506,7 @@ class ServeForeground:
 
 # ------------------------------------------------------------------ restart and stop
 
-def _child_locks(f, force: bool, verb: view.Verb) -> None:
+def _child_locks(f, force: bool, verb: actions.Verb) -> None:
     """Refused while the child holds an operation's lock, unless forced, naming each."""
     child = f.pidfile.child if f.pidfile else None
     if child is None or force or not child.alive():   # a process ID alone names no child: its start time too
@@ -514,7 +515,7 @@ def _child_locks(f, force: bool, verb: view.Verb) -> None:
     held = sorted(s for s, pid in locks.holders().items() if pid == child.pid and s != own)
     if held:
         raise Refused(say("a command started from the page is running ({held}) and would stop with it", held=held),
-                      (view.command(verb, force=True, **protocol.target(f.name)),), code="operation-running",
+                      (actions.command(verb, force=True, **protocol.target(f.name)),), code="operation-running",
                       subject=f.name)
 
 
@@ -522,7 +523,7 @@ def _signal(f, sig: int) -> Identity:
     """Signal the supervisor the pidfile names, only when it is that process (core.md § 8)."""
     who = f.pidfile.supervisor
     if not process.signal(who, sig):
-        raise PlanStale(say("the server ended since the plan was made; plan again"), (view.command(SERVE_STATUS),),
+        raise PlanStale(say("the server ended since the plan was made; plan again"), (actions.command(SERVE_STATUS),),
                         code="supervisor-ended", subject=f.name)
     return who
 
@@ -651,8 +652,8 @@ class StatusResult(Result):
     servers: list[ServerRow] = Field(default_factory=list)
     address: str | None = Field(default=None, description="for one server named, running: the address to open, "
                                                            "with its token")
-    next: list[view.Action] = Field(default_factory=list, description="for each server up but not answering: the "
-                                    "line that writes its stacks to its stacks log, and its restart")
+    next: list[actions.Action] = Field(default_factory=list, description="for each server up but not answering: the "
+                                       "line that writes its stacks to its stacks log, and its restart")
 
     @property
     def report(self) -> view.Report:
@@ -672,17 +673,17 @@ class StatusResult(Result):
         return view.Report(blocks=blocks)
 
 
-def _not_answering(ctx: Context, servers: list[ServerRow]) -> list[view.Action]:
+def _not_answering(ctx: Context, servers: list[ServerRow]) -> list[actions.Action]:
     """For each server up and not answering: the line that dumps its child's stacks into the stacks
     log, and its restart, as its state's table gives it (web.md § 4)."""
-    m, actions = machine(ctx), []
+    m, steps = machine(ctx), []
     for s in servers:
         if s.answers is False:
             f = facts(s.name)
-            actions += [view.shell(f"kill -USR1 {s.child}")] if s.child else []
+            steps += [actions.shell(f"kill -USR1 {s.child}")] if s.child else []
             restart = m.allowed(m.observe(f)).get(RESTART)
-            actions += [restart.next(f)] if restart is not None else []
-    return actions
+            steps += [restart.next(f)] if restart is not None else []
+    return steps
 
 
 def _row(ctx: Context, name: str) -> ServerRow:

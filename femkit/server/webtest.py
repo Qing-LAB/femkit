@@ -18,7 +18,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import dirs, text, view
+from femkit.core import paths, view
 from femkit.core.commandline import declared
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
 from femkit.core.sentence import say
@@ -81,7 +81,7 @@ class WebTest:
             log = where / f"{step.id}.log"
             observer.step_log(log)
             result = tests.run(tests.program(runner, *runner_words(req)), declared=runner,
-                               cwd=dirs.checkout(), log=log)
+                               cwd=paths.checkout(), log=log)
             said.extend(result.stdout.splitlines())   # its log's last lines, as every step's are shown
             return ("done" if result.ok else "failed"), log
 

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from femkit.core import persist
+from femkit.core import schema
 from femkit.jobs import runs
 from tests import kit
 
@@ -234,7 +234,7 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
         checked = json.loads(ran.stdout.strip().splitlines()[-1])
         assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, (form, checked)
     (values,) = (runs / "observe").glob("*/run-001/observables.nc")
-    held = persist.read_record(values, Observed)
+    held = schema.read_record(values, Observed)
     assert held.reads, held.problem
     attributes = held.value.attributes.model_dump(by_alias=True)
     assert (attributes["point"], attributes["engine"]) == ("mesh:uniform:size = 0.1 m", engine)
@@ -293,7 +293,7 @@ def msh_taken(engine: str) -> set[str]:
         if node.kind not in ("convert", "solve") or node.opens is None:
             continue
         for ran in kit.folder_of(node).glob("run-*"):
-            held = persist.read_record(ran / kit.files().record("shared"), runs.model("shared"))
+            held = schema.read_record(ran / kit.files().record("shared"), runs.model("shared"))
             assert held.reads, held.problem
             taken |= {s.sha256 for s in held.value.shares if s.file == "mesh.msh"}
     return taken

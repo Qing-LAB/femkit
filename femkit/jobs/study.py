@@ -43,12 +43,12 @@ from typing import Any, Callable, Mapping
 
 from pydantic import Field
 
-from femkit.core import persist, reports, states, text, view
+from femkit.core import actions, persist, reports, states, text, view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, render
-from femkit.core.sentence import Sentence, number_text, numeral, say, spoken
+from femkit.core.sentence import Sentence, count, number_text, numeral, say, spoken
 from femkit.definitions import catalogue
 from femkit.definitions.engines import mesh_route
 from femkit.programs.engines import form
@@ -164,16 +164,16 @@ class FlowResult(Result):
     unused_jobs: list[str] = Field(default_factory=list, description="each job folder of the machine's run folder "
                                    "holding no stage the study still makes; femkit removes none",
                                    json_schema_extra={"doc": "jobs.md § 1.2"})
-    next: list[view.Action] = Field(default_factory=list, description="the next steps its stages allow",
-                                    json_schema_extra={"doc": "workflow.md § 6"})
+    next: list[actions.Action] = Field(default_factory=list, description="the next steps its stages allow",
+                                       json_schema_extra={"doc": "workflow.md § 6"})
     heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
     def report(self) -> view.Report:
         nodes = self.graph.nodes
         cases_ = [b for b in self.graph.boxes if b.kind == view.CASE]
-        counted = dict(study=self.study, stages=say(text.count(len(nodes), "stage")),
-                       cases=say(text.count(len(cases_), "case")))
+        counted = dict(study=self.study, stages=say(count(len(nodes), "stage")),
+                       cases=say(count(len(cases_), "case")))
         return view.Report(blocks=[
             view.Text(text=reports.line(STUDY_FLOW, "counted_on", machine=self.machine, **counted)
                       if self.machine is not None else reports.line(STUDY_FLOW, "counted", **counted)),
@@ -218,7 +218,7 @@ def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
 
 
 def _job_boxes(ctx: Context, rf: RunFolder, drawn: view.Graph, planned: list[writing.PlannedJob],
-               machine: view.OtherMachine | None) -> tuple[view.Graph, list[states.Seen]]:
+               machine: actions.OtherMachine | None) -> tuple[view.Graph, list[states.Seen]]:
     """Each box of the graph as the job it is (jobs.md § 1.2: "A study's jobs are the boxes of its
     graph"): the job that holds its stages, both made by the one rule of where a stage lies
     (`graph.boxed`), so the job holding its first stage — its state's word and its next steps, the line
@@ -341,10 +341,10 @@ class PrepOutcome(Outcome):
                                                                   "its resources, and what prep does to it")
     inputs: list[PrepInput] = Field(default_factory=list, description="each solve's input: the first case's whole, "
                                     "with each value's origin, and for the others what differs", json_schema_extra={"doc": "models.md § 9.6"})
-    next: list[view.Action] = Field(default_factory=list, description="the next steps: both ways to run each job "
-                                    "whose state allows a launch, here or on the machine prepared for; else `study "
-                                    "flow`",
-                                    json_schema_extra={"doc": "workflow.md § 7"})
+    next: list[actions.Action] = Field(default_factory=list, description="the next steps: both ways to run each job "
+                                       "whose state allows a launch, here or on the machine prepared for; else `study "
+                                       "flow`",
+                                       json_schema_extra={"doc": "workflow.md § 7"})
     heading: str = Field(default="", description="the heading of its next steps")
     standing: list[str] = Field(default_factory=list, description="for each kind of stage: how many, in which state, "
                                 "in which job",
@@ -367,11 +367,11 @@ class PrepOutcome(Outcome):
         written = [j for j in self.jobs if j.written]
         planned = self.status == "planned"
         now = "to write" if planned else "now"
-        counted = dict(study=self.study, cases=say(text.count(len(self.added), "case")), kept=numeral(len(self.kept)))
+        counted = dict(study=self.study, cases=say(count(len(self.added), "case")), kept=numeral(len(self.kept)))
         head = (reports.line(STUDY_PREP, "planned" if planned else "written", **counted) if self.machine is None
                 else reports.line(STUDY_PREP, "planned_on" if planned else "written_on", machine=self.machine,
-                                  stages=say(text.count(len(self.stages), "stage")),
-                                  jobs=say(text.count(len(written), "job")), **counted))
+                                  stages=say(count(len(self.stages), "stage")),
+                                  jobs=say(count(len(written), "job")), **counted))
         blocks: list[Any] = [view.Text(text=head)]
         if self.standing:
             blocks.append(view.Text(text=reports.line(STUDY_PREP, "standing", engine=self.engine,
@@ -538,7 +538,7 @@ def _step_cases(p: Prep, ctx: Context) -> None:
     each it writes in place of one whose materials' data changed (models.md § 5.3)."""
     p.made, waits = cases.made(p.c, p.part, p.valued)
     if waits:
-        raise solving.Defect(f"{text.count(len(waits), 'point')} of {p.req.study} wait for computed values its "
+        raise solving.Defect(f"{count(len(waits), 'point')} of {p.req.study} wait for computed values its "
                              "definitions step computed — femkit's defect")
     p.written = cases.written(p.opened).get(p.req.study, {})
     p.renewed = cases.renewed(p.c, p.part, p.written, {m.id for m in p.made})
@@ -579,8 +579,8 @@ def _holding(p: Prep) -> dict[str, Issue]:
     return {origin: door.finding(p.opened, p.opened.layout.address(origin), code=MATCH_OPEN, severity="warning",
                                  sentence=say("{engine} cannot take {line}: {why}. It holds back {concerns}",
                                               engine=p.req.engine, line=origin, why=why[origin], concerns=say(
-                                                  "{count} of {study} ({solves})", count=say(text.count(len(found),
-                                                                                                         "solve")),
+                                                  "{count} of {study} ({solves})", count=say(count(len(found),
+                                                                                                    "solve")),
                                                   study=study_name, solves=[cases.short(i) for i in found])))
             for origin, found in ids.items()}
 
@@ -608,8 +608,8 @@ def _held_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
     """One step where the held-back record differs from what prep would write (workflow.md § 7, step
     3): its file written whole."""
     rel, now, differs = _held_record(p)
-    return [("held_back", f"write {rel}: {text.count(len(p.held_back), 'stage')} held back in {p.req.engine}, "
-                          f"{text.count(len(now['stages']), 'stage')} in all")] if differs else []
+    return [("held_back", f"write {rel}: {count(len(p.held_back), 'stage')} held back in {p.req.engine}, "
+                          f"{count(len(now['stages']), 'stage')} in all")] if differs else []
 
 
 def _write_held(p: Prep, ctx: Context, key: str) -> None:
@@ -634,7 +634,7 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     if not solves:
         return []
     engine, study_name = p.req.engine, p.req.study
-    concerns = say("{count} of {study} ({solves})", count=say(text.count(len(solves), "solve")), study=study_name,
+    concerns = say("{count} of {study} ({solves})", count=say(count(len(solves), "solve")), study=study_name,
                    solves=[cases.short(s.id) for s in solves])
     out: list[Issue] = []
     recipe = study.cites(p.c.opened, "mesh", p.part.data.mesh)
@@ -658,10 +658,10 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
                                 code=WHOLE_ON_EACH_RANK, severity="info",
                                 sentence=say("{engine} runs femkit's main loop whole on each of the {ranks} asked: "
                                              "each rank solves the whole problem and writes the same files. It "
-                                             "concerns {concerns}", engine=engine, ranks=say(text.count(ranks, "rank")),
+                                             "concerns {concerns}", engine=engine, ranks=say(count(ranks, "rank")),
                                              concerns=concerns)))
     def solves_of(found: dict[Any, list[str]]) -> dict[Any, Sentence]:
-        return {line: say("{count} of {study} ({solves})", count=say(text.count(len(ids), "solve")), study=study_name,
+        return {line: say("{count} of {study} ({solves})", count=say(count(len(ids), "solve")), study=study_name,
                           solves=[cases.short(i) for i in ids]) for line, ids in found.items()}
 
     def gathered(find: Callable[[graph.Made], list]) -> dict[Any, list[str]]:
@@ -923,7 +923,7 @@ def _job_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
     """One step for each job it writes, new or changed: its folder written whole again, its start
     records and its log kept (jobs.md § 1.2)."""
     return [(name, f"write the job {name} in {text.path(j.job.folder.parent)}, its "
-                   f"{text.count(len(j.job.stages), 'stage')} for {p.machine.name}")
+                   f"{count(len(j.job.stages), 'stage')} for {p.machine.name}")
             for name, j in p.jobs.items() if j.writing is not None and j.changed]
 
 
@@ -1011,7 +1011,7 @@ def prepped(req: PrepRequest, ctx: Context) -> Prep:
     return ctx.cached(f"study.prep {persist.canonical_sha256(req.model_dump(mode='json'))}", decided)
 
 
-def _next(p: Prep, ctx: Context) -> tuple[str, list[view.Action]]:
+def _next(p: Prep, ctx: Context) -> tuple[str, list[actions.Action]]:
     """What `study prep`'s outcome offers next, once its machine step went on, and the sentence it is
     headed by (workflow.md § 7): the one function that gives each of the study's jobs' next steps
     (`following`)."""
@@ -1019,7 +1019,7 @@ def _next(p: Prep, ctx: Context) -> tuple[str, list[view.Action]]:
 
 
 def following(ctx: Context, opened: Opened, t: ChosenMachine, planned: list[writing.PlannedJob], req: StagesRequest
-              ) -> tuple[str, list[view.Action]]:
+              ) -> tuple[str, list[actions.Action]]:
     """The next steps of a study's jobs on one machine, read from their states alone (workflow.md
     § 7; jobs.md §§ 1.2, 5.5): both ways to run each job whose state allows a launch (`ways`), its
     folder as the machine takes it — never a launch the machine cannot make (`prepare.launches`) —
@@ -1038,12 +1038,12 @@ def following(ctx: Context, opened: Opened, t: ChosenMachine, planned: list[writ
         f, state = seen.facts, seen.state
         finished.append(state is m.states.finished)
         if stage_state.LAUNCH in m.allowed(state):
-            launch = flow.there(opened, t, view.command(JOB_LAUNCH, job=str(j.folder)))
+            launch = flow.there(opened, t, actions.command(JOB_LAUNCH, job=str(j.folder)))
             steps += writing.ways(ctx, NextStep(operation=JOB_LAUNCH.name, request=launch.call.request),
                                   t.here) if can else []
         elif state is not m.states.finished:
             steps += [a for a in m.next(state, f) if a.call is None or a.call.operation != JOB_LAUNCH.name or can]
-    once: dict[str, view.Action] = {}
+    once: dict[str, actions.Action] = {}
     for a in steps:                        # each once, as the machine takes it, first given: a launch with its ways
         there = flow.there(opened, t, a)
         once.setdefault(there.command, there)
@@ -1053,8 +1053,8 @@ def following(ctx: Context, opened: Opened, t: ChosenMachine, planned: list[writ
         engine = next((j.engine for j in planned if j.engine is not None), req.engine)
         closing = layout.read_once(ctx).closing
         values = {"project": opened.project.name, "study": req.study, "engine": engine, "machine": t.name}
-        return closing.heading, [view.command(view.verb(closing.operation), label=closing.describe,
-                                              **{k: render(v, values) for k, v in closing.request.items()})]
+        return closing.heading, [actions.command(actions.verb(closing.operation), label=closing.describe,
+                                                 **{k: render(v, values) for k, v in closing.request.items()})]
     return words.stages, [chosen.again(req, opened, STUDY_FLOW)]
 
 
@@ -1152,7 +1152,7 @@ class StudyPrep:
 
 
 def _outcome(p: Prep, ctx: Context, plan: Plan, status: str, log: str | None, heading: str = "",
-             steps: list[view.Action] | None = None) -> PrepOutcome:
+             steps: list[actions.Action] | None = None) -> PrepOutcome:
     """What prep decided, as its outcome (workflow.md § 7) — the one builder of it, for the plan's
     preview, `planned`, and the apply alike: the engine it was given, the cases, each with its values, the computed
     definitions' values, each stage with what prep does to it and its folder, each job with its
@@ -1204,7 +1204,7 @@ def _inputs(p: Prep) -> list[PrepInput]:
 
 def _resources(r: Any) -> str:
     """A job's resources in words: its counts, its wall and its memory, where stated."""
-    said = [f"{r.ranks} × {r.threads}", text.count(r.gpus, "GPU")]
+    said = [f"{r.ranks} × {r.threads}", count(r.gpus, "GPU")]
     said += [f"wall {r.wall}"] if r.wall else []
     said += [f"memory {r.memory}"] if r.memory else []
     return ", ".join(said)
@@ -1227,7 +1227,7 @@ def _standing(p: Prep, ctx: Context) -> list[str]:
             held[word(now.state)] = held.get(word(now.state), 0) + 1
         named = list(dict.fromkeys(holder[s.address].name for s, _ in mine if s.address in holder))
         where = (f", in job {named[0]}" if len(named) == 1 else ", each in its case's job" if named else "")
-        out.append(f"{text.count(len(mine), kind + ' stage')}: " + ", ".join(f"{n} {w}" for w, n in held.items())
+        out.append(f"{count(len(mine), kind + ' stage')}: " + ", ".join(f"{n} {w}" for w, n in held.items())
                    + where)
     return out
 
@@ -1402,7 +1402,7 @@ def _engines(ctx: Context, after: impact.Side, held: list[tuple[RunFolder, str, 
     return found
 
 
-def _stage_prep(ctx: Context, project: str, study_name: str, engine: str) -> tuple[view.Action, ...]:
+def _stage_prep(ctx: Context, project: str, study_name: str, engine: str) -> tuple[actions.Action, ...]:
     """What a stage keyed by ``engine`` allows while it has no folder, the stage table's row for its
     state — the study's prep carrying the engine, for no machine, as a save names none (jobs.md
     § 5.5)."""
@@ -1470,7 +1470,7 @@ class Replaced:
     finished: bool
 
 
-def anew(s: graph.Made, replaced: Replaced | None, *next_: view.Action) -> Issue:
+def anew(s: graph.Made, replaced: Replaced | None, *next_: actions.Action) -> Issue:
     """The line of a stage made anew, `made-anew` (workflow.md §§ 4, 10): about the stage it replaces,
     where it replaces one, naming each entry of its record that differs, in the words its field
     declares (`identity.differs`); about itself otherwise — what a save's impact and prep's plan
@@ -1484,7 +1484,7 @@ def anew(s: graph.Made, replaced: Replaced | None, *next_: view.Action) -> Issue
     return _stage_line(replaced.address if replaced is not None else s.address, MADE_ANEW, "info", what, *next_)
 
 
-def _stage_line(subject: str, code: str, severity: str, sentence: Sentence, *next_: view.Action) -> Issue:
+def _stage_line(subject: str, code: str, severity: str, sentence: Sentence, *next_: actions.Action) -> Issue:
     """A line about a stage, by its address: the stage diagram marks it there (web.md § 2.4)."""
     return Issue(severity=severity, code=code, subject=subject, sentence=sentence, next=next_)
 
@@ -1564,8 +1564,8 @@ class CaseShow(Result):
     stages: list[ShownStage] = Field(default_factory=list, description="each stage of the case, in each engine")
     runs: list[ShownRun] = Field(default_factory=list, description="each run of each stage, what it read and how it "
                                                                    "ended")
-    next: list[view.Action] = Field(default_factory=list, description="the next steps its stages allow",
-                                    json_schema_extra={"doc": "workflow.md § 6"})
+    next: list[actions.Action] = Field(default_factory=list, description="the next steps its stages allow",
+                                       json_schema_extra={"doc": "workflow.md § 6"})
     heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
@@ -1573,7 +1573,7 @@ class CaseShow(Result):
         return view.Report(blocks=[
             view.Text(text=reports.line(CASE_SHOW, "case", case=self.case, study=self.study,
                                         point=Sentence.plain(self.point),
-                                        stages=say(text.count(len(self.stages), "stage")))),
+                                        stages=say(count(len(self.stages), "stage")))),
             view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN) - {"outcomes", "install"}),
                                         "outcomes": identity.outcomes_said(s.outcomes, s.engine or None),
                                         "install": _install_said(s.install) if s.install is not None else None,
@@ -1621,12 +1621,12 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
     if not found:
         raise UsageError(say("no case written for {study} has an ID starting {case}",
                              study=req.study if req.study else say("any study"), case=req.case),
-                         (view.command(CASE_LIST, project=opened.project.name),), code="no-such-case",
+                         (actions.command(CASE_LIST, project=opened.project.name),), code="no-such-case",
                          subject=req.case)
     if len(found) > 1:
         raise UsageError(say("{case} matches {count}: give more of its ID, or its study", case=req.case,
-                             count=say(text.count(len(found), "case"))), tuple(view.command(CASE_SHOW, project=opened.project.name, case=cid,
-                                                         study=s) for s, cid in found),
+                             count=say(count(len(found), "case"))), tuple(actions.command(CASE_SHOW, project=opened.project.name, case=cid,
+                                                    study=s) for s, cid in found),
                          code="case-ambiguous", subject=req.case)
     (study_name, case_id), = found
     t = prepare.machine(req, ctx, opened, study_name, CASE_SHOW)

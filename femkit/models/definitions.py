@@ -31,7 +31,7 @@ of the project's `definitions.py`.
   the SHA-256 of `definitions.py`, of each zip module it imports and of the `[definitions]` table —
   and their provenance, never
   compared: the environment that computed them with its install fingerprint, and when (`KeptValues`,
-  read by the one reader, `persist.read_record`, core.md § 4).
+  read by the one reader, `schema.read_record`, core.md § 4).
 - **Kept** (`Keeping`): a study's values as `study prep` keeps them, `computed/<study>/definitions.nc`,
   read where what they rest on — the study and the SHA-256s, never the install that computed them
   nor when — is that of now, and never otherwise: a computed value not kept in sync at a point is
@@ -76,12 +76,12 @@ from typing import Any, Iterable, Literal, Mapping, Protocol
 
 from pydantic import Field
 
-from femkit.core import dirs, persist, text, view
+from femkit.core import dirs, persist, schema
 from femkit.core.errors import Refusal, Refused
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Model, closest, meant
-from femkit.core.sentence import Complex, Sentence, in_file, lines, number_text, numeral, say, stored, toml_line
+from femkit.core.sentence import Complex, Sentence, count, in_file, lines, number_text, numeral, say, stored, toml_line
 from femkit.core.units import Dimension, Quantity, Units
 from femkit.definitions import catalogue
 from femkit.programs.runners import definitions as program
@@ -95,6 +95,7 @@ from femkit.projects.checking import DEFINITION, Defined, at_line, scripts
 from femkit.projects.door import Held, Opened
 from femkit.projects.schemas import NOTE, Note
 from femkit.models import scripts as reader
+from femkit.models import study
 from femkit.models.typed import ONE, StoredFile, Typed, unit_said
 
 #: femkit's program that runs a project's `definitions.py`, by its name in `programs.toml`, which
@@ -405,20 +406,18 @@ def axis_functions(opened: Opened, d: Declared) -> list[str]:
     studies' order; what each study's check says of the others."""
     if d.written is None or d.written.faults:
         return []
-    from femkit.models import study as studies       # above this module: a study's axes name these
-    kind = opened.layout.kind_of(studies.KEY)
+    kind = opened.layout.kind_of(study.KEY)
     found = [axis.function for part in sorted(opened.parts.values(), key=lambda p: p.file)
              if part.address.kind == kind and part.data is not None for axis in part.data.axes.values()
              if axis.function is not None]
     return [f for f in dict.fromkeys(found) if f in d.written.functions and not d.written.functions[f].takes]
 
 
-def study_axes(opened: Opened, d: Declared, study: str) -> dict[str, str]:
-    """Each axis of ``study`` whose function computes its values, by its address, with that function,
-    where it can run (`axis_functions`): what its kept values rest on beside the definitions
-    (models.md § 3)."""
-    from femkit.models import study as studies
-    part = opened.parts.get(str(Address(opened.layout.kind_of(studies.KEY), study)))
+def study_axes(opened: Opened, d: Declared, name: str) -> dict[str, str]:
+    """Each axis of the study ``name`` whose function computes its values, by its address, with that
+    function, where it can run (`axis_functions`): what its kept values rest on beside the
+    definitions (models.md § 3)."""
+    part = opened.parts.get(str(Address(opened.layout.kind_of(study.KEY), name)))
     can = set(axis_functions(opened, d))
     return {key: axis.function for key, axis in (part.data.axes.items() if part is not None and part.data else ())
             if axis.function in can}
@@ -474,12 +473,13 @@ def fingerprint(ctx: Context) -> str | None:
     return f.manifest.install_fingerprint if f.manifest is not None else None
 
 
-def attributes(ctx: Context, d: Declared, study: str | None, axes: Mapping[str, str] | None = None) -> RestsOn:
+def attributes(ctx: Context, d: Declared, name: str | None, axes: Mapping[str, str] | None = None) -> RestsOn:
     """What a study's values rest on now, as their file's attributes say it (models.md § 3): the
-    study they are kept for — none for `project check`'s, which keeps nothing — its axes' functions,
-    each axis by its address, ``axes``; and the SHA-256 of `definitions.py`, the script that
-    computes them, of each zip module of the project's it imports, and of the `[definitions]` table."""
-    return RestsOn(study=study or "", axes=json.dumps(dict(axes or {}), sort_keys=True),
+    study they are kept for, ``name`` — none for `project check`'s, which keeps nothing — its axes'
+    functions, each axis by its address, ``axes``; and the SHA-256 of `definitions.py`, the script
+    that computes them, of each zip module of the project's it imports, and of the `[definitions]`
+    table."""
+    return RestsOn(study=name or "", axes=json.dumps(dict(axes or {}), sort_keys=True),
                    script_sha256=d.held.sha256 if d.held is not None else "",
                    modules_sha256=persist.canonical_sha256(d.zips) if d.zips else "",
                    definitions_sha256=digest(d))
@@ -529,7 +529,7 @@ class KeptAttributes(RestsOn):
 
 class KeptValues(StoredFile):
     """A file of a project's computed definitions' values — `computed/<study>/definitions.nc`, or a
-    run's in femkit's cache — read by the one reader (`persist.read_record`, core.md § 4), on the one
+    run's in femkit's cache — read by the one reader (`schema.read_record`, core.md § 4), on the one
     typed model of a stored variable (models.md § 3): each definition, constant or computed, along
     `set`, and each computed axis along a dimension of its own, by its address."""
 
@@ -663,7 +663,7 @@ class Computing:
         """A run's values: as femkit's cache keeps them by what they rest on, or computed where
         `model_prep`'s state allows its use, the file handed the run's provenance beside what they rest
         on (`provenance`)."""
-        held = persist.read_record(kept, KeptValues)
+        held = schema.read_record(kept, KeptValues)
         if held.reads:
             return Ran(values=held.value.entries(), file=kept, axes=held.value.axes())
         env_state.usable(self.ctx, environment(self.ctx), "the project's computed definitions")
@@ -695,7 +695,7 @@ class Computing:
             return Ran(failures=list(failures))
         persist.move(work / VALUES, kept)
         persist.remove(work)
-        held = persist.read_record(kept, KeptValues)
+        held = schema.read_record(kept, KeptValues)
         if not held.reads:
             raise RuntimeError(f"femkit's program in {running} wrote values that do not read: "
                                f"{held.problem}")
@@ -710,7 +710,7 @@ class Computing:
         ran = self.ran = self.run(_distinct(sets))
         if ran.failures:   # every finding it rests on carried, shown before its sentence (core.md § 9)
             found = ran.findings(self.opened, self.d, [_point(self.d, s) for s in _distinct(sets)])
-            raise Refused(say("{count} failed", count=say(text.count(len(found), "computed definition"))),
+            raise Refused(say("{count} failed", count=say(count(len(found), "computed definition"))),
                           tuple(part_state.checking(self.ctx, self.opened.project.root, self.opened.layout,
                                                     self.opened.project, self.opened)),
                           code="has-findings", subject=found[0].subject, issues=found)

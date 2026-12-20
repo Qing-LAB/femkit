@@ -33,41 +33,44 @@ The core's modules lie in one order, each importing only those before it
 
 `sentence`, `clock`, `process`, `python` → `errors` → `paths` →
 `markdown` → `persist` → `schema` → `units` → `commandline` → `reports` →
-`actions` → `issues` → `homerule` → `dirs` → `reading` → `locks` →
+`help` → `actions` → `issues` → `homerule` → `dirs` → `reading` → `locks` →
 `eventlog` → `view` → `text` → `states` → `operations`
 
 The first three travel beside every program a run carries
-([`framework.md`](framework.md) § 1). Not built yet (plan § 4, item 14w,
-B): today `errors`, `issues`, `locks` and `dirs` reach up to `view` for a
-next step, which `actions` will hold; `persist` reaches up to `schema` for
-`read_record`, which moves to `schema`, and to `text` for `count`, which
-moves to `sentence`; `schema` and `reports` reach `dirs` for femkit's
-checkout, which moves to `paths`, as `commandline`'s and `homerule`'s file
-names move beside their readers.
+([`framework.md`](framework.md) § 1). A module below `actions` that names a
+next step, such as a refusal's, names its type only to annotate it, and
+never checks it (§ 9). The web server's supervisor loads only the standard
+library and the core's file and process building blocks
+([`web.md`](web.md) § 4): `sentence`, `clock`, `process`, `errors`,
+`paths`, `persist`, `dirs`, `reading` and `locks`. So each of them imports
+only those at its top, and what it needs of another module of the core
+inside the function that needs it, its reason beside it
+([`framework.md`](framework.md) § 1.1, rule 1).
 
 | module | offers | § |
 |---|---|---|
-| `sentence` | the message renderer: a sentence a person reads, held as its template and its values, each value formed by its type. It also holds the placeholder grammar's one reader, `parsed`; the one exact complex number, `Complex`; the one reading of a number the store holds, `stored`; the one writer of a number a person reads, `number_text`, with its form in words, `numeral`; and the one writer of a number with its unit that a file's text names, `file_number`. It uses the standard library alone, lies below every other module of the core, and travels beside each program a run carries | 12 |
+| `sentence` | the message renderer: a sentence a person reads, held as its template and its values, each value formed by its type. It also holds the placeholder grammar's one reader, `parsed`; the one exact complex number, `Complex`; the one reading of a number the store holds, `stored`; the one writer of a number a person reads, `number_text`, with its form in words, `numeral`; the one writer of a number with its unit that a file's text names, `file_number`; and the one plural of a count a person reads, `count`: `1 step`, `2 studies`. It uses the standard library alone, lies below every other module of the core, and travels beside each program a run carries | 12 |
 | `clock` | how femkit writes a moment, `stamp`: in UTC, as ISO 8601, to the second. Every record, event log and server log line writes moments so, and so do a study's kept values, in their `date_created` ([`models.md`](models.md) § 3). Its one reader, `from_stamp`, reads such a moment back from a record, as a job's start is read against its wall ([`jobs.md`](jobs.md) § 5.1, rule 4). It also offers the one moment for a name, `moment_name`: UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`, safe in any file system, and its one reader, `from_name`. An operation's folder, a trash entry and a demo's `replaced/<moment>/` are named by it. Each such moment is taken when its step runs, and a plan never holds one ([`api.md`](api.md) § 3). The module uses the standard library only, by design, because the supervisor and a program inside an environment write moments too. It travels beside each program a run carries, as `process` does ([`framework.md`](framework.md) § 1), so that program writes moments by it too | 6 |
 | `process` | `run`, `ProcessResult`, `tail` (a log's last lines), the `Child` block, `start_detached`, `reap`, `end`, `signal`, a process's `Identity`, `identify` and the boot it runs in, `boot_id`, and the one grace a stop waits | 8 |
 | `python` | a Python file read without running it, by Python's own parser: each function at its top level, with the arguments it takes and the names it calls; each module it imports; each chain of names it reads from the module its caller gives the file, with its first line; and each fault at its line. Its caller hands it what a file may import and the module it gives, `Given`: its name, the name a file imports it as, and the code of a use of it that is no chain of names | [`models.md`](models.md) §§ 3, 5.2 |
 | `errors` | `Refusal` and its seven kinds | 9 |
-| `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or a tree. `nearest_existing(path)`: where a place not made yet would be made | 3 |
+| `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or a tree. `nearest_existing(path)`: where a place not made yet would be made. `checkout()`, the checkout femkit runs from, never installed, and `definitions()`, its shipped definitions, `femkit/data/` | 3 |
 | `markdown` | `headings(text)` gives a Markdown document's headings, each a `Heading` with its link anchor, and `anchor(title)` gives one title's anchor, by GitHub's rule. A formulation's section check, the document viewer and a field's own section of the manual (`schema.section`) read it, so a section named in data or on a field always agrees with its anchor. `plain(text, link)` turns a Markdown text into one line of plain text, writing each link as `link` writes it: an importer's citation is made so ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
 | `persist` | every write. It writes atomic files and streams, appends, copies and removes. It writes a new folder whole, empties or replaces a folder whole, and unpacks an archive. It reads and writes TOML and JSON, and reads a TOML text's keys with the comments above them | 4 |
-| `schema` | `Model`, the loader and `DefinitionError`. Each `Problem`, said in plain words with what would be right. The placeholder grammar. A field's help, and the check that holds a template to it. The one reading of what a name most likely meant, `nearest` and `meant`: "did you mean `x`?", and `closest`, the names that would do, the closest first | 2 |
+| `schema` | `Model`, the loader and `DefinitionError`. Each `Problem`, said in plain words with what would be right. The placeholder grammar. A field's help, and the check that holds a template to it. The one reading of what a name most likely meant, `nearest` and `meant`: "did you mean `x`?", and `closest`, the names that would do, the closest first. The one reader of a file femkit wrote, `read_record`, the file's bytes read through `persist` | 2, 4 |
 | `units` | the unit table's schema, `Quantity` and `Units`. One grammar reads a quantity, a unit and an expression of named quantities, and converts between units. Beside it lies the grammar of a formula of a value varying in space, `Units.formula`, not built yet (§ 11.1) | 11, 11.1 |
-| `commandline` | the one mapping between a request's fields and a command's arguments, both ways. The command line parses by it, and an `Action` is written as a command by it. `contradicting` is the one sentence for two options that clash, each named as the person gave it, and `neither` the one for none given of two a request takes one of, each named as the person types it, with its value (§ 9). The module also reads the command line's own declaration, `commandline.toml`, which holds its own options and words, by its model, `CommandLine`, once (`declared()`) | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
+| `commandline` | the one mapping between a request's fields and a command's arguments, both ways. The command line parses by it, and an `Action` is written as a command by it. `contradicting` is the one sentence for two options that clash, each named as the person gave it, and `neither` the one for none given of two a request takes one of, each named as the person types it, with its value (§ 9). The module also reads the command line's own declaration, `commandline.toml`, which holds its own options and words, by its model, `CommandLine`, once (`declared()`), and names the command a person types, `COMMAND`, `femkit`, which every printed command starts with | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
 | `reports` | each result's own report lines, the headings its next steps stand under and the help of each column its report names by data ([`web.md`](web.md) § 7.5), `femkit/data/reports.toml`, keyed by operation, by its model, `Reports`, read once (`declared()`): a report is built from its fields alone, with no context ([`api.md`](api.md) § 2.4). `said` and `line` fill a line's values by the message renderer (§ 12) | [`web.md`](web.md) § 7.7 |
-| `actions` | a next step, `Action`: an operation with its request, or a shell line that is no operation, with each value still to fill (`Fill`), what it does (`Help`, its place in the manual a `Chapter`), and the machine it is typed on; its command line and its effect, computed from it by `commandline`'s mapping; the makers of a step, `command`, `shell` and `at`; and the verbs femkit's start hands down, `provide` and `verb`, each `Verb` an operation's name with its request model and its manual chapter. A refusal holds its next steps by their type alone. Not built yet: these are `view`'s today (plan § 4, item 14w, B) | [`web.md`](web.md) § 7.2 |
+| `help` | a help, `Help`: what a person reads beside something they may not understand, a next step's, a field's, a column's, a setting's, and the chapter of the user manual that explains it, a `Chapter`, which `explained` alone reads from a field's own `manual` (§ 2) | [`web.md`](web.md) § 7.1 |
+| `actions` | a next step, `Action`: an operation with its request, or a shell line that is no operation, with each value still to fill (`Fill`), what it does (a `Help`), and the machine it is typed on; its command line and its effect, computed from it by `commandline`'s mapping; the makers of a step, `command`, `shell` and `at`; and the verbs femkit's start hands down, `provide` and `verb`, each `Verb` an operation's name with its request model, its effect and its manual chapter. A refusal holds its next steps by their type alone (§ 9) | [`web.md`](web.md) § 7.2 |
 | `issues` | `Issue` | 10 |
-| `homerule` | the schema of the home's rule, `home.toml`, which is `HomeRule` with its folders, `HomeFolders`, and its one load, `load(root)`. `VARIABLE` is the pattern of the variable's name it holds. `dirs` reads the rule by it, and so does the catalogue, for `schema check` | 3 |
-| `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it. It also offers the checkout femkit runs from, its install script, and how femkit starts its own Python programs | 3 |
+| `homerule` | the schema of the home's rule, `home.toml` (`FILE`), which is `HomeRule` with its folders, `HomeFolders`, and its one load, `load(root)`. `VARIABLE` is the pattern of the variable's name it holds. `dirs` reads the rule by it, and so does the catalogue, for `schema check` | 3 |
+| `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it. It also offers the install script, in the checkout `paths` names, and how femkit starts its own Python programs | 3 |
 | `reading` | what a read rests on, observed as it runs: `recorded()`, each file one request opens and each folder it lists, by the interpreter's audit events, with their times and sizes; `looked` and `until`, what no event shows, each added by the one place that does it; and `RestsOn.still()`, whether all of it still stands, by times and sizes alone, opening no file | [`api.md`](api.md) § 2.4 |
 | `locks` | `subject_lock`, the grammar of a subject's name, and a lock file's name and place | 5 |
 | `eventlog` | `EventLog`, its file's name, the record kinds, the step outcomes, and its fold | 6 |
-| `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field` and `Table`. Every next step is an `Action`. `column` is the one maker of a table's column: a field's, or one for each name a field holds ([`web.md`](web.md) § 7.5). A help's place in the manual is a `Chapter`, which `explained` alone reads from a field's own `manual`. `Verb` is an operation's name with its request model and its manual chapter, one per name. The module also holds the verbs femkit's start hands down, through `provide` and `verb` ([`api.md`](api.md) §§ 2, 6) | [`web.md`](web.md) § 7 |
-| `text` | how each of these is shown: a value as a person types it (`show`), a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block. A sentence, and each value in it, is the message renderer's (§ 12) | [`api.md`](api.md) § 4.4 |
+| `view` | the one vocabulary of what a person reads: `Field` and `Table`, and every answer the page renders, built of them and of the next steps `actions` makes. `column` is the one maker of a table's column: a field's, or one for each name a field holds ([`web.md`](web.md) § 7.5) | [`web.md`](web.md) § 7 |
+| `text` | how each of these is shown: a value as a person types it (`show`), a path (from `~`), a length of time (`3 min 05 s`), a table, a finding and a "next" block. A sentence, and each value in it, is the message renderer's (§ 12) | [`api.md`](api.md) § 4.4 |
 | `states` | `StateTable`, a machine's table as data, with the model of each of its rows. `Binding`, what code gives the table. `load`. `Machine`, `Rule`, `Allowed` and `Refusing`. The grammar of a condition. The bindings femkit's start hands down, through `provide` and `bindings` | 7 |
 | `operations` | `Context`, `Plan`, `Step`, `Result`, `Outcome`, `Observer`, `operation` and `run_steps`. The one refusal of a bad request, at its one door, `Operation.request_from`: `refused`, and `paired` for what its fields declare of each other (§ 2). Also an operation's address and its folder | [`api.md`](api.md), § 6 |
 
@@ -87,6 +90,12 @@ def parse_text(text: str, file: Path | str) -> dict[str, Any]
                                                         # the same TOML read, before any model validates it:
                                                         # each table then validated alone (`validate`)
 def validate(model: type[M], data: Any, file: Path | str, context: dict | None = None) -> M
+def read_record(file, model) -> Read                   # a file femkit wrote: absent, read by its model, or why
+                                                       # not (no UTF-8 text, no JSON, another shape). JSON, or
+                                                       # bytes the model's `READER` reads (the store's); its
+                                                       # bytes read through persist (§ 4)
+class Read: there, value, problem; reads               # its answer: there or not, what it holds, why it does not
+                                                       # read; `reads` when there with no problem
 def problems(model, data, errors) -> list[Problem]       # pydantic's errors as a person reads them, at their keys
 WANTED, INSTANCES                                       # what a value of each pydantic kind should be, in words:
                                                         # `a whole number`, `a table`
@@ -399,10 +408,11 @@ carries reads a sentence's template by it too.
 ## 3. Directories — `core/dirs.py`
 
 ```python
-HOME_RULE = "home.toml"     # in femkit/data/: the variable, its default, and each folder's place: the one
-                            # rule, which the install script reads through its data (config.md § 2; envs.md § 8)
-def rule() -> HomeRule      # that file, loaded by its model through the one TOML reader (core/homerule.py's
-                            # `load`, `schema.load_toml`), from the checkout when first asked, never at import
+def rule() -> HomeRule      # the home's rule, `homerule.FILE` in femkit/data/: the variable, its default, and
+                            # each folder's place, which the install script reads through its data (config.md
+                            # § 2; envs.md § 8). Loaded by its model through the one TOML reader
+                            # (`homerule.load`, `schema.load_toml`), from the checkout when first asked, never
+                            # at import
 def home() -> Path          # FEMKIT_HOME (an empty value counts as unset), else the default under the home
                             # folder, ~/.local/share/femkit: the one root
 def folders() -> dict[str, Path]   # each folder of the home by its name, as home.toml declares it
@@ -420,10 +430,6 @@ def folder_from(variable, value, what) -> Path   # a folder a variable names: `~
 def host() -> str           # this machine's name. It keys the runtime folder, and it is the identity of a
                             # machine without a scheduler (jobs.md § 9.1): the one host name femkit reads
 CONTROL = "control"                     # the control environment's name, and its lock's subject (§ 5)
-COMMAND = "femkit"                      # the command a person types, as `env bootstrap` writes and links it
-def checkout() -> Path                  # the checkout femkit runs from; it is never installed (envs.md § 8)
-def definitions() -> Path               # its shipped definitions, checkout()/femkit/data, which
-                                        # Context.from_process fills a context with (api.md § 2.4)
 INSTALL_SCRIPT                          # scripts/install-env.sh, the install script's place in the checkout
 def install_script() -> Path            # the install script by its absolute path in the checkout. Every step
                                         # that names it prints this path, so it pastes from any folder (envs.md § 8)
@@ -450,10 +456,10 @@ the others, and no two folders can disagree about which home they are in.
   environment's name ([`envs.md`](envs.md) § 3.1). No folder of `dirs` holds
   an environment.
 - The web server's supervisor imports this module ([`web.md`](web.md) § 4).
-  So the module imports only the standard library and the core's errors at
-  its top. It imports what it needs of `view`, to offer a refusal's next
-  step, where that refusal is made. It imports the home's model, with the
-  one TOML reader, where the rule is first read.
+  So the module imports only the standard library and the core's
+  `sentence`, `errors` and `paths` at its top. It imports what it needs of `actions`, to offer a
+  refusal's next step, where that refusal is made. It imports the home's
+  model, with the one TOML reader, where the rule is first read.
 - `schema check` loads the same file by the same model, under its context's
   definitions. So a home rule that does not load is refused there, at its
   key, and no command meets it first.
@@ -466,7 +472,14 @@ yet:
 ```python
 def inside(path, root) -> bool          # resolves to root or below it; nothing, or an empty path, is not inside
 def nearest_existing(path) -> Path | None   # path or its nearest existing parent: whose disk, whose permissions
+def checkout() -> Path                  # the checkout femkit runs from; it is never installed (envs.md § 8)
+def definitions() -> Path               # its shipped definitions, checkout()/femkit/data, which
+                                        # Context.from_process fills a context with (api.md § 2.4)
 ```
+
+It lies below every module that reads a file of the checkout: the
+schema's manual, the command line's and the reports' declarations, the
+home's rule.
 
 `FEMKIT_HOME` is read from the environment on every call. No other module
 reads it, or builds a path of the home.
@@ -474,7 +487,8 @@ reads it, or builds a path of the home.
 ## 4. Persistence — `core/persist.py`
 
 **Every file femkit writes is read back by one reader**, `read_record(file,
-model)`, never by a second. Its answer is one of three: the file is absent;
+model)`, never by a second. It lies in `schema`, beside the loading of a
+declared file (§ 2), and reads the file's bytes through this module. Its answer is one of three: the file is absent;
 it is read; or it does not read, and why. Every such file states its shape
 (`schema`). A file that states none, or states a shape its model does not
 read, is there and does not read. The reader then says the shape it reads
@@ -614,11 +628,6 @@ def json_value(text) -> Any                            # a JSON text, as plain P
                                                        # a server's answer, a program's arguments, a request an
                                                        # address carries
 def read_json(path: Path) -> Any                       # a file's JSON, its text read by json_value, the one reader
-def read_record(file, model) -> Read                   # a file femkit wrote: absent, read by its model, or why
-                                                       # not (no UTF-8 text, no JSON, another shape). JSON, or
-                                                       # bytes the model's `READER` reads (the store's)
-class Read: there, value, problem; reads               # its answer: there or not, what it holds, why it does not
-                                                       # read; `reads` when there with no problem
 def read_document(path, empty="") -> TOMLDocument     # a TOML file to edit, its comments and order kept
 def exact_number(text) -> Decimal | float              # a TOML float's text, as the exact decimal it states;
                                                        # it reads back a number in its file's form (below)
@@ -928,7 +937,7 @@ these keys:
 An action in `[actions.<state>]` has `describe`, and one of four forms:
 
 - `operation`: a registered operation, by its name. Its verb is looked up by
-  that name only when its next step is built (`view.verb`). It comes with:
+  that name only when its next step is built (`actions.verb`). It comes with:
   - `request`: its values. A text that is one placeholder alone, `{name}`,
     is the value the subject gives it. A key the subject leaves unset is
     left out.
@@ -1039,7 +1048,7 @@ class Seen(Generic[F]):                    # one subject as a view shows it, by 
     address: str                           #   its address (projects.md § 5)
     state: Enum                            #   its state, the member observed
     word: view.Shows | None                #   the state's block word, for a subject drawn as a block
-    next: tuple[view.Action, ...]          #   its next steps, as its table gives them (Machine.next)
+    next: tuple[actions.Action, ...]       #   its next steps, as its table gives them (Machine.next)
     facts: F                               #   the facts it was observed from, which code alone reads
 ```
 
@@ -1244,7 +1253,7 @@ class Refusal(Exception):        # refused before acting: exit 2
                                  # sentence whole
     code: str                    # which refusal of its kind; without one of its own, its kind's: `plan-stale`
     subject: str | None          # what it is about: a setting, an environment, a file, an address
-    next: tuple[Action, ...]     # what a person may do instead (core/view.py)
+    next: tuple[Action, ...]     # what a person may do instead (core/actions.py), held by its type alone
     issues: tuple[Issue, ...]    # the findings it rests on, which each surface shows before its sentence,
                                  # as the earlier tool's refusal carries what it found
 
@@ -1269,6 +1278,11 @@ class that a domain keeps for itself is answered as the kind it belongs to.
   prints the sentence whole. `--json` and the page receive the template and
   each value by its name ([`api.md`](api.md) § 4.2).
 - Its next steps say what to do instead, wherever there is something to do.
+  `errors` lies below `actions`: it names a step's type only to annotate
+  them, and never checks them. Every surface gives a refusal by its one
+  answer, `RefusalAnswer`, which checks each as an `Action`: the command
+  line's text and its `--json`, and the page ([`web.md`](web.md) § 7). A
+  step that is none is femkit's defect, said as every defect is.
 - A request refused as a whole names no field to give
   again. So its refusal says why, and offers no next step
   ([`api.md`](api.md) § 4.1). Two options that clash are such a request:
@@ -1323,7 +1337,7 @@ class Issue(Model):
     key: str | None = None       # the key in that file, its dotted path: `conditions.left.kind`
     right: str | None = None     # the one value that would be right, as the file would write it (TOML text)
     choices: tuple[str, ...] = ()  # the values that would be right, when more than one would do
-    next: tuple[Action, ...] = ()  # what would resolve it (core/view.py): operations that exist
+    next: tuple[Action, ...] = ()  # what would resolve it (core/actions.py): operations that exist
     @classmethod
     def of(cls, refusal, severity, sentence=None) -> Issue # a refusal as an issue, its code, subject, next and
                                                            # sentence kept, unless another sentence is given:
@@ -1706,6 +1720,8 @@ def numeral(value, unit: str = "1") -> Sentence  # a number as words of a senten
                                                  # apart: a line's number, a count (below)
 def file_number(value, unit=None, gap=" ") -> str  # a number with its unit a file's text names, in its file's
                                                  # form (§ 4): a case's point in a file's provenance, a label
+def count(n: int, noun: str) -> str              # `n` and `noun`, plural unless it is one: `1 step`, `2 studies`,
+                                                 # `2 meshes`: the one plural of a count a person reads
 ```
 
 A sentence a person reads is made here: a refusal's (§ 9), a finding's
@@ -1759,7 +1775,7 @@ carries.
   | none, `None` | the word `unset`, not set apart | unset |
   | a list, a `list` or a `tuple` | each item formed by its own type, joined by `and` | `` `a`, `b` and `c` `` |
   | choices, by `one_of` | each item formed by its own type, joined by `or` | `` `elmer` or `ngsolve` `` |
-  | a sentence's part, a `Sentence`: words the code chooses, a count (`text.count`), a declared name in words (`spoken`), `schema.meant`'s "did you mean" | as it is: its words never set apart, its values as they were formed | the project file; 3 steps |
+  | a sentence's part, a `Sentence`: words the code chooses, a count (`count`), a declared name in words (`spoken`), `schema.meant`'s "did you mean" | as it is: its words never set apart, its values as they were formed | the project file; 3 steps |
 
   - In every form, a character that is not printable is written as its
     escape, such as `\x1b[A`. So no value breaks a line. An answer the

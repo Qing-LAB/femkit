@@ -46,12 +46,12 @@ from typing import Any, Iterable, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from femkit.core import persist, text, view
+from femkit.core import actions, persist
 from femkit.core.operations import Context
 from femkit.core.errors import Refusal, Refused, Unstated
 from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, QUANTITIES, Measure, Model, field_extras, key_path, names_in, parse_text
-from femkit.core.sentence import Sentence, say, spoken
+from femkit.core.sentence import Sentence, count, say, spoken
 from femkit.core.units import Quantity, UnitError, Units
 from femkit.geometry.component import Frame
 from femkit.geometry.recipe import Recipe
@@ -506,7 +506,7 @@ def readable(ctx: Context, c: Checking, study: ProjectPart) -> ProjectPart:
 HAS_FINDINGS = "has-findings"
 
 
-def _findings(c: Checking, study: ProjectPart, errors: list[Issue], again: tuple[view.Action, ...]) -> None:
+def _findings(c: Checking, study: ProjectPart, errors: list[Issue], again: tuple[actions.Action, ...]) -> None:
     """Refused, `has-findings`, naming the part the first of ``errors`` counts for, while any stands —
     every finding it rests on carried, shown before its sentence (core.md § 9). Its sentence is the
     one line a study's card shows of why `study prep` cannot make its cases: where that part is one
@@ -723,7 +723,7 @@ def waiting(c: Checking, study: ProjectPart, waits: list[Valued]) -> Issue | Non
     return door.finding(c.opened, Address(kind, None, (*keys, names[0])), code="not-kept", severity="info",
                         sentence=say("the cases of {study} at {points} rest on {names}, computed by {file}: their "
                                      "stages wait until `study prep` computes them", study=called(study.address),
-                                     points=say(text.count(len(waits), "point")), names=names, file="definitions.py"))
+                                     points=say(count(len(waits), "point")), names=names, file="definitions.py"))
 
 
 # ------------------------------------------------------------------ the cases written
@@ -794,7 +794,7 @@ def described(opened: door.Opened, study: str, case: MadeCase, renewing: dict[st
     its materials' data changed, that case, and how each dataset's data changed (materials.md
     § 6)."""
     file = door.case_file(opened, study, case.id).replace(case.id, short(case.id) + '…')
-    said = f"write {file}: {at_point(case.point)}" + (f", its loop {text.count(len(case.case.loop), 'set')}"
+    said = f"write {file}: {at_point(case.point)}" + (f", its loop {count(len(case.case.loop), 'set')}"
                                                        if case.case.loop else "")
     if case.id not in renewing:
         return said

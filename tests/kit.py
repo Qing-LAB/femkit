@@ -42,7 +42,7 @@ from pydantic import ConfigDict
 
 from femkit import registry
 from femkit.config.probe import GPU_QUERY, place
-from femkit.core import clock, dirs, reading
+from femkit.core import clock, commandline, dirs, paths, reading
 from femkit.core.errors import Refusal
 from femkit.core.operations import Context
 from femkit.core.persist import write_json, write_toml
@@ -94,7 +94,7 @@ def shipped(kind: str):
     leave it (definitions.md § 2.2), read from the shipped folder itself, with no context and no
     home: for what is read where no test runs yet — a list a test is parametrized by, a constant
     of a test file — and for the tripwires every test stands behind (testing.md § 2.1)."""
-    return catalogue.typed(dirs.definitions(), kind)
+    return catalogue.typed(paths.definitions(), kind)
 
 
 def files():
@@ -281,9 +281,10 @@ def writes_into(home: Path):
 
 HOLDER = """
 import sys
-from femkit.core import locks, view
+from femkit.core import actions, locks
 with locks.subject_lock(sys.argv[1], shared=sys.argv[2] == "shared"):
-    locks.adopt(locks.held_fd(sys.argv[1]), "a user of " + sys.argv[1], [view.shell("end it").model_dump(mode="json")])
+    locks.adopt(locks.held_fd(sys.argv[1]), "a user of " + sys.argv[1],
+                [actions.shell("end it").model_dump(mode="json")])
     print("held", flush=True)
     sys.stdin.read()
 """
@@ -653,7 +654,7 @@ def as_typed(line: str) -> tuple[str, dict] | None:
     import click
     from femkit.cli import build
     words = shlex.split(line, comments=True)
-    if words[:1] != [dirs.COMMAND]:
+    if words[:1] != [commandline.COMMAND]:
         return None
     command, names, rest = build(), [], words[1:]
     while isinstance(command, click.Group):

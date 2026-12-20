@@ -16,16 +16,16 @@ from typing import IO, Any, Callable, Iterable, Iterator, Literal, Mapping, Prot
 
 from pydantic import Field, ValidationError, computed_field, field_validator
 
-from femkit.core import clock, commandline, dirs, persist, text, view
+from femkit.core import actions, clock, commandline, dirs, paths, persist, text, view
+from femkit.core.actions import Verb
 from femkit.core.errors import PlanStale, UsageError
 from femkit.core.eventlog import OUTCOMES, EventLog
 from femkit.core.issues import Issue
 from femkit.core.locks import SUBJECT, subject_lock
 from femkit.core.process import identify
-from femkit.core.view import Verb
 from femkit.core.schema import (SHA256, WANTED, Model, closed, contradictions, described, either, field_extras, given,
                                 matching, problems, reason_of)
-from femkit.core.sentence import Sentence, lines, one_of, say
+from femkit.core.sentence import Sentence, count, lines, one_of, say
 
 T = TypeVar("T")
 
@@ -59,10 +59,10 @@ class Context:
     @classmethod
     def from_process(cls, definitions: Path | None = None) -> "Context":
         """The one way a context is made (api.md § 2.4): the process environment, the clock, and
-        femkit's shipped definitions, `dirs.definitions()`, for every surface — or, given
+        femkit's shipped definitions, `paths.definitions()`, for every surface — or, given
         ``definitions``, that folder, a test's own copy (testing.md § 2.1). No variable, setting or
         option fills it otherwise."""
-        return cls(env=dict(os.environ), definitions=definitions if definitions is not None else dirs.definitions())
+        return cls(env=dict(os.environ), definitions=definitions if definitions is not None else paths.definitions())
 
     def fresh(self) -> "Context":
         """The same invocation's variables, definitions and clock, with nothing read yet: the world as
@@ -157,7 +157,7 @@ class Plan(Model):
         alone (what `--yes` prints before applying, api.md § 4.2)."""
         n = len(self.steps)
         words = commandline.declared().words
-        out = [str(say(words.plan, steps=say(text.count(n, "step")))) if n else words.nothing]
+        out = [str(say(words.plan, steps=say(count(n, "step")))) if n else words.nothing]
         under = None
         for i, step in enumerate(self.steps, 1):
             if step.opens(under):
@@ -552,7 +552,7 @@ class Operation:
                 if differ:
                     raise PlanStale(say("{changed} changed since the plan was made; run the command again",
                                         changed=differ),
-                                    (view.command(self.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
+                                    (actions.command(self.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
                                     code="basis-changed", subject=differ[0])
             recording = observer if isinstance(observer, _Recording) else _Recording(observer or SilentObserver(), ctx.now)
             outer, ctx._release = ctx._release, stack.close   # the apply may end the hold before it waits
@@ -615,9 +615,9 @@ def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageEr
     wrong = list(dict.fromkeys(wrong))
     right = _right(verb, data, wrong)
     choosing = next((n for n in wrong if choices(n)), None)
-    fills = [view.Fill(field=n, label=described(fields[n], ctx=ctx)) for n in wrong if n != choosing]
+    fills = [actions.Fill(field=n, label=described(fields[n], ctx=ctx)) for n in wrong if n != choosing]
     again = [] if any(not error["loc"] for error in errors) else [
-        view.command(verb, fills=fills, **right, **({choosing: c} if choosing else {}))
+        actions.command(verb, fills=fills, **right, **({choosing: c} if choosing else {}))
         for c in (choices(choosing) if choosing else [None])]
     code = "field-missing" if len(missing) == len(errors) else "invalid-request"
     return UsageError(lines(said, "\n  "), tuple(again), code=code, subject=verb.name)
@@ -642,11 +642,11 @@ def paired(verb: Verb, req: Model, data: dict, ctx: Context) -> None:
         if not any(given(req, name) for name in fields):
             right = _right(verb, data, ())
 
-            def each(name: str) -> view.Action:
+            def each(name: str) -> actions.Action:
                 field = request.model_fields[name]
                 flag, help_ = commandline.spelling(name, field).kind == "flag", described(field, ctx=ctx)
-                return view.command(verb, note=help_, **right, **({name: True} if flag else {}),
-                                    fills=[] if flag else [view.Fill(field=name, label=help_)])
+                return actions.command(verb, note=help_, **right, **({name: True} if flag else {}),
+                                       fills=[] if flag else [actions.Fill(field=name, label=help_)])
 
             raise UsageError(commandline.neither(request, fields), tuple(each(name) for name in fields),
                              code="option-unchosen", subject=verb.name)

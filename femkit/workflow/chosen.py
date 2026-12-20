@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from femkit.core import view
+from femkit.core import actions
 from femkit.core.errors import Refused
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -28,14 +28,14 @@ from femkit.projects.door import Opened, ProjectPart
 from femkit.workflow import graph
 
 
-def again(req: Any, opened: Opened, verb: view.Verb, **more: Any) -> view.Action:
+def again(req: Any, opened: Opened, verb: actions.Verb, **more: Any) -> actions.Action:
     """A command of the study, typed again — each value of the request the command takes, the
     project by its name, and what a refusal names in ``more``."""
     held = {name: getattr(req, name) for name in verb.request.model_fields if name in type(req).model_fields}
-    return view.command(verb, **{**held, "project": opened.project.name, **more})
+    return actions.command(verb, **{**held, "project": opened.project.name, **more})
 
 
-def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPart, verb: view.Verb) -> list[str]:
+def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPart, verb: actions.Verb) -> list[str]:
     """The engines the request names, before anything else (workflow.md §§ 2.2, 7), for the command
     ``verb``, in the order named: one, or the two a list of the field takes (`requests.taken`).
     Refused, each refusal written once, with the field: where one is a name no engine's folder
@@ -68,7 +68,7 @@ def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPar
     return named
 
 
-def flowed(req: Any, ctx: Context, verb: view.Verb
+def flowed(req: Any, ctx: Context, verb: actions.Verb
            ) -> tuple[Opened, Checking, ProjectPart, list[graph.Derived], Issue | None]:
     """For the command ``verb`` and its request ``req`` — a study and the engines named as `study
     flow` names one, `result show`'s and `result compare`'s among them: the project, its check frame,

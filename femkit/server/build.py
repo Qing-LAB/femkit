@@ -20,13 +20,13 @@ from typing import Iterable, Literal
 
 from pydantic import Field
 
-from femkit.core import dirs, reports, text, view
+from femkit.core import dirs, paths, reports, schema, text, view
 from femkit.core.commandline import declared
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
 from femkit.core import persist
 from femkit.core.persist import atomic_write_text, write_json
 from femkit.core.schema import Model
-from femkit.core.sentence import say
+from femkit.core.sentence import count, say
 from femkit.definitions import catalogue
 from femkit.envs import inside, layout
 from femkit.envs.install import VERSION
@@ -47,11 +47,11 @@ GENERATED = "generated"
 def source_dir() -> Path:
     """The page's source, `frontend/` in the checkout (PROJECT_CONTRACT.md § 2): the one place it is
     named, which `web build` builds from and `schema docs` writes the page's generated inputs into."""
-    return dirs.checkout() / "frontend"
+    return paths.checkout() / "frontend"
 
 
 def static_dir() -> Path:
-    return dirs.checkout() / "femkit" / "web" / "static"
+    return paths.checkout() / "femkit" / "web" / "static"
 
 
 def work_root() -> Path:
@@ -87,7 +87,7 @@ def sources_digest(root: Path, written: dict[str, str | None] | None = None) -> 
     files = {str(p): persist.sha256(root / p) for p in declared_sources(root)}
     patterns = [Path(p) for p in _patterns(root)]
     for name, sha in (written or {}).items():
-        path = dirs.checkout() / name
+        path = paths.checkout() / name
         if not path.is_relative_to(root):
             continue
         rel = path.relative_to(root)
@@ -115,7 +115,7 @@ def built() -> str | None:
     """The digest of the sources the page was built from, as its `build.json` holds it, read by the
     one reader of a file femkit writes (core.md § 4); none where the page is missing — no
     `build.json` — or its `build.json` does not read, so what it was built from is not known."""
-    held = persist.read_record(static_dir() / BUILT, Built).value
+    held = schema.read_record(static_dir() / BUILT, Built).value
     return held.sources if held is not None else None
 
 
@@ -143,7 +143,7 @@ class BuildOutcome(Outcome):
             return view.Report(blocks=[view.Text(text=line) for line in self.plan.text(brief=True).splitlines()]
                                + [view.Text(text=str(say(declared().words.log, path=Path(self.log))))])
         return view.Report(blocks=[view.Text(text=reports.line(WEB_BUILD, "built",
-                                                               files=say(text.count(len(self.written), "file")),
+                                                               files=say(count(len(self.written), "file")),
                                                                static=Path(self.static)))])
 
 
@@ -163,7 +163,7 @@ class WebBuild:
         steps = []
         if generated.steps:
             steps.append(Step(id=GENERATED, describe=f"the generated files: bring "
-                                                     f"{text.count(len(generated.steps), 'file')} up to date with "
+                                                     f"{count(len(generated.steps), 'file')} up to date with "
                                                      f"femkit's definitions"))
             holds[GENERATED] = generated.model_dump(mode="json")
         steps.append(Step(id="copy", describe=f"copy the sources of frontend/ to {text.path(work)}"))

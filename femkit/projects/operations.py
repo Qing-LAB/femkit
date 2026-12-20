@@ -25,13 +25,14 @@ from pydantic import Field
 
 from femkit.config import settings
 from femkit.core import clock, dirs, persist, reports, text, view
+from femkit.core.actions import Action, Fill, command, shell
 from femkit.core.commandline import spelling
 from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import (PAGE_ALONE, Context, FileOutcome, Outcome, Plan, Result, Step, operation,
                                     run_steps)
 from femkit.core.schema import Model, none_of
-from femkit.core.sentence import Sentence, lines, numeral, say, spoken
+from femkit.core.sentence import Sentence, count, lines, numeral, say, spoken
 from femkit.definitions import catalogue
 from femkit.projects import demos, door, location, names, state
 from femkit.projects import layout as layouts
@@ -56,9 +57,8 @@ class ProjectRow(Model):
                              "or not a demo", json_schema_extra={"doc": "projects.md § 7"})
     state: str = Field(description="`in_job` while a job runs in it, `free` otherwise, or a demo's state",
                        json_schema_extra={"doc": "projects.md § 7"})
-    actions: list[view.Action] = Field(default_factory=list, description="what you can do to it now: copy, rename, download, upload, "
-                                       "remove",
-                                       json_schema_extra={"doc": "projects.md § 7"})
+    actions: list[Action] = Field(default_factory=list, description="what you can do to it now: copy, rename, "
+                                  "download, upload, remove", json_schema_extra={"doc": "projects.md § 7"})
 
 
 class TrashRow(Model):
@@ -66,16 +66,16 @@ class TrashRow(Model):
     name: str = Field(description="the name it had")
     removed: str = Field(description="when it was removed")
     path: str = Field(description="its folder in the trash")
-    restore: view.Action = Field(description="the command that brings it back under the name it had, or, for a "
-                                             "folder from the demos' place, under a name you give")
+    restore: Action = Field(description="the command that brings it back under the name it had, or, for a "
+                                                "folder from the demos' place, under a name you give")
 
 
 class ProjectList(Result):
     root: str = Field(description="the projects root, `paths.projects`")
     projects: list[ProjectRow] = Field(default_factory=list, description="each project under the root, the demos among them, placed "
                                        "or not")
-    next: list[view.Action] = Field(default_factory=list, description="the steps that place or update the demos "
-                                    "that are not current", json_schema_extra={"doc": "projects.md § 7"})
+    next: list[Action] = Field(default_factory=list, description="the steps that place or update the demos "
+                                       "that are not current", json_schema_extra={"doc": "projects.md § 7"})
     trashed: bool = Field(default=False, description="whether it lists the trash instead of the projects")
     trash: list[TrashRow] = Field(default_factory=list, description="with `--trash`, each trash entry")
 
@@ -83,14 +83,14 @@ class ProjectList(Result):
     def report(self) -> view.Report:
         if self.trashed:
             return view.Report(blocks=[
-                view.Text(text=reports.line(PROJECT_LIST, "trash", entries=say(text.count(len(self.trash), "entry")),
+                view.Text(text=reports.line(PROJECT_LIST, "trash", entries=say(count(len(self.trash), "entry")),
                                             root=Path(self.root))),
                 view.Table.of(TrashRow, [{"entry": t.entry, "name": t.name, "removed": t.removed} for t in self.trash],
                               "entry", "name", "removed"),
                 *([view.Next(label=reports.line(PROJECT_LIST, "restore"), actions=[t.restore for t in self.trash])]
                   if self.trash else [])])
         return view.Report(blocks=[
-            view.Text(text=reports.line(PROJECT_LIST, "projects", projects=say(text.count(len(self.projects), "project")),
+            view.Text(text=reports.line(PROJECT_LIST, "projects", projects=say(count(len(self.projects), "project")),
                                         root=Path(self.root))),
             view.Table.of(ProjectRow, [{"name": p.name, "studies": text.show(p.studies),
                                         **({"demo": p.demo or ""} if any(q.demo for q in self.projects) else {})}
@@ -99,7 +99,7 @@ class ProjectList(Result):
             *([view.Next(label=reports.line(PROJECT_LIST, "demos"), actions=self.next)] if self.next else [])])
 
 
-def _rows(ctx: Context, top: Path, layout: Layout) -> tuple[list[ProjectRow], list[view.Action]]:
+def _rows(ctx: Context, top: Path, layout: Layout) -> tuple[list[ProjectRow], list[Action]]:
     """Each project under the root with its folder's state and actions — and each demo not placed
     yet — by name; and each demo's own `project demos` step: its state's `place` or `replace`
     action, read by its name (projects.md § 7)."""
@@ -169,7 +169,7 @@ class NewOutcome(Outcome):
     source: str = Field(description="what it copies: a template, by its name, or a project, by its "
                                     "path")
     copied: list[str] = Field(default_factory=list, description="each file copied, by its path in the project")
-    next: list[view.Action] = Field(default_factory=list, description="the next step: check the new project", json_schema_extra={"doc": "projects.md § 8"})
+    next: list[Action] = Field(default_factory=list, description="the next step: check the new project", json_schema_extra={"doc": "projects.md § 8"})
 
     @property
     def report(self) -> view.Report:
@@ -177,7 +177,7 @@ class NewOutcome(Outcome):
             return view.Report(blocks=[view.Text(text=reports.line(PROJECT_NEW, "not_made", path=Path(self.path)))])
         return view.Report(blocks=[
             view.Text(text=reports.line(PROJECT_NEW, "made", path=Path(self.path), source=self.source,
-                                        files=say(text.count(len(self.copied), "file")))),
+                                        files=say(count(len(self.copied), "file")))),
             view.Table.of(NewOutcome, [{"copied": f} for f in self.copied], "copied"),
             *([view.Next(label=reports.line(PROJECT_NEW, "check"), actions=self.next)] if self.next else [])])
 
@@ -188,9 +188,9 @@ def _no_root(top: Path) -> Refused:
                    subject=str(top))
 
 
-def _choose(templates: dict[str, Path], name: str) -> list[view.Action]:
+def _choose(templates: dict[str, Path], name: str) -> list[Action]:
     """`project new` of the project ``name`` from each template."""
-    return [view.command(PROJECT_NEW, name=name, source=template) for template in templates]
+    return [command(PROJECT_NEW, name=name, source=template) for template in templates]
 
 
 def _source(ctx: Context, given: str | None, top: Path, name: str) -> Project:
@@ -210,12 +210,12 @@ def _source(ctx: Context, given: str | None, top: Path, name: str) -> Project:
     if project is not None and template is not None:
         raise UsageError(say("{given} names both a template and your project {project}", given=given,
                              project=project.folder),
-                         (view.command(PROJECT_LIST, note="your projects' names, for --from"),
+                         (command(PROJECT_LIST, note="your projects' names, for --from"),
                           *_choose({t: p for t, p in templates.items() if t != given}, name)),
                          code="ambiguous-source", subject=given)
     if project is None and template is None:
         raise UsageError(none_of(given, NewRequest, "source", ctx),
-                         (view.command(PROJECT_LIST), *_choose(templates, name)), code="no-such-source", subject=given)
+                         (command(PROJECT_LIST), *_choose(templates, name)), code="no-such-source", subject=given)
     return project or template
 
 
@@ -292,7 +292,7 @@ class ProjectNew:
                                                       f"copy of femkit's {library.folder}: "
                                                       f"{', '.join(copies) or 'none'}")
                   for library, copies in seeds]
-        steps.append(Step(id="copy", describe=f"copy {text.count(len(files), 'file')} of {req.source} to "
+        steps.append(Step(id="copy", describe=f"copy {count(len(files), 'file')} of {req.source} to "
                                               f"{text.path(target.folder)}"
                                               + (", leaving out what the notes below name" if left else "")))
         libraries = {_seeding(library): {"folder": library.folder, "files": [f for s in copies.values() for f in s.files],
@@ -363,14 +363,14 @@ class DemoRow(Model):
 class DemosOutcome(Outcome):
     root: str = Field(description="the projects root")
     demos: list[DemoRow] = Field(default_factory=list, description="each demo, and what is done to it")
-    next: list[view.Action] = Field(default_factory=list, description="the next steps: check each demo placed or "
-                                    "replaced", json_schema_extra={"doc": "projects.md § 8"})
+    next: list[Action] = Field(default_factory=list, description="the next steps: check each demo placed or "
+                                       "replaced", json_schema_extra={"doc": "projects.md § 8"})
 
     @property
     def report(self) -> view.Report:
         done = self.status == "done"
         placed, replaced = (sum(d.task == how for d in self.demos) for how in (state.PLACE, state.REPLACE))
-        counted = dict(placed=say(text.count(placed, "demo")), replaced=numeral(replaced), root=Path(self.root))
+        counted = dict(placed=say(count(placed, "demo")), replaced=numeral(replaced), root=Path(self.root))
         said = (reports.line(PROJECT_DEMOS, "placed", **counted) if done else
                 reports.line(PROJECT_DEMOS, "to_place", **counted) if self.status == "planned"
                 else reports.line(PROJECT_DEMOS, "not_placed"))
@@ -413,7 +413,7 @@ def _demoing(req: DemosRequest, ctx: Context) -> tuple[Path, Layout, list[_Demo]
     unknown = [n for n in req.names if n not in templates]
     if unknown:
         raise UsageError(lines(none_of(n, DemosRequest, "names", ctx) for n in unknown),
-                         tuple(view.command(PROJECT_DEMOS, names=[t]) for t in templates), code="no-such-demo",
+                         tuple(command(PROJECT_DEMOS, names=[t]) for t in templates), code="no-such-demo",
                          subject=unknown[0])
     place = top / layout.demos
     if place.is_symlink() or (place.exists() and not place.is_dir()) or (place / PROJECT_FILE).exists():
@@ -482,7 +482,7 @@ class ProjectDemos:
             else:
                 at = d.project.path(demos.replaced_folder(layout))
                 steps.append(Step(id=f"replace:{d.template}", describe=f"replace the demo {d.template}, moving "
-                                  f"{text.count(d.aside.count, 'file')} aside into {text.path(at)}, listed below"))
+                                  f"{count(d.aside.count, 'file')} aside into {text.path(at)}, listed below"))
         libraries = {_seeding(library): {"folder": library.folder, "files": [f for s in copies.values() for f in s.files],
                                          "copied": {n: s.digest for n, s in copies.items()}}
                      for library, copies in seeds}
@@ -549,7 +549,7 @@ class MoveOutcome(Outcome):
     jobs: list[str] = Field(default_factory=list, description="each job launched from it, now found in the "
                                                               "new folder, or forgotten on removal")
     how: str = Field(description="what was done: renamed, moved to the trash, or restored")
-    next: list[view.Action] = Field(default_factory=list, description="the next steps")
+    next: list[Action] = Field(default_factory=list, description="the next steps")
 
     @property
     def report(self) -> view.Report:
@@ -584,7 +584,7 @@ class _Move:
         place no moment names."""
         return {"name": held["name"], "to": held["to"]}
 
-    def _then(self, at: dict[str, Any], ctx: Context) -> list[view.Action]:
+    def _then(self, at: dict[str, Any], ctx: Context) -> list[Action]:
         """The outcome's next steps, once moved: the check of the project where it arrived, as its
         folder's state allows it (projects.md § 8)."""
         top = location.root(ctx)
@@ -661,12 +661,12 @@ class ProjectRemove(_Move):
         files = len(door.files_in(project.folder))
         return {"from": str(project.folder), "to": str(trash), "project": project.name, "name": None, "forget": True,
                 "subjects": [project.subject], "how": "moved to the trash",
-                "describe": f"move {project.name} ({text.count(files, 'file')}) to the trash, {text.path(trash)}"}
+                "describe": f"move {project.name} ({count(files, 'file')}) to the trash, {text.path(trash)}"}
 
-    def _then(self, at: dict[str, Any], ctx: Context) -> list[view.Action]:
+    def _then(self, at: dict[str, Any], ctx: Context) -> list[Action]:
         """What brings it back, and the trash's list: its trash entry's table's rows (projects.md
         § 7), as the move named them when it ran."""
-        return [view.Action.model_validate(a) for a in at["next"]]
+        return [Action.model_validate(a) for a in at["next"]]
 
     def _arriving(self, held: dict[str, Any], ctx: Context) -> dict[str, Any]:
         """The trash entry, named by the moment the move runs (projects.md § 7), and what brings it
@@ -689,7 +689,7 @@ class ProjectRestore(_Move):
         found = TRASHED.fullmatch(req.trashed)
         if found is None or names.unflat(found["flat"]) is None or not entry.is_dir() or entry.is_symlink():
             raise UsageError(say("the trash holds no entry {entry}", entry=req.trashed),
-                             (view.command(PROJECT_LIST, trash=True),),
+                             (command(PROJECT_LIST, trash=True),),
                              code="no-such-trashed", subject=req.trashed)
         target = _target(ctx, top, req.name or names.unflat(found["flat"]), layout)
         persist.one_rename(entry, target.folder)
@@ -711,12 +711,12 @@ class ArchiveOutcome(FileOutcome):
     project: str = Field(description="the project, by its name")
     files: int = Field(default=0, description="how many files go in")
     left: list[LeftRow] = Field(default_factory=list, description="what is left out, and why")
-    rsync: view.Action | None = Field(default=None, description="the rsync line that copies the same files without a zip, "
-                                      "run on the machine they go to; better for a large project")
+    rsync: Action | None = Field(default=None, description="the rsync line that copies the same files without a zip, "
+                                         "run on the machine they go to; better for a large project")
 
     @property
     def report(self) -> view.Report:
-        held = dict(name=self.name, files=say(text.count(self.files, "file")), size=numeral(self.size))
+        held = dict(name=self.name, files=say(count(self.files, "file")), size=numeral(self.size))
         said = reports.line(PROJECT_ARCHIVE, {"done": "stored", "planned": "to_store"}.get(self.status, "not_made"),
                             **held)
         return view.Report(blocks=[
@@ -786,12 +786,12 @@ def _packing(project: Project, layout: Layout, f: state.ProjectFolderFacts, with
     return _Packed(tuple(entries), tuple(rows), tuple(sorted({*(f"{f}/" for f in out), *left, *links})))
 
 
-def _rsync(project: Project, packed: _Packed) -> view.Action:
+def _rsync(project: Project, packed: _Packed) -> Action:
     """The line that copies the same folder without a zip, run on the machine it goes to: from this
     machine's account and address, with the same exclusions (projects.md § 7)."""
     excluded = " ".join(f"--exclude={shlex.quote('/' + e)}" for e in packed.excluded)
     source = f"{getpass.getuser()}@{dirs.host()}:{shlex.quote(str(project.folder))}/"
-    return view.shell(f"rsync -a {excluded + ' ' if excluded else ''}{source} {shlex.quote(names.last(project.name))}/")
+    return shell(f"rsync -a {excluded + ' ' if excluded else ''}{source} {shlex.quote(names.last(project.name))}/")
 
 
 def _archiving(req: ArchiveRequest, ctx: Context) -> tuple[Project, _Packed]:
@@ -818,7 +818,7 @@ class ProjectArchive:
         while its apply reads the plan's facts again."""
         project, packed = _archiving(req, ctx)
         name = f"{names.last(project.name)}.zip"
-        step = Step(id="zip", describe=f"write {name}: {text.count(len(packed.entries), 'file')}, {packed.size} bytes, "
+        step = Step(id="zip", describe=f"write {name}: {count(len(packed.entries), 'file')}, {packed.size} bytes, "
                                        "uncompressed")
         return Plan(shared=(project.subject,), steps=(step,),
                     holds={"project": project.name, "folder": str(project.folder), "name": name, "size": packed.size,
@@ -835,7 +835,7 @@ class ProjectArchive:
         return ArchiveOutcome(plan=plan, status=status, log=log, project=held["project"], name=held["name"],
                               size=held["size"], files=held["files"],
                               left=[LeftRow.model_validate(r) for r in held["left"]],
-                              rsync=view.Action.model_validate(held["rsync"]))
+                              rsync=Action.model_validate(held["rsync"]))
 
     def apply(self, plan: Plan, ctx: Context, observer) -> ArchiveOutcome:
         """The plan's facts read again under the project's lock, then the zip handed over: its bytes
@@ -863,7 +863,7 @@ class UploadOutcome(Outcome):
     size: int = Field(description="its size, in bytes")
     sha256: str = Field(description="its SHA-256")
     replaces: bool = Field(default=False, description="whether it replaced a file")
-    next: list[view.Action] = Field(default_factory=list, description="the next step: check the project")
+    next: list[Action] = Field(default_factory=list, description="the next step: check the project")
 
     @property
     def report(self) -> view.Report:
@@ -882,7 +882,7 @@ def _limit(ctx: Context, size: int) -> None:
     if limit is None:
         raise settings.unset_refusal([key], say("uploads are off while {key} is unset", key=key))
     if size > limit.bytes:
-        raise Refused(say("the file is {size}, over {key} ({limit})", size=say(text.count(size, "byte")), key=key,
+        raise Refused(say("the file is {size}, over {key} ({limit})", size=say(count(size, "byte")), key=key,
                           limit=f"{limit.megabytes} MB"), tuple(settings.setting([key])), code="too-large", subject=key)
 
 
@@ -891,8 +891,8 @@ def _uploading(req: UploadRequest, ctx: Context) -> tuple[Project, Path, str, st
     file it replaces — none where none is there — or refused as projects.md § 7's table says."""
     top, layout, project = _project(ctx, req)
     f, _ = _allowing(ctx, top, layout, project, "upload")
-    folder = view.Fill.of(UploadRequest, "folder", choices=f.folders)
-    yours = view.command(PROJECT_UPLOAD, project=project.name, fills=[folder, view.Fill(field="file", label="the file")])
+    folder = Fill.of(UploadRequest, "folder", choices=f.folders)
+    yours = command(PROJECT_UPLOAD, project=project.name, fills=[folder, Fill(field="file", label="the file")])
     if req.folder not in f.folders or any(p.is_symlink() for p in _along(project, req.folder)):
         raise UsageError(say("{folder} is not a folder you upload to in {project}; yours: {folders}", folder=req.folder,
                              project=project.name, folders=list(f.folders)), (yours,), code="not-a-folder-of-yours",
@@ -962,8 +962,8 @@ class ProjectUpload:
         def do(step: Step, where: Path):
             if not persist.write_stream(Path(held["path"]), upload, accept):
                 raise Refused(say("the file sent is not the one planned ({size}, SHA-256 {sha256}); nothing is "
-                                  "written", size=say(text.count(req.file.size, "byte")), sha256=req.file.sha256),
-                              (view.command(PROJECT_UPLOAD, **plan.request),),
+                                  "written", size=say(count(req.file.size, "byte")), sha256=req.file.sha256),
+                              (command(PROJECT_UPLOAD, **plan.request),),
                               code="upload-differs", subject=held["file"])
             return "done", None
 

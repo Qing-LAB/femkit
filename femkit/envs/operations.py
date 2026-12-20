@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import Field
 
 from femkit.config.probe import place
-from femkit.core import reports, text, view
+from femkit.core import actions, reports, text, view
 from femkit.core.errors import UsageError
 from femkit.core.eventlog import EventLog, StepState, fold
 from femkit.core.issues import Issue
@@ -199,8 +199,8 @@ class EnvResult(Model):
 
 class InstallOutcome(Outcome):
     environments: list[EnvResult] = Field(default_factory=list, description="each environment, in order")
-    next: list[view.Action] = Field(default_factory=list, description="for each environment whose install failed, "
-                                                                      "the command that shows its log")
+    next: list[actions.Action] = Field(default_factory=list, description="for each environment whose install failed, "
+                                                                         "the command that shows its log")
 
     @property
     def report(self) -> view.Report:
@@ -236,7 +236,7 @@ def _killed(ctx: Context, name: str, steps: list[str]) -> Issue:
     advice, next_ = words.killed, again
     if words.allocation is not None and here.kind is not None and here.kind.interactive:
         advice = words.allocation.killed
-        next_ = (view.shell(here.kind.interactive, note=words.allocation.opens),
+        next_ = (actions.shell(here.kind.interactive, note=words.allocation.opens),
                  *(a.model_copy(update={"note": words.allocation.inside}) for a in again))
     return Issue(severity="error", code="killed", subject=name,
                  sentence=say("{name}: {steps} killed (SIGKILL), most often by a memory limit; {advice}", name=name,
@@ -419,10 +419,10 @@ class EnvInstall:
                               next=[a for e in results if e.status == "failed" for a in failed_steps(e)])
 
 
-def failed_steps(e: "EnvResult") -> tuple[view.Action, ...]:
+def failed_steps(e: "EnvResult") -> tuple[actions.Action, ...]:
     """What an install that failed offers for its environment, whatever state it left it in: the
     command that reads what it did, step by step — a situation no state of its table is (api.md § 2.3)."""
-    return (view.command(ENV_LOG, name=e.name),)
+    return (actions.command(ENV_LOG, name=e.name),)
 
 
 # ------------------------------------------------------------------ env validate

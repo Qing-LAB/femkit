@@ -17,7 +17,7 @@ from typing import Any
 
 from femkit.config import probe as config_probe
 from femkit.config import settings
-from femkit.core import clock, dirs, persist, view
+from femkit.core import actions, clock, dirs, persist
 from femkit.core.errors import Refusal, Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, command_words, one_of, say
@@ -55,8 +55,8 @@ def scheduler_kind(ctx: Context, named: str | None, declared: dict[str, str]) ->
         return named, kinds[named], "named by --scheduler"
     name, why = config_probe.detect_scheduler(kinds, submit_declared=f"{SCHEDULER}.commands.submit" in declared)
     if name is None:
-        raise Unstated(why, (view.command(JOB_PROBE, note=str(say("one of: {kinds}", kinds=one_of(sorted(kinds)))),
-                                         fills=[view.Fill(field="scheduler", label="the scheduler")]),),
+        raise Unstated(why, (actions.command(JOB_PROBE, note=str(say("one of: {kinds}", kinds=one_of(sorted(kinds)))),
+                                            fills=[actions.Fill(field="scheduler", label="the scheduler")]),),
                       code="scheduler-unknown", subject="scheduler")
     return name, kinds[name], str(why)
 

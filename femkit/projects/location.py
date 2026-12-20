@@ -14,7 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from femkit.config import settings
-from femkit.core import view
+from femkit.core import actions
 from femkit.core.commandline import spelling
 from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import Context
@@ -27,18 +27,18 @@ from femkit.projects.requests import PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW, P
 KEY = settings.PROJECTS        # the setting that names the root (config.md § 3)
 
 
-def _change_root() -> view.Action:
+def _change_root() -> actions.Action:
     """The step that states another root in place of one stated: `config set`, its value to fill —
     `config init` never replaces a value (config.md § 3.2)."""
     return settings.setting([KEY], note="the folder that holds your projects")[0]
 
 
-def _make_root() -> tuple[view.Action, ...]:
+def _make_root() -> tuple[actions.Action, ...]:
     """What makes the root: femkit's demos placed — the first offered — or the first project."""
-    return (view.command(PROJECT_DEMOS, note="placing the demos makes it"),
-            view.command(PROJECT_NEW, note="or your first project makes it",
-                         fills=[view.Fill(field="name", label="the new project's name"),
-                                view.Fill(field="source", label="a template, or a project to copy")]))
+    return (actions.command(PROJECT_DEMOS, note="placing the demos makes it"),
+            actions.command(PROJECT_NEW, note="or your first project makes it",
+                            fills=[actions.Fill(field="name", label="the new project's name"),
+                                   actions.Fill(field="source", label="a template, or a project to copy")]))
 
 
 def stated(ctx: Context) -> Path:
@@ -130,7 +130,7 @@ def named(ctx: Context, name: str) -> Project:
     wanted = Project(top, name)   # the name rule: `bad-name`
     if along(ctx, top, tuple(names.steps(name))) != wanted:
         raise UsageError(say("no project {name} under the projects root {root}", name=name, root=top),
-                         (view.command(PROJECT_LIST, note="the projects there"),), code="no-such-project",
+                         (actions.command(PROJECT_LIST, note="the projects there"),), code="no-such-project",
                          subject=name)
     return wanted
 
@@ -151,6 +151,6 @@ def locate(ctx: Context, name: str | None, cwd: Path) -> Project:
         raise UsageError(say("{folder} is not in a project under {root}: name one with {option}, or run the command "
                              "in its folder", folder=cwd, root=top,
                              option=spelling("project", ProjectRequest.model_fields["project"]).flag),
-                         (view.command(PROJECT_LIST, note="the projects there, to name one"),),
+                         (actions.command(PROJECT_LIST, note="the projects there, to name one"),),
                          code="not-in-a-project", subject=str(cwd))
     return found

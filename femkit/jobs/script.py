@@ -30,8 +30,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping
 
+from femkit.core.sentence import count
 from femkit.config.probe import GPU_QUERY
-from femkit.core import text
 from femkit.core.schema import parsed
 from femkit.definitions.models import JOB_ROLES, EnvironmentDefinition, SchedulerKind
 from femkit.programs.engines import form
@@ -465,7 +465,7 @@ def gpus(s: StageScript) -> list[str]:
             f'if [ -n "$model" ] && [ -n "$dry" ]; then echo "the GPU the driver reports: $model"; '
             f'elif [ -n "$model" ]; then started+=", \\"gpu_model\\": $(json_text "$model")"; '
             f'record {q(s.files.name("started"))} "{{$started}}"; fi',
-            f'[ -n "$visible" ] || {stopping(s.files, "no-gpu", gpus=text.count(n, "GPU"))}']
+            f'[ -n "$visible" ] || {stopping(s.files, "no-gpu", gpus=count(n, "GPU"))}']
 
 
 def entry_block(env: Environment, what: str, files: RunCatalogue) -> list[str]:

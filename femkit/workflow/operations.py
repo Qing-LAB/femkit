@@ -14,8 +14,8 @@ from typing import Any
 
 from pydantic import Field
 
-from femkit.core import reports, text, view
-from femkit.core.sentence import Sentence, say
+from femkit.core import actions, reports, view
+from femkit.core.sentence import Sentence, count, say
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Model
@@ -72,19 +72,19 @@ class CaseList(Result):
     studies: list[StudyCases] = Field(default_factory=list, description="each study, whether `study prep` can make "
                                                                         "its cases now and, if not, why, with the "
                                                                         "cases written for it")
-    next: list[view.Action] = Field(default_factory=list, description=PREPS,
-                                    json_schema_extra={"doc": "projects.md § 8"})
+    next: list[actions.Action] = Field(default_factory=list, description=PREPS,
+                                       json_schema_extra={"doc": "projects.md § 8"})
     heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
     def report(self) -> view.Report:
         blocks: list[Any] = [view.Text(text=reports.line(CASE_LIST, "written", project=self.project, cases=say(
-            text.count(sum(len(s.written) for s in self.studies), "case"))))]
+            count(sum(len(s.written) for s in self.studies), "case"))))]
         for s in self.studies:
-            state = reports.said(CASE_LIST, "makes", cases=say(text.count(s.cases, "case"))) if s.makes else \
+            state = reports.said(CASE_LIST, "makes", cases=say(count(s.cases, "case"))) if s.makes else \
                 reports.said(CASE_LIST, "cannot", why=Sentence.plain(s.why or ""))
             blocks.append(view.Text(text=reports.line(CASE_LIST, "study", study=s.name, state=state,
-                                                      cases=say(text.count(len(s.written), "case")))))
+                                                      cases=say(count(len(s.written), "case")))))
             if s.written:
                 blocks.append(view.Table.of(
                     CaseRow, [{"id": cases.short(w.id), "made": "yes" if w.made else "no",
@@ -93,7 +93,7 @@ class CaseList(Result):
             changed = [w for w in s.written if any(m.changed for m in w.materials)]
             if changed:
                 blocks.append(view.Text(text=reports.line(CASE_LIST, "changed" if len(changed) == 1 else "changed_many",
-                                                          cases=say(text.count(len(changed), "case")), study=s.name)))
+                                                          cases=say(count(len(changed), "case")), study=s.name)))
             filled = [(cases.short(w.id), m) for w in s.written for m in w.materials]
             if filled:   # each assigned group's material beside its case, by the case's ID
                 blocks.append(view.Table.over(

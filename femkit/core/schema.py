@@ -1,9 +1,10 @@
-"""The schema base and the one loader (core.md § 2).
+"""The schema base, the one loader and the one reader of a file femkit wrote (core.md §§ 2, 4).
 
 Every declared file — shipped definition, user configuration, machine record, a project's
 part — is a ``Model``. The model is the only place a field, its default, its allowed values
 and its description are defined; the one reader, ``load_text``, turns any failure into one
-``DefinitionError`` naming the file, the key path and the reason.
+``DefinitionError`` naming the file, the key path and the reason. Every file femkit writes is read
+back by its model through ``read_record``, its bytes read through `persist`.
 """
 
 from __future__ import annotations
@@ -24,15 +25,15 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel, St
 from pydantic.fields import FieldInfo
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
-from femkit.core import dirs, persist
+from femkit.core import paths, persist
 from femkit.core.errors import Refusal
 from femkit.core.markdown import headings
 from femkit.core.sentence import (BARE, Placeholder, Sentence, in_file, lines, numeral, one_of, parsed, say, spoken,
                                    toml_line)
 
 if TYPE_CHECKING:
+    from femkit.core.actions import Action
     from femkit.core.operations import Context
-    from femkit.core.view import Action
 
 M = TypeVar("M", bound="Model")
 
@@ -240,6 +241,54 @@ def validate(model: type[M], data: Any, file: Path | str, context: dict | None =
         return model.model_validate(data, context=context)
     except ValidationError as exc:
         raise DefinitionError(file, problems(model, data, exc.errors())) from None
+
+
+@dataclass(frozen=True)
+class Read:
+    """A file femkit writes, as found (`read_record`): there or not, what it holds when it reads,
+    and why it does not, a sentence's part (core.md § 12)."""
+
+    there: bool
+    value: Any = None
+    problem: Sentence | None = None
+
+    @property
+    def reads(self) -> bool:
+        return self.there and self.problem is None
+
+
+def read_record(file: Path, model: type) -> Read:
+    """A file femkit writes, by its model — the one reader of every such file (core.md § 4), beside
+    the loading of a declared file, its bytes read through `persist`: absent, read, or there and not
+    reading, with why — one that is no UTF-8 text, no JSON, or whose shape is not the model's: a file
+    stating another `schema` among them. A model whose file is no JSON text states how its bytes read,
+    `READER` — a file of the one store's, the store's one reader (`StoredFile`, models.md § 3) —
+    handed the bytes read here, the plain data it gives held to the model as a record's is: so the
+    core knows no file's form above it (framework.md § 1.1)."""
+    reader = getattr(model, "READER", None)
+    try:
+        if reader is not None:
+            data = persist.read_bytes(file)
+            if data is None:
+                return Read(False)
+            try:
+                held = reader(data, Path(file).name)
+            except (OSError, ValueError) as exc:
+                return Read(True, None, say("does not read: {why}", why=Sentence.plain(str(exc))))
+        else:
+            text = persist.read_text(file)
+            if text is None:
+                return Read(False)
+            try:
+                held = persist.json_value(text)
+            except ValueError as exc:
+                return Read(True, None, say("is not JSON: {why}", why=Sentence.plain(str(exc))))
+    except UnicodeDecodeError as exc:
+        return Read(True, None, say("is not UTF-8 text: byte {at} is not", at=exc.start + 1))
+    try:
+        return Read(True, validate(model, held, file))
+    except DefinitionError as exc:
+        return Read(True, None, exc.summary())
 
 
 #: What a value of each of pydantic's type errors should have been, as a person writes it.
@@ -895,7 +944,7 @@ def section(file: str, anchor: str) -> str | None:
 
 def _headings(file: str) -> list:
     """The headings of the manual's chapter ``file``, none where the checkout holds no such file."""
-    text = persist.read_text(dirs.checkout() / MANUAL_DIR / file)
+    text = persist.read_text(paths.checkout() / MANUAL_DIR / file)
     return headings(text) if text is not None else []
 
 
