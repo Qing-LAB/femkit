@@ -113,8 +113,8 @@ class SaveRequest(ProjectRequest):
 # `project check`, implemented by the models domain beside `project graph` (models.md § 11.1), is
 # declared here, beside the request it takes, so `project new` and `material import` name it.
 PROJECT_CHECK = Verb("project.check", ProjectRequest, on_machine=False, effect="reads", manual="4-check-it.md")
-# `project save`, implemented by the workflow — the lowest layer that reads every comparison of a
-# change's impact (projects.md § 7; workflow.md § 10) — is declared here, beside its request, so the
+# `project save`, implemented by the run layer (`jobs/study.py`), since its impact reads both layers
+# (projects.md § 7; workflow.md §§ 7, 10), is declared here, beside its request, so the
 # door gives each file it reads the action that saves it (web.md § 7.6, `NodeFile.save`).
 PROJECT_SAVE = Verb("project.save", SaveRequest, on_machine=False, effect="changes", manual="4-check-it.md")
 PROJECT_NEW = Verb("project.new", NewRequest, on_machine=False, effect="changes", manual="2-start-a-project.md")

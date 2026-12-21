@@ -5,7 +5,7 @@ check, run after their program in their environment:
 
 RETURNED is the `returned` document the program wrote — what each function returned, held or
 refused by the one check of a typed value or of a standard form, with why. It passes a run whose
-command exited 0 (`FEMKIT_COMMAND_STATUS`, jobs.md § 4, block 13), whose RETURNED holds no refusal,
+command exited 0 (`FEMKIT_COMMAND_STATUS`, jobs.md § 4, block 12), whose RETURNED holds no refusal,
 and which left every OUTPUT; it writes its two records (`documents.judged`), failing with the
 program's reason otherwise — its code `command-exited`, `refused`, `malformed` or `not-written`
 (`documents.py`). It exits 0 when it passed, otherwise 1, its last line the reason.

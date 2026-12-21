@@ -32,7 +32,7 @@ _STEP = rf"[{NAME_HOLDS}]+"
 SET = re.compile(_STEP)
 #: A file of the stage folder or of a run, by its path from it: never leaving it.
 FILE = re.compile(rf"{_STEP}(?:/{_STEP})*")
-#: A program of femkit's, by its path in its one registry of programs (workflow.md § 2.1).
+#: A program of femkit's, by its path in its one table of its programs (jobs.md § 1.1).
 PROGRAM = re.compile(rf"{_STEP}(?:/{_STEP})*")
 #: Another stage folder, by its path from this one: it may step up, `../geometry/3f2a…`.
 FOLDER = re.compile(rf"{_STEP}(?:/{_STEP})*")
@@ -40,7 +40,7 @@ FOLDER = re.compile(rf"{_STEP}(?:/{_STEP})*")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
 #: The placeholders a command and a check take (core.md § 2.1): `{python}`, the environment's own
-#: python (jobs.md § 2; § 4, block 9); `{zip}`, the run's copy of femkit's zip (§ 1.1); `{share:NAME}`,
+#: python (jobs.md § 2; § 4, block 8); `{zip}`, the run's copy of femkit's zip (§ 1.1); `{share:NAME}`,
 #: a file it shares, by the name it stands under in the run (`documents.in_run`).
 PYTHON = "python"
 SHARE = "share"

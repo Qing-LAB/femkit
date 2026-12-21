@@ -15,14 +15,14 @@ placeholder one of `stages.toml`'s closed list (`placeholders`, workflow.md § 2
 `{zip}` left the run's own (jobs.md § 2), each record of the run by its name in the catalogue of a
 run's files, `{part_script}` the script of the part it brings by the name the project layout fixes for it
 (`Layout.script`) — or one of the kind's documents or roles, or a program its tool gives; each femkit
-program by its path in the one registry of programs, which femkit's zip holds it at (jobs.md § 1.1);
+program by its path in femkit's one table of its programs, which femkit's zip holds it at (jobs.md § 1.1);
 the environment its job uses of the family its tool runs in, as placed (`environment`, jobs.md
 § 1.3); `one_process` as the table says; the documents it is handed, the files of the part it brings and,
 for a solve, every file of its input as femkit rendered it, as its inputs; the outputs it gives, a
 check handed each it does not name after its arguments; a share for each input, taken from the stage
 before it, `placed` and what it `takes_from` as its kind declares, each linked into the run by its
 name; for a solve whose engine's route names a cut, the cut, its `{ranks}` the process count prep
-fixed (jobs.md § 4, block 12) — a program of a kind declared `by_role` handed each as
+fixed (jobs.md § 4, block 11) — a program of a kind declared `by_role` handed each as
 `ROLE={share:NAME}`; and the stage's own counts, from the study's table its kind asks, one process
 where the table says so (`counts`, jobs.md § 1.2). Beside the request, the documents and `stage.json`,
 its record (workflow.md § 4).
@@ -191,7 +191,7 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     observe stage's attributes document (`identity.attributes_of`)."""
     s = placed.stage
     kind, artifacts = s.declared, catalogue.artifacts(ctx)
-    registry, files_ = catalogue.programs(ctx), layout.read_once(ctx)
+    programs, files_ = catalogue.programs(ctx), layout.read_once(ctx)
     docs = dict(kind.documents)
     built = {d: persist.json_text(s.documents[d]).encode("utf-8") for d in docs if d in s.documents}
     derived = {d: held for d in docs if d in DERIVED
@@ -278,7 +278,7 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     request = JobRequest(
         name=f"{s.kind}-{cases.short(s.id)}", environment=placed.environment, command=command,
         inputs=sorted(files), resources=held,
-        programs=sorted(identity.programs_in([s.program, s.check, s.before, ran], registry)),
+        programs=sorted(identity.programs_in([s.program, s.check, s.before, ran], programs)),
         one_process=catalogue.tools(ctx).kinds[s.kind].one_process,
         outputs=outputs if reading else [artifacts[ty].file for ty in s.gives.values()],
         before=rendered(s.before), check=check, cut=rendered(s.cut), sets=s.sets if given is not None else None,
@@ -307,7 +307,7 @@ class Deriving:
 #: § 4), beside the builders of the documents its record holds (`identity.BUILDERS`): what builds it —
 #: none where the stage has none, as a solve whose write was handed nothing.
 DERIVED: dict[str, Callable[[Deriving], dict | None]] = {
-    documents.ON_GROUPS: lambda d: on_groups_of(d.ctx, d.stage) if d.stage.handed is not None else None,
+    documents.ON_GROUPS: lambda d: on_groups_of(d.ctx, d.stage) if d.stage.writer_input is not None else None,
     documents.DEFS: lambda d: values_of(d.ctx, d.stage, d.engine, d.solves, d.opened),
     documents.ATTRIBUTES: lambda d: identity.attributes_of(d.stage, d.opened, catalogue.units(d.ctx)),
 }
@@ -325,7 +325,7 @@ def on_groups_of(ctx: Context, s: Made) -> dict:
     groups: dict[str, str] = {}
     properties: dict[str, None] = {}
     sets = []
-    for name, h in zip(s.sets or [None], s.handed):
+    for name, h in zip(s.sets or [None], s.writer_input):
         of = {(st.name, p.name): p for st in h.steps for p in st.physics}
         for p in of.values():
             properties.update(dict.fromkeys(sorted(formulations[p.formulation].properties)))
@@ -345,7 +345,7 @@ def on_groups_of(ctx: Context, s: Made) -> dict:
             elif table == "properties":
                 filled.setdefault(entry, {})[line.group] = valued
         sets.append({"name": name, "fixed": fixed, "filled": filled})
-    return documents.make(documents.ON_GROUPS, dimension=s.handed[0].dimension, groups=groups,
+    return documents.make(documents.ON_GROUPS, dimension=s.writer_input[0].dimension, groups=groups,
                           properties=list(properties), sets=sets)
 
 
@@ -385,7 +385,7 @@ def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[Solv
         values = dict(one["defs"])
         if given is not None and read:
             engine_values = defs.chosen({documents.ENGINE: defs.engine(
-                engine, units, solve.handed[i], given[i].form, case, opened.layout.defs)}, read)
+                engine, units, solve.writer_input[i], given[i].form, case, opened.layout.defs)}, read)
             identity.handed_whole(engine_values, s, opened.layout, tuple(state.checking(
                 ctx, opened.project.root, opened.layout, opened.project, opened)))
             values |= engine_values

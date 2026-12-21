@@ -20,7 +20,7 @@ It writes its two records (`documents.judged`): passed, each of MESH's files —
 file, by its path from the run — and REPORT recorded; failed, with its code and its sentence: two
 groups sharing a piece it does not keep, `shared-not-kept`; each group that does not hold, `not-held`;
 a MESH or REPORT not there, `not-written`; a command that did not exit 0, `command-exited`
-(`FEMKIT_COMMAND_STATUS`, jobs.md § 4, block 13). It exits 0 when it passed, otherwise 1, its last
+(`FEMKIT_COMMAND_STATUS`, jobs.md § 4, block 12). It exits 0 when it passed, otherwise 1, its last
 line the reason; a document not of its shape fails it, `malformed`, exit 2; a call of other
 arguments exits 2, writing nothing.
 

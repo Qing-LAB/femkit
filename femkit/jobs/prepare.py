@@ -3,8 +3,9 @@ folder and each job folder it writes, in its plan, before anything is written �
 files and the machine's record given, never read from disk — so every refusal comes first, and each
 folder and its prepared files are written together.
 
-The machine is the folder's own copy of its record, `machine.toml`, taken at its first prep and never
-changed: a later prep reads the copy. Every missing statement, and one that contradicts the record,
+The machine's record is the folder's own copy, `machine.toml`, taken at its first prep; a later prep
+reads this machine's record of the folder's machine, and the copy only where it keeps none (jobs.md
+§ 3, step 2). Every missing statement, and one that contradicts the record,
 is refused; what the record says of the request — an environment not installed there, a request no
 node holds — is shown as a warning, and the folder is prepared as asked (framework.md § 4). Nothing
 here probes, and only `commit` and `folders.write` write: `stage` and `job` return what prep writes,
@@ -500,7 +501,7 @@ def target_environment(ctx: Context, name: str, r: record.MachineRecord, env: st
     """How a job on the machine ``name`` enters the environment ``env`` — an engine's or a tool's, or
     femkit's control one (`dirs.CONTROL`): its record's preamble, then its activation of the
     environment by its name with the manager there (envs.md § 3.1), by its manager's kind
-    (envs.md § 3.8; jobs.md § 4, block 8), taken by `Manager.entry`; where it lies there is
+    (envs.md § 3.8; jobs.md § 4, block 7), taken by `Manager.entry`; where it lies there is
     the manager's, asked by the activation."""
     entered = _manager(ctx, name, r).entry(ctx, env, r.settings.activation.preamble or (),
                                            r.settings.activation.command, where=say("in the record {name}, ",
@@ -518,13 +519,13 @@ def runs_with(ctx: Context, named: Iterable[str]) -> list[str]:
     """Each file of femkit's a folder that runs the programs ``named`` holds and runs, by its path in
     `programs.toml`: each program and every module its chain reaches (`programs.reached`), each once,
     then those every such program has (jobs.md § 1.1; workflow.md §§ 2.1, 4); refused,
-    `no-such-program`, for a program the registry does not hold."""
-    registry, named = catalogue.programs(ctx), list(named)
+    `no-such-program`, for a program `programs.toml` does not hold."""
+    programs, named = catalogue.programs(ctx), list(named)
     for path in named:
-        if not (is_path(path) and path in registry):
-            raise UsageError(say("femkit has no program {path} in its registry of programs", path=path),
+        if not (is_path(path) and path in programs):
+            raise UsageError(say("femkit has no program {path} in its table of programs", path=path),
                              code="no-such-program", subject=path)
-    return list(dict.fromkeys([*reached(registry, named), *beside(registry)]))
+    return list(dict.fromkeys([*reached(programs, named), *beside(programs)]))
 
 
 def femkit_code(ctx: Context, named: Iterable[str]) -> list[str]:
@@ -532,15 +533,15 @@ def femkit_code(ctx: Context, named: Iterable[str]) -> list[str]:
     path in `programs.toml`: those it runs (`runs_with`), then the programs every run carries, each
     by its role — the opener, the reader of "finished", the run of sets and the monitor — with every
     module their chains reach (jobs.md §§ 1.1, 4.1, 4.3, 5.2, 5.6; workflow.md § 2.1)."""
-    registry = catalogue.programs(ctx)
-    return list(dict.fromkeys([*runs_with(ctx, named), *reached(registry, carried(ctx).values())]))
+    programs = catalogue.programs(ctx)
+    return list(dict.fromkeys([*runs_with(ctx, named), *reached(programs, carried(ctx).values())]))
 
 
 def carried(ctx: Context) -> dict[str, str]:
     """The programs every run carries, each by its role, at its path in `programs.toml`: the one
     entry stating it (jobs.md § 1.1). No stage names them; the run script names each by its role."""
-    registry = catalogue.programs(ctx)
-    return {one: role(registry, one) for one in ROLES}
+    programs = catalogue.programs(ctx)
+    return {one: role(programs, one) for one in ROLES}
 
 
 #: The zip's own program, at its top: it starts the entry its first argument names (jobs.md § 1.1).
@@ -548,22 +549,22 @@ MAIN = "__main__.py"
 #: The package every module of femkit's lies in, in the zip as in the checkout (jobs.md § 1.1).
 PACKAGE = "femkit"
 #: Its text, `{entries}` each program the zip holds, by its path in `programs.toml`, and `{limits}`
-#: each entry's time limit where its registry entry states one (jobs.md § 1.1): so a program is handed
+#: each entry's time limit where its entry in `programs.toml` states one (jobs.md § 1.1): so a program is handed
 #: its time limit with its run, never in a document of its stage's (workflow.md § 4).
 MAIN_TEXT = '''"""femkit's programs, as a run holds them: one zip (jobs.md § 1.1), written by prep. Started as
-`python <this zip> <entry> [arguments]`, it starts the program at <entry>, its path in femkit's registry
-of programs, by its module's name, with this zip alone on Python's path: each module lies at its path
+`python <this zip> <entry> [arguments]`, it starts the program at <entry>, its path in femkit's table of
+its programs, by its module's name, with this zip alone on Python's path: each module lies at its path
 under `femkit/` and imports by its full name, as in femkit's own process."""
 
 import os
 import runpy
 import sys
 
-#: Each program this zip holds, by its path in femkit's registry of programs.
+#: Each program this zip holds, by its path in femkit's table of its programs.
 ENTRIES = {entries}
 
 #: Each entry that runs the person's Python, with the time limit of each call into it, in seconds, as
-#: its entry in femkit's registry states it, its one home: handed to the program as `TIME_LIMIT`.
+#: its entry in femkit's table of its programs states it, its one home: handed to the program as `TIME_LIMIT`.
 LIMITS = {limits}
 
 
@@ -590,8 +591,8 @@ def zipped(ctx: Context, named: Iterable[str]) -> bytes:
     named, `{python} {zip} <entry> [arguments]` — written by the core's one zip writer, so the same
     files make the same bytes, and a prep writes a zip again only where a file of it changed (jobs.md
     § 3)."""
-    held, registry = femkit_code(ctx, named), catalogue.programs(ctx)
-    limits = {p: registry[p].timeout for p in held if getattr(registry[p], "timeout", None) is not None}
+    held, programs = femkit_code(ctx, named), catalogue.programs(ctx)
+    limits = {p: programs[p].timeout for p in held if getattr(programs[p], "timeout", None) is not None}
     main = MAIN_TEXT.replace("{entries}", persist.json_text(held).rstrip("\n")) \
         .replace("{limits}", persist.json_text(limits).rstrip("\n"))
     packages = dict.fromkeys(str(PurePosixPath(package, "__init__.py")).removeprefix("./")

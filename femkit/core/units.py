@@ -469,7 +469,7 @@ class Units:
     def in_base(self, quantity: Quantity, base: Mapping[str, str]) -> Fraction:
         """The quantity's value in the base units ``base`` names for each base dimension — an
         engine's declared units — exactly: what a value an engine's parser's write is handed is
-        converted into where no row of the engine's translation table names its unit, by the one
+        converted into where no row of the engine's map names its unit, by the one
         rule of models.md § 9.1. Refused where ``base`` names no unit for a dimension the quantity
         has, or one of another dimension."""
         value = quantity.value
@@ -483,13 +483,15 @@ class Units:
             value /= one.value ** power
         return value
 
-    def measure(self, written: Any, names: Mapping[str, Quantity] | None = None) -> Any:
+    def measure(self, written: Any, names: Mapping[str, Quantity] | None = None, script: str | None = None) -> Any:
         """A value written in the one quantity form, exactly (core.md § 11): `{value, unit}`, its
         number times one of its unit — each of its numbers, for a range, as a
         list of quantities; a plain number as itself, of no dimension; and, where ``names`` is
         given — the definitions a field of a kind that may cite one may name, each with its value —
         a definition's name, as its value, as the field's whole value, never among a `{value,
-        unit}`'s numbers. The one reader of every field written as a quantity.
+        unit}`'s numbers; ``script``, where its caller names it, the file whose functions compute a
+        value no expression may give, which a text that is no name is told to use. The one reader
+        of every field written as a quantity.
 
         A `UnitError` otherwise, saying what is written and what would be right: a unit that does
         not read; a text naming no definition given, or where none may stand — never read as a
@@ -507,15 +509,15 @@ class Units:
                 return Quantity(Fraction(self._number(value))) * one
             return each(written.value)
         if isinstance(written, str):
-            return self._named(written, names)
+            return self._named(written, names, script)
         return Quantity(Fraction(self._number(written)))
 
-    def _named(self, text: str, names: Mapping[str, Quantity] | None) -> Quantity:
+    def _named(self, text: str, names: Mapping[str, Quantity] | None, script: str | None) -> Quantity:
         """The value of the definition ``text`` names, among ``names``; a `UnitError` saying why it
         is no value here."""
         if names is not None and text in names:
             return names[text]
-        raise self._text(text, names)
+        raise self._text(text, names, script=script)
 
     def _number(self, value: Any) -> Fraction | int | Decimal:
         """A number as a file writes it, or as femkit computed it: a whole number, a decimal read
@@ -527,7 +529,8 @@ class Units:
                             say("{value} is no number: write a number, or {form}", value=in_file(value), form=FORM))
         return value
 
-    def _text(self, text: str, names: Mapping[str, Quantity] | None, among: bool = False) -> UnitError:
+    def _text(self, text: str, names: Mapping[str, Quantity] | None, among: bool = False,
+              script: str | None = None) -> UnitError:
         """Why a text is no value here — ``among`` the numbers of a `{value, unit}`, where no
         definition's name stands, or alone: no definition of that name, or none may stand here;
         never a quantity read from it — and, alone, the table it would be where it reads as a number
@@ -552,7 +555,8 @@ class Units:
                                  "definition's name goes here", text=in_file(text), form=FORM))
         if not text.isidentifier():
             return UnitError(say("{text} names no definition, and femkit reads no expression: compute such a value "
-                                 "with a function in {file}", text=in_file(text), file="definitions.py"))
+                                 "with a function in {file}", text=in_file(text), file=script) if script else
+                             say("{text} names no definition, and femkit reads no expression", text=in_file(text)))
         return UnitError(say("the project defines no {name}{meant}", name=text, meant=meant(text, names)),
                          right=nearest(text, names))
 

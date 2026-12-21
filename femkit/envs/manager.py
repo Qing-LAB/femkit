@@ -257,7 +257,7 @@ class Manager:
 @dataclass(frozen=True)
 class EntryLines:
     """The shell lines that enter one environment on a machine, by its name — its preamble, then the
-    activation — and what they rest on (jobs.md § 4, block 8)."""
+    activation — and what they rest on (jobs.md § 4, block 7)."""
 
     preamble: tuple[str, ...]    # the machine's preamble, verbatim
     activation: tuple[str, ...]  # in order, the last entering the environment; none while the activation is unstated
@@ -277,14 +277,14 @@ class EntryLines:
     def sources(self) -> list[tuple[str, str]]:
         """Each absolute file the preamble sources, with what sources it — a bare `source X` or `. X`
         line of it, X written out — which a run checks readable before it enters (jobs.md § 4, block
-        8): a preamble written for another machine fails there, not halfway. A relative path, or one
+        7): a preamble written for another machine fails there, not halfway. A relative path, or one
         built from a variable, is left as written."""
         return [(f, "the preamble") for line in self.preamble if (f := sourced(line))]
 
 
 def sourced(line: str) -> str | None:
     """The file a bare `source X` or `. X` line names, when X is an absolute path written out: the
-    one kind of preamble line checked before it runs (jobs.md § 4, block 8)."""
+    one kind of preamble line checked before it runs (jobs.md § 4, block 7)."""
     try:
         found = shlex.split(line)
     except ValueError:
@@ -306,7 +306,7 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
     machine (envs.md § 3.1): its ``preamble``, its `activation.preamble` verbatim, then ``command``,
     its `activation.command`, with a manager of ``kind`` at ``exe`` — this machine's, or another's
     as its record holds it — so the day-to-day entry lines, a run script prepared for any machine and
-    the line that opens a stage's output are written alike (envs.md § 5.4; jobs.md § 4, block 8;
+    the line that opens a stage's output are written alike (envs.md § 5.4; jobs.md § 4, block 7;
     workflow.md § 8). The script form is one line, its script found on PATH; the shell function's
     needs the manager's own hook evaluated first — `<exe> shell.bash hook` for conda, the kind's
     `activate.hook` — never a file guessed from where the manager lies, and the manager there, which

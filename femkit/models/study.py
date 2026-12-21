@@ -730,7 +730,7 @@ def orders(c: Checking, study: door.ProjectPart, recipe: door.ProjectPart) -> li
     return list(dict.fromkeys(found))
 
 
-def given(contract: Component) -> bool:
+def mesh_given(contract: Component) -> bool:
     """Whether a case's mesh is the component's script's own, as its contract declares one: the
     route to the mesh of an engine it takes (geometry.md §§ 3, 8)."""
     return contract.outputs.mesh is not None
@@ -739,7 +739,7 @@ def given(contract: Component) -> bool:
 def meshed_order(order: int, contract: Component) -> int:
     """The geometry order of a case's mesh, its recipe's at ``order`` — or, for the script's own
     mesh, the order its contract declares (geometry.md § 3)."""
-    return contract.outputs.mesh.order if given(contract) else order
+    return contract.outputs.mesh.order if mesh_given(contract) else order
 
 
 def takes(c: Checking, p: Route, contract: Component, order: int) -> bool:
@@ -748,7 +748,7 @@ def takes(c: Checking, p: Route, contract: Component, order: int) -> bool:
     found among the declarations of the type its kind names — never by its name alone; an engine
     with no route to the script's own mesh makes none of it (definitions.md § 4) — the one rule
     `solvers` and the workflow's prep read."""
-    r = mesh_route(p, given(contract))
+    r = mesh_route(p, mesh_given(contract))
 
     def tool(kind: str, name: str) -> Any:
         return c.tools.get(c.stages[kind].tool, {}).get(name) if kind in c.stages else None

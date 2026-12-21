@@ -58,7 +58,7 @@ inside the function that needs it, its reason beside it
 | `markdown` | `headings(text)` gives a Markdown document's headings, each a `Heading` with its link anchor, and `anchor(title)` gives one title's anchor, by GitHub's rule. A formulation's section check, the document viewer and a field's own section of the manual (`schema.section`) read it, so a section named in data or on a field always agrees with its anchor. `plain(text, link)` turns a Markdown text into one line of plain text, writing each link as `link` writes it: an importer's citation is made so ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
 | `persist` | every write. It writes atomic files and streams, appends, copies and removes. It writes a new folder whole, empties or replaces a folder whole, and unpacks an archive. It reads and writes TOML and JSON, and reads a TOML text's keys with the comments above them | 4 |
 | `schema` | `Model`, the loader and `DefinitionError`. Each `Problem`, said in plain words with what would be right. The placeholder grammar. A field's help, and the check that holds a template to it. The one reading of what a name most likely meant, `nearest` and `meant`: "did you mean `x`?", and `closest`, the names that would do, the closest first. The one reader of a file femkit wrote, `read_record`, the file's bytes read through `persist` | 2, 4 |
-| `units` | the unit table's schema, `Quantity` and `Units`. One grammar reads a quantity, a unit and an expression of named quantities, and converts between units. Beside it lies the grammar of a formula of a value varying in space, `Units.formula`, not built yet (§ 11.1) | 11, 11.1 |
+| `units` | the unit table's schema, `Quantity` and `Units`. One grammar reads a unit and converts between units; `measure` reads the one quantity form. Beside it lies the grammar of a formula of a value varying in space, `Units.formula`, not built yet (§ 11.1) | 11, 11.1 |
 | `commandline` | the one mapping between a request's fields and a command's arguments, both ways. The command line parses by it, and an `Action` is written as a command by it. `contradicting` is the one sentence for two options that clash, each named as the person gave it, and `neither` the one for none given of two a request takes one of, each named as the person types it, with its value (§ 9). The module also reads the command line's own declaration, `commandline.toml`, which holds its own options and words, by its model, `CommandLine`, once (`declared()`), and names the command a person types, `COMMAND`, `femkit`, which every printed command starts with | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
 | `reports` | each result's own report lines, the headings its next steps stand under and the help of each column its report names by data ([`web.md`](web.md) § 7.5), `femkit/data/reports.toml`, keyed by operation, by its model, `Reports`, read once (`declared()`): a report is built from its fields alone, with no context ([`api.md`](api.md) § 2.4). `said` and `line` fill a line's values by the message renderer (§ 12) | [`web.md`](web.md) § 7.7 |
 | `help` | a help, `Help`: what a person reads beside something they may not understand, a next step's, a field's, a column's, a setting's, and the chapter of the user manual that explains it, a `Chapter`, which `explained` alone reads from a field's own `manual` (§ 2) | [`web.md`](web.md) § 7.1 |
@@ -245,7 +245,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   - A test holds every field's `manual` to a section the manual has, so a
     link never goes stale.
   - A settings key's request field, in `config init`, `config set` and
-    `bootstrap`, carries its key's `manual`.
+    `env bootstrap`, carries its key's `manual`.
 - **`doc` is the developer's.** A field's `doc` annotation names the
   contract's section where the field is defined, for whoever reads the code.
   No text a person reads cites it: not a help, a template's comment, a
@@ -509,33 +509,12 @@ them, and knows no file's form but JSON text.
   (`StoredFile`, [`models.md`](models.md) § 3). `read_record` reads the
   file's bytes and hands them to it, and holds the plain data it gives to
   the model. So the core imports nothing above it to read a file of the
-  store ([`framework.md`](framework.md) § 1.1).
-- The store's reader reads the file through netCDF4, without xarray. Its
-  model covers its global attributes, and each variable's dimensions,
-  attributes and values. Each value is a plain number of its stored type. A
-  complex value follows netCDF4's complex convention. A reader that needs a
-  value as an exact number reads it by `sentence.stored`, the one rule
-  (§ 12). Each file's model builds on the one typed model of a stored
-  variable ([`models.md`](models.md) § 3).
-- Its `schema` attribute is held to its model, as a record's `schema` is. A
+  store ([`framework.md`](framework.md) § 1.1). The store's reader, its
+  writer, its lock and the files it reads are
+  [`models.md`](models.md) § 3's.
+- A file's `schema` is held to its model, a stored file's as a record's. A
   file that is no netCDF, or that states another shape, is there and does
   not read.
-- A netCDF file the person brings as a field's data
-  ([`models.md`](models.md) § 3) is read by the same door. It states no
-  `schema` of femkit's, so its model's shape is the CF conventions' alone: a
-  variable with its `units`, and each of its dimensions a coordinate
-  variable with its own. It is the one file `read_record` reads that femkit
-  did not write. Not built (plan § 4, T).
-- Every call into the netCDF-C library in the control process holds one
-  process-wide lock, the store's, `store.LOCK`, which its reader holds. So
-  two threads of one process, such as the web server's threads that read
-  there, are never inside the library at once. That two threads inside it
-  at once crash the process is not measured in femkit: the lock rests on a
-  note of the person's earlier tool.
-- The store has one writer, `programs/store.py`. It runs inside the
-  environment that computed the values, through xarray, in a process of its
-  own with one thread. So it holds no lock ([`framework.md`](framework.md)
-  § 5).
 
 ```python
 def atomic_write_text(path: Path, text: str, *, private=False, executable=False) -> Path
@@ -621,8 +600,6 @@ def link(path, target) -> Path                         # a symbolic link at path
                                                         # folder or an absolute one, made beside it and renamed in
                                                         # whole. `env bootstrap`'s `femkit` link is made so
                                                         # (envs.md § 8.3)
-BARE                                                   # a key TOML writes bare; it quotes any other. A key path
-                                                       # (§ 2), an address and a template's keys read it
 def plain_value(text) -> Any                           # a TOML inline value, as a person types it, as plain Python
 def json_value(text) -> Any                            # a JSON text, as plain Python: a file read through the door,
                                                        # a server's answer, a program's arguments, a request an
@@ -647,7 +624,7 @@ def commented_text(data, comment, prose="") -> str    # the inverse of key_comme
                                                        # reads as their own, each key under its help, a `CommentedKey`
                                                        # value commented out, an `Inline` table on its key's line
                                                        # (a quantity). The one writer of such a file
-class Shown: value; class Inline: value               # a key left unset, shown with what it would take; a table
+class CommentedKey: value; class Inline: value        # a key left unset, shown with what it would take; a table
                                                        # written on one line
 def private_dir(path: Path, *, make=True) -> Path   # 0700; refused when another account could enter it or
                                                    # replace it. make=False only refuses: what a plan checks
@@ -1082,7 +1059,7 @@ class Seen(Generic[F]):                    # one subject as a view shows it, by 
     and its table's `[shows]` gives every state one word of the
     vocabulary's list. A table of a subject not drawn has no `[shows]`.
 
-  The catalogue loads each table by its own rules (`definitions.md` § 2).
+  The catalogue loads each table by its own rules ([`definitions.md`](definitions.md) § 2).
   `schema check` checks that every action names a registered operation whose
   request has each field the row fills and asks. It also loads every table
   femkit ships, bound to its binding: every binding femkit's start handed
@@ -1118,10 +1095,8 @@ class Seen(Generic[F]):                    # one subject as a view shows it, by 
   state by the same table (`Machine.observe_named`).
 - **One source of "next".** Refusals, findings, `doctor` and every next step
   read the machine's allowed actions. No message writes a remedy by hand.
-- **One machine per subject.** The subject is the thing whose state it is:
-  an environment, its developer tools, the server, a part of a project, a
-  project in the trash, a stage, a solve's and an
-  observe's among them, a run, and a job.
+- **One machine per subject.** The subject is the thing whose state it is,
+  each machine's listed in [`../formats/states.md`](../formats/states.md).
   A count over subjects, such as a project's parts or a study's cases, is a
   summary, never a machine.
 - `schema docs` renders the list and each machine from
@@ -1243,7 +1218,7 @@ STATE, GROUP, START, ENDED                       # the fields of /proc/<pid>/sta
   group is signalled only through its leader's `Identity`, and a run's
   session leader is one. A child that must not outlive its parent sets
   `PR_SET_PDEATHSIG`, and checks `getppid` after. `Child` does not do this:
-  the child that needs it sets it itself (`web.md` § 4).
+  the child that needs it sets it itself ([`web.md`](web.md) § 4).
 
 ## 9. Errors — `core/errors.py`
 
@@ -1323,7 +1298,7 @@ with the operation's log path, and exits 1.
 ```python
 class Issue(Model):
     severity: Literal["error", "warning", "info"]
-    code: str                    # stable, kebab-case (`CODE`), e.g. "preamble-unset"; another form is refused
+    code: str                    # stable, kebab-case (`CODE`), e.g. "setting-unset"; another form is refused
                                  # when made
     subject: str                 # what it is about: an environment, a key, a file, an address
     label: str | None = None     # what a person calls the subject, where its address is not that
@@ -1404,9 +1379,12 @@ class Units:
                                                    # for `uF/m`; else `si`'s. The one spelling of a value's SI
                                                    # unit: every `units` the one store writes, a name under
                                                    # `defs`, and a value shown where no display unit measures it
-    def measure(self, written, names=None) -> Quantity | list      # the one reader of the quantity form: `{value,
-                                                   # unit}`, a plain number, or a definition's name from `names`.
-                                                   # A text is an error whose right is the table to write
+    def measure(self, written, names=None, script=None) -> Quantity | list
+                                                   # the one reader of the quantity form: `{value, unit}`, a
+                                                   # plain number, or a definition's name from `names`. A text
+                                                   # is an error whose right is the table to write; one that is
+                                                   # no name is told to use a function of `script`, the file
+                                                   # its caller names (framework.md § 1.1, rule 2)
     def convert(self, quantity: Quantity, unit: str) -> Fraction   # its value in that unit
     def between(self, value, held: str, unit: str) -> float | complex
                                                    # a number in the named unit `held`, in the named unit `unit`:
@@ -1421,8 +1399,8 @@ class Units:
                                                    # exactly; a `Complex` part by part: a definition's value
     def megabytes(self, count: int) -> int                         # ``count`` megabytes in bytes: the one megabyte
     def in_base(self, quantity: Quantity, base) -> Fraction        # its value in a set of base units: each base
-                                                   # dimension's unit, as an engine's definition declares them.
-                                                   # It converts into an engine's units where no row of its table
+                                                   # dimension's unit, as an engine's `engine.toml` declares them.
+                                                   # It converts into an engine's units where no row of its map
                                                    # names one (§ 11.1)
     def canonical(self, dimension) -> str | None                   # a base dimension's canonical unit: `m`
     def of(self, dimension) -> list[str]                           # every symbol of it, prefixed ones included
@@ -1437,10 +1415,8 @@ def number(text: str) -> Fraction              # one decimal number, as the gram
 class UnitError(ValueError)                    # names the text, and what in it is wrong
 ```
 
-An engine's definition, its environment's file, declares the base units
-`in_base` converts into. With the map (plan § 4, T, "The map"), the
-engine's `engine.toml` declares them instead
-([`translation.md`](translation.md) § 6.4).
+An engine's `engine.toml` declares the base units `in_base` converts into,
+its `units` ([`translation.md`](translation.md) § 6.4).
 
 - **Definitions** ([`models.md`](models.md) § 3). A definition's `unit` is
   read by this table and grammar. It may be any product of its units, or `1`
@@ -1505,7 +1481,7 @@ engine's `engine.toml` declares them instead
 
   Memory is a dimension of the table, `information`. Its canonical unit is
   `byte`, and `KiB`–`PiB` are its binary multiples. A job's memory is
-  compared with a queue's limit through them (`jobs.md` § 3). A scheduler's
+  compared with a queue's limit through them ([`jobs.md`](jobs.md) § 3). A scheduler's
   `K`/`M`/`G`/`T`/`P` letters map to them in one table,
   `units.MEMORY_LETTERS`. They are read as binary multiples, which is not
   measured.
@@ -1630,14 +1606,12 @@ decision 3). This section is the one home of its rules, and
 - **Handed to an engine converted, in one direction.** Before an engine's
   input writer is handed a case, femkit converts the case here, by the one
   rule that [`models.md`](models.md) § 9.1 states. Each value goes into the
-  unit that its row of the engine's translation table says its keyword
-  takes (`convert`). Any other value goes into the base units the engine's
-  definition declares (`in_base`). Each definition a formula names is among
-  them. So the writer spells what it is handed, and converts nothing
-  ([`framework.md`](framework.md) § 1, rule 3). With the map (plan § 4, T,
-  "The map"), a value's unit is its row's `unit` in the engine's map, and
-  the base units are its `engine.toml`'s `units`
-  ([`translation.md`](translation.md) §§ 6.2, 6.4).
+  unit its row in the engine's map names, its `unit` (`convert`). Any other
+  value goes into the base units its `engine.toml` declares, its `units`
+  (`in_base`; [`translation.md`](translation.md) §§ 6.2, 6.4). Each
+  definition a formula names is among them. So the writer spells what it is
+  handed, and converts nothing ([`framework.md`](framework.md) § 1,
+  rule 3).
 
   **The one radian conversion** is stated here alone, and it is exact. An
   angle is held as its exact value in degrees, d. It enters a formula an
@@ -1649,7 +1623,8 @@ decision 3). This section is the one home of its rules, and
   definition's value in the engine's units, and each angle by that
   conversion. It keeps the operators and functions as the grammar names
   them. Each engine spells them by its **syntax table**, declared in its
-  definition ([`models.md`](models.md) § 6.1), through the one speller of a
+  `engine.toml` ([`translation.md`](translation.md) § 6.4;
+  [`models.md`](models.md) § 6.1), through the one speller of a
   formula, `femkit/programs/engines/form.py`, never by code of its own. The syntax
   table holds the engine's spelling of each operator, of each function of
   `[functions]`, of `pi` and of each coordinate, and the line that names
@@ -1657,9 +1632,6 @@ decision 3). This section is the one home of its rules, and
   - Elmer: `Variable Coordinate 1, Coordinate 2`, then `Real MATC "…"`; its
     coordinates `tx(0)` and `tx(1)`; its power `^`.
   - NGSolve: its coordinates `x` and `y`.
-
-  With the map (plan § 4, T, "The map"), the syntax table lies in the
-  engine's `engine.toml` ([`translation.md`](translation.md) § 6.4).
 
   **The coordinates are scaled once, in one direction.** The engine's mesh
   is in the component's frame unit. The one factor from that unit to the
@@ -1707,6 +1679,8 @@ def toml_line(value), from_home(path), word(w), typed(words)
                                                  # a word of a command line, a command line's words
 Placeholder, parsed, PLACEHOLDER                 # the grammar's one reader (§ 2.1), and its pattern, which
                                                  # the page reads from the bundle's grammar (web.md § 8.1)
+BARE                                             # a key TOML writes bare; it quotes any other. A key path
+                                                 # (§ 2), an address and a template's keys read it
 
 @dataclass(frozen=True)
 class Complex:                                   # an exact complex number, with exact arithmetic: a material's

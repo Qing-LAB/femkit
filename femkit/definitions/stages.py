@@ -122,7 +122,7 @@ FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
 #: An artifact's path in a run: steps of a file's name, the first never hidden.
 PATH = re.compile(rf"{FILE.pattern}(?:/{FILE.pattern})*")
 #: What every program and check of a stage may name beside its own files: the environment's own
-#: `python` (jobs.md § 4, block 9).
+#: `python` (jobs.md § 4, block 8).
 PYTHON = "python"
 #: The run's copy of femkit's zip, from which each of femkit's programs starts, `{python} {zip}
 #: <entry>` (jobs.md § 1.1; workflow.md § 2.1).
@@ -600,7 +600,7 @@ def _placeholder_problems(kind: StageKind, gives: set[str], fixed: list[str]) ->
 
 
 #: Where a stage's argument list names the program it runs: after `{python}`, the environment's own
-#: python (workflow.md § 2.1; jobs.md § 4, block 9) — after `{zip}` too, for one of femkit's (jobs.md
+#: python (workflow.md § 2.1; jobs.md § 4, block 8) — after `{zip}` too, for one of femkit's (jobs.md
 #: § 1.1).
 RUNS = 1
 

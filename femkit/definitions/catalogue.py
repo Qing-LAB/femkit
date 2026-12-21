@@ -425,7 +425,7 @@ def _of_the_checkout(module: str) -> bool:
 
 
 def _programs(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Program]:
-    """Every femkit program that runs inside an environment (envs.md § 5; workflow.md § 2.1): each
+    """Every femkit program that runs inside an environment (envs.md § 5; jobs.md § 1.1): each
     module of the checkout; each program a stage's job or a check runs, and each module its chain
     reaches, a file of the femkit package, under `femkit/programs/` but the core's modules that
     travel."""
@@ -615,7 +615,7 @@ def _artifacts_opened(root: Path, loaded_: Mapping[str, Any]) -> list[Definition
 
 
 def stage_programs(root: Path) -> frozenset[str]:
-    """femkit's programs a stage's job runs, by their paths (workflow.md § 2.1): the keys of
+    """femkit's programs a stage's job runs, by their paths (jobs.md § 1.1): the keys of
     `programs.toml` that are paths; none while it does not load — its own loading says why."""
     return frozenset(paths(loaded(root).types.get("programs") or {}))
 

@@ -1,7 +1,7 @@
 """NGSolve's parser (models.md § 9.1; ADR 0027 decision 22; ADR 0035): the one module that knows
 NGSolve's formats, by the one API of `femkit/programs/engines/parsing.py`.
 
-- `write(handed)` — NGSolve's grammar (translation.md § 7): the lines the match gives, spelled as the
+- `write(writer_input)` — NGSolve's grammar (translation.md § 7): the lines the match gives, spelled as the
   form of its tables, `tables.toml`, which femkit's main loop reads (`program/main.py`). It places each
   section by the tables' layout of femkit's program package (`program/tables.py`), the one home of the
   tables' sections and what each is written for — for the case, each step in their order, each of its
@@ -57,12 +57,12 @@ def element(line: form.Line) -> list[tuple[str, str, tuple[str, ...]]]:
             (tables.DEGREE, tables.spell(degree.value), (degree.handle,))]
 
 
-def write(handed: form.Handed) -> form.Form:
-    """The form of NGSolve's tables for ``handed`` (models.md § 9.1; translation.md § 7)."""
+def write(writer_input: form.WriterInput) -> form.Form:
+    """The form of NGSolve's tables for ``writer_input`` (models.md § 9.1; translation.md § 7)."""
     entries: dict[tuple[str, tuple], list[tuple[str, form.Entry]]] = {}
     named: dict[tuple[str, tuple], tuple[str, ...]] = {}
     rows: dict[int, list[form.Row]] = {}
-    groups = {g.name: g for g in handed.groups}
+    groups = {g.name: g for g in writer_input.groups}
 
     def heading(section: str, at: tuple) -> str:
         return tables.heading(section, *at)
@@ -72,26 +72,26 @@ def write(handed: form.Handed) -> form.Form:
 
     def held(section: str, at: tuple) -> None:
         entries.setdefault((section, at), [])
-        if handed.sections[section] == form.GROUP:
+        if writer_input.sections[section] == form.GROUP:
             named[(section, at)] = (groups[at[2]].value.handle,)
 
     put(tables.CASE, (), tables.SCHEMA_KEY, form.Entry(line=f"{tables.SCHEMA_KEY} = {tables.spell(tables.SCHEMA)}",
                                                        own=True))
-    put(tables.CASE, (), tables.DIMENSION, form.Entry(line=f"{tables.DIMENSION} = {tables.spell(handed.dimension)}",
+    put(tables.CASE, (), tables.DIMENSION, form.Entry(line=f"{tables.DIMENSION} = {tables.spell(writer_input.dimension)}",
                                                       own=True))
     put(tables.CASE, (), tables.ORDER, form.Entry(
-        line=f"{tables.ORDER} = {tables.spell([s.name for s in handed.steps])}", own=True))
-    for s in handed.steps:
+        line=f"{tables.ORDER} = {tables.spell([s.name for s in writer_input.steps])}", own=True))
+    for s in writer_input.steps:
         put(tables.STEP, (s.name,), tables.PHYSICS_KEY, form.Entry(
             line=f"{tables.PHYSICS_KEY} = {tables.spell([p.name for p in s.physics])}", own=True))
         for p in s.physics:
             for key, value in ((tables.FORMULATION, p.formulation), (tables.UNKNOWN, p.unknown)):
                 put(tables.PHYSICS, (s.name, p.name), key, form.Entry(line=f"{key} = {tables.spell(value)}", own=True))
-    for index, line in enumerate(handed.lines):
+    for index, line in enumerate(writer_input.lines):
         if line.row.section is None:
             continue
         section = line.row.section
-        at = form.placed(line, handed.sections[section])
+        at = form.placed(line, writer_input.sections[section])
         if line.row.outcome == form.LEFT_OUT:      # its note where the line would stand, and what was asked
             held(section, at)
             entry, row = form.left_out(line, heading(section, at), _spelled)
@@ -99,7 +99,7 @@ def write(handed: form.Handed) -> form.Form:
             rows.setdefault(index, []).extend([row] if row is not None else [])
             continue
         if line.row.keyword is None:              # a row with no keyword: its section alone, in a group's
-            if handed.sections[section] == form.GROUP:
+            if writer_input.sections[section] == form.GROUP:
                 held(section, at)
             continue
         held(section, at)
@@ -108,7 +108,7 @@ def write(handed: form.Handed) -> form.Form:
             row = form.parameter(line, handles, heading(section, at), key, text)
             if row is not None:
                 rows.setdefault(index, []).append(row)
-    order = list(handed.sections)
+    order = list(writer_input.sections)
     members = []
     for section, at in sorted(entries, key=lambda s_at: (order.index(s_at[0]), s_at[1][2:], s_at[1][:2])):
         keys = tables.KEYS.get(section, ())
@@ -117,7 +117,7 @@ def write(handed: form.Handed) -> form.Form:
         members.append(form.Section(heading=f"[{heading(section, at)}]", entries=tuple(e for _, (_, e) in listed),
                                     handles=named.get((section, at), ())))
     return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT)},
-                     command=COMMAND, writes=handed.writes, parameters=tuple(r for i in sorted(rows) for r in rows[i]))
+                     command=COMMAND, writes=writer_input.writes, parameters=tuple(r for i in sorted(rows) for r in rows[i]))
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`

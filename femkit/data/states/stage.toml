@@ -110,7 +110,7 @@ running = ["leave"]
 [actions.in_job]
 cancel = { describe = "cancel the job that holds it", operation = "job.cancel", request = { job = "{job}" } }
 
-# A held-back stage's next step (jobs.md § 5.5, row 1, its one statement): for a line its engine
+# A held-back stage's next step, its one statement (jobs.md § 5.5, row 1): for a line its engine
 # cannot take, the study's prep, its engine asked among the other engines whose map takes every line
 # of its case, the choices its binding gives; no step where none can (core.md § 7).
 [actions.held_back]

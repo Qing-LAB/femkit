@@ -35,7 +35,7 @@ def test_an_engines_parser_and_solve_entry_are_programs_and_each_formulation_its
     each refused at its own key of its `engine.toml` (definitions.md § 2.2: "an engine's parser or
     solve entry, `[parser] path` or `solve`, is no path entry of `programs.toml`; or a formulation its
     `engine.toml` lists has a module that is not among those its solve entry's chain reaches";
-    workflow.md § 2.1: "loading refuses a parser or a solve entry the registry does not hold, at its
+    workflow.md § 2.1: "loading refuses a parser or a solve entry the table does not hold, at its
     key")."""
     ngsolve = definitions / "engines" / "ngsolve" / "engine.toml"
     kit.rewrite(ngsolve, 'path = "programs/engines/ngsolve/parser.py"\nsolve = "programs/engines/ngsolve/solve.py"',
@@ -1041,9 +1041,9 @@ def test_an_engines_solve_is_a_kind_its_step_can_hold(definitions):
     assert _refused_in(definitions, catalogue.engines) == {ELMER: ["route.solve.kind"]}
 
 
-def test_a_command_check_names_its_program_by_its_key_in_the_registry(definitions):
+def test_a_command_check_names_its_program_by_its_key_in_the_table_of_programs(definitions):
     """Fails if an environment's command check loads naming its program otherwise than by an entry
-    of `programs.toml` keyed by its path — a module of femkit's started by `-m`, or a path the registry
+    of `programs.toml` keyed by its path — a module of femkit's started by `-m`, or a path the table
     does not hold — so `env validate` would start a program no entry declares (envs.md § 5.2: "No program
     femkit runs inside an environment is named anywhere else but by its key")."""
     gmsh = definitions / "environments" / "gmsh.toml"

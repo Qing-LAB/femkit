@@ -9,8 +9,8 @@ and a project's own, and how a material is found. It decides how a component
 assigns materials, how a property's data is worked out for a case, and the
 importers. Other documents own the rest:
 
-- An engine's keyword for a property is a row of that engine's translation
-  table ([`models.md`](models.md) §§ 6.1, 9.1).
+- An engine's keyword for a property is a row of that engine's map
+  ([`translation.md`](translation.md) § 6.1).
 - Where a material's folder sits in a project is
   [`projects.md`](projects.md) § 2.
 - The physics a property enters is the formulation's
@@ -31,7 +31,7 @@ importers. Other documents own the rest:
 | A component **assigns** a material, and a dataset for each property, to groups its contract promises | 5 |
 | A case holds the **data it used**, never where it was found. A changed material makes new cases, and the old ones keep their runs | 6 |
 | **Importers** are declared as data, one per source. Each writes a **new** material. A value without a source is refused | 7 |
-| A property reaches an engine's input under **the keyword its engine's translation table gives it**. A property with no row is one the engine cannot take, and prep says so by name | 8 |
+| A property reaches an engine's input under **the keyword its engine's map gives it**. A property the engine cannot take has its row all the same, `unsupported`; a property with no row is femkit's defect | 8 |
 
 ## 1. The property list — `femkit/data/properties.toml`
 
@@ -63,7 +63,7 @@ names = { refractiveindex_info = "nk" }  # its name in each source that has one
   `importers/` (§ 7). A key that names no source is refused when the list
   loads, and the refusal names the sources there are. An engine's keyword
   for a property is not a name in the list. It is a row of that engine's
-  translation table, beside its conditions (§ 8).
+  map, beside its conditions (§ 8).
 - **A formulation** lists the names of the properties it reads. For each, it
   says whether it needs the property real or allows it complex
   ([`models.md`](models.md) § 4). A formulation never defines a property of
@@ -248,16 +248,11 @@ johnson = "Room temperature"
   with `vacuum`. Each is written as a template is, with the comment above
   each key as its help ([`projects.md`](projects.md) § 7). When
   `project new` or `project demos` finds the root without `materials/`, it
-  makes the folder and copies the shipped materials into it. It records, in the
-  library's own side file `materials/.femkit/shipped.json`:
-  - each copied material's name;
-  - the digest of femkit's files it was copied from;
-  - each copied file's SHA-256.
-
-  This is the one record shape, with one reader, of a copy femkit placed
-  from its shipped data. A demo's record shares it
-  ([`projects.md`](projects.md) § 7). The copied materials are the person's
-  from then on.
+  makes the folder and copies the shipped materials into it. It records
+  what it copied in the library's own side file,
+  `materials/.femkit/shipped.json`, the one record of a copy femkit placed
+  from its shipped data ([`projects.md`](projects.md) § 7). The copied
+  materials are the person's from then on.
 - **A changed shipped material is offered, never applied.** When femkit's
   shipped material no longer has the digest its copy recorded, and the
   person's copy differs from femkit's file as it is now, `project check`
@@ -343,18 +338,12 @@ When `study prep` makes a study's cases ([`models.md`](models.md) § 5.3), it
 does the following for every property the physics reads, in every assigned
 group:
 
-- A body piece where the study's formulation reads a property, that no
-  group gives a material and none holds, is stopped by the solve's groups
-  check before the engine, `unassigned` (the person, 2026-12-15; moved
-  there from `project check` by the person, 2026-12-18). The answer
-  depends on that value, so femkit never fills it in, as it does for a
-  held body below. It is a piece's, since only the built geometry says
-  which groups fill a piece: a body group whose every piece another group
-  fills needs no material of its own ([`geometry.md`](geometry.md) § 7.1).
-- Two materials on one body piece two groups share, whose property the
-  formulation reads at different values, are stopped by the same check,
-  `two-values` ([`geometry.md`](geometry.md) § 7.1; the person,
-  2026-12-18: "yes, stop it the same way").
+- A body piece the formulation reads a property in that takes no
+  material, or two materials at different values, is stopped by the
+  solve's groups check before the engine, `unassigned` or `two-values`
+  ([`geometry.md`](geometry.md) § 7.1; of two materials, the person,
+  2026-12-18: "yes, stop it the same way"). The answer depends on that value,
+  so femkit never fills it in, as it does for a held body below.
 - A material that holds the property neither under its own name nor
   under an equivalent form of it (§ 1) is an error of `project check` at
   the material's `properties.<property>`, `property-missing`, naming the
@@ -540,17 +529,9 @@ makes the library, as `project demos` does too (§ 4).
 Each property of a case reaches an engine's input under the keyword its
 engine's **map** gives it: the rows `properties.<name>`, by its name in the
 property list, one for each level of group
-([`translation.md`](translation.md) §§ 4, 6.1). Each row gives:
-
-- its outcome;
-- the section and the keyword;
-- the sign femkit's value takes there;
-- the unit the keyword takes.
-
-Every field is written out. A measured run holds each row it checks, and a
-row no run has checked yet is written with its note
-([`translation.md`](translation.md) § 5; [`models.md`](models.md) § 6.1;
-[ADR 0027](../decisions/0027-the-translation.md) decision 25). The keyword
+([`translation.md`](translation.md) §§ 4, 6.1). Each row is
+[`translation.md`](translation.md) § 6.2's
+([ADR 0027](../decisions/0027-the-translation.md) decision 25). The keyword
 never comes from a material file or a library.
 
 The match applies the row, as it applies a condition's row, and the

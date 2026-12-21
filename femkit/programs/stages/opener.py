@@ -1,5 +1,5 @@
 """The opener (jobs.md § 4.1): femkit's program that opens a run's inputs, run by the run script in
-its run's folder, on the environment's own python, once the environment is entered (§ 4, block 9).
+its run's folder, on the environment's own python, once the environment is entered (§ 4, block 8).
 
     python <stage>/femkit.zip programs/stages/opener.py --stage DIR --request REQUEST --prepared PREPARED
         --machine MACHINE --zip ZIP --script SCRIPT --outputs OUTPUTS --shared SHARED
@@ -67,14 +67,6 @@ class Refusal(Exception):
         self.code, self.sentence = code, sentence
 
 
-def sha256(path: str) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def runs_of(folder: str, run_name: str) -> list[str]:
     """Every run of the stage folder ``folder``, oldest first, each named as ``run_name`` names the
     first, `run-001`: its number's digits after the same text."""
@@ -124,10 +116,10 @@ class Opener:
             for file in documents.files_of(checked) if os.path.isdir(checked) else [checked]:
                 rel = name if file == checked else os.path.join(name, os.path.relpath(file, checked))
                 want = expected if file == checked else held.get(rel)
-                if want is not None and sha256(file) != want:
+                if want is not None and documents.sha256(file) != want:
                     raise Refusal(PREPARED_CHANGED, say("{file} changed since it was prepared: prep again", file=rel))
         machine = os.path.join(self.stage, a.machine)
-        if a.machine in held and (not os.path.isfile(machine) or sha256(machine) != held[a.machine]):
+        if a.machine in held and documents.sha256(machine) != held[a.machine]:
             raise Refusal(PREPARED_CHANGED, say("{file} changed since it was prepared: prep again", file=a.machine))
         if not self.dry and a.prepared in a.copy:
             shutil.copy2(os.path.join(self.stage, a.prepared), os.path.join(self.run, a.prepared))
@@ -180,7 +172,7 @@ class Opener:
             recorded = None if named else {}
         under_path = os.path.join(run, file)
         if recorded is None:        # a run `--from` named, not finished: each file as it is now
-            recorded = {os.path.relpath(f, run): sha256(f) for f in documents.files_of(under_path)}
+            recorded = {os.path.relpath(f, run): documents.sha256(f) for f in documents.files_of(under_path)}
         under = sorted(f for f in recorded if f == file or f.startswith(file + "/"))
         stage = os.path.relpath(os.path.dirname(run), self.stage)
         if not under:
@@ -188,7 +180,7 @@ class Opener:
                                               "SHA-256 of it", file=file, stage=stage, run=os.path.basename(run)))
         for f in under:
             path = os.path.join(run, f)
-            if not os.path.isfile(path) or sha256(path) != recorded[f]:
+            if documents.sha256(path) != recorded[f]:
                 raise Refusal(SHARES_CHANGED, say("{file} in {stage}'s {run} changed since that run finished",
                                                   file=f, stage=stage, run=os.path.basename(run)))
         stands = documents.in_run(file, share.get("linked"))    # the name it stands under in the run (jobs.md § 2)

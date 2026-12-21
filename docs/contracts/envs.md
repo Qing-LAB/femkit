@@ -85,7 +85,7 @@ rules:
 | MPI is part of the toolchain: each library with an MPI build is taken as that MPI's build, and every start on several ranks uses the environment's own launch line | 3.3 |
 | Every call starts from a declared pass list of variables | 5.1 |
 | The person's channels, pip and npm settings are set aside | 5.3 |
-| The install script reads femkit's declarations from `scripts/install-env-data.sh`, which Python writes: the shell parses no TOML. The earlier tool's script read its Python floor from `pyproject.toml` with `sed`, and its rule is that a second copy of a fact drifts. This data is such a copy, kept for the shell, which must read it before Python exists. It cannot drift unnoticed: one generator writes it, and the basic tier does not start while it is not what the declarations give now | 8 |
+| The install script reads femkit's declarations from `scripts/install-env-data.sh`, which Python writes, and parses no TOML, where the earlier tool's script read its Python floor from `pyproject.toml` with `sed`. It is a copy kept for the shell, which reads it before Python exists, and cannot drift unnoticed | 8 |
 | An environment's check proves the environment's own tools, as the earlier tool's do. femkit's stage programs are proven by the test tiers, never by an environment's check | 3.6, 6.3 |
 | The manager is confirmed before every verb that changes an environment: `bootstrap`, `install`, `validate` and `clean`. The earlier tool confirms it only for the verbs that create one, since its confirmation guards against creating with the wrong manager. Here `validate` records into, and `clean` removes, the environment the named manager knows by its name, so another manager would act on another environment | 8.1 |
 | `env bootstrap` writes the `femkit` command and links it from `~/.local/bin`, so femkit runs in any shell without entering an environment. The earlier tool ran as `python -m` after its environment's activation | 8.3 |
@@ -382,6 +382,10 @@ prefix from a binary's location.
 
 ### 3.2 An environment's definition
 
+An excerpt of NGSolve's, `femkit/data/environments/ngsolve.toml`, with notes.
+Some entries are left out, `"..."` marking those of a list, and the file is
+the authority for its values:
+
 ```toml
 version = "6.2.2606"                   # what its version command must state
 version_command = ["python", "-c", "import ngsolve; print(ngsolve.__version__)"]
@@ -392,7 +396,7 @@ fixed_variables = { OMP_NUM_THREADS = "1" }   # set to these values in every che
 [packages]                             # besides its toolchain's
 conda = ["mpi4py", "mumps-mpi", "hypre", "..."]
 mpi = ["hdf5", "libnetcdf", "netcdf4"] # taken as the MPI's build, listed nowhere else (§ 3.3)
-forbid = ["elmer", "amgx", "rocm"]     # families that must be absent from the solved lock
+forbid = ["elmer", "amgx", "rocm", "..."]     # families that must be absent from the solved lock
 
 [toolchain]                            # its own compilers and build tools (§ 3.3); required with builds
 packages = ["gcc_linux-64=14.4", "gxx_linux-64=14.4", "gfortran_linux-64=14.4", "sysroot_linux-64=2.28", "..."]
@@ -409,7 +413,7 @@ launch = ["mpirun", "-np", "{ranks}"]
 
 [provides]                             # what the audit finds inside the prefix, beyond what the toolchain step proves
 executables = ["python"]
-modules = ["ngsolve", "netgen"]
+modules = ["ngsolve", "netgen", "..."]
 
 [cuda]                                 # the family's GPU environment (§ 3.5)
 name = "ngsolve-cuda"                  # its name, never formed from the file's
@@ -497,17 +501,8 @@ Elmer and NGSolve declare the same one, each in its own file
 (`femkit/data/environments/<name>.toml`), the one home of its values; the
 reasons for its pins are below.
 
-| key | holds |
-|---|---|
-| `packages` | The compilers, the sysroot, and every tool a build calls. The sysroot is the C library the builds link against, so it sets the oldest glibc their binaries run on |
-| `tools` | The executables a build calls. Each must resolve inside the prefix |
-| `compilers` | Each language (`c`, `cxx`, `fortran`), mapped to the variable the activation sets to its compiler. At least one |
-| `fortran` | With a Fortran compiler: the compiler's package, whose pin sets the Fortran libraries' limit, and the runtime package held below it (below) |
-| `killed` | The line its compiler driver prints when a compiler it started is ended by `SIGKILL` (§ 2.3) |
-| `[toolchain.mpi] packages` | the MPI itself |
-| `[toolchain.mpi] build` | the build string of that MPI's build of a library |
-| `[toolchain.mpi] wrappers` | each language's MPI compiler wrapper, for a language `compilers` names |
-| `[toolchain.mpi] launch` | how a program starts on several ranks. Not empty, and it passes `{ranks}` |
+Its keys are the `Toolchain` and `Mpi` models', each with its description
+in [`../formats/definitions.md`](../formats/definitions.md).
 
 **An environment on MPI** is one whose toolchain has `[toolchain.mpi]`. Then:
 
@@ -617,12 +612,8 @@ a script that machine's installed engine runs.
 the catalogue from the one file. Its **plain** environment is named as the
 file. A definition with a `[cuda]` part makes a second, its GPU
 environment, from the same file (decided 2026-11-21); one without is a
-family of one. The run layer's table names families, and a job uses one
-environment of each family it runs in: the GPU environment where one of its
-stages in that family asks for GPUs, else the plain one
-([`jobs.md`](jobs.md) § 1.3; the person, 2026-12-20: "only one of them will
-be used throughout a case/run because they only differ in whether the
-user/run requires gpu support"). The GPU build stays in the engine
+family of one. Which of a family's environments a stage runs in is its
+job's, one for the whole job ([`jobs.md`](jobs.md) § 1.3). The GPU build stays in the engine
 environment's own file, so its pins sit beside the normal ones and the two
 builds stay in line. GPU acceleration pays in a narrow class of
 work: large problems solved iteratively with a preconditioner on the
@@ -639,12 +630,10 @@ for CUDA, and a cluster can run CPU jobs and GPU jobs side by side.
 `[cuda]` part gives, `name`, beside the build it names. Nothing forms it
 from the file's name. Today's are `elmer-cuda` and `ngsolve-cuda`.
 
-- `[cuda]` holds the GPU environment's `name`; a `description`, added to
-  the environment's own; `packages` solved only for the GPU environment;
-  `executables` the audit finds only there; `killed`, the line its CUDA
-  compiler driver prints for a killed compiler (§ 2.3); and
-  `[[cuda.sources]]` and `[[cuda.builds]]`, which only it has, such as
-  Elmer's AmgX. A build of the definition may name one of these in
+- `[cuda]`'s keys are the `CudaPart` model's, each with its description
+  in [`../formats/definitions.md`](../formats/definitions.md). Its
+  `[[cuda.sources]]` and `[[cuda.builds]]`, such as Elmer's AmgX, only the
+  GPU environment has. A build of the definition may name one of these in
   `after`; in `<name>`, that entry is dropped.
 - A build's `cuda_options` are cache entries added in the GPU environment.
   In `<name>`, each boolean among them is set false, and the rest are left
@@ -658,10 +647,7 @@ from the file's name. Today's are `elmer-cuda` and `ngsolve-cuda`.
   `[cuda]` declares.
 - The two are separate prefixes, with their own fingerprints and states.
   The GPU environment is the definition with its `[cuda]` part added, so it
-  holds every tool the plain one holds. Where a stage of a job in the
-  family asks for GPUs, the job runs every one of its stages in the family
-  there — an engine's own meshing and its conversion with its solve — and
-  never enters the plain one ([`jobs.md`](jobs.md) § 1.3). A GPU
+  holds every tool the plain one holds. A GPU
   environment a study needs and this machine lacks is said at prep, with
   its install command ([`jobs.md`](jobs.md) § 3).
   `validate --gpu` on `<name>` names its GPU environment (§ 6.5).
@@ -678,8 +664,7 @@ last line its `version_command` prints.
   `cuda`, thread or fixed variables, so it is a family of one (§ 3.5). Its
   checks are `command` checks, each read by one of the runner's own
   readers (§ 6.4): it has no build to test
-  and no engine to read with. It is `default` when every project needs it:
-  `gmsh`, `model_prep` and `postprocess`. `web` is installed when asked.
+  and no engine to read with. Which are installed by default is § 3.1's.
 - It installs as any environment does, from the declared channels, with a
   saved lock, the audit of `provides` and its version command. When it
   provides `python`, it takes the Python minor `control.txt` names. femkit's
@@ -730,9 +715,9 @@ the list names no environment.
 - **Only new packages are taken.** An entry is never delivered when it names
   a package the recipe declares or pins: the environment's own constraints,
   the control environment's where it takes them, and Python
-  (`EnvironmentDefinition.held`). The project file's check says so at that
-  entry, `package-held`: a warning for the name alone, an error for a version
-  it is held to.
+  (`EnvironmentDefinition.held`). It is still delivered to each other
+  environment that takes the list. The project file's check says so at
+  that entry, `package-held` ([`models.md`](models.md) § 2).
 - Each project file's `[packages]` is read alone, through the project
   file's schema (`models/project.py`, `declared`). A project whose other
   parts do not load still declares its packages. A list that does not read
@@ -842,27 +827,10 @@ family's shape: an environment named by `-n`, constraints on one command line,
 and a lock printed to standard output. A manager of another shape would
 change the model, not just add a file.
 
-| key | what it is |
-|---|---|
-| `order` | its place in the install script's search, lowest first (§ 8.1). No two kinds share one: a repeat is refused when the kinds load, at each kind's `order` |
-| `version`, `root`, `platform` | the manager's version, root and platform |
-| `timeout` | how long femkit waits for one of its queries to the manager — its version, its information, its list of environments — in seconds |
-| `environments` | every environment it lists, by prefix |
-| `listing` | the same list, plain, for the install script: a row per environment, its name the first word and its prefix the last (§ 8.2) |
-| `names` | where it states its own name for each listed prefix |
-| `envs_dirs` | the folders where it keeps environments by their names |
-| `run` | a command inside an environment (§ 5.2) |
-| `activate` | how a shell enters one by its name (§ 5.4): `hook`, the command that prints its shell hook for bash; `with_hook` and `without_hook`, the two forms; `script`, the activate script found on `PATH`; `active`, the variable either sets to the prefix; `executable`, the variable its hook sets to the manager |
-| `activate.hooks` | where in a prefix the manager runs a hook on entering it, for an opt-in step (§ 3.7) |
-| `environment` | the folder that marks a prefix as an environment |
-| `create`, `channel` | a create from constraints, and how one declared channel is named |
-| `create_from_lock` | a create from a saved lock |
-| `from_file` | what `create` adds to take its packages from a list, a package a line, as the install script makes the control environment from `control.txt` (§ 8.2) |
-| `install` | a delivery into an environment as it stands, every package there frozen |
-| `export_lock` | the exact package list |
-| `remove` | a removal |
-| `channels_named` | which commands also name the declared channels (§ 5.3) |
-| `settings` | where the manager read the person's settings (`argv`), the keys its commands set aside (`neutralised`), and each one refused (`refused`), with the value it is refused at where only one is (`when`) and what to change (§ 5.3) |
+Its keys are the `ManagerKind` model's, each with its description in
+[`../formats/definitions.md`](../formats/definitions.md). Its `order` is its
+place in the install script's search, lowest first (§ 8.1), and two kinds
+sharing one are refused when the kinds load.
 
 Each kind file holds its values, each with its reason, or what was measured
 of it, beside it. What differs between conda and mamba is § 9's.
@@ -987,7 +955,7 @@ instead (§ 7.3).
 | file | path | written by | holds | removed by |
 |---|---|---|---|---|
 | prefix | where the manager keeps `femkit-<name>` (§ 3.1) | `create` | the environment | `remove` |
-| manifest | `<prefix>/.femkit/manifest.json` | `manifest`, atomically, last | the install fingerprint; the lock's SHA-256; the manager kind and version that built it; the version its command stated; which of the person's settings its commands set aside, each with where the manager read it (`settings`, § 5.3; none where the kind declares no way to read them); the time. A run's opener reads three of its keys by name, the install fingerprint, the lock's SHA-256 and the version, as the install the run entered ([`jobs.md`](jobs.md) § 4, block 9) | with the prefix |
+| manifest | `<prefix>/.femkit/manifest.json` | `manifest`, atomically, last | the install fingerprint; the lock's SHA-256; the manager kind and version that built it; the version its command stated; which of the person's settings its commands set aside, each with where the manager read it (`settings`, § 5.3; none where the kind declares no way to read them); the time. A run's opener reads three of its keys by name, the install fingerprint, the lock's SHA-256 and the version, as the install the run entered ([`jobs.md`](jobs.md) § 4, block 8) | with the prefix |
 | checks | `<prefix>/.femkit/checks.json` | each `validate`, atomically | the check fingerprint; each check's outcome, quantities, reason and log path | with the prefix |
 | proofs | `<prefix>/.femkit/proofs.json` | `formulation record` ([`models.md`](models.md) § 6.3; not built yet, plan § 4, T) | — | with the prefix |
 | source, build and toolchain trees | `<prefix>/.femkit/src/<source>/`, `build/<build>/`, `toolchain/` | `unpack`; `configure`, `compile`; `toolchain`, emptied first each time | — | with the prefix |
@@ -1534,8 +1502,8 @@ makes one plan, asks for one consent, then does six parts in order:
 allocation, not on a login node, whose limits kill large builds. Where the
 process runs is read as the machine record reads it ([`jobs.md`](jobs.md)
 § 9.1). What each place says is its row of `femkit/data/where.toml`
-([`definitions.md`](definitions.md) § 1); code never compares a place by its
-name.
+([`definitions.md`](definitions.md) § 2.2); code never compares a place by
+its name.
 
 - Where the scheduler kind declares `interactive` ([`jobs.md`](jobs.md) § 7)
   and the process is in no job, bootstrap's plan warns before any install,

@@ -450,7 +450,7 @@ def test_a_second_start_of_the_same_scheduler_job_writes_its_line_and_ends(lapla
 def test_help_and_a_dry_run_write_nothing_and_any_other_argument_is_refused(laplace, here):
     """Fails if `job.sh` writes anything for `-h` or `--dry-run` — no start record, no log, no run —
     or ends otherwise than 0 for either, or takes any other argument; or if a stage's `run.sh` runs
-    outside its own folder (jobs.md § 4, block 1: "The one dry-run grammar"; block 9: "A dry run
+    outside its own folder (jobs.md § 4, block 1: "The one dry-run grammar"; block 8: "A dry run
     prints the install it would record, and records nothing"; § 4.4: "`bash job.sh --dry-run` ...
     writes nothing")."""
     jobs = jobs_of(prepped())
@@ -987,7 +987,7 @@ def test_a_run_records_the_install_it_entered_as_the_envs_model_reads_it_and_nev
     """Fails if a run's `started.json` holds another install of its environment than the envs
     domain's model reads from that environment's manifest — its install fingerprint, lock SHA-256 and
     version where it reads one, none with why where there is none or it does not read — or the run stops
-    on it rather than running its command (jobs.md § 4, block 9; § 4.1; framework.md § 5). The prefix
+    on it rather than running its command (jobs.md § 4, block 8; § 4.1; framework.md § 5). The prefix
     of `gmsh`, the geometry's environment: as an install leaves it; the stand-in one, with no manifest;
     a manifest lacking its lock's SHA-256; a manifest that is no JSON."""
     geometry_does(laplace, "import sys\nsys.exit(3)\n")
@@ -1463,7 +1463,7 @@ def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path
     the one reader of "finished", run from femkit's zip as the run script's last block runs it,
     answers otherwise than that rule: `finished.json` in the run exactly where its state is
     `finished` (jobs.md § 5.2; "A basic test holds the reader's answers to `run.toml`'s rule 1 over the
-    same fixtures"; § 4, block 14)."""
+    same fixtures"; § 4, block 13)."""
     from femkit.jobs import script
     made = tmp_path / "calc" / files().run_name(1)
     made.mkdir(parents=True)

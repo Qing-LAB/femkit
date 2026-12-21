@@ -8,7 +8,7 @@ start to a process femkit starts — a manager command (`manager.Manager.environ
 inside an environment (`inside.Inside.variables`), femkit's own program on an environment's Python
 (`dirs.femkit_env` over it: the web server's supervisor and its child) — and `clean` is it for the
 invocation; `lines` writes it as shell, for a run script, which starts clean before its preamble
-and its activation (jobs.md § 4, block 8), and for the install script's manager commands, which
+and its activation (jobs.md § 4, block 7), and for the install script's manager commands, which
 read them from the script's data (envs.md § 8); `own_lines` writes what femkit's own process sheds
 (envs.md § 5.5), for the `femkit` command and the script's forward alike. What enters the
 environment after it is the manager's own `run` or activation, by the environment's name; nothing is
@@ -64,7 +64,7 @@ def clean(ctx: Context) -> dict[str, str]:
 
 
 def lines(start: ProcessStart, passes: Iterable[str] = (), shell: Iterable[str] = ()) -> list[str]:
-    """The start written as bash, for a run script (jobs.md § 4, block 8) and the install script's
+    """The start written as bash, for a run script (jobs.md § 4, block 7) and the install script's
     manager commands (envs.md § 8): every exported variable the start does not keep unset — those it
     removes first, whatever pattern passes them — every exported function but those ``shell`` names
     no longer exported, so no child inherits it while this shell keeps it, `PATH` the system's, then

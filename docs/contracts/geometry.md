@@ -155,7 +155,7 @@ engine's route starts from it.
 ## 3. The script's contract — `component.toml`
 
 ```toml
-schema = 1                            # the shape this file is written in (models.md § 2)
+schema = 2                            # the shape this file is written in (models.md § 2)
 
 [frame]
 dimension = 3                         # 2, drawn in the x-y plane, or 3
@@ -307,8 +307,9 @@ for its own mesh. The engine refuses a mesh it cannot use, in its own words
 ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)).
 
 **A mesh's groups are held by one rule**, `programs/mesh_report.py`'s `held`,
-over a region map or a report alike. It is a module of femkit's stage
-programs. The mesh's check runs it on the region map, and on the report
+over a region map or a report alike. It lies in the programs layer's first
+level, where femkit's process and a run import it by one name
+([`framework.md`](framework.md) § 1.1). The mesh's check runs it on the region map, and on the report
 where its mesher makes the engine's mesh (above). A converter's check runs
 it on its report. The geometry's check runs it on a mesh the script writes
 (§ 3). Every group must be there, at its dimension where the document states
@@ -627,9 +628,9 @@ flowchart LR
      reads a property, takes a material from no group and is held by none.
      It names the body groups and the properties. So a body group whose
      every piece another group fills needs no material of its own: `all`
-     over `left` and `right`, each its own dielectric (the person,
-     2026-12-18, moving the person's rule of 2026-12-15 here from `project
-     check`, which reads the files alone and cannot know a group's pieces).
+     over `left` and `right`, each its own dielectric. It is checked here,
+     not by `project check`, which reads the files alone and cannot know a
+     group's pieces.
 
    It runs after the mesh, before the engine, because a mesh is made from
    the geometry, the recipe and its mesher alone (§ 5). A condition or a
@@ -644,8 +645,8 @@ code, never its words.
 **NGSolve takes a group as the union of its regions.** NGSolve's mesh
 gives each element one region, so the shape of a piece that two groups
 share is named after both, in the order of their names, joined by `+`:
-`bottom_a+sides`. A piece in one group alone is named by that group, as
-before. The report lists each group's regions (§ 8): `sides` holds `sides`
+`bottom_a+sides`. A piece in one group alone is named by that group. The
+report lists each group's regions (§ 8): `sides` holds `sides`
 and `bottom_a+sides`, and `bottom_a` holds `bottom_a+sides`. NGSolve's
 library selects each group as the union of its regions, by NGSolve's own
 selection of regions by name, a pattern in which `+` has a meaning of its
@@ -767,7 +768,7 @@ is made in the solve's own run. Elmer's route names it, `[route.solve] cut`
 linked, `ElmerGrid 2 2 {mesh} -metis {ranks}`, for the process count prep
 fixed from the study's `[solve.resources] ranks`, before ElmerSolver and
 only where that count is more than one ([`jobs.md`](jobs.md) § 4, block
-12). The opener links the mesh folder the solve takes as a folder of the
+11). The opener links the mesh folder the solve takes as a folder of the
 run's own, holding a link to each of its files, so the cut writes its
 `partitioning.<N>/` beside the linked files, in that run alone, never into
 the conversion's run ([`jobs.md`](jobs.md) § 4.1). The conversion is the
@@ -906,7 +907,7 @@ the linked files, and that ElmerSolver reads it there, is measured
     whole in 3-D leaves it at "Volume optimization" too). Netgen's own
     words are on its standard output, which the run script copies into
     the run's log, as it copies every program's ([`jobs.md`](jobs.md)
-    § 4, block 5): `ERROR: Problem in Surface mesh generation`, then
+    § 4, block 4): `ERROR: Problem in Surface mesh generation`, then
     `SURFACE MESHING ERROR OCCURRED IN 1 FACES:`. Its source prints the
     second exactly when a face failed (`libsrc/meshing/basegeom.cpp`). In
     3-D, Netgen goes on to the volume, and there it raises `Meshing

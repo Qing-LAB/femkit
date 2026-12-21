@@ -80,7 +80,7 @@ def give_checks(definitions):
 
 
 #: The program a check of a test's own names, by its key in `programs.toml` (envs.md § 5.2): any of
-#: the registry's — in the stand-in environment of `stand_in_checks`, the test's own program of the
+#: the table's — in the stand-in environment of `stand_in_checks`, the test's own program of the
 #: check runs in its place.
 CHECK_PROGRAM = "programs/stages/environment_check.py"
 

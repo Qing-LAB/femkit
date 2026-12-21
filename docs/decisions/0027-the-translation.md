@@ -938,7 +938,7 @@ a hard line.
   `--from` named it or which run's record led to it; the share naming its
   run withdrawn; a share placed by its fixed name, a link `job launch`
   makes; a check's warnings beside a passed verdict, `not-converged` among
-  them; a request's `before`, run in block 12; the run script's
+  them; a request's `before`, run in block 11; the run script's
   dry run typed inside its folder and moved after its environment is
   entered and verified, and every check runs after the command, told how
   it exited; the effective parameters written before the solve where the

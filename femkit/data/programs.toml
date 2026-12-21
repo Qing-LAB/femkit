@@ -116,7 +116,7 @@ module = "femkit.web"
 # ------------------------------------------------------------------ the programs a stage's job runs
 #
 # Each keyed by its path from femkit/ alone, under femkit/programs/ but the core's modules that travel
-# (workflow.md § 2.1): prep writes it, with every module its chain reaches and those every such
+# (jobs.md § 1.1): prep writes it, with every module its chain reaches and those every such
 # program has, into femkit's zip, each at its path under femkit/, and it runs in its stage's
 # environment, started as `{python} {zip} <entry>`, by its full module name (jobs.md § 1.1). Each
 # entry's `modules` names only the modules its own file imports, beyond those every such program has.
@@ -138,7 +138,7 @@ describe = "the message renderer every femkit program a stage's job runs forms a
 beside = true
 
 # The modules the programs below name, each an entry of its own, naming the modules
-# it imports in turn (workflow.md § 2.1).
+# it imports in turn (jobs.md § 1.1).
 
 ["programs/engines/form.py"]
 describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders (models.md § 9.1)"
@@ -236,7 +236,7 @@ modules = ["programs/stages/carry.py", "programs/netgen_regions.py", "programs/m
 # femkit's one program package (translation.md § 12): the main loop, the tables' layout, and the
 # status and the read every engine whose input is a program names as its own; with the run's
 # messages, the reporting module. Each names in `modules` the modules its own file imports, beyond
-# those beside (workflow.md § 2.1), and none names an engine's.
+# those beside (jobs.md § 1.1), and none names an engine's.
 
 ["programs/engines/reporting.py"]
 describe = "writes and reads a run's messages: what femkit's main loop for an engine whose input is a program tells its parser (models.md § 9.1)"

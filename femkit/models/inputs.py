@@ -20,7 +20,7 @@ two lines writing one keyword in one section each `unsupported`, the reason nami
 values — the mesh's name, the coordinates' scaling from the frame's unit, the file each artifact type
 the solve writes lies in — are lines too, by the engine's rows of them; and so are its fixed lines and
 its defaults, each where its `when` holds. What it gives is each line with its row and its outcome,
-and the writer input (`form.Handed`): every line, those `unsupported` too — so a held-back solve's
+and the writer input (`form.WriterInput`): every line, those `unsupported` too — so a held-back solve's
 record holds them (translation.md § 5) — in the one order a section's lines are written in, each
 with its origin and its row's level or choice; the grammar is handed it only where no line is
 `unsupported`, since such a solve is held back (models.md § 7). Whether an engine's map takes every
@@ -342,7 +342,7 @@ class Matched:
     which its grammar is handed only where none is (translation.md § 7)."""
 
     lines: tuple[Matching, ...]
-    handed: form.Handed
+    writer_input: form.WriterInput
 
     @property
     def unsupported(self) -> list[Matching]:
@@ -380,11 +380,11 @@ def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifac
     choices = {s.key: s.choice for s in lines.lines if s.choice is not None}
     found = matching(lines, definition, engine, route, own)
     placed = [line for m in found for line in _line(m, definition, engine, units, lines)]
-    handed = form.Handed(steps=lines.steps, dimension=lines.dimension, groups=_groups(lines, placed),
+    writer_input = form.WriterInput(steps=lines.steps, dimension=lines.dimension, groups=_groups(lines, placed),
                          lines=tuple(_ordered(placed, _fixed(definition, maps, lines, choices),
                                               _defaults(definition, maps, lines, choices), definition)),
                          writes=writes, sections=dict(definition.sections))
-    return Matched(lines=tuple(found), handed=handed)
+    return Matched(lines=tuple(found), writer_input=writer_input)
 
 
 def matching(lines: Lines, definition: Engine, engine: str, route: list[tuple[str, str, list[str]]],
@@ -687,9 +687,9 @@ def _origins(origins: Mapping[str, str], handles: tuple[str, ...]) -> list[str]:
     return [o for o in (origins.get(h, "nowhere") for h in handles) if o]
 
 
-def render(f: form.Form, given: form.Handed) -> dict[str, Rendered]:
+def render(f: form.Form, writer_input: form.WriterInput) -> dict[str, Rendered]:
     """Each file of the form as text, with femkit's list of what it rendered (models.md § 9.1)."""
-    origins = {v.handle: v.origin for v in given.values()}
+    origins = {v.handle: v.origin for v in writer_input.values()}
     out: dict[str, Rendered] = {}
     for name, file in f.files.items():
         lines: list[str] = []
@@ -726,11 +726,11 @@ def render(f: form.Form, given: form.Handed) -> dict[str, Rendered]:
     return out
 
 
-def check(given: form.Handed, f: form.Form, rendered: dict[str, Rendered], definition: Engine) -> None:
+def check(writer_input: form.WriterInput, f: form.Form, rendered: dict[str, Rendered], definition: Engine) -> None:
     """femkit's check of the rendered input (models.md § 9.1): raised, `Defect`, naming each miss."""
     problems: list[str] = []
-    handles = {v.handle for v in given.values()}
-    left = {v.handle for line in given.lines if line.row.outcome == form.LEFT_OUT for v in line.spelled}
+    handles = {v.handle for v in writer_input.values()}
+    left = {v.handle for line in writer_input.lines if line.row.outcome == form.LEFT_OUT for v in line.spelled}
     entries = [e for file in f.files.values() for m in file.members if isinstance(m, form.Section) for e in m.entries]
     spelled = {h for file in f.files.values() for m in file.members if isinstance(m, form.Section)
                for h in (*m.handles, *(h for e in m.entries if e.note is None for h in e.handles))}
@@ -751,7 +751,7 @@ def check(given: form.Handed, f: form.Form, rendered: dict[str, Rendered], defin
         keyword = line.split("=", 1)[0].strip().lower()
         problems += [f"{line!r} states {k}, which no input of the engine states" for k in definition.declared.forbids
                      if keyword == k.lower()]
-    formulations = {p.formulation for s in given.steps for p in s.physics}
+    formulations = {p.formulation for s in writer_input.steps for p in s.physics}
     may = {t for name in formulations if name in definition.maps for t in definition.maps[name].writes}
     problems += [f"the form says the solve writes {t}, which the engine's definition does not declare"
                  for t in f.writes if t not in may]

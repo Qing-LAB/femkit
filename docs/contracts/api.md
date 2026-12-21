@@ -125,7 +125,7 @@ class EnvInstall:
 
 | declaration part | meaning |
 |---|---|
-| verb | a `Verb` (`core/actions.py`): the name and the request model, declared once beside the request. The declaration, and every next step that names the operation, read it. A withdrawn operation's name is kept nowhere (conventions § 2). A test holds every operation to its declaration. Every verb also states three things, none with a default. The first is whether the operation acts on the machine it runs on: this machine's environments, settings, records, jobs or servers. So a step of it for another machine carries that machine ([`web.md`](web.md) § 7.2). The second is its `effect`: `reads`, `changes` or `removes`. It is the one statement of whether the operation changes anything, and each `Action` of it carries it. Before applying one that is not `reads`, the command line asks consent and the page confirms ([`web.md`](web.md) § 7.2). The third is its `manual`: the chapter of the user manual that explains the command, by its file's name in `docs/manual/`. It is never its group's chapter where another chapter explains the command. The command's help ends with it, once. An option's or an argument's help never names it, and neither does the page's help of a field. That help links the field's own section of the manual, its `manual`. Every option the manual explains states one ([`core.md`](core.md) § 2; [`web.md`](web.md) § 7.1). A test holds each command of the command line to a chapter that shows it. A test's own verb names no chapter (`manual=None`). femkit's start refuses a verb of femkit's that names none (§ 6) |
+| verb | a `Verb` (`core/actions.py`): the name and the request model, declared once beside the request. The declaration, and every next step that names the operation, read it. A withdrawn operation's name is kept nowhere ([`conventions.md`](../process/conventions.md) § 2). A test holds every operation to its declaration. Every verb also states three things, none with a default. The first is whether the operation acts on the machine it runs on: this machine's environments, settings, records, jobs or servers. So a step of it for another machine carries that machine ([`web.md`](web.md) § 7.2). The second is its `effect`: `reads`, `changes` or `removes`. It is the one statement of whether the operation changes anything, and each `Action` of it carries it. Before applying one that is not `reads`, the command line asks consent and the page confirms ([`web.md`](web.md) § 7.2). The third is its `manual`: the chapter of the user manual that explains the command, by its file's name in `docs/manual/`, never its group's chapter where another chapter explains the command; where a help names it is [`core.md`](core.md) § 2's. A test holds each command of the command line to a chapter that shows it. A test's own verb names no chapter (`manual=None`). femkit's start refuses a verb of femkit's that names none (§ 6) |
 | name | `group.verb` (`env.install`), or one word for a top-level verb (`doctor`). It is the command `femkit env install` and the route `/api/env/install` |
 | request | a `Model`. Its fields are every input the operation takes. A `bool` field defaults to `False`, or the declaration is refused (§ 4.1) |
 | `result` | a `Result` subclass (§ 2.3) |
@@ -168,7 +168,7 @@ class Outcome(Result):                    # the result of apply
   writer. Not built yet (plan § 4, 14m): these fields still hold text,
   `study prep`'s computed values (`PrepValue.at` and `.values`), the point
   of `case list`'s rows (`CaseRow.point`) and of `case show`
-  (`CaseShow.point`), and a run's outcome in `case show`
+  (`CaseShow.point`), and a run's result in `case show`
   (`ShownRun.outcome`).
 - A result field carries a description, as a request field does. The JSON a
   program reads is `model_dump(mode="json")`, and nothing else.
@@ -455,10 +455,10 @@ line never loses whose it is.
      text against the list of lines it rendered. So the plan holds the
      solver's input it would write, byte for byte, and its preview shows it
      ([`models.md`](models.md) § 9.1;
-     [ADR 0027](../decisions/0027-the-translation.md) decision 4). With the
-     map (plan § 4, T, "The map"), the input writer is the engine's
-     grammar: it is handed each value with its row of the engine's map, and
-     it decides nothing ([`translation.md`](translation.md) § 7).
+     [ADR 0027](../decisions/0027-the-translation.md) decision 4). The
+     input writer is the engine's grammar: it is handed each value with its
+     row of the engine's map, and it decides nothing
+     ([`translation.md`](translation.md) § 7).
 
    `observe` never runs either of them. Its basis holds the person's files
    they read, each by its SHA-256, and the records the plan rests on, read
@@ -570,10 +570,8 @@ adapter, and nothing specific to one operation.
 - Each group is a row of the one table of command groups (§ 6), with its
   one sentence and the manual's chapter that explains the group. The
   group's own help ends with that chapter.
-- A command's help ends with the chapter its verb names (§ 2),
-  `(manual: <chapter>)`, once. No option or argument repeats it
-  ([`core.md`](core.md) § 2). On the page, every option the manual explains
-  links its own section of the manual (§ 4.1).
+- A command's help ends with the chapter its verb names (§ 2), once, as
+  [`core.md`](core.md) § 2 says.
 - The command line's own words are data too: its own options, the question
   that asks consent, and the headings and lines it writes of its own. They
   are one declaration of this surface, `femkit/data/commandline.toml`, read
@@ -623,7 +621,7 @@ decision 1). It is one request field, `models.requests.engine`. Every
 command that names who solves takes it, as every command that reads or
 writes a study's run facts takes one field for the machine,
 `jobs.requests.machine`, `--machine`. [`framework.md`](framework.md) § 7.2
-lists those commands. `case list`, which shows cases alone, takes none.
+lists those commands.
 Every next step femkit composes for a run folder carries its `--machine`,
 as it carries `--project` ([`jobs.md`](jobs.md) §§ 1, 1.2). Each command
 declares with the engine's field whether it is required, or whether it
@@ -652,7 +650,8 @@ Every option is one the person may type, and every help and form shows it.
   it first, as the argument `STUDY`: `study prep STUDY`,
   `study flow STUDY`, `result show STUDY`, `result compare STUDY`. A command
   for which a study is optional takes it as an option, `--study`:
-  `project graph`, `case show`, `case match`.
+  `project graph`, `case show`, and `case match` once built (plan § 4, T,
+  slice 5).
 - **The request model alone validates a value.** The adapter passes the
   words as they are typed, with no type or presence check of its own. So a
   missing argument and a word that is no number are the request's problems
@@ -698,10 +697,7 @@ Every option is one the person may type, and every help and form shows it.
     never at import.
   - A positional argument cannot carry a help. So an argument's help is
     listed under the command's help, under the declaration's heading.
-  - The last line is the chapter its verb names, `(manual: <chapter>)`. It
-    is the one place the help names the manual. An option's help is its
-    sentence alone. On the page, every option the manual explains links its
-    own section of the manual, by its field's `manual`
+  - The last line is the chapter its verb names
     ([`core.md`](core.md) § 2).
   - An option's metavar is what a refusal writes it with
     (`commandline.spelt`). It is its closed list's choices, each as the
@@ -961,7 +957,7 @@ it:
   same call, the registry hands the operation `schema docs` to the
   operations that run its plan within their own (§ 2). It does so by one
   slot beside its verb, in `definitions/requests.py`, which `env
-  bootstrap` (`jobs/setup.py`) and the page's operations
+  bootstrap` and `doctor`'s row (`jobs/setup.py`) and the page's operations
   (`server/build.py`) read. So none of them imports `reference.py`, which
   lies above them.
 - **The server.** It hands the server what it loads before it starts

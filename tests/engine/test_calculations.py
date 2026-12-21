@@ -127,7 +127,7 @@ def test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_th
     conversion's run, not the solve's own; or if a case's centre potential differs from the one
     process's by more than round-off (framework.md § 7.1: "8 processes for the solves | run |
     nothing: each case job's request changes; Elmer cuts its mesh in the solve's own run"; jobs.md
-    § 4, block 12; § 4.1, step 4; geometry.md § 8)."""
+    § 4, block 11; § 4.1, step 4; geometry.md § 8)."""
     root = tmp_path / "projects"
     projects = [kit.copy_template(root, "laplace_square", name) for name in ("one", "two")]
     kit.apply("config.init", no_preamble=True, command="conda activate")

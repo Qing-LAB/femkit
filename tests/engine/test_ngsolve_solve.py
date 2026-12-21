@@ -198,7 +198,7 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     c = ctx()
     d = catalogue.engine(c, "ngsolve")
     p, artifacts = d.parser_module, catalogue.artifacts(c)
-    h = matched("ngsolve", {**LINES, "schema": form.SCHEMA}).handed
+    h = matched("ngsolve", {**LINES, "schema": form.SCHEMA}).writer_input
     f = p.write(h)
     assert f.command == ("{python}", "{zip}", "{solve}", "tables.toml", "{messages}")
     rendered = solving.render(f, h)

@@ -2,7 +2,7 @@
 named once, with its unit, its form, and its name in each source (materials.md § 1). The one
 place a property is named: a formulation lists the names it reads, a material holds datasets
 under them, an importer finds a property by its source's name here. An engine's keyword for a
-property is a row of that engine's translation table (materials.md § 8).
+property is a row of that engine's map (materials.md § 8).
 
 Its model lives here, with the shipped definitions' others, since the catalogue that loads it
 sits below the `materials` package that owns the rule (framework.md § 1)."""

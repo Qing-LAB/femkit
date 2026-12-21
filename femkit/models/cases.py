@@ -713,14 +713,14 @@ def waiting(c: Checking, study: door.ProjectPart, waits: list[Valued]) -> Issue 
                             sentence=say("the cases of {study} take the values of {axis} from {function}, computed by "
                                          "{file}: their stages wait until `study prep` computes them",
                                          study=called(study.address), axis=axis,
-                                         function=study.data.axes[axis].function, file="definitions.py"))
+                                         function=study.data.axes[axis].function, file=c.opened.layout.script(c.opened.layout.project_kind)))
     waited_on = sorted({n for v in waits for n in v.applied.waits})
     kind = c.opened.layout.project_kind
     keys = c.opened.layout.objects[DEFINITION].keys
     return door.finding(c.opened, Address(kind, None, (*keys, waited_on[0])), code="not-kept", severity="info",
                         sentence=say("the cases of {study} at {points} rest on {names}, computed by {file}: their "
                                      "stages wait until `study prep` computes them", study=called(study.address),
-                                     points=say(count(len(waits), "point")), names=waited_on, file="definitions.py"))
+                                     points=say(count(len(waits), "point")), names=waited_on, file=c.opened.layout.script(c.opened.layout.project_kind)))
 
 
 # ------------------------------------------------------------------ the cases written

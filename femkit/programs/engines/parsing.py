@@ -2,9 +2,9 @@
 once, here — what each of its three functions takes and gives, and the command line by which a
 stage's job runs the two that run there.
 
-    write(handed: form.Handed) -> form.Form          in femkit's own process, at prep
-    status(run: Run) -> dict                         the run-status record, in the solve's run
-    read(source: Source) -> xarray.Dataset           the standard form, in the read stage's run
+    write(writer_input: form.WriterInput) -> form.Form   in femkit's own process, at prep
+    status(run: Run) -> dict                             the run-status record, in the solve's run
+    read(source: Source) -> xarray.Dataset               the standard form, in the read stage's run
 
 A parser is `femkit/programs/engines/<engine>/parser.py`, standard library only at import — what its read
 needs of its environment imported inside it — and declares `FIXTURES`, what the one generic test of
@@ -25,7 +25,7 @@ ends
 
 the solve's check: it reads the run's log, its messages — every complete record, by the reporting
 module, none where the run wrote none — and the command's exit status, `FEMKIT_COMMAND_STATUS`
-(jobs.md § 4, block 13), has the parser's `status` fill the run-status record, writes it as STATUS,
+(jobs.md § 4, block 12), has the parser's `status` fill the run-status record, writes it as STATUS,
 prints the effective parameters — each row of PARAMETERS, its default, what was asked and what the
 engine used — into the check's log, and writes the verdict: passed for a run that finished, with
 the warning `not-converged` for one that finished without converging, each OUTPUT recorded; failed,

@@ -37,8 +37,8 @@ framework.md § 7.1).
 Each stage is a node of the vocabulary's one graph document (web.md § 7.6), of the family `stage` —
 its address, kind, called by its kind and, where its job holds several of its kind, what tells it
 apart (`_called`), typed ports that say no word, `record`, the parts and stages its record names and
-its study — a solve's physics and component among them, the parts what its engine's writer is
-handed is read from — each by what a person calls it, for a kind keyed by the engine, the engine,
+its study — a solve's physics and component among them, the parts its writer input is read from —
+each by what a person calls it, for a kind keyed by the engine, the engine,
 and its design facts: each axis value on the first stage whose documents it changes, the loop on the
 solve, how many cases share a geometry, and a solve's and a mesh stage's outcomes (`graph`). A wire
 joins each output to the input it feeds. Where each stage lies is one rule (`boxed`): the study's
@@ -67,7 +67,7 @@ from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, S
 from femkit.programs.engines import form, parsing
 from femkit.programs import documents
 from femkit.models import axes, cases, inputs, scripts
-from femkit.models.study import PhysicsStep, Study, cites, given, meshed_order, orders, solvers, takes
+from femkit.models.study import PhysicsStep, Study, cites, mesh_given, meshed_order, orders, solvers, takes
 from femkit.models.parts import called
 from femkit.projects import state
 from femkit.projects.addresses import Address, Stage
@@ -91,7 +91,7 @@ def taking(c: Checking, study: ProjectPart, engine: str) -> Sentence:
     recipe = cites(c.opened, "mesh", study.data.mesh)
     if holder is None or recipe is None:
         return say("the engine {engine} cannot take this recipe's mesh", engine=engine)
-    if mesh_route(c.engines[engine].route, given(holder.data)) is None:
+    if mesh_route(c.engines[engine].route, mesh_given(holder.data)) is None:
         return say("the engine {engine} has no route to a mesh the component's script writes", engine=engine)
     # Each order the case's mesh has where the route makes none: the contract's, for the script's own
     # mesh, whatever the recipe's (`meshed_order`).
@@ -149,8 +149,8 @@ class Made:
     parts: list[str] = field(default_factory=list)              # the parts and stages its record names
     engine: str | None = None
     tool: str | None = None
-    handed: list | None = None                                 # for a kind whose tool is the engine: what its write is
-                                                               # handed, at each set of its case's loop, in order
+    writer_input: list | None = None                           # for a kind whose tool is the engine: its writer
+                                                               # input, at each set of its case's loop, in order
     matched: list | None = None                                # and each set matched against its engine's map: each
                                                                # line with its row and its outcome (models.md § 6.2)
     part: ProjectPart | None = None                                   # the part it brings
@@ -369,7 +369,7 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
     return out
 
 
-def _outputs(k: Context_, kind: StageKind, tool: Tool | None, handed: Any,
+def _outputs(k: Context_, kind: StageKind, tool: Tool | None, writer_input: Any,
              part: ProjectPart | None, read_after: set[str]) -> tuple[dict[str, str], dict[str, bool]]:
     """Each output a stage gives, by role, and each it gives only when asked with whether it is
     (workflow.md § 2.1): its tool's, what its declaration writes; its form's — each artifact
@@ -381,7 +381,7 @@ def _outputs(k: Context_, kind: StageKind, tool: Tool | None, handed: Any,
     if source == "tool":
         return dict(_from_tool(tool, "outputs")), {}
     if source == "form":
-        return {parsing.role_of(t): t for t in (*handed.writes, k.stages.status)}, {}
+        return {parsing.role_of(t): t for t in (*writer_input.writes, k.stages.status)}, {}
     declared = getattr(part.data, "outputs", None) if part is not None else None
     fields_ = type(declared).model_fields if declared is not None else {}
     asks = {role: getattr(declared, role) is not None if role in fields_ else ty in read_after
@@ -405,7 +405,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     units = catalogue.units(ctx)
     component = cites(c.opened, "component", study.data.component)
     recipe = cites(c.opened, "mesh", study.data.mesh)
-    own_mesh = given(component.data)
+    given = mesh_given(component.data)
     physics = _physics(c, study)
     formulation = c.formulations[next(iter(physics.values())).data.formulation]
     origins = inputs.Origins(study=study, physics=physics, component=component)
@@ -414,11 +414,11 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                                formulation=formulation, opened=opened,
                                check=tuple(state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
                                formulations=c.formulations, dimensions=c.dimensions, whole=c.whole)
-    reading, read_after = readers(opened, study), _read_after(k, own_mesh)
+    reading, read_after = readers(opened, study), _read_after(k, given)
     held = [r for r in reading if state.errors(opened, r, found)]
     reading = [r for r in reading if r not in held]
-    origin = [*(str(p.address) for p in physics.values()), str(component.address)]   # what a solve's writer is
-    #   handed is read from
+    origin = [*(str(p.address) for p in physics.values()), str(component.address)]   # what a solve's writer
+    #   input is read from
     stages: dict[str, Made] = {}
     order: list[tuple[str, list[str]]] = []
 
@@ -426,18 +426,18 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
               part: ProjectPart | None) -> Made:
         tool = k.tool(kind, named)
         takes = _inputs(k, kind, tool, chain, part)
-        handed = matched = None
+        writer_input = matched = None
         if kind.sourced("outputs") == "form":     # its tool the engine: each set of its case's loop matched against
-            role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # its map, and what its write is handed
+            role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # its map, and its writer input
             report = takes.get(inputs.REPORT)     # the report it takes, by its role, the key it is named by
             matched = [inputs.matched(lines, k.definition, engine, units, k.artifacts,
                                        mesh=(k.artifacts[mesh.type].file, role), route=route,
                                        report=(k.artifacts[report.type].file, inputs.REPORT) if report else None)
-                       for one in m.sets for lines, route in [stated_in(ctx, origins, one.case, k.definition, own_mesh)]]
-            handed = [one.handed for one in matched]
+                       for one in m.sets for lines, route in [stated_in(ctx, origins, one.case, k.definition, given)]]
+            writer_input = [one.writer_input for one in matched]
         sets = [one.name for one in m.sets] if m.case.loop and (
-            handed is not None or any(i.source.sets for i in takes.values())) else None
-        gives, asked = _outputs(k, kind, tool, handed[0] if handed else None, part, read_after)
+            writer_input is not None or any(i.source.sets for i in takes.values())) else None
+        gives, asked = _outputs(k, kind, tool, writer_input[0] if writer_input else None, part, read_after)
         brings = {**{h.name: h.data for h in opened.held_by(part.address).values()},
                   **scripts.carried(opened, scripts.zips(opened, part))} \
             if part is not None and kind.brings is not None else {}   # its files, each zip module its script imports
@@ -447,7 +447,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                      gives_from=_gives_from(kind, tool), takes=takes, brings=brings, case=m.case, case_id=m.id,
                      values=m.definitions,
                      engine=engine if "engine" in kind.per else None,
-                     tool=tool.name if tool is not None else None, handed=handed, matched=matched, part=part,
+                     tool=tool.name if tool is not None else None, writer_input=writer_input, matched=matched, part=part,
                      study=study, declaration=tool.declaration if tool is not None else None,
                      programs=_gives(kind, tool), cut=k.route.solve.cut if kind_name == k.route.solve.kind else None,
                      sets=sets, made_case=m)
@@ -456,7 +456,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         probe.parts = list(dict.fromkeys([
             *(i.source.address for i in takes.values()), *([str(part.address)] if part is not None else []),
             *([str(recipe.address)] if documents.RECIPE in probe.documents else []),
-            *(origin if handed is not None else []), str(study.address)]))
+            *(origin if writer_input is not None else []), str(study.address)]))
         took = {r: identity.Took(kind=i.source.kind, id=i.source.id) for r, i in takes.items()}
         record = identity.made(kind_name, took, stage_documents=probe.documents,
                                tool=identity.tool(tool.name, tool.declaration) if tool is not None else None,
@@ -471,7 +471,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     for m in made_now:
         chain: list[Made] = []               # this case's stages so far, in order
         for name, phase in k.stages.phases.items():
-            for kind_name, named in _stages(k, name, phase, own_mesh):
+            for kind_name, named in _stages(k, name, phase, given):
                 kind = k.stages.kinds[kind_name]
                 for part in _brought(c, study, kind, reading):
                     chain.append(stage(m, chain, kind_name, kind, named, part))
@@ -525,10 +525,10 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
             held = [form.recorded(inputs.matched(lines, definition, record.engine, units, artifacts,
                                                   mesh=(mesh, placed), route=route,
                                                   report=(report, inputs.REPORT) if report is not None else None
-                                                  ).handed)
+                                                  ).writer_input)
                     for n in range(max(1, len(case.loop)))
                     for lines, route in [stated_in(ctx, origins, cases.at_set(case, n), definition,
-                                                   given(component.data))]]
+                                                   mesh_given(component.data))]]
         except (Refusal, KeyError, StopIteration):
             return None
         return identity.Documents(writer_input=held).model_dump(mode="json")[identity.WRITER_INPUT]
@@ -555,10 +555,10 @@ def elsewhere(ctx: Context, c: Checking, derived: Derived, s: Made) -> list[str]
     study = derived.study
     component = cites(c.opened, "component", study.data.component)
     origins = inputs.Origins(study=study, component=component, physics=_physics(c, study))
-    own_mesh = given(component.data)
+    given = mesh_given(component.data)
     return [e for e in derived.engines or () if e != derived.engine and all(
         inputs.takes_every_line(lines, c.engines[e], e, route) for one in s.made_case.sets
-        for lines, route in [stated_in(ctx, origins, one.case, c.engines[e], own_mesh)])]
+        for lines, route in [stated_in(ctx, origins, one.case, c.engines[e], given)])]
 
 
 def route_of(engine: Engine, given: bool, frame: int, declared: Callable[[str], Mapping[str, Any]],

@@ -113,7 +113,7 @@ def folder_of(node) -> Path:
 
 def role(one: str) -> str:
     """The path in femkit's zip of the program every run carries in the role ``one`` — the opener,
-    the reader of "finished", the run of sets or the monitor: the registry's entry stating it
+    the reader of "finished", the run of sets or the monitor: the entry of the table of programs stating it
     (workflow.md § 2.1; jobs.md § 1.1)."""
     from femkit.jobs import prepare
     return prepare.carried(ctx())[one]

@@ -135,17 +135,9 @@ a pipeline, in a run folder, with its contract checked before and after
   typed into a form. A geometry script is a file of its component. The page
   shows its text as it shows any part's, and never runs it
   ([ADR 0013](../decisions/0013-geometry-scripts.md)). There is one
-  exception, named here: the project's `definitions.py`. It runs where the
-  command line runs it:
-  - in `project check` and `project graph`, in their one check, which
-    computes the definitions;
-  - in `study prep`'s definitions step, its Preview included.
-
-  Each time, it runs in its own process, in `model_prep`, with its time
-  limit. It is cached by what it rests on, so an unchanged file is not run
-  again. A save never runs it
-  ([ADR 0022](../decisions/0022-one-prep-step.md); [`models.md`](models.md)
-  § 3).
+  exception, named here: the project's `definitions.py`, which runs where
+  the command line runs it, as [`models.md`](models.md) § 3 says. A save
+  never runs it ([ADR 0022](../decisions/0022-one-prep-step.md)).
 - **Fields are viewed in ParaView**
   ([ADR 0002](../decisions/0002-paraview-visualization-boundary.md)). The
   page shows numbers, tables, and where the field files are.
@@ -160,7 +152,7 @@ a pipeline, in a run folder, with its contract checked before and after
 | review | `study prep`'s preview: every value, case, stage and job's fit. For a solve stage, it also shows its input line by line, each line's origin and its outcome (§ 2.2), each customization with its hash, and the input writer's command ([`models.md`](models.md) § 9.6) | apply with the digest |
 | progress | an operation's steps as they run, and the running step's log's last lines | `GET /api/events/…`, `GET /api/tail/…` |
 | workflow | Runs: one job of a study's workflow for the engine chosen. The job is the one case choice, in the header. It is a case's stages, or the study's geometries, as that engine's route composes them, drawn without a machine. Over them lie the run facts of the machine chosen: each stage's state, its stage folder and its runs. It shows their typed wires, each axis value on the card it is fed to, the loop on its solve's card, and each solve's map line by line (§ 2.2). A stage of another job that it reads is drawn once, at the input it feeds. Two jobs are never in one drawing ([`workflow.md`](workflow.md) §§ 3, 9; § 7.6) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
-| stage | The selected stage's kind and its contract: its inputs, its outputs and their types, its program and its check. Its run part shows the line that opens its stage folder (§ 7.6), its files with the lines that open them, its run's log and the monitor's readings. For a solve held back by a row its engine's map marks `unsupported`, it shows that row and the customizations that resolve it (plan § 4, T). Opening the stage opens the parts it is made from, as text. Its program, its check, its log and the monitor's readings are not built yet: a stage's node carries none of them (plan § 4, G) | `study flow`, `job status` |
+| stage | The selected stage's kind and its contract: its inputs, its outputs and their types, its program and its check. Its run part shows the line that opens its stage folder (§ 7.6), its files with the lines that open them, its run's log and the monitor's readings. For a solve held back by a row its engine's map marks `unsupported`, it shows that row and the customizations that resolve it (plan § 4, T). Opening the stage opens the parts it is made from, as text. Its program, its check, its log and the monitor's readings are not built yet: a stage's node carries none of them (plan § 4, item 21) | `study flow`, `job status` |
 | results | The result tables, and where each field file is, for ParaView | the result operations |
 | documents | The repository's documents, in a tab of their own (§ 2.3) | `GET /api/docs…` |
 
@@ -216,7 +208,7 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
   - **The palette** lists femkit's project templates and their parts
     (§ 8.3). Each is shown to copy into a file of the person's. Each entry's
     tooltip is its sentence, linked to the manual's chapter that explains
-    it, in the document viewer.
+    it, in the document viewer. Not built yet (plan § 4, item 21).
   - **The canvas** shows the overview. It has one node per part, in the
     chain's order, and its wires are the references between parts. Each of
     the person's grouping folders is a tag on the cards of the parts inside
@@ -419,7 +411,8 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
     edit. The save opens docked beside the workspaces. Its plan, the impact,
     is shown first, and marked on the diagram by its findings' subjects.
 - **Every canvas action is also a keyboard action.** This covers moving
-  through the nodes, and opening a part, a finding or a template.
+  through the nodes, and opening a part, a finding or a template. Past Tab
+  and Enter, not built yet (plan § 4, item 21).
 - **The side column**, beside the canvas, holds the inspector and the
   panels as tabs. The inspector appears and takes focus when a node is
   selected. The tabs are these, each named by one word that names nothing
@@ -659,8 +652,8 @@ flowchart LR
   - a study marks all of its own.
 
   Selecting a stage marks its parts in the flowchart, and the other stages
-  of its job. The marking of its job's stages is not built yet: plan § 4,
-  G.
+  of its job. The marking of its job's stages is not built yet (plan § 4,
+  item 21).
 - **Opening a stage** opens the parts it is made from in the inspector, as
   text. A stage has no text of its own.
 - **Prepare** runs `study prep` for the study in view. Its machine is the
@@ -1295,7 +1288,7 @@ something a person may do.
   action that is not `reads`, as the command line asks consent. The page
   decides neither.
 - `fills` is each request field the action still needs, whole: a `Fill`
-  {field, label, help, json_schema, example}. The person types or chooses
+  {field, label, help, json_schema, example, required}. The person types or chooses
   it, and it is sent as the request takes it. Where what the field may take
   is narrower for the action's subject than its declaration, its
   `json_schema` says so, and the page offers that alone. Two examples:
@@ -1334,7 +1327,7 @@ operation that runs it.
 
 ### 7.3 Field
 
-`Field {label, required, value, json_schema, help, set}` is one value as a
+`Field {label, key, required, value, json_schema, help, set}` is one value as a
 person sees it. It is a request's field in an operation's form, or a key an
 object may hold, in the help beside its text. The page shows a part's
 detail as text (§ 8.3), and the person writes it.
@@ -1616,7 +1609,8 @@ line heads its tables with its facts (§ 7.5):
   The page colours a card by its word alone, the same in both drawings.
   Each word's colour is the page declaration's (§ 8.1). A card says its
   word. The state's name stands in the inspector alone
-  ([`api.md`](api.md) § 4.4). The page's drawing of them is plan § 4, G's.
+  ([`api.md`](api.md) § 4.4). The words' colour tokens in the page's
+  styles are not built yet (plan § 4, G).
 - **One relation between the views**: a stage's `record`. The page
   selects across the views by it alone. A stage's parts are read from it,
   and a part's stages are the stages that name it. A stage's job is the box
@@ -1638,9 +1632,8 @@ line heads its tables with its facts (§ 7.5):
   words (§ 8.1).
 
 The flowchart (`femkit/models/graph.py`) and the workflow
-(`femkit/workflow/graph.py`) are built with these models. The page's
-drawing of each, its icons, its words' colours and its layout, is plan § 4,
-G's.
+(`femkit/workflow/graph.py`) are built with these models, and the page
+draws each as § 2.2 says.
 
 ### 7.7 Report
 
@@ -1703,10 +1696,8 @@ derived is never written in the file (`page.Page`: the file's model
 - **The groups of operations.** They come from the one table of command
   groups, `femkit/data/groups.toml` ([`api.md`](api.md) § 6), which the
   command line reads too. They are never written in page.toml. The table
-  gives each group's title, icon and accent token. It lists them in the
-  person's order of work: project, materials, study, cases, jobs,
-  environments, settings, the server, the page, definitions, femkit's own.
-  The page separates the groups visually (§ 10.2), and never writes a list
+  gives each group's title, icon and accent token, in the person's order
+  of work, the table's own order. The page separates the groups visually (§ 10.2), and never writes a list
   of operations in its code. Each group's icon is among the icons the page
   imports from the icon set (§ 8.7). `page.load` holds each group's accent
   to a colour of the theme held to a contrast. An accent that fails is
@@ -1912,8 +1903,7 @@ derived is never written in the file (`page.Page`: the file's model
   first template whose every placeholder the thing said fills is used. A
   list is refused at load where a placeholder is no text field of its
   model, or where the last template of the list cannot be filled by every
-  thing it says. The sentences also hold the legend's words and the
-  reset-layout control.
+  thing it says.
 - **The severities**: each finding's severity, its icon and colour token.
   Its word is the one the command line says it by too, `commandline.toml`'s
   `[severities]`, which the declaration is served with: one word on both
@@ -2168,8 +2158,9 @@ holds this ([`testing.md`](testing.md) § 3).
       applying --> failed
   ```
 
-  Every state but `idle` and `planned` may also end `refused`, `defect` or
-  `lost` (the connection gone, or the stream ended without an outcome).
+  Which states may also end `refused`, `defect` or `lost` (the connection
+  gone, or the stream ended without an outcome) is the machine's, as
+  `page.toml`'s `[action]` declares it.
   Every change is planned, shown as its plan first, and applied with one
   press, with its plan's digest.
 - **The page state** (`kernel/state.ts`) is one store: the context, the
@@ -2305,9 +2296,8 @@ ELK runs in a worker file the bundle ships, same-origin under the page's
   and every card's word's colour on its card, meets WCAG AA contrast in
   both.
 - **A designed palette.** It has a neutral scale for surfaces and text, and
-  one primary accent. Each group of operations has its own accent (§ 8.1):
-  the project's parts, a study's prep and flow, materials, environments,
-  jobs, the server. The cards' words have their colours. Each is a token,
+  one primary accent. Each group of operations in `groups.toml` has its own
+  accent (§ 8.1). The cards' words have their colours. Each is a token,
   harmonious in both schemes. So the groups read as separate bands wherever
   they are listed, each with its title and icon.
 - **The icon** is femkit's one logo, `docs/assets/femkit.svg`, the README's
@@ -2382,16 +2372,10 @@ type, everything the theme holds. It needs no rebuild of the page
   the page's next load, with no rebuild and no restart. A size the person
   changes can crowd the page. The layout's breakpoints are read from the
   tokens as they then stand (§ 10.1, `measure`).
-- **Two templates to copy.** `config init` writes two files, each where it
-  is absent or differs ([`config.md`](config.md) § 3.2):
-  - `theme.toml.default`: femkit's whole theme, every entry commented out
-    under its help, as a template shows a key it leaves unset
-    ([`projects.md`](projects.md) § 7);
-  - `theme-colorblind.toml.default`: the shipped preset
-    `femkit/data/web/colorblind.toml`, which sets only the colours it
-    changes, each under its help.
-
-  femkit never reads either. The person copies one to `theme.toml` to
+- **Two templates to copy.** `config init` writes femkit's whole theme,
+  commented out, and the shipped colour-blind preset,
+  `femkit/data/web/colorblind.toml`, beside the person's `theme.toml`
+  ([`config.md`](config.md) § 3.3). femkit never reads either. The person copies one to `theme.toml` to
   start from it, or deletes `theme.toml` to go back to femkit's own.
 - **The colour-blind preset: its held sets read from the declaration.**
   Every colour that carries meaning by its colour alone is held apart from
@@ -2403,8 +2387,9 @@ type, everything the theme holds. It needs no rebuild of the page
   - each wire's colour (`wires`, and each category of files', `files`);
   - each card's word's colour (`[shows]`, the states, § 8.1).
 
-  A case's tags would join the sets while their colour alone told them
-  apart. Today each tag names its case in words (§ 2.2), so they do not.
+  A grouping folder's tags would join the sets while their colour alone
+  told them apart. Each tag names its folder in words (§ 2.2), so they do
+  not.
   The preset holds every contrast pair of the declaration. It is a file of
   the theme's own format, read by the one theme model and loaded by
   `schema check` ([`definitions.md`](definitions.md) § 2.3).

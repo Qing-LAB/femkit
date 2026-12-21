@@ -55,7 +55,7 @@ from femkit.definitions import engines
 from femkit.geometry import component
 from femkit.models import cases, inputs, physics, project, scripts
 from femkit.models.parts import contract
-from femkit.models.study import cites, formulation, given, reads
+from femkit.models.study import cites, formulation, mesh_given, reads
 from femkit.projects.checking import DEFINITION, Checking, Registration
 from femkit.projects.door import ProjectPart, comment
 from femkit.projects.layout import DEFINITIONS, HOLDS
@@ -350,7 +350,7 @@ def _kept(c: Checking, st: Studied) -> dict[str, list[str]]:
     k = st.k
     if k is None or not isinstance(k.part.data, component.Component) or k.dimension is None:
         return {}
-    return {name: inputs.kept_in(e, given(k.part.data), k.dimension, c.stages, c.tools)
+    return {name: inputs.kept_in(e, mesh_given(k.part.data), k.dimension, c.stages, c.tools)
             for name, e in c.engines.items()}
 
 
@@ -666,34 +666,34 @@ def _property(dataset: Any, group: str, prop: str) -> Any:
 BY_GROUP = "material"
 
 
-def engine(name: str, units: Mapping[str, str], handed: form.Handed | None, made: form.Form | None,
+def engine(name: str, units: Mapping[str, str], writer_input: form.WriterInput | None, made: form.Form | None,
            case: cases.Case, declared: Any) -> dict[str, Any]:
     """What ``name``, an engine, was given at one set (module docstring), by the names the layout
     declares under `engine`, ``declared`` (`[defs] names`, `[defs] given`): its name, its units, each
     group's section, the heading of the section of its input ``made`` that names it — `regions` the run
     adds, from the mesh's report — each line of its input, with the heading of the section holding it;
-    and each table whose values it is given, each value as ``handed`` holds it, in its row's unit with
+    and each table whose values it is given, each value as ``writer_input`` holds it, in its row's unit with
     its row's sign. Of a solve held back, which no input was written for, its name and units alone
     (workflow.md § 4). A name the layout declares that no value is built for is femkit's defect."""
     built: dict[str, Any] = {"name": name, "units": dict(units)}
-    if handed is not None:
+    if writer_input is not None:
         built["groups"] = {g: {"section": heading(made, [inputs.handle("group", g)])} for g in case.component.groups}
         built["lines"] = [{"origin": line.address, "group": line.group,
                            "section": heading(made, [v.handle for v in line.spelled]), "keyword": line.row.keyword,
                            "value": signed(line.values[0].value, line.row.sign) if len(line.values) == 1 else
                            [signed(v.value, line.row.sign) for v in line.values],
-                           "translation": line.row.outcome, "note": line.row.note} for line in handed.lines]
+                           "translation": line.row.outcome, "note": line.row.note} for line in writer_input.lines]
     own = list(dict.fromkeys(pattern.split(".")[1] for pattern in declared.names))
     lacking = [n for n in own if n not in ("name", "units", "groups", "lines")]
     if lacking:
         raise inputs.Defect(f"the layout declares {lacking} under engine, which no value is built for — femkit's defect")
     out = {n: built[n] for n in own if n in built}
-    if handed is None:
+    if writer_input is None:
         return out
     tables = {kind: table for table, kind in declared.given.items()}
     given: dict[str, dict[str, Any]] = {table: {} for table in declared.given}
     by_group: dict[str, dict[str, Any]] = {}
-    for line in handed.lines:
+    for line in writer_input.lines:
         for v in line.values if line.made != form.PLACEHOLDER else ():   # a held body's: nothing of the case
             kind, *names = inputs.handled(v.handle)
             if kind not in tables:

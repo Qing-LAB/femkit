@@ -375,7 +375,7 @@ def _chain_one_more(definitions: Path) -> None:
 
 
 def _another_key(definitions: Path) -> None:
-    """The `gmsh` environment's `command` check naming its program by another key the registry holds,
+    """The `gmsh` environment's `command` check naming its program by another key the table of programs holds,
     as a move of the program renames it, in the test's own definitions."""
     rewrite(definitions / "environments" / "gmsh.toml",
             'run = ["python", "programs/stages/environment_check.py", "{work}"]',

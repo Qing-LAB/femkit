@@ -1,7 +1,7 @@
 """Elmer's parser (models.md § 9.1; ADR 0027 decision 22): the one module that knows Elmer's
 formats, by the one API of `femkit/programs/engines/parsing.py`.
 
-- `write(handed)` — Elmer's grammar (translation.md § 7): the lines the match gives, spelled as the
+- `write(writer_input)` — Elmer's grammar (translation.md § 7): the lines the match gives, spelled as the
   form of Elmer's input file, `case.sif`. It renders each of its input's sections, in the order its
   `engine.toml` declares them, each once for what it is written for: the case, each physics, each
   group that has a line there. It numbers what Elmer numbers — its bodies, materials, body forces,
@@ -101,19 +101,19 @@ def mesh(line: form.Line) -> list[tuple[str, str, tuple[str, ...]]]:
     return [(line.row.keyword, f'"." {_spell(line.values[0].value)}', tuple(v.handle for v in line.spelled))]
 
 
-def write(handed: form.Handed) -> form.Form:
-    """The form of Elmer's input for ``handed`` (models.md § 9.1; translation.md § 7)."""
-    physics = [(s.name, p.name) for s in handed.steps for p in s.physics]   # each physics, by its step
-    groups = {g.name: g for g in handed.groups}
+def write(writer_input: form.WriterInput) -> form.Form:
+    """The form of Elmer's input for ``writer_input`` (models.md § 9.1; translation.md § 7)."""
+    physics = [(s.name, p.name) for s in writer_input.steps for p in s.physics]   # each physics, by its step
+    groups = {g.name: g for g in writer_input.groups}
     placed: dict[tuple[str, tuple], list[tuple[int, form.Line]]] = {}     # each line, by its place in the input
-    for index, line in enumerate(handed.lines):
+    for index, line in enumerate(writer_input.lines):
         if line.row.section is not None:
-            where = form.placed(line, handed.sections[line.row.section])
+            where = form.placed(line, writer_input.sections[line.row.section])
             placed.setdefault((line.row.section, where), []).append((index, line))
 
     def where(section: str) -> list[tuple]:
         """Each place a section is written for, in order: the case once; each physics; each group."""
-        written_for = handed.sections[section]
+        written_for = writer_input.sections[section]
         if written_for == form.CASE:
             return [()]
         if written_for == form.STEP:
@@ -127,12 +127,12 @@ def write(handed: form.Handed) -> form.Form:
         body for each body a line names, an equation for each physics."""
         if section == BODY:
             return groups[at[2]].level == documents.BODY and any(
-                (s, at) in placed for s in handed.sections if handed.sections[s] == form.GROUP)
+                (s, at) in placed for s in writer_input.sections if writer_input.sections[s] == form.GROUP)
         return section == EQUATION or (section, at) in placed
 
     numbered: dict[tuple[str, tuple], int] = {}
     counts: dict[str, int] = {}
-    order = [(section, at) for section in handed.sections for at in where(section) if held(section, at)]
+    order = [(section, at) for section in writer_input.sections for at in where(section) if held(section, at)]
     for section, at in order:
         word, numbers = HEADINGS[section]
         if numbers:
@@ -170,7 +170,7 @@ def write(handed: form.Handed) -> form.Form:
                     rows.setdefault(index, []).append(row)
         members.append(form.Section(heading, tuple(entries)))
     return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT, close=CLOSE)},
-                     command=("ElmerSolver", INPUT), writes=handed.writes,
+                     command=("ElmerSolver", INPUT), writes=writer_input.writes,
                      parameters=tuple(r for i in sorted(rows) for r in rows[i]))
 
 

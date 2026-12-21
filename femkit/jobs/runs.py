@@ -73,15 +73,15 @@ class RunJob(schema.Model):
 
 
 #: The install of its environment a run entered, as the opener hands it back and `started.json` holds
-#: it, in the shape of the stage programs' document it is (jobs.md §§ 4, block 9; 4.1; 5.1).
+#: it, in the shape of the stage programs' document it is (jobs.md §§ 4, block 8; 4.1; 5.1).
 RunInstall = document(INSTALL)
 
 
 class RunStarted(schema.Model):
     """`started.json`, written by the run script, its first write and the run's address (jobs.md § 4,
-    block 4): when, the host, its process, its start time and the boot; with a scheduler, the job ID
+    block 3): when, the host, its process, its start time and the boot; with a scheduler, the job ID
     and the cluster; the wall it was told; every value the scheduler granted as its variable held it;
-    and the install of its environment it entered (block 9). A job's start record, `start-NNN.json`,
+    and the install of its environment it entered (block 8). A job's start record, `start-NNN.json`,
     written by `job.sh`, holds the same but the install, and whether it was launched with `--cold`
     (§ 4.2)."""
 

@@ -112,12 +112,12 @@ def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[s
 MESHES = {"elmer": "mesh", "ngsolve": "mesh.vol"}
 
 
-def _written(engine: str, held: dict) -> tuple[form.Handed, form.Form, dict]:
+def _written(engine: str, held: dict) -> tuple[form.WriterInput, form.Form, dict]:
     """What the match gives the engine's write for the case's lines ``held``, its mesh read by the name
     its route gives it, the form it writes, and the text femkit renders of it, checked — prep's own
     calls (models.md § 9.1)."""
     d = _definition(engine)
-    h = kit.matched(engine, held, mesh=MESHES[engine]).handed
+    h = kit.matched(engine, held, mesh=MESHES[engine]).writer_input
     f = d.parser_module.write(h)
     rendered = solving.render(f, h)
     solving.check(h, f, rendered, d)
@@ -376,7 +376,7 @@ def test_a_solves_record_keeps_every_key_of_the_case_whatever_the_person_named_i
     make no solve anew, its old run used (workflow.md § 4: "its documents … with its whole content";
     "no sentence of femkit's, and no … schema version of femkit's")."""
     eps = {"relative_permittivity": 2.0}
-    held = form.recorded(_handed(bodies={"domain": eps, "origin": eps, "schema": eps}))
+    held = form.recorded(_writer_input(bodies={"domain": eps, "origin": eps, "schema": eps}))
 
     def of(group: str) -> list:
         return [(v["value"], v["unit"]) for line in held["lines"] if line.get("group") == group for v in line["values"]]
@@ -386,10 +386,10 @@ def test_a_solves_record_keeps_every_key_of_the_case_whatever_the_person_named_i
                                         for v in line["values"])
 
 
-def _handed(bodies: dict | None = None, kinds: dict | None = None, levels: dict | None = None) -> form.Handed:
+def _writer_input(bodies: dict | None = None, kinds: dict | None = None, levels: dict | None = None) -> form.WriterInput:
     """What the match gives Elmer's write for the unit square: its body `domain`, 0 V on `left`."""
     return kit.matched("elmer", _square(kinds or {"left": ("potential", 0.0)},
-                                        bodies or {"domain": {"relative_permittivity": 1.0}}, levels=levels)).handed
+                                        bodies or {"domain": {"relative_permittivity": 1.0}}, levels=levels)).writer_input
 
 
 def _elmer():
@@ -404,7 +404,7 @@ def test_the_rendered_input_writes_each_origin_directly_above_its_line_and_passe
     § 9.1: "its origin written as a comment directly above it … one comment line, each value's
     origin in turn where the line spells several")."""
     d, p = _elmer()
-    h = _handed()
+    h = _writer_input()
     f = p.write(h)
     rendered = solving.render(f, h)
     solving.check(h, f, rendered, d)
@@ -422,7 +422,7 @@ def test_a_renderer_dropping_a_line_is_femkits_defect():
     § 9.1: "a renderer's bug leaves no trace in what it failed to write, so only two sources
     compared see a line dropped"; § 13: defect, exit 1)."""
     d, p = _elmer()
-    h = _handed()
+    h = _writer_input()
     f = p.write(h)
     rendered = solving.render(f, h)
     good = rendered["case.sif"]
@@ -439,7 +439,7 @@ def test_a_writer_leaving_a_value_unspelled_or_stating_an_output_file_is_femkits
     whose note stands where the line would. None is dropped silently"; "Every Elmer input sets
     `Results Directory "results"`, and sets no `Output File`")."""
     d, p = _elmer()
-    h = _handed(bodies={"domain": {"relative_permittivity": 1.0}, "left": {"relative_permittivity": 2.0}},
+    h = _writer_input(bodies={"domain": {"relative_permittivity": 1.0}, "left": {"relative_permittivity": 2.0}},
                 kinds={"left": ("potential", 0.0)}, levels={"left": documents.BOUNDARY})
     f = p.write(h)
     solving.check(h, f, solving.render(f, h), d)
@@ -468,7 +468,7 @@ def test_a_form_leaving_out_a_file_its_engine_declares_a_solve_writes_is_femkits
     file it never wrote (models.md § 9.1: "the files the form says the solve writes to those it
     declares a solve of the formulation writes, each of them and none other"; workflow.md § 2.1)."""
     d, p = _elmer()
-    h = _handed()
+    h = _writer_input()
     silent = dataclasses.replace(p.write(h), writes=())
     with pytest.raises(solving.Defect):
         solving.check(h, silent, solving.render(silent, h), d)
@@ -482,7 +482,7 @@ def _ngsolve(fixture: str = "lines.json"):
     d = _definition("ngsolve")
     p = d.parser_module
     held = json.loads((Path(parsing.__file__).parent / "fixtures" / fixture).read_text(encoding="utf-8"))
-    h = kit.matched("ngsolve", held, mesh=MESHES["ngsolve"]).handed
+    h = kit.matched("ngsolve", held, mesh=MESHES["ngsolve"]).writer_input
     return d, p, h, p.write(h)
 
 
@@ -1155,7 +1155,7 @@ def _stating(place: tuple[str, ...], times: int = 1, choice: str | None = None) 
     return _square(kinds, bodies, dimension=frame, levels={target: level} if level else None, **row), handle
 
 
-def _lines_of(f: form.Form, given: form.Handed, handles: set[str]) -> set[str]:
+def _lines_of(f: form.Form, given: form.WriterInput, handles: set[str]) -> set[str]:
     """Each line femkit renders for an entry of ``f`` that spells one of ``handles`` — the entry's line
     and the comment of its origins above it — and each parameters row's line of them (models.md § 9.1)."""
     origins = {v.handle: v.origin for v in given.values()}

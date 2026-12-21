@@ -13,7 +13,8 @@ If two documents disagree:
 1. this file wins for the organizing rule and the zones;
    [`docs/README.md`](docs/README.md) for what a document may contain and how
    it is written; [`docs/process/conventions.md`](docs/process/conventions.md)
-   for the order of work and the rules for code;
+   for the order of work, the design discipline, the rules for code and
+   configuration, and working practice;
 2. [`docs/contracts/framework.md`](docs/contracts/framework.md) wins for the
    package layout and layers, and its § 2 names the contract that governs each
    concern of the code; that contract wins for its own objects;

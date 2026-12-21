@@ -36,7 +36,8 @@ type beside its model.
 
 Two kinds of definition are not built yet, as the person decided:
 couplings, after M9 ([`models.md`](models.md) § 4.5;
-ADRs [0011](../decisions/0011-project-structure.md)–[0014](../decisions/0014-materials.md)),
+[ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)
+decisions 4–5),
 and femkit's standard output translators, with T
 ([`workflow.md`](workflow.md) § 2.4;
 [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
@@ -185,7 +186,7 @@ A file fails on its own when:
 - in an environment's definition:
   - a build's source, or a check's build or source, is none the definition
     declares where it runs;
-  - an agreement group has one member;
+  - an agreement group has one member ([`envs.md`](envs.md) § 6.3);
   - it names an engine, a route, a parser or a row (§ 1;
     [`translation.md`](translation.md) § 11);
   - it writes again a package of a list it `includes`: a pin is written
@@ -234,7 +235,7 @@ fails when a reference names nothing or two disagree:
   ([`workflow.md`](workflow.md) § 2.4). Translators come with plan § 4, T.
 
 Loading reads only definition files, and the science documents that a
-formulation names (`models.md` § 4.3). It probes nothing, starts no process
+formulation names ([`models.md`](models.md) § 4.3). It probes nothing, starts no process
 and writes nothing. Importing a schema module loads nothing.
 
 **The definitions an operation reads are its context's.** The folder of
@@ -321,17 +322,10 @@ a page femkit renamed or dropped does not stay behind on a machine. It
 holds the subject `schema-docs` alone while it writes
 ([`core.md`](core.md) § 5).
 
-**What git keeps of them.** Only the install script's data. The script
-reads it before any femkit environment exists, so a first install needs no
-Python. The basic tier does not start while it differs from what the
-definitions give now ([`testing.md`](testing.md) § 2.1). The format
-pages and the page's generated inputs are never kept in git
-([`framework.md`](framework.md) § 5). Their first writer on a machine is
-`env bootstrap`, whose last part before `doctor` runs `schema docs`' plan
-within its own ([`envs.md`](envs.md) § 7.3). `web build` runs it again
-before it builds, and the commands that serve or test the page run it
-wherever a file still differs ([`web.md`](web.md) § 3). After an update,
-`doctor` names them while any differs ([`envs.md`](envs.md) § 7.2). The person, 2026-12-14, of these pages: "they
+**What git keeps of them** is the install script's data alone, which the
+script reads before any femkit environment exists; who writes the rest on
+each machine is [`framework.md`](framework.md) § 5's. The person,
+2026-12-14, of these pages: "they
 should (1) be gone from git, and (2) renamed so that they do not mislead
 me again".
 
@@ -382,9 +376,8 @@ models domain's.
 
 The control environment holds Python and the libraries that the femkit
 command itself needs. It also holds the test tooling that the basic tier
-runs on, `pytest` and `pytest-xdist`, which femkit's own code never imports,
-as the earlier tool's host environment holds them
-([`testing.md`](testing.md) § 1). It is declared in two plain lists, because
+runs on, `pytest` and `pytest-xdist`, which femkit's own code never imports
+([`envs.md`](envs.md) § 3.7; [`testing.md`](testing.md) § 1). It is declared in two plain lists, because
 the install script creates it before any Python exists. The files themselves
 are the authority for what they list:
 
@@ -420,12 +413,13 @@ of an engine's `engine.toml` that is not about its input: its **route**.
 
 An engine's route is its stages from the geometry to the solve: how the
 phases of the flowchart become that engine's stages. The phases are the
-geometry, the mesh, the solve and the observe
-([`workflow.md`](workflow.md) § 2). The route is the translation of the
-structure into stages, and its best practice (the person, 2026-11-28;
+geometry, the mesh, the solve and the observables
+([`workflow.md`](workflow.md) § 2). The route turns the design into that
+engine's stages, by its best practice (the person, 2026-11-28;
 [ADR 0027](../decisions/0027-the-translation.md)). `stages.toml` realises
-the geometry and the observe the same way for every engine. The route
-declares the mesh and the solve:
+the geometry and the observables the same way for every engine. The route
+declares the mesh and the solve; Elmer's, from its `engine.toml`, with
+notes:
 
 ```toml
 [route.mesh.geometry]                  # its route to a mesh from the geometry
@@ -467,9 +461,8 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
     writes. No stage then makes that mesh, so a study whose components
     write their own is refused at prep in that engine, `no-input` at the
     study's `mesh` ([`workflow.md`](workflow.md) § 2.2). An engine's
-    route to it makes the orders its stages make: NGSolve's makes order 1
-    alone, so such a study at order 2 is refused in NGSolve the same way
-    (below).
+    route to it makes only the orders its stages make, and a study asking
+    another is refused the same way (NGSolve's, below).
 - **What a route honours of the recipe** is its mesher's rows: each key of
   the mesh recipe with its outcome, and the setting it becomes, in words
   ([`translation.md`](translation.md) § 6.5). Every engine whose route uses
@@ -478,12 +471,7 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   case's route does not take is said at prep as a note on its line, never a
   refusal ([`models.md`](models.md) § 7;
   [ADR 0034](../decisions/0034-the-translation-is-a-map.md) decisions 4,
-  6). Netgen's rows take `sizes` and `growth`, each `approximated`
-  ([`geometry.md`](geometry.md) § 6). Not built yet (plan § 4, T, slice 2,
-  step 6): today NGSolve's route from the geometry takes no `sizes` and no
-  `growth`, so a study that sets them meshes there without them, and prep
-  says so.
-  The stages' programs apply the recipe in their tools' terms
+  6). The stages' programs apply the recipe in their tools' terms
   ([`geometry.md`](geometry.md) § 6).
 - **The solve** is the kind that `[route.solve] kind` names: a kind that
   `stages.toml` declares, its tool the engine. So the phase left to the
@@ -529,7 +517,7 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   a command may name, `{ranks}` and the mesh, `{mesh}`, among it
   ([`workflow.md`](workflow.md) § 2.1). It is no stage: the solve's run
   script runs it in the solve's own run, only where the solve runs on more
-  than one process ([`jobs.md`](jobs.md) § 4, block 12). So the conversion
+  than one process ([`jobs.md`](jobs.md) § 4, block 11). So the conversion
   is the same whatever the count, and no stage's record holds a count.
   Elmer's is ElmerGrid's cut ([`geometry.md`](geometry.md) § 8). NGSolve's
   route states none.

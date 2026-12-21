@@ -10,7 +10,7 @@ answer recorded in the run as `finished.json`, with the time, where the run fini
 
 A program run in a job (framework.md § 1): the standard library, and `documents` and `clock` with
 it, only — it runs on its own in any environment, at each run's end, as the run script's last act
-but its exit (jobs.md § 4, block 14). Every name it reads or writes is given by the run script,
+but its exit (jobs.md § 4, block 13). Every name it reads or writes is given by the run script,
 which the catalogue of a run's files names them for (jobs.md § 1.1). femkit's control process
 imports it by the same name, `femkit.programs.stages.finished`, and asks it, and nothing else, whether a run
 finished; a basic test holds its answers to `run.toml`'s rule 1 over the same records. It writes

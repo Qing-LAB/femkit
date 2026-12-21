@@ -111,7 +111,7 @@ WRITER_INPUT = "writer_input"
 @cache
 def recorded(shape: Any) -> Any:
     """The type a stage's record holds a part of the writer input by, derived from its one home,
-    `form.Handed` (models.md § 9.1), as `form.recorded` writes it: a dataclass its model, every field
+    `form.WriterInput` (models.md § 9.1), as `form.recorded` writes it: a dataclass its model, every field
     but those the record holds none of (`form.UNRECORDED`); a tuple a list; a table each value so
     derived; a union each of its types but `complex`, which no handed value is; any other type
     itself — so each key of `stage.json` is typed."""
@@ -119,7 +119,7 @@ def recorded(shape: Any) -> Any:
         hints = get_type_hints(shape)
         fields = {f.name: (recorded(hints[f.name]), ...) for f in dataclasses.fields(shape)
                   if (shape, f.name) not in form.UNRECORDED}
-        name = "WriterInput" + ("" if shape is form.Handed else shape.__name__)
+        name = form.WriterInput.__name__ + ("" if shape is form.WriterInput else shape.__name__)
         return create_model(name, __base__=Model, __doc__=f"Of a solve's writer input, as its record holds it: "
                                                         f"`{shape.__name__}` (`femkit/programs/engines/form.py`).",
                             **fields)
@@ -143,7 +143,7 @@ Documents = create_model(
             "the shape `femkit/programs/engines/form.py` declares",
     **{kind: (document(kind) | None, Field(default=None, description=f"its `{kind}` document"))
        for kind in documents.STAGE_DOCUMENTS},
-    **{WRITER_INPUT: (list[recorded(form.Handed)] | None, Field(
+    **{WRITER_INPUT: (list[recorded(form.WriterInput)] | None, Field(
         default=None, description="for a solve, its writer input at each set of its case's loop, in order — one where "
                                   "it has none: every value its engine's write is handed, with its handle and its "
                                   "unit, and no sentence of femkit's",
@@ -287,10 +287,10 @@ def read(ctx: Context, folder) -> Read:
     return read_record(file(ctx, folder), StageFile)
 
 
-def programs_in(templates: list[list[str] | None], registry: Mapping[str, Any]) -> list[str]:
-    """The femkit programs ``templates`` run, by their paths: each argument of each the one registry
-    of programs holds (workflow.md § 2.1) — wherever it stands in its argument list."""
-    return sorted({a for template in templates if template for a in template if a in registry})
+def programs_in(templates: list[list[str] | None], programs: Mapping[str, Any]) -> list[str]:
+    """The femkit programs ``templates`` run, by their paths: each argument of each femkit's one table
+    of its programs holds (jobs.md § 1.1) — wherever it stands in its argument list."""
+    return sorted({a for template in templates if template for a in template if a in programs})
 
 
 # ------------------------------------------------------------------ its documents
@@ -538,7 +538,7 @@ def built(s: Any, h: Handing) -> dict[str, Any]:
     from its listed context alone (workflow.md § 5): each its kind declares that a builder builds,
     and, for a stage an engine's write is handed for, its writer input (`form.recorded`)."""
     out = {d: BUILDERS[d](s, h) for d in s.declared.documents if d in BUILDERS}
-    return out | ({WRITER_INPUT: [form.recorded(h) for h in s.handed]} if s.handed is not None else {})
+    return out | ({WRITER_INPUT: [form.recorded(h) for h in s.writer_input]} if s.writer_input is not None else {})
 
 
 # ------------------------------------------------------------------ a case's stages, by their records

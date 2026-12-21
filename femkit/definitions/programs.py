@@ -1,4 +1,4 @@
-"""`femkit/data/programs.toml` (envs.md § 5; workflow.md § 2.1): every femkit program that runs
+"""`femkit/data/programs.toml` (envs.md § 5; jobs.md § 1.1): every femkit program that runs
 inside an environment, declared once, in one shape. One an operation starts is keyed by its name
 and states its entry — femkit's own `module` or a tool's `command`, or neither where its command is
 declared elsewhere (an environment's own version command) or it starts none (a source's download),
@@ -18,7 +18,7 @@ alone. Each module lies at its own path in the zip, so two programs of one name 
 `femkit/core/` and `beside`.
 
 Every file a run holds of femkit's is an entry of its own, keyed by its path — each module a program
-names among them (workflow.md § 2.1). The filters every reader takes of the registry are here,
+names among them (jobs.md § 1.1). The filters every reader takes of the table are here,
 once: the programs by their paths (`paths`), those beside every program (`beside`), the program of
 each role (`role`), and what every folder holds whatever it runs (`always`).
 
@@ -45,7 +45,7 @@ from femkit.core.sentence import Sentence, one_of, say
 #: A program's name: the key a caller reads it by.
 NAME = r"[a-z][a-z0-9_-]*"
 #: A program's path from `femkit/`, the key of one a stage's job runs, and the shape of every module
-#: it runs with (workflow.md § 2.1); the `__init__.py` of each package on its way is prep's, from the
+#: it runs with (jobs.md § 1.1); the `__init__.py` of each package on its way is prep's, from the
 #: paths alone (jobs.md § 1.1).
 PATH = r"[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*)*\.py"
 #: Where every path lies (definitions.md § 2.1): the programs layer.
@@ -170,35 +170,35 @@ class ProgramList(RootModel[dict[ProgramName, Program]]):
         return self
 
 
-def paths(registry: Mapping[str, Program]) -> dict[str, Program]:
-    """Each program of ``registry`` keyed by its path — one a stage's job or a check runs, and each
+def paths(programs: Mapping[str, Program]) -> dict[str, Program]:
+    """Each program of ``programs`` keyed by its path — one a stage's job or a check runs, and each
     module they run with — in its order."""
-    return {n: p for n, p in registry.items() if is_path(n)}
+    return {n: p for n, p in programs.items() if is_path(n)}
 
 
-def beside(registry: Mapping[str, Program]) -> list[str]:
+def beside(programs: Mapping[str, Program]) -> list[str]:
     """The modules every program a run carries has, by their paths: those marked `beside`."""
-    return [n for n, p in paths(registry).items() if p.beside]
+    return [n for n, p in paths(programs).items() if p.beside]
 
 
-def role(registry: Mapping[str, Program], one: Role) -> str:
+def role(programs: Mapping[str, Program], one: Role) -> str:
     """The program of ``one`` role every run carries, by its path: the one entry stating it, which
-    the registry's load holds to one (jobs.md § 1.1)."""
-    (held,) = [n for n, p in paths(registry).items() if p.role == one]
+    the table's load holds to one (jobs.md § 1.1)."""
+    (held,) = [n for n, p in paths(programs).items() if p.role == one]
     return held
 
 
-def always(registry: Mapping[str, Program]) -> list[str]:
+def always(programs: Mapping[str, Program]) -> list[str]:
     """What every folder that runs femkit's programs holds, whatever it runs: those `beside`, then
-    the program of each role, in the order of `ROLES` (workflow.md § 2.1)."""
-    return [*beside(registry), *(role(registry, r) for r in ROLES)]
+    the program of each role, in the order of `ROLES` (jobs.md § 1.1)."""
+    return [*beside(programs), *(role(programs, r) for r in ROLES)]
 
 
-def reached(registry: Mapping[str, Program], named: Iterable[str]) -> list[str]:
+def reached(programs: Mapping[str, Program], named: Iterable[str]) -> list[str]:
     """Every path the programs ``named`` reach by their entries' `modules`: each program, then each
-    module its own file imports, then theirs in turn, each once, in the order first met (workflow.md
-    § 2.1) — what a folder that runs them holds beside the modules every such program has. A path
-    the registry lacks ends its chain; its loading and `study prep` refuse it."""
+    module its own file imports, then theirs in turn, each once, in the order first met (jobs.md
+    § 1.1) — what a folder that runs them holds beside the modules every such program has. A path
+    `programs.toml` lacks ends its chain; its loading and `study prep` refuse it."""
     out: dict[str, None] = {}
     waiting = list(reversed(list(named)))
     while waiting:
@@ -206,6 +206,6 @@ def reached(registry: Mapping[str, Program], named: Iterable[str]) -> list[str]:
         if path in out:
             continue
         out[path] = None
-        entry = registry.get(path)
+        entry = programs.get(path)
         waiting += reversed(entry.modules if entry is not None else [])
     return list(out)

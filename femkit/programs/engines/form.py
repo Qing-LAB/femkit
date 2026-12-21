@@ -2,7 +2,7 @@
 `write` is handed, and what it returns — the one home of their schema — with the markers of what
 femkit renders into an input.
 
-**What it is handed** (`Handed`), the writer input, is one fixed set of facts, the same for every
+**What it is handed** (`WriterInput`), the writer input, is one fixed set of facts, the same for every
 engine, which the match builds from a case and the engine's map (models.md § 6.2; translation.md
 § 2): the case's steps in their order, each with its physics, a list; the frame's dimension; each
 group the lines name, with its dimension and its level; the artifact types its solve writes; the
@@ -31,7 +31,7 @@ ran (translation.md § 7).
 The renderer is femkit's (`femkit/models/inputs.py`); this module holds the markers it writes —
 the word before an origin (`ORIGIN`), the words before a `left_out` line's note (`NOT_WRITTEN`) and
 the parameters block's fences (`PARAMETERS`) — which the dry run reads them by (jobs.md § 4, block
-9). The one speller of a field's formula by an engine's syntax table joins with the formula (plan
+8). The one speller of a field's formula by an engine's syntax table joins with the formula (plan
 § 4, T, slice 4).
 
 Standard library only: it travels with an engine's parser in a job, and the parser and femkit's own
@@ -162,7 +162,7 @@ class Line:
 
 
 @dataclass(frozen=True)
-class Handed:
+class WriterInput:
     """What an engine's parser's write is handed (models.md § 9.1). Its lines hold an `unsupported`
     line too, so a held-back solve's record holds it (translation.md § 5); the grammar is never
     handed one, since its solve is held back (§ 7)."""
@@ -304,12 +304,12 @@ def placed(line: Line, written_for: str) -> tuple[str | None, ...]:
 #: § 9.4): the words femkit writes beside each value — its origin, a default's reason — a row's note,
 #: the engine's sections, which are its grammar's, and the schema of this module. Fields of femkit's
 #: dataclasses, never a key of a table, which may be a name of the person's.
-UNRECORDED = {(Value, "origin"), (MapRow, "note"), (Handed, "sections"), (Handed, "schema")}
+UNRECORDED = {(Value, "origin"), (MapRow, "note"), (WriterInput, "sections"), (WriterInput, "schema")}
 
 
-def recorded(handed: Handed) -> dict:
+def recorded(writer_input: WriterInput) -> dict:
     """The writer input as a solve's record holds it (workflow.md § 4; models.md § 9.4): every field
-    of ``handed``, each value with its handle, its value and its unit, each line with its row — never
+    of ``writer_input``, each value with its handle, its value and its unit, each line with its row — never
     a sentence femkit writes beside them, nor this module's schema, which are femkit's own, so
     rewording a sentence makes no solve anew. Every key of every table is kept, whatever it is
     named."""
@@ -323,4 +323,4 @@ def recorded(handed: Handed) -> dict:
             return [kept(v) for v in held]
         return held
 
-    return kept(handed)
+    return kept(writer_input)

@@ -57,9 +57,8 @@ projects root. It holds:
   `demos/layered_capacitor`, and, with T, `demos/charged_square`.
   - The person opens, checks, preps and runs a demo as any project of
     theirs. `project list` and the page say that it is a demo (§ 7).
-  - The demos are also the formulations' benchmark projects. With T,
-    `formulation verify` preps a benchmark's study in its template's demo
-    ([`models.md`](models.md) § 6.3).
+  - The demos are also the formulations' benchmark projects
+    ([`models.md`](models.md) §§ 2, 6.3).
   - The folder is femkit's. `project new` makes no project of the person's
     in it. Neither `project demos` nor `formulation verify` places or
     replaces a project of the person's.
@@ -160,7 +159,7 @@ a field varying in space takes, `data/`, come with plan § 4, T.
 | mesh recipe | `mesh/<r>.toml` | group names; definitions |
 | study | `studies/<s>.toml` | one component, one or more physics for each step, a mesh recipe; definitions |
 | observables part | `observables/<o>/observables.toml` and its script | the studies it reads; the definitions and the group names of their component its script reads |
-| analysis | `analyses/<a>.toml` | studies and their results |
+| analysis, not built yet (plan § 4, M9) | `analyses/<a>.toml` | studies and their results |
 | material | `materials/<m>/material.toml` | nothing |
 
 What a script reads is read from its code, never listed in a part's file
@@ -307,12 +306,9 @@ keeps its rules and draws no second copy of it.
   top. So a job going in an old copy of a run folder is found as one in
   `runs/` is, and its project's folder is `in_job` (§ 7). A name in
   `copies` that is no folder of the layout does not load.
-- **An editor's own files** are named by the patterns that `editor_files`
-  declares, the one list of them:
-  - a backup, `name~`;
-  - a swap file, `.name.swp`;
-  - an autosave, `#name#`;
-  - a lock, `.#name`.
+- **An editor's own files** — a backup, a swap file, an autosave, a lock —
+  are named by the patterns the layout's `editor_files` declares, the one
+  list of them.
 
   Wherever one lies, it is no part and no stray, and a copy leaves it out.
 - **The kind that `project list` names beside each project** is the one
@@ -395,14 +391,15 @@ Adding a part kind is an entry here, and its schema.
 ## 5. Addresses
 
 One grammar names every part and every value in it, in graph nodes,
-findings and match lines:
+findings and the match's lines:
 
 ```text
 <kind>:<name>[:<dotted path>]
 ```
 
 The kinds are the layout's (§ 4): `project`, `component`, `physics`,
-`mesh`, `observables`, `study`, `analysis`, `material`. The project file has
+`mesh`, `observables`, `study`, `material`, and `analysis` once built
+(plan § 4, M9). The project file has
 no name, so its values are `project:<dotted path>`. A definition, for
 example, is `project:definitions.gap` ([`models.md`](models.md) § 3). A name
 may hold `/` (§ 3), and a global material's name opens with `GLOBAL/`.
@@ -528,25 +525,13 @@ written, `machine-in-name`, naming the study and the machine.
   have checks from several modules: the materials package checks a
   component's assignment.
 
-  A check is handed a `Checking`. It holds:
-
-  - the project as opened;
-  - the definitions its rules read:
-    - the unit table, the formulations, the property list, the variables
-      and dispersion models, and the step kinds;
-    - the engines that `study prep --engine` may name, which a study's
-      `[solve.<engine>]` names;
-    - the meshers and the converters, and each engine's route, read by its
-      engine's one loader;
-    - the stage kinds, and the modules provided by the environment in which
-      the run layer's table runs a part's script;
-    - every package that femkit's recipe declares or pins, for each
-      environment;
-  - the definitions resolved once ([`models.md`](models.md) § 3).
+  A check is handed a `Checking` (`projects/checking.py`): the project as
+  opened, the definitions its rules read, and the definitions resolved once
+  ([`models.md`](models.md) § 3).
 
   A check makes each finding with
-  `Checking.issue(part, *keys, code=…, message=…, right=…, choices=…)`, at
-  its part's file and key. `right` and `choices` are given as plain values,
+  `Checking.issue`, at its part's file and key, with its code and its
+  sentence. `right` and `choices` are given as plain values,
   and they are written as the file writes them.
 
   A check reads each value written as a quantity with `Checking.measure`.
@@ -559,7 +544,7 @@ written, `machine-in-name`, naming the study and the machine.
   `wrong-dimension`. A value using a definition that does not resolve gets
   no finding here, because that definition's own finding says why.
 
-  `run(opened, ctx)` gives every finding: the door's, the definitions' and
+  `run(opened, ctx, defined)` gives every finding: the door's, the definitions' and
   each loaded part's checks'. The errors come first, then the warnings, then
   the notes, so the first finding is the next step
   ([`models.md`](models.md) § 11.2). Within each, the findings go part by
@@ -661,10 +646,10 @@ written, `machine-in-name`, naming the study and the machine.
     (§ 6).
   - It formats nothing, keeps no history and offers no undo. The person's
     own tools keep the history.
-  - It is declared in `workflow`, the lowest layer that reads every
-    comparison of the impact. Its verb stands beside its request in
-    `projects`, so the door gives each file it reads the action that saves
-    it.
+  - It is implemented in the run layer, `jobs/study.py`, since its impact
+    reads both layers ([`workflow.md`](workflow.md) § 7). Its verb stands
+    beside its request in `projects`, so the door gives each file it reads
+    the action that saves it.
   - A file of a `GLOBAL/` part is saved under the library's lock too.
 - **A template the person asks for.** `project new NAME --from SOURCE`
   copies one of femkit's project templates, or one of the person's own
@@ -713,8 +698,6 @@ written, `machine-in-name`, naming the study and the machine.
     from the root, `demos/laplace_square`. It is opened through the door, checked,
     prepped and run as any project, and the person may change it. The
     templates themselves stay inside femkit's package and are never edited.
-    The formulations' benchmark projects are the demos, with no folder of
-    their own.
   - **Its record: the one record of a copy femkit placed from its shipped
     data.** Placing a demo writes femkit's record of it last,
     `.femkit/demo.json`. Every copy that femkit places from its shipped data
@@ -732,10 +715,8 @@ written, `machine-in-name`, naming the study and the machine.
     demo's folder, and never listed in the record. The record's shape is 2.
     A record that states another shape does not read, as no record femkit
     wrote of another shape does ([`core.md`](core.md) § 4). A demo whose
-    record does not read is `not_a_demo` (below). A library whose record does
-    not read gets a warning of `project check`, and no change to femkit's
-    shipped materials is offered for it ([`materials.md`](materials.md)
-    § 4).
+    record does not read is `not_a_demo` (below); a library's is
+    [`materials.md`](materials.md) § 4's.
   - **Its state, declared as data.** A demo's state is observed, never
     stored, by `femkit/data/states/demo.toml` ([`core.md`](core.md) § 7). It
     is observed over the facts of its folder and its record: whether the
@@ -872,17 +853,10 @@ written, `machine-in-name`, naming the study and the machine.
     What may be done to a project folder is read from its state. The state
     is observed by `femkit/data/states/project_folder.toml`
     ([`core.md`](core.md) § 7) over the folder's facts:
-    - `in_job`, in a job: a job still runs in it, here or on another host
-      that shares this home, which cannot be asked from here while its
-      start has no end record and no cut-off record, and its wall has not
-      passed: *on HOST: ask there*.
-      The one test of whether a job runs in a folder is the jobs domain's:
-      each job folder in it, read once by the one test of a job going
-      ([`jobs.md`](jobs.md) § 5.1). The job folders
-      are found by the layout's job form, in its `runs/` and in each old
-      copy under `replaced/` (`copies`, § 4), never by walking the folder.
-      So a job of a study since renamed or removed is found too
-      ([`jobs.md`](jobs.md) § 5.4).
+    - `in_job`, in a job: a job still runs in it, by the jobs domain's one
+      test of a job going ([`jobs.md`](jobs.md) § 5.1), over each job
+      folder the layout's job form finds in it (§ 4), a job of a study
+      since renamed or removed among them.
     - Past that, for a folder under `demos/`, a demo's states (`demo.toml`,
       above).
     - Otherwise `free`.
@@ -991,8 +965,8 @@ written, `machine-in-name`, naming the study and the machine.
     folder of the project they pick.
     - The folder may be any folder that the layout declares as the
       person's: the project's own folder, a part kind's folder (so a remote
-      project can gain a new part), a part's folder, `data/`, `custom/` or
-      `modules/`
+      project can gain a new part), a part's folder, `custom/` or
+      `modules/`, and `data/` once built (plan § 4, T)
       (§§ 2, 4). The folder field's choices are the server's, from the
       project's state (`Fill` choices, [`web.md`](web.md) § 7.2).
     - The file's name is one step of a file's path, by § 6's rule: letters,

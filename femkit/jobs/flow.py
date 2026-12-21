@@ -151,7 +151,7 @@ def outputs(ctx: Context, derived: graph.Derived, t: ChosenMachine, seen: Mappin
         now = seen[s.address]
         run = now.facts.newest.run if stages.finished(now) else None
         for role, ty in s.gives.items() if run is not None else ():
-            if s.sets and (s.handed is not None or artifacts[ty].form is not None):
+            if s.sets and (s.writer_input is not None or artifacts[ty].form is not None):
                 continue                        # one file for each set of its case's loop, none for the run
             a, file, opening = artifacts[ty], run / artifacts[ty].file, []
             if a.opened is not None:            # in its tool's family's plain environment: a view asks no GPU

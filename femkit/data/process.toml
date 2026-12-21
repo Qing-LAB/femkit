@@ -1,7 +1,7 @@
 # How every process femkit starts for an environment begins (envs.md § 5): a clean start, read
 # by its one owner, femkit/envs/start.py — for a manager command, a command inside an environment,
 # femkit's own programs on an environment's Python, and the shell of a run script (jobs.md § 4,
-# block 8) — and written by it into the install script's data, for the script's own manager
+# block 7) — and written by it into the install script's data, for the script's own manager
 # commands and its forward (envs.md § 8). Of the invocation's variables, only those
 # `passes` names are kept, with what each scheduler kind adds — the variables a job of it sees
 # (`passes`) and the shell functions it needs (`functions`), passed as `function` spells one — and

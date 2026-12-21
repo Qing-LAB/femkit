@@ -54,7 +54,8 @@ and the states it reports
   (`tests/field/test_job_probe.py`). Not built yet:
   - a tiny environment from a test definition in `tests/field/data/`,
     walked through its states: `absent → ready`; a changed definition →
-    `outdated`; an interrupted install → `incomplete` → resumed;
+    `outdated`; an interrupted install → `incomplete` → resumed (plan § 4,
+    J);
   - a small job run by hand, `bash job.sh` in its job folder (plan § 4, J);
   - on a cluster, asking the scheduler without submitting
     (`job launch --check`, plan § 4, M4).
@@ -82,7 +83,8 @@ and the states it reports
     [`models.md`](models.md) § 9.1). It runs again the case of the run
     `held`, the entry of each engine's measured runs that each map's
     potential row on a body names as its `checked`
-    ([`translation.md`](translation.md) § 8).
+    ([`translation.md`](translation.md) § 8); the line that row writes is
+    held by the basic tier (the same section, test 4).
   - **femkit's programs that run inside an environment**, on the templates'
     geometries and on shapes whose measures are known exactly:
     - the geometry stage's check; Gmsh's meshing, Netgen's meshing and the
@@ -105,12 +107,9 @@ and the states it reports
   - **An environment's own check**, run as `env validate` runs it, its
     records kept in the test's own folder ([`envs.md`](envs.md) § 6.2).
 
-  The held body's test runs one row's `checked` case again in each engine,
-  the potential's row on a body, and holds it to the exact answer; the line
-  that row writes is held by the basic tier ([`translation.md`](translation.md)
-  § 8, test 4). Not built yet (plan § 4, T, "The map"): the engine tier
-  running every other row's `checked` case again and holding it to its line
-  and to the exact answer.
+  Not built yet (plan § 4, item 18c): the engine tier running every other
+  row's `checked` case again and holding it to its line and to the exact
+  answer.
 - **The web tier's browser tests** (`tests/web/test_canvas.py`,
   `tests/web/test_page_reads.py`) drive the built page in a headless
   chromium, through Playwright and pytest-playwright. These are the `web`
@@ -393,7 +392,10 @@ run, naming what changed:
     none is kept by mistake.
   - The manual is held to what femkit does. Every example it marks as run
     is run through the command line, as the person types it, in a temporary
-    projects root, in its chapter's order, and must print what it shows.
+    projects root, in its chapter's order, and must print what it shows. A
+    moment femkit prints differs between two runs, so it is compared as a
+    name, in the form femkit printed it: one moment wherever the chapter
+    shows it, and the one a later line types back.
     Every command and option it names is one femkit has. Every command
     femkit has appears in it. Every link resolves: a link into
     `docs/formats/` names a page `schema docs` renders, since git keeps

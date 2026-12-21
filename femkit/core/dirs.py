@@ -157,5 +157,5 @@ def femkit_env(start: Mapping[str, str]) -> dict[str, str]:
     Python setting of the person's in it, no user site-packages — with femkit's checkout alone as its
     import path, the door's one addition, so no module of the person's stands in for one femkit
     imports. A run is no program of femkit's: it starts clean and enters its environment by its run
-    script (jobs.md § 4, block 8)."""
+    script (jobs.md § 4, block 7)."""
     return {**start, "PYTHONPATH": str(paths.checkout())}

@@ -263,7 +263,7 @@ held at a potential (§ 3.1).
 ## 9. Benchmarks
 
 A benchmark is a problem with a known answer that an environment's input
-writer and solve must reproduce before its abilities count as proven
+writer and solve must reproduce before the rows of its engine's map it exercises count as proven
 ([`../contracts/models.md`](../contracts/models.md) § 6.3). Each is chosen so
 that the error it guards against would show: $\phi=x$ on a square, say, is
 reproduced exactly by first-order elements whatever $\epsilon_r$ is taken to

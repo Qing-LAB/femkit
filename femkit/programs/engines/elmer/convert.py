@@ -7,7 +7,7 @@ MESH is the mesh stage's mesh, Gmsh's MSH 2.2 text format; HANDED a `handed` doc
 the conversion hands Elmer, of the levels its converter `keeps`. It writes MESH with
 those groups alone, `elmer.msh`, beside OUT, and runs `ElmerGrid 14 2 elmer.msh -out OUT`: the same
 whatever the solve's process count, since the solve's own run cuts its mesh for it (geometry.md § 8;
-jobs.md § 4, block 12). Then femkit's report step reads each handed
+jobs.md § 4, block 11). Then femkit's report step reads each handed
 group's number from OUT's `mesh.names` — Gmsh's physical tag, as ElmerGrid keeps it — counts its
 elements in OUT's `mesh.elements` (a body) or `mesh.boundary` (a face), and writes REPORT, a
 `report` document (geometry.md § 8). Its check holds every handed group to be in the report

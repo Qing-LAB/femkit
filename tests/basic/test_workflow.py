@@ -124,7 +124,7 @@ def flow(project: str = "laplace_square", study: str = "potential_distribution",
 def test_a_cases_label_writes_each_value_as_the_study_writes_it_never_as_a_person_reads_a_number(laplace):
     """Fails if a case's label — its job's name and its folder's — writes an axis's value otherwise
     than as the study writes it, in its file's form: `0.00005`, never the `5e-05` a person reads, so a
-    label changes with no change to the study (workflow.md § 7, step 6: "Each axis is written ... with
+    label changes with no change to the study (models.md § 5.3: "Each axis is written ... with
     its value and its unit as the study writes it"; core.md § 4: a case's label is written by
     `file_number`)."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", "values = [0.1, 0.05, 0.025]",
@@ -1655,7 +1655,7 @@ def test_readers_of_a_studys_stages_write_no_input_and_prep_writes_each_once(lap
     from femkit.programs.engines.elmer import parser
     written = []
     real = parser.write
-    monkeypatch.setattr(parser, "write", lambda handed: written.append(handed) or real(handed))
+    monkeypatch.setattr(parser, "write", lambda writer_input: written.append(writer_input) or real(writer_input))
     flow()
     assert written == []
     kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine="elmer")
@@ -3274,7 +3274,7 @@ def test_a_set_the_groups_check_stops_stops_alone_and_its_run_says_the_checks_re
 def test_a_failed_cut_fails_a_run_of_sets_before_any_set_runs(laplace, tmp_path, tripwire_dir):
     """Fails if a run of sets on two processes whose cut of its mesh fails — no `ElmerGrid` where it
     runs — goes on to start a set, rather than stopping before any, its `ended.json` saying why,
-    `cut-failed`, as a run of one set does (jobs.md § 4, block 12: "A failed cut stops the run before
+    `cut-failed`, as a run of one set does (jobs.md § 4, block 11: "A failed cut stops the run before
     the command, with its reason"; § 5.6: "Such a run is still one run")."""
     _solve_table(laplace, "ranks = 1", "ranks = 2")
     folder, job = a_loops_solve(laplace, tmp_path, tripwire_dir)

@@ -2,10 +2,9 @@
 # tool's place is a family of environments, by its name, or `engine`, a reserved name: the family of
 # the engine the study is prepared for. A family is the environments one definition makes: its plain
 # environment, named as its file, and its GPU environment, which its `[cuda]` part names (envs.md
-# § 3.5). Which of them a stage runs in is its job's: the GPU one where a stage of the job in that
-# family asks GPUs, else the plain one. Moving a tool is changing one name here: it changes no stage,
-# no record and no stage ID, since no stage's record holds where it runs (workflow.md § 4). Nothing
-# else says where a tool runs.
+# § 3.5). Which of them a stage runs in is its job's (jobs.md § 1.3). Moving a tool is changing one
+# name here: it changes no stage, no record and no stage ID, since no stage's record holds where it
+# runs (workflow.md § 4). Nothing else says where a tool runs.
 
 # Each stage kind: the study's table its stages ask their resources of (jobs.md § 1.2), whether a
 # stage of it runs one process (§ 1.1), whether it adds its table's wall to its job's (§ 1.2), and,

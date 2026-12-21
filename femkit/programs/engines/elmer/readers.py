@@ -32,7 +32,7 @@ import math
 import re
 from typing import TYPE_CHECKING
 
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import say
 
 if TYPE_CHECKING:
     from femkit.programs.outputs import Output

@@ -176,8 +176,7 @@ def project_file(opened: door.Opened) -> Any:
 def held(opened: door.Opened) -> door.Held | None:
     """`definitions.py` as the project opened holds it — the one file the layout declares the
     project file may hold at the project's top (projects.md §§ 2, 4); None where it is not there."""
-    (name,) = opened.layout.kinds[opened.layout.project_kind].optional
-    return opened.held_by(Address(opened.layout.project_kind, None)).get(name)
+    return opened.held_by(Address(opened.layout.project_kind, None)).get(opened.layout.script(opened.layout.project_kind))
 
 
 def environment(ctx: Context) -> str:
@@ -273,7 +272,7 @@ def _declared(opened: door.Opened, ctx: Context) -> Declared:
         if d.function not in functions:
             finding(name, "function", code="no-such-function", choices=closest(d.function, sorted(functions)),
                     sentence=say("{file} holds no function {function}{meant}", file=held_file.name if held_file
-                                 else "definitions.py", function=d.function, meant=meant(d.function, functions)))
+                                 else opened.layout.script(opened.layout.project_kind), function=d.function, meant=meant(d.function, functions)))
         elif functions[d.function].takes:
             found.append(checking.at_line(opened, held_file, Fault(functions[d.function].line, "takes-arguments",
                                                           say("{function}, which computes {name}, takes no arguments: "
@@ -584,7 +583,7 @@ class Ran:
             if f["definition"] is None:
                 out.append(checking.at_line(opened, d.held, Fault(f["line"], "function-failed",
                                                          say("{file} {reason}", file=d.held.name if d.held
-                                                             else "definitions.py", reason=reason))))
+                                                             else opened.layout.script(opened.layout.project_kind), reason=reason))))
                 continue
             name = f["definition"]
             where = say(" at {point}", point=points[f["point"]]) if points and f.get("point") is not None else say("")
@@ -594,7 +593,7 @@ class Ran:
                                     code="function-failed",
                                     sentence=say("{function}, which computes {name}, {reason}{where} ({file}{line})",
                                                  function=d.table[name].function, name=name, reason=reason,
-                                                 where=where, file=d.held.file if d.held else "definitions.py",
+                                                 where=where, file=d.held.file if d.held else opened.layout.script(opened.layout.project_kind),
                                                  line=line)))
         return out
 

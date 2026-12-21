@@ -1,5 +1,5 @@
 """The solve's groups check (geometry.md § 7.1, item 4; workflow.md § 2.1), run in the solve's run
-before the engine starts (`before`, jobs.md § 2; § 4, block 12):
+before the engine starts (`before`, jobs.md § 2; § 4, block 11):
 
     python check_groups.py ON_GROUPS GROUPS BEFORE
 

@@ -15,7 +15,7 @@ from femkit.core.operations import operations_root
 BIN = Path("bin")
 #: An environment's own python, by its path from the prefix: what runs femkit's own Python there —
 #: the web server's child, the control environment's femkit — and what a run script verifies it
-#: entered (web.md § 4; envs.md § 5.5; jobs.md § 4, block 9).
+#: entered (web.md § 4; envs.md § 5.5; jobs.md § 4, block 8).
 PYTHON = BIN / "python"
 
 

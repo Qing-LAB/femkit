@@ -139,7 +139,7 @@ two decks are the same: which build wrote a deck is not what it computes.
    environment's is the envs domain's. A run enters its environment by its
    name, as the earlier tool's run does, and records the install it
    entered as a fact of the run, never a reason to stop
-   ([`jobs.md`](../contracts/jobs.md) § 4, block 9). So a change to
+   ([`jobs.md`](../contracts/jobs.md) § 4, block 8). So a change to
    femkit's code, a rebuilt environment, a package a project adds, or a
    change on another route makes no card anew; a change to what a card
    reads of a declaration does. *Why:* the

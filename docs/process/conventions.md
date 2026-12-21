@@ -17,7 +17,7 @@ for code and configuration, and working practice;
 | Every fact has one home and one reader; the core is the only way to write a file, start a process or take a lock | 2, 3 |
 | The repository holds no user, machine or environment data | 4 |
 | Environment changes, cluster submissions and history are the person's decisions | 6 |
-| Work on disjoint files is split among helpers, each in its own worktree; the main line integrates and reviews; nothing edits a checkout a running check reads | 6 |
+| A step's work runs in series: its test design, one builder in its own worktree, one review at its end; nothing edits a checkout a running check reads | 6 |
 | What the person types, writes or sees is in the manual, changed in the same change, its examples run by the tests | 1 |
 | Every text the person reads is short, plain and on topic, in the manual's words ([`docs/README.md`](../README.md) § 3.2) | 7 |
 
@@ -121,10 +121,9 @@ top-level directory, a scientific observable or unit convention.
 
 **Find the one way first.** Before writing a helper, a reader, a builder or a
 style, find its concern in [`framework.md`](../contracts/framework.md) § 5,
-and the piece's recipe in § 6. A concern that is not there gains its one
-mechanism in its owner — the core where every domain needs it — and its row
-in § 5, in the same change; a second way beside an existing one is not
-finished work.
+which also says how a concern not there gains its one mechanism, and the
+piece's recipe in § 6; a second way beside an existing one is not finished
+work.
 
 - **Declarations, not branches.** Engines, environments, sources, builds,
   checks, manager kinds and scheduler kinds are data under a schema
@@ -214,27 +213,18 @@ framework.
 
 These hold for every change; a review checks each.
 
-- **Layers.** Imports point down: surfaces → registry → domains → programs
-  and readers → core, and inside each layer by its one order
-  ([`framework.md`](../contracts/framework.md) §§ 1, 1.1). No module imports
-  one above it, not even inside a function; a lower module uses a higher
-  one's answer only through a slot it declares itself, which its caller
-  fills or, at femkit's start, the registry. A piece lives at
-  the lowest layer that owns its concern and is named for what it does,
-  never after one of its users. A module is imported by its own name, one
-  way in a file, never renamed. Importing a module never probes, reads user
-  configuration, starts a process or writes a file.
+- **Layers.** Imports point down, surfaces → registry → domains → programs
+  and readers → core, by the order and the four rules of
+  [`framework.md`](../contracts/framework.md) §§ 1 and 1.1; importing a
+  module does no work.
 - **Surfaces translate.** No module outside `femkit/cli/` imports click; none
   outside `femkit/web/` imports flask; no domain module prints or reads a
   terminal.
-- **Through the core.** Files are written with `core.persist`, processes start
-  through `core.process` — `run`, or its one `Child` block — locks come from `core.locks`, declared files load
-  with `core.schema`. No second way exists. A program a run carries, which
-  cannot import `core.persist`, holds to the same rule with the modules that
-  travel beside it ([`framework.md`](../contracts/framework.md) § 1): it starts a
-  process through its copy of `process.run`, and writes its documents through
-  `documents.write`, a run's messages through `reporting.py`, a mesh through
-  the library whose format it is.
+- **Through the core.** Files are written, processes started, locks taken
+  and declared files loaded only through the core
+  ([`core.md`](../contracts/core.md)); a program a run carries holds to the
+  same rule with the modules that travel beside it
+  ([`framework.md`](../contracts/framework.md) § 1).
 - **Refuse, do not guess.** A missing choice or a disallowed state is a
   `Refusal` with `next` commands, never a default chosen silently — none
   where the request is refused as a whole, as when two of its options
@@ -243,18 +233,9 @@ These hold for every change; a review checks each.
   machine record says, or does not say, follows
   [`framework.md`](../contracts/framework.md) § 4.
 - **Environments through their manager.** A command femkit runs inside an
-  environment — an install step, a check — goes through the manager's own
-  mechanism, confined to the declared variables
-  ([`envs.md`](../contracts/envs.md) § 5); a job enters it as its run script
-  does, through the machine's preamble and the environment's activation
-  ([`jobs.md`](../contracts/jobs.md) § 4). Code
-  never sets `PATH` or `LD_LIBRARY_PATH` by hand, and never derives a prefix
-  from where a program lives. femkit itself runs on the control environment's
-  own `python`, isolated, with no activation; its web server's child enters
-  the `web` environment by the person's activation, then runs its `python`,
-  since the manager's `run` would close the socket it is handed
-  ([`envs.md`](../contracts/envs.md) § 5.5; [`web.md`](../contracts/web.md)
-  § 4).
+  environment enters it as [`envs.md`](../contracts/envs.md) § 5 says, and
+  never sets `PATH` or a library path by hand; femkit itself runs on the
+  control environment's own `python` ([`envs.md`](../contracts/envs.md) § 5.5).
 
 ## 4. Configuration and data
 
@@ -265,24 +246,24 @@ These hold for every change; a review checks each.
   femkit's one home, `FEMKIT_HOME`, every folder derived from it; the
   environments are the package manager's
   ([`config.md`](../contracts/config.md) § 2).
-- A test and a check by hand give femkit a home of its own by `FEMKIT_HOME`,
-  the manual's tool a home folder of its own with `FEMKIT_HOME` unset, and a
-  test definitions of its own through its context:
-  another folder for the same code, never a variable or a branch of femkit's
-  for a test ([`testing.md`](../contracts/testing.md) § 2.1).
+- A test and a check by hand give femkit a home of its own, never a
+  variable or a branch of femkit's for a test
+  ([`testing.md`](../contracts/testing.md) §§ 2.1, 4.1).
 - Scopes never merge: a person's preference, a probed machine fact and a
   project's intent each have their own file, and a reader reports the one file
   it used. A probe writes facts, never preferences; nothing guesses the
   person's activation lines or a scheduler's facts.
-- `projects/` and `work/` are the person's research data: never read as
-  evidence or test input. A test builds its own fixture.
+- `projects/` and `work/` are the person's research data
+  ([`PROJECT_CONTRACT.md`](../../PROJECT_CONTRACT.md) § 2). A test builds its
+  own fixture.
 
 ## 5. Tests
 
 What earns a test is [`testing.md`](../contracts/testing.md) § 3; how the
 suite runs, and each command that runs it, is § 4: only through the runner,
 `python tools/testrun.py run basic` inside the control environment, the web
-tier by `femkit web test`.
+tier by `femkit web test`. What the runner cannot yet select is a change to
+the runner, agreed like any other, never a harness written beside it.
 
 ## 6. Working practice
 
@@ -292,20 +273,11 @@ tier by `femkit web test`.
 - **A changed definition is solved whole before it is pushed.** After any
   change to a definition's packages or pins, every environment that includes
   it — each GPU environment too — is solved as a dry run with the manager kinds
-  femkit drives; a pin proven on one environment can make another unsolvable
-  (a CMake pin once made both GPU environments unsolvable through a profiler's
-  `krb5` pin).
+  femkit drives, since a pin proven on one environment can make another
+  unsolvable through a package only the other holds.
 - **A note is a lead, not evidence.** An old note, a code comment or another
   project's record is checked by a measurement now before anything is argued
   from it; what is not measured is said to be not measured.
-- **Tests keep the runner's discipline**
-  ([`testing.md`](../contracts/testing.md) § 4, its one home; the person,
-  2026-11-29: "make sure our test will always stay with this script rather
-  than using handcrafted test code", "discipline the test process so we
-  benefit from parallelism and good log practice"): every test session — a
-  helper's check and a reviewer's reproduction among them — is the
-  runner's, and what it cannot yet select is a change to the runner, agreed
-  like any other, never a harness written beside it.
 - **One cluster job per submission**, submitted deliberately, never a burst.
 - **Facts are checked, not assumed.** A claim about an upstream project, a
   tool or a machine is checked against its source, its documentation or a
@@ -315,13 +287,13 @@ tier by `femkit web test`.
 - **Uncommitted work is never discarded to undo an experiment**: the file is
   copied aside first and copied back.
 - **Published history is never rewritten.**
-- **Parallel helpers.** Work on disjoint files is split among helpers, each
-  on its own files in its own git worktree, briefed with its contract and its
-  tests. The main line keeps what touches shared files or the one set of real
-  environments, integrates each helper's result and reviews it against its
-  contract. Long checks — the field tier, an environment's validation, a
-  review — run in the background while other work goes on, and nothing edits
-  a checkout a running check reads.
+- **In series.** A step's work runs one part after another: its test
+  design first, then one builder in its own git worktree, briefed with its
+  contract and its tests, then the reading of the whole change and one review
+  at its end; the next step starts once the last has landed. Helpers run
+  side by side only when the person asks for it. Long checks — a test tier,
+  an environment's validation, a review — run in the background while other
+  work goes on, and nothing edits a checkout a running check reads.
 
 ## 7. Checklist
 

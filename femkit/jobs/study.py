@@ -626,7 +626,7 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     (translation.md § 5: "not checked by a run on `<engine>` yet"); and each line the match gives a
     row `approximated` or `left_out`, by its origin, with its row's note — each as the match found it
     (`identity.outcomes`, `inputs.noted`)."""
-    solves = [s for s in p.derived.stages.values() if s.handed is not None and s.address not in p.held_back]
+    solves = [s for s in p.derived.stages.values() if s.writer_input is not None and s.address not in p.held_back]
     if not solves:
         return []
     engine, study_name = p.req.engine, p.req.study
@@ -636,7 +636,7 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     recipe = study.cites(p.c.opened, "mesh", p.part.data.mesh)
     component = study.cites(p.c.opened, "component", p.part.data.component)
     definition = p.c.engines[engine]
-    taken = mesh_route(definition.route, study.given(component.data))
+    taken = mesh_route(definition.route, study.mesh_given(component.data))
     for one in (taken.stages if taken is not None and recipe is not None else ()):
         for key, row in getattr(p.c.tools.get(p.c.stages[one.kind].tool, {}).get(one.tool), "recipe", {}).items():
             stated = getattr(recipe.data, key, None)
@@ -695,10 +695,10 @@ def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput]:
     femkit and checked against femkit's own list."""
     definition = p.c.engines[p.req.engine]
     out = []
-    for handed in s.handed:
-        f = definition.parser_module.write(handed)
-        rendered = inputs.render(f, handed)
-        inputs.check(handed, f, rendered, definition)
+    for one in s.writer_input:
+        f = definition.parser_module.write(one)
+        rendered = inputs.render(f, one)
+        inputs.check(one, f, rendered, definition)
         out.append(writing.SolveInput(form=f, rendered=rendered))
     return out
 
@@ -707,7 +707,7 @@ def _step_inputs(p: Prep, ctx: Context) -> None:
     """Its fourth: each solve's input, made in the plan (`_input`), with no machine (workflow.md
     § 7) — none for a solve held back, whose grammar never runs (models.md § 7)."""
     for s in p.derived.stages.values():
-        if s.handed is not None and s.address not in p.held_back:
+        if s.writer_input is not None and s.address not in p.held_back:
             p.inputs[s.address] = _input(p, ctx, s)
 
 

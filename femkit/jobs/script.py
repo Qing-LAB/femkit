@@ -2,7 +2,7 @@
 script, `run.sh`; a job's script, `job.sh`; and, on a machine with a scheduler, the thin `submit.sh`
 around it.
 
-A stage's run script is the closed list `RUN` of fourteen blocks, in order — the person's earlier,
+A stage's run script is the closed list `RUN` of thirteen blocks, in order — the person's earlier,
 cluster-proven run script's. Each block is a function of what preparation resolved and returns its
 lines; nothing else writes a line of the script. It takes no count as an argument: every count is
 the request's, written in here. It runs in its stage folder, which it checks, and opens its own run:
@@ -43,10 +43,10 @@ from femkit.jobs.request import PYTHON, Share, wall_seconds
 from femkit.models.study import Resources
 
 #: The signals that stop a run, each logged and answered by an exit of 128 + its number with no
-#: ended.json; the two that are logged while the run goes on (jobs.md § 4, block 6).
+#: ended.json; the two that are logged while the run goes on (jobs.md § 4, block 5).
 STOP_SIGNALS = ("HUP", "INT", "QUIT", "ALRM", "TERM", "XCPU", "XFSZ", "VTALRM", "PROF")
 GOING_ON = ("USR1", "USR2")
-#: How long the exit trap waits for the monitor's closing lines, in seconds (jobs.md § 4, block 6).
+#: How long the exit trap waits for the monitor's closing lines, in seconds (jobs.md § 4, block 5).
 MONITOR_CLOSE = 10
 #: How often, in seconds, the exit trap looks whether the monitor opened its log, or closed.
 MONITOR_POLL = 0.1
@@ -75,7 +75,7 @@ def _literal(text: str) -> str:
 def coded(files: RunCatalogue, reason: str, early: bool = False, **values: str | Path) -> str:
     """The reason ``reason`` as `ended.json` records it (jobs.md § 5.1): its code and its sentence —
     the catalogue's words for it, after *stopped before its end* where the script stops on its own
-    before its end (``early``, block 6) — each value set apart, one double-quoted shell word holding
+    before its end (``early``, block 5) — each value set apart, one double-quoted shell word holding
     its JSON, each `Expanded` value the script's own expansion. Refused as `said` refuses it."""
     template = files.stop(reason, values)
     return coded_text(f"{files.stop('before-end', ())}: {template}" if early else template, reason, **values)
@@ -95,7 +95,7 @@ def coded_text(template: str, code: str, **values: str | Path) -> str:
 
 
 def stopping(files: RunCatalogue, reason: str, **values: str | Path) -> str:
-    """The script's stop for ``reason`` before its end (jobs.md § 4, block 6): its reason as
+    """The script's stop for ``reason`` before its end (jobs.md § 4, block 5): its reason as
     `ended.json` records it, then its words, which it says."""
     return f"stop {coded(files, reason, True, **values)} {said(files, reason, **values)}"
 
@@ -151,7 +151,7 @@ class StageScript:
     shares: tuple[Share, ...]
     roles: Mapping[str, str]             # each program every run carries, by its role, at its path in femkit's zip:
                                          # the opener, the reader of "finished", the run of sets and the monitor,
-                                         # each the registry's entry stating it (jobs.md § 1.1)
+                                         # each the entry of `programs.toml` stating it (jobs.md § 1.1)
     before: tuple[str, ...] | None = None
     cut: tuple[str, ...] | None = None    # the cut of the mesh it takes for its ranks, run where ranks > 1 (jobs.md § 4)
     inputs: tuple[str, ...] = ()          # its inputs, those femkit rendered read by their markers in a dry run
@@ -330,19 +330,19 @@ ADDRESS = ('started="\\"time\\": \\"$(now)\\", \\"host\\": $(json_text "$HOSTNAM
 #: one: a run's, and a job's, which a host that cannot ask its process reads (jobs.md §§ 4, 4.2, 5.1).
 WALL_HELD = f'[ -z "${{{documents.WALL}:-}}" ] || started+=", \\"wall\\": $(json_text "${{{documents.WALL}}}")"'
 #: The number of the job's start a run runs in, which `job.sh` exports once its start record is
-#: written, so each run names it in its own start record (jobs.md §§ 4, block 4; 4.2; 5.1).
+#: written, so each run names it in its own start record (jobs.md §§ 4, block 3; 4.2; 5.1).
 JOB_START_NUMBER = "FEMKIT_JOB_START_NUMBER"
 
 
 def wall_told(resources: Resources) -> list[str]:
     """The wall a request states, exported in seconds as `FEMKIT_WALL_S` — an outer one kept, as a
-    launch restating it sets it — or nothing where it states none (jobs.md §§ 4, block 10; 4.2; 5)."""
+    launch restating it sets it — or nothing where it states none (jobs.md §§ 4, block 9; 4.2; 5)."""
     seconds = wall_seconds(resources.wall) if resources.wall else None
     return [f'export {documents.WALL}="${{{documents.WALL}:-{seconds}}}"'] if seconds is not None else []
 
 
 def tee(s: Script) -> list[str]:
-    """5 — its standard output and error teed into its log, so a scheduler's output file holds
+    """4 — its standard output and error teed into its log, so a scheduler's output file holds
     them too; SIGPIPE ignored: a stop that kills the tee must not kill the script. A dry run opens
     no log."""
     return ['tee_pid=""',
@@ -372,15 +372,8 @@ def make_run(s: StageScript) -> list[str]:
             f'zip="$stage/"{q(s.files.name("zip"))}   # the stage folder\'s zip, until the opener copies it in']
 
 
-def withdrawn(s: StageScript) -> list[str]:
-    """3 — withdrawn: the launch-door gate. A run writes its own records, so a start by `bash job.sh`
-    is placed as one by `job launch` is (jobs.md § 4.4); the number is kept, so the blocks keep
-    theirs."""
-    return ["# withdrawn: the launch-door gate (jobs.md § 4, block 3)"]
-
-
 def started(s: StageScript) -> list[str]:
-    """4 — started.json, the run's first record and its address: the time, the host, this script's
+    """3 — started.json, the run's first record and its address: the time, the host, this script's
     process, its start time and the boot; with a scheduler, the job ID and the cluster; the wall it
     is told, `FEMKIT_WALL_S`; with a job, the number of the job's start it runs in,
     `FEMKIT_JOB_START_NUMBER`; and each role the scheduler granted, in femkit's names. The job's start,
@@ -397,7 +390,7 @@ def started(s: StageScript) -> list[str]:
 
 
 def traps(s: StageScript) -> list[str]:
-    """6 — one EXIT trap, run however the script ends: a script that stopped on its own before
+    """5 — one EXIT trap, run however the script ends: a script that stopped on its own before
     ended.json writes it, `stopped before its end`, with its reason; then the monitor is stopped
     and given its 10 seconds. One handler for every stop signal: it logs the signal into the log
     directly and exits 128 + its number, writing no ended.json. USR1 and USR2 are logged."""
@@ -448,7 +441,7 @@ def traps(s: StageScript) -> list[str]:
 
 
 def gpus(s: StageScript) -> list[str]:
-    """7 — with GPUs asked: the model the driver reports, added to started.json, no count; and,
+    """6 — with GPUs asked: the model the driver reports, added to started.json, no count; and,
     with no device visible — the scheduler's grant, else CUDA_VISIBLE_DEVICES, else the driver's
     own list — a stop with that reason."""
     n = s.resources.gpus
@@ -469,7 +462,7 @@ def gpus(s: StageScript) -> list[str]:
 
 
 def entry_block(env: Environment, what: str, files: RunCatalogue) -> list[str]:
-    """Enter ``env`` as block 8 enters any: a clean start, then its entry's lines — the machine's
+    """Enter ``env`` as block 7 enters any: a clean start, then its entry's lines — the machine's
     preamble verbatim, then the activation of the environment by its name, a failed one stopping the
     run — each absolute file the preamble sources checked readable first, and the manager whose own
     hook the shell function's form evaluates checked there; after the preamble, the activate
@@ -490,7 +483,7 @@ def entry_block(env: Environment, what: str, files: RunCatalogue) -> list[str]:
 
 
 def verifying(env: Environment, what: str, files: RunCatalogue) -> list[str]:
-    """Verify the environment entered, as block 9 does: the variable the manager's activation sets
+    """Verify the environment entered, as block 8 does: the variable the manager's activation sets
     names an environment of its name, and its own python is there; that prefix is `$prefix` from
     here on."""
     return [f'doing="verifying {what}"',
@@ -503,13 +496,13 @@ def verifying(env: Environment, what: str, files: RunCatalogue) -> list[str]:
 
 
 def enter(s: StageScript) -> list[str]:
-    """8 — a clean start, then enter the environment: the machine's preamble, then its activation of
+    """7 — a clean start, then enter the environment: the machine's preamble, then its activation of
     the environment by its name."""
     return entry_block(s.environment, f"the environment {s.environment.name}", s.files)
 
 
 def opener_words(s: StageScript) -> str:
-    """The opener's arguments, as block 9 runs it: the stage folder; the manifest of the prefix it
+    """The opener's arguments, as block 8 runs it: the stage folder; the manifest of the prefix it
     entered, where the envs domain's layout puts it (envs.md § 4.3); each record it reads and writes,
     by the catalogue's names; and each file it copies in, the catalogue's one list of them (jobs.md
     §§ 1.1, 4.1)."""
@@ -524,7 +517,7 @@ def opener_words(s: StageScript) -> str:
 
 
 def verify(s: StageScript) -> list[str]:
-    """9 — verify the environment entered, its own python — `{python}` from here on — and that the
+    """8 — verify the environment entered, its own python — `{python}` from here on — and that the
     command's program, and with ranks > 1 its launch line's, resolves inside its prefix; then run the
     opener, from the stage folder's zip, the run's one check that femkit's programs load here, which
     copies in the prepared files and links what the stage takes — where it does not exit 0, the run
@@ -562,9 +555,9 @@ def verify(s: StageScript) -> list[str]:
 
 
 def variables(s: StageScript) -> list[str]:
-    """10 — the environment's thread variables set to the threads per rank, its fixed variables to
+    """9 — the environment's thread variables set to the threads per rank, its fixed variables to
     their values; the job's wall, `FEMKIT_WALL_S`, as its job set it — an outer one kept over the
-    request's, where the request states one (jobs.md § 4, block 10)."""
+    request's, where the request states one (jobs.md § 4, block 9)."""
     d = s.definition
     set_to = {**{v: str(s.resources.threads) for v in d.thread_variables}, **d.fixed_variables}
     lines = [f"export {k}={q(v)}" for k, v in set_to.items()] + wall_told(s.resources)
@@ -572,7 +565,7 @@ def variables(s: StageScript) -> list[str]:
 
 
 def monitor(s: StageScript) -> list[str]:
-    """11 — the monitor, on `{python}` at nice 19 in the background, watching this script's own
+    """10 — the monitor, on `{python}` at nice 19 in the background, watching this script's own
     process, given the cores the run uses; its start and any error loading it into the log."""
     flags = ['--watch-pid "$$"', f"--cores {s.resources.cores}",
              *([f"--gpus {s.resources.gpus}"] if s.resources.gpus else []),
@@ -587,7 +580,7 @@ def monitor(s: StageScript) -> list[str]:
 
 
 def command(s: StageScript) -> list[str]:
-    """12 — where the request states a cut and it runs more than one rank, the cut first (`cut`);
+    """11 — where the request states a cut and it runs more than one rank, the cut first (`cut`);
     where the request states `before`, it next (`before`); then the command (`the_command`) — each
     after the last exited 0. For a run of sets, the cut once, then each set in turn (`each_set`)."""
     if s.sets:
@@ -597,7 +590,7 @@ def command(s: StageScript) -> list[str]:
 
 def cut(s: StageScript) -> list[str]:
     """The cut of the mesh a stage takes, for its ranks, where its request states one and it runs
-    more than one rank, its output to the run's log (jobs.md § 4, block 12): where it does not exit
+    more than one rank, its output to the run's log (jobs.md § 4, block 11): where it does not exit
     0, its status and its reason, `cut-failed`, kept, and nothing after it run — for a run of sets,
     no set (§ 5.6: it is one run). It writes into the run's own mesh folder, a folder of links the
     opener made (§ 4.1). The one writer of it, for a run and a run of sets alike."""
@@ -648,7 +641,7 @@ def the_command(s: StageScript, to: str = "") -> list[str]:
 
 
 def each_set(s: StageScript) -> list[str]:
-    """12, for a run of sets (jobs.md § 5.6): the cut once (`cut`), into the run's own mesh folder;
+    """11, for a run of sets (jobs.md § 5.6): the cut once (`cut`), into the run's own mesh folder;
     where it exited 0, the take-over of the sets done in the newest run — every set anew with `--cold`
     — by the run itself; then each set not taken over, in turn, in its own folder below the run's:
     its start, each file the run takes and each input its words name linked in by its name, then
@@ -684,7 +677,7 @@ def each_set(s: StageScript) -> list[str]:
 
 
 def check(s: StageScript) -> list[str]:
-    """13 — when the request states a check, however the command exited: the check (`the_check`).
+    """12 — when the request states a check, however the command exited: the check (`the_check`).
     For a run of sets, each set's check ran in its own folder: the run's own verdict and outputs are
     written from its sets (jobs.md § 5.6) — its exit the run's status, where the run's own blocks
     before its sets, the cut among them, exited 0."""
@@ -708,7 +701,7 @@ def the_check(s: StageScript) -> list[str]:
     output to check.log — so a failed solve's check reads its log and says why. The check writes its
     verdict, checked.json, and when passed — never for a command that did not exit 0 — outputs.json,
     its outputs made read-only (jobs.md § 2): the script computes nothing and records nothing of it;
-    its exit status says whether it held, for the script's own exit (block 14). The one writer of it,
+    its exit status says whether it held, for the script's own exit (block 13). The one writer of it,
     for a run and each set of a run of sets."""
     log = q(s.files.name("check_log"))
     return ['verdict=""',
@@ -731,9 +724,9 @@ def set_records(s: StageScript) -> str:
 
 
 def finishing(files: RunCatalogue, finished: str) -> list[str]:
-    """The one reader of "finished", ``finished`` by its path in femkit's zip, as block 14 runs it in
+    """The one reader of "finished", ``finished`` by its path in femkit's zip, as block 13 runs it in
     a run, after `{python}`: from the run's copy of femkit's zip, given the run's records it reads and
-    the one it writes, each by the catalogue's name (jobs.md § 4, block 14; § 5.2)."""
+    the one it writes, each by the catalogue's name (jobs.md § 4, block 13; § 5.2)."""
     return [files.name("zip"), finished, "--request", files.name("request"), "--ended", files.name("ended"),
             "--checked", files.record(documents.CHECKED), "--outputs", files.record(documents.OUTPUTS),
             "--writes", files.record(documents.FINISHED)]
@@ -748,7 +741,7 @@ def ended_record(files: RunCatalogue) -> str:
 
 
 def ended(s: StageScript) -> list[str]:
-    """14 — ended.json, the command's exit status and its reason, a code and its sentence where it has
+    """13 — ended.json, the command's exit status and its reason, a code and its sentence where it has
     one (jobs.md § 5.1); then, with the environment still entered, the one reader of "finished" on
     `{python}`, which writes `finished.json` where the run finished — what failed of it said in the
     log, never the script's exit. The script exits with the command's status, or with 1 when it was 0
@@ -791,9 +784,9 @@ def provenance(s: StageScript) -> list[str]:
 
 
 def dry_run(s: StageScript) -> list[str]:
-    """What `--dry-run` says, as shell lines, run at the end of block 9, once the environment is
+    """What `--dry-run` says, as shell lines, run at the end of block 8, once the environment is
     entered and verified and the opener said what it would copy and link (jobs.md § 4, blocks 1 and
-    9): what runs before the command, the command as it would start it, through its environment's
+    8): what runs before the command, the command as it would start it, through its environment's
     launch line where it would, and the check, each on the environment's own python, `$python` —
     and, whole, each input of the folder the words of what runs before it name, each set's own for a
     run of sets: a solve's groups check its `on_groups.json`, what it holds to the built geometry; each count and its source; the wall it is
@@ -885,7 +878,7 @@ def job_one_start(s: JobScript) -> list[str]:
 
 
 def job_traps(s: JobScript) -> list[str]:
-    """Its traps (jobs.md § 4.2, as a run script's block 6): one handler for every stop signal, which
+    """Its traps (jobs.md § 4.2, as a run script's block 5): one handler for every stop signal, which
     logs it, keeps its name for the end record, and exits 128 + its number once the stage that runs
     has stopped — the signal reaches that stage's whole process group, and no later stage starts; the
     exit trap set with its start (`job_one_start`) writes its end on the way out."""
@@ -1007,11 +1000,10 @@ def _said_at(line: NextLine) -> str:
 
 Block = tuple[int | None, str, Callable]   # its number in jobs.md § 4's table, or none; what it does; its lines
 
-#: A stage folder's run script: its fourteen blocks, in order (jobs.md § 4).
+#: A stage folder's run script: its thirteen blocks, in order (jobs.md § 4).
 RUN: tuple[Block, ...] = tuple((n, title, block) for n, (title, block) in enumerate((
     ("arguments, strict mode, in its stage folder", arguments),
     ("make the run", make_run),
-    ("withdrawn", withdrawn),
     ("started.json, the run's address", started),
     ("the run's log", tee),
     ("traps", traps),
@@ -1037,7 +1029,7 @@ JOB: tuple[Block, ...] = ((None, "arguments, strict mode, in its own folder", ar
 
 def render(s: Script) -> str:
     """The script of ``s``: its blocks in order, each under the line naming it. A run script's dry
-    run (`dry_run`) is declared before its blocks, so block 9 can call it."""
+    run (`dry_run`) is declared before its blocks, so block 8 can call it."""
     if isinstance(s, StageScript):
         lines = ["#!/bin/bash",
                  f"# The run script of {s.name}, made by femkit for {s.target.name} (jobs.md § 4). `bash "

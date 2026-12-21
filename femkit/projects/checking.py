@@ -284,7 +284,8 @@ class Checking:
                                                       what=Sentence.plain(what)))]
             return None, []
         try:
-            found = self.units.measure(value, self.definitions if definitions else None)
+            found = self.units.measure(value, self.definitions if definitions else None,
+                                       self.opened.layout.script(self.opened.layout.project_kind))
         except UnitError as exc:
             named = definitions and isinstance(value, str) and value.isidentifier() and exc.right is None
             held = sorted(n for n, d in self.dimensions.items() if n not in self.complex

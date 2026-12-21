@@ -193,7 +193,7 @@ the chain [`framework.md`](framework.md) § 7 tells whole.
 | key | what reads it |
 |---|---|
 | `paths.projects` | every project operation, which finds the projects root by it ([`projects.md`](projects.md) § 1). It is the person's decision ([ADR 0011](../decisions/0011-project-structure.md)) |
-| `build.cuda_architectures` | `env install`, for a build compiled for CUDA ([`envs.md`](envs.md) § 3.5). Both GPU environments have one. The default environments never read it |
+| `build.cuda_architectures` | `env install`, for a build compiled for CUDA: only a GPU environment has one, and a plain environment never reads it ([`envs.md`](envs.md) § 3.5) |
 | `build.jobs` | `env install`, for every build's compile ([`envs.md`](envs.md) § 4) |
 | `activation.preamble` | `job probe --write`, which copies it into the machine record's `settings`; from there it reaches each folder's run script, by the path [`framework.md`](framework.md) § 7.2 tells |
 | `activation.command` | The same path. A run script enters an environment by it, after the preamble ([`envs.md`](envs.md) § 5.4) |
@@ -247,10 +247,9 @@ form works on a machine is [`envs.md`](envs.md) § 5.4.
   On a cluster that is a login node's count, and inside an allocation it is
   the allocation's. A proposal is no default: while its key is unset,
   nothing applies. A proposal is written only when the person consents to
-  the plan that shows it. Where an environment lies is not a setting. The
+  the plan that shows it. Where an environment lies is not a setting: the
   package manager keeps femkit's environments where it keeps every other
-  ([`envs.md`](envs.md) § 3.1). So a cluster's small home quota is met by the
-  manager's own configuration (`envs_dirs`, `pkgs_dirs`), never by femkit's.
+  ([`envs.md`](envs.md) §§ 3.1, 5.3).
 - `paths.projects` has no default: it is the person's decision
   ([ADR 0011](../decisions/0011-project-structure.md)). While it is unset,
   `config init` asks for it on a terminal. The question says what its
@@ -276,9 +275,9 @@ form works on a machine is [`envs.md`](envs.md) § 5.4.
     ([`api.md`](api.md) § 4.1).
   - For a key left unset, the report says what that blocks and names the
     options, one step for each form of the command.
-- **A setting's next step is built in one place**, `config/settings.py`.
-  Where a command needs a key that is unset (§ 3.1 names what reads each
-  key), the next step is one of these:
+- **A setting's next step is built in one place**, `config/settings.py`,
+  by its one builder, `settings.steps`. Where a command needs a key that is
+  unset (§ 3.1 names what reads each key), the next step is one of these:
   - For a key the person states, it is `config init`, which asks for the key
     in words (`settings.asking`).
   - For a key `config init` proposes but cannot propose here, it is

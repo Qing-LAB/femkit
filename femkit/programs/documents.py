@@ -100,7 +100,7 @@ the fields below:
   the run finished (jobs.md § 5.2): the `time`;
 - `install` — the install of its environment a run entered, which the opener reads from the
   prefix's manifest and hands back, and the run script adds to `started.json` as `install` (jobs.md
-  §§ 4, block 9; 4.1; 5.1): the manifest's `install_fingerprint`, `lock_sha256` and `version`, each
+  §§ 4, block 8; 4.1; 5.1): the manifest's `install_fingerprint`, `lock_sha256` and `version`, each
   by the manifest's own name (envs.md § 4.3), and `why`, null; or, where none was read, each null
   and `why` none was, a sentence (`SENTENCE`);
 - `sets` — a run of sets' `sets.json`, its index (jobs.md § 5.6): each set's `name`, in order, and,
@@ -138,7 +138,7 @@ from femkit.core.sentence import Sentence, lines, say
 #: The monitor's closing record, which the run's state reads (jobs.md §§ 4.3, 5.2).
 CLOSED = "[MONITOR] job ended"
 #: The job's start in epoch seconds, and its wall in seconds counted from it, as the run script and
-#: its walk export them (jobs.md § 4, blocks 4 and 10), and the monitor reads them.
+#: its walk export them (jobs.md § 4, blocks 3 and 9), and the monitor reads them.
 JOB_STARTED = "FEMKIT_JOB_STARTED"
 WALL = "FEMKIT_WALL_S"
 
@@ -207,7 +207,7 @@ SETS = "sets"
 #: `<name>/` (jobs.md § 5.6).
 SET_INPUTS = "sets"
 #: The install of its environment a run entered, which the opener hands the run script for
-#: `started.json` (jobs.md §§ 4, block 9; 4.1): a run's record with no file of its own.
+#: `started.json` (jobs.md §§ 4, block 8; 4.1): a run's record with no file of its own.
 INSTALL = "install"
 #: The records a run holds each in a file of its own, which the run's catalogue names
 #: (`femkit/data/jobs/files.toml`).
@@ -218,7 +218,7 @@ RECORDS = (*FILED, INSTALL)
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
 SCHEMAS: dict[str, int] = {INPUTS: 3, CONTRACT: 3, GROUPS: 5, RECIPE: 2, REGIONS: 2, REPORT: 3, HANDED: 2,
                            PARAMETERS: 2, CHECKED: 4, OBSERVE: 9, READ: 2, RETURNED: 2, STATUS: 2, ENDED: 2}
-#: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
+#: The variable a check is told the command's exit status in (jobs.md § 4, block 12).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
 #: A piece of the frame's dimension, a body, with its faces, each by its tag: those on its surface and
@@ -454,7 +454,7 @@ def files_of(path: str) -> list[str]:
 
 def command_status() -> int:
     """The exit status of the command a check runs after, as the run script tells it (jobs.md § 4,
-    block 13); 0 where it tells none — a check run by hand."""
+    block 12); 0 where it tells none — a check run by hand."""
     held = os.environ.get(COMMAND_STATUS, "")
     return int(held) if held.lstrip("-").isdigit() else 0
 

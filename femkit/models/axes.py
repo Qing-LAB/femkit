@@ -262,7 +262,7 @@ def _computed(c: Checking, study: ProjectPart, key: str, function: str, found: V
     written = c.functions
     if function not in written:
         yield c.issue(study, *at, code="no-such-function", choices=closest(function, sorted(written)),
-                      sentence=say("{file} holds no function {function}{meant}", file=DEFINITIONS_FILE,
+                      sentence=say("{file} holds no function {function}{meant}", file=c.opened.layout.script(c.opened.layout.project_kind),
                                    function=function, meant=meant(function, written)))
         return
     if written[function]:
@@ -275,16 +275,12 @@ def _computed(c: Checking, study: ProjectPart, key: str, function: str, found: V
         line, why = failed
         yield c.issue(study, *at, code="function-failed",
                       sentence=say("{function}, which computes the axis {key}, {why} ({file}{line})", function=function,
-                                   key=key, why=why, file=DEFINITIONS_FILE,
+                                   key=key, why=why, file=c.opened.layout.script(c.opened.layout.project_kind),
                                    line=say(", line {line}", line=numeral(line)) if line else say("")))
         return
     values = c.axes.get(function)
     if values is not None:
         yield from _values(c, study, key, found, computed(values), si_unit(c, found))
-
-
-#: The file of a project's functions an axis's `function` names (models.md § 3).
-DEFINITIONS_FILE = "definitions.py"
 
 
 def si_unit(c: Checking, found: Varied) -> str | None:
@@ -585,7 +581,7 @@ def _handed_apart(c: Checking, study: ProjectPart) -> tuple[set[str], set[str]]:
 
 
 def label(c: Checking, study: ProjectPart, point: dict[str, Any]) -> str:
-    """The one name of a case or a set, by its values (workflow.md § 7, step 6; jobs.md § 5.6):
+    """The one name of a case or a set, by its values (models.md § 5.3; jobs.md § 5.6):
     each axis of ``point``, in the study's order, joined by `-` — written by the last name of its
     address, longer where two of the study's axes share it, with its value and its unit as the study
     writes it, in its file's form (`sentence.file_number`), never as a person reads it — a computed
@@ -618,12 +614,12 @@ def value_said(value: Any) -> str:
 
 #: What a folder's name holds of a case's or a set's label: letters, digits and `_ + = , . -`, nothing
 #: a shell, a JSON text or a scheduler's header would have to quote, so a run script names it as
-#: written (workflow.md § 7, step 6; jobs.md § 5.6).
+#: written (models.md § 5.3; jobs.md § 5.6).
 NAME_HOLDS = "A-Za-z0-9_+=,.-"
 
 
 def folder_name(text: str) -> str:
-    """``text`` as a folder's name holds it — a case's or a set's label (workflow.md § 7, step 6;
+    """``text`` as a folder's name holds it — a case's or a set's label (models.md § 5.3;
     jobs.md § 5.6), the design layer's name the run layer names its folders by (framework.md § 7.1):
     each character a step of a path cannot hold written `_`."""
     return re.sub(rf"[^{NAME_HOLDS}]", "_", text)
@@ -631,7 +627,7 @@ def folder_name(text: str) -> str:
 
 def short_names(keys: list[str]) -> dict[str, str]:
     """Each axis's address by its last name, one more name of its address before it while two of
-    ``keys`` share it (workflow.md § 7, step 6)."""
+    ``keys`` share it (models.md § 5.3)."""
     parts = {k: [p for p in k.replace(":", ".").split(".") if p] for k in keys}
     depth = {k: 1 for k in keys}
     while True:

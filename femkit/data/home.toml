@@ -3,8 +3,8 @@
 # femkit/core/dirs.py once a process, when first asked — never at import. The install script needs
 # it before Python runs, for the control environment's lock, and reads it from its data,
 # scripts/install-env-data.sh, which `femkit schema docs` writes from this file (envs.md § 8);
-# tools/manual.py reads that data to unset the home's variable in a session. Outside the home lie
-# only the projects root (`paths.projects`) and the `femkit` link, `env bootstrap`'s (envs.md § 8.3).
+# tools/manual.py reads that data to unset the home's variable in a session. What lies outside the
+# home is config.md § 2's list.
 
 # The variable that names the home; an empty value is unset, `~` is expanded, a relative path is
 # refused, naming it.

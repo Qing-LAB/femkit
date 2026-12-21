@@ -19,7 +19,7 @@ kind of document each is.
 
 | folder | holds |
 |---|---|
-| *(root)* | this index; [`design.md`](design.md) — mission, design values, the two layers and the glossary, scientific-data rules, settled choices |
+| *(root)* | this index; [`design.md`](design.md) — mission, design values, the glossary, scientific-data rules, settled choices |
 | `contracts/` | the contracts; [`contracts/framework.md`](contracts/framework.md) § 1's map says which sections each directory's work reads first, and § 2 which contract owns each concern |
 | `formats/` | the format pages, generated from the schema models and the declarations by `femkit schema docs`: every field of each file femkit reads or writes, the folders of its home, and its state machines; never edited by hand, and never kept in git |
 | `science/` | equations, assumptions, validity limits, citations, observable definitions |
@@ -29,11 +29,9 @@ kind of document each is.
 | `manual/` | the user manual: for the person using femkit — what to type, what to write, what femkit shows — rich in examples and diagrams |
 | `assets/` | images the documents and the README show |
 
-`formats/` is never kept in git. `femkit schema docs` writes it from
-femkit's own source, so it changes whenever that source does, and it is
-never lost: `env bootstrap` writes it on every machine the install script
-sets up. [`contracts/framework.md`](contracts/framework.md) § 5 says what
-else femkit generates and git never keeps, and why.
+`formats/` is never kept in git: `femkit schema docs` writes it from
+femkit's own source on every machine
+([`contracts/framework.md`](contracts/framework.md) § 5).
 
 ## 2. Rules for documents
 
@@ -118,29 +116,16 @@ someone changing it. Beyond the rules above:
 - **M3 — Diagrams everywhere.** Each chapter opens with a diagram of what it
   covers, and a diagram goes wherever a flow, a folder tree or how the files
   name each other is shown (E2).
-- **M4 — Accurate, by test.** The basic tests hold the manual to femkit
-  ([`contracts/testing.md`](contracts/testing.md) § 3):
-  - Every example marked as run is run in a temporary projects root, in its
-    chapter's order, and must print what the manual shows.
-  - A moment femkit prints differs between two runs, so it is compared as a
-    name, in the form femkit printed it: one moment wherever the chapter
-    shows it, and the one a later line types back.
-  - Every command and option the manual names exists, and every command
-    femkit has appears in it.
-  - Every link resolves. A link into `formats/` names a page `femkit
-    schema docs` writes.
-
-  An example is not a second home of a fact (D5): the tests hold it to
-  femkit's real output. For the full list of a file's keys, the manual
+- **M4 — Accurate, by test.** The basic tests hold the manual to femkit:
+  its examples run and print what it shows, its commands and options exist,
+  and its links resolve ([`contracts/testing.md`](contracts/testing.md)
+  § 3). An example is not a second home of a fact (D5): the tests hold it
+  to femkit's real output. For the full list of a file's keys, the manual
   links the format pages.
-- **M5 — The person's help points here.** A command's help, at its end, and
-  a file femkit gives the person, at its head, name once the manual's
-  chapter that explains them; a key's or an option's help is its sentence
-  alone — on the page, with the field's own section of the manual where the
-  manual explains it beyond that sentence. None cites a contract or the
-  plan; a message says what is not built yet in plain words, never by the
-  plan's section
-  ([`contracts/core.md`](contracts/core.md) § 2).
+- **M5 — The person's help points here.** A command's help and a file
+  femkit gives the person name once the manual's chapter that explains
+  them, and none cites a contract or the plan; a message says what is not
+  built yet in plain words ([`contracts/core.md`](contracts/core.md) § 2).
 - **M6 — Current.** A change to what the person types, writes or sees changes
   the manual in the same change
   ([`process/conventions.md`](process/conventions.md) § 1); what is not built
@@ -218,8 +203,8 @@ Moving or merging a document is a review, not a file move:
 
 ### Principles and process
 
-- [`design.md`](design.md) — why femkit exists, its design values, the two
-  layers of a calculation, the one glossary of femkit's names, the rules
+- [`design.md`](design.md) — why femkit exists, its design values, the one
+  glossary of femkit's names, the rules
   every stored scientific quantity follows, and the settled choices.
 - [`process/conventions.md`](process/conventions.md) — the order of work,
   design discipline, rules for code and configuration, working practice.
@@ -283,7 +268,7 @@ Moving or merging a document is a review, not a file move:
   once, each engine's route — how the phases become its stages — and the
   scheduler kinds.
 - [`contracts/config.md`](contracts/config.md) — where configuration lives —
-  femkit's one root, `FEMKIT_HOME`, and the two places outside it — what a
+  femkit's one root, `FEMKIT_HOME`, and what lies outside it — what a
   machine record is, and the page's theme the person chooses.
 - [`contracts/envs.md`](contracts/envs.md) — the one contract for femkit's
   environments and their deployment: what an environment is and its
@@ -305,7 +290,7 @@ Moving or merging a document is a review, not a file move:
   importing.
 - [`contracts/models.md`](contracts/models.md) — how a calculation is described
   once, a study naming no engine, solved by the engine chosen when it is
-  solved, matched against that engine's declared and proven abilities —
+  solved, matched against that engine's map, its rows declared and proven —
   proven for accuracy on easy exact benchmarks, never a convergence rate —
   decided on, customized and prepared, its input writer handed each value in
   the engine's units with its origin, and its observables computed after
@@ -319,9 +304,8 @@ Moving or merging a document is a review, not a file move:
   study's graph and where each axis is fed, a sweep that keeps the mesh a
   loop in its solve; `study prep`, writing every stage at once, `study
   flow`, `case list`, `case show`, a change's impact and `project save`.
-- [`contracts/translation.md`](contracts/translation.md) — how `study match`
-  and `study prep` turn the person's engine-neutral files into one engine's
-  instructions: the keys, each engine's map, route and parser, the
+- [`contracts/translation.md`](contracts/translation.md) — how the person's
+  engine-neutral files become one engine's instructions: the keys, each engine's map, route and parser, the
   engine's grammar and each line's outcome — `exact`, `approximated`,
   `left_out`, `unsupported`; the program package every engine whose input
   is a program shares; the folders, file names and naming rules it
@@ -402,8 +386,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   engine cannot take holds a solve back, with T, and decisions are
   withdrawn; by 0034: an engine's abilities are its map.
 - [`decisions/0009-web-front-end.md`](decisions/0009-web-front-end.md)
-  — the web front end is a React application with React Flow; amended
-  2026-12-14: built from its source where it is served, never kept in
+  — the web front end is a React application with React Flow; amended:
+  built from its source where it is served, never kept in
   git.
 - [`decisions/0010-describe-the-system.md`](decisions/0010-describe-the-system.md)
   — the page describes the system's structure; each part's detail is
@@ -474,7 +458,7 @@ Written on each machine by `femkit schema docs`, and never kept in git
 - [`decisions/0023-react-flow-draws-elk-places.md`](decisions/0023-react-flow-draws-elk-places.md)
   — the page's diagrams: React Flow draws, ELK places them from the graph's
   declared order, in a worker; its node editor's slots and copies amended
-  2026-11-29 by `web.md` § 2.2's assignment rule.
+  by `web.md` § 2.2's assignment rule.
 - [`decisions/0024-codemirror-text-editor.md`](decisions/0024-codemirror-text-editor.md)
   — the page's text editor on CodeMirror 6: findings at their keys, each
   key's help on hover, its allowed values suggested as the person types.
@@ -540,7 +524,7 @@ Written on each machine by `femkit schema docs`, and never kept in git
   yet" state, the loss sign, the axis classes and a solve held back on an
   approximated or unproven line withdrawn; amends 0008, 0016, 0019, 0025
   and 0027; amended by 0034: a key with no row femkit's defect, never a
-  finding; and on 2026-12-15, the person's: a condition or a source stands
+  finding; and by the person's decision: a condition or a source stands
   at the levels its formulation declares, a kind on another level an error
   of `project check`, `potential` held on a body as well as a face, and an
   element family that cannot build the unknown's space an error too.
@@ -552,7 +536,7 @@ Written on each machine by `femkit schema docs`, and never kept in git
   only the values its scripts read; amends 0008, 0013, 0021, 0025, 0027 and
   0033; amended by 0035: for an engine whose input is a program, the
   grammar spells the case's tables, and a row's section names how the
-  library applies its line; and on 2026-12-15, the person's: a map holds
+  library applies its line; and by the person's decision: a map holds
   rows only at the levels a kind stands on and the choices that can be
   built.
 - [`decisions/0035-an-engine-script-is-a-library-and-tables.md`](decisions/0035-an-engine-script-is-a-library-and-tables.md)
@@ -567,8 +551,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   environment, and no step merged into another; NGSolve meshing the shared
   geometry with Netgen; each engine's code carrying a version that only
   goes up; amends 0017, 0027, 0032 and 0034; amended by 0036: a serial
-  number for each program, not a stamp for an engine's package, withdrawn
-  on 2026-12-16; by 0037:
+  number for each program, not a stamp for an engine's package, withdrawn;
+  by 0037:
   the main loop, the tables' layout, a run's status and its read shared by
   every engine whose input is a program, a block run where the run layer's
   table says, and femkit's travelling programs one zip.
@@ -584,7 +568,7 @@ Written on each machine by `femkit schema docs`, and never kept in git
   fingerprint; amends 0016, 0021, 0025, 0027 and 0035; amended by 0037:
   its environment, its machine, and process counts, threads and GPUs leave
   a stage's record, the machine naming the run folder instead; by the
-  person on 2026-12-16: the serials withdrawn, femkit's code versioned by
+  person: the serials withdrawn, femkit's code versioned by
   git alone.
 - [`decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md`](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
   — what a case is, kept apart from how it runs: two layers, a stage's
