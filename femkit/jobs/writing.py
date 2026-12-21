@@ -13,19 +13,21 @@ A stage's request: the command — a solve's its form's — and `before` and the
 kind's filled slots with the core's one grammar (`render_arguments`, core.md § 2.1), each
 placeholder one of `stages.toml`'s closed list (`placeholders`, workflow.md § 2.1) — `{python}` and
 `{zip}` left the run's own (jobs.md § 2), each record of the run by its name in the catalogue of a
-run's files, `{part_script}` the script of the part it brings by the name the project layout fixes for it
-(`Layout.script`) — or one of the kind's documents or roles, or a program its tool gives; each femkit
-program by its path in femkit's one table of its programs, which femkit's zip holds it at (jobs.md § 1.1);
-the environment its job uses of the family its tool runs in, as placed (`environment`, jobs.md
-§ 1.3); `one_process` as the table says; the documents it is handed, the files of the part it brings and,
-for a solve, every file of its input as femkit rendered it, as its inputs; the outputs it gives, a
-check handed each it does not name after its arguments; a share for each input, taken from the stage
-before it, `placed` and what it `takes_from` as its kind declares, each linked into the run by its
-name; for a solve whose engine's route names a cut, the cut, its `{ranks}` the process count prep
-fixed (jobs.md § 4, block 11) — a program of a kind declared `by_role` handed each as
-`ROLE={share:NAME}`; and the stage's own counts, from the study's table its kind asks, one process
-where the table says so (`counts`, jobs.md § 1.2). Beside the request, the documents and `stage.json`,
-its record (workflow.md § 4).
+run's files, `{part_script}` the script of the part it brings by the name the project layout fixes
+for it (`Layout.script`) — or one of the kind's documents or roles, or a program its tool gives;
+each femkit program by its path in femkit's one table of its programs, which femkit's zip holds it
+at (jobs.md § 1.1); apart from them, each module of femkit's the script of the part it brings
+imports, by its path too, `imports`, a run fact read here from that script (`scripts.imports`;
+translation.md § 9; framework.md § 7.1); the environment its job uses of the family its tool runs
+in, as placed (`environment`, jobs.md § 1.3); `one_process` as the table says; the documents it is
+handed, the files of the part it brings and, for a solve, every file of its input as femkit rendered
+it, as its inputs; the outputs it gives, a check handed each it does not name after its arguments; a
+share for each input, taken from the stage before it, `placed` and what it `takes_from` as its kind
+declares, each linked into the run by its name; for a solve whose engine's route names a cut, the
+cut, its `{ranks}` the process count prep fixed (jobs.md § 4, block 11) — a program of a kind
+declared `by_role` handed each as `ROLE={share:NAME}`; and the stage's own counts, from the study's
+table its kind asks, one process where the table says so (`counts`, jobs.md § 1.2). Beside the
+request, the documents and `stage.json`, its record (workflow.md § 4).
 
 Each document a stage is handed is the one its record holds, built by identity's builders
 (`identity.built`) from the listed context alone; a solve's `parameters`, derived from its writer
@@ -279,6 +281,8 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
         name=f"{s.kind}-{cases.short(s.id)}", environment=placed.environment, command=command,
         inputs=sorted(files), resources=held,
         programs=sorted(identity.programs_in([s.program, s.check, s.before, ran], programs)),
+        imports=scripts.imports(opened, s.part) if opened is not None and s.part is not None
+        and kind.brings is not None else [],
         one_process=catalogue.tools(ctx).kinds[s.kind].one_process,
         outputs=outputs if reading else [artifacts[ty].file for ty in s.gives.values()],
         before=rendered(s.before), check=check, cut=rendered(s.cut), sets=s.sets if given is not None else None,

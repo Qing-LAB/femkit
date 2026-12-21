@@ -2,10 +2,11 @@
 a machine. The model is the one authority for every field (its format page, `docs/formats/jobs.md`).
 
 A stage folder's request runs one command in one environment, with its own counts — and names
-femkit's programs it runs, what the run must leave, the check that judges it, and the files it
-takes where another stage made them, each linked into the run by its name. A job folder's request
-lists its stages, in order, states the job's resources — its queue, wall and memory, and the largest
-counts its stages ask — and the line the job ends with (jobs.md § 1.2). Every path is relative to the
+femkit's programs it runs, the modules of femkit's the person's script it brings imports, what the
+run must leave, the check that judges it, and the files it takes where another stage made them,
+each linked into the run by its name. A job folder's request lists its stages, in order, states the
+job's resources — its queue, wall and memory, and the largest counts its stages ask — and the line
+the job ends with (jobs.md § 1.2). Every path is relative to the
 folder that holds the request, so a run folder moved whole keeps working.
 """
 
@@ -135,6 +136,10 @@ class JobRequest(Model):
     programs: list[Annotated[str, matching(PROGRAM)]] = Field(
         default_factory=list, description="femkit programs the command or its check runs, each by its path in "
                                           "femkit/; prep writes each into femkit's zip")
+    imports: list[Annotated[str, matching(PROGRAM)]] = Field(
+        default_factory=list, description="the modules of femkit's the person's script the stage brings imports, "
+                                          "each by its path in femkit/; prep writes each into femkit's zip",
+        json_schema_extra={"doc": "translation.md § 9"})
     one_process: bool = Field(default=False, description="the command runs one process, with `ranks = 1`, even inside "
                                                          "a job that asks for more")
     outputs: list[File] = Field(default_factory=list, description="the files the command must leave; once its check "
@@ -171,8 +176,8 @@ class JobRequest(Model):
         walks = [k for k in ("stages",) if getattr(self, k) is not None]
         if walks:
             problems += [((key,), say("a job's folder runs its stages' own scripts and states no {key}", key=key))
-                         for key in ("environment", "command", "inputs", "programs", "outputs", "before", "check",
-                                     "shares")
+                         for key in ("environment", "command", "inputs", "programs", "imports", "outputs", "before",
+                                     "check", "shares")
                          if getattr(self, key)]
             if self.one_process:
                 problems.append((("one_process",), say("a job's folder runs no process of its own")))

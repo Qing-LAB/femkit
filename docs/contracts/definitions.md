@@ -335,7 +335,9 @@ files (§ 2.2), it checks what only the registry can:
 
 - each state table's operations, by their names and their requests'
   fields;
-- the layout, by its own rules ([`projects.md`](projects.md) § 4);
+- the layout, by its own rules ([`projects.md`](projects.md) § 4), and
+  that each module of femkit's it lets a script import is an entry of
+  femkit's table of its programs ([`translation.md`](translation.md) § 9);
 - each stage kind against the layout, as its one reader reads it: that the
   part kind it `brings` is one the layout declares, and that a kind naming
   `{part_script}` brings a part that holds a script. The person's script is

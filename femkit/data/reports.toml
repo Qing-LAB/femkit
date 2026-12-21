@@ -13,7 +13,7 @@ listed = "{project}: {names} your scripts read; a study adds more"
 listed_for = "{project}, for the study {study}: {names} your scripts read"
 
 [lines."project.stubs"]
-written = "{project}: wrote {files} into {folder}; put {path} on Python's path"
+written = "{project}: wrote {files} into {folder}; put that folder on Python's path"
 not_written = "{project}: wrote nothing"
 
 [lines."study.flow"]

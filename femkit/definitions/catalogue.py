@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, fields
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterator, Mapping
 
 from femkit.core import actions, persist
@@ -1025,6 +1025,17 @@ def program_source(path: str) -> Path:
     """Where a program a stage's job or a check runs lies, by its path from the femkit package
     (workflow.md § 2.1)."""
     return Path(documents.__file__).resolve().parent.parent / path
+
+
+def program_files(held: list[str]) -> dict[str, bytes]:
+    """The files of femkit's that hold the programs and modules ``held``, each by its path from the
+    femkit package, with its bytes as femkit's checkout holds it: the `__init__.py` of each package on
+    their way, taken from the paths alone, in order, then each of ``held``, in its order (jobs.md
+    § 1.1) — what a run's zip holds of femkit's, and what `project stubs` writes of the modules a
+    script may import (translation.md § 9)."""
+    packages = dict.fromkeys(str(PurePosixPath(package, "__init__.py")).removeprefix("./")
+                             for p in held for package in PurePosixPath(p).parents)
+    return {p: persist.read_bytes(program_source(p)) for p in [*sorted(packages), *held]}
 
 
 def artifacts(ctx: Context) -> dict[str, Artifact]:

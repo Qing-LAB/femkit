@@ -161,7 +161,10 @@ rule: "when a machine is set for a job, it is set, no changing".
    2026-12-16, the person's answers:* the zip modules lie in one folder at
    the project's root, `modules/`, and every script may import them;
    `geometry.py` and `observe.py` may import any module of Python's
-   standard library.
+   standard library. *Amended 2026-12-21, the person's "yes, write 14x
+   that way":* `definitions.py` and `observe.py` may import two of
+   femkit's own modules, its store and its comparison, which femkit's zip
+   carries ([`translation.md`](../contracts/translation.md) § 9).
 4. **The whole sequence runs on its own.** A study has two kinds of job:
    its geometry job, and one job for each case. A job is a job folder and
    its script, `job.sh`, which runs its stages' run scripts, `run.sh`, in

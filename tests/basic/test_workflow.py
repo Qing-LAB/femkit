@@ -2833,7 +2833,10 @@ def test_project_stubs_writes_the_module_and_its_stub_where_a_script_run_by_hand
     every study of the project; or if a second run does not write the folder again (translation.md
     § 9: "`femkit project stubs` writes the module into your project ... With that folder on Python's
     path, the module reads `values.json` in the folder you run in"; § 10: "The folder is femkit's,
-    written again on each run")."""
+    written again on each run"); or if it does not write femkit's store and comparison, with every
+    module their chain reaches, under `.femkit/python/femkit/`, where that script imports each by its
+    full name (translation.md § 9: "it writes each module of femkit's a script may import (above),
+    with every module its chain reaches")."""
     import ast
     import sys
     assert kit.apply("project.stubs", project="laplace_square").ok()
@@ -2848,13 +2851,17 @@ def test_project_stubs_writes_the_module_and_its_stub_where_a_script_run_by_hand
             if isinstance(n, ast.AnnAssign)} == declared                  # written again
     assert prepped().ok()
     (geometry,) = (run_folder(laplace) / "geometry").iterdir()
-    ran = subprocess.run([sys.executable, "-c", "import json\nimport project.definitions as defs\n"
-                                                "print(json.dumps(defs.frame.side))"],
+    ran = subprocess.run([sys.executable, "-c", "import json\nimport sys\nimport project.definitions as defs\n"
+                                                "import femkit.programs.store\nimport femkit.programs.compare\n"
+                                                "print(json.dumps([defs.frame.side, sorted(m.__file__ for n, m in "
+                                                "sys.modules.items() if n == 'femkit' or n.startswith('femkit.'))]))"],
                          cwd=geometry, capture_output=True, text=True, timeout=60,
                          env={**os.environ, "PYTHONPATH": str(python)})
     assert ran.returncode == 0, ran.stderr
     (handed,) = documents.read(str(geometry / "values.json"), documents.DEFS)["sets"]
-    assert json.loads(ran.stdout) == handed["defs"]["frame"]["side"]
+    side, imported = json.loads(ran.stdout)
+    assert side == handed["defs"]["frame"]["side"]
+    assert imported and all(Path(f).is_relative_to(python / "femkit") for f in imported)
 
 
 @pytest.mark.parametrize("name", ["os", "json"])
@@ -2977,6 +2984,60 @@ def test_a_zip_module_a_script_imports_is_part_of_what_its_stage_is_made_from(la
                                                     "def side():\n    return 1 * defs.frame.side\n"})
     after = ids()
     assert of_kind(after - before, "geometry") and of_kind(before - after, "geometry")
+
+
+@pytest.mark.parametrize("own", [False, True], ids=["in-observe.py", "in-a-zip-module"])
+def test_an_observe_stage_carries_each_module_of_femkits_its_script_imports_at_prep_and_at_refresh_and_one_importing_none_carries_none(
+        slab, here, definitions, own):
+    """Fails if an observe stage whose `observe.py`, or a module of the project's own it imports,
+    imports femkit's comparison does not carry it in its zip, where its run imports it as
+    `femkit.programs.compare`, or does not name it in its request's `imports`; if the zip it records
+    in `prepared.json` is not the one it holds; if a stage whose script imports none of femkit's
+    modules carries it (translation.md § 9: "an observe stage's zip carries each of them its script
+    imports, itself or through a module of your own"; "A stage whose script imports neither carries
+    only what its programs need"; jobs.md §§ 1.1, 2); or if prep, refreshing such a stage once it
+    finished and femkit's code changed, writes it a zip without them, so its run launched `--cold`
+    cannot import them (jobs.md § 3: refresh writes "its zip, of the programs and the modules its
+    own request names")."""
+    energies = slab / "observables" / "layer_energies" / "observe.py"
+    if own:
+        kit.zip_module(slab, "readers", {"readers.py": "from femkit.programs import compare\n\n\n"
+                                                      "def compared(a, b):\n    return compare.compare(a, b)\n"})
+        kit.rewrite(energies, "import project.definitions as defs\n", "import project.definitions as defs\nimport readers\n")
+    else:
+        kit.rewrite(energies, "import project.definitions as defs\n",
+                    "import project.definitions as defs\nimport femkit.programs.compare as compare\n")
+
+    def origin(zip_: Path) -> str | None:
+        """Where `femkit.programs.compare` is found with the zip ``zip_`` alone before Python's own."""
+        found = subprocess.run([sys.executable, "-I", "-c",
+                                "import importlib.util, json, sys\n"
+                                f"sys.path[:0] = [{str(zip_)!r}]\n"
+                                "spec = importlib.util.find_spec('femkit.programs.compare')\n"
+                                "print(json.dumps(spec.origin if spec else None))"],
+                               capture_output=True, text=True, timeout=60)
+        assert found.returncode == 0, found.stderr
+        return json.loads(found.stdout)
+
+    assert prepped("slab").ok()
+    folders = sorted((run_folder(slab) / "observe").iterdir())
+    importing = [f for f in folders if (f / "observe.py").read_bytes() == energies.read_bytes()]
+    assert importing and len(importing) < len(folders)          # each part's observe stages prepared
+    for folder in [*importing, *(f for f in folders if f not in importing)]:
+        zip_ = folder / files().name("zip")
+        imports = folder in importing
+        assert origin(zip_) == (str(zip_ / "femkit" / "programs" / "compare.py") if imports else None)
+        assert runs.request_of(ctx(), folder).imports == (["programs/compare.py"] if imports else [])
+        prepared = json.loads((folder / files().name("prepared")).read_text(encoding="utf-8"))
+        assert prepared["files"][files().name("zip")] == persist.digest(zip_.read_bytes())
+    stage = importing[0]
+    kit.finished_run(stage)
+    kit.toml_changed(definitions / "programs.toml",                  # a newer femkit: compare's chain is longer
+                     lambda programs: programs["programs/compare.py"]["modules"].append("programs/stages/carry.py"))
+    assert prepped("slab").ok()
+    assert kit.run("job.status", dir=str(stage)).state == "refreshed"
+    zip_ = stage / files().name("zip")
+    assert origin(zip_) == str(zip_ / "femkit" / "programs" / "compare.py")
 
 
 def test_the_frame_read_whole_is_handed_every_length_in_a_geometry_as_in_an_observe_stage(laplace, here):

@@ -104,14 +104,18 @@ manual = "3-write-each-part.md"
 # reads — `definitions`, each of the person's definitions as `defs.<name>`, and each of femkit's —
 # and, where a script reads only some definitions as `defs.<name>`, the dimensions they may have,
 # `angle` or `number`, a real number never an array or a complex one (`real`). Beside it, whether
-# it may import any module of Python's standard library (the person, 2026-12-16; models.md § 2), and
-# whether it holds only imports and functions, each femkit's program calls (`functions`).
+# it may import any module of Python's standard library (the person, 2026-12-16; models.md § 2);
+# the modules of femkit's it may import, each by its full name, an entry of femkit's table of its
+# programs (`femkit`; translation.md § 9) — the store and its comparison, never in a geometry script,
+# whose environment, Gmsh's, declares neither netCDF4 nor xarray; and whether it holds only imports
+# and functions, each femkit's program calls (`functions`).
 
 [defs]
 tables = ["frame", "constants", "materials", "groups", "conditions", "sources", "mesh", "numerics", "engine"]
 
 [defs.scripts."definitions.py"]
 reads = ["definitions"]
+femkit = ["femkit.programs.store", "femkit.programs.compare"]
 functions = true
 
 [defs.scripts."geometry.py"]
@@ -124,6 +128,7 @@ stdlib = true
 reads = ["definitions", "frame", "constants", "materials", "groups", "conditions", "sources", "mesh", "numerics",
          "engine"]
 stdlib = true
+femkit = ["femkit.programs.store", "femkit.programs.compare"]
 functions = true
 
 # Where each of femkit's tables under `defs` finds its names (translation.md §§ 4, 10): those femkit's
@@ -196,12 +201,13 @@ writer = "femkit"
 moves = "yes"
 
 # femkit's own folder in a project: in a demo, its record of the template; in every project, what
-# `project stubs` writes, the module your scripts import and its stub, `python/project/`, for a script
-# run by hand and for your own editor (translation.md §§ 9, 10).
+# `project stubs` writes, `python/`, the folder a script run by hand and your own editor put on
+# Python's path: the module your scripts import and its stub, under `project/`, and the modules of
+# femkit's a script may import, under `femkit/` (translation.md §§ 9, 10).
 [folders.".femkit"]
 writer = "femkit"
 moves = "local"
-holds = { stubs = "python/project" }
+holds = { stubs = "python" }
 
 # In a demo: what each replacement moved aside, as it stood, one folder by its moment (projects.md § 7);
 # each holding the run folders as they stood, where a job going is found as in `runs/` (projects.md § 4).

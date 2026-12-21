@@ -763,10 +763,10 @@ def definitions_file(opened: Opened, study: str) -> str:
 
 
 def stubs_folder(layout: Layout) -> str:
-    """femkit's folder of the module every script of the person's imports and its stub, from the
-    project's folder (translation.md §§ 9, 10), as the layout declares the folder that holds it:
-    `.femkit/python/project` — what `project stubs` writes, its parent the folder a script run by hand
-    puts on Python's path."""
+    """femkit's folder a script of the person's run by hand puts on Python's path, from the project's
+    folder (translation.md §§ 9, 10), as the layout declares the folder that holds it:
+    `.femkit/python` — what `project stubs` writes, the module every script imports and its stub
+    under `project/`, the modules of femkit's a script may import under `femkit/`."""
     return schema.render(layout.formed("stubs"), {})
 
 

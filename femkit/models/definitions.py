@@ -10,7 +10,8 @@ of the project's `definitions.py`.
 - **`definitions.py`, read without running it** (by the one static reader of a script of the
   person's, `femkit/models/scripts.py`): its top level holds only imports and functions; it imports
   only `project.definitions`, as `defs`, the modules `model_prep` declares it provides, `math` and
-  `cmath`, and the project's own zip modules; each function's line, whether it takes arguments, each
+  `cmath`, the project's own zip modules, and the modules of femkit's its row of the layout names
+  (translation.md § 9); each function's line, whether it takes arguments, each
   `defs.<name>` it reads and each of the file's functions it calls — so each computed definition's
   reads, through every function it calls, give their order and their circles (`declared`). It reads
   the person's definitions alone: a name of femkit's tables under `defs`, `read-not-here`.
@@ -103,7 +104,8 @@ DEFINITIONS = "definitions"
 #: The file that program writes the values into, a file of the one store (models.md § 3).
 VALUES = f"values{store.SUFFIX}"
 #: The modules the file of the project's computed definitions' functions may import beside
-#: `project.definitions`, its project's own and those `model_prep` declares (models.md § 3).
+#: `project.definitions`, its project's own, those `model_prep` declares and the modules of femkit's
+#: its row of the layout names (models.md § 3; translation.md § 9).
 ALWAYS = ("math", "cmath")
 Plain = int | float | complex          # a value as a function reads it, and returns it: in SI
 
@@ -188,7 +190,8 @@ def environment(ctx: Context) -> str:
 
 def provided(ctx: Context) -> list[str]:
     """The modules `model_prep` provides, as its declaration lists them: what `definitions.py`
-    may import beside `project.definitions`, `math` and `cmath`."""
+    may import beside `project.definitions`, `math`, `cmath` and the modules of femkit's its row of
+    the layout names."""
     return list(catalogue.environments(ctx)[environment(ctx)].provides.modules)
 
 

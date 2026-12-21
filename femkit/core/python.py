@@ -11,11 +11,14 @@ Python does not read; `top-level`, where its caller allows only imports and func
 statement at its top level that is neither, which would run something as the file is read; the
 given module's code (`Given.code`), any other use of the given module — `getattr(m, name)`,
 `vars(m)`, the module handed to a function, set or named again, another name for it, a name imported
-from it; `bad-import`, an import of anything but what its caller allows — the modules it names, the
-ones always allowed beside them, any module of Python's standard library where it allows them, and
-the local modules — each said with what would let the file import it, where its caller says what
-would. The signature each function must have, and which chains the file may read, are its caller's
-to hold it to (`arguments`, `chains`).
+from it; `bad-import`, an import of anything but what its caller allows — the modules it names and
+the ones always allowed beside them, each by its full name with every module below it (`a.b` allows
+`a.b.c`, never `a`), any module of Python's standard library where it allows them, and the local
+modules; an import from a package, `from a import b`, where each module it names, `a.b`, is one of
+these — each said with what would let the file import it, where its caller says what would. Which
+of the modules its caller names the file imports, it records (`imports`). The signature each
+function must have, and which chains the file may read, are its caller's to hold it to
+(`arguments`, `chains`).
 
 Standard library only, and the message renderer, by which each fault says its sentence (core.md
 § 12).
@@ -71,7 +74,8 @@ class Fault:
 class Written:
     """A file read without running it: each function by its name, every chain of the given module it
     reads with its first line, each local module it imports, read the same way, by its name, each name
-    it binds to such a module or to a name of one, and every fault."""
+    it binds to such a module or to a name of one, each of the modules its caller names that it
+    imports, and every fault."""
 
     functions: dict[str, Function]
     faults: tuple[Fault, ...]
@@ -80,6 +84,8 @@ class Written:
     bound: dict[str, str] = field(default_factory=dict)     # each name it binds to a local module, or a
                                                             # name of one: `helpers` → `helpers`, `halved` →
                                                             # `helpers.halved`
+    imports: frozenset[str] = frozenset()                   # each module its caller names (`modules`,
+                                                            # `always`) that it imports, by that name
 
     def reads(self, name: str) -> dict[str, int]:
         """Every chain of the given module the function ``name`` reads, through each function it calls —
@@ -111,20 +117,26 @@ class Written:
                 out.setdefault(chain, line)
         return out
 
+    def every_import(self) -> frozenset[str]:
+        """Each module its caller names that the file imports, or a local module it imports in turn."""
+        return self.imports.union(*(module.imports for module in self.within.values()))
+
 
 def read(text: str, *, name: str, modules: Iterable[str], gives: Given | None = None,
          always: Iterable[str] = (), stdlib: bool = False, functions_only: bool = True,
          own: Mapping[str, str] | None = None, packages: Iterable[str] = (),
-         beyond: Callable[[str], Sentence] | None = None) -> Written:
+         beyond: Callable[[str], Sentence | None] | None = None) -> Written:
     """``text``, the file ``name``, read without running it: each function at its top level; every
     chain of the module ``gives`` it reads, anywhere, where it imports it as ``gives`` says; and each
     fault — a text Python does not read; with ``functions_only``, a statement at its top level that is
     neither an import nor a function; a use of the given module that is no chain of names; an import of
-    anything but the given module, ``modules``, ``always``, any module of Python's standard library with
-    ``stdlib``, and each local module ``own`` holds, by its name, with its text — those of ``packages``
-    each a package, against which a relative import inside it resolves: said with what would be right,
-    ``beyond`` of the top-level module it names, where its caller can say what would let the file import
-    it. Each module of ``own`` the file imports is read the same way, into `within`."""
+    anything but the given module, ``modules`` and ``always``, each by its full name with every module
+    below it, any module of Python's standard library with ``stdlib``, and each local module ``own``
+    holds, by its name, with its text — those of ``packages`` each a package, against which a relative
+    import inside it resolves: said with what would be right, ``beyond`` of the top-level module it
+    names, where its caller can say what would let the file import it. Each module of ``own`` the file
+    imports is read the same way, into `within`; each of ``modules`` and ``always`` it imports, into
+    `imports`."""
     own, packages = dict(own or {}), frozenset(packages)
     within: dict[str, Written] = {}
     settings = dict(modules=modules, gives=gives, always=always, stdlib=stdlib, own=own, beyond=beyond)
@@ -138,12 +150,12 @@ def read(text: str, *, name: str, modules: Iterable[str], gives: Given | None = 
         held, more = _read_one(own[module], name=module, package=package, functions_only=False, **settings)
         within[module] = held
         walking += [m for m in more if m not in within]
-    return Written(found[0].functions, found[0].faults, found[0].chains, within, found[0].bound)
+    return Written(found[0].functions, found[0].faults, found[0].chains, within, found[0].bound, found[0].imports)
 
 
 def _read_one(text: str, *, name: str, package: str | None, modules: Iterable[str],
               gives: Given | None, always: Iterable[str], stdlib: bool, functions_only: bool,
-              own: Mapping[str, str], beyond: Callable[[str], Sentence] | None) -> tuple[Written, list[str]]:
+              own: Mapping[str, str], beyond: Callable[[str], Sentence | None] | None) -> tuple[Written, list[str]]:
     """One file read (`read`), and each local module it imports, by its name. ``package`` is the
     package of a local module, against which a relative import in it resolves; none for the file read
     first, in which a relative import is no import it may make."""
@@ -170,10 +182,23 @@ def _read_one(text: str, *, name: str, package: str | None, modules: Iterable[st
     said = _said(module, alias, modules, always, stdlib)
     imported: list[str] = []
     bound: dict[str, str] = {}
+    imports: set[str] = set()
+
+    def named_by(imported_: str) -> set[str]:
+        return {m for m in allowed if imported_ == m or imported_.startswith(m + ".")}
 
     def lets(imported_: str) -> bool:
         top = imported_.split(".")[0]
-        return top in allowed or (stdlib and top in sys.stdlib_module_names) or _owned(imported_, own) is not None
+        return bool(named_by(imported_)) or (stdlib and top in sys.stdlib_module_names) \
+            or _owned(imported_, own) is not None
+
+    def named_from(node: ast.ImportFrom, source: str | None) -> list[str]:
+        """Each module an import from ``source`` names, where ``source`` is no module it may import, a
+        package: `from a import b, c` names `a.b` and `a.c`; none for a relative import, an import from
+        a module it may import, or `*`."""
+        if source is None or node.level or lets(source) or any(a.name == "*" for a in node.names):
+            return []
+        return [f"{source}.{a.name}" for a in node.names]
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -183,6 +208,7 @@ def _read_one(text: str, *, name: str, package: str | None, modules: Iterable[st
                     if a.name != module or a.asname != alias:
                         faults.append(_not_a_chain(node.lineno, name, gives))
                 elif lets(a.name):
+                    imports.update(named_by(a.name))
                     imported += _owned_all(a.name, own)
                     if _owned_all(a.name, own):
                         bound[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
@@ -192,18 +218,21 @@ def _read_one(text: str, *, name: str, package: str | None, modules: Iterable[st
                                                                        allowed=said, right=_right(a.name, beyond))))
         elif isinstance(node, ast.ImportFrom):
             source = _resolved(node, package)
+            named = named_from(node, source)
             if module is not None and not node.level and (source == module or source == module.split(".")[0]
                                                           or source.startswith(module + ".")):
                 faults.append(_not_a_chain(node.lineno, name, gives))
             elif source is None or (node.level and not _owned_all(source, own)
                                     and not any(f"{source}.{a.name}" in own for a in node.names)) \
-                    or not (node.level or lets(source)):
+                    or not (node.level or lets(source) or (named and all(map(lets, named)))):
                 shown = f"{'.' * node.level}{node.module or ''}"
                 right = _right(node.module or "", beyond) if not node.level else say("")
                 faults.append(Fault(node.lineno, "bad-import", say("{file} imports from {imported}, and may import "
                                                                    "only {allowed}{right}", file=name,
                                                                    imported=shown, allowed=said, right=right)))
             else:
+                if not node.level:
+                    imports.update(set().union(*map(named_by, named)) if named else named_by(source))
                 imported += _owned_all(source, own)
                 for a in node.names:
                     if (m := _owned(f"{source}.{a.name}", own)) is not None:
@@ -212,7 +241,7 @@ def _read_one(text: str, *, name: str, package: str | None, modules: Iterable[st
                         bound[a.asname or a.name] = f"{source}.{a.name}"
     chains, others = _chains(tree, held_alias)
     faults += [_not_a_chain(line, name, gives) for line in others]
-    return Written(functions, tuple(faults), chains, {}, bound), list(dict.fromkeys(imported))
+    return Written(functions, tuple(faults), chains, {}, bound, frozenset(imports)), list(dict.fromkeys(imported))
 
 
 def _resolved(node: ast.ImportFrom, package: str | None) -> str | None:
@@ -298,13 +327,13 @@ def _chains(tree: ast.AST, alias: str | None) -> tuple[dict[str, int], list[int]
     return chains, sorted(set(others))
 
 
-def _right(imported: str, beyond: Callable[[str], Sentence] | None) -> Sentence:
+def _right(imported: str, beyond: Callable[[str], Sentence | None] | None) -> Sentence:
     """What would let a file import ``imported``, as the end of its fault's sentence, a sentence's part:
-    ``beyond`` of its top-level module; nothing where its caller says nothing, or for a module of
-    Python's own standard library, which no package brings."""
+    ``beyond`` of its top-level module; nothing where its caller says nothing, of that module or at all,
+    or for a module of Python's own standard library, which no package brings."""
     top = imported.split(".")[0]
-    return say("; {beyond}", beyond=beyond(top)) if beyond is not None and top not in sys.stdlib_module_names \
-        else say("")
+    said = beyond(top) if beyond is not None and top not in sys.stdlib_module_names else None
+    return say("; {beyond}", beyond=said) if said is not None else say("")
 
 
 def _said(module: str | None, alias: str | None, modules: list[str], always: list[str], stdlib: bool) -> Sentence:

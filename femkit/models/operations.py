@@ -25,8 +25,8 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import Model
 from femkit.core.sentence import Sentence, count, say
-from femkit.definitions import catalogue
-from femkit.models import cases, defs, definitions, graph, study
+from femkit.definitions import catalogue, programs
+from femkit.models import cases, defs, definitions, graph, scripts, study
 from femkit.models.check import PREPS, SOLVERS, Checked, StudyRow, check, checked, named_study, seen, studies
 from femkit.models.requests import PROJECT_DEFS, PROJECT_GRAPH, PROJECT_STUBS, STUDY_LIST, DefsRequest, GraphRequest
 from femkit.projects.requests import PROJECT_CHECK
@@ -209,8 +209,12 @@ def project_defs(req: DefsRequest, ctx: Context) -> DefsResult:
 
 def stubs(req: ProjectRequest, ctx: Context) -> tuple[str, str, Path, dict[str, str]]:
     """What `project stubs` writes (translation.md §§ 9, 10): the project, by its name and its lock's
-    subject; the folder; and each file by its name — the package, the module every script imports,
-    femkit's own, and the stub of the names of every study of the project together, each once."""
+    subject; the folder a script run by hand puts on Python's path; and each file by its path from it
+    — under `project/`, the package and the module every script imports, femkit's own, and the stub of
+    the names of every study of the project together, each once; under `femkit/`, each module of
+    femkit's the layout lets a script import, with every module its chain reaches and those beside
+    every program, each package's `__init__.py` on their way, as a run's zip holds them
+    (`programs.holds`, `catalogue.program_files`)."""
     opened, c, _ = checked(req, ctx)
     kind = opened.layout.kind_of(study.KEY)
     names: dict[str, defs.Name] = {}
@@ -218,17 +222,21 @@ def stubs(req: ProjectRequest, ctx: Context) -> tuple[str, str, Path, dict[str, 
                                  key=lambda p: p.address.name)]:
         for n in defs.listed(c, paired):
             names.setdefault(n.name, n)
-    package, module = (catalogue.program_source(p) for p in defs.STUB_PROGRAMS)
-    return opened.project.name, opened.project.subject, opened.project.path(door.stubs_folder(opened.layout)), {
-        Path(package).name: persist.read_bytes(package).decode("utf-8"),
-        Path(module).name: persist.read_bytes(module).decode("utf-8"),
-        f"{Path(module).stem}.pyi": defs.stub(names.values())}
+    files = {f"{scripts.MODULE_PACKAGE}/{Path(p).name}":
+             persist.read_bytes(catalogue.program_source(p)).decode("utf-8") for p in defs.STUB_PROGRAMS}
+    files[f"{scripts.MODULE_PACKAGE}/{Path(defs.STUB_PROGRAMS[-1]).stem}.pyi"] = defs.stub(names.values())
+    importable = [programs.path_of(m) for m in dict.fromkeys(m for r in opened.layout.defs.scripts.values()
+                                                              for m in r.femkit)]
+    if importable:
+        files |= {f"{programs.PACKAGE}/{p}": data.decode("utf-8") for p, data in
+                  catalogue.program_files(programs.holds(catalogue.programs(ctx), importable)).items()}
+    return opened.project.name, opened.project.subject, opened.project.path(door.stubs_folder(opened.layout)), files
 
 
 class StubsOutcome(Outcome):
     project: str = Field(description="the project, by its path under the projects root")
-    folder: str = Field(description="the folder written: put its parent on Python's path")
-    written: list[str] = Field(default_factory=list, description="each file written, by its name")
+    folder: str = Field(description="the folder written, which a script run by hand puts on Python's path")
+    written: list[str] = Field(default_factory=list, description="each file written, by its path from the folder")
 
     @property
     def report(self) -> view.Report:
@@ -236,16 +244,16 @@ class StubsOutcome(Outcome):
         if self.status != "done":
             return view.Report(blocks=[view.Text(text=reports.line(PROJECT_STUBS, "not_written", project=self.project))])
         return view.Report(blocks=[view.Text(text=reports.line(
-            PROJECT_STUBS, "written", project=self.project, files=self.written, folder=Path(self.folder),
-            path=Path(self.folder).parent))])
+            PROJECT_STUBS, "written", project=self.project, files=self.written, folder=Path(self.folder)))])
 
 
 @operation(PROJECT_STUBS, result=StubsOutcome, subject="plan")
 class ProjectStubs:
     """Write the module your scripts import, project.definitions, and its stub of every name under
-    `defs` into the project's `.femkit/python/project/`: with `.femkit/python` on Python's path, a
-    script runs by hand in a stage's folder, and your own editor completes `defs.` names. Written
-    again each time; never part of your project's data."""
+    `defs` into the project's `.femkit/python/project/`, and femkit's modules a script may import,
+    its store and its comparison, into `.femkit/python/femkit/`: with `.femkit/python` on Python's
+    path, a script runs by hand in a stage's folder, and your own editor completes `defs.` names.
+    Written again each time; never part of your project's data."""
 
     def observe(self, req: ProjectRequest, ctx: Context) -> dict:
         """The SHA-256 of each file it would write."""

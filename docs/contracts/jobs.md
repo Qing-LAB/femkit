@@ -197,7 +197,7 @@ runs, so a run folder copied anywhere prints lines that work there
   | convert | the outputs of the stage before it on the route that its converter reads, taken, and the converter's declaration. It reads the groups the conversion keeps, as the `handed` document, which its check holds the report to ([`geometry.md`](geometry.md) § 8). It takes the geometry's groups from the run its mesh was made from, which its check holds to its converter's `keeps_shared`, carried in `handed` ([`geometry.md`](geometry.md) § 7.1) |
   | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Above geometry order 1, where the route's mesher leaves the curving to the solve, the geometry's shapes too, taken from the run its mesh was made from, as the groups are (not built yet: plan § 4, T, slice 2, step 7). Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `on_groups` document, derived from the writer input, which the groups check reads ([`geometry.md`](geometry.md) § 7.1 says what it holds); the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`models.md`](models.md) § 9.1). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc` (not built yet: plan § 4, T, slice 4) |
   | translate | the output of the stage it takes from, taken; and the output translator's declaration and script, copied, as what the person brings is (not built yet: plan § 4, T, slice 3) |
-  | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read stage, or a translate stage once built (plan § 4, T, slice 3). Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), and each zip module of the project's its script imports. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1) |
+  | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read stage, or a translate stage once built (plan § 4, T, slice 3). Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1) |
   | every kind | the stage's kind, the environment its job uses of its tool's family (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2) |
 
   A stage whose kind runs the person's script is handed the values its
@@ -208,7 +208,8 @@ runs, so a run folder copied anywhere prints lines that work there
   It writes the request (§ 2): the command and the check from the tool's
   declaration, a form's command among them, and Elmer's cut (§ 4, block
   11), each rendered by the one closed list of what a command may name
-  ([`workflow.md`](workflow.md) § 2.1); the `programs` they name;
+  ([`workflow.md`](workflow.md) § 2.1); the `programs` they name; the
+  modules of femkit's the person's script it brings imports, `imports`;
   `one_process` where the run layer's table says so (§ 1.3); the inputs
   and the outputs; a file taken for each input from an earlier stage,
   handed by its role where the kind is `by_role`; and the stage's counts
@@ -238,7 +239,9 @@ runs, so a run folder copied anywhere prints lines that work there
     [`../formats/jobs.md`](../formats/jobs.md). No contract draws a
     folder's files again.
 - **Programs.** A request names femkit's own programs, `programs`, by their
-  path from `femkit/`. A program may be a stage program, the person's
+  path from `femkit/`, and, apart from them, the modules of femkit's the
+  person's script its stage brings imports, `imports`, the same way
+  ([`translation.md`](translation.md) § 9). A program may be a stage program, the person's
   runner, the generic check of declared outputs, an engine's conversion,
   an engine's solve entry, which runs femkit's main loop for an engine
   whose input is a program, or the engine's reader of a solve's log or
@@ -266,10 +269,10 @@ runs, so a run folder copied anywhere prints lines that work there
   - **Every other module travels by its own word.** An entry names in
     `modules` only the modules its own file imports, beyond those beside.
     Each of them is an entry too. One function follows the chain from each
-    program, `definitions/programs.reached`, which loading and prep read (the
-    person, 2026-12-09: "this should be framework and api level support, not
-    a patching"). A chain that names a path `programs.toml` does not hold is
-    refused when it loads.
+    program, `definitions/programs.reached`, which loading, prep and
+    `project stubs` read (the person, 2026-12-09: "this should be framework
+    and api level support, not a patching"). A chain that names a path
+    `programs.toml` does not hold is refused when it loads.
   - For a program that runs the person's Python, its entry states
     `timeout`, the time limit of each call into it, its one home. The
     geometry's runner, `programs/runners/drawing.py`, which binds
@@ -286,9 +289,10 @@ runs, so a run folder copied anywhere prints lines that work there
     table says its tool runs (§ 1.3). An environment's own checks and
     builds run in that environment, by what they are.
   - **femkit's programs travel as one zip**, built by one builder from
-    `programs.toml`: the programs every run carries and the stage programs, with
-    every module their chains reach, so no program meets a missing import
-    in a run (the person's rule, "zip module"). Prep copies
+    `programs.toml`: the programs every run carries, the stage programs and
+    the modules a stage's `imports` names, with every module their chains
+    reach, so no program and no script of the person's meets a missing
+    import in a run (the person's rule, "zip module"). Prep copies
     the zip into each stage folder, and each run takes its copy (§ 4.1).
     The run asks once whether it loads (§ 4, block 8).
   - **How a run starts a program.** Every program of femkit's starts in a
@@ -524,6 +528,7 @@ A request femkit writes for a stage may add:
 
 ```toml
 programs = ["programs/stages/check_mesh.py"]              # femkit's own, by their path from femkit/ (§ 1.1)
+imports = ["programs/compare.py"]                # an observe stage's: femkit's modules its script imports (§ 1.1)
 one_process = true                               # § 1.1
 outputs = ["mesh.msh", "regions.json"]           # what its tool promises; made read-only once checked
 check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "recipe.json", "regions.json"]   # the tool's check of them
@@ -826,8 +831,8 @@ femkit update changes nothing in it until a prep.
 **A finished stage's programs are refreshed; the stage stays** (the person,
 2026-12-11: newer femkit code reaches a finished stage only when the person
 asks). Prep uses a finished stage as it is (§ 5.5, `use`), and refreshes
-its programs to femkit's current code: its zip, of the programs its own
-request names; its run script, rendered from that request for the machine
+its programs to femkit's current code: its zip, of the programs and the
+modules its own request names; its run script, rendered from that request for the machine
 and the environment its `prepared.json` names, as prep renders every run
 script; and its `prepared.json`, recording both new SHA-256s. The run
 script and the programs it runs are one piece of femkit's code in two
@@ -835,9 +840,9 @@ files, so they are refreshed together and always fit. Nothing else of its
 folder is written: its request, its inputs, its machine's copy, its record
 and its stage ID stay, and each earlier run keeps its own copy of the zip,
 the run script and `prepared.json`, so its history stands. A stage whose
-request names a program femkit holds no more, or whose run script can no
-longer be written from its request, is left as it is, zip and run script
-together. A refreshed stage runs the newer code only once its job is
+request names a program or a module femkit holds no more, or whose run
+script can no longer be written from its request, is left as it is, zip and
+run script together. A refreshed stage runs the newer code only once its job is
 launched with `--cold`, which runs it again (§ 5); a plain launch keeps it.
 Where the stage's folder holds that newer code, its state, `refreshed`,
 offers its job's launch with `--cold` (§ 5.5). [`framework.md`](framework.md) § 5.1

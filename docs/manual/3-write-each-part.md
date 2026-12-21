@@ -361,8 +361,9 @@ def half_gap():
   unit; femkit does, both ways.
 - The file may hold only imports and functions. It may import what
   `model_prep`, the environment your functions run in, holds — numpy,
-  scipy, netCDF4 and xarray — `math`, `cmath`, `project.definitions` and
-  a zip module of the project's `modules/` folder (above). `project check`
+  scipy, netCDF4 and xarray — `math`, `cmath`, `project.definitions`,
+  femkit's store and its comparison (below, with `observe.py`) and a zip
+  module of the project's `modules/` folder (above). `project check`
   reads it without running it, and says at its line a `defs.<name>` naming
   no definition (`no-such-definition`), a name of femkit's under `defs`,
   such as `defs.frame.gap`, which this file cannot read (`read-not-here`:
@@ -1584,8 +1585,9 @@ It returns a number of its type in SI units, or an xarray DataArray over its
 `dims`; femkit checks what it returns against what `observables.toml`
 declares. `observe.py` may hold only imports and functions, and may import what
 `postprocess` holds — numpy, scipy, matplotlib, netCDF4, xarray and meshio —
-the packages its project lists in `packages` (above), and any module of
-Python's standard library. `project check` reads it without running it.
+the packages its project lists in `packages` (above), any module of
+Python's standard library, and femkit's store and its comparison (below).
+`project check` reads it without running it.
 Its functions run after each case's solve, in a stage of their own
 (chapter 7), and read what `defs` holds and the standard forms of the
 solve's output its `takes` names: `form/nodes`, the solution at the mesh's
@@ -1594,6 +1596,22 @@ engine. The Laplace template's `potential_centre` reads the potential at
 the square's centre from it, interpolating between the nodes; this
 template's functions say, in one line, what they would read, computing
 nothing yet.
+
+**femkit's store and its comparison.** `observe.py` and `definitions.py`
+may import two modules of femkit's, by their full names, written as you
+like: `femkit.programs.store`, whose `read` takes the bytes of one of
+femkit's netCDF files — a study's kept definitions, a case's observables —
+and gives what it holds as plain Python data, and `femkit.programs.compare`,
+whose `compare` takes two files as `read` gives them and compares them value
+by value, as `result compare` does:
+
+```python
+from femkit.programs import compare, store
+```
+
+A geometry script may import neither, and a script imports no other module
+of femkit's. A stage whose script imports one carries it, and `project
+stubs` writes both for a script you run by hand (below).
 
 A function `observe.py` does not have:
 
@@ -1694,7 +1712,7 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
-  x `observe.py` imports `skimage`, and may import only `import project.definitions as defs`, the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy` and `xarray` and Python's standard library; to import it, add its package to `packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs, or `{ pip = "NAME", module = "skimage" }` for a package from pip
+  x `observe.py` imports `skimage`, and may import only `import project.definitions as defs`, the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy`, `xarray`, `femkit.programs.store` and `femkit.programs.compare` and Python's standard library; to import it, add its package to `packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs, or `{ pip = "NAME", module = "skimage" }` for a package from pip
       observables/layer_potentials/observe.py, line 10
 ```
 
@@ -1906,15 +1924,16 @@ sentence when you hover over it.
 
 For your own editor, `femkit project stubs` writes the module and a stub
 file listing every name, with its sentence, into the project's
-`.femkit/python/project/`:
+`.femkit/python/project/`, and femkit's store and its comparison, with what
+they import, into `.femkit/python/femkit/`:
 
 ```console
 $ femkit project stubs --project square --yes
 [project stubs] plan: 1 step
-  1. write __init__.py, definitions.py, definitions.pyi into ~/femkit-projects/square/.femkit/python/project
+  1. write project/__init__.py, project/definitions.py, project/definitions.pyi, femkit/__init__.py, femkit/core/__init__.py, femkit/programs/__init__.py, femkit/programs/store.py, femkit/programs/compare.py, femkit/programs/documents.py, femkit/core/process.py, femkit/core/clock.py, femkit/core/sentence.py into ~/femkit-projects/square/.femkit/python
 [project stubs] 1 step; logs in `~/.local/share/femkit/state/operations/project-square/20261217T073032.867472Z`
-[1/1] write __init__.py, definitions.py, definitions.pyi into ~/femkit-projects/square/.femkit/python/project
-[project stubs] `square`: wrote `__init__.py`, `definitions.py` and `definitions.pyi` into `~/femkit-projects/square/.femkit/python/project`; put `~/femkit-projects/square/.femkit/python` on Python's path
+[1/1] write project/__init__.py, project/definitions.py, project/definitions.pyi, femkit/__init__.py, femkit/core/__init__.py, femkit/programs/__init__.py, femkit/programs/store.py, femkit/programs/compare.py, femkit/programs/documents.py, femkit/core/process.py, femkit/core/clock.py, femkit/core/sentence.py into ~/femkit-projects/square/.femkit/python
+[project stubs] `square`: wrote `project/__init__.py`, `project/definitions.py`, `project/definitions.pyi`, `femkit/__init__.py`, `femkit/core/__init__.py`, `femkit/programs/__init__.py`, `femkit/programs/store.py`, `femkit/programs/compare.py`, `femkit/programs/documents.py`, `femkit/core/process.py`, `femkit/core/clock.py` and `femkit/core/sentence.py` into `~/femkit-projects/square/.femkit/python`; put that folder on Python's path
 ```
 
 Put `.femkit/python` on your editor's Python path, and it completes `defs.`
@@ -1929,7 +1948,9 @@ enters it — `bash run.sh --dry-run` there prints how — with
 `python geometry.py geometry.xao`. It reads the values that folder's
 `values.json` holds, as femkit's own run does (chapter 7 shows where a
 stage's folder is), and a read of a name the folder does not hold stops at
-once, naming it. To run a stage again, `bash run.sh` stays the one way.
+once, naming it. `observe.py` or `definitions.py`, importing femkit's store
+or its comparison, finds them in `.femkit/python` too, by the same names.
+To run a stage again, `bash run.sh` stays the one way.
 
 ## Your own files — `custom/`
 

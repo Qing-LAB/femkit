@@ -169,28 +169,34 @@ def test_a_dimension_of_an_observables_part_has_one_unit_and_is_none_of_a_loops(
 GEOMETRY = "components/square/geometry.py"
 
 
-@pytest.mark.parametrize("script, before", [
-    (SCRIPT, "def potential_centre(case):"),
-    (GEOMETRY, "import gmsh\n"),
+@pytest.mark.parametrize("script, before, femkit", [
+    (SCRIPT, "def potential_centre(case):", True),
+    (GEOMETRY, "import gmsh\n", False),
 ], ids=["observe.py", "geometry.py"])
 def test_a_script_may_import_what_its_environment_provides_its_project_declares_and_the_standard_library(
-        laplace, script, before):
+        laplace, script, before, femkit):
     """Fails if a script of the person's — `observe.py` or a component's `geometry.py` — may import a
     module neither its environment provides, nor a package its project lists, nor a zip module of its
     project's `modules/` folder holds, nor Python's standard library — a finding at its line — or may
     not import one of them: one its project lists, by the name the project states it is imported by;
     a module a zip module holds; any module of the standard library (models.md §§ 2, 5.2; geometry.md
     § 2: "An import of anything else is `bad-import`, a finding of `project check` at its line";
-    ADR 0037 decision 3, amended by the person, 2026-12-16)."""
-    imports = "import skimage\nimport example_tool\nimport json\nimport itertools\nimport shapes\n"
+    ADR 0037 decision 3, amended by the person, 2026-12-16); or may not import femkit's store and
+    comparison by their full names where translation.md § 9 lets it, `observe.py` and never
+    `geometry.py`, or may import any other module of femkit's (translation.md § 9: "An import of any
+    other module of femkit's is `bad-import` at its line")."""
+    imports = ("import skimage\nimport example_tool\nimport json\nimport itertools\nimport shapes\n"
+               "import femkit.programs.compare as compare\nfrom femkit.programs import store\n"
+               "from femkit.programs import documents\nimport femkit.results.readings as readings\n")
     kit.rewrite(laplace / script, before, imports + before)
     line = (laplace / script).read_text().splitlines().index("import skimage") + 1
+    refused = {(script, line + 7), (script, line + 8)} | (set() if femkit else {(script, line + 5), (script, line + 6)})
     assert {(i.file, i.line) for i in at(checked(), "bad-import")} == {
-        (script, line), (script, line + 1), (script, line + 4)}
+        (script, line), (script, line + 1), (script, line + 4)} | refused
     kit.zip_module(laplace, "shapes", {"shapes.py": "SQUARE = 4\n"})
     kit.packages_listed(laplace, '[{ conda = "scikit-image", module = "skimage" }, '
                                  '{ pip = "example-tool", module = "example_tool" }]')
-    assert not at(checked(), "bad-import")
+    assert {(i.file, i.line) for i in at(checked(), "bad-import")} == refused
 
 
 def test_a_forbidden_import_in_observe_py_says_what_would_be_right(laplace):
@@ -199,11 +205,13 @@ def test_a_forbidden_import_in_observe_py_says_what_would_be_right(laplace):
     or a module of Python's own standard library `definitions.py` may not import, which no package
     brings, or a package for a script whose environment takes no project's packages,
     `definitions.py`, is told so (models.md §§ 2, 3, 5.2; core.md § 10: a finding says what would be
-    right)."""
+    right); or if a module of femkit's it may not import is told to be added as a package
+    (translation.md § 9: "and names no package to add: no project lists femkit")."""
     kit.rewrite(laplace / SCRIPT, "def potential_centre(case):",
-                "import skimage.filters\n\n\ndef potential_centre(case):")
-    (found,) = at(checked(), "bad-import", SCRIPT)
+                "import skimage.filters\nimport femkit.results.readings\n\n\ndef potential_centre(case):")
+    found, femkit = sorted(at(checked(), "bad-import", SCRIPT), key=lambda i: i.line)
     assert 'packages = ["skimage"]' in kit.apart(found.sentence)
+    assert not [s for s in kit.apart(femkit.sentence) if "packages" in s]
     kit.rewrite(laplace / "definitions.py", "import numpy as np", "import numpy as np\nimport skimage\nimport os")
     others = at(checked(), "bad-import", "definitions.py")
     assert len(others) == 2 and not [s for i in others for s in kit.apart(i.sentence) if "packages" in s]

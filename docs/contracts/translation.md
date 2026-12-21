@@ -25,6 +25,7 @@ mechanism is extended.
 | **The map is complete.** femkit checks each map when it loads it, and its tests hold every map complete. A missing row is femkit's defect, never a refusal you meet | 8 |
 | Every script of yours reads values one way: `import project.definitions as defs` | 9 |
 | What a script reads is read from its code, and its stage is handed those values alone | 9 |
+| `definitions.py` and `observe.py` may import femkit's store and its comparison, `femkit.programs.store` and `femkit.programs.compare`, by the one name each has in a run, at prep and by hand | 9 |
 | femkit offers the names under `defs` while you edit: on the page, in your own editor, and on the command line | 10 |
 | **An engine's files are listed in one place.** A new engine, formulation or key is added as files. The tests list every row it still lacks | 11 |
 | **femkit's one program package** holds the main loop, the tables' layout, the one call a formulation's module answers, the status and the read. An engine whose input is a program brings its library, one module per formulation and a thin solve entry that hands them to the main loop | 12 |
@@ -845,6 +846,33 @@ of your scripts ([`framework.md`](framework.md) § 5) finds each read of
   lists the standard forms it takes, `takes.forms`
   ([`models.md`](models.md) § 5.2).
 
+**Two of femkit's modules a script may import.** `definitions.py` and
+`observe.py` may import two modules of femkit's beside `defs`:
+`femkit.programs.store`, the one store, which reads one of its files as
+plain data, writes one, and checks a typed value
+([`models.md`](models.md) § 3); and `femkit.programs.compare`, which
+compares two of its files as `result compare` does
+([`models.md`](models.md) § 11.1). Each is imported by its full name, as
+you write it: `from femkit.programs import store`, or `import
+femkit.programs.compare as compare`. The project's layout declares them
+beside each script's file, their one home, as it declares where each name
+can be read ([`projects.md`](projects.md) § 4). `geometry.py` may import
+neither: Gmsh's environment, where it runs, declares neither netCDF4 nor
+xarray, which the store reads and writes its files with. An import of any
+other module of femkit's is `bad-import` at its line, and names no package
+to add: no project lists femkit. Each is the module
+femkit's own process imports, by the same name
+([`framework.md`](framework.md) § 1.1, rule 4):
+
+- **In a run**, an observe stage's zip carries each of them its script
+  imports, itself or through a module of your own, with every module its
+  chain reaches, beside the programs its command names
+  ([`jobs.md`](jobs.md) § 1.1). A stage whose script imports neither
+  carries only what its programs need.
+- **At prep**, `definitions.py` runs in femkit's own program, which
+  imports them from femkit's checkout ([`models.md`](models.md) § 3).
+- **By hand**, `project stubs` writes them into your project (below).
+
 **A stage is handed only what its scripts read.** Prep writes those values
 into the stage's folder, as its values document, derived from the stage's
 record ([`workflow.md`](workflow.md) § 4). The module
@@ -886,7 +914,11 @@ does not hold.
   It is the same module, bound by the same function.
 - **Running a script by hand.** `femkit project stubs` writes the module
   into your project, `<project>/.femkit/python/project/definitions.py`
-  (§ 10). With that folder on Python's path, the module reads `values.json`
+  (§ 10). Beside it, under `<project>/.femkit/python/femkit/`, it writes
+  each module of femkit's a script may import (above), with every module
+  its chain reaches and those every program has, each at its path, as a
+  run's zip holds them. With
+  `<project>/.femkit/python` on Python's path, the module reads `values.json`
   in the folder you run in. A stage's run folder holds the one its run
   read: the one prep wrote, with what the run added.
   Elsewhere you write your own, in the same form: its keys are the names

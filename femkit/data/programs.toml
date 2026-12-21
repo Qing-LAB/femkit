@@ -137,8 +137,9 @@ beside = true
 describe = "the message renderer every femkit program a stage's job runs forms a value in a sentence by (core.md § 12)"
 beside = true
 
-# The modules the programs below name, each an entry of its own, naming the modules
-# it imports in turn (jobs.md § 1.1).
+# The modules the programs below name, and those a script of the person's may import, by the
+# layout's `[defs.scripts]` (translation.md § 9), each an entry of its own, naming the modules it
+# imports in turn (jobs.md § 1.1).
 
 ["programs/engines/form.py"]
 describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders (models.md § 9.1)"
@@ -149,6 +150,10 @@ modules = ["programs/store.py", "programs/engines/reporting.py"]
 
 ["programs/store.py"]
 describe = "the one check of a value a function of the person's returned, and the one writer of the one store (models.md § 3)"
+
+["programs/compare.py"]
+describe = "two files of the one store compared, which a script of the person's may import (models.md § 11.1; translation.md § 9)"
+modules = ["programs/store.py"]
 
 ["programs/mesh_report.py"]
 describe = "the report of an engine's mesh, its one writer, and the one rule a region map and a report are held to (geometry.md §§ 5, 8)"

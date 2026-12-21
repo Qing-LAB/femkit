@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 from femkit.config import settings
@@ -35,7 +35,7 @@ from femkit.core.schema import DefinitionError, Measure, Number
 from femkit.core.units import MEMORY_LETTERS
 from femkit.core.sentence import Sentence, count, lines, numeral, say
 from femkit.definitions import catalogue
-from femkit.definitions.programs import ROLES, beside, is_path, reached, role
+from femkit.definitions.programs import PACKAGE, ROLES, holds, is_path, reached, role
 from femkit.definitions.models import SchedulerKind
 from femkit.envs import manager, start, state, toolchain
 from femkit.jobs import folder, folders, layout, record, script
@@ -75,13 +75,13 @@ class ChosenMachine:
 @dataclass
 class Writing:
     """One folder, prepared: what prep writes into it — its request; the record's copy on a first
-    prep; for a stage, femkit's zip of the programs its request names and its run script; for a job,
-    `job.sh` and, on a machine with a scheduler, `submit.sh`; then `prepared.json`, last."""
+    prep; for a stage, femkit's zip of the programs and modules its request names and its run script;
+    for a job, `job.sh` and, on a machine with a scheduler, `submit.sh`; then `prepared.json`, last."""
 
     folder: Path
     request: str                   # the request's text, `folders.request_text`'s
     copy: Path | None              # the record a first prep copies; None: the folder's copy stays
-    programs: list[str] | None     # the programs its zip is made for (`zipped`); none for a job's folder
+    zip: bytes | None              # femkit's zip of what its request names (`stage_zip`); none for a job's folder
     script: str                    # its run script, or its job's script
     prepared: folders.Prepared
     submit: str | None = None      # a job's `submit.sh`, on a machine with a scheduler
@@ -516,23 +516,24 @@ def target_environment(ctx: Context, name: str, r: record.MachineRecord, env: st
 
 
 def runs_with(ctx: Context, named: Iterable[str]) -> list[str]:
-    """Each file of femkit's a folder that runs the programs ``named`` holds and runs, by its path in
-    `programs.toml`: each program and every module its chain reaches (`programs.reached`), each once,
-    then those every such program has (jobs.md § 1.1; workflow.md §§ 2.1, 4); refused,
-    `no-such-program`, for a program `programs.toml` does not hold."""
+    """Each file of femkit's a folder that runs the programs ``named``, or the modules a script of the
+    person's there imports, holds, by its path in `programs.toml` (`programs.holds`: each and every
+    module its chain reaches, then those every such program has; jobs.md § 1.1; workflow.md §§ 2.1,
+    4); refused, `no-such-program`, for a path `programs.toml` does not hold."""
     programs, named = catalogue.programs(ctx), list(named)
     for path in named:
         if not (is_path(path) and path in programs):
             raise UsageError(say("femkit has no program {path} in its table of programs", path=path),
                              code="no-such-program", subject=path)
-    return list(dict.fromkeys([*reached(programs, named), *beside(programs)]))
+    return holds(programs, named)
 
 
 def femkit_code(ctx: Context, named: Iterable[str]) -> list[str]:
-    """Every file of femkit's code the zip of a folder that runs the programs ``named`` holds, by its
-    path in `programs.toml`: those it runs (`runs_with`), then the programs every run carries, each
-    by its role — the opener, the reader of "finished", the run of sets and the monitor — with every
-    module their chains reach (jobs.md §§ 1.1, 4.1, 4.3, 5.2, 5.6; workflow.md § 2.1)."""
+    """Every file of femkit's code the zip of a folder that runs the programs ``named``, or whose
+    script imports the modules among them, holds, by its path in `programs.toml`: those it runs or
+    imports (`runs_with`), then the programs every run carries, each by its role — the opener, the
+    reader of "finished", the run of sets and the monitor — with every module their chains reach
+    (jobs.md §§ 1.1, 4.1, 4.3, 5.2, 5.6; workflow.md § 2.1)."""
     programs = catalogue.programs(ctx)
     return list(dict.fromkeys([*runs_with(ctx, named), *reached(programs, carried(ctx).values())]))
 
@@ -546,11 +547,12 @@ def carried(ctx: Context) -> dict[str, str]:
 
 #: The zip's own program, at its top: it starts the entry its first argument names (jobs.md § 1.1).
 MAIN = "__main__.py"
-#: The package every module of femkit's lies in, in the zip as in the checkout (jobs.md § 1.1).
-PACKAGE = "femkit"
-#: Its text, `{entries}` each program the zip holds, by its path in `programs.toml`, and `{limits}`
-#: each entry's time limit where its entry in `programs.toml` states one (jobs.md § 1.1): so a program is handed
-#: its time limit with its run, never in a document of its stage's (workflow.md § 4).
+#: Its text, `{entries}` each program the zip holds, by its path in `programs.toml`, `{limits}` each
+#: entry's time limit where its entry in `programs.toml` states one (jobs.md § 1.1), so a program is
+#: handed its time limit with its run, never in a document of its stage's (workflow.md § 4), and
+#: `{package}` the package every module of femkit's lies in (`programs.PACKAGE`). It starts an entry
+#: by `module_of`'s rule, written out: it is standard library only, and runs before any module of
+#: femkit's is imported.
 MAIN_TEXT = '''"""femkit's programs, as a run holds them: one zip (jobs.md § 1.1), written by prep. Started as
 `python <this zip> <entry> [arguments]`, it starts the program at <entry>, its path in femkit's table of
 its programs, by its module's name, with this zip alone on Python's path: each module lies at its path
@@ -575,7 +577,7 @@ def main() -> int:
     entry = sys.argv[1]
     sys.path[:1] = [os.path.dirname(os.path.abspath(__file__))]
     sys.argv = sys.argv[1:]
-    runpy.run_module(".".join(["femkit", *entry[:-len(".py")].split("/")]), {"TIME_LIMIT": LIMITS.get(entry)},
+    runpy.run_module(".".join(["{package}", *entry[:-len(".py")].split("/")]), {"TIME_LIMIT": LIMITS.get(entry)},
                      run_name="__main__", alter_sys=True)
     return 0
 
@@ -585,21 +587,26 @@ sys.exit(main())
 
 
 def zipped(ctx: Context, named: Iterable[str]) -> bytes:
-    """femkit's zip of a folder that runs the programs ``named`` (jobs.md § 1.1): each file of
-    `femkit_code` at its path under `femkit/`, with the `__init__.py` of each package on its way,
-    taken from the paths alone, and a small standard-library `__main__.py` that starts the entry
-    named, `{python} {zip} <entry> [arguments]` — written by the core's one zip writer, so the same
-    files make the same bytes, and a prep writes a zip again only where a file of it changed (jobs.md
-    § 3)."""
+    """femkit's zip of a folder that runs the programs ``named``, or whose script imports the modules
+    among them (jobs.md § 1.1): each file of `femkit_code` at its path under `femkit/`, with the
+    `__init__.py` of each package on its way, taken from the paths alone (`catalogue.program_files`),
+    and a small standard-library `__main__.py` that starts the entry named, `{python} {zip} <entry>
+    [arguments]` — written by the core's one zip writer, so the same files make the same bytes, and a
+    prep writes a zip again only where a file of it changed (jobs.md § 3)."""
     held, programs = femkit_code(ctx, named), catalogue.programs(ctx)
     limits = {p: programs[p].timeout for p in held if getattr(programs[p], "timeout", None) is not None}
     main = MAIN_TEXT.replace("{entries}", persist.json_text(held).rstrip("\n")) \
-        .replace("{limits}", persist.json_text(limits).rstrip("\n"))
-    packages = dict.fromkeys(str(PurePosixPath(package, "__init__.py")).removeprefix("./")
-                             for p in held for package in PurePosixPath(p).parents)
+        .replace("{limits}", persist.json_text(limits).rstrip("\n")).replace("{package}", PACKAGE)
     return persist.zip_bytes({MAIN: main.encode("utf-8"),
-                              **{f"{PACKAGE}/{p}": persist.read_bytes(catalogue.program_source(p))
-                                 for p in [*sorted(packages), *held]}})
+                              **{f"{PACKAGE}/{p}": data for p, data in catalogue.program_files(held).items()}})
+
+
+def stage_zip(ctx: Context, req: JobRequest) -> bytes:
+    """femkit's zip of a stage folder (`zipped`): of the programs its request names, then the modules
+    of femkit's the person's script it brings imports, `imports` (jobs.md §§ 1.1, 2; translation.md
+    § 9) — the one way a stage's zip is made from its request, at its prep and its refresh (jobs.md
+    § 3)."""
+    return zipped(ctx, [*req.programs, *req.imports])
 
 
 # ------------------------------------------------------------------ a stage's folder and a job's (jobs.md § 3)
@@ -647,11 +654,12 @@ def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, stage_folder: Pat
     request = folders.request_text(ctx, req)
     copy, machine_sha = _copy(ctx, t, stage_folder)
     held = {name: persist.digest(data) for name, data in inputs.items() if name in req.inputs}
-    held |= {files.name("zip"): persist.digest(zipped(ctx, req.programs)), files.name("script"): persist.digest(text_),
+    zip_ = stage_zip(ctx, req)
+    held |= {files.name("zip"): persist.digest(zip_), files.name("script"): persist.digest(text_),
              files.name("machine"): machine_sha}
     prepared = folders.Prepared(machine=t.name, request=persist.digest(request), environment=env, resources=req.resources,
                         files=held, job=folders.from_here(stage_folder, job))
-    return Writing(folder=stage_folder, request=request, copy=copy, programs=list(req.programs), script=text_,
+    return Writing(folder=stage_folder, request=request, copy=copy, zip=zip_, script=text_,
                    prepared=prepared), issues
 
 
@@ -673,7 +681,7 @@ def job(ctx: Context, t: ChosenMachine, kind: SchedulerKind, job_folder: Path, n
     held = {files.name("job_script"): persist.digest(text_), files.name("machine"): machine_sha,
             **({files.name("submit"): persist.digest(submit)} if submit is not None else {})}
     prepared = folders.Prepared(machine=t.name, request=persist.digest(request), resources=req.resources, files=held)
-    return Writing(folder=job_folder, request=request, copy=copy, programs=None, script=text_, prepared=prepared,
+    return Writing(folder=job_folder, request=request, copy=copy, zip=None, script=text_, prepared=prepared,
                    submit=submit), issues
 
 
@@ -693,8 +701,8 @@ def once(issues: list[Issue]) -> list[Issue]:
 @dataclass
 class Refreshing:
     """A finished stage's programs refreshed to femkit's code now (jobs.md § 3): its folder, femkit's
-    zip of the programs its own request names, its run script rendered from that request, and its
-    `prepared.json` recording both — nothing else of the folder written."""
+    zip of the programs and the modules its own request names (`stage_zip`), its run script rendered
+    from that request, and its `prepared.json` recording both — nothing else of the folder written."""
 
     folder: Path
     zip: bytes
@@ -704,20 +712,21 @@ class Refreshing:
 
 def refresh(ctx: Context, t: ChosenMachine, kind: SchedulerKind, rf: folder.RunFolder, stage_folder: Path) -> Refreshing | None:
     """A finished stage's programs as femkit's code makes them now (jobs.md § 3, § 5.5's `refresh`):
-    the zip of the programs its own request names; its run script, rendered from that request for
-    the machine ``t``, whose scheduler is of the kind ``kind``, and the environment its
-    `prepared.json` names, by prep's one rendering of it (`run_script`) — the run script and the
-    programs it runs refreshed together, so they always fit; and its `prepared.json` with both new
-    SHA-256s — its request, its inputs, its machine's copy and its job as prep wrote them, each as its
-    opened run folder ``rf`` read it. None where its request or its `prepared.json` does not read, or
-    either file can no longer be made from its request — a program femkit holds no more, a refusal of
-    its run script: it is left as it is, zip and run script together."""
+    the zip of the programs and modules its own request names (`stage_zip`); its run script,
+    rendered from that request for the machine ``t``, whose scheduler is of the kind ``kind``, and the
+    environment its `prepared.json` names, by prep's one rendering of it (`run_script`) — the run
+    script and the programs it runs refreshed together, so they always fit; and its `prepared.json`
+    with both new SHA-256s — its request, its inputs, its machine's copy and its job as prep wrote
+    them, each as its opened run folder ``rf`` read it. None where its request or its `prepared.json`
+    does not read, or either file can no longer be made from its request — a program or a module
+    femkit holds no more, a refusal of its run script: it is left as it is, zip and run script
+    together."""
     held = rf.prepared(stage_folder)
     if not held.reads or held.value.environment is None:
         return None
     try:
         req = rf.request(stage_folder)
-        made = zipped(ctx, req.programs)
+        made = stage_zip(ctx, req)
         text_ = run_script(ctx, t, kind, req, held.value.environment)
     except Refusal:
         return None
@@ -758,8 +767,8 @@ def files_of(ctx: Context, w: Writing) -> dict[str, bytes]:
     one there (`commit`)."""
     files = layout.read_once(ctx)
     out = {files.name("machine"): persist.read_bytes(w.copy)} if w.copy else {}
-    if w.programs is not None:
-        out[files.name("zip")] = zipped(ctx, w.programs)
+    if w.zip is not None:
+        out[files.name("zip")] = w.zip
         out[files.name("script")] = w.script.encode("utf-8")
     else:
         out[files.name("job_script")] = w.script.encode("utf-8")

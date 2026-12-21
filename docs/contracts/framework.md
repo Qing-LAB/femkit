@@ -187,7 +187,9 @@ against it. No test reads code ([`testing.md`](testing.md) § 3).
     of femkit's own process (the person, 2026-12-04). A module a script of
     the person's needs beyond what its environment holds comes as a conda
     or pip package in that environment, or as a zip module in the
-    project's `modules/` folder.
+    project's `modules/` folder. Of femkit's own modules, it imports only
+    those [`translation.md`](translation.md) § 9 lets it, and its run's zip
+    carries each one it imports.
   - **The travelling zip.** Every program a run carries, with every module
     its chain reaches and those every program has, travels in one zip file,
     built by one builder from `programs.toml`. The opener, the reader of
@@ -235,13 +237,16 @@ the page's included:
    name of the file's own would hide a module, the file renames its own
    name, or imports the module's names. A script of the person's, a
    template's among them, imports as its author writes it (`import numpy
-   as np`), and femkit's module the one way
-   [`translation.md`](translation.md) § 9 says, `import project.definitions
-   as defs`; that module names each of its own with two underscores, its
-   imports among them, so none hides a name of the person's.
+   as np`), femkit's modules among them, and `project.definitions` the one
+   way [`translation.md`](translation.md) § 9 says, `import
+   project.definitions as defs`; that module names each of its own with two
+   underscores, its imports among them, so none hides a name of the
+   person's.
 4. **One name in a run and at home.** What travels with a run is imported
    by the same full name in a run and in femkit's own process (§ 1, "A
-   program a run carries").
+   program a run carries"), and so is a module of femkit's a script of the
+   person's imports, in a run, at prep and run by hand
+   ([`translation.md`](translation.md) § 9).
 
 The orders:
 
@@ -464,7 +469,7 @@ it is not.
 | where this process runs: a workstation, a login node, a scheduler's job | `config/probe.place`, over `femkit/data/where.toml` | [`envs.md`](envs.md) § 7.3; [`jobs.md`](jobs.md) § 9 |
 | a document crossing into an environment | its program's documents module, one writer for each kind: `programs/documents.py` for a stage, each document's name and shape there alone | [`models.md`](models.md) § 9.1 |
 | the person's Python run: `definitions.py`, `geometry.py`, `observe.py`, a translator's script | femkit's program for it in `programs/runners/`, an entry of `programs.toml` with its time limit, the geometry's none | [`models.md`](models.md) §§ 3, 5.2, 8.4; [`geometry.md`](geometry.md) § 2 |
-| a script of the person's read without running it | `core/python.py`, the one static reader of a Python file, told what it may import and whose names to find by `models/scripts.py`; what it reads under `defs` held to where each name can be read by `models/defs.py` | [`models.md`](models.md) §§ 3, 5.2; [`translation.md`](translation.md) § 9 |
+| a script of the person's read without running it | `core/python.py`, the one static reader of a Python file, told what it may import and whose names to find by `models/scripts.py`, the modules of femkit's it may import by its row of the project layout (`[defs.scripts]`'s `femkit`); what it reads under `defs` held to where each name can be read by `models/defs.py` | [`models.md`](models.md) §§ 3, 5.2; [`translation.md`](translation.md) § 9 |
 | a value a function of the person's returned, held to its declaration | `programs/store.py`, the one check of a typed value: each value, a coordinate for each of its dimensions and no other; and, before a part's file is written, one set of coordinates along each dimension its observables share, a refusal recorded in `returned` | [`models.md`](models.md) §§ 3, 5.2 |
 | every declared output femkit keeps | the one store, a file named `.nc`, whole in one module, `programs/store.py`: its vocabulary, the names its attributes are written under, its rule of which variables are coordinates and in what order, its one writer, and its one reader of a file's bytes into plain data, holding the store's lock; in the control process `schema.read_record` hands it the bytes, as each file's model names it, and validates its answer into that model, built on the one typed model of a stored variable in `models/typed.py` | [`models.md`](models.md) §§ 3, 10.1; [`core.md`](core.md) § 4 |
 | the closest of the names: "did you mean `x`?" | `core/schema.py`'s `nearest` and `meant` | [`core.md`](core.md) § 2 |
@@ -512,7 +517,7 @@ it is not.
 | a run whose work is several engine runs: a loop's sets | a run of sets, the earlier tool's run of points, one rule in the jobs domain | [`jobs.md`](jobs.md); [`models.md`](models.md) § 9.1 |
 | a case's loop run by the engine itself | the route's `loop = "engine"`, declared only where measured; one engine run, its writer input holding every set, each set's files in the folder femkit names for it, a status record for each set | [`definitions.md`](definitions.md) § 4; [`translation.md`](translation.md) § 12.2; [`jobs.md`](jobs.md) § 5.6 |
 | a set's state: done, failed, not done, running or not run | `set.toml`, the rule's one home, read by the run door; the run of sets' own program, `programs/stages/sets.py`, codes its rows again for a run on its own, held to them by a basic test over the same records, and is the monitor's reader of a run of sets; a set of a loop the engine runs read by the same rows from that set's entry in the run-status record | [`jobs.md`](jobs.md) §§ 4.3, 5.6; [`models.md`](models.md) § 9.1 |
-| a program femkit runs in an environment, and the modules it runs with | its entry in `programs.toml`, its chain followed by `definitions/programs.reached`; what a run carries packed in the one travelling zip | [`jobs.md`](jobs.md) § 1.1; [`envs.md`](envs.md) § 5 |
+| a program femkit runs in an environment, and the modules it runs with | its entry in `programs.toml`, its chain followed by `definitions/programs.reached`; every file of femkit's a folder holds for them, `definitions/programs.holds`, read with each package's `__init__.py` by `catalogue.program_files`, for the one travelling zip and for `project stubs` alike | [`jobs.md`](jobs.md) § 1.1; [`envs.md`](envs.md) § 5 |
 | a group's regions in an engine's mesh | `mesh/report`, written by the stage that makes the engine's mesh | [`geometry.md`](geometry.md) § 8; [`models.md`](models.md) § 9.1 |
 | which groups of a built geometry share a piece | one function, `programs/mesh_report.py`'s `sharing`, over the geometry's `groups.json`, each piece by its dimension and its tag; the geometry's check says it, the converter's check and the solve's groups check read it | [`geometry.md`](geometry.md) §§ 7, 7.1 |
 | whether a converter keeps a shared piece in each of its groups | its `keeps_shared`, as measured, carried in its `handed` and held by its check against the built geometry's groups | [`geometry.md`](geometry.md) § 7.1; [`workflow.md`](workflow.md) § 2.3 |
@@ -612,9 +617,10 @@ second home is a defect, fixed where it is found.
 - **Generated files, from one source:** `scripts/install-env-data.sh`;
   the format pages, `docs/formats/`; the page's generated inputs, its
   tokens among them; the built page; and, in a project,
-  `.femkit/python/project/`, a copy of femkit's module every script
-  imports beside a stub generated from the list of the names under `defs`
-  (`project stubs`; [`translation.md`](translation.md) § 10). Their readers
+  `.femkit/python/`, a copy of femkit's module every script imports
+  beside a stub generated from the list of the names under `defs`, and a
+  copy of each module of femkit's a script may import, with every module
+  its chain reaches and those every program has (`project stubs`; [`translation.md`](translation.md) §§ 9, 10). Their readers
   cannot read the source: a shell before Python runs, a person reading
   documents, a browser, the person's own editor and a script run by hand
   outside femkit. Each is written by its one generator, a project's stubs

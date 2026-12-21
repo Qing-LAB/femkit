@@ -124,7 +124,7 @@ What each place holds is decided by the contract that owns it:
 | `runs/` | Each study's run folder for each machine it is prepared for, `runs/<study>/<machine>/`, named by the machine's record: `runs/<study>/local/` for this machine's own record, and `runs/<study>/cluster-a/` for the record `machines/cluster-a.toml` ([`jobs.md`](jobs.md) § 1). It holds its stage folders and its job folders, each in the form the layout's `holds` declares (§ 4). A machine, once set, never changes; a second machine is a second run folder. A run's script writes inside its own run's folder. The study's run folder for a machine is what is copied to run it elsewhere | [`workflow.md`](workflow.md) § 4; [`jobs.md`](jobs.md) |
 | `results/` | What an analysis produces | [`models.md`](models.md) § 10.2 |
 | `replaced/` | In a demo alone: what each replacement moved aside, as it stood | § 7 |
-| `.femkit/` | femkit's own: in a demo, its record of the template it was placed from; in every project, `python/project/`, the module every script imports and its stub, which `project stubs` writes ([`translation.md`](translation.md) §§ 9, 10). It holds no project data, and it stays local | § 7 |
+| `.femkit/` | femkit's own: in a demo, its record of the template it was placed from; in every project, `python/`, which `project stubs` writes: `project/`, the module every script imports and its stub, and `femkit/`, the modules of femkit's a script may import ([`translation.md`](translation.md) §§ 9, 10). It holds no project data, and it stays local | § 7 |
 
 Three places are not built yet. Analyses, `analyses/<a>.toml`, come with
 plan § 4, M9, and until then `results/` holds nothing. The person's own
@@ -288,8 +288,10 @@ keeps its rules and draws no second copy of it.
   folder and a job's folder, each under the study's run folder for a machine
   (§ 6: `case_file`, `definitions_file`, `held_back_file`, `stage_folder`,
   `job_folder`); in a demo a replacement's folder (§ 7); and femkit's
-  folder of the module every script imports and its stub, `stubs`, under
-  `.femkit/` (`stubs_folder`; [`translation.md`](translation.md) § 10). A
+  folder a script run by hand puts on Python's path, `stubs`, under
+  `.femkit/`, holding the module every script imports, its stub and the
+  modules of femkit's a script may import (`stubs_folder`;
+  [`translation.md`](translation.md) §§ 9, 10). A
   form declared twice, or a form that names a step twice, does not load.
 - **What the door forms, it finds by the same form.** In a folder femkit
   or a run writes, the door follows a form's path down to where the form
@@ -319,7 +321,9 @@ keeps its rules and draws no second copy of it.
   tables under `defs`, `tables`; for each script's file, beside it, the
   tables it may read, the dimensions of the definitions it may read as
   `defs.<name>`, whether it reads real numbers alone, whether it may import
-  Python's standard library, and whether its top level holds only imports
+  Python's standard library, which modules of femkit's it may import, each
+  by its full name and each an entry of femkit's table of its programs
+  ([`jobs.md`](jobs.md) § 1.1), and whether its top level holds only imports
   and functions, `scripts`; each table whose names femkit's keys declare,
   with the table of keys that declares them, `keys`; each table under
   `engine` holding what the engine was given, with the kind of value its

@@ -8,7 +8,8 @@ its function in `observe.py`, which takes one argument, `case`, and reads every 
 `observe.py` is read without running it, by the one static reader of a script of the person's
 (`models/scripts.py`), told this signature and what it may import: what the environment the observe
 stage kind declares provides — `postprocess` (workflow.md § 2.1) — the packages and the zip modules
-the project declares, and any module of Python's standard library (models.md § 2); what it reads
+the project declares, any module of Python's standard library (models.md § 2), and the modules of
+femkit's its row of the layout names (translation.md § 9); what it reads
 under `defs` is held to the studies it reads (`models/defs.py`).
 
 Its findings, each at its key, once per key and code however many values or studies show it
@@ -26,9 +27,10 @@ Its findings, each at its key, once per key and code however many values or stud
   before it, in the reading order (projects.md § 4), gives an observable too;
 - at `observe.py` and its line: `not-python`, `top-level`, `defs-not-a-chain`, `bad-import` (error),
   as the static reader says them — an import of anything the environment the observe stage runs in,
-  the project's packages and zip modules and the standard library do not give, said with what would
-  be right: its package added to the project file's list of packages, the line said whole
-  (`project.adding`) — and what it reads under `defs` that names nothing in a study it reads,
+  the project's packages and zip modules, the standard library and the modules of femkit's it may
+  import do not give, said with what would be right: its package added to the project file's list
+  of packages, the line said whole (`project.adding`), but for a module of `femkit` or `project`,
+  which no package brings — and what it reads under `defs` that names nothing in a study it reads,
   `read-not-here`, `no-such-definition`, `not-promised` or `no-such-name` (`defs.check`) — its
   subject the file's address, so the part's state counts it (`checking.at_line`), or the zip module
   holding the module of the project's own that reads it, naming the module's path and its line.

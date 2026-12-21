@@ -120,12 +120,13 @@ def test_definitions_py_is_read_without_running_it_each_fault_at_its_line(laplac
     naming no definition is not a finding at the file and its line (models.md § 3: "anything at
     the file's top level but imports and functions", "an import of anything but
     `project.definitions`, `math`, `cmath` and the modules `model_prep`'s definition declares it
-    provides", "a `defs.<name>` naming no definition", "The file is read without running it";
-    core.md § 10, a finding's line)."""
+    provides", "and the modules of femkit's translation.md § 9 lets it import", "a `defs.<name>`
+    naming no definition", "The file is read without running it"; core.md § 10, a finding's line)."""
     mark = tmp_path / "ran"
     define(laplace, '[definitions.half]\ntype = "float"\nfunction = "half"\nunit = "m"\n\n'
                     '[definitions.third]\ntype = "float"\nfunction = "third"\nunit = "m"\n',
-           f"open({str(mark)!r}, 'w')\nimport os\nfrom scipy import constants as c\nimport math\n\n\n"
+           f"open({str(mark)!r}, 'w')\nimport os\nfrom scipy import constants as c\nimport math\n"
+           "from femkit.programs import store\n\n\n"
            "def half():\n    return defs.side / 2 + defs.sied\n\n\ndef third(n):\n    return defs.side / n\n")
     lines = (laplace / "definitions.py").read_text().splitlines()
     at = {text: lines.index(text) + 1 for text in (f"open({str(mark)!r}, 'w')", "import os",
@@ -135,7 +136,7 @@ def test_definitions_py_is_read_without_running_it_each_fault_at_its_line(laplac
     assert ("bad-import", "definitions.py", at["import os"]) in found
     assert ("no-such-definition", "definitions.py", at["    return defs.side / 2 + defs.sied"]) in found
     assert ("takes-arguments", "definitions.py", at["def third(n):"]) in found
-    assert [c for c, _, _ in found].count("bad-import") == 1          # scipy and math are allowed
+    assert [c for c, _, _ in found].count("bad-import") == 1          # scipy, math and femkit's store are allowed
     assert not mark.exists()
 
 

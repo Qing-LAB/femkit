@@ -435,7 +435,7 @@ def _model_in(annotation: Any) -> type | None:
 
 
 #: The package and the module every script of the person's imports, by their paths from `femkit/`:
-#: what `project stubs` writes into the project beside the stub (translation.md § 9).
+#: what `project stubs` writes into the project, under `project/`, beside the stub (translation.md § 9).
 STUB_PROGRAMS = ("programs/runners/project/__init__.py", "programs/runners/project/definitions.py")
 
 
@@ -534,10 +534,10 @@ def check(c: Checking, found: scripts.Script, read: list[ProjectPart]) -> Iterat
 def script(c: Checking, part: ProjectPart, read: list[ProjectPart]):
     """A part's script — a component's `geometry.py`, an observables part's `observe.py` (geometry.md
     § 2; models.md § 5.2; translation.md § 9) — read by the one static reader, allowed what its
-    environment provides, its project's packages and own modules, and the standard library where the
-    layout lets it: each of its faults, and each chain it reads held to where each name can be read and
-    to the studies ``read``; it gives the script as read, none where it is not there. A generator: its
-    findings, then the script."""
+    environment provides, its project's packages and own modules, and, where the layout lets it, the
+    standard library and the modules of femkit's its row names: each of its faults, and each chain it
+    reads held to where each name can be read and to the studies ``read``; it gives the script as
+    read, none where it is not there. A generator: its findings, then the script."""
     project_part = c.opened.parts.get(c.opened.layout.project_kind)
     running = c.running.get(part.address.kind)
     packages = project.modules(project_part.data) if running is not None and project_part is not None \

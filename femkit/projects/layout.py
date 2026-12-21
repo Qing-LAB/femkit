@@ -20,14 +20,15 @@ from __future__ import annotations
 import fnmatch
 import re
 from pathlib import Path, PurePosixPath
-from typing import Any, Literal, get_args
+from typing import Annotated, Any, Iterable, Literal, get_args
 
 from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
 from femkit.core.errors import UsageError
 from femkit.core.operations import Context
-from femkit.core.schema import Model, chapter_name, field_named, load_toml, refuse
+from femkit.core.schema import Model, chapter_name, field_named, load_toml, matching, refuse
 from femkit.core.sentence import Sentence, parsed, say
+from femkit.definitions import programs
 from femkit.projects import addresses, schemas
 from femkit.projects.names import FILE, STEP
 
@@ -212,7 +213,9 @@ DEFINITIONS = "definitions"
 class ScriptReads(Model):
     """What one script reads under `defs` (translation.md § 9): the tables it reads — `definitions`,
     each of the person's, and each of femkit's — and, where it reads only some definitions as
-    `defs.<name>`, their dimensions, and whether only real numbers."""
+    `defs.<name>`, their dimensions, and whether only real numbers; whether it may import Python's
+    standard library, and which modules of femkit's it may import; and whether its top level holds
+    only imports and functions."""
 
     reads: list[str] = Field(description="the tables it reads: `definitions`, each of yours, and femkit's own")
     dimensions: list[Literal[DIMENSIONS]] | None = Field(default=None, description="the dimensions of a definition it "
@@ -221,6 +224,9 @@ class ScriptReads(Model):
                                                   "array nor a complex one")
     stdlib: bool = Field(default=False, description="whether it may import any module of Python's standard library",
                          json_schema_extra={"doc": "models.md §§ 2, 5.2"})
+    femkit: list[Annotated[str, matching(programs.MODULE)]] = Field(
+        default_factory=list, description="the modules of femkit's it may import, each by its full name, as a script "
+                                          "imports it", json_schema_extra={"doc": "translation.md § 9"})
     functions: bool = Field(default=False, description="whether it holds only imports and functions, each femkit's "
                                                        "program calls: no statement runs as the file is read",
                             json_schema_extra={"doc": "models.md §§ 3, 5.2"})
@@ -275,7 +281,9 @@ class Defs(Model):
 class Layout(Model):
     """`project/layout.toml`: every part kind, every folder that holds no part, and the object types
     inside the parts (projects.md § 4). Its validation context may hold `schemas`, the keys the
-    packages registered (projects.md § 6): given, each kind's schema is one of them."""
+    packages registered (projects.md § 6): given, each kind's schema is one of them; and `modules`,
+    each module of femkit's table of its programs by its full name (`schema check`'s): given, each
+    module of femkit's a script may import is one of them."""
 
     sections: list[str] = Field(min_length=1, description="the sections a person finds the parts in, in their "
                                 "order, from what is shared to what is computed: Definitions, Component, Physics, "
@@ -371,6 +379,11 @@ class Layout(Model):
         problems += [(("defs", "scripts", f, "reads"), say("{table} is no table under {defs}", table=t, defs="defs"))
                      for f, r in self.defs.scripts.items() for t in r.reads
                      if t != DEFINITIONS and t not in self.defs.tables]
+        held_modules = (info.context or {}).get("modules")
+        problems += [(("defs", "scripts", f, "femkit", i), say("{module} is no module of femkit's table of its "
+                                                               "programs", module=m))
+                     for f, r in self.defs.scripts.items() for i, m in enumerate(r.femkit)
+                     if held_modules is not None and m not in held_modules]
         refuse("Layout", problems)
         return self
 
@@ -481,10 +494,12 @@ def file(root: Path) -> Path:
     return root / "project" / "layout.toml"
 
 
-def read(root: Path) -> Layout:
+def read(root: Path, modules: Iterable[str] | None = None) -> Layout:
     """The layout under ``root`` by its own rules: what finding projects, `project new`'s names
-    and `schema check` read, before or whether any part schema is registered (projects.md § 4)."""
-    return load_toml(file(root), Layout)
+    and `schema check` read, before or whether any part schema is registered (projects.md § 4); given
+    ``modules`` — each module of femkit's table of its programs, by its full name, as `schema check`
+    gives them — each module of femkit's a script may import one of them."""
+    return load_toml(file(root), Layout, None if modules is None else {"modules": frozenset(modules)})
 
 
 def load(root: Path) -> Layout:

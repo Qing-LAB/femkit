@@ -38,7 +38,7 @@ from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alt
 from femkit.core.sentence import Sentence, count, say, toml_line
 from femkit.core.units import Units
 from femkit.definitions import catalogue
-from femkit.definitions import engines, theme
+from femkit.definitions import engines, programs, theme
 from femkit.envs import control
 from femkit.jobs import addresses, folders, runs
 from femkit.jobs.layout import RunCatalogue, file, read
@@ -164,7 +164,7 @@ def schema_check(req: CheckRequest, ctx: operations.Context) -> SchemaCheckResul
     beside = [(lambda: catalogue.load_states(root, {"operations": {n: op.request for n, op in ops.items()}})),
               lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
               lambda: reports.load(root, {"operations": frozenset(ops), "results": {n: op.result for n, op in ops.items()}}),
-              lambda: layout.read(root),
+              lambda: layout.read(root, [programs.module_of(p) for p in programs.paths(cat.programs)]),
               lambda: catalogue.load_stages(root, layout.read(root).scripts(), {n: op.request for n, op in ops.items()}),
               lambda: theme.load(root), lambda: theme.load_preset(root),
               lambda: page.load(_registered().page, root),

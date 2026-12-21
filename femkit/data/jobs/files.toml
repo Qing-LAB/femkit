@@ -49,7 +49,7 @@ lies = ["stage"]
 writer = "jobs.prepare.commit, jobs.prepare.commit_refresh for a finished stage, or jobs.folders.write with the folder"
 readers = ["the run script", "the opener", "the command", "the check"]
 copied = true
-says = "femkit's programs as one zip: each program the request names, by its path in programs.toml, with every module its chain reaches, those every program has, the opener, the monitor and the one reader of finished; each started as {python} {zip} <entry> (jobs.md § 1.1)"
+says = "femkit's programs as one zip: each program the request names, and each module its imports names, by its path in programs.toml, with every module its chain reaches, those every program has, the opener, the monitor and the one reader of finished; each started as {python} {zip} <entry> (jobs.md § 1.1)"
 
 [files.script]
 name = "run.sh"

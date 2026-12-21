@@ -18,9 +18,11 @@ alone. Each module lies at its own path in the zip, so two programs of one name 
 `femkit/core/` and `beside`.
 
 Every file a run holds of femkit's is an entry of its own, keyed by its path — each module a program
-names among them (jobs.md § 1.1). The filters every reader takes of the table are here,
-once: the programs by their paths (`paths`), those beside every program (`beside`), the program of
-each role (`role`), and what every folder holds whatever it runs (`always`).
+names among them, and each a script of the person's may import (translation.md § 9; jobs.md § 1.1).
+The filters every reader takes of the table are here, once: the programs by their paths (`paths`),
+those beside every program (`beside`), the program of each role (`role`), what every folder holds
+whatever it runs (`always`), and what a folder that runs some holds (`holds`); and a module's path
+and its full name, each read from the other (`module_of`, `path_of`).
 
 Its entry is femkit's own Python program, a module of the checkout started the one way femkit
 starts its programs (`dirs.femkit_argv`, envs.md § 5.5), or a tool's command. Its variables are
@@ -44,10 +46,18 @@ from femkit.core.sentence import Sentence, one_of, say
 
 #: A program's name: the key a caller reads it by.
 NAME = r"[a-z][a-z0-9_-]*"
+#: The package every module of femkit's lies in: in femkit's checkout, in a run's zip and in what
+#: `project stubs` writes, so each is imported by one full name (framework.md § 1.1, rule 4).
+PACKAGE = "femkit"
+#: One step of a path, a folder's or a module's name.
+STEP = r"[a-z][a-z0-9_]*"
 #: A program's path from `femkit/`, the key of one a stage's job runs, and the shape of every module
-#: it runs with (jobs.md § 1.1); the `__init__.py` of each package on its way is prep's, from the
-#: paths alone (jobs.md § 1.1).
-PATH = r"[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*)*\.py"
+#: it runs with (jobs.md § 1.1); the `__init__.py` of each package on its way is taken from the paths
+#: alone (`catalogue.program_files`).
+PATH = rf"{STEP}(?:/{STEP})*\.py"
+#: A module of femkit's by its full name, as a script of the person's imports it: a path's steps under
+#: `PACKAGE`, joined by dots (`module_of`), `femkit.programs.store` (translation.md § 9).
+MODULE = rf"{PACKAGE}(?:\.{STEP})+"
 #: Where every path lies (definitions.md § 2.1): the programs layer.
 PROGRAMS = "programs/"
 #: Where the core's modules lie: the only paths outside `PROGRAMS`, each one that travels beside every
@@ -71,7 +81,14 @@ def module_of(path: str) -> str:
     """The module a program keyed by ``path`` is, its one name in a run as in femkit's own process
     (jobs.md § 1.1): `programs/engines/ngsolve/checks/hcurl.py` is
     `femkit.programs.engines.ngsolve.checks.hcurl`."""
-    return ".".join(("femkit", *path.removesuffix(".py").split("/")))
+    return ".".join((PACKAGE, *path.removesuffix(".py").split("/")))
+
+
+def path_of(module: str) -> str:
+    """The path in `programs.toml` of the module of femkit's named ``module`` by its full name, as a
+    script of the person's imports it (translation.md § 9): `module_of` read back,
+    `femkit.programs.store` is `programs/store.py`."""
+    return module.removeprefix(PACKAGE + ".").replace(".", "/") + ".py"
 
 
 #: What a value of `sets` may name: the folder the operation that runs the program works in.
@@ -148,7 +165,7 @@ class ProgramList(RootModel[dict[ProgramName, Program]]):
                                                   "runs in its stage's", fields=one_of(["module", "command", "sets"]))))
                 if not (name.startswith(PROGRAMS) or (name.startswith(CORE) and program.beside)):
                     problems.append(((name,), say("{name} lies outside {folder}, and is no module of the core "
-                                                  "beside every program", name=name, folder=f"femkit/{PROGRAMS}")))
+                                                  "beside every program", name=name, folder=f"{PACKAGE}/{PROGRAMS}")))
                 elif held is not None and not held(name):
                     problems.append(((name,), say("{name} is no file of femkit's package", name=name)))
                 problems += [((name, "modules", i), say("{path} is no entry of its own: each module is one, keyed by its "
@@ -192,6 +209,14 @@ def always(programs: Mapping[str, Program]) -> list[str]:
     """What every folder that runs femkit's programs holds, whatever it runs: those `beside`, then
     the program of each role, in the order of `ROLES` (jobs.md § 1.1)."""
     return [*beside(programs), *(role(programs, r) for r in ROLES)]
+
+
+def holds(programs: Mapping[str, Program], named: Iterable[str]) -> list[str]:
+    """Every file of femkit's a folder that runs, or imports, the programs and modules ``named`` holds,
+    by its path: each and every module its chain reaches (`reached`), each once, then those every such
+    program has (`beside`; jobs.md § 1.1) — what a run's zip holds of them, and what `project stubs`
+    writes of the modules a script may import (translation.md § 9)."""
+    return list(dict.fromkeys([*reached(programs, named), *beside(programs)]))
 
 
 def reached(programs: Mapping[str, Program], named: Iterable[str]) -> list[str]:

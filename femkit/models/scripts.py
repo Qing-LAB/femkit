@@ -9,13 +9,17 @@ what it reads under `defs` (`layout.defs.scripts`).
   `pkg/sub.py` — the first zip by its name giving a name two give (models.md § 2).
 - **Read** (`read`): by the one static reader (`core/python.py`), handed the module femkit
   gives every script, `project.definitions` as `defs`, with its fault's code (`GIVEN`), what it may import — its environment's
-  modules, its project's packages and own modules, and any module of Python's standard library where
-  the layout lets it — and whether it holds only imports and functions; each of the project's own
-  modules it imports read the same way, a relative import in a package's module against its package.
+  modules, its project's packages and own modules, and, where the layout lets it, any module of
+  Python's standard library and the modules of femkit's its row names (translation.md § 9) — and
+  whether it holds only imports and functions; each of the project's own modules it imports read the
+  same way, a relative import in a package's module against its package. A module no package
+  brings, one every run already holds (`HELD`), is said with no package to add.
 - **What it reads** (`chains`): every chain of names under `defs` the file reads, and each module of
   the project's own it imports in turn — what its stage is handed, and what its stage's record holds
   the values of (workflow.md § 4); **the zip modules it imports** (`zips`), which its stage carries
-  under its folder of them (`carried`) and its record holds by their SHA-256; **the definitions a chain reads** (`definitions_of`,
+  under its folder of them (`carried`) and its record holds by their SHA-256; **the modules of
+  femkit's it imports** (`imports`), which its stage's request names and its zip carries
+  (jobs.md §§ 1.1, 2); **the definitions a chain reads** (`definitions_of`,
   `definitions_read`), the one answer every reader of the reads takes: `defs.<name>` one,
   `defs.frame.<name>` one, `defs.frame` every length.
 - **The check of its reads** (`held_to`): each chain held to where each name can be read, the
@@ -43,6 +47,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, closest, meant
 from femkit.core.sentence import Sentence, say
 from femkit.core import python
+from femkit.definitions.programs import PACKAGE, path_of
 from femkit.programs.documents import ENGINE, FRAME, MODULES
 from femkit.projects.addresses import Address
 from femkit.projects.checking import at_line
@@ -52,6 +57,8 @@ from femkit.projects.layout import DEFINITIONS, ScriptReads
 #: The module femkit gives every script of the person's, and the name it is imported as (translation.md
 #: § 9).
 MODULE, ALIAS = "project.definitions", "defs"
+#: Its package, `project`: what `project stubs` writes it under, and a name every run holds.
+MODULE_PACKAGE = MODULE.split(".")[0]
 #: That module as the static reader takes it: with the code of a use of it that is no chain of names
 #: written out (translation.md § 9).
 GIVEN = python.Given(MODULE, ALIAS, "defs-not-a-chain")
@@ -64,7 +71,7 @@ DIMENSIONS = {"angle": (("angle", 1),), "number": ()}
 #: The module names a run of a script holds beside the standard library, whatever runs: the package of
 #: the module every script imports, and femkit's, inside which every module of femkit's a run carries
 #: lies (models.md § 2; framework.md § 1).
-HELD = ("project", "femkit")
+HELD = (MODULE_PACKAGE, PACKAGE)
 
 
 @dataclass(frozen=True)
@@ -125,13 +132,17 @@ def read(opened: Opened, part: ProjectPart, *, modules: Iterable[str] = (), alwa
          beyond: Callable[[str], Sentence] | None = None) -> Script | None:
     """``part``'s script read without running it (module docstring), allowed to import ``modules`` —
     its environment's and its project's packages — ``always`` beside them, the project's own modules,
-    and the standard library where the layout lets it; None where it holds none."""
+    and, where the layout lets it, the standard library and the modules of femkit's its row names;
+    None where it holds none. What would let it import a module is ``beyond``'s to say, but for one
+    every run already holds (`HELD`), which no package brings."""
     held = held_of(opened, part)
     if held is None or held.name not in opened.layout.defs.scripts:
         return None
     key = ("script", held.file, tuple(sorted(modules)), tuple(always), beyond is not None)
     if key not in opened.read:
         rule = opened.layout.defs.scripts[held.name]
+        always = [*always, *rule.femkit]
+        said = None if beyond is None else (lambda top: None if top in HELD else beyond(top))
         modules_ = own(opened)
         try:
             text = held.data.decode("utf-8")
@@ -143,7 +154,7 @@ def read(opened: Opened, part: ProjectPart, *, modules: Iterable[str] = (), alwa
             written = python.read(text, name=held.name, modules=modules, gives=GIVEN, always=always,
                                   stdlib=rule.stdlib, functions_only=rule.functions,
                                   own={n: m.text for n, m in modules_.items()},
-                                  packages=[n for n, m in modules_.items() if m.package], beyond=beyond)
+                                  packages=[n for n, m in modules_.items() if m.package], beyond=said)
         opened.read[key] = Script(held=held, rule=rule, written=written)
     return opened.read[key]
 
@@ -175,6 +186,18 @@ def zips(opened: Opened, part: ProjectPart) -> list[str]:
     found = read(opened, part)
     held = own(opened)
     return sorted({held[n].zip for n in found.written.within} if found is not None else set())
+
+
+def imports(opened: Opened, part: ProjectPart) -> list[str]:
+    """The modules of femkit's ``part``'s script imports, or a module of the project's own it imports
+    in turn, each by its path in femkit's table of its programs, in the order its row of the layout
+    names them (translation.md § 9): what its stage's request names, `imports`, and its zip carries
+    (jobs.md §§ 1.1, 2); none for a part holding no script."""
+    found = read(opened, part)
+    if found is None:
+        return []
+    imported = found.written.every_import()
+    return [path_of(m) for m in found.rule.femkit if m in imported]
 
 
 def carried(opened: Opened, paths: Iterable[str]) -> dict[str, bytes]:

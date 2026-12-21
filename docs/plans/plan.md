@@ -149,11 +149,10 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **14x**.
-2. [ ] T's slices 2–5 (15–18), 18b, 18c, 18d.
-3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
+1. [ ] T's slices 2–5 (15–18), 18b, 18c, 18d.
+2. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
-4. [ ] **22 M4**, M8, M9, R4, the bowtie.
+3. [ ] **22 M4**, M8, M9, R4, the bowtie.
 
 ### The checklist (the person, 2026-11-29: "a reasonable itemized checklist to finish in the logical priority and complexity and dependency")
 
@@ -263,15 +262,6 @@ has not given yet; such an item is built only after it.
       two ways, `programs/stages/check_report.py` by `argparse`, the others by
       counting `sys.argv`.
     S.
-
-**The layers** (the person, 2026-12-19: "lower layer api is called by higher
-layer api and never the other way"; "make sure this principle of api and
-framework level design is honored throughout this project")
-
-14x. [ ] A script of the person's using femkit's `store` and `compare`, by
-    the one name each has in a run and at home (`framework.md` § 1.1,
-    rule 4): the import the static reader allows, the modules a stage
-    carries, what `project stubs` writes. S–M.
 
 **The translation, the rest (T)**
 
