@@ -10,7 +10,7 @@
 
 # how environments are built
 [build]
-# the GPU architectures the -cuda environments are built for
+# the GPU architectures the GPU environments are built for
 # cuda_architectures = ["80", "90"]
 # how many compile jobs an install runs at once
 # jobs = 8

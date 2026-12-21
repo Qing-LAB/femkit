@@ -13,6 +13,9 @@ changing". The decisions below are written as those answers left them.
 The zip's serial in decision 6 is withdrawn by the person on 2026-12-16:
 femkit's code is versioned by git alone
 ([ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md), Status).
+Decisions 2 and 6 are amended by the person on 2026-12-20: the table names
+a family of environments, and a job uses one environment of each family,
+never a GPU environment for its solve alone (each decision says how).
 
 Built, as [`jobs.md`](../contracts/jobs.md) states them: decisions 1 to 4
 and 6 to 10, but what `jobs.md` marks not built yet, each with its plan
@@ -123,16 +126,26 @@ rule: "when a machine is set for a job, it is set, no changing".
    at a time. *Why:* the person's "abstract layer should be absolutely
    separated from how it runs".
 2. **Where a tool runs is one table.** One table of the run layer says where
-   every tool runs: an environment's name, or `engine`, a reserved name for
-   the environment of the engine the study is prepared for. The same table
-   names each engine's environment and its GPU environment. Nothing else
-   names an environment. The geometry runs in `gmsh`: it is shared by every
-   engine and belongs to none, so `engine` means nothing for it, and no
-   engine runs it ([ADR 0016](0016-every-step-runs-from-a-run-folder.md)
-   refused that: "a mesh depends on no engine"). Moving a stage is changing
-   one name in that table. A version pin is written once: a recipe names
-   another tool's list instead of copying it. *Why:* where a stage runs was
-   said nine ways, and one fact has one home.
+   every tool runs: a family of environments, by its name, or `engine`, a
+   reserved name for the family of the engine the study is prepared for.
+   A family is the environments one definition makes: its plain
+   environment, and its GPU environment, which its `[cuda]` part names.
+   The table names each engine's family, never its GPU environment.
+   Nothing else says where a tool runs. The geometry runs in `gmsh`: it is
+   shared by every engine and belongs to none, so `engine` means nothing
+   for it, and no engine runs it
+   ([ADR 0016](0016-every-step-runs-from-a-run-folder.md) refused that: "a
+   mesh depends on no engine"). Moving a stage is changing one name in that
+   table. A version pin is written once: a recipe names another tool's
+   list instead of copying it. *Why:* where a stage runs was said nine
+   ways, and one fact has one home. *Amended 2026-12-20, the person's
+   words:* "i don't want a patch - maybe this should be a framework to
+   specify a category of env such that the actual env under the same
+   category would be chosen based on additional parameter such as gpu?";
+   "we should expose this framework for the whole workflow and translation
+   such that the expansion of env/engine in the future follows this clean
+   structure without patching for any special cases". So a new environment
+   or engine is a declaration: its definition, and its line in the table.
 3. **Contained, never merged.** Each stage keeps its own environment. An
    engine's environment may also hold the other tools of its cases, so the
    table may name `engine` for any of them, and a case then runs in one
@@ -212,11 +225,20 @@ rule: "when a machine is set for a job, it is set, no changing".
      the next line to type, says what a failure means, and prints its
      process ID and the line that stops it. *Why:* a run started by hand has
      no femkit to ask.
-   - GPUs are used per stage. In a case's job, only a solve that asks for
-     GPUs enters the engine's GPU environment. A GPU environment not
-     installed is said at prep, with its install command. Its pins stay in
-     the engine environment's own file, beside the others. *Why:* the
-     solver is not the accelerator, and one file keeps both builds in line.
+   - A job uses one environment of each family (decision 2). Where a stage
+     of the job in a family asks for GPUs, every stage of the job in that
+     family runs in its GPU environment, the engine's own meshing and its
+     conversion with its solve; otherwise in its plain one. A GPU environment not installed
+     is said at prep, with its install command. Its pins and its name stay
+     in the engine environment's own file, beside the others. *Why,
+     amended 2026-12-20, the person's words:* "ngsolve and ngsolve with gpu
+     are two env for the same engine - only one of them will be used
+     throughout a case/run because they only differ in whether the
+     user/run requires gpu support"; "we should not have a run that require
+     both to run and the conflict is false given that the env should only
+     be required to cover the max request (gpu or not) from the
+     workflow/run". One file keeps both builds in line. This departs from
+     the earlier tool (departure 6).
    - A job is what is launched. A stage runs again when its job is launched
      again: its finished stages are kept, and the rest runs. No stage has a
      scheduler header of its own.
@@ -298,7 +320,18 @@ rule: "when a machine is set for a job, it is set, no changing".
 - **Environments chosen by category in the person's settings, or by a
   flag at prep.** A setting or a flag would then say where a study's stages
   run, which is the run layer's table's to say; a flag sets only femkit's
-  own generic behaviour.
+  own generic behaviour. A family (decision 2) is no such category: it is
+  femkit's shipped data, and what the job asks chooses within it.
+- **GPUs used per stage**, as decision 6 first had it: only a solve asking
+  for GPUs entered the GPU environment. A GPU case's job then entered both
+  of its engine's environments, the engine's own meshing and its
+  conversion in the plain one and its solve in the other, so a GPU node needed both installed,
+  though the GPU environment holds every tool the plain one holds.
+- **Each engine's GPU environment named in the run layer's table**, as
+  decision 2 first had it. The run layer's table would name environments
+  the definitions make, and only an engine's line could have a GPU
+  environment, so a mesher or converter in the same family needed a lookup
+  of its own.
 - **The earlier stages' files copied into each run, instead of linked.** A
   copy would make a second mesh for every solve. The earlier tool's reasons
   for copies are answered by linking at the run's start and by copying the
@@ -337,6 +370,12 @@ rule: "when a machine is set for a job, it is set, no changing".
    the same, and neither is ever retargeted. *Why:* the person's rule, "when
    a machine is set for a job, it is set, no changing", which holds without
    a restore when the design layer names no machine (decisions 1 and 7).
+6. **A job uses one environment of each family.** The earlier tool chooses
+   an environment for each stage by that stage's own GPU request: a group
+   of its stages must share one request, and a sequence lets each stage
+   enter its own, so one of its jobs may enter both. femkit chooses once
+   for the stages of a job in one family, by the largest need among them
+   (decision 6; the person, 2026-12-20).
 
 ## Consequences
 

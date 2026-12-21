@@ -136,11 +136,11 @@ class Defined:
 @dataclass(frozen=True)
 class Running:
     """Where a part's script runs: the place the run layer's table gives the stage kind that brings
-    the part — an environment's name, or `engine` — and the modules it may import there: what that
-    environment provides, or, for `engine`, what every engine's environment provides, since a study
-    names no engine (jobs.md § 1.3; models.md § 5.2)."""
+    the part — a family of environments, or `engine` — and the modules it may import there: what
+    every environment of that family provides, or, for `engine`, of every engine's family, since a
+    study names no engine (jobs.md § 1.3; models.md § 5.2)."""
 
-    environment: str
+    place: str
     modules: frozenset[str]
 
 

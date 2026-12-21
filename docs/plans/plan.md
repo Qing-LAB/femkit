@@ -127,7 +127,7 @@ one line each:
   § 3); the basic tier after every step, the field tier where the change
   reaches it.
 - **The person decides**: environment changes, cluster runs, commits and pushes,
-  and design changes (`conventions.md` § 6). A changed definition is solved whole, every `-cuda`
+  and design changes (`conventions.md` § 6). A changed definition is solved whole, every GPU
   environment included, before it is pushed. A note is a lead, never evidence.
 - **Parallel helpers**, each on its own files in its own worktree; the main
   line integrates and reviews; long checks run in the background
@@ -187,8 +187,7 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **14y**, environment families; then **14z**, the consolidation;
-   then 14x.
+1. [ ] **14z**, the consolidation; then 14x.
 2. [ ] T's slices 2–5 (15–18), 18b, 18c, 18d.
 3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
@@ -303,39 +302,6 @@ has not given yet; such an item is built only after it.
       counting `sys.argv`.
     S.
 
-**Environment families** (the person, 2026-12-20: "ngsolve and ngsolve with
-gpu are two env for the same engine - only one of them will be used
-throughout a case/run because they only differ in whether the user/run
-requires gpu support"; "we should not have a run that require both to run and
-the conflict is false given that the env should only be required to cover the
-max request (gpu or not) from the workflow/run"; "i don't want a patch -
-maybe this should be a framework to specify a category of env such that the
-actual env under the same category would be chosen based on additional
-parameter such as gpu?"; "we should expose this framework for the whole
-workflow and translation such that the expansion of env/engine in the future
-follows this clean structure without patching for any special cases")
-
-14y. [ ] A family of environments, its member chosen once per job by the
-    job's largest need. An engine's environment and its GPU build
-    (`ngsolve` and `ngsolve-cuda`, `elmer` and `elmer-cuda`) are one family:
-    a job uses one of them for every stage the tools table places in the
-    engine's environment, the GPU build where any stage of the job asks a
-    GPU, else the plain one. Today the choice is made per stage
-    (`jobs.md` § 1.3; ADR 0037, "GPUs are used per stage"; `envs.md`
-    § 3.5), so a GPU case needs both environments installed. One
-    framework, never a patch: a family declares its members as data, each
-    with what it provides; a run's needs are gathered once from its whole
-    workflow; one selection picks the member that covers them; the
-    workflow and the translation name families, so a new environment or
-    engine is a declaration. The earlier tool chooses its engine's
-    environment so, once per job, by the job's one GPU request. The step
-    first lists each place femkit chooses among such members, and brings
-    the framework to the person in the contracts (`framework.md` § 5,
-    `envs.md`, `jobs.md`, ADR 0037, `workflow.md`, `translation.md`) before
-    any code; then the tests the test designer lists, one builder, the
-    tiers and one review. Acceptance includes `env validate ngsolve-cuda
-    --gpu` on a GPU node, the person's run. M.
-
 **The consolidation** (the person, 2026-12-20: "yes, consolidate after C")
 
 14z. [ ] `PROJECT_CONTRACT.md`, `conventions.md`, `docs/README.md` and the
@@ -354,7 +320,10 @@ follows this clean structure without patching for any special cases")
     `registry.py` — and the machine record's functions called bare in
     `jobs/operations.py` (`read`, `write`, `path`); the opener's own SHA-256
     beside `documents.sha256`; an unused import in
-    `programs/engines/elmer/readers.py`. S–M.
+    `programs/engines/elmer/readers.py`. From the review of environment
+    families: a job's one environment of each family, whose home is
+    `jobs.md` § 1.3, restated in `envs.md` § 3.5, `models.md` §§ 2, 5.1 and
+    9.3, `translation.md` § 3 and `design.md`'s register. S–M.
 
 **The layers** (the person, 2026-12-19: "lower layer api is called by higher
 layer api and never the other way"; "make sure this principle of api and
@@ -791,7 +760,7 @@ proof record's schema; each row's digest in a solve's record;
 prepping the study of each demo its benchmark set names (`demos/<name>`,
 ADR 0028 decision 5), a demo missing or not current refused with `project
 demos <name>` as its next step, in that engine, every stage at once, on
-this machine — a `-cuda` twin proven by a benchmark study asking GPUs;
+this machine — a GPU environment proven by a benchmark study asking GPUs;
 `formulation record --engine`, offered once every benchmark's observe
 stages finished, holding each benchmark's observables to their exact
 references within the benchmark's accuracy tolerance and writing each
@@ -1437,10 +1406,10 @@ Each runs on its own, mostly as the person's cluster runs.
     same manifest, shown once.
   - A failed step showing the log's error lines with its last lines (mamba
     2.9.0 prints the error first and its progress after).
-  - A check that dry-run solves every environment, each `-cuda` one included,
+  - A check that dry-run solves every environment, each GPU environment included,
     with each manager kind (`conventions.md` § 6).
   - The driver's CUDA version, read on a GPU node, kept in the machine record
-    and checked at install against each CUDA environment's toolkit — refused,
+    and checked at install against each GPU environment's toolkit — refused,
     naming both, when the driver is older (`framework.md` § 4); its contract
     first. The CUDA versions are the person's: 12.8 for `elmer-cuda` and 12.9
     for `ngsolve-cuda`, by ADRs 0003 and 0004; or 13 — untested for
@@ -1465,7 +1434,11 @@ Each runs on its own, mostly as the person's cluster runs.
     cases, each a failed check with its reason — an architecture not compiled
     for, device memory exhausted, ranks mapped to GPUs in a multi-rank GPU run;
     the `micromamba` kind file, a kind chosen by more than the executable's
-    file name.
+    file name; and a study whose solve asks a GPU prepped and launched through
+    femkit on a GPU node, its engine's own meshing and conversion running in
+    the GPU environment beside its solve (`jobs.md` § 1.3) — the earlier
+    tool's CPU-only run inside its GPU build once failed on every rank on the
+    cluster, where its input left the GPU switch unset.
 - **M2 — the scheduler read for real.** The SLURM readers
   (`femkit/schedulers/slurm.py`) have read no real output: the field test on
   the cluster's login node (`tests/field/test_job_probe.py`) is their first
@@ -1592,8 +1565,8 @@ with no user went into 14i's cleanup (§ 4).
   `no-source`, `--from` typed), its field optional, where the door's
   refusal of a missing field already offers one request for each of a
   field's `choices` (`projects.md` § 7).
-- **The GPU stack is CUDA by name**: the `[cuda]` part and `<name>-cuda`
-  environments (`envs.md` § 3.5), the `nvidia-smi` query, the CUDA architecture
+- **The GPU stack is CUDA by name**: the `[cuda]` part and the GPU
+  environment it names (`envs.md` § 3.5), the `nvidia-smi` query, the CUDA architecture
   setting. A second stack (ROCm) would need a small declared GPU-stack kind —
   its CMake variable, architecture query, visibility and model queries.
 - **Check kinds are dispatched in seven places** (`checks.py`, the `Check`

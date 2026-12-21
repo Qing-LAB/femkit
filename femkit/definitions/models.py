@@ -370,7 +370,7 @@ class Build(Model):
     id: Id = Field(description="the build's ID")
     source: Id = Field(description="the source it builds")
     after: list[Id] = Field(default_factory=list, description="builds that must be installed first")
-    cuda_architectures: bool = Field(default=False, description="in the CUDA environment, compiled for "
+    cuda_architectures: bool = Field(default=False, description="in the GPU environment, compiled for "
                                                                 "`build.cuda_architectures`")
     rpath: list[RelativePath] = Field(default_factory=list, description="install RPATH entries, relative to the prefix")
     options: dict[str, OptionValue] = Field(
@@ -381,7 +381,7 @@ class Build(Model):
     )
     cuda_options: dict[str, OptionValue] = Field(
         default_factory=dict,
-        description="CMake cache entries added in the CUDA environment; in the other, booleans among them are set "
+        description="CMake cache entries added in the GPU environment; in the other, booleans among them are set "
                     "false",
         json_schema_extra={"placeholders": sorted(BUILD_OPTION_PLACEHOLDERS)},
     )
@@ -454,7 +454,7 @@ class Check(Model):
     read: str = Field(description="the reader ID that turns its output into quantities")
     expect: dict[str, Expectation] = Field(default_factory=dict, description="quantity -> its bounds")
     agree: str | None = Field(default=None, description="the agreement group it belongs to")
-    device: bool = Field(default=False, description="uses a GPU: exists only in the CUDA environment, and runs "
+    device: bool = Field(default=False, description="uses a GPU: exists only in the GPU environment, and runs "
                                                     "only with `env validate --gpu`")
     upstream_verdict: bool = Field(default=True, description="ctest: whether the test's own pass or fail counts "
                                                              "beside `expect`; false where it fails for the pinned "
@@ -490,19 +490,21 @@ class Check(Model):
 
 
 class CudaPart(Model):
-    """`[cuda]` — what the definition's CUDA environment, `<name>-cuda`, adds to it
-    (envs.md § 3.5); the other environment is the definition without it."""
+    """`[cuda]` — the definition's GPU environment: its name, and what it adds to the definition
+    (envs.md § 3.5); the plain environment is the definition without it."""
 
+    name: str = Field(description="the GPU environment's name, never formed from the file's",
+                      json_schema_extra={"doc": "envs.md § 3.5"})
     description: str = Field(description="what the CUDA build is for, appended to the description in `env list`")
     packages: list[str] = Field(default_factory=list, description="conda constraints solved only with CUDA")
     executables: list[str] = Field(default_factory=list, description="executables the audit finds only with CUDA")
     killed: list[str] = Field(default_factory=list, description="what its CUDA compiler driver prints when a "
                                                                 "compiler it started is ended by SIGKILL, each as "
-                                                                "measured: read, in the CUDA environment, beside "
+                                                                "measured: read, in the GPU environment, beside "
                                                                 "the toolchain's", json_schema_extra={
                                                                     "doc": "envs.md § 2.3"})
-    sources: list[SourceArchive] = Field(default_factory=list, description="pinned sources only the CUDA environment builds")
-    builds: list[Build] = Field(default_factory=list, description="builds only the CUDA environment has; a build of "
+    sources: list[SourceArchive] = Field(default_factory=list, description="pinned sources only the GPU environment builds")
+    builds: list[Build] = Field(default_factory=list, description="builds only the GPU environment has; a build of "
                                                                  "the definition may name one in `after`")
 
 
@@ -514,10 +516,12 @@ class Agreement(Model):
 
 
 class EnvironmentDefinition(Model):
-    """`femkit/data/environments/<name>.toml` — how one environment is installed (envs.md § 3.2): an
-    engine's, or a tool's, one no engine runs in (envs.md § 3.6). Which engine runs in it, and which
-    tool, is the run layer's one table's (jobs.md § 1.3), and an engine's declaration is its own
-    folder's (translation.md § 3): no environment's file names an engine, a route, a parser or a row."""
+    """`femkit/data/environments/<name>.toml` — how a family of environments is installed (envs.md
+    §§ 3.2, 3.5): its plain environment, named as its file, and, from its `[cuda]` part, its GPU
+    environment; an engine's family, or a tool's, one no engine runs in (envs.md § 3.6). Which engine
+    runs in it, and which tool, is the run layer's one table's (jobs.md § 1.3), and an engine's
+    declaration is its own folder's (translation.md § 3): no environment's file names an engine, a
+    route, a parser or a row."""
 
     version_command: list[str] = Field(min_length=1, description="the command, run in the environment, whose last "
                                                                  "line is its version, or what its engine's "
@@ -542,7 +546,7 @@ class EnvironmentDefinition(Model):
                                                                      "the catalogue builds, the toolchain's packages "
                                                                      "are added to `conda`")
     provides: Provides = Field(default_factory=Provides, description="what the install's audit step finds inside the prefix")
-    cuda: CudaPart | None = Field(default=None, description="what the CUDA environment, `<name>-cuda`, adds; "
+    cuda: CudaPart | None = Field(default=None, description="its GPU environment: its name, and what it adds; "
                                                              "absent: there is none")
     sources: list[SourceArchive] = Field(default_factory=list, description="pinned source archives")
     builds: list[Build] = Field(default_factory=list, description="CMake builds; each installs after the builds "
@@ -561,8 +565,8 @@ class EnvironmentDefinition(Model):
 
     @property
     def cuda_part(self) -> CudaPart:
-        """What the CUDA environment adds: the [cuda] part, or nothing."""
-        return self.cuda or CudaPart(description="")
+        """What the GPU environment adds: the [cuda] part, or nothing."""
+        return self.cuda or CudaPart(name="", description="")
 
     @property
     def holds_python(self) -> bool:
@@ -671,17 +675,20 @@ class EnvironmentDefinition(Model):
         refuse(type(self).__name__, problems + self.references(info.context or {}))
         return self
 
-    def run_problems(self, engine: str | None, readers: Iterable[str] = ()) -> list[tuple[tuple, Sentence]]:
+    def run_problems(self, engine: str | None, readers: Iterable[str] = (), gpu: bool = False
+                     ) -> list[tuple[tuple, Sentence]]:
         """What it holds against the engine the run layer's table runs in it, ``engine``, at each key
-        (envs.md §§ 3.6, 6.4): each check reading by a reader neither generic nor one of ``readers``,
-        those its engine's adapter registers; and, where no engine runs in it — a tool environment —
-        a toolchain, sources, builds, agreements, a CUDA part, thread or fixed variables, or a check
-        that is no command, none of which a tool environment has; where one does, the control
-        environment's packages, which only a tool environment takes."""
+        (envs.md §§ 3.5, 3.6, 6.4): each check reading by a reader neither generic nor one of
+        ``readers``, those its engine's adapter registers; and, where no engine runs in it — a tool
+        environment — a toolchain, sources, builds, agreements, a [cuda] part, thread or fixed
+        variables, or a check that is no command, none of which a tool environment has; where one
+        does, the control environment's packages, which only a tool environment takes. Whether its
+        [cuda] part makes a GPU environment is ``gpu``: the catalogue holds it as built, with none."""
         if engine is None:
+            held = {**{key: getattr(self, key) for key in ("toolchain", "sources", "builds", "agreements",
+                                                           "thread_variables", "fixed_variables")}, "cuda": gpu}
             problems = [((key,), say("a tool environment has none: it runs no engine"))
-                        for key in ("toolchain", "sources", "builds", "agreements", "cuda", "thread_variables",
-                                    "fixed_variables") if getattr(self, key)]
+                        for key, value in held.items() if value]
             for n, c in enumerate(self.checks):  # no build or source to test, no engine to read with
                 if c.kind != "command":
                     problems.append((("checks", n, "kind"), say("a tool environment's checks are commands, not {kind}",
@@ -720,7 +727,7 @@ class EnvironmentDefinition(Model):
     @property
     def killed(self) -> list[str]:
         """What its compiler drivers print when a compiler they started is ended by SIGKILL, each
-        as measured (envs.md § 2.3): its toolchain's — in its CUDA environment with its CUDA part's,
+        as measured (envs.md § 2.3): its toolchain's — in its GPU environment with its [cuda] part's,
         which `built` adds to them. None without a toolchain, where no build compiles."""
         return self.toolchain.killed if self.toolchain is not None else []
 

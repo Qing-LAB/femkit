@@ -35,7 +35,7 @@ def test_each_engine_environments_create_solves_its_own_toolchain_and_its_librar
     built = [name for name, env in catalogue.environments(ctx()).items() if env.builds]
     assert built
     for name in built:
-        made_from = catalogue.tools(ctx()).gpus().get(name, name)       # a GPU environment's file is its engine's
+        made_from = catalogue.family_of(ctx(), name)          # a GPU environment's file is its family's
         declared = tomllib.loads((root / "environments" / f"{made_from}.toml").read_text())
         chain = declared["toolchain"]
         (create,) = [list(s.argv) for s in planned("env.install", names=[name])[1].steps if s.id == f"{name}/create"]

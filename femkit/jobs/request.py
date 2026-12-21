@@ -123,8 +123,8 @@ class JobRequest(Model):
     run in order in one job (jobs.md §§ 1.2, 2)."""
 
     name: str = matching(NAME, description="the job's name, as a scheduler shows it")
-    environment: str | None = Field(default=None, description="the environment the command runs in; with `gpus > 0`, "
-                                                              "its `<name>-cuda` one")
+    environment: str | None = Field(default=None, description="the environment the command runs in, by name: the one "
+                                                              "its job uses of its tool's family")
     command: list[str] | None = Field(default=None, min_length=1,
                                       description="the command, word by word: its first word resolves inside the "
                                                   "environment; `{python}` is the environment's own python")

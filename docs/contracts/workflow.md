@@ -535,8 +535,9 @@ never names two files.
 
 What flows between stages is an **artifact**. It is typed: its file's name,
 its format, and how it is opened. It is opened with a tool and a command,
-where the run layer's table says that tool runs ([`jobs.md`](jobs.md)
-§ 1.3), or by none for a program outside femkit, ParaView
+in the plain environment of the family the run layer's table names for
+that tool ([`jobs.md`](jobs.md) § 1.3), or by none for a program outside
+femkit, ParaView
 ([ADR 0002](../decisions/0002-paraview-visualization-boundary.md)):
 
 | type | file | format | opened with |
@@ -910,7 +911,9 @@ its design facts:
 
 Beside them it holds **a run part, which only the run layer fills**: its
 state, its block word and its actions; the line that opens its folder; the
-environment its tool runs in; and, in `study flow`, whether a solve's newest
+environment it runs in, its job's of its tool's family, as its folder
+records it once prep wrote it ([`jobs.md`](jobs.md) §§ 1, 1.3); and, in
+`study flow`, whether a solve's newest
 run converged, and which run its newest run took of each stage it takes
 from ([`jobs.md`](jobs.md) § 5.5; [`web.md`](web.md) § 7.6). Without a
 machine chosen, the run part is empty.
@@ -1460,7 +1463,7 @@ Every stage's run keeps what it made. It is read-only once checked, and
 femkit never removes or overwrites it ([`jobs.md`](jobs.md) § 2). Each
 output is opened as its artifact type says (§ 2.2). A view opened with a
 tool is a `shell` action ([`web.md`](web.md) § 7.2) that carries the entry
-lines of the environment the run layer's table names for that tool: the
+lines of that plain environment (§ 2.2): the
 machine's preamble, then the activation, written by the one writer
 ([`envs.md`](envs.md) § 5.4; [`jobs.md`](jobs.md) §§ 1.3, 4). So the line
 runs from the person's shell. A view outside femkit names the file alone.

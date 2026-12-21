@@ -107,12 +107,13 @@ project. This contract adds the following.
   femkit's environments hold, conda packages or pip packages, as the person
   decided on 2026-12-04. The list names no environment
   ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-  decision 3). **Where it goes** is said here, once: to each environment
-  the run layer's table runs a script of the person's in, `model_prep`
-  aside, which takes none and stays as femkit ships it (§ 3). Each such
-  environment takes the whole list. Where the table names `engine` for a
-  script, each engine's environment takes it; a GPU environment takes none,
-  since only a solve runs there. Where each script runs is that table's
+  decision 3). **Where it goes** is said here, once: to every environment
+  of each family the run layer's table runs a script of the person's in,
+  `model_prep` aside, which takes none and stays as femkit ships it (§ 3).
+  Each takes the whole list. Where the table names `engine` for a script,
+  those are each engine's family. A family's GPU environment takes it too,
+  since a job asking for GPUs runs the family's stages there
+  ([`envs.md`](envs.md) § 3.5). Where each script runs is that table's
   ([`jobs.md`](jobs.md) § 1.3). So moving a stage to another environment
   changes no file of the person's. The project
   file's schema declares the table (`models/project.py`). A plain entry is
@@ -1156,7 +1157,7 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
 | `numerics` | The element family and its degree: common fields, each mapped to the engine by its row (§ 6.4). The family builds the function space of the unknown each step solves for (§ 6.4). The linear solver and its tolerance. The adaptivity block, when the mesh adapts: error limit, smallest element, depth |
 | `axes` | What varies. An axis varies a definition written as its value, a mesh recipe's value, a numerics field or a material assignment's dataset. Each of these is an input a card declares. An axis makes cases, or it is its case's loop (below). Each axis is keyed by the address of what it varies ([`projects.md`](projects.md) § 5). Its values are plain numbers, with its `unit` stated once on the axis (`values = [0.1, 0.05, 0.025]`, `unit = "m"`; [ADR 0021](../decisions/0021-definitions.md)). In place of `values`, an axis may state `function`: the name of the function in the project's `definitions.py` that returns them, as a list of plain numbers in SI, computed at prep (§ 3). Such an axis states no `unit`: its values are in SI. femkit converts the values to what the varied field reads |
 | `together` | Groups of axes that step together, each by its name. A group's `axes` are two or more addresses of the study's axes, with as many values each ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)) |
-| `solve` | What belongs to the solve, whatever engine solves. `resources` is what each of its solves and their reads asks for one set of the case's loop ([`jobs.md`](jobs.md) §§ 1.2, 2; [`workflow.md`](workflow.md) § 5). It is stated, never derived. It is required, as `[meshing]` is, because every prep names an engine and writes the study's solves. So a study stating no `[solve]` does not load, and `project check` says so at the study's file: "`solve` is missing". Where its solves run is the run layer's: the engine's environment, or its GPU environment where these resources ask GPUs ([`jobs.md`](jobs.md)). What only one engine has goes under that engine's name, `[solve.<engine>]`, and applies only when that engine solves. That is its engine-only options (§ 6.4), its customizations (§ 8) and its truncation of each radiation boundary. A truncation is an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`geometry.md`](geometry.md) § 8). Each may be limited by axis values where it says so, to the cases, or the sets of a case's loop, whose values it names. These are not built yet, and this is said here once. Engine-only options and customizations join with M8, and truncations with M9. Until then `[solve]` holds `resources` alone |
+| `solve` | What belongs to the solve, whatever engine solves. `resources` is what each of its solves and their reads asks for one set of the case's loop ([`jobs.md`](jobs.md) §§ 1.2, 2; [`workflow.md`](workflow.md) § 5). It is stated, never derived. It is required, as `[meshing]` is, because every prep names an engine and writes the study's solves. So a study stating no `[solve]` does not load, and `project check` says so at the study's file: "`solve` is missing". Where its solves run is the run layer's: the engine's family, whose GPU environment a case's job uses for every stage it has in that family where these resources ask GPUs ([`jobs.md`](jobs.md) § 1.3). What only one engine has goes under that engine's name, `[solve.<engine>]`, and applies only when that engine solves. That is its engine-only options (§ 6.4), its customizations (§ 8) and its truncation of each radiation boundary. A truncation is an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`geometry.md`](geometry.md) § 8). Each may be limited by axis values where it says so, to the cases, or the sets of a case's loop, whose values it names. These are not built yet, and this is said here once. Engine-only options and customizations join with M8, and truncations with M9. Until then `[solve]` holds `resources` alone |
 | `meshing` | `resources` alone: what its geometries, and the engine's meshing and conversion stages, ask in each engine ([ADR 0022](../decisions/0022-one-prep-step.md) decision 10, as [ADR 0032](../decisions/0032-one-job-per-case.md) decision 9 amends it; [`workflow.md`](workflow.md) § 5). It is stated, never derived. It holds nothing of an engine's |
 | `observe` | `resources` alone: what its translate and observe stages ask in each engine, for one set of the case's loop ([`workflow.md`](workflow.md) § 5). It is stated where an observables part reads the study, and it is never derived or defaulted. A study that an observables part reads, and that states none, is an error of `project check` at the study, `resource-unstated`, naming the part. So prep, which refuses it (`has-findings`), never refuses it without `project check` saying where ([`workflow.md`](workflow.md) § 7; [ADR 0027](../decisions/0027-the-translation.md) decision 6) |
 | `display` | A list of units, the study's display units (`["nm"]` for a nanogap). Which values show in them, and in which unit a value shows where none measures its dimension, is § 3's ("Shown to a person") |
@@ -1476,8 +1477,9 @@ unit = "J/m"
 - **What `observe.py` may import** is:
   - what the environment it runs in declares it provides: for
     `postprocess`, numpy, scipy, matplotlib, netCDF4, xarray and meshio.
-    Where the table names `engine` for it, what every engine's environment
-    provides, since a study names no engine;
+    Where the table names a family, what every environment of the family
+    provides; where it names `engine`, what every environment of every
+    engine's family provides, since a study names no engine;
   - the modules of the packages its project's one `[packages]` list holds,
     conda's or pip's, each by the name the project states it is imported by
     (§ 2), and a zip module of the project's `modules/` folder (§ 2);
@@ -1699,8 +1701,8 @@ rest on.
   measured run that checked it, where one did
   ([`translation.md`](translation.md) § 5). Each row has a digest, the hash
   of its declaration, so a proof names exactly what it answered.
-- **Its GPU environment**, where the run layer's table names one, adds
-  what only it can do, such as AmgX ([`envs.md`](envs.md) § 3.5).
+- **Its GPU environment**, where its family has one, adds what only it can
+  do, such as AmgX ([`envs.md`](envs.md) § 3.5).
 - **Its extension points and its engine-only options**, and what each
   does, come with M8 (§ 8).
 
@@ -1889,9 +1891,9 @@ answer, held within its accuracy tolerance. The runs go in three steps:
      waits for the person's yes: one consent for one plan
      ([`api.md`](api.md) §§ 3, 4.2).
    - A demo a running job is in is refused, naming its job.
-   - Its solves run in the engine's GPU environment where its `[solve]`'s
-     resources ask GPUs ([`jobs.md`](jobs.md)). So a GPU environment is
-     proven by a benchmark study that asks GPUs.
+   - Its cases' jobs run in the engine's GPU environment where its
+     `[solve]`'s resources ask GPUs ([`jobs.md`](jobs.md) § 1.3). So a GPU
+     environment is proven by a benchmark study that asks GPUs.
    - Like prep, it writes every stage of each benchmark at once (§ 9.3),
      and their jobs: one for each case, and one for its geometries. Its
      outcome names the jobs ([`workflow.md`](workflow.md) § 5).
@@ -2876,9 +2878,10 @@ must read elsewhere. It is the run layer's: its fields are
 [`jobs.md`](jobs.md)'s, with the counts the solve runs with, from the
 study's `[solve.resources]`. Its job's queue, wall and memory are its job's
 request's ([`jobs.md`](jobs.md) § 1.2). For a loop femkit runs, it also
-holds the loop's sets. Where the solve runs is the run layer's table's: the
-chosen engine's environment, or its GPU environment where the resources
-ask GPUs ([`jobs.md`](jobs.md)). None of it enters the record (§ 9.4).
+holds the loop's sets. Where the solve runs is the run layer's: the
+chosen engine's family, its GPU environment where the resources ask GPUs,
+for every stage of the case's job in that family ([`jobs.md`](jobs.md)
+§ 1.3). None of it enters the record (§ 9.4).
 
 ### 9.4 What a solve was prepared for — `stage.json`
 

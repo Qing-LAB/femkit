@@ -193,7 +193,7 @@ the chain [`framework.md`](framework.md) § 7 tells whole.
 | key | what reads it |
 |---|---|
 | `paths.projects` | every project operation, which finds the projects root by it ([`projects.md`](projects.md) § 1). It is the person's decision ([ADR 0011](../decisions/0011-project-structure.md)) |
-| `build.cuda_architectures` | `env install`, for a build compiled for CUDA ([`envs.md`](envs.md) § 3.5). Both CUDA environments have one. The default environments never read it |
+| `build.cuda_architectures` | `env install`, for a build compiled for CUDA ([`envs.md`](envs.md) § 3.5). Both GPU environments have one. The default environments never read it |
 | `build.jobs` | `env install`, for every build's compile ([`envs.md`](envs.md) § 4) |
 | `activation.preamble` | `job probe --write`, which copies it into the machine record's `settings`; from there it reaches each folder's run script, by the path [`framework.md`](framework.md) § 7.2 tells |
 | `activation.command` | The same path. A run script enters an environment by it, after the preamble ([`envs.md`](envs.md) § 5.4) |

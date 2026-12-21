@@ -16,9 +16,8 @@ placeholder one of `stages.toml`'s closed list (`placeholders`, workflow.md § 2
 run's files, `{part_script}` the script of the part it brings by the name the project layout fixes for it
 (`Layout.script`) — or one of the kind's documents or roles, or a program its tool gives; each femkit
 program by its path in the one registry of programs, which femkit's zip holds it at (jobs.md § 1.1);
-the environment its tool runs in, as the run layer's one table says — its engine's GPU environment,
-by the name the table gives it, where its request asks GPUs (`environment`, jobs.md § 1.3);
-`one_process` as the table says; the documents it is handed, the files of the part it brings and,
+the environment its job uses of the family its tool runs in, as placed (`environment`, jobs.md
+§ 1.3); `one_process` as the table says; the documents it is handed, the files of the part it brings and,
 for a solve, every file of its input as femkit rendered it, as its inputs; the outputs it gives, a
 check handed each it does not name after its arguments; a share for each input, taken from the stage
 before it, `placed` and what it `takes_from` as its kind declares, each linked into the run by its
@@ -41,7 +40,7 @@ from __future__ import annotations
 import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 from femkit.core import actions, persist, states
 from femkit.core.errors import Unstated, UsageError
@@ -84,51 +83,64 @@ def table(ctx: Context, opened: Opened, study: ProjectPart, kind: str) -> Resour
     return held
 
 
+def gpus(ctx: Context, kind: str, table_of: Callable[[str], Resources]) -> int:
+    """The GPUs a stage of ``kind`` asks inside its job (jobs.md § 1.2): none for a kind that runs one
+    process, whatever its table states; any other, its table's, the study's resource table
+    ``table_of`` gives its kind (`table`), read for such a kind alone."""
+    return 0 if catalogue.tools(ctx).kinds[kind].one_process else table_of(kind).gpus
+
+
 def counts(ctx: Context, kind: str, asked: Resources) -> Resources:
     """What a stage of ``kind`` states inside its job, from the study's table it asks, ``asked``
     (jobs.md § 1.2): a kind that runs one process, one rank, the table's cores — its ranks × threads
-    — as its threads, and no GPU; any other, the table's counts. Its job's request states the queue,
-    the wall and the memory."""
+    — as its threads; any other, the table's counts; its GPUs, as `gpus` says. Its job's request
+    states the queue, the wall and the memory."""
+    held = gpus(ctx, kind, lambda _: asked)
     if catalogue.tools(ctx).kinds[kind].one_process:
-        return Resources(ranks=1, threads=asked.cores, gpus=0)
-    return Resources(ranks=asked.ranks, threads=asked.threads, gpus=asked.gpus)
+        return Resources(ranks=1, threads=asked.cores, gpus=held)
+    return Resources(ranks=asked.ranks, threads=asked.threads, gpus=held)
 
 
-def environment(ctx: Context, s: Made, engine: str, resources: Resources | None = None) -> str:
-    """The environment the stage ``s`` runs in, in a study prepared for ``engine``, its request
-    stating ``resources``: where the run layer's one table says its tool runs — its kind's row, or
-    its tool's row among the type its kind names; `engine` the environment of ``engine`` — the
-    table's one reader of a stage's environment; or, where its request asks GPUs — only a solve's
-    does — its engine's GPU environment, by the name the table gives it, refused,
-    `no-such-environment`, where its engine has none (jobs.md § 1.3; envs.md § 3.5). The design
-    layer's stage holds none of it (framework.md § 7.1)."""
+def family(ctx: Context, s: Made, engine: str) -> str:
+    """The family of environments the stage ``s``'s tool runs in, in a study prepared for ``engine``:
+    where the run layer's one table says its tool runs — its kind's row, or its tool's row among the
+    type its kind names; `engine` the family of ``engine`` (jobs.md § 1.3) — the table's one reader of
+    where a stage runs."""
     tools = catalogue.tools(ctx)
     routed = s.declared.tool not in (None, ENGINE)
-    held = tools.environment(tools.place(s.kind, s.declared.tool if routed else None, s.tool if routed else None),
-                             engine)
-    if resources is None or not resources.gpus:
-        return held
-    gpu = tools.engines[engine].gpu if engine in tools.engines else None
-    if gpu is None:
-        raise UsageError(say("the request asks {gpus}, and {engine} has no GPU environment",
-                             gpus=say(count(resources.gpus, "GPU")), engine=engine),
-                         (actions.command(ENV_LIST),), code="no-such-environment", subject=held)
-    return gpu
+    return tools.family(tools.place(s.kind, s.declared.tool if routed else None, s.tool if routed else None), engine)
+
+
+def environment(ctx: Context, s: Made, engine: str, job: Iterable[Made], table_of: Callable[[str], Resources]) -> str:
+    """The environment the stage ``s`` runs in, in a study prepared for ``engine``, its job holding the
+    stages ``job``, each asking the study's resource table ``table_of`` gives its kind (`table`): of the
+    family its tool runs in (`family`), the GPU environment where a stage of the job in that family
+    asks GPUs (`gpus`), else the plain one; refused, `no-such-environment`, naming the family, where
+    one asks GPUs and the family has none (jobs.md §§ 1.3, 3; envs.md § 3.5). The one choice of where
+    a stage runs, alike for every stage of its job in one family: its request names it, and every
+    reader takes its answer, never choosing again. The design layer's stage holds none of it
+    (framework.md § 7.1)."""
+    mine = family(ctx, s, engine)
+    held = catalogue.families(ctx)[mine]
+    asking = [m for m in job if family(ctx, m, engine) == mine and gpus(ctx, m.kind, table_of) > 0]
+    if not asking:
+        return held.plain
+    if held.gpu is None:
+        raise UsageError(say("its job's {kind} stage asks {gpus}, and {family} has no GPU environment",
+                             kind=asking[0].kind, gpus=say(count(gpus(ctx, asking[0].kind, table_of), "GPU")),
+                             family=mine),
+                         (actions.command(ENV_LIST),), code="no-such-environment", subject=mine)
+    return held.gpu
 
 
 def _running(ctx: Context) -> dict[str, checking.Running]:
-    """For each part kind a stage kind brings, where the run layer's table runs that kind, with the
-    modules it may import there — what that environment provides, or, for `engine`, what every
-    engine's environment provides (jobs.md § 1.3; models.md § 5.2): the one home of where a part's
-    script runs, never an environment's own name or flags."""
-    environments, tools, out = catalogue.environments(ctx), catalogue.tools(ctx), {}
-    for name, kind in catalogue.stages(ctx).kinds.items():
-        place = tools.kinds[name].runs if kind.brings is not None and name in tools.kinds else None
-        named = [r.environment for r in tools.engines.values()] if place == ENGINE else [place] if place else []
-        if named and all(e in environments for e in named):
-            out[kind.brings] = checking.Running(place, frozenset.intersection(
+    """For each part kind a stage kind brings, where the run layer's table runs its script
+    (`catalogue.scripts_run`), with the modules it may import there: what every environment that place
+    means provides (jobs.md § 1.3; models.md § 5.2), never an environment's own name or flags."""
+    environments = catalogue.environments(ctx)
+    return {brings: checking.Running(place, frozenset.intersection(
                 *(frozenset(environments[e].provides.modules) for e in named)))
-    return out
+            for brings, (place, named) in catalogue.scripts_run(ctx).items()}
 
 
 def for_checks() -> checking.ScriptsAnswer:
@@ -145,9 +157,9 @@ def for_checks() -> checking.ScriptsAnswer:
 @dataclass(frozen=True)
 class Placed:
     """A stage placed on one machine (framework.md § 7.1): the design layer's stage, read and never
-    changed; the environment its tool runs in, as the run layer's table says (`environment`); and its
-    folder in the machine's run folder, `runs/<study>/<machine>/<kind>/<id>/` (jobs.md § 1). The run
-    layer's own object: the stage holds neither."""
+    changed; the environment its job uses of its tool's family, folder writing's one choice
+    (`environment`); and its folder in the machine's run folder, `runs/<study>/<machine>/<kind>/<id>/`
+    (jobs.md § 1). The run layer's own object: the stage holds neither."""
 
     stage: Made
     environment: str
@@ -264,7 +276,7 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
         files |= {(f"{documents.SET_INPUTS}/{n}/{name}" if s.sets else name): r.text.encode("utf-8")
                   for n, g in zip(s.sets or [None], given) for name, r in g.rendered.items()}
     request = JobRequest(
-        name=f"{s.kind}-{cases.short(s.id)}", environment=environment(ctx, s, engine, held), command=command,
+        name=f"{s.kind}-{cases.short(s.id)}", environment=placed.environment, command=command,
         inputs=sorted(files), resources=held,
         programs=sorted(identity.programs_in([s.program, s.check, s.before, ran], registry)),
         one_process=catalogue.tools(ctx).kinds[s.kind].one_process,

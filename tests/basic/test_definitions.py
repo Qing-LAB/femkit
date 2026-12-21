@@ -320,7 +320,7 @@ def test_a_cuda_part_needs_the_cuda_table(tmp_path, addition):
 
 @pytest.mark.parametrize("name, text, at", [
     ("elmer", lambda s: s + "\n[cuda.builds.cuda_options]\nX = true\n", "cuda.builds[0].cuda_options"),
-    ("ngsolve", lambda s: _without_cuda(s) + '\n[cuda]\ndescription = "x"\n', "cuda"),
+    ("ngsolve", lambda s: _without_cuda(s) + '\n[cuda]\nname = "ngsolve-cuda"\ndescription = "x"\n', "cuda"),
     ("ngsolve", lambda s: s.replace("[builds.cuda_options]\nUSE_CUDA = true\n",
                                     "[builds.cuda_options]\nUSE_CUDA = true\nUSE_MPI = false\n"), "builds[1]"),
 ])
@@ -352,14 +352,14 @@ def test_what_the_cpu_environment_runs_may_not_name_what_only_cuda_declares(tmp_
     assert at in _load_problems(tmp_path, text(_shipped("elmer")))
 
 
-@pytest.mark.parametrize("name", [CONTROL, kit.shipped("tools").engines["ngsolve"].gpu, "a b"])
+@pytest.mark.parametrize("name", [CONTROL, kit.shipped("environments").families["ngsolve"].gpu, "a b"])
 def test_a_definition_may_not_take_another_environments_name(definitions, name):
-    """Fails if a definition named `control`, or by the name the run layer's table gives a GPU
-    environment, loads — installing it would remove femkit's own control environment, or take a
-    definition's GPU environment's place — or one
+    """Fails if a definition named `control`, or by the name another definition's `[cuda]` part gives,
+    loads — installing it would remove femkit's own control environment, or take a definition's GPU
+    environment's place — or one
     whose name no lock subject can hold, which would fail as a defect at its install
-    (envs.md § 3.5, core.md § 5)."""
-    (definitions / "environments" / f"{name}.toml").write_text(_shipped("ngsolve"))
+    (envs.md § 3.1, core.md § 5)."""
+    (definitions / "environments" / f"{name}.toml").write_text(_without_cuda(_shipped("ngsolve")))
     with pytest.raises(CatalogueError) as refused:
         catalogue.environments(kit.ctx())
     assert [Path(e.file).stem for e in refused.value.errors] == [name]
@@ -442,11 +442,13 @@ def _tool(definitions: Path, data: dict) -> None:
 @pytest.mark.parametrize("change, at", [
     ({"fixed_variables": {"OMP_NUM_THREADS": "1"}}, "fixed_variables"),
     ({"thread_variables": ["X"]}, "thread_variables"),
+    ({"cuda": {"name": "tool-cuda", "description": "a GPU build", "packages": ["cuda-version=12.9"]}}, "cuda"),
 ])
 def test_a_tool_environment_runs_no_engine(definitions, change, at):
     """Fails if a tool environment — one the run layer's table runs no engine in — carries variables
-    for an engine's runs, which it has none of, and loads (envs.md § 3.6: "A tool environment has no
-    `toolchain`, `sources`, `builds`, `agreements`, `cuda`, thread or fixed variables")."""
+    for an engine's runs, or a `[cuda]` part, so that it makes a GPU environment, and loads (envs.md
+    § 3.6: "A tool environment has no `toolchain`, `sources`, `builds`, `agreements`, `cuda`, thread
+    or fixed variables, so it is a family of one")."""
     _tool(definitions, {**TOOL, **change})
     assert _refused_in(definitions, catalogue.environments) == {"environments/tool.toml": [at]}
 
@@ -978,24 +980,24 @@ def test_a_clean_start_that_removes_what_no_pattern_passes_is_refused_when_it_lo
 @pytest.mark.parametrize("change, at", [
     (lambda d: d["meshers"].update(nosuch="gmsh"), "meshers.nosuch"),
     (lambda d: d["meshers"].update(gmsh="nowhere"), "meshers.gmsh"),
-    (lambda d: d["engines"]["elmer"].update(environment="nowhere"), "engines.elmer.environment"),
+    (lambda d: d["engines"].update(elmer="elmer-cuda"), "engines.elmer"),
     (lambda d: d["engines"].update(nosuch=d["engines"].pop("ngsolve")), "engines.nosuch"),
     (lambda d: d["kinds"]["geometry"].update(runs="engine"), "kinds.geometry.runs"),
     (lambda d: d["converters"].pop("elmergrid"), "converters"),
     (lambda d: d["programs"].update(definitions="engine"), "programs.definitions"),
-], ids=["a tool no declaration holds", "a place that is no environment", "an engine with no environment",
+], ids=["a tool no declaration holds", "a place that is no family", "an engine with no family",
         "an engine no adapter registers", "the geometry given the engine", "a tool a route names with no row",
         "a program of femkit's given the engine"])
 def test_the_run_layers_table_naming_what_is_none_does_not_load(definitions, change, at):
     """Fails if the run layer's table loads naming a tool no declaration holds, giving a tool a place
-    that is neither an environment's name nor `engine`, giving an engine no environment, naming an
-    engine no adapter registers, giving the geometry `engine`, leaving a tool an engine's route names
-    with no row, or giving one of femkit's own programs `engine`, which means nothing there — or
-    refuses any of them elsewhere than at its key in `jobs/tools.toml` (definitions.md § 2.2: "in the
-    run layer's table … it gives the geometry `engine`"; "the run layer's table names a tool no
-    declaration holds, or gives a tool a place that is no environment's name and not `engine`; or it
-    gives an engine no environment"; "fails when a reference names nothing"; "a check's reader, or
-    an engine, names no ID an engine adapter registered"; jobs.md § 1.3)."""
+    that is neither a family's name nor `engine`, giving an engine no family — a GPU environment's
+    name is none — naming an engine no adapter registers, giving the geometry `engine`, leaving a tool
+    an engine's route names with no row, or giving one of femkit's own programs `engine`, which means
+    nothing there — or refuses any of them elsewhere than at its key in `jobs/tools.toml`
+    (definitions.md § 2.2: "in the run layer's table … it gives the geometry `engine`"; "the run
+    layer's table names a tool no declaration holds, or gives a tool a place that is no family's name
+    and not `engine`"; "or it gives an engine no family"; "fails when a reference names nothing"; "a
+    check's reader, or an engine, names no ID an engine adapter registered"; jobs.md § 1.3)."""
     kit.toml_changed(definitions / "jobs" / "tools.toml", change)
     assert at in _refused_in(definitions, catalogue.load)["jobs/tools.toml"]
 

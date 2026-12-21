@@ -12,6 +12,7 @@ own — `env bootstrap` and the page's — which import nothing of this module (
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import Callable, NamedTuple
 
@@ -179,7 +180,7 @@ def schema_check(req: CheckRequest, ctx: operations.Context) -> SchemaCheckResul
     if issues:   # a file met twice — a table by its rules and bound, the layout by itself and by the page — said once
         return SchemaCheckResult(issues=list({(i.subject, i.message): i for i in issues}.values()))
     loaded = [LoadedType(type=kind.name, files=kind.metadata["files"],
-                     names=list(part) if isinstance(part := getattr(cat, kind.name), dict) else [])
+                     names=list(part) if isinstance(part := getattr(cat, kind.name), Mapping) else [])
               for kind in fields(catalogue.Catalogue)]
     return SchemaCheckResult(loaded=loaded + [LoadedType(type=name, files=str(path_of(root).relative_to(root)))
                                               for name, path_of in (("layout", layout.file), ("page", page.path),

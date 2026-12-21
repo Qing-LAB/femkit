@@ -34,7 +34,7 @@ from femkit.envs.records import CheckOutcome, ChecksRecord
 from femkit.envs.state import facts, observe
 
 DEFINITION = "ngsolve"  # thread_variables NGS_NUM_THREADS, fixed_variables OMP_NUM_THREADS = "1"
-NAME = kit.shipped("tools").engines[DEFINITION].gpu  # its GPU environment: it runs CPU and device checks alike
+NAME = kit.shipped("environments").families[DEFINITION].gpu  # its GPU environment: it runs CPU and device checks alike
 
 # A check program for femkit: reports what it was started with, the value it is given, and the
 # engine it ran — the version the environment pins (envs.md § 6.4).

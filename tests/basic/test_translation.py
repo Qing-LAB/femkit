@@ -928,11 +928,12 @@ ELMER_MAP, NGSOLVE_MAP = "engines/elmer/formulations/electrostatics.toml", "engi
 
 
 def test_a_map_no_environment_uses_is_refused_when_it_loads(definitions):
-    """Fails if an engine's folder loads that the run layer's table gives no environment — an engine
-    whose map nothing would run — or its refusal names another file than its `engine.toml`
-    (translation.md § 8: "the run layer's table gives the engine an environment: a map no environment
-    uses is refused"; § 3: "An engine the table gives no environment is a map no environment uses, and
-    it is refused when it loads"). NGSolve's row is taken out of the table, its folder kept whole."""
+    """Fails if an engine's folder loads that the run layer's table gives no family of environments —
+    an engine whose map nothing would run — or its refusal names another file than its `engine.toml`
+    (translation.md § 8: "the run layer's table gives the engine a family of environments: a map no
+    environment uses is refused"; § 3: "An engine the table gives no family is a map no environment
+    uses, and it is refused when it loads"). NGSolve's row is taken out of the table, its folder kept
+    whole."""
     kit.toml_changed(definitions / "jobs" / "tools.toml", lambda t: t["engines"].pop("ngsolve"))
     assert _refused(definitions) == {"engines/ngsolve/engine.toml": {""}}
     (error,) = _errors(definitions)

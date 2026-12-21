@@ -370,9 +370,9 @@ def _once(declared: DeclaredPackages) -> DeclaredPackages:
 
 
 def taking(ctx: Context, name: str) -> bool:
-    """Whether the environment ``name`` takes the packages the projects list: one the run layer's table
-    runs a script of the person's in — the tool of a stage kind that brings a part — `engine` each
-    engine's environment, never a GPU environment (models.md § 2; jobs.md § 1.3)."""
+    """Whether the environment ``name`` takes the packages the projects list: one of a family the run
+    layer's table runs a script of the person's in — the tool of a stage kind that brings a part —
+    `engine` each engine's family, its GPU environment too (models.md § 2; jobs.md § 1.3)."""
     return name in catalogue.scripts_run_in(ctx)
 
 

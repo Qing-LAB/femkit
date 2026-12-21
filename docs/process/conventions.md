@@ -291,9 +291,9 @@ tier by `femkit web test`.
   deployment change: it is proposed and agreed before it is made.
 - **A changed definition is solved whole before it is pushed.** After any
   change to a definition's packages or pins, every environment that includes
-  it — each `-cuda` one too — is solved as a dry run with the manager kinds
+  it — each GPU environment too — is solved as a dry run with the manager kinds
   femkit drives; a pin proven on one environment can make another unsolvable
-  (a CMake pin once made both CUDA environments unsolvable through a profiler's
+  (a CMake pin once made both GPU environments unsolvable through a profiler's
   `krb5` pin).
 - **A note is a lead, not evidence.** An old note, a code comment or another
   project's record is checked by a measurement now before anything is argued

@@ -223,6 +223,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | femkit's home | the folder femkit keeps your settings, machine records and logs in: `~/.local/share/femkit`, or the folder `FEMKIT_HOME` names | 1 |
 | settings | your choices for this machine, in femkit's `config.toml`; `config show` prints them | 1 |
 | environment | the installed programs a stage runs in — `gmsh`, `elmer`, `postprocess` — which conda lists as `femkit-<name>` | 1 |
+| GPU environment | an engine environment's CUDA build, `elmer-cuda` or `ngsolve-cuda`, installed only when you ask for it; a study that asks for GPUs runs its engine's own stages there | 1, 3 |
 | control environment | `femkit`, the environment femkit itself runs in | 1 |
 | saved package list | the exact packages an environment was built from, kept so `env install` builds it again the same; `--clean` discards it | 1 |
 | developer tools | the test tools an environment takes only on request, `--with-dev-tools` | 1 |

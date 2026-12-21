@@ -95,8 +95,9 @@ files are, its model and its loader. The fields stand in the order the types
 load: each type after every type it reads (§ 2.2). The catalogue,
 `schema check` and `schema docs` all read that list, and no
 other module keeps one. A definition's name is its file stem:
-`environments/ngsolve.toml` defines the environment `ngsolve`. The stem is
-not repeated inside the file.
+`environments/ngsolve.toml` defines the family `ngsolve`: its plain
+environment `ngsolve`, and the GPU environment its `[cuda]` part names
+([`envs.md`](envs.md) § 3.5). The stem is not repeated inside the file.
 
 Each definition type has one schema model. An engine's folder holds two
 types: its `engine.toml`, the type `engines`, and its map of each
@@ -208,8 +209,9 @@ fails when a reference names nothing or two disagree:
 - a stage, mesher or converter program, or a module one runs with, is not
   held by `programs.toml` by its path, or not by `femkit/programs/`;
 - the run layer's table names a tool no declaration holds, or gives a tool
-  a place that is no environment's name and not `engine`; or it gives an
-  engine no environment, so its map is one no environment uses
+  a place that is no family's name and not `engine`, a family being the
+  environments one definition makes ([`envs.md`](envs.md) § 3.5); or it
+  gives an engine no family, so its map is one no environment uses
   ([`translation.md`](translation.md) § 8);
 - `stages.toml`'s `status`, or any artifact type a file names, is one
   `artifacts.toml` does not declare;

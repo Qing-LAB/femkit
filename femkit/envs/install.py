@@ -122,9 +122,9 @@ class Installing:
 
 def read_version(ctx: Context, name: str) -> VersionReader:
     """How the environment ``name``'s version command's output is read (envs.md § 3.2): by the version
-    reader of the engine the run layer's table runs in it, as its adapter, loaded with the engine,
-    registers it — the last line where it registers none, and for a tool's environment."""
-    engine = catalogue.tools(ctx).engine_of(name)
+    reader of the engine whose family it is of (envs.md § 3.5), as its adapter, loaded with the
+    engine, registers it — the last line where it registers none, and for a tool's environment."""
+    engine = catalogue.engine_in(ctx, name)
     return catalogue.engines(ctx)[engine].read_version if engine is not None else last_line
 
 

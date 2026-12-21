@@ -37,7 +37,6 @@ from femkit.definitions import catalogue
 from femkit.definitions.programs import ROLES, beside, is_path, reached, role
 from femkit.definitions.models import SchedulerKind
 from femkit.envs import manager, start, state, toolchain
-from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folder, folders, layout, record, script
 from femkit.jobs.request import JobRequest, wall_seconds
 from femkit.jobs.requests import JOB_MACHINES, LOCAL, StagesRequest
@@ -431,33 +430,20 @@ def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, whe
 
 # ------------------------------------------------------------------ step 4: the environment
 
-def twin(ctx: Context, environment: str, gpus: int) -> str:
-    """The environment a request naming ``environment`` and asking ``gpus`` runs in: itself with
-    none; with any, its engine's GPU environment, by the name the run layer's table gives it — the
-    request's own, as folder writing names it for a solve asking GPUs (`ToolsTable.with_gpus`;
-    jobs.md § 1.3; envs.md § 3.5) — refused where there is none."""
-    env = environment if gpus <= 0 else catalogue.tools(ctx).with_gpus(environment)
-    if env is None:
-        raise UsageError(say("the request asks {gpus}, and {environment} has no CUDA environment",
-                             gpus=say(count(gpus, "GPU")), environment=environment),
-                         (actions.command(ENV_LIST),), code="no-such-environment", subject=environment)
-    return env
-
-
-def environment(ctx: Context, t: ChosenMachine, req: JobRequest, where: str) -> tuple[str, list[Issue]]:
-    """The environment the run enters, by its name — with GPUs its engine's GPU environment, as the
-    run layer's table names it (`twin`; jobs.md § 1.3) — and what the record says of it (jobs.md
-    § 3, step 4), never a reason to stop, read
-    through the record's one reader of its environments (`record.listed`): not listed — not
+def environment(ctx: Context, t: ChosenMachine, req: JobRequest, where: str) -> list[Issue]:
+    """What the record says of the environment the run enters (jobs.md § 3, step 4) — the one its
+    request names, its job's of its tool's family, which folder writing chose and this step never
+    chooses again (jobs.md § 1.3) — never a reason to stop, read through the record's one reader of
+    its environments (`record.listed`): not listed — not
     installed there — or listed in a state that does not allow its use, or not GPU-qualified where
     GPUs are asked, each a warning with the next steps the environment's own table gives that state
     — the last, its row that validates the GPU checks — on that machine (envs.md § 2.2)."""
     r, name = t.record, t.name
-    state.definition(ctx, req.environment)     # refused when femkit has no such environment
-    env = twin(ctx, req.environment, req.resources.gpus)
+    env = req.environment
+    state.definition(ctx, env)     # refused when femkit has no such environment
     held = record.listed(ctx, r, env)
     if not held.known:
-        return env, []
+        return []
     m, there = state.machine(ctx), t.machine
     issues: list[Issue] = []
     if held.snapshot is None:
@@ -485,7 +471,7 @@ def environment(ctx: Context, t: ChosenMachine, req: JobRequest, where: str) -> 
                                 sentence=say("{env} is {now} here now; the record {name} has {held}", env=env,
                                              now=now.value, name=name, held=held.said),
                                 next=(probe(ctx, name),)))
-    return env, issues
+    return issues
 
 
 # ------------------------------------------------------------------ step 6: render
@@ -648,9 +634,8 @@ def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, stage_folder: Pat
     its environment shown, its run script rendered (`run_script`); and what `prepared.json` records —
     the SHA-256 of each file a run copies, each input among them as ``inputs`` holds it, and of
     `machine.toml`; the job that holds it, ``job``."""
-    issues = statements(ctx, t, kind, req, named)
-    env, more = environment(ctx, t, req, named)
-    issues += more
+    env = req.environment
+    issues = [*statements(ctx, t, kind, req, named), *environment(ctx, t, req, named)]
     definition = state.definition(ctx, env)
     if req.resources.ranks > 1 and toolchain.launch(definition, req.resources.ranks) is None:
         raise Refused(say("{named} asks for {ranks}, and {env} runs on no MPI, so nothing starts them: set {fix}",

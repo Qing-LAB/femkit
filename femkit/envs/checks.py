@@ -58,10 +58,10 @@ class Runner:
 
 def runner(ctx: Context, name: str, env: EnvironmentDefinition) -> Runner:
     """What runs the checks of the environment ``name``, defined as ``env``: entered as the manager
-    lists it now; its checks read by the generic readers, then by those the adapter of the engine the
-    run layer's table runs in it registers, as the catalogue loaded them — a tool environment has no
-    engine, and its checks name generic readers only (envs.md §§ 3.6, 6.4; jobs.md § 1.3)."""
-    engine = catalogue.tools(ctx).engine_of(name)
+    lists it now; its checks read by the generic readers, then by those the adapter of the engine
+    whose family it is of registers, as the catalogue loaded them — a tool environment has no engine,
+    and its checks name generic readers only (envs.md §§ 3.5, 3.6, 6.4; jobs.md § 1.3)."""
+    engine = catalogue.engine_in(ctx, name)
     own = catalogue.engines(ctx)[engine].readers if engine is not None else {}
     return Runner(name=name, env=env, engine=engine, readers={**own, **GENERIC}, inside=entered(ctx, name),
                   programs=catalogue.programs(ctx))

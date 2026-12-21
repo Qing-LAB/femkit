@@ -589,9 +589,12 @@ Written on each machine by `femkit schema docs`, and never kept in git
 - [`decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md`](decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
   — what a case is, kept apart from how it runs: two layers, a stage's
   record naming no environment, machine, process count or GPU; one table
-  of where each tool runs, an environment's name or `engine`; each stage in
-  its own environment, never merged, an engine's environment able to hold
-  the other tools of its cases, so a case runs in one environment; a
+  of where each tool runs, a family of environments by its name or
+  `engine`, a family the environments one definition makes, its GPU
+  environment named in its own file; each stage in its own environment,
+  never merged, an engine's environment able to hold the other tools of
+  its cases, so a case runs in one environment; a job using one environment
+  of each family, the GPU one where a stage of it there asks for GPUs; a
   geometry job and a job for each case, each run by `bash job.sh` with no
   femkit, each run opened on its machine by its run script and femkit's
   opener, decided at prep, the launch-door gate gone; one program

@@ -324,7 +324,7 @@ $ femkit config show
 [config show] no `config.toml`: every key is unset
   key                       value  when unset
   paths.projects            unset  no project can be listed, made or opened
-  build.cuda_architectures  unset  a -cuda environment cannot be installed
+  build.cuda_architectures  unset  a GPU environment cannot be installed
   build.jobs                unset  as many as the CPUs femkit may use here; on a cluster, your allocation's
   activation.preamble       unset  `job probe --write` and `serve start` are refused
   activation.command        unset  `job probe --write` and `serve start` are refused
@@ -388,7 +388,7 @@ $ femkit config show
 [config show] read `~/.local/share/femkit/config/config.toml`
   key                       value              when unset
   paths.projects            ~/femkit-projects
-  build.cuda_architectures  unset              a -cuda environment cannot be installed
+  build.cuda_architectures  unset              a GPU environment cannot be installed
   build.jobs                unset              as many as the CPUs femkit may use here; on a cluster, your allocation's
   activation.preamble       unset              `job probe --write` and `serve start` are refused
   activation.command        unset              `job probe --write` and `serve start` are refused
@@ -429,8 +429,8 @@ Options:
                                   projects and your global library
   --cuda-architectures CUDA_ARCHITECTURES...
                                   build.cuda_architectures: the GPU
-                                  architectures the -cuda environments are
-                                  built for
+                                  architectures the GPU environments are built
+                                  for
   --jobs JOBS                     build.jobs: how many compile jobs an install
                                   runs at once
   --preamble PREAMBLE...          activation.preamble: the shell lines a job
@@ -586,11 +586,12 @@ femkit env bootstrap            # what the install script runs once femkit's own
 An environment is `ready` only when its checks pass on this machine. The
 GPU environments are environments of their own, `ngsolve-cuda` and
 `elmer-cuda` (`femkit-ngsolve-cuda` and `femkit-elmer-cuda` to conda),
-installed only when
-you ask for them by name; so is `web`, which the web page needs (below),
-unless you ask `bootstrap` for the developer tools it holds (below). `env
-install NAME --clean` rebuilds one from scratch, its saved package list
-discarded.
+installed only when you ask for them by name. A study that asks for GPUs
+runs its engine's own stages in one of them (chapter 3), so a GPU machine
+needs only that one of the engine's two. `web`, which the web page needs
+(below), is also installed only when you ask for it, unless you ask `bootstrap` for
+the developer tools it holds (below). `env install NAME --clean` rebuilds
+one from scratch, its saved package list discarded.
 
 ### The GPU checks — `--gpu`
 

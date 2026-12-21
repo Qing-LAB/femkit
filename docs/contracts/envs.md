@@ -16,11 +16,11 @@ run script's among them, enters an environment
 | **Two state machines, declared as data, and each step's outcome.** An environment's state is observed from its lock, the manager and its records, by ten ordered rules. The control environment's state is observed by `doctor`; its first three rules, by the install script before Python runs. Each step of an operation ends `done`, `failed` or `killed`, as its event log records it | 2 |
 | **Each state allows a fixed set of actions.** Anything else is refused before it starts, naming the allowed commands | 2.2 |
 | **A failed or interrupted install resumes** from its last finished step, while the install fingerprint is the same | 2.3 |
-| **The definition file is the only place that says what an environment is.** It is shipped data under a schema. How to drive a package manager is a kind file. Which tool runs in which environment is the run layer's one table, never an environment's file | 3 |
+| **The definition file is the only place that says what an environment is.** It is shipped data under a schema. How to drive a package manager is a kind file. Which tool runs in which family of environments is the run layer's one table, never an environment's file | 3 |
 | **Each environment is an ordinary named environment of the package manager**, `femkit` or `femkit-<name>`, kept where the manager keeps its environments. Its prefix is the one the manager names so, and is never formed | 3.1 |
 | **Everything comes from conda-forge in one solve**, unless femkit builds it from a pinned source, or a project lists a pip package. Nothing comes from the host. **A pin is written once**: a recipe that holds another tool names that tool's list | 3.2, 3.6 |
 | **Each environment declares its own toolchain**, `[toolchain]`: the compilers, the build tools and, if it runs on one, the MPI. It is proven inside the prefix before any source is fetched. Every start on several ranks uses its MPI's launch line | 3.3 |
-| **A GPU build is a second environment**, made from the same file's `[cuda]` part, named in the run layer's table, never by a suffix, and installed only on request | 3.5 |
+| **A definition is a family of environments**: its plain environment, named as its file, and, from its `[cuda]` part, a GPU environment under the name that part gives, never by a suffix, installed only on request. A job uses one environment of each family ([`jobs.md`](jobs.md) § 1.3) | 3.5 |
 | **The development tools are opt-in**: an `opt_in` field on each of their records, never a second list, taken only with `--with-dev-tools`. The basic tier's runner, in the control environment, is the one plain exception | 3.7 |
 | **An install is one fixed sequence of steps**, logged as events. The manifest is written last: until it exists, the environment is not installed | 4 |
 | **Every process femkit starts for an environment starts clean**, from `process.toml`. It enters only by the manager's own `run` or activation, by the environment's name | 5 |
@@ -323,12 +323,12 @@ engine adds its environment's file, its folder, its package and its line
 in the run layer's table ([`translation.md`](translation.md) § 11).
 
 **An environment's file says how it is installed, and nothing of what runs
-in it.** Which environment each tool runs in is the run layer's one table:
-an environment's name, or `engine`, the environment of the engine a study is
-prepared for ([`jobs.md`](jobs.md);
+in it.** Which family of environments each tool runs in is the run layer's
+one table: a family's name, or `engine`, the family of the engine a study
+is prepared for. Which environment of a family a stage runs in is the run
+layer's one choice, made once for its job ([`jobs.md`](jobs.md) § 1.3;
 [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)).
-The same table names each engine's environment and its GPU environment, and
-nothing else names an environment. An engine's environment may also hold
+Nothing else says where a tool runs. An engine's environment may also hold
 the other tools of its cases, so the table may name `engine` for any of
 them, and a case then runs in one environment: contained, never merged.
 Each stage still runs where the table says, and where a stage runs never
@@ -341,7 +341,7 @@ holds them all.
 |---|---|---|
 | `control` | `femkit/data/channels.txt`, `control.txt` ([`definitions.md`](definitions.md) § 3) | Python and the libraries the `femkit` command needs, the netCDF4 library among them ([`models.md`](models.md) § 3). No solver and no web server |
 | `ngsolve`, `elmer` | `femkit/data/environments/<name>.toml` | One engine, with everything it builds and runs with on CPUs. Defaults |
-| `ngsolve-cuda`, `elmer-cuda` | the same file's `[cuda]` part, under the name the run layer's table gives it (§ 3.5) | The same engine with CUDA. On request |
+| `ngsolve-cuda`, `elmer-cuda` | the same file's `[cuda]` part, under the name that part gives (§ 3.5) | The same engine with CUDA. On request |
 | `gmsh` | `environments/gmsh.toml`, a tool environment (§ 3.6) | Gmsh with its Python module, and the packages the projects list: what a geometry script and Gmsh's meshing need. A default |
 | `model_prep` | `environments/model_prep.toml` | numpy, scipy, the netCDF4 library and xarray: what a project's `definitions.py` needs ([`models.md`](models.md) § 3). A default |
 | `postprocess` | `environments/postprocess.toml` | numpy, scipy, matplotlib, the netCDF4 library, xarray and meshio, and the packages the projects list: what `observe.py` needs ([`models.md`](models.md) §§ 5.2, 10.1). A default |
@@ -354,10 +354,12 @@ One rule names it, `femkit/data/naming.toml`, read by the catalogue
 `femkit-ngsolve-cuda`, `femkit-web`. So the manager's own list shows every
 one (`conda env list`), and the person's activation enters any by its name
 (`conda activate femkit`). A definition is refused when it loads if it is
-named `control`, if its name is one the run layer's table gives a GPU
-environment, or if its name is not a letter or digit followed by letters,
-digits, `.`, `_` or `-`, since the name also names the environment's lock
-and folders. A GPU environment's name follows the same rule.
+named `control`, if its name is the one another definition's `[cuda]` part
+gives its GPU environment, or if its name is not a letter or digit followed
+by letters, digits, `.`, `_` or `-`, since the name also names the
+environment's lock and folders. A GPU environment's name follows the same
+rule, and two `[cuda]` parts giving one name are refused too: every
+environment the definitions make has a name of its own.
 
 **Its prefix is the one the manager names so.** The manager kind's `create`
 makes it by its name, and the manager decides where it lies: under its own
@@ -409,7 +411,8 @@ launch = ["mpirun", "-np", "{ranks}"]
 executables = ["python"]
 modules = ["ngsolve", "netgen"]
 
-[cuda]                                 # the CUDA environment, ngsolve-cuda (§ 3.5)
+[cuda]                                 # the family's GPU environment (§ 3.5)
+name = "ngsolve-cuda"                  # its name, never formed from the file's
 description = "CUDA: device matrices and preconditioners for iterative solves"
 packages = ["cuda-version=12.9", "cuda-compiler=12.9.1", "..."]
 executables = ["nvcc"]
@@ -428,14 +431,14 @@ version_text = "v6.2.2606-0-a3e08f0"   # written as version.txt: stands in for `
 id = "ngsolve"
 source = "ngsolve"
 after = ["netgen"]
-cuda_architectures = true              # in the CUDA environment, compiled for build.cuda_architectures (§ 3.5)
+cuda_architectures = true              # in the GPU environment, compiled for build.cuda_architectures (§ 3.5)
 rpath = ["lib"]
 
 [builds.options]                       # CMake cache entries, TOML-typed (§ 3.4)
 USE_MPI = true
 NETGEN_DIR = "{prefix}/lib/cmake/netgen"
 
-[builds.cuda_options]                  # set only in the CUDA environment (§ 3.5)
+[builds.cuda_options]                  # set only in the GPU environment (§ 3.5)
 USE_CUDA = true
 
 [[checks]]                             # § 6.2
@@ -467,7 +470,7 @@ and nothing from the host:
 |---|---|---|---|
 | compilers, the sysroot, every tool a build calls, and the MPI | its `[toolchain]` (§ 3.3) | the package manager | conda-forge |
 | libraries, Python and its packages | `[packages] conda`, and `[packages] mpi` for those taken as the MPI's build | the package manager, in the same solve | conda-forge |
-| the CUDA environment's compilers and libraries | `[cuda] packages` (§ 3.5) | the package manager, in the same solve | conda-forge |
+| the GPU environment's compilers and libraries | `[cuda] packages` (§ 3.5) | the package manager, in the same solve | conda-forge |
 | each engine, and anything needed at a version, option or patch conda-forge does not offer | `[[sources]]`, `[[builds]]` (§ 3.4) | femkit's build steps, inside the prefix, with its toolchain | an archive pinned by its commit and SHA-256 |
 | a package a project's scripts need | the project file's `[packages]` (§ 3.6) | the package manager, in the create's solve or delivered later; a pip entry by the environment's own pip, after the solve | conda-forge, or PyPI for a pip entry |
 | test tooling nobody needs to use femkit | a record with `opt_in` (§ 3.7) | only with `--with-dev-tools` | conda-forge, or PyPI for an opt-in pip package |
@@ -592,7 +595,7 @@ a script that machine's installed engine runs.
   to CMake's own default (make, on Linux), as every pinned project builds and
   tests itself ([ADR 0007](../decisions/0007-cmake-default-generator.md)).
 - **Builds run in `after` order.** `cuda_architectures = true` marks a build
-  compiled for `build.cuda_architectures` in the CUDA environment (§ 3.5).
+  compiled for `build.cuda_architectures` in the GPU environment (§ 3.5).
   The architectures come from the person's configuration
   ([`config.md`](config.md) § 3.1), never from a device query.
 - **Placeholders** use the core's one grammar ([`core.md`](core.md) § 2.1).
@@ -608,12 +611,20 @@ a script that machine's installed engine runs.
   `NGS_NUM_THREADS`, and its BLAS would otherwise take every core through
   `OMP_NUM_THREADS`. A variable may appear in only one of the two.
 
-### 3.5 CUDA: a GPU environment
+### 3.5 A family: an environment and its GPU environment
 
-A definition with a `[cuda]` part is two environments, both made by the
-catalogue from the one file (decided 2026-11-21). The GPU build stays in the
-engine environment's own file, so its pins sit beside the normal ones and
-the two builds stay in line. GPU acceleration pays in a narrow class of
+**A definition is a family of environments**, every one of them made by
+the catalogue from the one file. Its **plain** environment is named as the
+file. A definition with a `[cuda]` part makes a second, its GPU
+environment, from the same file (decided 2026-11-21); one without is a
+family of one. The run layer's table names families, and a job uses one
+environment of each family it runs in: the GPU environment where one of its
+stages in that family asks for GPUs, else the plain one
+([`jobs.md`](jobs.md) § 1.3; the person, 2026-12-20: "only one of them will
+be used throughout a case/run because they only differ in whether the
+user/run requires gpu support"). The GPU build stays in the engine
+environment's own file, so its pins sit beside the normal ones and the two
+builds stay in line. GPU acceleration pays in a narrow class of
 work: large problems solved iteratively with a preconditioner on the
 device, and matrix-free high-order operators. A CUDA build costs a toolkit,
 extra sources and architecture pins. So a CPU-only machine installs nothing
@@ -621,21 +632,20 @@ for CUDA, and a cluster can run CPU jobs and GPU jobs side by side.
 
 | environment | holds | default |
 |---|---|---|
-| `<name>` | the definition without its `[cuda]` part | as the file says |
+| `<name>`, the plain environment | the definition without its `[cuda]` part | as the file says |
 | its GPU environment | the definition with it | never: installed on request, with `build.cuda_architectures` set |
 
-**The GPU environment is named, never suffixed.** Its name is the one the
-run layer's table gives it beside the engine's environment
-([`jobs.md`](jobs.md)), as the earlier tool's table names both; nothing
-forms it from the file's name. Today's are `elmer-cuda` and
-`ngsolve-cuda`.
+**The GPU environment is named, never suffixed.** Its name is the one its
+`[cuda]` part gives, `name`, beside the build it names. Nothing forms it
+from the file's name. Today's are `elmer-cuda` and `ngsolve-cuda`.
 
-- `[cuda]` holds a `description`, added to the environment's own; `packages`
-  solved only for the GPU environment; `executables` the audit finds only
-  there; `killed`, the line its CUDA compiler driver prints for a killed
-  compiler (§ 2.3); and `[[cuda.sources]]` and `[[cuda.builds]]`, which only
-  it has, such as Elmer's AmgX. A build of the definition may name one of these in `after`;
-  in `<name>`, that entry is dropped.
+- `[cuda]` holds the GPU environment's `name`; a `description`, added to
+  the environment's own; `packages` solved only for the GPU environment;
+  `executables` the audit finds only there; `killed`, the line its CUDA
+  compiler driver prints for a killed compiler (§ 2.3); and
+  `[[cuda.sources]]` and `[[cuda.builds]]`, which only it has, such as
+  Elmer's AmgX. A build of the definition may name one of these in
+  `after`; in `<name>`, that entry is dropped.
 - A build's `cuda_options` are cache entries added in the GPU environment.
   In `<name>`, each boolean among them is set false, and the rest are left
   out.
@@ -647,10 +657,13 @@ forms it from the file's name. Today's are `elmer-cuda` and
   `options` and its `cuda_options`; and, in what `<name>` runs, anything only
   `[cuda]` declares.
 - The two are separate prefixes, with their own fingerprints and states.
-  GPU use is per stage: in a case's job, only a solve whose resources ask
-  GPUs runs in the GPU environment, and every other stage runs where it
-  would. A GPU environment a study needs and this machine lacks is said at
-  prep, with its install command ([`jobs.md`](jobs.md)).
+  The GPU environment is the definition with its `[cuda]` part added, so it
+  holds every tool the plain one holds. Where a stage of a job in the
+  family asks for GPUs, the job runs every one of its stages in the family
+  there — an engine's own meshing and its conversion with its solve — and
+  never enters the plain one ([`jobs.md`](jobs.md) § 1.3). A GPU
+  environment a study needs and this machine lacks is said at prep, with
+  its install command ([`jobs.md`](jobs.md) § 3).
   `validate --gpu` on `<name>` names its GPU environment (§ 6.5).
 - Not measured yet (plan § 4, M1): whether a CUDA build starts on a node
   without the NVIDIA driver, and whether nvcc's host compiler and CMake's
@@ -662,8 +675,9 @@ An environment no engine runs in is a tool environment. Its version is the
 last line its `version_command` prints.
 
 - A tool environment has no `toolchain`, `sources`, `builds`, `agreements`,
-  `cuda`, thread or fixed variables. Its checks are `command` checks, each
-  read by one of the runner's own readers (§ 6.4): it has no build to test
+  `cuda`, thread or fixed variables, so it is a family of one (§ 3.5). Its
+  checks are `command` checks, each read by one of the runner's own
+  readers (§ 6.4): it has no build to test
   and no engine to read with. It is `default` when every project needs it:
   `gmsh`, `model_prep` and `postprocess`. `web` is installed when asked.
 - It installs as any environment does, from the declared channels, with a

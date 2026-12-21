@@ -23,7 +23,7 @@ from femkit.envs.records import CheckOutcome
 from femkit.envs.state import facts, machine, observe
 
 NAME = "ngsolve"
-CUDA = kit.shipped("tools").engines[NAME].gpu   # its GPU environment, where the device check runs
+CUDA = kit.shipped("environments").families[NAME].gpu   # its GPU environment, where the device check runs
 CPU = Check(id="cpu", kind="command", timeout=60, run=["python", CHECK_PROGRAM], read="summary")
 GPU = Check(id="gpu", kind="command", timeout=60, run=["python", CHECK_PROGRAM], read="summary", device=True)
 

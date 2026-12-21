@@ -88,9 +88,10 @@ def test_every_parser_reads_its_fixtures_into_the_standard_form_they_must_give(e
     for role, name in given["files"].items():      # a file, or a folder whole, as Elmer's results folder is
         (shutil.copytree if (held / name).is_dir() else shutil.copyfile)(held / name, tmp_path / name)
     shared = [f"{role}={name}" for role, name in given["files"].items()]
-    read = inside(tools.environment(tools.kinds["read"].runs, engine), ["python", *staged(d.parser.path, tmp_path), "read", "read.json",
-                                  "attributes.json", "nodes.nc", "returned.json", *shared, f"{status}=status.json",
-                                  f"{parsing.REPORT}=report.json"], tmp_path)
+    runs_in = catalogue.families(ctx())[tools.family(tools.kinds["read"].runs, engine)].plain
+    read = inside(runs_in, ["python", *staged(d.parser.path, tmp_path), "read", "read.json", "attributes.json",
+                            "nodes.nc", "returned.json", *shared, f"{status}=status.json",
+                            f"{parsing.REPORT}=report.json"], tmp_path)
     assert read.ok, read.stdout
     assert json.loads((tmp_path / "returned.json").read_text())["refused"] == []
     stored = schema.read_record(tmp_path / "nodes.nc", _Stored)

@@ -1,9 +1,9 @@
 """A study's stages on one machine (jobs.md §§ 1, 1.2, 5.5; workflow.md §§ 3, 7, 8): the run layer laid
 over the design layer's graph, which it reads and never changes (framework.md § 7.1).
 
-Each stage placed on the machine (`on`): the environment its tool runs in, as the run layer's table
-says, and its folder in the machine's run folder, `runs/<study>/<machine>/<kind>/<id>/` — the run
-layer's own object, the design layer's stage holding neither (framework.md § 7.1); the study's jobs
+Each stage placed on the machine (`on`): the environment its job uses of its tool's family, by folder
+writing's one choice, and its folder in the machine's run folder, `runs/<study>/<machine>/<kind>/<id>/`
+— the run layer's own object, the design layer's stage holding neither (framework.md § 7.1); the study's jobs
 there (`writing.jobs_of`); each stage seen through the opened run folder, the one gatherer of a
 stage's facts (`jobs/folder.py`), a stage prep has not written yet placed where prep would write it
 (`observed`) — the three in their one order (`on_machine`), which `study flow`, `study prep` and
@@ -37,15 +37,21 @@ from femkit.jobs.requests import STUDY_FLOW
 from femkit.projects import door
 from femkit.projects.checking import Checking
 from femkit.workflow import graph
-from femkit.jobs.writing import Placed, PlannedJob, environment, jobs_of
+from femkit.jobs.writing import Placed, PlannedJob, environment, jobs_of, table
 
 
 def on(ctx: Context, derived: graph.Derived, t: ChosenMachine) -> dict[str, Placed]:
     """Each stage placed on the machine ``t``, by its address, in the order derived (framework.md
-    § 7.1): the environment its tool runs in, by the run layer's table (`writing.environment`; jobs.md
-    § 1.3), and its folder in the machine's run folder, `runs/<study>/<machine>/<kind>/<id>/` (§ 1),
-    as the door forms it — never a change to a stage or its record."""
-    return {s.address: Placed(stage=s, environment=environment(ctx, s, derived.engine),
+    § 7.1): the environment its job uses of its tool's family — its job the box it lies in
+    (`graph.boxed`), each of its stages asking the study's table the run layer's table names for its
+    kind — by folder writing's one choice (`writing.environment`; jobs.md § 1.3), and its folder in
+    the machine's run folder, `runs/<study>/<machine>/<kind>/<id>/` (§ 1), as the door forms it —
+    never a change to a stage or its record."""
+    def table_of(kind: str):
+        return table(ctx, derived.opened, derived.study, kind)
+
+    job = {a: [derived.stages[m] for m in members] for _, members in graph.boxed(derived) for a in members}
+    return {s.address: Placed(stage=s, environment=environment(ctx, s, derived.engine, job[s.address], table_of),
                               folder=door.stage_folder(derived.opened, derived.study.address.name, t.name, s.kind,
                                                        s.id))
             for s in derived.stages.values()}
@@ -80,6 +86,7 @@ def observed(ctx: Context, derived: graph.Derived, placed: Mapping[str, Placed],
         others = tuple(placed[x.address].folder for x in sources if holder.get(x.address) is not mine)
         placement = folder.Placement(address=s.address, engine=s.record.engine, job=mine.folder if mine is not None else None,
                               sources=others, takes=tuple(placed[x.address].folder for x in sources),
+                              environment=placed[s.address].environment,
                               **({} if held_back is None else dict(zip(("held_back", "solvers"),
                                                                    held_back.get(s.address, ((), ()))))))
         out[s.address] = rf.stage(placed[s.address].folder, placement)
@@ -134,8 +141,9 @@ class StageOutput:
 def outputs(ctx: Context, derived: graph.Derived, t: ChosenMachine, seen: Mapping[str, states.Seen]
             ) -> tuple[dict[tuple[str, str], StageOutput], list[Issue]]:
     """Each output a stage's newest finished run holds, by the stage's address and the output's
-    role (workflow.md § 8): its file, opened as its artifact type says; where the record cannot
-    enter that environment, the file alone, and why as a finding, once."""
+    role (workflow.md § 8): its file, opened as its artifact type says, in the plain environment of
+    the family its tool runs in (jobs.md § 1.3; workflow.md § 2.2); where the record cannot enter that
+    environment, the file alone, and why as a finding, once."""
     artifacts = catalogue.artifacts(ctx)
     out: dict[tuple[str, str], StageOutput] = {}
     said: dict[tuple, Issue] = {}
@@ -146,9 +154,9 @@ def outputs(ctx: Context, derived: graph.Derived, t: ChosenMachine, seen: Mappin
             if s.sets and (s.handed is not None or artifacts[ty].form is not None):
                 continue                        # one file for each set of its case's loop, none for the run
             a, file, opening = artifacts[ty], run / artifacts[ty].file, []
-            if a.opened is not None:
+            if a.opened is not None:            # in its tool's family's plain environment: a view asks no GPU
                 tools = catalogue.tools(ctx)
-                env = tools.environment(tools.meshers[a.opened.tool], derived.engine)
+                env = catalogue.families(ctx)[tools.family(tools.meshers[a.opened.tool], derived.engine)].plain
                 try:
                     entry = target_environment(ctx, t.name, t.record, env).entry
                 except Refusal as exc:
@@ -220,17 +228,16 @@ def unused_said(found: Unused) -> list[str]:
 
 # ------------------------------------------------------------------ a card's run part
 
-def facts(ctx: Context, placed: Placed, shown: Any, seen: states.Seen,
-          named: Callable[[Path], Any] | None = None) -> list[Fact]:
+def facts(ctx: Context, shown: Any, seen: states.Seen, named: Callable[[Path], Any] | None = None) -> list[Fact]:
     """What a person reads of a stage's run part (web.md § 7.6), the one builder of it: the
-    environment its tool runs in, as ``placed`` places it, for a solve whether its newest run
+    environment it runs in, as the one gatherer of its facts reads it — from its folder, once prep
+    wrote it, else where it is placed (jobs.md §§ 1, 1.3) — for a solve whether its newest run
     converged, which run its newest run took of each stage it takes from — each stage as ``named``
     calls its folder — and a run of sets' count, each by the label ``shown`` — `stages.toml`'s — gives
     it. Its folder is no fact: the line that opens it is (`drawn`)."""
-    said = newest_said(ctx, seen, named)
-    return [Fact(label=shown.environment, value=placed.environment),
-            *(Fact(label=getattr(shown, key), value=value) for key in ("converged", "read", "sets")
-              if (value := said.get(key)))]
+    said = {"environment": seen.facts.environment or "", **newest_said(ctx, seen, named)}
+    return [Fact(label=getattr(shown, key), value=value) for key in ("environment", "converged", "read", "sets")
+            if (value := said.get(key))]
 
 
 def newest_said(ctx: Context, seen: states.Seen, named: Callable[[Path], Any] | None = None) -> dict[str, str]:
@@ -338,7 +345,7 @@ def drawn(ctx: Context, c: Checking, derived: graph.Derived, placed: Mapping[str
         nodes.append(node.model_copy(update={
             "state": now.state.value, "shows": now.word, "ports": ports, "actions": steps,
             "issues": [*node.issues, *held_findings(now, steps)],
-            "run": facts(ctx, placed[node.address], shown, now, named),
+            "run": facts(ctx, shown, now, named),
             "opens": actions.entering(located(derived.opened, t, placed[node.address].folder), other(derived.opened, t))
             if now.facts.there else None}))
     return g.model_copy(update={"nodes": nodes})

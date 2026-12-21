@@ -74,8 +74,10 @@ class StageFacts:
     whether prep refreshed its programs since its newest run finished; and, as `study prep` observes
     it, whether its prepared files differ from those prep writes; the findings that hold it back,
     from the held-back record or, at prep, from prep's own match (workflow.md § 6), and the other
-    engines that can solve its case (jobs.md § 5.5, row 1). Each stage it takes from that is held back
-    comes first among those it waits on (row 3)."""
+    engines that can solve its case (jobs.md § 5.5, row 1); and the environment it runs in — what its
+    outputs were made with, or will be, as its folder records it (`RunFolder.made_with`), for a stage
+    prep has not written yet the one its placement names (jobs.md §§ 1, 1.3), none where neither
+    reads. Each stage it takes from that is held back comes first among those it waits on (row 3)."""
 
     project: str | None
     study: str | None
@@ -94,6 +96,7 @@ class StageFacts:
     engine: str | None = None
     held_back: tuple = ()
     solvers: tuple[str, ...] = ()
+    environment: str | None = None
 
 
 BINDING = states.Binding("stage", {

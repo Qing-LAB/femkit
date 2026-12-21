@@ -98,9 +98,9 @@ class Paths(ConfigSection):
 class BuildChoices(ConfigSection):
     cuda_architectures: list[str] | None = Field(
         default=None,
-        description="the GPU architectures the -cuda environments are built for",
+        description="the GPU architectures the GPU environments are built for",
         examples=[["80", "90"]],
-        json_schema_extra=_unset("a -cuda environment cannot be installed",
+        json_schema_extra=_unset("a GPU environment cannot be installed",
                                  propose="gpu-architectures", manual=INSTALL_SECTION),
     )
     jobs: PositiveInt | None = Field(

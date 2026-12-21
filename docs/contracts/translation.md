@@ -173,12 +173,15 @@ files, which hold the mesh recipe's rows and the levels each keeps (§ 6.5).
   and `engines/elmer/formulations/electrostatics.toml`. An engine's data
   folder and its code folder carry the engine's name.
 - **Where an engine runs is the run layer's.** The run layer's one table
-  names the environment each tool runs in: for an engine, its environment
-  and its GPU environment ([`jobs.md`](jobs.md);
+  names the family of environments each tool runs in: for an engine, its
+  family, whose own file names its GPU environment
+  ([`jobs.md`](jobs.md) § 1.3; [`envs.md`](envs.md) § 3.5;
   [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)).
-  No file of the engine's folder names an environment, and no environment's
-  file names the engine. An engine the table gives no environment is a map
-  no environment uses, and it is refused when it loads (§ 8).
+  A case's job uses one environment of the family: the GPU one where its
+  solve asks for GPUs. No file of the engine's folder names an environment,
+  and no environment's file names the engine. An engine the table gives no
+  family is a map no environment uses, and it is refused when it loads
+  (§ 8).
 - **Each kind of content in one place.** A key is declared where femkit
   declares it. What one engine does with a key lies in
   `femkit/data/engines/<engine>/`. How a tool is installed lies in
@@ -667,8 +670,8 @@ and for each line left out, in the order the match gives the lines
 loads its folder through its schema models, as femkit loads every shipped
 file, and returns one checked engine. The load checks:
 
-- the run layer's table gives the engine an environment: a map no
-  environment uses is refused;
+- the run layer's table gives the engine a family of environments: a map
+  no environment uses is refused;
 - every key femkit declares has a row in every engine that solves the
   key's formulation:
   - a key that stands on a group, at each level it may stand on that some
@@ -961,7 +964,7 @@ names what an engine declares points here.
 |---|---|
 | `femkit/data/engines/<engine>/engine.toml` | what holds for every formulation of the engine (§ 6.4): its parser and, for an engine whose input is a program, its solve entry; its units, its syntax, its sections where its input is a file (for an engine whose input is a program they are the tables' layout's, § 12.1), what every input states and none states, the formulations it solves, its route and so the levels it keeps, its fixed lines and defaults, and the rows of femkit's own values |
 | `femkit/data/engines/<engine>/formulations/<formulation>.toml` | its map of each formulation it solves (§ 6.1) |
-| its line in the run layer's one table ([`jobs.md`](jobs.md)) | the environment it runs in, and its GPU environment. How each is installed is its own file, `femkit/data/environments/<environment>.toml`, which names no engine ([`envs.md`](envs.md) § 3) |
+| its line in the run layer's one table ([`jobs.md`](jobs.md) § 1.3) | the family of environments it runs in. How each of the family's environments is installed is the family's own file, `femkit/data/environments/<family>.toml`, which names no engine: its GPU environment, where it has one, is its `[cuda]` part, which names it ([`envs.md`](envs.md) §§ 3, 3.5) |
 | `femkit/programs/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its `status` and its `read` ([`models.md`](models.md) § 9.1); for an engine whose input is a program, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
 | `femkit/programs/engines/<engine>/fixtures/` | the measured runs that check its rows, each named once in `measured.json` (§ 8), and those its parser declares for the one generic test of a parser |
 | its conversions, such as `femkit/programs/engines/elmer/convert.py` | the programs of the converters its route names, which turn a mesh into the engine's own and write its report ([`geometry.md`](geometry.md) § 8) |

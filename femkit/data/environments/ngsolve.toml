@@ -55,7 +55,8 @@ launch = ["mpirun", "-np", "{ranks}"]
 executables = ["python"]
 modules = ["h5py", "ngsolve", "ngsolve.ngslib", "netgen", "netgen.libngpy", "netgen.occ", "pyngcore.pyngcore", "pytest"]
 
-[cuda]                                # the CUDA environment, ngsolve-cuda (envs.md § 3.5)
+[cuda]                                # the family's GPU environment (envs.md § 3.5)
+name = "ngsolve-cuda"                 # its name, never formed from the file's
 description = "CUDA: device matrices and preconditioners for iterative solves"
 # CUDA 12.9 Update 1 as the cuda-toolkit metapackage composes it, less cuda-tools, whose
 # profilers pin a krb5 the toolchain's CMake cannot share (ADR 0003). The Python bindings the

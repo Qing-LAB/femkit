@@ -1222,8 +1222,12 @@ memory = "1G"
 - `[solve]`: what belongs to the solve, whatever engine solves it:
   `resources`, the MPI ranks, threads, GPUs, time and memory that each solve
   and the engine's read of it ask, for one set of its case's loop — a solve
-  counts its time once for each set. A GPU asked for there means the
-  engine's GPU environment, such as `elmer-cuda`. In Elmer, the solve's own
+  counts its time once for each set. A GPU asked for there runs each
+  case's job in the engine's GPU environment, such as `ngsolve-cuda`: the
+  engine's own stages run there with its solve — Netgen's meshing for
+  NGSolve, and the conversion of a Gmsh mesh for either engine — so a GPU
+  machine needs only that one of the engine's two. Its geometry, Gmsh's
+  meshing, the read and the observe stages run where they always do. In Elmer, the solve's own
   run cuts the mesh for its `ranks`, so a changed `ranks` makes no stage
   anew. What only one engine has — its own options — will go under that
   engine's name, `[solve.elmer]`, and apply only when it solves; that is

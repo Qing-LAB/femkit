@@ -77,11 +77,12 @@ It is amended:
   No stage is made from how its environment is installed;
 - by [ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
   (2026-12-04, the person's; not built yet: plan § 4, checklist item 14b):
-  - in decisions 1 and 7, where each step runs, the solve's `-cuda` twin
-    and each translator's environment among them, is a row of the run
-    layer's one table of where each tool runs, and a solve enters its
-    engine's GPU environment only where it asks for GPUs (decisions 2 and
-    6);
+  - in decisions 1 and 7, where each step runs, the engine's GPU
+    environment and each translator's environment among them, is a row of
+    the run layer's one table of where each tool runs, a family of
+    environments; a case's job enters its engine's GPU environment where
+    its solve asks for GPUs, with every stage it has in that family
+    (decisions 2 and 6, as the person amended them on 2026-12-20);
   - in decision 5, the solvers' environments no longer stay solver-only:
     an engine's environment may also hold the other steps' tools, each step
     keeping its own environment. A script's extra modules come as conda or

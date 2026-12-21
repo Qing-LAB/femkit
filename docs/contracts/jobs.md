@@ -19,7 +19,7 @@ layer ([`workflow.md`](workflow.md)) and changes nothing in it.
 | **The run layer is how a case runs.** It reads each stage the design layer makes, and decides where the stage runs, on which machine, in which job and with what resources. It never changes a stage, its record or what it takes | 1 |
 | **A machine, once set, never changes.** A study prepared for a machine has its own run folder, `runs/<study>/<machine>/`. A second machine is a second run folder. The study's run folder is what you copy | 1, 3 |
 | **One opened run folder.** Every read of a run folder goes through one object. It finds the stage and job folders by the layout's forms, reads each record once, and holds each state once observed | 1, 5.5 |
-| **One table says where every tool runs**: an environment's name, or `engine`, the environment of the engine the study is prepared for. It names each engine's environment and its GPU environment too. Nothing else names an environment. Only a solve that asks for GPUs enters its engine's GPU environment | 1.3 |
+| **One table says where every tool runs**: a family of environments, by its name, or `engine`, the family of the engine the study is prepared for. A family is the environments one definition makes: its plain environment, and its GPU environment where it has one. Nothing else says where a tool runs. **A job uses one environment of each family**: its GPU environment where a stage of the job in that family asks for GPUs, else its plain one | 1.3 |
 | **Two jobs**: the study's geometry job, and one job for each case, named by its label and its engine (`size-0.05m-elmer`). A job's folder holds `job.sh`, which runs its stages' run scripts in order. `bash job.sh` in it runs the job with no femkit installed. `femkit job launch` starts the same script, or submits it through a thin `submit.sh` | 1.2, 4.2, 4.4 |
 | **Decided at prep.** `study prep` is the one command that prepares. It writes each stage's request, each job's request and its scheduler header from the study's tables. A launch sends what prep wrote, and may restate only the wall. Prep never writes again a job that is queued or running | 1.2, 3, 5 |
 | **Each run script opens its own run.** It makes `run-N`, writes its start record, opens its log, enters its environment, then runs femkit's **opener**. The opener links each file the stage takes from an earlier stage, from that stage's newest finished run, checked by SHA-256, and records what it read | 4, 4.1 |
@@ -200,7 +200,7 @@ runs, so a run folder copied anywhere prints lines that work there
   | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Above geometry order 1, where the route's mesher leaves the curving to the solve, the geometry's shapes too, taken from the run its mesh was made from, as the groups are (not built yet: plan § 4, T, slice 2, step 7). Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `on_groups` document, derived from the writer input, which the groups check reads ([`geometry.md`](geometry.md) § 7.1 says what it holds); the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`models.md`](models.md) § 9.1). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc`. A field's data comes with T |
   | translate | the output of the stage it takes from, taken; and the output translator's declaration and script, copied, as what the person brings is (T) |
   | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read or a translate stage. Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), and each zip module of the project's its script imports. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1). The translate stages' outputs come with T |
-  | every kind | the stage's kind, the environment its tool runs in (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2) |
+  | every kind | the stage's kind, the environment its job uses of its tool's family (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2) |
 
   A stage whose kind runs the person's script is handed the values its
   script reads, found in its code, as its values document, `values.json`,
@@ -417,12 +417,16 @@ stages in its job that it takes from (§ 4.2).
 A **tool** is what does a stage's work: the person's script, a mesher, a
 converter, an engine, femkit's observe program, an output translator
 ([`workflow.md`](workflow.md) § 2.1). **One table says where every tool
-runs**, `femkit/data/jobs/tools.toml`, and nothing else names an
-environment ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
-decisions 2–3). Its value for a tool is an environment's name, or
-`engine`, a reserved name: the environment of the engine the study is
-prepared for. Moving a tool is changing one name in this table. It changes
-no stage, no record and no stage ID.
+runs**, `femkit/data/jobs/tools.toml`, and nothing else says it
+([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decisions 2–3). Its value for a tool is a **family** of environments, by
+its name, or `engine`, a reserved name: the family of the engine the study
+is prepared for. A family is the environments one definition makes: its
+**plain** environment, named as its file, and its GPU environment, where
+the definition has a `[cuda]` part ([`envs.md`](envs.md) § 3.5). A
+definition without one is a family of one. Which environment of a family a stage runs
+in is its job's (below). Moving a tool is changing one name in this table.
+It changes no stage, no record and no stage ID.
 
 - **The geometry runs in `gmsh`.** It is shared by every engine and
   belongs to none, so `engine` has no meaning for it. ADR 0016 refused an
@@ -440,15 +444,15 @@ no stage, no record and no stage ID.
 - The person's definitions run in `model_prep`, by prep's definitions
   program. `model_prep` takes no project packages
   ([`models.md`](models.md) § 3).
-- A file type opened for viewing opens with its tool, where the table says
-  that tool runs: Gmsh's files in `gmsh` ([`workflow.md`](workflow.md)
-  § 2.2).
+- A file type opened for viewing opens with its tool, in the plain
+  environment of the family the table names for that tool: Gmsh's files in
+  `gmsh` ([`workflow.md`](workflow.md) § 2.2). A view asks for no GPU.
 
 **The table holds each stage kind's resources too**: the study's resource
 table that stages of the kind ask (`resources`, § 1.2), whether the kind
 runs one process (`one_process`, § 1.1), and whether a stage of the kind
 adds its table's wall to its job's (`wall`, § 1.2): a read adds none. These say how a stage runs,
-so they lie beside each tool's environment, never in the design layer's
+so they lie beside each tool's family, never in the design layer's
 `stages.toml`.
 
 **Contained, never merged**
@@ -459,33 +463,70 @@ for any of them, and a case then runs in one environment
 ([`envs.md`](envs.md)). Which tools an environment holds never changes
 where a tool runs, nor any stage.
 
-**Each engine's environments.** The table names, for each engine, its
-environment and its GPU environment, as the earlier tool names them:
-`elmer` and `elmer-cuda`, `ngsolve` and `ngsolve-cuda`. The GPU build stays
-in the engine environment's own file (`[cuda]`, [`envs.md`](envs.md)
-§ 3.5), so its pins sit beside the normal ones.
+**Each engine's family.** The table names, for each engine, its family:
+`elmer`, `ngsolve`. The family's own file names its GPU environment, in
+its `[cuda]` part, beside that build's pins: `elmer-cuda`, `ngsolve-cuda`
+([`envs.md`](envs.md) § 3.5). So a new engine, or a new environment, is a
+declaration: its definition, with a `[cuda]` part where it has a GPU
+build, and its line in this table.
 
-**GPU use is per stage.** In a case's job, only a solve whose
-`[solve.resources]` asks for GPUs runs in its engine's GPU environment.
-Every other stage runs where the table says. Such a solve's request and
-its `prepared.json` name the GPU environment, the one it runs in (§ 2). A
-GPU environment not installed on the machine is said at prep, with the
-command that installs it (§ 3, step 4).
+**One environment of each family, for the whole job** (the person,
+2026-12-20: "ngsolve and ngsolve with gpu are two env for the same engine -
+only one of them will be used throughout a case/run because they only
+differ in whether the user/run requires gpu support"; "the env should only
+be required to cover the max request (gpu or not) from the workflow/run").
+Every stage of a job that the table places in one family runs in the same
+environment of it:
+
+- its GPU environment, where any of those stages asks for GPUs: § 1.2
+  gives it `gpus` above 0, as its request states it, a stage that prep
+  holds back counted as well;
+- its plain environment otherwise.
+
+The GPU environment holds every tool the plain one holds
+([`envs.md`](envs.md) § 3.5), for the family's CPU work too. This departs
+from the earlier tool, which chooses an environment for each stage by its
+own GPU request: a group of its stages must share one, and a sequence lets
+each stage enter its own, so one of its jobs may enter both.
+
+- In a case's job whose `[solve.resources]` asks for GPUs, NGSolve's solve
+  asks for them. So Netgen's meshing, `readgmsh` and the solve all run in
+  `ngsolve-cuda`, and the read and observe stages run in `postprocess`, as
+  in any job. Of NGSolve's family, that machine needs `ngsolve-cuda`
+  alone.
+- A stage of a kind that runs one process asks for no GPU (§ 1.2). So the
+  geometry job, and each family of a case's job other than its engine's,
+  runs in its plain environment.
+- Every case's job of a study in one engine asks the same tables (§ 1.2).
+  So a stage two cases share, which lies in the first one's job
+  ([`workflow.md`](workflow.md) § 3), runs where the other's job would run
+  it.
+- A stage that asks for GPUs, whose tool's family has no GPU environment,
+  is refused at prep, `no-such-environment`, naming the family (§ 3).
+- **One function chooses**, folder writing's (§ 1.1). Every reader of
+  where a stage runs takes its answer, and none chooses again: the request
+  it writes (§ 2), prep's warnings (§ 3, step 4), and every view of a run
+  folder, `study flow`, `case show` and the page's Runs. A view reads it
+  where § 1's one gatherer reads every fact of a stage: from its folder once
+  prep wrote it, which a finished stage keeps (below); for a stage prep has
+  not written yet, from where it is placed.
 
 **femkit's own programs that run in an environment** have their rows in
 the table too: prep's definitions program runs in `model_prep`, and `web
 build`, `web test` and the web server's child run in `web`.
 
 Prep reads the table when it places a stage on the machine — the stage,
-the environment its tool runs in and its folder, the run layer's own
-object (`jobs.writing.Placed`, [`framework.md`](framework.md) § 7.1) — and
-writes its request, which names the environment by its name (§ 2). No
-stage, and no stage's record, holds it ([`workflow.md`](workflow.md) § 4).
+the environment its job uses of its tool's family, and its folder, the run
+layer's own object (`jobs.writing.Placed`, [`framework.md`](framework.md)
+§ 7.1) — and writes its request, which names the environment by its name
+(§ 2). No stage, and no stage's record, holds it
+([`workflow.md`](workflow.md) § 4). A finished stage keeps the environment
+its request names: prep uses it as it is (§ 3).
 
 ## 2. The request — a stage's `job.toml`
 
 ```toml
-environment = "elmer"                  # an environment, by name, from the table of § 1.3
+environment = "elmer"                  # by name: the one its job uses of its tool's family (§ 1.3)
 command = ["ElmerSolver", "case.sif"]
 inputs = ["case.sif"]                  # copied into each run
 name = "bowtie-gap"
@@ -737,17 +778,17 @@ together (`jobs.prepare.planned`).
      the request's fit on each;
    - a record whose `activation.preamble` or `activation.command` is unset;
    - `one_process` with `ranks` other than 1.
-4. **Environment.** This step looks at the environment of each stage's
-   tool (§ 1.3), and, for a solve that asks for GPUs, its engine's GPU
-   environment. It reads the newest record's `environments`, which is
+4. **Environment.** This step looks at the environment each stage's
+   request names: the one its job uses of its tool's family (§ 1.3). It
+   chooses none itself. It reads the newest record's `environments`, which is
    `env list` on that machine as of the record's `measured` time (§ 9.1),
    and observes each environment's state there from the facts it records.
    Each of these is a warning:
    - the environment is not installed there, with the command that installs
      it;
    - it is in a state other than `ready`;
-   - for a GPU environment, it is not GPU-qualified (`passed`,
-     [`envs.md`](envs.md) § 6.5).
+   - for a stage that asks for GPUs, its environment is not GPU-qualified
+     (`passed`, [`envs.md`](envs.md) § 6.5).
 
    Each warning names what settles it on that machine: the observed state's
    own next steps from the environment table ([`envs.md`](envs.md) § 2.2),
@@ -832,6 +873,7 @@ maps `prepared.json` beside every other fingerprint.
 | an input whose hash differs | `Refused` · `input-changed` | the input; next: `study prep`. This holds for a prepared case (plan § 4, M8) |
 | a file taken under a fixed name its program reads it by, `placed`, that the run holds already: what the stage gives, an input or another taken file (§ 2) | `UsageError` · `placed-twice` | the taken file |
 | no environment, program or scheduler kind of that name | `UsageError` · `no-such-environment`, `no-such-program`, `no-such-kind` | the key |
+| a stage that asks for GPUs, whose tool's family has no GPU environment (§ 1.3) | `UsageError` · `no-such-environment` | the family; next: `env list` |
 | a lock held | `Busy` | the folder's lock (§ 5) |
 
 A stage folder that a job going holds is never prepared: prep leaves it to

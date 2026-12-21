@@ -1,4 +1,4 @@
-# Elmer built from pinned sources; its CUDA environment adds AmgX.
+# Elmer built from pinned sources; its GPU environment adds AmgX.
 # Constraint rationale: docs/decisions/0004-elmer-stability-first-baseline.md
 version = "26.2"                      # what `ElmerSolver -v` reports for release-26.2.1
 version_command = ["ElmerSolver", "-v"]   # read by Elmer's own version reader: no line it prints is the version alone
@@ -296,7 +296,8 @@ rtol = 1e-4
 quantity = "norm_2"
 rtol = 1e-3
 
-[cuda]                                # the CUDA environment, elmer-cuda (envs.md § 3.5)
+[cuda]                                # the family's GPU environment (envs.md § 3.5)
+name = "elmer-cuda"                   # its name, never formed from the file's
 description = "CUDA: the AmgX solver"
 # CUDA 12.8 Update 1 as the cuda-toolkit metapackage composes it, less cuda-tools, whose
 # profilers pin a krb5 the toolchain's CMake cannot share (ADR 0004). NVTX for Elmer's FindAMGX.

@@ -26,7 +26,7 @@ lies in its own files checked there: each formulation it lists with its map, and
 formulation listed; its sections — `engine.toml`'s where its input is a file, the tables' layout's
 where it is a program, never both — and each row's section among them. What its files name of other
 files is checked between files, once every type of definition loaded (definitions.md § 2.2): the run
-layer's table gives it an environment (`used`); its parser and solve entry are programs, each
+layer's table gives it a family of environments (`used`); its parser and solve entry are programs, each
 formulation's module in its solve entry's chain, each hook a function of its parser (`programmed`);
 its route (`routed`); and its rows held to femkit's keys at every level its routes keep that a key
 may stand on — a condition's or a source's kind on the levels its formulation declares (models.md
@@ -771,11 +771,11 @@ def _sectioned(fixed: list[Fixed], defaults: Mapping[str, Default], rows: Iterab
 # ------------------------------------------------------------------ what its files name of other files
 
 def used(name: str, tools: Any) -> Problems:
-    """The run layer's table gives the engine ``name`` an environment: a map no environment uses is
-    refused, at its `engine.toml` (translation.md § 8)."""
+    """The run layer's table gives the engine ``name`` a family of environments: a map no environment
+    uses is refused, at its `engine.toml` (translation.md § 8)."""
     return {} if name in tools.engines else {None: [("", say(
-        "no environment runs {engine}: the run layer's table, {file}, gives it none, so its map is one no "
-        "environment uses", engine=name, file="jobs/tools.toml"))]}
+        "no environment runs {engine}: the run layer's table, {file}, gives it no family, so its map is one "
+        "no environment uses", engine=name, file="jobs/tools.toml"))]}
 
 
 def programmed(engine: Engine, programs: Mapping[str, Any]) -> Problems:

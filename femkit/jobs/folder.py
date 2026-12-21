@@ -85,9 +85,10 @@ def under(ctx: Context, top: Path) -> list[runs.Going]:
 @dataclass(frozen=True)
 class Placement:
     """A stage as the design layer derives it, placed where prep would write it (framework.md § 7.1):
-    its address, the engine its record names, the job folder prep would put it in, and the folder
-    of each stage it takes from in another job — what a stage prep has not written yet is gathered
-    from (jobs.md § 1); the folder of every stage it takes from, in any job; and, at prep alone, what
+    its address, the engine its record names, the job folder prep would put it in, the folder of
+    each stage it takes from in another job, and the environment its job uses of its tool's family
+    (jobs.md § 1.3) — what a stage prep has not written yet is gathered from (jobs.md § 1); the
+    folder of every stage it takes from, in any job; and, at prep alone, what
     prep's own match holds it back by and the other engines that can solve its case, in place of the
     held-back record prep writes (workflow.md § 6): none, read from that record."""
 
@@ -98,6 +99,7 @@ class Placement:
     takes: tuple[Path, ...] = ()
     held_back: tuple | None = None
     solvers: tuple[str, ...] = ()
+    environment: str | None = None
 
 
 # ------------------------------------------------------------------ the opened run folder
@@ -285,6 +287,9 @@ class RunFolder:
         sources = self._sources(folder, job) if readable else placement.sources if placement is not None else ()
         takes = self._takes(folder) if readable else placement.takes if placement is not None else ()
         prepared = self.prepared(folder) if there else Read(False)
+        made = self.made_with(folder) if there else None      # what its outputs were made with, or will be
+        environment = made.environment if made is not None else \
+            placement.environment if placement is not None and not there else None
         if placement is not None and placement.held_back is not None:
             held, solvers = placement.held_back, placement.solvers
         else:
@@ -299,7 +304,8 @@ class RunFolder:
                        waits_on=(*stopped, *waiting),
                        ahead=self._ahead(folder, job) if there else None, in_job=self._in_job_of(job, newest),
                        refreshed=self._refreshed(prepared, newest),
-                       engine=engine if engine is not None else self.engine, held_back=held, solvers=solvers)
+                       engine=engine if engine is not None else self.engine, held_back=held, solvers=solvers,
+                       environment=environment)
         return stages.machine(self.ctx).seen(f.stage, f)
 
     def _sources(self, folder: Path, job: Path | None) -> tuple[Path, ...]:

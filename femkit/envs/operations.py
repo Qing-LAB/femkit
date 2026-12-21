@@ -470,12 +470,14 @@ class EnvValidate:
         env = definition(ctx, req.name)
         chosen = checks.selected(env, req.gpu)
         if req.gpu and not any(c.device for c in chosen):  # envs.md § 6.5: nothing to run, whatever its state
-            cuda = catalogue.tools(ctx).gpu_of(req.name)   # its GPU environment, by the table's name (envs.md § 3.5)
+            family = catalogue.families(ctx).get(req.name)    # a plain environment's family (envs.md § 3.5)
+            gpu = family.gpu if family is not None else None
             # each step as its environment's state allows it, else that state's install (envs.md § 2.2)
-            if cuda is not None:
-                held = observe(ctx, cuda)[1]
-                raise UsageError(say("{name} is built without CUDA; its CUDA build is {cuda}", name=req.name, cuda=cuda),
-                                 step(ctx, cuda, held, VALIDATE_GPU) or step(ctx, cuda, held, INSTALL),
+            if gpu is not None:
+                gpu_state = observe(ctx, gpu)[1]
+                raise UsageError(say("{name} is built without CUDA; its GPU environment is {gpu}", name=req.name,
+                                     gpu=gpu),
+                                 step(ctx, gpu, gpu_state, VALIDATE_GPU) or step(ctx, gpu, gpu_state, INSTALL),
                                  code="no-gpu-check", subject=req.name)
             raise UsageError(say("{name} has no GPU check", name=req.name),
                              step(ctx, req.name, state, "validate") or step(ctx, req.name, state, INSTALL),

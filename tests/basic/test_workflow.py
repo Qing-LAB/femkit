@@ -339,16 +339,22 @@ def test_each_stage_reads_its_own_state_word_and_next_step_before_anything_is_ma
                                                                                    "potential_distribution")]
 
 
-def test_a_stages_run_part_stands_apart_from_its_cards_words_and_only_on_a_machine(laplace, here):
+@pytest.mark.parametrize("gpus, elmer", [(0, "elmer"), (1, "elmer-cuda")],
+                         ids=["no stage asks GPUs", "the solve asks GPUs"])
+def test_a_stages_run_part_stands_apart_from_its_cards_words_and_only_on_a_machine(laplace, here, gpus, elmer):
     """Fails if, on this machine, a stage's run part (`run`) does not hold the environment its tool
     runs in, or a label of the run part stands among its card's facts, or its `type` names its tool,
     or, before prep wrote its folder, it holds a line that opens that folder; or if, with no machine's
     run facts laid over the drawing, a stage holds a run part, a line that opens its folder, or a state
     (web.md § 7.6: "`run` … is never mixed with `facts` … It is empty without a machine"; "`opens` …
-    the line that opens its stage folder"; § 2.2: "No card shows the engine or the job")."""
+    the line that opens its stage folder"; § 2.2: "No card shows the engine or the job"); or, where
+    the study's solve asks GPUs, holds another environment than its job uses — the conversion and the
+    solve in `elmer`, not `elmer-cuda` (jobs.md § 1.3: "Every reader of where a stage runs takes its
+    answer, and none chooses again")."""
     from femkit.definitions import catalogue
+    _solve_table(laplace, "gpus = 0", f"gpus = {gpus}")
     shown = catalogue.stages(ctx()).shown
-    runs_in = {"geometry": "gmsh", "mesh": "gmsh", "convert": "elmer", "solve": "elmer", "read": "postprocess",
+    runs_in = {"geometry": "gmsh", "mesh": "gmsh", "convert": elmer, "solve": elmer, "read": "postprocess",
                "observe": "postprocess"}
     run_part = {shown.environment, shown.converged, shown.read, shown.sets}
     nodes = flow().graph.nodes
@@ -617,13 +623,13 @@ def test_renaming_a_runs_record_of_what_it_took_changes_no_stage(laplace, here, 
 
 def test_moving_a_tool_is_one_name_in_the_table_and_changes_no_stage(laplace, here, definitions):
     """Fails if moving a tool — the read, from `postprocess` to `engine` in the run layer's table —
-    changes any stage, its record or its ID, in either engine; or if `engine` is not the environment
-    of the engine the study is prepared for, the read's request naming `elmer` in Elmer and `ngsolve`
-    in NGSolve; or if any other stage's request leaves the environment the table gives its tool; or
-    if a stage's record holds an environment (jobs.md § 1.3: "Moving a tool is changing one name in
-    this table. It changes no stage, no record and no stage ID"; "`engine`, a reserved name: the
-    environment of the engine the study is prepared for"; workflow.md § 4: "A stage's record holds
-    no environment")."""
+    changes any stage, its record or its ID, in either engine; or if `engine` is not the family of
+    the engine the study is prepared for, the read's request naming `elmer` in Elmer and `ngsolve` in
+    NGSolve; or if any other stage's request leaves the environment the table gives its tool; or if a
+    stage's record holds an environment (jobs.md § 1.3: "Moving a tool is changing one name in this
+    table. It changes no stage, no record and no stage ID"; "`engine`, a reserved name: the family of
+    the engine the study is prepared for"; workflow.md § 4: "A stage's record holds no
+    environment")."""
     def addresses() -> dict[str, set[str]]:
         return {e: {n.address for n in flow(engine=e).graph.nodes} for e in ("elmer", "ngsolve")}
 
@@ -2279,35 +2285,46 @@ def test_a_study_stating_no_solve_is_an_error_project_check_finds_and_prep_refus
     assert not (laplace / "runs").exists()
 
 
-def test_a_solve_asking_gpus_is_the_same_stage_its_request_naming_its_engines_environment(laplace, definitions):
-    """Fails if a solve whose job asks GPUs is another stage than one that asks none — how fast a
-    stage runs never enters its record — or its request and its `prepared.json` name another
-    environment than its engine's GPU environment, by the name the run layer's table gives it, never
-    a suffix; or any other stage leaves the environment the table gives it; or that GPU environment,
-    not installed on the machine, is not said at prep, once, with the command that installs it
-    (workflow.md § 4: "So the same stage … on another process count, is the same stage, with the
-    same ID"; jobs.md § 1.3: "Such a solve's request and its `prepared.json` name the GPU
-    environment … A GPU environment not installed on the machine is said at prep, with the command
-    that installs it"; envs.md § 3.5: "The GPU environment is named, never suffixed")."""
+def _meshing_table(folder: Path, old: str, new: str) -> None:
+    """The study's `[meshing]` table, ``old`` there made ``new`` — its other tables kept."""
+    study = folder / "studies" / "potential_distribution.toml"
+    text = study.read_text()
+    start, end = text.index("\n[meshing]\n"), text.index("\n[observe]\n")
+    study.write_text(text[:start] + text[start:end].replace(old, new) + text[end:])
+
+
+@pytest.mark.parametrize("edit, elmer", [(_solve_table, "elmer-cuda"), (_meshing_table, "elmer")],
+                         ids=["the solve asks GPUs", "only the meshing asks GPUs"])
+def test_a_cases_job_runs_each_family_in_one_environment_the_gpu_one_where_a_stage_of_it_asks_gpus(
+        laplace, edit, elmer):
+    """Fails if a case's job runs the stages of one family in two environments — ElmerGrid's
+    conversion in `elmer` while its solve, asking GPUs, runs in `elmer-cuda`, so a GPU node needs
+    both — or sends a stage to a GPU environment where no stage of its family asks GPUs, as where only
+    `[meshing]` asks some (jobs.md § 1.3: "A job uses one environment of each family"); if asking
+    GPUs makes any stage another stage (workflow.md § 4); if a stage's `prepared.json` names another
+    environment than its request; if a machine whose record lists exactly the environments the
+    study's jobs use is told one of them is not installed; or if `study flow` shows a stage in
+    another environment than its request names (jobs.md § 1.3: "Every reader of where a stage runs
+    takes its answer, and none chooses again"; § 1: "One gatherer of a stage's facts … takes them
+    from the run folder itself")."""
+    expected = {("geometry", None): {"gmsh"}, ("mesh", "elmer"): {"gmsh"}, ("convert", "elmer"): {elmer},
+                ("solve", "elmer"): {elmer}, ("read", "elmer"): {"postprocess"}, ("observe", "elmer"): {"postprocess"}}
     kit.apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
-    kit.toml_changed(definitions / "jobs" / "tools.toml", lambda d: d["engines"]["elmer"].update(gpu="elmer-gpu"))
-    write_record("local", **SOLVED)
+    write_record("local", **{env: FINGERPRINT for env in ("gmsh", elmer, "postprocess")})
     first = ids()
-    _solve_table(laplace, "gpus = 0", "gpus = 1")
+    edit(laplace, "gpus = 0", "gpus = 1")
     assert ids() == first
     outcome = prepped()
     assert outcome.ok()
-    solves = sorted((run_folder(laplace) / "solve").iterdir())
-    assert solves and not [s for s in solves if "environment" in made_of(s)["record"]]
-    assert {tomllib.loads((s / "job.toml").read_text())["environment"] for s in solves} == {"elmer-gpu"}
-    assert {kit.prepared_of(s)["environment"] for s in solves} == {"elmer-gpu"}
-    assert {k: e for k, e in stage_environments(laplace).items() if k[0] != "solve"} == {
-        ("geometry", None): {"gmsh"}, ("mesh", "elmer"): {"gmsh"}, ("convert", "elmer"): {"elmer"},
-        ("read", "elmer"): {"postprocess"}, ("observe", "elmer"): {"postprocess"}}
-    said = {(kit.apart(i.sentence)[0], tuple(dict.fromkeys((a.call.operation, tuple(a.call.request["names"]))
-                                                            for a in i.next)))
-            for i in outcome.issues if i.code == "not-installed"}
-    assert said == {("elmer-gpu", (("env.install", ("elmer-gpu",)),))}
+    assert stage_environments(laplace) == expected
+    for folder in sorted(run_folder(laplace).glob(f"*/*/{stage_file()}")):
+        assert kit.prepared_of(folder.parent)["environment"] == \
+            tomllib.loads((folder.parent / "job.toml").read_text())["environment"]
+    assert not [i for i in outcome.issues if i.code == "not-installed"]
+    label = catalogue.stages(ctx()).shown.environment
+    assert [(n.address, [f.value for f in n.run if f.label == label]) for n in flow().graph.nodes] == \
+        [(n.address, [tomllib.loads((kit.folder_of(n) / "job.toml").read_text())["environment"]])
+         for n in flow().graph.nodes]
 
 
 def test_an_observe_stage_reads_its_solves_files_through_the_run_its_form_was_read_from(laplace, here):
