@@ -1046,7 +1046,7 @@ def test_a_row_writing_the_keyword_a_fixed_line_or_a_default_writes_in_one_secti
      'boundary = { outcome = "result", section = "boundary_condition", note = "Elmer reads a material on a body '
      'alone" }',
      "properties.relative_permittivity.boundary.outcome"),
-    ("meshers/netgen.toml", 'sizes = { outcome = "left_out"', 'sizes = { outcome = "unsupportd"', "recipe.sizes.outcome"),
+    ("meshers/netgen.toml", 'size = { outcome = "exact"', 'size = { outcome = "unsupportd"', "recipe.size.outcome"),
 ], ids=["a map's row", "a mesher's row"])
 def test_an_outcome_is_one_of_the_four_on_every_row(definitions, file, old, new, at):
     """Fails if a map's row or a mesher's row loads whose outcome is none of the four — a run's word,
@@ -1065,7 +1065,8 @@ def test_schema_check_holds_each_meshers_rows_and_each_maps_numerics_to_their_sc
     choice no engine says what it does with (definitions.md § 2.3: "each mesher's rows against the
     mesh recipe's schema … they name no key the schema does not hold, and leave none without a row";
     translation.md § 8: "every key femkit declares … at every choice, has a row")."""
-    kit.rewrite(definitions / "meshers" / "netgen.toml", 'growth = { outcome = "left_out"', 'grading = { outcome = "left_out"')
+    kit.rewrite(definitions / "meshers" / "netgen.toml", 'growth = { outcome = "approximated"',
+                'grading = { outcome = "approximated"')
     kit.rewrite(definitions / ELMER_MAP, '"lagrange/*" = { outcome = "unsupported"',
                 '"quadratic/*" = { outcome = "unsupported"')
     result = kit.run("schema.check")

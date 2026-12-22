@@ -8,7 +8,10 @@ femkit program that runs in a job, in femkit's zip, and every program and femkit
 import it by one name, `femkit.programs.documents` (framework.md §§ 1, 1.1; jobs.md § 1.1); femkit's
 control process builds a document with `make` and writes it with its own writer (`core.persist`),
 and checks one it reads with `check`. Beside the documents lie the monitor's closing record and the
-names a job's start and wall are exported under (`CLOSED`, `JOB_STARTED`, `WALL`; jobs.md § 4.3).
+names a job's start and wall are exported under (`CLOSED`, `JOB_STARTED`, `WALL`; jobs.md § 4.3), and
+what a check is handed beside its documents: the command's exit status (`COMMAND_STATUS`; jobs.md
+§ 4, block 12) and each start of a line its mesher's tool writes when it gave up (`GAVE_UP_OPTION`;
+workflow.md § 2.3).
 
 The documents, each `{"schema": <its number>, …}` — 1, but where `SCHEMAS` names another — and
 the fields below:
@@ -220,6 +223,9 @@ SCHEMAS: dict[str, int] = {INPUTS: 3, CONTRACT: 3, GROUPS: 5, RECIPE: 2, REGIONS
                            PARAMETERS: 2, CHECKED: 4, OBSERVE: 9, READ: 2, RETURNED: 2, STATUS: 2, ENDED: 2}
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 12).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
+#: The option a mesh stage's check is handed each start of a line its mesher's tool writes when it
+#: gave up by, `--gave-up=<start>`, after the check its mesher declares (workflow.md § 2.3).
+GAVE_UP_OPTION = "--gave-up"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
 #: A piece of the frame's dimension, a body, with its faces, each by its tag: those on its surface and
 #: those embedded in it (geometry.md §§ 7, 7.1).

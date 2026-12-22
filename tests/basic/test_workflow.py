@@ -545,10 +545,11 @@ def test_no_projects_package_makes_a_stage_anew(laplace, here):
 def test_an_edit_to_another_route_makes_no_stage_anew(laplace, here, definitions):
     """Fails if an edit to the route of Elmer's the study does not take — the mesh a component's
     script writes, its pass-through's row of the recipe's `size` — or to a part of a mesher's
-    declaration no stage reads — Gmsh's `description` — changes any stage's ID (workflow.md § 4: "A
-    route is never among them"; "a change on another route makes no stage anew"; the parts of its
-    tool's declaration it reads: "never its description, its basis or the programs it runs"; ADR 0036
-    decision 2)."""
+    declaration no stage reads — Gmsh's `description`, Netgen's `gave_up`, the words its stage's check
+    is handed — changes any stage's ID (workflow.md § 4: "A route is never among them"; "a change on
+    another route makes no stage anew"; the parts of its tool's declaration it reads: "never its
+    description, its basis or the programs it runs"; § 2.3: "so the words have one home and no stage's
+    record holds them"; ADR 0036 decision 2)."""
     first = ids()
     kit.rewrite(definitions / "meshers" / "given.toml",
                 'size = { outcome = "left_out", setting = "the script\'s own mesh: no size is applied"',
@@ -557,6 +558,10 @@ def test_an_edit_to_another_route_makes_no_stage_anew(laplace, here, definitions
     kit.rewrite(definitions / "meshers" / "gmsh.toml", 'description = "Gmsh with its OpenCASCADE kernel"',
                 'description = "Gmsh, with OpenCASCADE"')
     assert ids() == first
+    in_ngsolve = {n.address for n in flow(engine="ngsolve").graph.nodes}
+    kit.rewrite(definitions / "meshers" / "netgen.toml", 'gave_up = ["SURFACE MESHING ERROR OCCURRED IN"]',
+                'gave_up = ["SURFACE MESHING ERROR"]')
+    assert {n.address for n in flow(engine="ngsolve").graph.nodes} == in_ngsolve
 
 
 def test_an_edit_to_the_observe_programs_entry_makes_no_stage_anew(laplace, here, definitions, tmp_path):
@@ -3137,23 +3142,39 @@ def test_a_value_no_single_number_stands_for_at_a_case_is_refused_where_a_script
 
 
 def test_prep_notes_what_an_engine_does_not_take_and_writes_the_solve_all_the_same(laplace, here):
-    """Fails if `study prep` in NGSolve says nothing of a recipe's `growth` its route does not take,
-    or of a solve asked to run on several ranks while femkit's main loop runs whole on each — or says
-    either as other than a note, or refuses for it, rather than writing the solve all the same
-    (models.md § 7: "Two notes come before the match … the solve is written all the same")."""
-    kit.rewrite(laplace / "mesh" / "uniform.toml", *kit.GROWTH)
+    """Fails if `study prep` says nothing of a recipe key the route's mesher takes another way — `growth`
+    in Elmer, `sizes` and `growth` in NGSolve — or notes a key the recipe does not state, or says it as
+    other than a note at the recipe's key, with its mesher's row's note; or says nothing of a solve
+    asked to run on several ranks while femkit's main loop runs whole on each; or refuses for either
+    rather than writing the solve all the same (models.md § 7: "Three notes come before the match";
+    "a mesh recipe's key that the route's mesher does not take, or takes another way: its row's note,
+    `left_out` or `approximated`")."""
+    meshers = kit.shipped("meshers")
+    recipe = laplace / "mesh" / "uniform.toml"
+
+    def noted(engine: str) -> list[tuple]:
+        _, plan, _ = kit.planned("study.prep", engine=engine, project="laplace_square",
+                                 study="potential_distribution")
+        return sorted((i.code, i.severity, i.file, i.key, "".join(p.text for p in i.sentence.values.get("note", ())))
+                      for i in plan.issues if i.code in ("recipe-not-taken", "whole-on-each-rank"))
+
+    kit.rewrite(recipe, *kit.GROWTH)
+    kit.rewrite(recipe, *kit.SIZES)
     _solve_table(laplace, "ranks = 1", "ranks = 2")
-    _, plan, _ = kit.planned("study.prep", engine="ngsolve", project="laplace_square", study="potential_distribution")
-    notes = sorted((i.code, i.severity, i.file, i.key) for i in plan.issues
-                   if i.code in ("recipe-not-taken", "whole-on-each-rank"))
-    assert notes == [("recipe-not-taken", "info", "mesh/uniform.toml", "growth"),
-                     ("whole-on-each-rank", "info", "studies/potential_distribution.toml", "solve.resources.ranks")]
+    netgen, said = meshers["netgen"].recipe, noted("ngsolve")
+    assert [n[:4] for n in said] == [
+        ("recipe-not-taken", "info", "mesh/uniform.toml", "growth"),
+        ("recipe-not-taken", "info", "mesh/uniform.toml", "sizes"),
+        ("whole-on-each-rank", "info", "studies/potential_distribution.toml", "solve.resources.ranks")]
+    assert [n[4] for n in said[:2]] == [netgen["growth"].note, netgen["sizes"].note]
     outcome = prepped(engine="ngsolve")
     assert outcome.ok() and len(list((run_folder(laplace) / "solve").iterdir())) == 3
     _solve_table(laplace, "ranks = 2", "ranks = 1")
-    kit.rewrite(laplace / "mesh" / "uniform.toml", kit.GROWTH[1], kit.GROWTH[0])
-    _, plan, _ = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
-    assert not [i for i in plan.issues if i.code in ("recipe-not-taken", "whole-on-each-rank")]
+    assert noted("elmer") == [("recipe-not-taken", "info", "mesh/uniform.toml", "growth",
+                               meshers["gmsh"].recipe["growth"].note)]
+    kit.rewrite(recipe, kit.GROWTH[1], kit.GROWTH[0])
+    kit.rewrite(recipe, kit.SIZES[1], kit.SIZES[0])
+    assert noted("ngsolve") == []
 
 
 @pytest.mark.parametrize("engine", ["elmer", "ngsolve"])

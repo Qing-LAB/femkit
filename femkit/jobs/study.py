@@ -50,7 +50,6 @@ from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, S
 from femkit.core.schema import DefinitionError, Model, render
 from femkit.core.sentence import Sentence, count, number_text, numeral, say, spoken
 from femkit.definitions import catalogue
-from femkit.definitions.engines import mesh_route
 from femkit.programs.engines import form
 from femkit.programs import documents
 from femkit.geometry.steps import GROUPS, built, unheld
@@ -254,12 +253,17 @@ def _live(jobs: list[states.Seen], seen: Mapping[str, states.Seen]) -> bool:
 #: would lie inside another study's (projects.md § 5).
 MACHINE_IN_NAME = "machine-in-name"
 #: The codes of the notes prep says of what an engine does not take of what a study asks, on each
-#: solve they concern, never a refusal (models.md § 7): a key of the mesh recipe the route's mesh
-#: does not take; several ranks for an engine whose input is a program, each rank solving it whole;
-#: a line the engine writes by a row no run has checked (translation.md § 5); a line its row writes
-#: another way, and one its row leaves out.
+#: solve they concern, never a refusal (models.md § 7): a key of the mesh recipe the route's mesher
+#: does not take, or takes another way; several ranks for an engine whose input is a program, each
+#: rank solving it whole; a line the engine writes by a row no run has checked (translation.md § 5); a
+#: line its row writes another way, and one its row leaves out.
 RECIPE_NOT_TAKEN, WHOLE_ON_EACH_RANK, NOT_CHECKED = "recipe-not-taken", "whole-on-each-rank", "not-checked"
 APPROXIMATED, LEFT_OUT = "approximated", "left-out"
+#: What prep says of a key of the mesh recipe the study's recipe states, by its row's outcome on a
+#: mesher of the engine's route, where the mesher does not take it as written (models.md § 7;
+#: translation.md § 6.5): taken another way, or left out, each with the row's note.
+RECIPE_NOTED = {form.APPROXIMATED: "{engine} takes this recipe's {key} another way: {note}. It concerns {concerns}",
+                form.LEFT_OUT: "{engine} meshes without this recipe's {key}: {note}. It concerns {concerns}"}
 #: The warning of a line the engine cannot take, which holds back the solves it concerns (models.md
 #: § 7; workflow.md § 6): one for each such line, its subject the line's origin.
 MATCH_OPEN = "match-open"
@@ -616,9 +620,9 @@ def _write_held(p: Prep, ctx: Context, key: str) -> None:
 
 def _notes(p: Prep, ctx: Context) -> list[Issue]:
     """What the engine does not take of what the study asks, each a note on the solves it concerns,
-    never a refusal (models.md § 7): each key of the mesh recipe the study's recipe states whose row
-    on a mesher of the engine's route to the case's mesh leaves it out, `left_out`, with that row's
-    note (translation.md § 6.5); and,
+    never a refusal (models.md § 7): each key of the mesh recipe a mesh stage's outcomes name taken
+    another way, `approximated`, or left out, `left_out` (`identity.outcomes`), with its mesher's row's
+    note (`RECIPE_NOTED`; translation.md § 6.5); and,
     for an engine whose input is a program — its parser names its solve entry — a study whose
     solve asks more than one rank, the main loop running whole on each, so each rank solves the
     whole problem and writes the same files; each line a solve writes by a row of the engine's
@@ -634,18 +638,18 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
                    solves=[cases.short(s.id) for s in solves])
     out: list[Issue] = []
     recipe = study.cites(p.c.opened, "mesh", p.part.data.mesh)
-    component = study.cites(p.c.opened, "component", p.part.data.component)
     definition = p.c.engines[engine]
-    taken = mesh_route(definition.route, study.mesh_given(component.data))
-    for one in (taken.stages if taken is not None and recipe is not None else ()):
-        for key, row in getattr(p.c.tools.get(p.c.stages[one.kind].tool, {}).get(one.tool), "recipe", {}).items():
-            stated = getattr(recipe.data, key, None)
-            if row.outcome == form.LEFT_OUT and stated not in (None, {}, []):
-                out.append(door.finding(p.opened, Address(recipe.address.kind, recipe.address.name, (key,)),
-                                        code=RECIPE_NOT_TAKEN, severity="info",
-                                        sentence=say("{engine} meshes without this recipe's {key}: {note}. It concerns "
-                                                     "{concerns}", engine=engine, key=key,
-                                                     note=Sentence.plain(row.note), concerns=concerns)))
+    noted: dict[str, Sentence] = {}
+    for s in p.derived.stages.values():
+        if s.record.tool is None or s.record.tool.recipe is None:      # no mesh stage: no recipe key
+            continue
+        rows = p.c.tools[s.declared.tool][s.tool].recipe
+        o = identity.outcomes(s.record, definition)
+        for key in (k for k in rows if k in (*o.approximated, *o.left_out)):
+            noted.setdefault(key, say(RECIPE_NOTED[rows[key].outcome], engine=engine, key=key,
+                                      note=Sentence.plain(rows[key].note), concerns=concerns))
+    out += [door.finding(p.opened, Address(recipe.address.kind, recipe.address.name, (key,)), code=RECIPE_NOT_TAKEN,
+                         severity="info", sentence=said) for key, said in noted.items()]
     kind = definition.route.solve.kind
     ranks = writing.table(ctx, p.opened, p.part, kind).ranks
     if definition.parser.solve is not None and ranks > 1:

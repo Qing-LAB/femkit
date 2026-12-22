@@ -991,17 +991,26 @@ recipe's values it applies exactly:
 
 - **Elmer** meshes your geometry with Gmsh, at the recipe's order, curved
   at order 2, and ElmerGrid turns that mesh into Elmer's own, keeping its
-  curved elements. A component whose script writes its own mesh (above)
-  takes it on unchanged instead, then ElmerGrid's conversion.
+  curved elements. Gmsh takes `growth` close to what you ask, its
+  elements in 3-D up to about a fifth larger; at a growth of 1 or 2 its
+  elements come out finer than asked away from the group. `study prep` says so, as a note at the recipe's key. A component
+  whose script writes its own mesh (above) takes it on unchanged instead,
+  then ElmerGrid's conversion.
 - **NGSolve** bends its elements using the shape behind the mesh, so its
   route meshes your geometry with its own mesher, Netgen, at the recipe's
   `size` and order 1; order 2 is not built yet (the reasons:
   [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)).
   Your geometry is made once; Netgen meshes the same shapes Gmsh does.
-  Netgen does not take the recipe's `sizes` and `growth`: it meshes with
-  `size` as its largest element everywhere, and `study prep` says so, as a
-  note at the recipe's key, and writes the solves all the same. A
-  component whose script writes its own mesh (above) takes it on unchanged
+  Netgen takes the recipe's `sizes` and `growth` its own way: each size
+  is set as Netgen's own size on that group, and its elements there come
+  out 1.0 to 1.9 times the size you ask, by their longest edge; the size
+  grows away from the group by `growth`. `study prep` says so, as a note at each key, and
+  writes the solves all the same. Keep `growth` below 1. At 1 or more,
+  Netgen may give up on part of your shape: the mesh stage then stops
+  with Netgen's own words, and no solve runs on that mesh; in 3-D it may
+  hang instead, until you stop it with `job cancel`. Or it may stop
+  making the mesh finer near the group, and say nothing. A component
+  whose script writes its own mesh (above) takes it on unchanged
   instead, at order 1, read by Netgen's reader of Gmsh's meshes; at order 2
   `study prep` refuses the study, at its `mesh`, naming the order no route
   makes.

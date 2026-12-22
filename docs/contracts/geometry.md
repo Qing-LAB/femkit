@@ -298,9 +298,9 @@ same one rule (below), and records the report among the stage's outputs. A
 group that holds in neither is named once. Where the mesher's declaration
 states the words its tool writes when it gave up meshing, `gave_up`, as
 Netgen's does, the check is handed the run's log and refuses the mesh
-where the log holds one of them, with the tool's words as its reason (§ 8;
-not built yet: plan § 4, T, slice 2, step 6). What a recipe's value may be
-is the recipe's check's (§ 6), before anything runs.
+where the log holds a line that starts so, `gave-up`, with the tool's
+lines as its reason (§ 8; [`workflow.md`](workflow.md) § 2.3). What a recipe's value may be is the recipe's check's (§ 6), before
+anything runs.
 
 femkit does not measure the mesh or judge its elements. The mesher answers
 for its own mesh. The engine refuses a mesh it cannot use, in its own words
@@ -334,7 +334,8 @@ it.
 A recipe is the mesh's **engine-neutral description**. It says what mesh
 is wanted, never how a tool makes it:
 
-- the mesh's size over the whole geometry, and on named groups;
+- the mesh's size over the whole geometry, and on named groups, the
+  smallest where two meet;
 - how fast elements grow away from a group;
 - the **geometry order**: how closely elements follow a curved surface.
 
@@ -360,8 +361,8 @@ approximates it or does not take it, is a line with its outcome:
 `approximated`, or `left_out` with its note ([`models.md`](models.md)
 § 6.2; [`translation.md`](translation.md) § 6.5). It is shown before
 anything runs, and never dropped. At prep, a key the study sets that the
-case's route does not take is said as a note on its line, never a refusal
-([`models.md`](models.md) § 7).
+case's route does not take, or takes another way, is said as a note on
+its line, never a refusal ([`models.md`](models.md) § 7).
 
 Each engine meshes its own way, so the two engines' meshes of one case
 differ. Their solves are compared as results at the same case
@@ -409,11 +410,10 @@ gold_right = {value = 2, unit = "nm"}
       onto the geometry's true surfaces.
 
     `size`, `sizes` and `order` are `exact`. `growth` is `approximated`,
-    as measured (§ 8): at a growth of 0.1 and 0.3, Gmsh's elements lie
-    within about 10 % of the sizes asked; at 1 and 2, they are finer than
-    asked, their medians 0.56 to 0.9 of the size `growth` gives. Its note
-    says so. Not built yet (plan § 4, T, slice 2, step 6): today Gmsh's
-    `growth` row says `exact`.
+    as measured in 2-D and 3-D (§ 8): at a growth of 0.1 and 0.3, Gmsh's
+    elements follow the sizes asked as its elements at the recipe's `size`
+    do in 2-D, and are up to about a fifth larger in 3-D; at 1 and 2, they
+    are finer than asked away from the group. Its note says so.
   - **In Netgen's terms**, which NGSolve's route uses:
     - `size` is Netgen's largest element size (`maxh`), measured on
       2026-12-03 (§ 8). It is `exact`.
@@ -426,27 +426,30 @@ gold_right = {value = 2, unit = "nm"}
       it is the size there. On a body it is the largest size inside it.
       Netgen spreads each local size over its own tree of boxes. It is
       `approximated`: at the group, Netgen's elements are 1.0 to 1.9 times
-      the size asked (measured, § 8).
+      the size asked, by their longest edge (measured in 2-D and 3-D, § 8). On a piece two sized
+      groups share, it sets the smaller.
     - `growth` is Netgen's `grading`. Netgen's source states what it is:
       the size grows by `grading` times the distance, one box of its tree
       at a time (`libsrc/meshing/localh.cpp`, `LocalH::SetH`, Netgen
       6.2.2606). So it means what `growth` means. It is `approximated`:
       away from a group, Netgen's elements are up to about 1.7 times the
-      size `growth` gives (measured, § 8). Netgen meshes only below a
+      size `growth` gives in 2-D, and 2.3 in 3-D, by their longest edge
+      (measured, § 8). Netgen
+      meshes only below a
       growth of 1. At 1 or more, for every kind of group, it either gives
-      up on a face, and the mesh stage stops with Netgen's own words
-      (§ 8), or it stops refining at the group, with no error and no
-      words, as measured at a point. The row's note says both. femkit
+      up on a face, and the mesh stage stops with Netgen's own words, or
+      in 3-D it may hang until the job is cancelled (§ 8); or it stops
+      refining at the group, with no error and no words, as measured at a
+      point. The row's note says each. femkit
       hands Netgen the growth as written and changes no value
       ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md), as
       amended on 2026-12-17). A recipe that states no growth leaves
       Netgen's own grading, 0.3 ("grading: float = 0.3", its
       `MeshingParameters`).
 
-    Not built yet (plan § 4, T, slice 2, steps 6 and 7). Today Netgen
-    meshes at `size` alone and makes order 1 only: its `sizes` and `growth`
-    rows are `left_out`, each a note at prep, and a study at order 2 has no
-    route in NGSolve, so its prep is refused, `no-input`.
+    Not built yet (plan § 4, T, slice 2, step 7). Today Netgen makes order
+    1 only: a study at order 2 has no route in NGSolve, so its prep is
+    refused, `no-input`.
 - **Every rule a recipe's values follow is the recipe's check's**
   (`femkit/geometry/recipe.py`). `project check` finds a broken rule at the
   key, and at an axis's value that varies it ([`models.md`](models.md)
@@ -897,8 +900,7 @@ the linked files, and that ElmerSolver reads it there, is measured
   - It meshes at the recipe's size, as Netgen's largest element size,
     `maxh`. It sets each group's size of `sizes` as `maxh` on the group's
     pieces' shapes, the shapes the carry found, and the recipe's `growth`
-    as Netgen's `grading` (§ 6). Not built yet (plan § 4, T, slice 2, step
-    6): today it meshes at `maxh` alone.
+    as Netgen's `grading` (§ 6).
   - **When Netgen gives up.** Netgen gives up meshing a face where it
     cannot divide it at the sizes asked, as at a growth of 1 or more. In
     2-D it then returns a mesh with that face not meshed, and raises
@@ -928,19 +930,19 @@ the linked files, and that ElmerSolver reads it there, is measured
     read by its parser's status ([`models.md`](models.md) § 9.1). The
     words Netgen writes when it gave up are data, in the `netgen` mesher's
     declaration (`gave_up`, [`workflow.md`](workflow.md) § 2.3). The
-    mesh's check is handed the run's log, `{log}`. Where the log holds one
-    of those lines, the check fails with Netgen's words as its reason, and
-    records no output. So no stage takes the mesh: a broken mesh never
+    mesh's check is handed the run's log, `{log}`. Where the log holds a
+    line that starts as one of those, the check fails, `gave-up`, with
+    Netgen's lines as its reason, and records no output, whatever Netgen
+    exited. So no stage takes the mesh: a broken mesh never
     gets through ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md),
     as amended on 2026-12-17). An exception of Netgen's ends the program
-    with exit 1 and its words, as today. A process that dies ends the run
+    with exit 1 and its words. A process that dies ends the run
     failed. A process that hangs on this workstation runs until `job
     cancel` stops it: nothing holds a job started here to its wall
     ([`jobs.md`](jobs.md) § 5.1, rule 4). femkit sets no time limit of its
     own on the mesher's call (the person, 2026-12-17).
     femkit judges no mesh: it reads Netgen's own report of what Netgen
-    did. Not built yet (plan § 4, T, slice 2, step 6): today the mesh's
-    check reads no log, and passes the mesh Netgen returned.
+    did.
   - It writes `mesh.vol`, its region map and its report. Its regions are
     the names it gave the shapes: a group's own name, and the name of each
     piece it shares with another group (§ 7.1). The
@@ -989,6 +991,34 @@ the linked files, and that ElmerSolver reads it there, is measured
   - Netgen at a growth of 1 or more: for the edge and the body it gives up
     on a face (above); for the point it meshes the square whole and
     no longer refines at the point, with no error and no words.
+
+  The same, measured 2026-12-21 in 3-D, the same versions. A unit cube cut
+  into two halves, `size` 0.25, and a size of 0.025 asked on one group: a
+  corner (a vertex's `maxh`), the edge x = y = 0 (an edge's `maxh`), the
+  face x = 0 (a face's `maxh`), or the left half (a solid's `maxh`); a
+  growth of 0.1, 0.3, 0.9, 1 and 2. Each tetrahedron's longest edge was set
+  against the size asked at its centre's distance d from the group,
+  min(0.025 + growth · d, 0.25), in bands of distance. A tetrahedron's
+  longest edge is longer than its mean edge, so where the size is the
+  recipe's `size` alone the ratio is 1.2 to 1.4 for Gmsh and about 1.5 for
+  Netgen:
+  - Gmsh, as its meshing program sets the recipe: at a growth of 0.1 and
+    0.3, the median of each band 1.0 to 1.65, up to about a fifth above
+    its elements of the recipe's `size` alone; at 0.9, between 0.05 and
+    0.2 from the group, 1.01 to 1.18, the edge's 1.22 and 1.67; at 1 and 2, finer than asked away from the group:
+    between 0.05 and 0.2 from it, the medians at 1 0.93 to 1.08 for a
+    point, a face and the half, and 1.05 and 1.32 for the edge, the
+    second as at its elements of the recipe's `size`; at 2, 0.67 to 0.9,
+    and 0.91 to 1.07 for the edge;
+  - Netgen, at a growth of 0.1 to 0.9: nearest the group, within 0.025,
+    the medians 1.27 to 1.89; farther, 1.13 to 2.3. Every mesh's volume is
+    the cube's, to 1e-6;
+  - Netgen at a growth of 1 or more: for every group, but the point at 1,
+    it gives up on 2 to 11 faces, writing the same two lines (above), and
+    then raises `Meshing failed!`, or the process ends on `double free or
+    corruption` (the face at 2, exit 134). For the point at 1 it meshes
+    the cube whole, 60 tetrahedra, and no longer refines at the point,
+    with no error and no words.
 
   Measured 2026-12-03 on NGSolve and Netgen 6.2.2606 with OpenCASCADE
   7.9.3, on the Laplace geometry femkit's geometry stage wrote:

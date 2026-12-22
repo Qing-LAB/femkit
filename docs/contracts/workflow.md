@@ -477,7 +477,7 @@ In summary, each kind:
 | `brings` | `component` | — | — | — | — | `translator`, where its tool is the project's own (§ 2.4) | `observables` |
 | `program` | the kind's: the component's script, run by femkit's program for a geometry script, `{python} {zip} programs/runners/drawing.py {part_script} {defs} {output} {mesh?}`, which binds `project.definitions` to the stage's values document and runs the script with `{output} {mesh?}` ([`geometry.md`](geometry.md) § 2) | its tool's: the mesher's `program` and `arguments` | its tool's: the converter's `program` and `arguments` ([`geometry.md`](geometry.md) § 8) | the form's: the command it returns ([`models.md`](models.md) § 9.1) | the kind's, naming the program its tool gives, `{parser}`: its engine's parser, `read` | the kind's: femkit's runner of the translator's script, `programs/runners/translating.py` | the kind's: femkit's observe program, `{python} {zip} programs/runners/observing.py {part_script} {observe} {attributes} {defs} {values} {returned} {shared}`, then each file the run takes, by its role ([`models.md`](models.md) § 10.1) |
 | `before` | — | — | — | the kind's: `programs/stages/check_groups.py`, the groups check ([`geometry.md`](geometry.md) § 7.1) | — | — | — |
-| `check` | the kind's: `programs/stages/check_geometry.py`, the check of the component's contract ([`geometry.md`](geometry.md) § 3). It writes what the geometry holds into `groups.json` ([`geometry.md`](geometry.md) § 7), and `geometry.brep` with Gmsh | its tool's: its mesher's. That is `programs/stages/check_mesh.py`, the one check of a mesh ([`geometry.md`](geometry.md) § 5). It holds the region map to the promised groups: each must be in the mesh by name, at its dimension, with elements. Where its mesher makes the engine's mesh, it holds the report too, by the same one rule | its tool's: its converter's, by its path. That is `programs/stages/check_report.py`. It holds the report its program wrote to the groups it keeps, by the one check of a report: each must have a region and elements there; and no two of them may share a piece at a level its converter's `keeps_shared` leaves out ([`geometry.md`](geometry.md) §§ 5, 7.1, 8) | the kind's, naming the program its tool gives, `{parser}`: its engine's parser, `status`. It writes the run-status record from the run's log and exit code, the files its form says it writes, and the effective parameters ([`models.md`](models.md) § 9.1) | the kind's: `programs/stages/check_outputs.py`, reading the read's `returned` | the kind's: `programs/stages/check_outputs.py`, the generic check of declared outputs, reading the runner's `returned` | the kind's: `programs/stages/check_outputs.py`, reading the observe program's `returned`: what each function returned, held by the one check of a typed value ([`models.md`](models.md) § 5.2) |
+| `check` | the kind's: `programs/stages/check_geometry.py`, the check of the component's contract ([`geometry.md`](geometry.md) § 3). It writes what the geometry holds into `groups.json` ([`geometry.md`](geometry.md) § 7), and `geometry.brep` with Gmsh | its tool's: its mesher's. That is `programs/stages/check_mesh.py`, the one check of a mesh ([`geometry.md`](geometry.md) § 5). It holds the region map to the promised groups: each must be in the mesh by name, at its dimension, with elements. Where its mesher makes the engine's mesh, it holds the report too, by the same one rule; where its mesher states `gave_up`, it fails, `gave-up`, on such a line of the run's log (§ 2.3) | its tool's: its converter's, by its path. That is `programs/stages/check_report.py`. It holds the report its program wrote to the groups it keeps, by the one check of a report: each must have a region and elements there; and no two of them may share a piece at a level its converter's `keeps_shared` leaves out ([`geometry.md`](geometry.md) §§ 5, 7.1, 8) | the kind's, naming the program its tool gives, `{parser}`: its engine's parser, `status`. It writes the run-status record from the run's log and exit code, the files its form says it writes, and the effective parameters ([`models.md`](models.md) § 9.1) | the kind's: `programs/stages/check_outputs.py`, reading the read's `returned` | the kind's: `programs/stages/check_outputs.py`, the generic check of declared outputs, reading the runner's `returned` | the kind's: `programs/stages/check_outputs.py`, reading the observe program's `returned`: what each function returned, held by the one check of a typed value ([`models.md`](models.md) § 5.2) |
 
 **What a stage's commands may name** by a placeholder is one closed list,
 `stages.toml`'s `placeholders`. The load check of `stages.toml` and folder
@@ -629,8 +629,9 @@ prep's fill offers it ([`models.md`](models.md) §§ 5.1, 11.1). It is never
 drawn on the flowchart (§ 1). In the match report it is a row whose outcome
 is `unsupported` ([`models.md`](models.md) § 6.2), which links here. A
 recipe key that the route's mesher does not honour exactly is a row too,
-by its outcome, and a key it does not take is a note, never a refusal
-([`translation.md`](translation.md) § 6.5).
+by its outcome, and one the study sets is said at prep as a note, never a
+refusal ([`translation.md`](translation.md) § 6.5;
+[`models.md`](models.md) § 7).
 
 ### 2.3 Meshers and converters — the route's tools for the mesh
 
@@ -659,13 +660,18 @@ converter's, `femkit/data/converters/<name>.toml`
 
 A mesher also holds a row for each setting of the mesh recipe, which says
 what it does with that setting ([`translation.md`](translation.md) § 6.5).
-Where its tool can give up and still exit 0, it states the words the tool
-writes then, `gave_up`, and its check is handed the run's log, `{log}`:
-the check fails with those words, and records no output. Netgen's is so
-([`geometry.md`](geometry.md) § 8). Where the solve curves its mesh above
-order 1, it says so, `solve_curves`, as Netgen's does, and the solve then
-takes the geometry's shapes (§ 2.1). Not built yet (plan § 4, T, slice 2,
-steps 6 and 7).
+Where its tool can give up and still exit 0, it states the start of each
+line the tool writes then, `gave_up`, and its check names the run's log,
+`{log}`. The stage's check is handed each start after the check its tool
+declares, as `--gave-up=<start>`, so the words have one home and no
+stage's record holds them (§ 4). Where the log holds a line that starts
+so, the check fails, `gave-up`, with the tool's lines, whole, as its
+reason, and records no output. Netgen's is so ([`geometry.md`](geometry.md)
+§ 8). Loading refuses a mesher that states `gave_up` and whose check
+names no `{log}`.
+Where the solve curves its mesh above order 1, it says so, `solve_curves`,
+as Netgen's does, and the solve then takes the geometry's shapes (§ 2.1).
+Not built yet (plan § 4, T, slice 2, step 7).
 
 A converter also states what it `gives` on through its run, a table from a
 role to an artifact type: a mesh it reads and does not write, which a
@@ -683,7 +689,7 @@ conversion ([`jobs.md`](jobs.md) § 2; [`geometry.md`](geometry.md) § 8).
 Neither a mesher nor a converter names an engine, and none is a default.
 The engine's route names which of them realise its mesh, in order. A
 recipe key its mesher does not honour exactly is a row of the match, and one
-it does not take is a note on its line, never a refusal
+the study sets is a note on its line at prep, never a refusal
 ([`models.md`](models.md) §§ 6.2, 7; [`geometry.md`](geometry.md) § 6). The
 recipe and the study never name them.
 

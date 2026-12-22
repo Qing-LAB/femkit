@@ -9,7 +9,9 @@ the stage programs' documents module, translation.md §§ 4, 5): a level names h
 group lies, so what a tool keeps is said for each frame — never where it runs, which is the run layer's one table's
 (jobs.md § 1.3). A mesher holds a row for each setting of the mesh recipe (`[recipe]`, translation.md
 § 6.5): its outcome, by the one vocabulary of a map's rows, and what the mesher does with the setting,
-in words; every engine whose route uses the mesher shares them. A converter says how it converts, and
+in words; every engine whose route uses the mesher shares them. Where its tool can give up and still
+return, it states the start of each line the tool writes then, `gave_up`, and its check names the
+run's log, `{log}`, which the check reads them from (workflow.md § 2.3). A converter says how it converts, and
 what it gives through its run where it writes no mesh of its own; a conversion is the same whatever
 the solve's process count, since the solve's own run cuts the mesh where the engine's route names a
 cut (geometry.md § 8). Neither names an engine, and none is a default: an engine's route names them
@@ -21,14 +23,15 @@ out.
 
 from __future__ import annotations
 
-from typing import Any, Literal, Mapping
+from typing import Annotated, Any, Literal, Mapping
 
 from pydantic import Field, ValidationInfo, model_validator
 
 from femkit.core.schema import Model, placeholders, refuse
 from femkit.core.sentence import Sentence, one_of, parsed, say
 from femkit.definitions.engines import Level, Outcome, outcome_problems
-from femkit.definitions.stages import ArtifactType, Role, arguments_problem, ran, reserved
+from femkit.definitions.stages import LOG, ArtifactType, Role, arguments_problem, ran, reserved
+from femkit.programs import documents
 
 Order = Literal[1, 2]   # a geometry order (geometry.md § 6)
 FRAMES = (2, 3)         # a geometry's dimensions: 2, drawn in the x-y plane, or 3 (geometry.md § 3)
@@ -67,6 +70,11 @@ class ToolDefinition(Model):
         """Each role it `gives`, a file it read and did not write, by the role it reads that file by
         (workflow.md § 2.3): none, but where a converter says so."""
         return {}
+
+    def check_options(self) -> list[str]:
+        """What its stage's check is handed after the check it declares (workflow.md § 2.3): none, but
+        where a mesher states `gave_up`."""
+        return []
 
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "ToolDefinition":
@@ -166,6 +174,26 @@ class MesherDefinition(ToolDefinition):
     recipe: dict[str, RecipeRow] = Field(description="a row for each setting of the mesh recipe, by its key there: "
                                                      "what the mesher does with it",
                                          json_schema_extra={"doc": "translation.md § 6.5"})
+    gave_up: list[Annotated[str, Field(min_length=1)]] = Field(
+        default_factory=list, description="the start of each line its tool writes when it gave up meshing and still "
+                                          "returned: its stage's check is handed each, and fails where the run's log "
+                                          "holds such a line; its check then names the run's log",
+        json_schema_extra={"doc": "workflow.md § 2.3"})
+
+    def check_options(self) -> list[str]:
+        """Each start of a line its tool writes when it gave up, `--gave-up=<start>`, which its stage's
+        check is handed after the check it declares, so the words have one home, this declaration, and
+        no stage's record holds them (workflow.md §§ 2.3, 4)."""
+        return [f"{documents.GAVE_UP_OPTION}={start}" for start in self.gave_up]
+
+    @model_validator(mode="after")
+    def _gave_up_read(self) -> "MesherDefinition":
+        """A mesher that states `gave_up` names the run's log in its check, which the check reads its
+        tool's words from (workflow.md § 2.3)."""
+        if self.gave_up and LOG not in {p.name for a in self.check for p in parsed(a)}:
+            refuse(type(self).__name__, [(("gave_up",), say("its check names no {log}, the run's log, where its "
+                                                            "tool's words are read", log="{%s}" % LOG))])
+        return self
 
 
 class ConverterDefinition(ToolDefinition):

@@ -130,6 +130,9 @@ ZIP = "zip"
 #: The process count prep fixed for a solve, which the cut of an engine's route alone names
 #: (definitions.md § 4; workflow.md § 2.1).
 RANKS = "ranks"
+#: The run's log, by its name in the run layer's catalogue of a run's files, which a check reads its
+#: tool's own words from (workflow.md §§ 2.1, 2.3).
+LOG = "log"
 #: The script of the part a stage brings, by the name the project layout fixes for it
 #: (`Layout.script`, projects.md § 4): what the geometry's program runs (workflow.md § 2.1). Never
 #: `script`, which names a run's run script in the run layer's catalogue of files.

@@ -24,7 +24,7 @@ Built with plan § 4, checklist item 14g, at order 1. It is amended:
   of its own in NGSolve's plan, run in `ngsolve`, never inside the solve;
 - by the person, 2026-12-17 ("your recommendations, go ahead", the answer
   to how femkit hands Netgen a growth it cannot mesh): decision 6 and its
-  alternatives, below. Not built yet (plan § 4, T, slice 2, step 6).
+  alternatives, below.
 
 **Authority:** the reasons and the alternatives only;
 [`geometry.md`](../contracts/geometry.md) § 8 owns the rules
@@ -143,9 +143,10 @@ and Netgen 6.2.2606):
   mesh ladder, not two solutions on one mesh; ADR 0012's reason for one mesh
   path holds for order 1. A study that compares the engines on a curved
   geometry carries a mesh-convergence axis for each.
-- A recipe value with no counterpart in Netgen's options — how fast sizes grow
-  from a group, say — is a match line, `approximated`
-  ([`models.md`](../contracts/models.md) § 6.2), shown before anything runs.
+- A recipe value Netgen takes another way than the recipe means — a size on
+  a group, or how fast sizes grow from it (decision 6) — is a match line,
+  `approximated` ([`models.md`](../contracts/models.md) § 6.2), shown before
+  anything runs.
 - Measured 2026-11-25: Netgen 6.2.2606 builds against OpenCASCADE 7.9.3 and
   `netgen.occ` loads; it reads STEP, BREP and IGES, not `.xao` ("Valid formats
   are: step, stp, brep, iges"), and Gmsh's BREP and STEP keep no group names.

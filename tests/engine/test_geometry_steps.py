@@ -1,7 +1,7 @@
 """The geometry's check, Gmsh's meshing, the pass-through and the mesh's check, run inside the
 person's `gmsh` environment, and Netgen's meshing and the mesh's check inside their `ngsolve`
 (geometry.md §§ 3, 5, 6, 7, 8; workflow.md § 2.3; testing.md § 1): on the templates' geometries, and
-on a unit disk and a square with a named corner of the test's own."""
+on a unit disk, a square with a named corner and a unit cube of the test's own."""
 
 from __future__ import annotations
 
@@ -151,15 +151,42 @@ def test_the_geometry_check_lists_each_body_pieces_faces_on_its_surface_and_insi
     assert domain["faces"] == tags(groups, "rim", "slit") and len(tags(groups, "rim")) == 4
 
 
-def test_a_size_on_a_group_refines_the_mesh_near_it(tmp_path):
-    """Fails if a recipe's size on a named group leaves the mesh near it as coarse as elsewhere —
-    the size field not built, or not applied — or refines it away from it (geometry.md § 6)."""
-    contract = template_geometry("laplace_square", tmp_path)
-    result = mesh(tmp_path, contract, size=0.2, order=1, growth=0.5, sizes={"left": 0.02})
+#: How far above the size asked a mesher's elements lie at a group it sizes, at most: Gmsh's about the
+#: size, at least four fifths of one element per size along the group; Netgen's 1.0 to 1.9 times the
+#: size asked (geometry.md § 8, measured 2026-12-17 in 2-D and 2026-12-21 in 3-D).
+AT_THE_GROUP = {"gmsh": 1 / 0.8, "netgen": 1.9}
+#: Each case of a size on a group, at the recipe's size 0.2 and a growth of 0.5: the mesher; whether the
+#: square has `bottom_a` inside `sides` (`shared_square`); the recipe's `sizes`; and each group's length,
+#: its size there the smallest of the groups' that hold it, and the most elements a group far from
+#: every sized group holds, one per largest size, and one more.
+SIZED = {
+    "gmsh": ("gmsh", False, {"left": 0.02}, {"left": (1.0, 0.02)}, {"right": 1 / 0.2 + 1}),
+    "netgen": ("netgen", False, {"left": 0.02}, {"left": (1.0, 0.02)}, {"right": 1 / 0.2 + 1}),
+    "netgen, bottom_a sized below sides": ("netgen", True, {"sides": 0.05, "bottom_a": 0.01},
+                                           {"bottom_a": (0.5, 0.01)}, {}),
+    "netgen, sides sized below bottom_a": ("netgen", True, {"sides": 0.01, "bottom_a": 0.05},
+                                           {"bottom_a": (0.5, 0.01)}, {}),
+}
+
+
+@pytest.mark.parametrize("case", SIZED)
+def test_a_size_on_a_group_refines_the_mesh_near_it(tmp_path, case):
+    """Fails if a recipe's size on a named group leaves each mesher's mesh near it as coarse as
+    elsewhere — Netgen's `maxh` not set on the group's shapes, or set on a piece two sized groups share
+    at the larger size — or refines it away from it (geometry.md § 6)."""
+    mesher, shared, sizes, near, far = SIZED[case]
+    contract = shared_square(tmp_path) if shared else template_geometry("laplace_square", tmp_path)
+    if mesher == "gmsh":
+        result = mesh(tmp_path, contract, size=0.2, order=1, growth=0.5, sizes=sizes)
+    else:
+        assert check(tmp_path, contract).ok
+        result = netgen(tmp_path, contract, size=0.2, growth=0.5, sizes=sizes)
     assert result.ok, result.stdout
     regions = read_json(tmp_path / "regions.json")["groups"]
-    assert regions["left"]["elements"] >= 0.8 / 0.02             # about one element per 0.02 along it
-    assert regions["right"]["elements"] <= 1 / 0.2 + 1           # the largest size, far from it
+    for group, (length, size) in near.items():
+        assert regions[group]["elements"] >= length / (AT_THE_GROUP[mesher] * size), (group, regions[group])
+    for group, most in far.items():
+        assert regions[group]["elements"] <= most, (group, regions[group])
 
 
 def test_the_mesh_is_written_as_the_type_gmshs_definition_says_it_writes(tmp_path):
@@ -247,25 +274,29 @@ def test_each_piece_carries_its_centre_and_measure_as_the_geometry_has_them(tmp_
                                   "sides": [((0.5, 0.0, 0.0), 1.0), ((0.5, 1.0, 0.0), 1.0)]}, abs=1e-12), held
 
 
-def netgen(work: Path, contract: dict, size: float):
+def netgen(work: Path, contract: dict, size: float, growth: float | None = None, sizes: dict | None = None):
     """Netgen's meshing of `<work>/geometry.brep` and `<work>/groups.json`, as the geometry's check
-    wrote them, at the largest size ``size``, then the one mesh check, each run inside the environment
-    the run layer's table gives the mesher, `ngsolve`, with the arguments its definition declares
-    (netgen.toml): the meshing's result where it failed, else the check's."""
+    wrote them, at the largest size ``size``, with ``growth`` and the local ``sizes`` where given, then
+    the one mesh check, each run inside the environment the run layer's table gives the mesher,
+    `ngsolve`, with the arguments its definition declares (netgen.toml): the check handed the
+    meshing's output as the run's log, as the run script copies a program's output into it, and each
+    start of a line Netgen writes when it gave up, as a stage's check is handed them (workflow.md
+    § 2.3). The check's result, the check run however the meshing exited, as a stage's check is
+    (jobs.md § 4, block 12)."""
     mesher = catalogue.meshers(ctx())["netgen"]
     runs = catalogue.tools(ctx()).meshers["netgen"]
     write_json(work / "recipe.json", documents.make("recipe", dimension=contract["dimension"],
-                                                    groups=contract["groups"], size=size, order=1, growth=None,
-                                                    sizes={}))
+                                                    groups=contract["groups"], size=size, order=1, growth=growth,
+                                                    sizes=sizes or {}))
+    log = kit.files().name("log")
     files = {"{recipe}": "recipe.json", "{geometry}": "geometry.brep", "{groups}": "groups.json", "{mesh}": "mesh.vol",
              "{regions}": "regions.json", "{report}": "report.json", "{checked}": "checked.json",
-             "{outputs}": "outputs.json"}
+             "{outputs}": "outputs.json", "{log}": log}
     meshed = inside(runs, ["python", *staged(mesher.program, work),
                                          *[files.get(a, a) for a in mesher.arguments]], work)
-    if not meshed.ok:
-        return meshed
-    return inside(runs, ["python", *staged(mesher.check[2], work),
-                                       *[files.get(a, a) for a in mesher.check[3:]]], work)
+    meshed.log.replace(work / log)              # the meshing's output, as the run's log holds it
+    return inside(runs, ["python", *staged(mesher.check[2], work), *[files.get(a, a) for a in mesher.check[3:]],
+                         *mesher.check_options()], work)
 
 
 #: The Laplace square's script with `bottom_a`, the first half of its bottom side, an edge `sides` holds
@@ -323,8 +354,8 @@ def test_netgen_meshes_a_templates_geometry_with_every_promised_group_named(tmp_
 def test_a_group_of_points_netgen_keeps_none_of_in_2d_is_named_by_the_mesh_check(tmp_path):
     """Fails if a 2-D geometry promising a group of points breaks Netgen's meshing — named, Netgen
     keeps no such group, and NGSolve does not read the mesh it saves (measured 2026-12-09) — rather
-    than leaving it unnamed for the one mesh check to name, as every group a mesher does not keep is
-    (geometry.md §§ 5, 8)."""
+    than leaving it unnamed for the one mesh check to name, as every group a mesher does not keep is,
+    even where the recipe sizes it, as a point is promised to be sized (geometry.md §§ 5, 6, 8)."""
     square = catalogue.templates(ctx())["laplace_square"] / "components" / "square" / "geometry.py"
     named = '        name(1, sides, "sides")\n'   # the square, its first corner named too: a group of points
     corner = square.read_text().replace(named, named + '        name(0, [gmsh.model.getEntities(0)[0][1]], "corner")\n')
@@ -333,10 +364,48 @@ def test_a_group_of_points_netgen_keeps_none_of_in_2d_is_named_by_the_mesh_check
     contract = documents.make("contract", dimension=2, groups={"domain": 2, "left": 1, "right": 1, "sides": 1,
                                                                "corner": 0}, mesh=None)
     assert check(tmp_path, contract).ok
-    result = netgen(tmp_path, contract, size=0.25)
-    assert not result.ok, result.stdout
+    result = netgen(tmp_path, contract, size=0.25, growth=0.5, sizes={"corner": 0.05})
+    assert not result.ok and (tmp_path / "checked.json").is_file(), result.stdout   # the check's verdict, written
     reason = json.loads((tmp_path / "checked.json").read_text())["reason"]
     assert reason["sentence"]["values"]["group"] == [{"text": "corner", "apart": True}]
+
+
+#: A unit cube, its body `domain` and its edge x = y = 0 `edge`: geometry.md § 8's measured 3-D case.
+CUBE = """
+import sys
+import gmsh
+gmsh.initialize()
+cube = gmsh.model.occ.addBox(0, 0, 0, 1, 1, 1)
+gmsh.model.occ.synchronize()
+edge = [t for _, t in gmsh.model.getEntities(1)
+        if all(abs(c) < 1e-9 for c in gmsh.model.occ.getCenterOfMass(1, t)[:2])]
+gmsh.model.setPhysicalName(3, gmsh.model.addPhysicalGroup(3, [cube]), "domain")
+gmsh.model.setPhysicalName(1, gmsh.model.addPhysicalGroup(1, edge), "edge")
+gmsh.write(sys.argv[1])
+gmsh.finalize()
+"""
+
+
+def test_netgen_giving_up_in_3d_and_raising_fails_the_mesh_check_with_its_words(tmp_path):
+    """Fails if Netgen, giving up on a face of a 3-D geometry and then raising, so that it writes no
+    region map, leaves the mesh check failing for that missing map, `malformed`, rather than `gave-up`
+    with Netgen's own lines from the run's log (geometry.md § 8: "the check fails, `gave-up`, with
+    Netgen's lines as its reason, and records no output, whatever Netgen exited"; workflow.md § 2.3).
+    The case is § 8's measured one: the unit cube at the size 0.2, an edge sized 0.01, a growth of 2."""
+    assert kit.drawing(tmp_path, CUBE, {}, "geometry.xao").ok
+    contract = documents.make("contract", dimension=3, groups={"domain": 3, "edge": 1}, mesh=None)
+    assert check(tmp_path, contract).ok
+    (tmp_path / "outputs.json").unlink()            # the geometry check's: the mesh check's own is looked for
+    result = netgen(tmp_path, contract, size=0.2, growth=2, sizes={"edge": 0.01})
+    assert not (tmp_path / "regions.json").exists(), result.stdout   # Netgen raised: no region map
+    told = verdict(tmp_path)
+    assert not result.ok and not told["passed"] and told["reason"]["code"] == "gave-up", told
+    starts = tuple(kit.shipped("meshers")["netgen"].gave_up)
+    wrote = [line for line in (tmp_path / kit.files().name("log")).read_text(errors="replace").splitlines()
+             if line.startswith(starts)]
+    said = kit.apart(Sentence.of(told["reason"]["sentence"]))
+    assert wrote and all(line in said for line in wrote), (wrote, said)
+    assert not (tmp_path / "outputs.json").exists()
 
 
 #: The Laplace square's groups, as its contract promises them.

@@ -812,14 +812,17 @@ def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whol
 def test_case_show_and_result_show_say_each_stages_outcomes_from_its_record(laplace, here, engine):
     """Fails if `case show` or `result show` says a solve's outcomes otherwise than from its record —
     its worst line's, `unproven` before any proof, naming each line left out and each line whose row
-    no run has checked — or a mesh stage's left-out recipe key (translation.md § 5; models.md § 10.1:
-    "They are said by its worst line's … It also names each `left_out` line, and each line whose row
-    no run has checked yet"). Each expectation is read from the shipped map and mesher: which rows
-    leave a line out, and which no run has checked, which no record holds."""
+    no run has checked — or a mesh stage's outcomes otherwise than from the recipe keys it states:
+    its worst, each key its mesher leaves out and each it takes another way (translation.md § 5;
+    models.md § 10.1: "They are said by its worst line's … It also names each `left_out` line, and each
+    line whose row no run has checked yet"). Each expectation is read from the shipped map and mesher:
+    which rows leave a line out or take it another way, and which no run has checked, which no record
+    holds."""
     kit.charged(laplace)
     component = laplace / "components" / "square" / "component.toml"
     component.write_text(component.read_text() + '\n[assign.left]\nmaterial = "vacuum"\n')
     kit.rewrite(laplace / "mesh" / "uniform.toml", *kit.GROWTH)
+    kit.rewrite(laplace / "mesh" / "uniform.toml", *kit.SIZES)
     jobs = jobs_of(prepped(engine=engine))
     kit.finished_run(stage_folders(jobs["geometry"])[0])
     observe = stage_folders(jobs[f"size-0.1m-{engine}"])[-1]
@@ -838,9 +841,13 @@ def test_case_show_and_result_show_say_each_stages_outcomes_from_its_record(lapl
         assert (said.worst, said.left_out) == ("unproven", left_out)
         assert all(rows[(*key.split("."), *([at] if at else []))].checked is None for key, at in said.unchecked)
         assert (charge in said.unchecked) == (rows[(*charge[0].split("."), charge[1])].checked is None)
-    mesher = "netgen" if engine == "ngsolve" else "gmsh"
-    assert mesh.outcomes.left_out == (["growth"] if kit.shipped("meshers")[mesher].recipe["growth"].outcome == "left_out"
-                             else [])
+    recipe = kit.shipped("meshers")["netgen" if engine == "ngsolve" else "gmsh"].recipe
+    stated = {key: recipe[key].outcome for key in ("size", "order", "sizes", "growth")}   # each the recipe states
+    left_out, approximated = ([key for key, o in sorted(stated.items()) if o == outcome]
+                              for outcome in ("left_out", "approximated"))
+    worst = ("exact", "approximated", "left_out")          # models.md § 10.1's order, as a mesh stage reaches it
+    assert (mesh.outcomes.worst, sorted(mesh.outcomes.left_out), sorted(mesh.outcomes.approximated)) == (
+        max(["exact", *stated.values()], key=worst.index), left_out, approximated)
 
 
 # ------------------------------------------------------------------ result compare (models.md § 11.1)

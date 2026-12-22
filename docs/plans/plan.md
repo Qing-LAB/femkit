@@ -259,19 +259,19 @@ has not given yet; such an item is built only after it.
       words, or the test to the rule that replaced it (the person,
       2026-12-19: no audit of its own, the quotes on this list).
     - From slice 2's step 4b: the stage programs reading their arguments
-      two ways, `programs/stages/check_report.py` by `argparse`, the others by
-      counting `sys.argv`.
+      two ways, `programs/stages/check_report.py` and `check_mesh.py` by
+      `argparse`, the others by counting `sys.argv`.
     S.
 
 **The translation, the rest (T)**
 
-15. [ ] Slice 2's remaining steps, 6 to 10, one after another (§ 4, T,
-    "Slice 2"): Netgen's local sizes, growth and order 2;
+15. [ ] Slice 2's remaining steps, 7 to 10, one after another (§ 4, T,
+    "Slice 2"): Netgen's order 2;
     NGSolve's own loop over a case's sets, measured to run in one process,
     `loop = "engine"` (`definitions.md` § 4; `jobs.md` § 5.6; ADR 0032
     decision 3); and what slice 1 carried: the monitor reading an engine's
     progress and warning when the wall is near (`jobs.md` § 4.3). Steps 1
-    to 5 are built. L.
+    to 6 are built. L.
 16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
@@ -521,24 +521,12 @@ item that takes it:
 what NGSolve needs beyond its first route, the two engines' solves of one
 study compared case by case, and what slice 1 carried. The person agreed
 its steps on 2026-12-17 ("your recommendations, go ahead"), and step 4b on
-2026-12-18. Steps 1 to 5 are built; the rest
+2026-12-18. Steps 1 to 6 are built; the rest
 are built one after another, each with one test design, one builder and
 one review, to the contract text step 1 wrote. No environment changes: what
 each step uses is in `ngsolve` 6.2.2606 and `gmsh` 4.15.2 as installed
 (measured 2026-12-17). Every run is on the workstation.
 
-6. [ ] **Netgen's local sizes and growth** (`geometry.md` §§ 6, 8;
-   `translation.md` § 6.5): each group's size as `maxh` on its pieces'
-   shapes, `growth` as Netgen's `grading`, handed as written, each row
-   `approximated` with its note, said at prep; Netgen's words for a face
-   it did not mesh declared in its mesher, `gave_up`, and read from the
-   run's log by the mesh's check, which then fails with them and records
-   no output; Gmsh's `growth` row `approximated`, as measured. Measured
-   first, before the rows are written: the same sizes and growth in 3-D. *Acceptance:* a study
-   setting `sizes` and `growth`, solved in NGSolve, its prep's notes and its
-   mesh stage's record giving each key's outcome, its mesh stage finished;
-   the same study at a growth of 2 failing at its mesh stage with
-   Netgen's words, its mesh taken by no stage. M.
 7. [ ] **Order 2 in NGSolve** (`geometry.md` §§ 6, 8; `models.md` § 9.1):
    the `netgen` mesher making orders 1 and 2 and declaring that the solve
    curves; the solve taking the geometry's shapes as its own input, asked
@@ -575,8 +563,7 @@ each step uses is in `ngsolve` 6.2.2606 and `gmsh` 4.15.2 as installed
    M.
 10. [ ] **The slice's close**: both demos and that component in Elmer
     and NGSolve, compared by `result compare`; the manual's chapter 3 (a
-    component's own mesh in each engine, what Netgen does with each recipe
-    key, order 2) and chapter 7 (`result compare`'s example printed by the
+    component's own mesh in each engine, order 2) and chapter 7 (`result compare`'s example printed by the
     demos' real comparison, with a mesh column where the script reads a
     group; the install in `case show`; the monitor's lines); `schema docs`;
     this plan's item 15 struck. *Acceptance:* each step's acceptance held

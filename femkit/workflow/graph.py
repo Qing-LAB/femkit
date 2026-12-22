@@ -266,9 +266,10 @@ def _gives_from(kind: StageKind, tool: Tool | None) -> dict[str, str]:
 
 def _check(kind: StageKind, tool: Tool | None) -> list[str]:
     """A stage's check, by its slot's source: the kind's own, its program given by its tool where it
-    names one by a placeholder; or its tool's."""
+    names one by a placeholder; or its tool's, followed by the options its tool's declaration hands it
+    (`check_options`, workflow.md § 2.3)."""
     if kind.sourced("check") == "tool":
-        return list(_from_tool(tool, "check"))
+        return [*_from_tool(tool, "check"), *tool.declaration.check_options()]
     return _given(kind.check, _gives(kind, tool))
 
 

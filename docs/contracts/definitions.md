@@ -470,8 +470,8 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   ([`translation.md`](translation.md) § 6.5). Every engine whose route uses
   that mesher shares them. The match reads each key's row as a line
   ([`models.md`](models.md) § 6.2). A key the study's recipe sets that the
-  case's route does not take is said at prep as a note on its line, never a
-  refusal ([`models.md`](models.md) § 7;
+  case's route does not take, or takes another way, is said at prep as a
+  note on its line, never a refusal ([`models.md`](models.md) § 7;
   [ADR 0034](../decisions/0034-the-translation-is-a-map.md) decisions 4,
   6). The stages' programs apply the recipe in their tools' terms
   ([`geometry.md`](geometry.md) § 6).

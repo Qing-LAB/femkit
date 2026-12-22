@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from femkit.core import schema
+from femkit.core.sentence import Sentence
 from femkit.definitions.stages import document
 from tests import kit
 
@@ -479,3 +480,64 @@ def test_two_statements_on_one_shared_piece_each_hold_as_written(tmp_path, case,
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["nodes"], checked
     assert checked["error"] < ROUND_OFF, checked
+
+
+#: The Laplace study on one mesh, at the size 0.2 m, its left side sized 0.01 m: where Netgen gives up on
+#: the square's face at a growth of 1 and 2, and meshes it whole at 0.9 (geometry.md § 8, measured
+#: 2026-12-17).
+COARSE_MESH = '[axes."mesh:uniform:size"]\nvalues = [0.2]\nunit = "m"\n'
+FINE_LEFT = '[sizes]\nleft = {value = 0.01, unit = "m"}'
+
+
+@pytest.mark.parametrize("growth", [0.3, 2])
+def test_netgen_giving_up_fails_the_mesh_stage_with_its_words_and_no_stage_takes_the_mesh(tmp_path, growth):
+    """Fails if the Laplace square in NGSolve, sized 0.01 m on its left side, at a growth of 2 — where
+    Netgen gives up on a face and still returns a mesh — finishes its mesh stage, or fails it otherwise
+    than by the check's `gave-up` with Netgen's own lines from the run's log, or lets a stage take that
+    mesh; or if at a growth of 0.3 the same study does not finish with φ = x at every node
+    (geometry.md §§ 5, 8; workflow.md § 2.3)."""
+    engine = "ngsolve"
+    root = tmp_path / "projects"
+    project = kit.copy_template(root, "laplace_square", "square")
+    study = project / "studies" / f"{STUDY}.toml"
+    text = study.read_text()
+    start = text.index('[axes."mesh:uniform:size"]')
+    study.write_text(text[:start] + COARSE_MESH + text[text.index("\n\n", start):])
+    recipe = project / "mesh" / "uniform.toml"
+    kit.rewrite(recipe, kit.GROWTH[0], f"growth = {growth}")
+    kit.rewrite(recipe, kit.SIZES[0], FINE_LEFT)
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    step = kit.apply("study.prep", project="square", study=STUDY, engine=engine)
+    assert step.ok(), step.issues
+    step = launched(step, "geometry")
+    if growth < 1:
+        launched(step, f"size-0.2m-{engine}")
+        (form,) = (root / "square" / "runs" / STUDY / "local" / "read").glob("*/run-001/nodes.nc")
+        work = tmp_path / "field"
+        work.mkdir()
+        (work / "field.py").write_text(FIELD)
+        ran = kit.inside("postprocess", ["python", "field.py", form], work)
+        assert ran.ok, ran.stdout
+        checked = json.loads(ran.stdout.strip().splitlines()[-1])
+        assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked
+        return
+    request = next_call(step, "job.launch")
+    assert Path(request["job"]).name == f"size-0.2m-{engine}"
+    ended = kit.apply("job.launch", **request, foreground=True)
+    assert not ended.ok(), [(r.folder, r.state, r.words) for r in ended.stages]
+    nodes = kit.run("study.flow", project="square", study=STUDY, engine=engine).graph.nodes
+    (mesh,) = [n for n in nodes if n.kind == "mesh"]
+    (ran,) = kit.folder_of(mesh).glob("run-*")
+    held = schema.read_record(ran / kit.files().record("checked"), document("checked"))
+    assert held.reads, held.problem
+    verdict = held.value
+    assert not verdict.passed and verdict.reason.code == "gave-up", verdict
+    starts = tuple(kit.shipped("meshers")["netgen"].gave_up)
+    wrote = [line for line in (ran / kit.files().name("log")).read_text(errors="replace").splitlines()
+             if line.startswith(starts)]
+    told = kit.apart(Sentence.of(verdict.reason.sentence.model_dump(by_alias=True)))
+    assert wrote and all(line in told for line in wrote), (wrote, told)
+    assert not (ran / kit.files().record("outputs")).exists()
+    taking = [n for n in nodes if n.kind in ("solve", "read", "observe")]
+    assert len(taking) == 3 and not [n.address for n in taking if list(kit.folder_of(n).glob("run-*"))], taking

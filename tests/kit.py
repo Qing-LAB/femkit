@@ -682,6 +682,9 @@ def rewrite(path: Path, old: str, new: str) -> None:
 #: The Laplace template's mesh recipe's grading, which its file holds commented out, written in
 #: (geometry.md § 6).
 GROWTH = ("# growth = 0.5", "growth = 0.5")
+#: The Laplace template's mesh recipe's size on its left side, which its file holds commented out,
+#: written in (geometry.md § 6).
+SIZES = ('# [sizes]\n# left = {value = 0.02, unit = "m"}', '[sizes]\nleft = {value = 0.02, unit = "m"}')
 
 
 def charged(laplace: Path) -> None:

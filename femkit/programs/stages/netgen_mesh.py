@@ -17,10 +17,20 @@ piece is takes the group's name; a shape two groups share takes a name of its ow
 order of their names joined by `+`, `bottom_a+sides`, which Netgen keeps (measured 2026-12-18,
 geometry.md § 7.1). It refuses a piece the same as none of the shapes, or as more than one, naming
 it with its values. A group of a dimension Netgen keeps none of in the frame's (`UNKEPT`) is left
-unnamed, and the mesh check names it.
+unnamed, and takes no size; the mesh check names it.
 
-It meshes at the recipe's `size`, as Netgen's largest element size, `maxh`, at order 1; no other
-recipe key is taken here (geometry.md § 6). It writes MESH as the type its definition writes,
+It meshes at the recipe's `size`, as Netgen's largest element size, `maxh`, at order 1 (geometry.md
+§§ 6, 8). Each group's size of the recipe's `sizes` is set as `maxh` on the shapes the carry found for
+that group's pieces, as they are named; a shape that is a piece of several groups that state a size
+takes the smallest. The recipe's `growth` is Netgen's `grading`, handed as written, and femkit
+changes no value; a recipe with no `growth` leaves Netgen's own. At a growth of 1 or more Netgen may
+give up on a face (measured 2026-12-17 and 2026-12-21, geometry.md § 8): in 2-D it returns a mesh
+with that face not meshed and raises nothing, its words on its output, which the run's log holds and
+the mesh check reads (`check_mesh.py`, `gave_up` in its definition); in 3-D it goes on, then raises,
+which stops this program with its words, or its process dies. femkit sets no time limit of its own
+on the call.
+
+It writes MESH as the type its definition writes,
 `mesh/netgen-vol`, Netgen's own mesh with every name, through Netgen, to a name beside MESH, renamed
 in whole. Then NGSolve reads MESH back, as the solve reads it, and the program writes REGIONS, the
 region map, each promised group the mesh holds with its dimension and its number of elements, and
@@ -82,11 +92,13 @@ def main(argv: list[str]) -> int:
     except Exception as exc:
         return documents.stop(say("Netgen does not read {file}: {why}", file=os.path.basename(geometry),
                                   why=Sentence.plain(str(exc))))
-    regions, problems = named(shape, built["groups"], recipe["dimension"], tolerance)
+    regions, problems = named(shape, built["groups"], recipe["sizes"], recipe["dimension"], tolerance)
     if problems:
         return documents.stop(lines(problems, "; "))
+    # The growth as written, or Netgen's own grading where the recipe states none (geometry.md § 6).
+    grading = {"grading": recipe["growth"]} if recipe["growth"] is not None else {}
     try:
-        mesh = occ.OCCGeometry(shape, dim=recipe["dimension"]).GenerateMesh(maxh=recipe["size"])
+        mesh = occ.OCCGeometry(shape, dim=recipe["dimension"]).GenerateMesh(maxh=recipe["size"], **grading)
     except Exception as exc:
         return documents.stop(say("Netgen did not mesh {file}: {why}", file=os.path.basename(geometry),
                                   why=Sentence.plain(str(exc))))
@@ -108,12 +120,14 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-def named(shape, groups: dict, frame: int, tolerance: float) -> tuple[dict[str, list[str]], list[Sentence]]:
+def named(shape, groups: dict, sizes: dict, frame: int,
+          tolerance: float) -> tuple[dict[str, list[str]], list[Sentence]]:
     """Each group's pieces named on ``shape``'s, each the same by its centre and measure
     (`carry.carried`), but a group of a dimension Netgen keeps none of in a ``frame``-D mesh
     (`UNKEPT`), which the log says: each group with its regions, the names its shapes took, in order;
     and what does not hold, nothing named then. A shape two groups' pieces are is named after both,
-    in the order of their names, joined by `+` (geometry.md § 7.1)."""
+    in the order of their names, joined by `+` (geometry.md § 7.1). Each shape a piece of groups
+    ``sizes`` gives a size takes the smallest of theirs as Netgen's `maxh` (geometry.md § 6)."""
     unkept = sorted(name for name, group in groups.items() if group["dimension"] in UNKEPT.get(frame, ()))
     if unkept:
         print(say("Netgen keeps no group of their dimension in a {frame}-D mesh, so none is named: {groups}",
@@ -129,6 +143,9 @@ def named(shape, groups: dict, frame: int, tolerance: float) -> tuple[dict[str, 
     for (d, i), names in sorted(found.items()):
         region = JOINED.join(names)          # the carry's names are sorted: in the order of their names
         pieces[d][i].name = region
+        asked = [sizes[name] for name in names if name in sizes]
+        if asked:
+            pieces[d][i].maxh = min(asked)
         for name in names:
             regions.setdefault(name, [])
             if region not in regions[name]:
