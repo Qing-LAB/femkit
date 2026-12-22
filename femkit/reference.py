@@ -50,7 +50,7 @@ from femkit.models.physics import Physics
 from femkit.projects import checking, door, layout, location
 from femkit.server import build
 from femkit.projects.project import PROJECT_FILE, Project
-from femkit.projects.schemas import PartFile
+from femkit.projects.schemas import PartFile, ToolOptions
 from femkit import page
 from femkit.definitions.requests import DOCS_SUBJECT, SCHEMA_CHECK, SCHEMA_DOCS
 
@@ -247,14 +247,12 @@ def _resource_issues(cat, root: Path) -> list[Issue]:
 
 def _schema_key_issues(cat, root: Path) -> list[Issue]:
     """The rows of each key a part's schema declares held to that schema, as `keys.toml` names it
-    (definitions.md § 2.3; translation.md §§ 6.5, 8): each mesher's `[recipe]` rows to the mesh
-    recipe's settings — none of a setting the schema does not hold, none of its settings left without
-    a row — and each engine's map's rows of such a table, the study's numerics, to the keys and
-    choices the schema declares, every key and choice with its row, but an element family that cannot
-    build the space of the map's formulation's unknown, which has none (`engines.building`); a table
-    naming a part's schema the
-    registry holds none of, refused at its key. Here, above both layers, as the definitions may not
-    import the schemas, which the registry hands."""
+    (definitions.md § 2.3; translation.md § 8): each engine's map's rows of such a table, the study's
+    numerics, to the keys and choices the schema declares, every key and choice with its row, but an
+    element family that cannot build the space of the map's formulation's unknown, which has none
+    (`engines.building`); a table naming a part's schema the registry holds none of, refused at its
+    key. Here, above both layers, as the definitions may not import the schemas, which the registry
+    hands."""
     parts, out, units = _registered().parts, [], Units(cat.units)
     for table, t in cat.keys.items():
         if t.declared != "schema":
@@ -262,15 +260,6 @@ def _schema_key_issues(cat, root: Path) -> list[Issue]:
         if t.part not in parts:
             out += _issues(DefinitionError(catalogue.located(root, "keys"), [(f"{table}.part", say(
                 "{part} is no part's schema (they are: {parts})", part=t.part, parts=sorted(parts)))]))
-            continue
-        if t.rows == "mesher":                  # a mesher's rows, by each setting's name alone
-            settings = {n for n in parts[t.part].model_fields if n not in PartFile.model_fields}
-            for name, mesher in cat.meshers.items():
-                problems = [(f"recipe.{key}", say("{key} is no setting of a mesh recipe (they are: {settings})", key=key,
-                                                  settings=sorted(settings))) for key in mesher.recipe if key not in settings]
-                problems += [("recipe", say("{key} has no row: what the mesher does with it", key=key))
-                             for key in sorted(settings - set(mesher.recipe))]
-                out += _issues(DefinitionError(catalogue.located(root, "meshers", name), problems)) if problems else []
             continue
         keys = engines.schema_keys(table, parts[t.part], t.field, t.joined, PartFile.model_fields)
         for name, m in cat.maps.items():
@@ -430,6 +419,9 @@ def render_model(model: type[Model], seen: set) -> list[str]:
             meaning += ". Placeholders: " + ", ".join("`{%s}`" % p for p in extra["placeholders"])
         lines.append(f"| {_code(field.alias or name)} | {_type_name(field.annotation)} | {_default(field)} | {meaning} |")  # the key as written
         nested += _nested(field.annotation)
+    if issubclass(model, ToolOptions):           # the tables beyond its fields, each named after a tool
+        key, meaning = model.OPTIONS_ROW
+        lines.append(f"| `{key}` | table | empty | {_cell(meaning)} |")
     lines.append("")
     for sub in nested:
         lines += render_model(sub, seen)

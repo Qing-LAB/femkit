@@ -680,21 +680,11 @@ def rewrite(path: Path, old: str, new: str) -> None:
 
 
 #: The Laplace template's mesh recipe's grading, which its file holds commented out, written in
-#: (geometry.md § 6).
+#: (mesh.md § 1).
 GROWTH = ("# growth = 0.5", "growth = 0.5")
 #: The Laplace template's mesh recipe's size on its left side, which its file holds commented out,
-#: written in (geometry.md § 6).
+#: written in (mesh.md § 1).
 SIZES = ('# [sizes]\n# left = {value = 0.02, unit = "m"}', '[sizes]\nleft = {value = 0.02, unit = "m"}')
-
-
-def charged(laplace: Path) -> None:
-    """The Laplace physics with the free charge its file holds commented out: a charge density
-    spread through the square's body."""
-    physics = laplace / "physics" / "electrostatics.toml"
-    rewrite(physics, "# [sources]\n# [sources.charge]\n", "[sources]\n[sources.charge]\n")
-    rewrite(physics, '# kind = "charge_density"\n', 'kind = "charge_density"\n')
-    rewrite(physics, '# on = "domain"\n', 'on = "domain"\n')
-    rewrite(physics, '# value = {value = 1e-12, unit = "C/m^3"}', 'value = {value = 1e-12, unit = "C/m^3"}')
 
 
 #: What the Laplace square's script does after it writes the geometry, when it meshes the square itself:
@@ -727,7 +717,7 @@ def meshing_itself(laplace: Path) -> Path:
 #: the left side, and `left_lo`, its lower edge; `right` and `right2`, the right side, each whole, and
 #: `right_lo`, its lower edge; `sides`, the top and the bottom; with `ALL`, the body group `all` of both
 #: halves. So `left_lo` shares its edge with `left`, the right side's edges lie in two groups or three,
-#: and `all` shares each half (§ 7.1).
+#: and `all` shares each half (§ 5.1).
 HALVES = """\
 import sys
 
@@ -816,6 +806,15 @@ def toml_changed(path: Path, change) -> None:
     write_toml(path, data)
 
 
+def elmer_alone(laplace: Path, definitions: Path) -> None:
+    """The Laplace square's component writing a mesh of its own, NGSolve's route from a component's
+    own mesh left out of the test's copy of the definitions: Elmer alone solves the study
+    (definitions.md § 4)."""
+    toml_changed(definitions / "engines" / "ngsolve" / "engine.toml", lambda held: held["route"]["mesh"].pop("given"))
+    rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
+            "[outputs]\nmesh = { order = 1 }\n\n[groups]")
+
+
 def packages_listed(project: Path, entries: str) -> None:
     """The project at ``project`` listing the packages its scripts need, ``entries`` its one list as the
     person writes it, at its project file's top level, before its first table (models.md § 2)."""
@@ -868,9 +867,11 @@ def matched(engine: str, held, mesh: str | None = None):
     """A case's lines — ``held``, as `lines` reads them, or read already — matched against the shipped
     engine ``engine``'s map, as prep matches them (models.md § 6.2): its mesh read by the name
     ``mesh``, else the one the fixture states, from the share `mesh`; its mesh's report by its file's
-    name, from the share `report`, for an engine that takes it (geometry.md § 7.1); the levels each
-    stage of its route from the geometry keeps in the case's frame."""
+    name, from the share `report`, for an engine that takes it (geometry.md § 5.1); the geometry order
+    1, written at the recipe `uniform`'s `order`; the levels each stage of its route from the geometry
+    keeps in the case's frame."""
     from femkit.models import inputs
+    from femkit.projects.addresses import Address
     from femkit.workflow import graph
     c = ctx()
     case = lines(held) if isinstance(held, dict) else held
@@ -879,7 +880,8 @@ def matched(engine: str, held, mesh: str | None = None):
     artifacts = catalogue.artifacts(c)
     return inputs.matched(case, definition, engine, catalogue.units(c), artifacts,
                           mesh=(mesh or held.get("mesh", "mesh"), "mesh") if isinstance(held, dict) else (mesh, "mesh"),
-                          route=route, report=(artifacts["mesh/report"].file, inputs.REPORT))
+                          route=route, order=(1, Address("mesh", "uniform", ("order",))),
+                          report=(artifacts["mesh/report"].file, inputs.REPORT))
 
 
 def sections(text: str) -> dict[str, dict[str, str]]:
@@ -1367,14 +1369,14 @@ def template_geometry(template: str, work: Path) -> dict:
 
 
 def piece(dimension: int, tag: int, centre: tuple, measure: float = 1.0, faces: list[int] | None = None) -> dict:
-    """A piece of a built geometry as its check writes it into `groups.json` (geometry.md § 7): its
+    """A piece of a built geometry as its check writes it into `groups.json` (geometry.md § 5): its
     dimension, tag, centre in the plane and measure; a body's with its faces, each by its tag."""
     held = {"dimension": dimension, "tag": tag, "centre": [*centre, 0.0], "measure": measure}
     return {**held, "faces": faces} if faces is not None else held
 
 
 def built(groups: dict[str, list[dict]], dimension: int = 2) -> dict:
-    """A built geometry's `groups` document, as its check writes it (geometry.md § 7): each group of
+    """A built geometry's `groups` document, as its check writes it (geometry.md § 5): each group of
     ``groups`` with its pieces (`piece`), its dimension theirs."""
     from femkit.programs import documents
     return documents.make(documents.GROUPS, dimension=dimension, unpromised=[], groups={
@@ -1383,9 +1385,9 @@ def built(groups: dict[str, list[dict]], dimension: int = 2) -> dict:
 
 def square_built(bottom_a: bool = False) -> dict:
     """The Laplace square's built geometry as its check writes it, a `groups` document (geometry.md
-    § 7): the body `domain` with its four sides as faces — the bottom edge 1, the right 2, the top 3,
+    § 5): the body `domain` with its four sides as faces — the bottom edge 1, the right 2, the top 3,
     the left 4 — and the groups `left`, `right` and `sides`; with ``bottom_a``, the edge group
-    `bottom_a` too, the bottom edge `sides` holds, one piece two groups share (§ 7.1)."""
+    `bottom_a` too, the bottom edge `sides` holds, one piece two groups share (§ 5.1)."""
     edges = {1: (0.5, 0.0), 2: (1.0, 0.5), 3: (0.5, 1.0), 4: (0.0, 0.5)}
     return built({"domain": [piece(2, 1, (0.5, 0.5), faces=[1, 2, 3, 4])], "left": [piece(1, 4, edges[4])],
                   "right": [piece(1, 2, edges[2])], "sides": [piece(1, 1, edges[1]), piece(1, 3, edges[3])],
@@ -1432,8 +1434,8 @@ def disk(work: Path) -> dict:
 
 
 def mesh(work: Path, contract: dict, **recipe):
-    """Gmsh's meshing of `<work>/geometry.xao`, then the mesh's check (geometry.md § 5): ``recipe``
-    — its values as `recipe.json` holds them, `growth` unset and no `sizes` unless it
+    """Gmsh's meshing of `<work>/geometry.xao`, then the mesh's check (mesh.md § 2): ``recipe``
+    — its values as `recipe.json` holds them, `growth` unset and no `sizes` and no `options` unless it
     gives them — for ``contract``'s frame and groups, each program run inside the `gmsh`
     environment. The meshing's result where it failed, else the check's; `mesh.msh` and
     `regions.json` in ``work`` when it meshed, and the check's `checked.json` and, when it passed,
@@ -1441,7 +1443,7 @@ def mesh(work: Path, contract: dict, **recipe):
     from femkit.programs import documents
     write_json(work / "recipe.json", documents.make(
         "recipe", dimension=contract["dimension"], groups=contract["groups"],
-        **{"growth": None, "sizes": {}, **recipe}))
+        **{"growth": None, "sizes": {}, "options": {}, **recipe}))
     meshed = inside("gmsh", ["python", *staged("programs/stages/gmsh_mesh.py", work), "recipe.json",
                              "geometry.xao", "mesh.msh", "regions.json"], work)
     if not meshed.ok:

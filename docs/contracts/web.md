@@ -519,8 +519,8 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
 
   **A solve's card shows the map, line by line**: its input as written;
   each line's origin, the key of the person's file its value comes from;
-  and each line's outcome in the engine's map: exact, approximated, left
-  out or unsupported ([`translation.md`](translation.md)). That is card →
+  and whether the engine's map writes each line, or why the engine lacks
+  it ([`translation.md`](translation.md) § 5). That is card →
   code, in view. It is not built yet: plan § 4, checklist item 21, G. A
   solve's record holds its outcomes, which `case show` already says
   ([`translation.md`](translation.md) § 5).
@@ -1493,9 +1493,8 @@ line heads its tables with its facts (§ 7.5):
     - each axis value, on the first stage it changes;
     - the loop, on its solve;
     - on a geometry, how many cases share it;
-    - on a solve and on a mesh stage, its outcomes: what its lines became,
-      read from its record and the engine's map, in the words `case show`
-      and `result show` say them by
+    - on a solve, each line its engine lacks, read from its record, in
+      the words `case show` says them by
       ([`translation.md`](translation.md) § 5).
   - `run`, for a stage, is its run part: what only the run layer fills, for
     the machine chosen. It holds its environment, whether its newest run
@@ -1733,8 +1732,8 @@ derived is never written in the file (`page.Page`: the file's model
     on, whose own operation lists its choices. Each is checked at load.
   - for such a context, what its chooser says where the row chosen there
     holds none, and why (`empty`). This is required of such a context. The
-    engine's says that no engine's route makes the mesh the study's recipe
-    asks for at its cases' geometry orders, by the one rule `solvers`.
+    engine's says that no engine has a route to the mesh the study asks
+    for, by the one rule `solvers`.
   - what it depends on. A change of it clears the choice.
   - where the request field has a default, the word its empty choice shows
     (`unset`: `machine`, "this machine").
@@ -1945,7 +1944,9 @@ kind or a state.
 Each node carries its **text**: its part's file as it holds it, comments
 kept; an object, its part's (§ 7.6). It also carries its **keys**: a `Field` for every
 key it may hold. One builder of fragments builds them from the schema, and,
-for what a formulation or the property list declares, from those. They are
+for what a formulation, the property list, a mesher or an engine declares,
+from those: a table of a mesher's or an engine's own options, `[gmsh]` or
+`[elmer]`, carries the help line its declaration states. They are
 the very fragments the loader's schema states (`schema.fragment`;
 `view.Field.keys`, from `checking.keys`, each part module's `REGISTERS`'
 `keys`). A key's `key` is its dotted path, as a finding names it. Each

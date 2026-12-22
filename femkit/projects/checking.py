@@ -29,12 +29,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Iterator, Mapping
 
 from femkit.core.actions import Action
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import DeclaredKey, closest, names_in
+from femkit.core.schema import DeclaredKey, closest, meant, names_in
 from femkit.core.units import Dimension, Quantity, UnitError, Units
 from femkit.core.sentence import Sentence, in_file, say, toml_line
 from femkit.core.view import Field
@@ -51,6 +51,7 @@ from femkit.projects.door import Held, Opened, ProjectPart, finding
 from femkit.core.python import Fault
 
 DEFINITION = "definition"   # the object type the project file holds its definitions as (projects.md § 4)
+NO_SUCH_TOOL = "no-such-tool"   # a table of a tool's own options named after no tool that takes them here
 
 Check = Callable[["Checking", ProjectPart], Iterable[Issue]]
 _CHECKS: dict[str, tuple[Check, ...]] = {}
@@ -316,6 +317,29 @@ class Checking:
                             sentence=sentence, severity=severity, label=label, next=next,
                             right=None if right is None else toml_line(right),
                             choices=[toml_line(c) for c in choices])
+
+
+def tool_tables(c: Checking, part: ProjectPart, tools: Mapping[str, str], noun: str) -> Iterator[Issue]:
+    """The one check of a part's tables of a tool's own options (`schemas.ToolOptions`; mesh.md § 1,
+    models.md § 5.1): each named after one of ``tools``, those that take their own options from this
+    part, by name, ``noun`` saying what each is. A table named after none is `no-such-tool`, its
+    choices the closest of the tools' names and the part's own keys. What a table holds, femkit never
+    reads: the tool is the judge of its own names and values."""
+    data: schemas.ToolOptions = part.data
+    keys = [f.alias or k for k, f in type(data).model_fields.items()]
+    for name in data.options:
+        if name not in tools:
+            would = closest(name, [*tools, *keys])
+            yield c.issue(part, name, code=NO_SUCH_TOOL, choices=would,
+                          sentence=say("{name} names no {noun} that takes its own options here; those that do "
+                                       "are {tools}{meant}", name=name, noun=Sentence.plain(noun), tools=list(tools),
+                                       meant=meant(name, would)))
+
+
+def tool_keys(tools: Mapping[str, str]) -> list[DeclaredKey]:
+    """The keys of a part's tables of a tool's own options (web.md § 8.3): one named after each of
+    ``tools``, with the help its declaration states."""
+    return [DeclaredKey((name,), said) for name, said in tools.items()]
 
 
 def _leaves(found: Any) -> list[Quantity]:

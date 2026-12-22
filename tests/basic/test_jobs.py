@@ -670,7 +670,7 @@ def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_r
     leaving `mesh.msh` to the file it writes; or its `shared.json` does not record that name (jobs.md
     § 2: "That is its own name, but where the run holds another file of that name … then its role in
     its stage stands before it, as a folder"; "the run's `shared.json` records it";
-    geometry.md § 8; prep had failed, `mesh.msh` "is named by `outputs` too")."""
+    mesh.md § 3; prep had failed, `mesh.msh` "is named by `outputs` too")."""
     kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
                 "[outputs]\nmesh = { order = 1 }\n\n[groups]")
     jobs = jobs_of(prepped())
@@ -693,7 +693,7 @@ def test_ngsolves_solve_of_a_components_own_mesh_links_the_very_mesh_its_convers
     """Fails if NGSolve's solve of a component's own mesh links the mesh from the pass-through's newest
     run, or any run but the one the conversion's run read, so its report and its mesh describe two
     meshes; or if the solve's record of what it took does not name the conversion's run it came
-    through, whose own record names the pass-through's run (jobs.md § 2; geometry.md § 8). The
+    through, whose own record names the pass-through's run (jobs.md § 2; mesh.md § 3). The
     pass-through runs again after the conversion: its newest run is another than the one the
     conversion read (jobs.md § 2: "So … NGSolve's solve of a component's own mesh reads the very mesh
     its conversion read"; workflow.md § 2.3: "A stage that takes it takes it from the run the
@@ -806,48 +806,6 @@ def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whol
     assert [p.coordinates["level"] for p in array.points] == [1, 1, 2, 2]
     assert [p.coordinates["x"] for p in array.points] == [0, 15, 0, 15]
     assert [p.value for p in array.points] == [1, 2, 3, 4]
-
-
-@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
-def test_case_show_and_result_show_say_each_stages_outcomes_from_its_record(laplace, here, engine):
-    """Fails if `case show` or `result show` says a solve's outcomes otherwise than from its record —
-    its worst line's, `unproven` before any proof, naming each line left out and each line whose row
-    no run has checked — or a mesh stage's outcomes otherwise than from the recipe keys it states:
-    its worst, each key its mesher leaves out and each it takes another way (translation.md § 5;
-    models.md § 10.1: "They are said by its worst line's … It also names each `left_out` line, and each
-    line whose row no run has checked yet"). Each expectation is read from the shipped map and mesher:
-    which rows leave a line out or take it another way, and which no run has checked, which no record
-    holds."""
-    kit.charged(laplace)
-    component = laplace / "components" / "square" / "component.toml"
-    component.write_text(component.read_text() + '\n[assign.left]\nmaterial = "vacuum"\n')
-    kit.rewrite(laplace / "mesh" / "uniform.toml", *kit.GROWTH)
-    kit.rewrite(laplace / "mesh" / "uniform.toml", *kit.SIZES)
-    jobs = jobs_of(prepped(engine=engine))
-    kit.finished_run(stage_folders(jobs["geometry"])[0])
-    observe = stage_folders(jobs[f"size-0.1m-{engine}"])[-1]
-    (file,) = [o for o in runs.request_of(ctx(), observe).outputs if o.endswith(store.SUFFIX)]
-    observed(kit.finished_run(observe) / file)
-    declared = kit.shipped("engines")[engine]
-    rows = {**dict(declared.maps["electrostatics"].rows()), **{("femkit", *at): r for at, r in declared.declared.femkit.flat()}}
-    left_out = ["component:square:assign.left"] \
-        if rows[("properties", "relative_permittivity", "boundary")].outcome == "left_out" else []
-    charge = ("sources.charge_density.value", "body")
-    result = [r for r in run("result.show", project="laplace_square", study=STUDY, engine=engine).rows if r.observable]
-    shown = run("case.show", project="laplace_square", case=result[0].case)
-    (solve,) = [s for s in shown.stages if s.stage.split()[0] == "solve"]
-    (mesh,) = [s for s in shown.stages if s.stage.split()[0] == "mesh"]
-    for said in (solve.outcomes, *(r.outcomes for r in result)):
-        assert (said.worst, said.left_out) == ("unproven", left_out)
-        assert all(rows[(*key.split("."), *([at] if at else []))].checked is None for key, at in said.unchecked)
-        assert (charge in said.unchecked) == (rows[(*charge[0].split("."), charge[1])].checked is None)
-    recipe = kit.shipped("meshers")["netgen" if engine == "ngsolve" else "gmsh"].recipe
-    stated = {key: recipe[key].outcome for key in ("size", "order", "sizes", "growth")}   # each the recipe states
-    left_out, approximated = ([key for key, o in sorted(stated.items()) if o == outcome]
-                              for outcome in ("left_out", "approximated"))
-    worst = ("exact", "approximated", "left_out")          # models.md § 10.1's order, as a mesh stage reaches it
-    assert (mesh.outcomes.worst, sorted(mesh.outcomes.left_out), sorted(mesh.outcomes.approximated)) == (
-        max(["exact", *stated.values()], key=worst.index), left_out, approximated)
 
 
 # ------------------------------------------------------------------ result compare (models.md § 11.1)

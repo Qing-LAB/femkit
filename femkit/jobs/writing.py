@@ -59,7 +59,7 @@ from femkit.jobs import folders, layout, prepare, stages
 from femkit.jobs.request import PYTHON, SHARE, JobRequest, NextStep, wall_seconds
 from femkit.jobs.script import MARK, NextLine
 from femkit.models import axes, cases, defs, definitions, physics, scripts
-from femkit.models.inputs import Rendered
+from femkit.models.inputs import Rendered, base
 from femkit.models.study import Resources
 from femkit.projects import checking, state
 from femkit.projects.door import Opened, ProjectPart, job_folder
@@ -319,7 +319,7 @@ DERIVED: dict[str, Callable[[Deriving], dict | None]] = {
 
 def on_groups_of(ctx: Context, s: Made) -> dict:
     """What a solve's groups check holds to the built geometry, its `on_groups` document (geometry.md
-    § 7.1, item 4; workflow.md § 4), derived from its writer input, at each set of its case's loop, as
+    § 5.1, item 4; workflow.md § 4), derived from its writer input, at each set of its case's loop, as
     its `parameters` is: each group its input states something on, with its level; the properties
     each formulation reads; and at each set, each value fixing an unknown on a group — a condition whose
     kind fixes it, by the one reading of it (`physics.fixes`) — by the unknown's name, and each value of
@@ -383,7 +383,7 @@ def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[Solv
     read = [c for c in (scripts.chains(opened, s.part) if opened is not None else ())
             if c.split(".")[0] == documents.ENGINE]
     case = s.made_case.case
-    units = catalogue.engines(ctx)[engine].units
+    units = base(catalogue.engines(ctx)[engine], catalogue.units(ctx), case.component.frame.unit)
     sets = []
     for i, one in enumerate(held["sets"]):
         values = dict(one["defs"])

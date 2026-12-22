@@ -1,4 +1,4 @@
-"""Netgen's mesher (geometry.md §§ 5, 6, 8; workflow.md § 2.3), the mesh stage's program on NGSolve's
+"""Netgen's mesher (mesh.md §§ 1, 2, 3; workflow.md § 2.3), the mesh stage's program on NGSolve's
 route from the geometry, in the `ngsolve` environment:
 
     python <stage>/femkit.zip programs/stages/netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE
@@ -15,20 +15,17 @@ is the same shape by its centre and measure (`carry.carried`), before Netgen's g
 from them: names set on a geometry already built are lost (measured 2026-12-03). A shape one group's
 piece is takes the group's name; a shape two groups share takes a name of its own, theirs in the
 order of their names joined by `+`, `bottom_a+sides`, which Netgen keeps (measured 2026-12-18,
-geometry.md § 7.1). It refuses a piece the same as none of the shapes, or as more than one, naming
+geometry.md § 5.1). It refuses a piece the same as none of the shapes, or as more than one, naming
 it with its values. A group of a dimension Netgen keeps none of in the frame's (`UNKEPT`) is left
 unnamed, and takes no size; the mesh check names it.
 
-It meshes at the recipe's `size`, as Netgen's largest element size, `maxh`, at order 1 (geometry.md
-§§ 6, 8). Each group's size of the recipe's `sizes` is set as `maxh` on the shapes the carry found for
+It meshes at the recipe's `size`, as Netgen's largest element size, `maxh`, at order 1 (mesh.md
+§§ 1, 3). Each group's size of the recipe's `sizes` is set as `maxh` on the shapes the carry found for
 that group's pieces, as they are named; a shape that is a piece of several groups that state a size
 takes the smallest. The recipe's `growth` is Netgen's `grading`, handed as written, and femkit
-changes no value; a recipe with no `growth` leaves Netgen's own. At a growth of 1 or more Netgen may
-give up on a face (measured 2026-12-17 and 2026-12-21, geometry.md § 8): in 2-D it returns a mesh
-with that face not meshed and raises nothing, its words on its output, which the run's log holds and
-the mesh check reads (`check_mesh.py`, `gave_up` in its definition); in 3-D it goes on, then raises,
-which stops this program with its words, or its process dies. femkit sets no time limit of its own
-on the call.
+changes no value; a recipe with no `growth` leaves Netgen's own. Each of the recipe's own options of
+Netgen's goes to `GenerateMesh` as a keyword argument, by Netgen's own name, as written, after
+`maxh` and `grading`, so yours win; one Netgen refuses stops it with Netgen's words.
 
 It writes MESH as the type its definition writes,
 `mesh/netgen-vol`, Netgen's own mesh with every name, through Netgen, to a name beside MESH, renamed
@@ -37,7 +34,7 @@ region map, each promised group the mesh holds with its dimension and its number
 REPORT, the report of the engine's mesh (`mesh_report.write`): each such group with its regions — its own
 name, and each shared piece's name holding it — as NGSolve lists them, and its elements there, as
 NGSolve's one count gives them (`netgen_regions.tally`). Netgen and NGSolve answer for the mesh's elements;
-femkit does not measure them (geometry.md § 5).
+femkit does not measure them (mesh.md § 2).
 
 The one mesh check holds both to the promised groups (`check_mesh.py`). This program exits 0 when
 MESH, REGIONS and REPORT are written; 1 when the geometry is not there or does not read, a piece is
@@ -62,9 +59,9 @@ SHAPES = {0: "vertices", 1: "edges", 2: "faces", 3: "solids"}
 #: The dimensions of the groups Netgen keeps none of, by the frame's: in 2-D, a point named is not
 #: kept, and NGSolve does not read the mesh Netgen then saves ("co dim 3 elements not implemented for
 #: dimension < 3"); in 3-D, a group of points, of edges and of faces is kept (measured 2026-12-09,
-#: Netgen 6.2.2606). Such a group is left unnamed, and the mesh check names it (geometry.md § 5).
+#: Netgen 6.2.2606). Such a group is left unnamed, and the mesh check names it (mesh.md § 2).
 UNKEPT = {2: (0,)}
-#: What joins the names of the groups that share a piece into its region's name (geometry.md § 7.1).
+#: What joins the names of the groups that share a piece into its region's name (geometry.md § 5.1).
 JOINED = "+"
 
 
@@ -95,10 +92,12 @@ def main(argv: list[str]) -> int:
     regions, problems = named(shape, built["groups"], recipe["sizes"], recipe["dimension"], tolerance)
     if problems:
         return documents.stop(lines(problems, "; "))
-    # The growth as written, or Netgen's own grading where the recipe states none (geometry.md § 6).
+    # The growth as written, or Netgen's own grading where the recipe states none, then your own
+    # options (mesh.md § 1).
     grading = {"grading": recipe["growth"]} if recipe["growth"] is not None else {}
     try:
-        mesh = occ.OCCGeometry(shape, dim=recipe["dimension"]).GenerateMesh(maxh=recipe["size"], **grading)
+        mesh = occ.OCCGeometry(shape, dim=recipe["dimension"]).GenerateMesh(
+            **{"maxh": recipe["size"], **grading, **recipe["options"]})
     except Exception as exc:
         return documents.stop(say("Netgen did not mesh {file}: {why}", file=os.path.basename(geometry),
                                   why=Sentence.plain(str(exc))))
@@ -126,8 +125,8 @@ def named(shape, groups: dict, sizes: dict, frame: int,
     (`carry.carried`), but a group of a dimension Netgen keeps none of in a ``frame``-D mesh
     (`UNKEPT`), which the log says: each group with its regions, the names its shapes took, in order;
     and what does not hold, nothing named then. A shape two groups' pieces are is named after both,
-    in the order of their names, joined by `+` (geometry.md § 7.1). Each shape a piece of groups
-    ``sizes`` gives a size takes the smallest of theirs as Netgen's `maxh` (geometry.md § 6)."""
+    in the order of their names, joined by `+` (geometry.md § 5.1). Each shape a piece of groups
+    ``sizes`` gives a size takes the smallest of theirs as Netgen's `maxh` (mesh.md § 1)."""
     unkept = sorted(name for name, group in groups.items() if group["dimension"] in UNKEPT.get(frame, ()))
     if unkept:
         print(say("Netgen keeps no group of their dimension in a {frame}-D mesh, so none is named: {groups}",
@@ -167,7 +166,7 @@ def distinct(listed) -> list:
 
 def measured(s, d: int) -> tuple[tuple[float, float, float], float]:
     """A shape's centre and measure, as the OpenCASCADE kernel computes them; a point's centre is
-    where it lies and its measure 0, as the geometry's check gives a point's (geometry.md § 7)."""
+    where it lies and its measure 0, as the geometry's check gives a point's (geometry.md § 5)."""
     p, m = (s.p, 0.0) if d == 0 else (s.center, s.mass)
     return (p.x, p.y, p.z), float(m)
 

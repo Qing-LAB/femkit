@@ -61,9 +61,8 @@ def test_where_an_engines_input_is_a_file_each_row_names_one_of_its_sections_and
     written for, have one home, the tables' layout of femkit's program package, and no `engine.toml`
     lists them"; § 8: "its `section` is one of its input's sections")."""
     elmer = definitions / "engines" / "elmer"
-    kit.rewrite(elmer / "formulations" / "electrostatics.toml", 'boundary = { outcome = "exact", section = '
-                '"boundary_condition", keyword = "Potential"', 'boundary = { outcome = "exact", section = "Boundary", '
-                'keyword = "Potential"')
+    kit.rewrite(elmer / "formulations" / "electrostatics.toml", 'boundary = { section = "boundary_condition", '
+                'keyword = "Potential"', 'boundary = { section = "Boundary", keyword = "Potential"')
     kit.rewrite(elmer / "formulations" / "electrostatics.toml", 'steady_iterations = { section = "simulation"',
                 'steady_iterations = { section = "Simulation"')
     kit.rewrite(definitions / "engines" / "ngsolve" / "engine.toml", '[parser]', '[sections]\ncase = "case"\n\n[parser]')
@@ -701,7 +700,7 @@ def test_a_mesher_that_misstates_itself_does_not_load(definitions, file, changes
 def test_a_converter_hands_the_groups_of_the_levels_it_keeps():
     """Fails if a converter hands its engine other groups than those of a level its `keeps` names —
     ElmerGrid's a 2-D geometry's bodies and boundaries, never its points; a 3-D one's bodies and
-    boundaries, never its edges or points (geometry.md § 8: "A conversion is handed the promised
+    boundaries, never its edges or points (mesh.md § 3: "A conversion is handed the promised
     groups of the levels it keeps")."""
     from femkit.geometry.steps import handed
     elmergrid = catalogue.converters(kit.ctx())["elmergrid"]

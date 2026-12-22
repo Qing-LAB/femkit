@@ -38,7 +38,7 @@ from pydantic import Field, create_model, model_serializer
 from femkit.core import actions, persist
 from femkit.core.operations import Context
 from femkit.core.schema import LENGTH, Measure, Model, Read, read_record
-from femkit.core.sentence import Sentence, file_number, lines, say
+from femkit.core.sentence import Sentence, file_number, say
 from femkit.core.units import Quantity, Units
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
@@ -47,7 +47,7 @@ from femkit.programs.engines import form
 from femkit.programs import store
 from femkit.programs import documents
 from femkit.geometry import steps
-from femkit.models import cases, defs, inputs, scripts
+from femkit.models import cases, defs, scripts
 from femkit.models.observables import OBSERVABLE, OBSERVED
 from femkit.models.typed import ONE
 from femkit.projects import door
@@ -55,7 +55,7 @@ from femkit.projects.addresses import Address
 
 #: The shape `stage.json` is written in (models.md § 2): a file of another reads `unreadable`, never as
 #: a stage (workflow.md § 4) — part of a stage's ID, so raising it makes every stage anew once.
-SHAPE = 12
+SHAPE = 13
 
 
 #: The key of a field's words in the person's terms, where a stage made anew names what differs
@@ -85,22 +85,18 @@ class _Held(Model):
 
 
 #: The parts of a tool's declaration a stage reads, and is made from: the formats it reads and writes
-#: — never its description, its basis or the programs it runs, which are femkit's code (workflow.md
-#: § 4).
+#: — never its description or the programs it runs, which are femkit's code (workflow.md § 4).
 TOOL_PARTS = ("reads", "writes")
 
 
 class StageTool(_Held):
     """A stage's tool (workflow.md §§ 2.1, 4): its declaration's name, and the SHA-256 of the parts of
     its declaration it reads, the formats it reads and writes — none for an engine, held by its name
-    alone; for a mesher, each key of the mesh recipe with its row's outcome (translation.md §§ 5, 6.5),
-    never the row's words."""
+    alone."""
 
     name: str = Field(description="its declaration, by its name")
     sha256: str | None = Field(default=None, description="the SHA-256, as canonical JSON, of the formats it reads "
                                "and writes; none for an engine, held by its name alone")
-    recipe: dict[str, str] | None = Field(default=None, description="for a mesher, each key of the mesh recipe with "
-                                          "its row's outcome", json_schema_extra={"doc": "translation.md § 6.5"})
 
 
 #: The document a solve's record holds of what its engine's write is handed (workflow.md § 4): the
@@ -192,15 +188,12 @@ class StageFile(Model):
 def tool(name: str, declaration: Any) -> StageTool:
     """A stage's tool, as its record holds it (workflow.md § 4): its name, and the SHA-256, as
     canonical JSON, of the parts of its ``declaration`` it reads, `TOOL_PARTS` — none for a
-    declaration that declares none of them, an engine's, held by its name alone; for a mesher, each key
-    of the mesh recipe with its row's outcome (translation.md § 5)."""
+    declaration that declares none of them, an engine's, held by its name alone."""
     parts = [p for p in TOOL_PARTS if p in type(declaration).model_fields]
     if not parts:
         return StageTool(name=name)
     held = declaration.model_dump(mode="json", by_alias=True)
-    rows = getattr(declaration, "recipe", None)
-    return StageTool(name=name, sha256=persist.canonical_sha256({p: held[p] for p in parts}),
-                     recipe={k: r.outcome for k, r in rows.items()} if rows is not None else None)
+    return StageTool(name=name, sha256=persist.canonical_sha256({p: held[p] for p in parts}))
 
 
 def made(kind: str, takes_from: dict[str, Took] | None = None, *, stage_documents: dict[str, Any] | None = None,
@@ -367,16 +360,20 @@ def _contract(s: Any, h: Handing) -> dict:
 
 
 def _recipe(s: Any, h: Handing) -> dict:
+    """A mesh stage's (mesh.md § 1): the recipe's values, in the frame's unit, and its own tool's
+    options alone, as the recipe writes them — none for a tool the recipe names no table of — so another
+    mesher's table never changes it."""
     dimension, unit, groups = _frame(s)
     recipe = s.case.mesh
     return documents.make(documents.RECIPE, dimension=dimension, groups=groups,
-                          size=_length(recipe.size, unit, h.units), order=int(Fraction(recipe.order)),
+                          size=_length(recipe.size, unit, h.units), order=cases.geometry_order(s.case),
                           growth=_number(recipe.growth),
-                          sizes={g: _length(v, unit, h.units) for g, v in recipe.sizes.items()})
+                          sizes={g: _length(v, unit, h.units) for g, v in recipe.sizes.items()},
+                          options=recipe.options.get(s.tool, {}))
 
 
 def _handed(s: Any, h: Handing) -> dict:
-    """What a conversion is handed (geometry.md §§ 7.1, 8): each promised group of a dimension its
+    """What a conversion is handed (geometry.md § 5.1; mesh.md § 3): each promised group of a dimension its
     converter hands, the levels at which its converter keeps a piece two of them share in each, and the
     converter, by its name."""
     dimension, _, groups = _frame(s)
@@ -543,12 +540,13 @@ def built(s: Any, h: Handing) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ a case's stages, by their records
 
-def fed(case: cases.Case, units: Units, whole: frozenset[str] = frozenset()) -> dict[str, dict]:
+def fed(case: cases.Case, units: Units, whole: frozenset[str] = frozenset(), tool: str | None = None
+        ) -> dict[str, dict]:
     """The documents ``case``'s geometry and mesh are handed (`FED`), each built from the case
-    alone — and ``whole``, each definition declared an `int` — as their builders build them: the values
-    that tell one case's stages from another's (models.md § 5.1), never its ID, which no record holds
-    (workflow.md § 4)."""
-    s, h = types.SimpleNamespace(case=case), types.SimpleNamespace(units=units, whole=whole)
+    alone — and ``whole``, each definition declared an `int`; the recipe for the mesher ``tool``, its
+    own options in it — as their builders build them: the values that tell one case's stages from
+    another's (models.md § 5.1), never its ID, which no record holds (workflow.md § 4)."""
+    s, h = types.SimpleNamespace(case=case, tool=tool), types.SimpleNamespace(units=units, whole=whole)
     return {kind: BUILDERS[kind](s, h) for kind in FED}
 
 
@@ -561,21 +559,29 @@ def of_case(records: Mapping[Any, Record], case: cases.Case, units: Units,
     mesh's, and every stage after its mesh — and whose solve's writer input, and that of every solve
     it takes from, is the one ``writer`` gives for the case at every set of its loop, as its record
     holds it — so a solve on the same mesh with another loop is another case's — with every stage
-    they take from. ``took`` gives the key of the stage a record takes from, by its `Took`."""
-    own = {k: persist.canonical_sha256(v) for k, v in fed(case, units, whole).items()}
-    memo: dict[Any, tuple[dict[str, set[str]], bool] | None] = {}
+    they take from. ``took`` gives the key of the stage a record takes from, by its `Took`; each
+    document as the case's own for the record's tool — a mesh stage's recipe with its mesher's options."""
+    own: dict[str | None, dict[str, str]] = {}
 
-    def held(key: Any) -> tuple[dict[str, set[str]], bool]:
+    def case_own(tool: str | None) -> dict[str, str]:
+        if tool not in own:
+            own[tool] = {k: persist.canonical_sha256(v) for k, v in fed(case, units, whole, tool).items()}
+        return own[tool]
+
+    memo: dict[Any, tuple[dict[str, set[bool]], bool] | None] = {}
+
+    def held(key: Any) -> tuple[dict[str, set[bool]], bool]:
         if memo.get(key) is None:
             memo[key] = ({}, False)          # a stage taking from itself, through a broken record, ends here
             record = records.get(key)
-            found: dict[str, set[str]] = {}
+            found: dict[str, set[bool]] = {}
             fed_its = True
             if record is not None:
                 docs = record.documents.model_dump(mode="json", by_alias=True)   # as its builder made it
+                case_sums = case_own(record.tool.name if record.tool is not None else None)
                 for kind in FED:
                     if docs.get(kind) is not None:
-                        found.setdefault(kind, set()).add(persist.canonical_sha256(docs[kind]))
+                        found.setdefault(kind, set()).add(persist.canonical_sha256(docs[kind]) == case_sums[kind])
                 if writer is not None and docs.get(WRITER_INPUT) is not None:
                     fed_its = writer(record, case) == docs[WRITER_INPUT]
                 for t in record.takes_from.values():
@@ -586,8 +592,8 @@ def of_case(records: Mapping[Any, Record], case: cases.Case, units: Units,
             memo[key] = (found, fed_its)
         return memo[key]
 
-    mine = {k for k in records if held(k)[1] and held(k)[0].keys() == own.keys()
-            and all(held(k)[0][d] == {own[d]} for d in own)}
+    mine = {k for k in records if held(k)[1] and held(k)[0].keys() == set(FED)
+            and all(held(k)[0][d] == {True} for d in FED)}
     out, todo = set(mine), list(mine)
     while todo:
         key = todo.pop()
@@ -602,72 +608,27 @@ def of_case(records: Mapping[Any, Record], case: cases.Case, units: Units,
 
 # ------------------------------------------------------------------ what its lines became
 
-#: The one order a stage's worst is the latest of (models.md § 10.1): a row's outcomes, a
-#: customization's, and a proof's want — `unproven`, every solve's until a proof covers it
-#: (plan § 4, T, slice 5).
-UNPROVEN = "unproven"
-WORST = (form.EXACT, form.APPROXIMATED, form.LEFT_OUT, "customized", UNPROVEN, "custom-input", form.UNSUPPORTED)
-
-
 class Outcomes(Model):
-    """What a stage's lines became, as its record holds them (translation.md § 5; models.md § 10.1): its
-    worst, the latest of `WORST` its lines reach — none for a stage of no line — each line left out,
-    approximated or `unsupported`, by its origin, or a recipe's key by its name; and each line written
-    by a row no run has checked, by its map key and its level or choice — none for a key of one row.
-    The one shape `case show` and `result show` carry them in, and a stage's card says (`outcomes_said`)."""
+    """What a stage's lines became, as its record holds them (translation.md § 5; models.md § 10.1):
+    each line its engine lacks, `unsupported`, by its origin — none for a stage of no such line. The
+    one shape `case show` carries them in, and a stage's card says (`outcomes_said`)."""
 
-    worst: str | None = Field(default=None, description="its worst line's outcome, in one order: exact, approximated, "
-                              "left out, customized, unproven, custom input, unsupported",
-                              json_schema_extra={"doc": "models.md § 10.1"})
-    left_out: list[str] = Field(default_factory=list, description="each line left out, by its origin; for a mesh "
-                                                                  "stage, each key of its recipe")
-    approximated: list[str] = Field(default_factory=list, description="each line written another way")
-    unsupported: list[str] = Field(default_factory=list, description="each line its engine cannot take, by its origin")
-    unchecked: list[tuple[str, str | None]] = Field(default_factory=list, description="each line written by a row no "
-                                                    "run has checked: its map key, and its level or choice")
+    unsupported: list[str] = Field(default_factory=list, description="each line its engine lacks, by its origin")
 
 
-def outcomes(record: Record, engine: Any) -> Outcomes:
-    """What the stage of ``record`` says of its lines, read from its record alone, and from the map of
-    ``engine`` — its one loader's answer — for whether a row is checked, which no record holds
-    (translation.md § 5; models.md § 10.1): a solve's — each line of its writer input at every set, its
-    worst at least `unproven`, no proof being built; a mesh stage's — each key of its recipe its document
-    states, by its mesher's row's outcome, which no proof covers; none for any other."""
-    if record.tool is not None and record.tool.recipe is not None and record.documents.recipe is not None:
-        recipe = record.documents.recipe.model_dump(mode="json")
-        stated = {k: o for k, o in record.tool.recipe.items() if recipe.get(k) not in (None, {}, [])}
-        said = lambda o: [k for k, x in stated.items() if x == o]
-        return Outcomes(worst=max([form.EXACT, *stated.values()], key=WORST.index),
-                        left_out=said(form.LEFT_OUT), approximated=said(form.APPROXIMATED))
+def outcomes(record: Record) -> Outcomes:
+    """What the stage of ``record`` says of its lines, read from its record alone (translation.md § 5;
+    models.md § 10.1): a solve's — each line of its writer input, at every set, that its engine lacks,
+    its row holding the reason; none for any other."""
     written = record.documents.writer_input
-    if not written:
-        return Outcomes()
-    held = [h.model_dump(mode="json") for h in written]
-    lines = [line for h in held for line in h["lines"]]
-    formulations = list(dict.fromkeys(p["formulation"] for h in held for s in h["steps"] for p in s["physics"]))
-    by = lambda o: list(dict.fromkeys(line["address"] for line in lines if line["row"]["outcome"] == o
-                                      and line["address"] is not None))
-    unchecked = list(dict.fromkeys(
-        (line["key"], line["row"]["at"]) for line in lines
-        if line["made"] == form.ROW and line["row"]["outcome"] in form.WRITTEN and engine is not None
-        and (r := engine.row(formulations, line["key"], line["row"]["at"])) is not None and r.checked is None))
-    reached = [line["row"]["outcome"] for line in lines]
-    return Outcomes(worst=max([UNPROVEN, *reached], key=WORST.index), left_out=by(form.LEFT_OUT),
-                    approximated=by(form.APPROXIMATED), unsupported=by(form.UNSUPPORTED), unchecked=unchecked)
+    every_line = [line for h in written or () for line in h.model_dump(mode="json")["lines"]]
+    return Outcomes(unsupported=list(dict.fromkeys(line["address"] for line in every_line
+                                                   if line["row"]["lacks"] is not None and line["address"] is not None)))
 
 
-def outcomes_said(o: Outcomes, engine: str | None) -> Sentence:
-    """A stage's outcomes in words, the one way `case show`, `result show` and a stage's card say them
+def outcomes_said(o: Outcomes) -> Sentence:
+    """A stage's outcomes in words, the one way `case show` and a stage's card say them
     (translation.md § 5; models.md § 10.1; web.md § 7.6), a sentence formed by the message renderer,
-    which each surface draws: its worst, with each line `unsupported`; each line left out; each
-    written another way; and each written by a row no run has checked, with the note of such a row;
-    an empty one for a stage of no line."""
-    if o.worst is None:
-        return Sentence.plain("")
-    out = [say("{worst}: {lines}", worst=Sentence.plain(o.worst), lines=o.unsupported) if o.unsupported
-           else Sentence.plain(o.worst)]
-    out += [say("left out: {lines}", lines=o.left_out)] if o.left_out else []
-    out += [say("written another way: {lines}", lines=o.approximated)] if o.approximated else []
-    out += [say("{rows}: {note}", rows=[f"{key} at {at}" if at else key for key, at in o.unchecked],
-                note=inputs.not_checked(engine))] if o.unchecked else []
-    return lines(out, "; ")
+    which each surface draws: each line its engine lacks; an empty one for a stage of none."""
+    return say("{code}: {lines}", code=Sentence.plain(form.UNSUPPORTED), lines=o.unsupported) if o.unsupported \
+        else Sentence.plain("")

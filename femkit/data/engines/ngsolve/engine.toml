@@ -5,7 +5,12 @@
 # (`femkit/programs/engines/program/tables.py`, translation.md § 12.1), listed nowhere here.
 
 formulations = ["electrostatics"]
+# Your own options, a study's `[ngsolve.<call>]`, each a keyword argument of the call (models.md § 5.1).
+options = "NGSolve's own options, by NGSolve's own names, handed to NGSolve as you write them"
 units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K", amount = "mol", luminous_intensity = "cd" }
+# Your drawn unit throughout: the mesh as it is, and each value in its row's unit with each metre read as
+# your drawn unit, F/mm where you draw in mm (translation.md § 6.4).
+lengths = "drawn"
 # What every input states, each the handed value an entry spells, by its handle: its mesh, and the
 # file its nodes are exported to (artifacts.toml, the one home of that name).
 states = ["mesh", "writes:solve/nodes-npz"]
@@ -15,6 +20,15 @@ states = ["mesh", "writes:solve/nodes-npz"]
 [parser]
 path = "programs/engines/ngsolve/parser.py"
 solve = "programs/engines/ngsolve/solve.py"
+
+# The calls of femkit's library for NGSolve that take your own options, each by the name a study's
+# `[ngsolve.<call>]` gives it: the NGSolve function it calls, which takes each entry as a keyword argument
+# after femkit's own, so yours win (translation.md § 12.1).
+[calls]
+space = "ngsolve.FESpace"
+bilinearform = "ngsolve.BilinearForm"
+linearform = "ngsolve.LinearForm"
+inverse = "Inverse, of the assembled matrix"
 
 # Its route (definitions.md § 4): Netgen's meshing of the geometry, whose mesh NGSolve reads as it is,
 # then the solve; and, for a mesh the component's script writes, the pass-through, then Netgen's reader
@@ -29,14 +43,16 @@ stages = [{ kind = "mesh", tool = "given" }, { kind = "convert", tool = "readgms
 kind = "solve"
 loop = "femkit"                       # each set of a case's loop its own input, run in turn (jobs.md § 5.6)
 
-# The rows of femkit's own values (translation.md § 6.4): the mesh's file, the coordinates' scaling
-# from the frame's unit, and the file its nodes are exported to, each under its key in `[case]`. Every
-# measured run read its mesh and had its nodes read back; the run `scaled`, the square drawn in
-# centimetres, held its scaling.
+# The rows of femkit's own values (translation.md § 6.4), each under its key in `[case]`: the mesh's
+# file; the coordinates' scaling from your drawn unit to metres, by which the library writes each node's
+# coordinates in metres; the file its nodes are exported to; the mesh report's name, from which the
+# library reads each group's regions, taking a group as their union (geometry.md § 5.1); the geometry
+# order the library bends the mesh to; and the name of the geometry's shapes it bends it from, where
+# the route gives them.
 [femkit]
-mesh = { outcome = "exact", section = "case", keyword = "mesh", sign = 1, unit = "1", checked = "potential" }
-scaling = { outcome = "exact", section = "case", keyword = "scaling", sign = 1, unit = "1", checked = "scaled" }
-results = { outcome = "exact", section = "case", keyword = "export", sign = 1, unit = "1", checked = "potential" }
-# The mesh report's name, from which the library reads each group's regions, taking a group as their
-# union (geometry.md § 7.1).
-report = { outcome = "exact", section = "case", keyword = "report", sign = 1, unit = "1", checked = "shared" }
+mesh = { section = "case", keyword = "mesh", sign = 1, unit = "1" }
+scaling = { section = "case", keyword = "scaling", sign = 1, unit = "1" }
+results = { section = "case", keyword = "export", sign = 1, unit = "1" }
+report = { section = "case", keyword = "report", sign = 1, unit = "1" }
+order = { section = "case", keyword = "order", sign = 1, unit = "1" }
+shapes = { section = "case", keyword = "shapes", sign = 1, unit = "1" }

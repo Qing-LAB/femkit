@@ -5,7 +5,7 @@
 **Status:** accepted (2026-11-25). The `ngsolve` environment was rebuilt
 with OpenCASCADE that day (decision 5). It amends decision 1 of
 [ADR 0012](0012-one-mesh-path.md) for a geometry order above 1 in NGSolve.
-Built with plan § 4, checklist item 14g, at order 1. It is amended:
+Built with plan § 4, checklist item 14g, at order 1, and with T, slice 2, at order 2. It is amended:
 
 - by [ADR 0027](0027-the-translation.md) (decision 1), in decisions 1 and
   4: Netgen meshes for NGSolve at every geometry order, as NGSolve's plan
@@ -14,7 +14,7 @@ Built with plan § 4, checklist item 14g, at order 1. It is amended:
   [ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 1)
   until then, gives way to each engine's own mesh of the one geometry. The
   route is no hand-over and no mesher's data of its own, but a route of
-  NGSolve's plan ([`geometry.md`](../contracts/geometry.md) § 8;
+  NGSolve's plan ([`mesh.md`](../contracts/mesh.md) § 3;
   [`definitions.md`](../contracts/definitions.md) § 4). Each engine meshes
   its own way, so whether Elmer can take Netgen's mesh is no longer asked;
 - by ADR 0027 decision 17, in its consequence on a mesh-convergence axis:
@@ -24,17 +24,33 @@ Built with plan § 4, checklist item 14g, at order 1. It is amended:
   of its own in NGSolve's plan, run in `ngsolve`, never inside the solve;
 - by the person, 2026-12-17 ("your recommendations, go ahead", the answer
   to how femkit hands Netgen a growth it cannot mesh): decision 6 and its
-  alternatives, below.
+  alternatives, below;
+- by the person, 2026-12-21 ("acknowledge that you know nothing better than
+  the user, and expose this all as options/parameters as standard interface
+  for the user to figure out and setup"; "those errors are fine by
+  themselves but so what? user will detect them and will do something about
+  it"), in decision 6: Netgen is handed `sizes` and `growth` as written,
+  with no row and no outcome, and its words of giving up are left in the
+  run's log for the person to read; and in its consequences, a component's
+  own mesh at order 2 is no longer refused in NGSolve ([`mesh.md`](../contracts/mesh.md) §§ 1, 3);
+- by the person, 2026-12-21 ("provide a standard workflow to go from
+  geometry to a mesh that will be understood by the corresponding engine"),
+  in decision 1: Netgen gives the geometry's shapes on with its mesh, and
+  NGSolve's solve reads the mesh as it is, sets the shapes as its geometry
+  and bends it to the case's geometry order, at every order; NGSolve takes
+  every value in the drawn unit, so its mesh is never rescaled
+  ([`mesh.md`](../contracts/mesh.md) § 3;
+  [`translation.md`](../contracts/translation.md) § 6.4).
 
 **Authority:** the reasons and the alternatives only;
-[`geometry.md`](../contracts/geometry.md) § 8 owns the rules
+[`mesh.md`](../contracts/mesh.md) § 3 owns the rules
 
 ## Context
 
 The bowtie's field enhancement is set at its rounded metal tips: a mesh
 whose faces cut straight across a curved surface changes the very geometry
 the study measures. A mesh recipe's `order = 2` asks for elements bent onto
-the true surface ([`geometry.md`](../contracts/geometry.md) § 6), and ADR 0012
+the true surface ([`mesh.md`](../contracts/mesh.md) § 1), and ADR 0012
 left open whether each engine's route keeps it.
 
 Measured on this workstation on 2026-11-25 (Gmsh 4.15.2, Elmer 26.2, NGSolve
@@ -104,7 +120,10 @@ and Netgen 6.2.2606):
    Netgen meshes only below a growth of 1. Where Netgen writes that it gave
    up, the mesh stage fails with Netgen's words, read from the run's log by
    the mesh's check, and no stage takes the mesh: a broken mesh never gets
-   through ([`geometry.md`](../contracts/geometry.md) §§ 6, 8).
+   through ([`mesh.md`](../contracts/mesh.md) §§ 1, 3). *Amended
+   2026-12-21:* both are handed as written, with no row and no outcome; no
+   check reads Netgen's words, which stay in the run's log for the person
+   to read, and the mesh stage ends as Netgen exits (above).
 
 ## Alternatives not chosen
 
@@ -146,7 +165,9 @@ and Netgen 6.2.2606):
 - A recipe value Netgen takes another way than the recipe means — a size on
   a group, or how fast sizes grow from it (decision 6) — is a match line,
   `approximated` ([`models.md`](../contracts/models.md) § 6.2), shown before
-  anything runs.
+  anything runs. *Amended 2026-12-21:* Netgen is handed both as written, the
+  sizes as `maxh` on each group's shapes and the growth as `grading`, with
+  no row and no outcome (above).
 - Measured 2026-11-25: Netgen 6.2.2606 builds against OpenCASCADE 7.9.3 and
   `netgen.occ` loads; it reads STEP, BREP and IGES, not `.xao` ("Valid formats
   are: step, stp, brep, iges"), and Gmsh's BREP and STEP keep no group names.
@@ -154,10 +175,11 @@ and Netgen 6.2.2606):
   every group's name onto Netgen's shapes from the geometry step's
   `groups.json` — by each piece's centre and measure, measured that day to
   match one for one where Netgen's own order does not
-  ([`geometry.md`](../contracts/geometry.md) § 8).
-- Until the route is built (plan § 4, T, slice 2, step 7), a study at
-  geometry order 2 is refused at prep in NGSolve, `no-input`, since no
-  stage of its route makes that order
-  ([`workflow.md`](../contracts/workflow.md) § 2.2).
+  ([`mesh.md`](../contracts/mesh.md) § 3).
+- Netgen's mesh is made at order 1, and the solve bends it to the
+  geometry order: it takes the geometry's shapes, which Netgen gives on,
+  from the run its mesh was made from
+  ([`workflow.md`](../contracts/workflow.md) § 2.1;
+  [`mesh.md`](../contracts/mesh.md) § 3).
 - The rebuild changed `ngsolve`'s install fingerprint: it was validated again
   that day, every check passing.

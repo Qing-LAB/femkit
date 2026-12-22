@@ -61,6 +61,15 @@ never rows ([ADR 0033](0033-a-finding-is-a-fact.md), amended the same day;
 [`translation.md`](../contracts/translation.md) § 8). Built with step 4b of
 checklist item 14e: each map's load check holds it.
 
+Decisions 4, 5 and 6 are amended on 2026-12-21, the person's ("acknowledge
+that you know nothing better than the user, and expose this all as
+options/parameters as standard interface for the user to figure out and
+setup"; "those errors are fine by themselves but so what? user will detect
+them and will do something about it"): a row writes its line or says why
+the engine lacks it, `unsupported`, with no `exact`, `approximated` or
+`left_out`, and no row names a run that checked it
+([`translation.md`](../contracts/translation.md) §§ 5, 8).
+
 **Authority:** the reasons only.
 [`translation.md`](../contracts/translation.md) owns the rules.
 
@@ -302,7 +311,8 @@ such that user would have the right hint when he edits the script?"
     `left_out` and unchecked lines), 11.1, 12 and 13;
   - [`geometry.md`](../contracts/geometry.md) §§ 2–3 (the JSON of inputs and
     `[inputs.definitions]` give way to `defs`; the script is read without
-    running it) and § 8 (`keeps`; the recipe's rows on the meshers);
+    running it); [`mesh.md`](../contracts/mesh.md) § 3 (`keeps`; the
+    recipe's rows on the meshers);
   - [`definitions.md`](../contracts/definitions.md) §§ 1, 2.2, 4; [`envs.md`](../contracts/envs.md) § 3.2
     (the tree, the loader's rules, the environment file's keys, the plan's
     home);

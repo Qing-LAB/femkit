@@ -7,8 +7,10 @@ library find each section by it, in a run.
 
     [case]                                       the case: the schema, the mesh's file, the mesh
                                                  report's file, the dimension, the coordinates'
-                                                 scaling, the steps in the order to solve them, and
-                                                 the file the solve exports to
+                                                 scaling, the geometry order of the mesh, the
+                                                 geometry's shapes' file where the route gives them,
+                                                 the steps in the order to solve them, and the file
+                                                 the solve exports to
     [constants]                                  the case: each constant the physics take, by its name
     [steps.<step>]                               a step: its kind, its physics and the steps it takes from
     [steps.<step>.numerics]                      a step: its element, its order and its solver
@@ -19,6 +21,9 @@ library find each section by it, in a run.
                                                  `flux`, `source`, `coefficient` (each property by its
                                                  name), or `natural`, which no function takes and holds
                                                  no key
+    [options.<call>]                             the case: your own options for one call of the engine's
+                                                 library, by the call's name, each handed to it as a
+                                                 keyword argument as written, after femkit's own
 
 So a physics is never named as a key or a section of its step: `kind`, `physics`, `takes_from`,
 `numerics` (`taken`).
@@ -57,19 +62,25 @@ STEPS = "steps"
 
 #: The keys the engine's library and the main loop read, by section. A `coefficient` section's keys
 #: are the properties, by their names in the property list, and `[constants]`' the constants, by the
-#: formulation's names; `natural` holds none.
-SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, ORDER, EXPORT = (
-    "schema", "mesh", "report", "dimension", "scaling", "steps", "export")
+#: formulation's names; `natural` holds none. `[case]`'s shapes stand where the route gives them
+#: (translation.md § 12.1).
+SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, GEOMETRY_ORDER, SHAPES, STEPS_KEY, EXPORT = (
+    "schema", "mesh", "report", "dimension", "scaling", "order", "shapes", "steps", "export")
 KIND, PHYSICS_KEY, TAKES_FROM = "kind", "physics", "takes_from"
 FORMULATION, UNKNOWN, MEANING = "formulation", "unknown", "meaning"
 ELEMENT, DEGREE, SOLVER = "element", "order", "solver"
 VALUE = "value"
-KEYS = {CASE: (SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, ORDER, EXPORT), STEP: (KIND, PHYSICS_KEY, TAKES_FROM),
+KEYS = {CASE: (SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, GEOMETRY_ORDER, SHAPES, STEPS_KEY, EXPORT),
+        STEP: (KIND, PHYSICS_KEY, TAKES_FROM),
         NUMERICS: (ELEMENT, DEGREE, SOLVER), PHYSICS: (FORMULATION, UNKNOWN, MEANING), FIXED: (VALUE,), FLUX: (VALUE,),
         SOURCE: (VALUE,), NATURAL: ()}
 
 #: What a physics is never named, since its step's table holds them.
 taken = frozenset({*KEYS[STEP], NUMERICS})
+
+#: The table of your own options, a table for each call of the engine's library by the call's name
+#: (translation.md § 12.1): beside the sections, never one of them, since no row of a map writes in it.
+OPTIONS = "options"
 
 #: A key TOML writes bare.
 BARE = re.compile(r"[A-Za-z0-9_-]+")
@@ -126,6 +137,18 @@ def groups(case: dict, section: str, step: str, physics: str) -> dict[str, dict]
     if SECTIONS.get(section) != form.GROUP:
         raise ValueError(f"{section!r} is no section of a group")
     return _at(case, path(PHYSICS, step, physics) + (section,)) or {}
+
+
+def options_heading(call: str) -> str:
+    """The heading of your own options for ``call`` as the tables write it, `options.inverse`: the
+    section of each one's `used` key (models.md § 9.1)."""
+    return ".".join(named(name) for name in (OPTIONS, call))
+
+
+def options(case: dict, call: str) -> dict:
+    """Your own options for ``call`` in the tables ``case``, each by its name, as written; none where
+    the tables hold none."""
+    return _at(case, (OPTIONS, call)) or {}
 
 
 def _at(case: dict, names: tuple[str, ...]) -> dict | None:

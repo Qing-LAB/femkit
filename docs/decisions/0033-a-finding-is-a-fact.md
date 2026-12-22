@@ -4,7 +4,7 @@
 
 **Status:** accepted (2026-12-02), the person's. It amends
 [ADR 0008](0008-one-model-declared-abilities.md): decisions 3–5. It withdraws the places
-of [`geometry.md`](../contracts/geometry.md) § 7 as a rule, with the place
+of [`geometry.md`](../contracts/geometry.md) § 5 as a rule, with the place
 [ADR 0025](0025-one-engine-per-study-observables-after.md) decision 8 hands
 each group and the one
 [ADR 0016](0016-every-step-runs-from-a-run-folder.md)'s consequences have
@@ -35,6 +35,7 @@ is an error of `project check` too, `wrong-element`, never an
 
 **Authority:** the reasons only. [`models.md`](../contracts/models.md),
 [`geometry.md`](../contracts/geometry.md),
+[`mesh.md`](../contracts/mesh.md),
 [`materials.md`](../contracts/materials.md),
 [`projects.md`](../contracts/projects.md),
 [`web.md`](../contracts/web.md), [`workflow.md`](../contracts/workflow.md)

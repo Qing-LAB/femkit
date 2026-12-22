@@ -168,8 +168,7 @@ work.
 - **What is not measured keeps working.** femkit prepares what the person
   wrote and never refuses on an engine's behalf what no measurement shows the
   engine cannot do: a setting, a shape or an element no run has proven yet is
-  said to be not measured, where the person reads it, and is prepared all the
-  same; a refusal is kept for what was measured to fail. A refusal added where
+  prepared all the same; a refusal is kept for what was measured to fail. A refusal added where
   femkit worked before is a defect (the person, 2026-12-01: "you are neither
   elmer nor any other engine"). Whether and how an engine takes a component
   is the translation's to say, for its own engine, and the workflow takes

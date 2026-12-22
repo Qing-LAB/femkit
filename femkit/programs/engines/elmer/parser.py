@@ -11,8 +11,13 @@ formats, by the one API of `femkit/programs/engines/parsing.py`.
   Condition. It writes each line in its row's section, placed for its group, its physics or the
   case: `keyword = value`, Elmer's Header as `keyword value`; each value by its type, its sign as
   Elmer writes a negation, `Real $ -(v)`, each word as Elmer writes its words; a row's hook where the
-  row names one — the mesh's folder, `Mesh DB "." "mesh"`; a `left_out` line's note where the line
-  would stand; a row with no keyword, its section alone, naming its group. It decides nothing and
+  row names one — the mesh's folder, `Mesh DB "." "mesh"`; a row with no keyword, its section alone,
+  naming its group. Each of your own options, a study's `[elmer.<section>]`, it writes as a line of
+  that section, `Keyword = value`, a text as you wrote it, after femkit's lines: once for the case,
+  for each physics, or, in a section written for each group, in its group's alone — its section
+  written there for it where femkit writes none. Where femkit writes the same keyword in that
+  section, by Elmer's rule of keywords, whatever their case, yours stands in its place, femkit's
+  value its parameter's default. It decides nothing and
   refuses nothing; every measured form of Elmer's input it writes is models.md § 9.1's.
 - `status(run)` — Elmer's log and exit code to the run-status record: the values it resolved,
   echoed after `ListEchoKeywords`; each linear iteration's residual; each solve's `ComputeChange`
@@ -85,6 +90,15 @@ def _spell(value) -> str:
     return f'"{value}"'
 
 
+def _yours(value) -> str:
+    """One of your own options' values in Elmer's syntax: a text as you wrote it, quotes and all,
+    since only you know whether Elmer reads it as a word, `Iterative`, or a quoted text, `"case"`;
+    a number and a truth as every handed value is; several, one after another."""
+    if isinstance(value, (list, tuple)):
+        return " ".join(_yours(v) for v in value)
+    return value if isinstance(value, str) else _spell(value)
+
+
 def _spelled(line: form.Line) -> str:
     """What a line's keyword takes, as Elmer writes it: its row's word as Elmer writes its words; else
     its value, negated in Elmer's own syntax where its row's sign is `-1` (`NEGATED`)."""
@@ -122,13 +136,21 @@ def write(writer_input: form.WriterInput) -> form.Form:
             return physics
         return [(s, p, g) for g in groups for s, p in physics]
 
+    own: dict[tuple[str, tuple], list[form.Option]] = {}     # each of your own options, by its place in the input
+    for o in writer_input.options:
+        for at in where(o.place):
+            if o.group is None or at[2] == o.group:
+                own.setdefault((o.place, at), []).append(o)
+
     def held(section: str, at: tuple) -> bool:
-        """Whether a section is written at ``at``: a line placed there, or one of the grammar's own — a
-        body for each body a line names, an equation for each physics."""
+        """Whether a section is written at ``at``: a line or an option of yours placed there, or one of
+        the grammar's own — a body for each body a line or an option names, an equation for each
+        physics."""
         if section == BODY:
-            return groups[at[2]].level == documents.BODY and any(
-                (s, at) in placed for s in writer_input.sections if writer_input.sections[s] == form.GROUP)
-        return section == EQUATION or (section, at) in placed
+            return (BODY, at) in own or groups[at[2]].level == documents.BODY and any(
+                (s, at) in placed or (s, at) in own
+                for s in writer_input.sections if writer_input.sections[s] == form.GROUP)
+        return section == EQUATION or (section, at) in placed or (section, at) in own
 
     numbered: dict[tuple[str, tuple], int] = {}
     counts: dict[str, int] = {}
@@ -140,6 +162,7 @@ def write(writer_input: form.WriterInput) -> form.Form:
             numbered[(section, at)] = counts[word]
     members: list[form.Section] = []
     rows: dict[int, list[form.Row]] = {}
+    yours: list[form.Row] = []
     for section, at in order:
         word, numbers = HEADINGS[section]
         heading = f"{word} {numbered[(section, at)]}" if numbers else word
@@ -154,24 +177,31 @@ def write(writer_input: form.WriterInput) -> form.Form:
         if section == EQUATION:
             solvers = [str(numbered[(SOLVER, at)])] if (SOLVER, at) in numbered else []
             entries.append(form.Entry(line=f"Active Solvers({len(solvers)}) = {' '.join(solvers)}", own=True))
+        mine = own.get((section, at), [])
+        named_ = {o.name.lower() for o in mine}
+        stood: dict[str, tuple[str, tuple[str, ...]]] = {}        # femkit's line each of yours stands in place of
         for index, line in placed.get((section, at), []):
-            if line.row.outcome == form.LEFT_OUT:  # its note where the line would stand, and what was asked
-                entry, row = form.left_out(line, heading, _spelled)
-                entries.append(entry)
-                rows.setdefault(index, []).extend([row] if row is not None else [])
-                continue
             if line.row.keyword is None:          # a row with no keyword: its section alone, naming its group
                 continue
             for keyword, text, handles in form.spelled(line, sys.modules[__name__], _spelled):
+                if keyword.lower() in named_:     # yours of the same keyword: written in its place
+                    was = stood.get(keyword.lower(), ("", ()))
+                    stood[keyword.lower()] = (was[0] or text, (*was[1], *handles))
+                    continue
                 entries.append(form.Entry(line=f"{keyword} {text}" if section in BARE else f"{keyword} = {text}",
                                           handles=handles))
                 row = form.parameter(line, handles, heading, keyword, text)
                 if row is not None:
                     rows.setdefault(index, []).append(row)
+        for o in mine:
+            text, (default, replaced) = _yours(o.value.value), stood.pop(o.name.lower(), (None, ()))
+            entries.append(form.Entry(line=f"{o.name} {text}" if section in BARE else f"{o.name} = {text}",
+                                      handles=(o.value.handle,), replaces=replaced))
+            yours.append(form.Row(handle=o.value.handle, section=heading, keyword=o.name, default=default, asked=text))
         members.append(form.Section(heading, tuple(entries)))
     return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT, close=CLOSE)},
                      command=("ElmerSolver", INPUT), writes=writer_input.writes,
-                     parameters=tuple(r for i in sorted(rows) for r in rows[i]))
+                     parameters=(*(r for i in sorted(rows) for r in rows[i]), *yours))
 
 
 # ------------------------------------------------------------------ status
@@ -300,11 +330,8 @@ def read(source: "parsing.Source"):
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
 #: beside it (models.md § 9.1): the case's lines, before any engine — the one case every parser's
 #: write fixture names, `engines/fixtures/` — which the match gives the write, and the entries its
-#: form must hold, each section's by its heading; the runs that measured each row
-#: of its map, 2026-11-29 with Elmer 26.2, the run `scaled` 2026-12-15 (models.md § 6.1); and logs and
-#: results Elmer 26.2 wrote, measured 2026-11-28.
+#: form must hold, each section's by its heading; and logs and results Elmer 26.2 wrote, 2026-11-28.
 FIXTURES = (
-    parsing.Fixture("write", {"measured": "measured.json"}, {}),
     parsing.Fixture("write", {"lines": "lines.json"},
                     {"Header": ['Results Directory "results"'], "Solver 1": ['Element = "n:1"'],
                      "Solver 2": ['Output File Name = "case"'],

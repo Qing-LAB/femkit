@@ -6,11 +6,10 @@ of two files of the store (`compare.compare`). Each outcome is data: each number
 one rule of a number the store holds and converted by the one conversion between two units
 (`Units.between`; core.md §§ 11, 12) — an observable's value in the unit models.md § 3 shows it in, a complex one
 `[real, imaginary]`; a coordinate of an array in the unit it was declared in; the case's point, each
-axis's value with its axis's unit — each a number beside its unit, or a name; its solve's outcomes
-as its record holds them (`identity.outcomes`; models.md § 10.1), and whether its solve converged.
-Only its report writes them, each number by the one writer of a number (`sentence.number_text`), the
-outcomes by the one function that says them (`identity.outcomes_said`), each column named by data
-(`view.column`) its help one of the operation's own lines. The fields both commands' rows hold are
+axis's value with its axis's unit — each a number beside its unit, or a name; and whether its solve
+converged. Only its report writes them, each number by the one writer of a number
+(`sentence.number_text`), each column named by data (`view.column`) its help one of the operation's
+own lines. The fields both commands' rows hold are
 each declared once, on a model the rows build on; the cases each shows are chosen by one selection,
 `_cases`, every case or the one `CASE` names; and the table of the cases with no result yet is
 written by one function, `_waiting`.
@@ -25,8 +24,7 @@ for each observable, A's value and B's, A the engine named first, A − B, and |
 exact, from the two numbers the store holds, converted into the shown unit once; an array point by
 point where both hold the same coordinates, its largest difference in size held with its sign and
 its point — for one case every point kept, for every case a next step comparing it alone — and
-named, never compared, where they differ; and each side's outcomes, whether its solve converged,
-and its mesh: each group the parts' scripts read (the one static reader, `scripts.groups_read`)
+named, never compared, where they differ; and whether each side's solve converged, and its mesh: each group the parts' scripts read (the one static reader, `scripts.groups_read`)
 with its elements as the engine's mesh report its observe run took holds them, or, where that report
 does not read, the finding that says why. It judges nothing. Its stages are found by the study's
 workflow graph in each engine, through the workflow's one public way (`chosen.flowed`), the cases
@@ -60,7 +58,7 @@ from femkit.results.requests import RESULT_COMPARE, RESULT_SHOW, ResultCompareRe
 from femkit.jobs import flow, prepare, runs
 from femkit.jobs.requests import STUDY_FLOW
 from femkit.jobs.writing import Placed
-from femkit.workflow import chosen, identity
+from femkit.workflow import chosen
 
 
 #: A number as a result holds it: a real one as itself, a complex one its real and imaginary parts.
@@ -110,11 +108,8 @@ class OfArray(OfObservable):
 
 
 class OfSolve(Model):
-    """What a solve says beside its results (models.md §§ 9.1, 10.1): its outcomes, and whether it
-    converged."""
+    """What a solve says beside its results (models.md §§ 9.1, 10.1): whether it converged."""
 
-    outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="what its solve's lines became, "
-                                        "from its record", json_schema_extra={"doc": "translation.md § 5"})
     converged: str = Field(default="", description="whether its solve converged, as the engine says",
                            json_schema_extra={"doc": "models.md § 9.1"})
 
@@ -193,13 +188,13 @@ class ResultShow(StudyResults):
         each observable a column named by it (models.md § 11.1); then each array whole, a column for
         each coordinate and one for its value; then each case with no result yet, with its stage's
         state, or the finding that says why its observables do not read — each number written by the
-        one writer of a number, each outcome by the one function that says them."""
+        one writer of a number."""
         shown = [r for r in self.rows if r.observable]
         waiting = [r for r in self.rows if not r.observable]
         blocks: list[Any] = [view.Text(text=reports.line(RESULT_SHOW, "results", study=self.study, engine=self.engine,
                                                          cases=say(count(len({r.case for r in shown}), "case"))))]
         if shown and self.case is not None:
-            columns = ("case", "point", "observable", "value", "outcomes", "converged")
+            columns = ("case", "point", "observable", "value", "converged")
             blocks.append(view.Table.of(ResultRow, [{**self._cells(r), "observable": r.observable,
                                                      "value": _value(r)} for r in shown], *columns))
         elif shown:
@@ -220,22 +215,21 @@ class ResultShow(StudyResults):
         return view.Report(blocks=blocks)
 
     def _cells(self, r: ResultRow) -> dict[str, Any]:
-        """A row's case, point, outcomes and whether it converged, as its report hands them to its
-        table's cells (`view.cell`)."""
-        return {"case": cases.short(r.case), "point": _point(r.point),
-                "outcomes": identity.outcomes_said(r.outcomes, self.engine), "converged": r.converged}
+        """A row's case, point and whether it converged, as its report hands them to its table's cells
+        (`view.cell`)."""
+        return {"case": cases.short(r.case), "point": _point(r.point), "converged": r.converged}
 
     def _by_case(self, rows: list[ResultRow]) -> view.Table:
         """Every case's observables (models.md § 11.1): a row for each case — its ID, its point, each
         observable's value in a column of its own, named by it, in the reading order, an array said by
-        the dimensions it lies over — and its solve's outcomes and whether it converged."""
+        the dimensions it lies over — and whether its solve converged."""
         observed = {n: view.column(ResultRow, "value", name=n, operation=RESULT_SHOW, unit=u)
                     for n, u in {r.observable: r.unit for r in rows}.items()}
         held: dict[str, dict[str, str]] = {}
         for r in rows:
             held.setdefault(r.case, self._cells(r))[observed[r.observable].key] = _value(r)
         return view.Table.over([view.column(ResultRow, "case"), view.column(ResultRow, "point"), *observed.values(),
-                                view.column(ResultRow, "outcomes"), view.column(ResultRow, "converged")],
+                                view.column(ResultRow, "converged")],
                                held.values())
 
 
@@ -364,7 +358,7 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
                 _, _, unit = _shown_in(c, variable.attributes, display)
                 if variable.dimensions:
                     rows.append(ResultRow(case=m.id, point=point, observable=name, unit=unit,
-                                          dimensions=variable.dimensions, outcomes=r.outcomes, converged=r.converged))
+                                          dimensions=variable.dimensions, converged=r.converged))
                     if req.case is not None:
                         arrays.append(_array(c, m.id, name, held, display))
                     else:
@@ -374,7 +368,7 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
                     continue
                 rows.append(ResultRow(case=m.id, point=point, observable=name, unit=unit,
                                       value=_held(c, variable.values, variable.attributes, unit),
-                                      outcomes=r.outcomes, converged=r.converged))
+                                      converged=r.converged))
     return ResultShow(project=opened.project.name, study=req.study, engine=req.engine, case=req.case, rows=rows,
                       arrays=arrays,
                       next=[*alone.values(), actions.command(STUDY_FLOW, project=opened.project.name, study=req.study,
@@ -427,9 +421,8 @@ class ComparedValue(Paired, OfArray, AtPoint):
 
 
 class ComparedSolve(Unread, OfSolve, OfEngine, OfCase):
-    """One engine's solve of a compared case, beside the difference (models.md § 11.1): its outcomes,
-    whether it converged and its mesh — or, where its mesh report does not read, the finding that
-    says why. Its truncation is none until a study states one, and none is said as nothing."""
+    """One engine's solve of a compared case, beside the difference (models.md § 11.1): whether it
+    converged and its mesh — or, where its mesh report does not read, the finding that says why. Its truncation is none until a study states one, and none is said as nothing."""
 
     mesh: dict[str, int] = Field(default_factory=dict, description="each group the parts' scripts read, with its "
                                  "elements as the engine's mesh report holds them",
@@ -458,12 +451,11 @@ class ResultCompare(StudyResults):
         by its engine, A − B and its relative size, an array said by the dimensions it lies over, its
         largest difference in place of A − B, or that its coordinates differ; then each array compared,
         its largest difference and its point, and, for one case, the whole array, a column for each
-        coordinate, then A, B and A − B; then each engine's solve of each case, with its outcomes,
-        whether it converged and each group's elements, a column named by the group, or the finding
-        that says why its mesh report does not read; then each case not compared, as `result show`
-        says each case with no result yet (`_waiting`), with its engine (models.md § 11.1) — each
-        number written by the one writer of a number, each outcome by the one function that says
-        them."""
+        coordinate, then A, B and A − B; then each engine's solve of each case, with whether it
+        converged and each group's elements, a column named by the group, or the finding that says
+        why its mesh report does not read; then each case not compared, as `result show` says each
+        case with no result yet (`_waiting`), with its engine (models.md § 11.1) — each number
+        written by the one writer of a number."""
         a, b = self.engines
         compared = say(count(len({v.case for v in self.values}), "case"))
         blocks: list[Any] = [view.Text(text=reports.line(RESULT_COMPARE, "compared", study=self.study, a=a, b=b,
@@ -500,10 +492,10 @@ class ResultCompare(StudyResults):
             found = any(s.finding for s in self.solves)
             blocks.append(view.Text(text=reports.line(RESULT_COMPARE, "solves")))
             blocks.append(view.Table.over(
-                [*(view.column(ComparedSolve, k) for k in ("case", "engine", "outcomes", "converged")),
+                [*(view.column(ComparedSolve, k) for k in ("case", "engine", "converged")),
                  *groups.values(), *([view.column(ComparedSolve, "finding")] if found else [])],
                 [{"case": cases.short(s.case), "engine": s.engine,
-                  "outcomes": identity.outcomes_said(s.outcomes, s.engine), "converged": s.converged,
+                  "converged": s.converged,
                   **{col.key: _number(s.mesh[g], ONE) for g, col in groups.items() if g in s.mesh},
                   **({"finding": _said(s)} if found else {})}
                  for s in self.solves]))
@@ -632,7 +624,7 @@ def _mesh(ctx: Context, r: Reading, placed: Mapping[str, Placed], groups: list[s
 @operation(RESULT_COMPARE, result=ResultCompare)
 def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
     """Compare a study's solves in two engines, case by case: each value in both, their difference
-    and its relative size, each solve's outcomes and mesh; one case with its arrays whole. Changes
+    and its relative size, whether each solve converged and its mesh; one case with its arrays whole. Changes
     nothing but the record of an ended job."""
     opened, c, part, derived, _ = chosen.flowed(req, ctx, RESULT_COMPARE)
     t = prepare.machine(req, ctx, opened, req.study, RESULT_COMPARE)
@@ -665,7 +657,7 @@ def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
                                         for g in scripts.groups_read(opened, mine.stage.part)))
             for e, r in zip(engines, compared[0]):
                 mesh, finding = _mesh(ctx, r, both.placed, groups)
-                solves.append(ComparedSolve(case=m.id, engine=e, outcomes=r.outcomes, converged=r.converged,
+                solves.append(ComparedSolve(case=m.id, engine=e, converged=r.converged,
                                             mesh=mesh, finding=finding))
     return ResultCompare(project=opened.project.name, study=req.study, case=req.case, engines=engines,
                          values=values, solves=solves, named=named,

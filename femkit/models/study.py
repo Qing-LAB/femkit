@@ -5,10 +5,9 @@ its check: its own rules, and its pairing, read from the contracts before anythi
 (projects.md § 3, geometry.md § 3).
 
 A study is the problem's design and names no engine: the engine that solves it is chosen when it
-is solved, `study prep --engine` (ADR 0025 decision 1). Which engines can solve it — those whose route for its
-mesh makes a mesh at each geometry order of its cases (`solvers`, by `takes`) — is a fact `project
-check` shows, and `study list` and `study prep --engine` read alike (models.md §§ 5.1, 11.1;
-workflow.md § 2.2).
+is solved, `study prep --engine` (ADR 0025 decision 1). Which engines can solve it — those with a route
+to its mesh (`solvers`) — is a fact `project check` shows, and `study list` and `study prep --engine`
+read alike (models.md §§ 5.1, 11.1; workflow.md § 2.2).
 
 What the pairing finds wrong is said once, in the file that needs changing, at the key that names
 what is wrong (models.md § 5.1): a group the component does not promise at the physics' or the
@@ -35,8 +34,14 @@ Its findings:
   choices those it does; `step-circle` (error), at `steps.<s>.takes_from`: steps taking from each
   other in a circle (models.md § 4.5); the axes' (`axes.py`); each name it cites that names no part
   (`parts.cited`) — the step kind and the element family each whether or not its component is there;
-- on the paired parts, at their keys: `not-promised` (error), at the physics' or recipe's key
-  naming a group the component does not promise — the groups it promises its choices;
+  where an engine's own options go (`_own`): `no-such-tool` (error), at a table named after no
+  engine that takes them — those that do, its choices (`checking.tool_tables`); `no-such-place` (error), at
+  `<engine>.<place>`: a place the engine has none of — its sections, or its library's calls, its
+  choices; `group-needed` (error), at an entry of a section written for each group that is no
+  group's table; `no-group-here` (error), at a table in any other place;
+- on the paired parts, at their keys: `not-promised` (error), at the physics', the recipe's or the
+  study's key naming a group the component does not promise — a group of an engine's own options
+  among them — the groups it promises its choices;
   `wrong-level` (error), at the physics' `conditions.<group>` or `sources.<name>.on`: a condition or
   a source on a group of a level its kind does not stand on — said once for the physics, naming each
   study where it is wrong with its component, the groups each such component promises at a level the
@@ -58,8 +63,7 @@ Its findings:
 from __future__ import annotations
 
 import re
-from fractions import Fraction
-from typing import Annotated, Any, Iterator, Literal
+from typing import Annotated, Any, Iterator, Literal, Union
 
 from pydantic import Field, field_validator, model_validator
 
@@ -70,10 +74,9 @@ from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_refe
 from femkit.core.units import MEMORY_LETTERS, UnitError
 from femkit.core.sentence import Sentence, lines, one_of, say, spoken
 from femkit.definitions.formulations import FAMILIES, Family, FormulationDefinition, building, spoken_space
-from femkit.definitions.engines import Route, mesh_route
+from femkit.definitions.engines import mesh_route
 from femkit.programs.engines.program import tables
 from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
-from femkit.geometry.recipe import ORDER
 from femkit.materials.assign import ASSIGNMENT, DATASETS, PROPERTY
 from femkit.materials.material import ValueDataset, varies_with
 from femkit.models import axes
@@ -81,11 +84,18 @@ from femkit.models.parts import SIZE, Contract, cited, contract, datasets, mater
 from femkit.models import physics
 from femkit.projects import door
 from femkit.projects.addresses import Address
-from femkit.projects.checking import Checking, Registration
+from femkit.projects.checking import Checking, Registration, tool_keys, tool_tables
 from femkit.projects.names import STEP
-from femkit.projects.schemas import VERSION, PartFile
+from femkit.projects.schemas import VERSION, Options, PartFile, ToolOptions, ToolOptionValue
 
 StepName = Annotated[str, Field(pattern=whole(STEP))]   # a step's name: one step of the name rule
+
+#: An engine's own options at one place of its — a section of its input, or a call of femkit's library
+#: for it — each entry as written; in a section written for each group, a table named after a group,
+#: of that group's entries (models.md § 5.1).
+Placed = dict[str, Union[ToolOptionValue, Options]]
+#: An engine's own options, by each place of its they go in.
+EngineOptions = dict[str, Placed]
 
 
 # Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
@@ -247,8 +257,8 @@ class Resources(Model):
 
 class Solve(Model):
     """What belongs to the solve, whatever engine solves it (models.md § 5.1): what each solve asks.
-    What only one engine has — its options, decisions, customizations and truncations — goes under
-    that engine's name, `[solve.<engine>]`, as each is built."""
+    An engine's own options go in the study's table named after it (`Study`); its customizations and
+    truncations, under its name here, `[solve.<engine>]`, as each is built."""
 
     resources: Resources = Field(description="what each solve and its read ask, for one set of the case's loop",
                                  json_schema_extra={"doc": "jobs.md § 1.2"})
@@ -270,10 +280,16 @@ class Observe(Model):
                                  json_schema_extra={"doc": "jobs.md § 1.2"})
 
 
-class Study(PartFile):
+class Study(PartFile, ToolOptions):
     """`studies/<s>.toml`: a component paired with the physics of its steps and a mesh recipe;
-    what varies; what belongs to its solve, whatever engine solves it; and what each kind of its
-    stages asks (models.md § 5.1). It names no engine: the engine is chosen when it is solved."""
+    what varies; what belongs to its solve, whatever engine solves it; what each kind of its
+    stages asks; and, beside them, a table named after an engine of that engine's own options, by
+    each place of its, which the engine that solves takes alone (models.md § 5.1). The engine is
+    chosen when it is solved."""
+
+    __pydantic_extra__: dict[str, EngineOptions] = Field(init=False)
+    OPTIONS_ROW = ("<engine>", "an engine's own options, under its name, a table for each place of the engine's "
+                               "they go in, by its own names, handed to that engine alone as you write them")
 
     schema_: Literal[3] = Field(alias="schema", description=VERSION,
                                 json_schema_extra={"doc": "models.md § 2"})
@@ -316,8 +332,22 @@ def _stated(c: Checking, text: str) -> list[DeclaredKey]:
     field = PhysicsStep.model_fields["kind"]
     steps = c.opened.layout.objects[STEP_TYPE].keys
     named = sorted({p[len(steps)] for p in written_keys(text) if len(p) > len(steps) and p[:len(steps)] == steps})
-    return [DeclaredKey((*steps, step, "kind"), field.description, values=supported, required=field.is_required(),
-                        manual=explained(field)) for step in named]
+    return [*(DeclaredKey((*steps, step, "kind"), field.description, values=supported, required=field.is_required(),
+                          manual=explained(field)) for step in named),
+            *tool_keys(engine_tables(c))]
+
+
+def taking(c: Checking) -> dict[str, Any]:
+    """Each engine that takes its own options from a study, by its name, as its one loader returns it:
+    those whose `engine.toml` states its table's help, `options` (models.md § 5.1)."""
+    return {name: e for name, e in c.engines.items() if e.declared.options}
+
+
+def engine_tables(c: Checking) -> dict[str, str]:
+    """Each engine that takes its own options from a study (`taking`), with the help of its table: the
+    tools the one check of the tables and the page's keys of them are handed (`tool_tables`,
+    `tool_keys`)."""
+    return {name: e.declared.options for name, e in taking(c).items()}
 
 
 def named(opened: door.Opened, field: str, name: str, model: type[Model] = Study) -> door.ProjectPart | None:
@@ -369,7 +399,41 @@ def check(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
     yield from _elements(c, part, data)
     yield from _takes(c, part, data)
     yield from axes.check(c, part)
+    yield from _own(c, part, data)
     yield from _pairing(c, part, data)
+
+
+def _own(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
+    """Where each engine's own options the study states go (models.md § 5.1), the one check of them:
+    a table named after an engine that takes them (`tool_tables`), each of its tables a place of that
+    engine's — a section of its input, a call of femkit's library for it — and, in a section written
+    for each group, each entry a table named after a group, in any other none. What they hold, femkit
+    never reads: the engine is the judge of its own names and values."""
+    takes = taking(c)
+    yield from tool_tables(c, part, engine_tables(c), "engine")
+    for engine, places in data.options.items():
+        e = takes.get(engine)
+        if e is None:
+            continue
+        for place, entries in places.items():
+            if place not in e.places:
+                yield c.issue(part, engine, place, code="no-such-place", choices=closest(place, list(e.places)),
+                              sentence=say("{engine} takes its own options in {places}, not in {place}{meant}",
+                                           engine=engine, places=list(e.places), place=place,
+                                           meant=meant(place, list(e.places))))
+                continue
+            grouped = e.grouped(place)
+            for key, value in entries.items():
+                if grouped and not isinstance(value, dict):
+                    yield c.issue(part, engine, place, key, code="group-needed",
+                                  sentence=say("{engine} writes {place} for each group: put {key} in the table of its "
+                                               "group, {table}", engine=engine, place=place, key=key,
+                                               table=f"[{engine}.{place}.<group>]"))
+                elif not grouped and isinstance(value, dict):
+                    yield c.issue(part, engine, place, key, code="no-group-here",
+                                  sentence=say("{engine} writes {place} for no group: write the entries of {key} in "
+                                               "{table} itself", engine=engine, place=place, key=key,
+                                               table=f"[{engine}.{place}]"))
 
 
 def formulation(c: Checking, step: PhysicsStep) -> tuple[physics.Physics | None, FormulationDefinition | None]:
@@ -507,6 +571,15 @@ def _pairing(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue
         yield from _promised(c, recipe, ("sizes", group), k, group,
                              say("{pairs} this recipe with the component {component}", pairs=pairs,
                                  component=k.part.address.name))
+    for engine, places in data.options.items():          # a group an engine's own options name
+        e = taking(c).get(engine)
+        for place, entries in places.items():
+            if e is None or place not in e.places or not e.grouped(place) or not isinstance(entries, dict):
+                continue
+            for group in (g for g, held in entries.items() if isinstance(held, dict)):
+                yield from _promised(c, part, (engine, place, group), k, group,
+                                     say("{pairs} the component {component}", pairs=pairs,
+                                         component=k.part.address.name))
     yield from _filled(c, part, k, read)
     yield from _varies(c, part, data, k)
 
@@ -572,7 +645,7 @@ def _levels(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
 def _promised(c: Checking, holder: door.ProjectPart, at: tuple[str, ...], k: Contract, group: str,
               here: Sentence) -> Iterator[Issue]:
     """``group``, named at ``at`` of ``holder``, is a group the component promises (geometry.md
-    § 7): one it does not, `not-promised`, the groups it promises its choices."""
+    § 5): one it does not, `not-promised`, the groups it promises its choices."""
     if group not in k.groups:
         would = list(k.groups)
         yield c.issue(holder, *at, code="not-promised", label=group, choices=closest(group, would),
@@ -714,60 +787,23 @@ def _variables(variables: list[str]) -> list[Sentence]:
 
 # ------------------------------------------------------------------ the engines that can solve it
 
-def orders(c: Checking, study: door.ProjectPart, recipe: door.ProjectPart) -> list[int]:
-    """Each geometry order the study's cases have (workflow.md § 2.2): the recipe's, and each value
-    an axis of the study gives the recipe's `order`, read from the axis's declared address."""
-    found = [recipe.data.order]
-    for key, axis in study.data.axes.items():
-        target = axes.target(c, study, key)
-        if isinstance(target, axes.Varied) and target.address == Address(recipe.address.kind, recipe.address.name,
-                                                                         (ORDER,)):
-            for value in axes.values_of(c, study, key):
-                try:
-                    found.append(int(Fraction(str(value))))
-                except (ValueError, ZeroDivisionError):
-                    continue                          # the axis's own finding says why
-    return list(dict.fromkeys(found))
-
-
 def mesh_given(contract: Component) -> bool:
     """Whether a case's mesh is the component's script's own, as its contract declares one: the
-    route to the mesh of an engine it takes (geometry.md §§ 3, 8)."""
+    route to the mesh of an engine it takes (geometry.md § 3; mesh.md § 3)."""
     return contract.outputs.mesh is not None
 
 
-def meshed_order(order: int, contract: Component) -> int:
-    """The geometry order of a case's mesh, its recipe's at ``order`` — or, for the script's own
-    mesh, the order its contract declares (geometry.md § 3)."""
-    return contract.outputs.mesh.order if mesh_given(contract) else order
-
-
-def takes(c: Checking, p: Route, contract: Component, order: int) -> bool:
-    """Whether the engine's route ``p`` makes a mesh at geometry ``order`` for ``contract``'s
-    component: it has a route to the case's mesh, and each of its stages makes that order, its tool
-    found among the declarations of the type its kind names — never by its name alone; an engine
-    with no route to the script's own mesh makes none of it (definitions.md § 4) — the one rule
-    `solvers` and the workflow's prep read."""
-    r = mesh_route(p, mesh_given(contract))
-
-    def tool(kind: str, name: str) -> Any:
-        return c.tools.get(c.stages[kind].tool, {}).get(name) if kind in c.stages else None
-
-    return r is not None and all((f := tool(s.kind, s.tool)) is not None
-                                 and meshed_order(order, contract) in f.orders for s in r.stages)
-
-
 def solvers(c: Checking, study: door.ProjectPart) -> list[str] | None:
-    """The engines that can solve ``study`` (models.md § 5.1): each engine whose route makes a mesh
-    at every geometry order of its cases (`takes`), by name; None where that cannot be told — its
-    component or its recipe does not load, each its own finding."""
+    """The engines that can solve ``study`` (models.md § 5.1): each engine with a route to its case's
+    mesh — from the geometry, or from the mesh its component's script writes, where its contract
+    declares one; an engine with no route to the script's own mesh makes none of it (definitions.md
+    § 4) — by name; None where that cannot be told, its component not loading, its own finding. The
+    one rule the workflow's prep reads."""
     holder = cites(c.opened, "component", study.data.component)
-    recipe = cites(c.opened, "mesh", study.data.mesh)
-    if holder is None or recipe is None or not isinstance(holder.data, Component):
+    if holder is None or not isinstance(holder.data, Component):
         return None
-    used = orders(c, study, recipe)
-    return [engine for engine in sorted(c.engines) if all(takes(c, c.engines[engine].route, holder.data, u)
-                                                          for u in used)]
+    return [engine for engine in sorted(c.engines)
+            if mesh_route(c.engines[engine].route, mesh_given(holder.data)) is not None]
 
 
 KEY = "models.study"   # the key the layout names this schema by (projects.md § 4)

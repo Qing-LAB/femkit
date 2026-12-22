@@ -61,7 +61,7 @@ T and J. It is amended:
 
 **Authority:** the reasons and the alternatives only;
 [`jobs.md`](../contracts/jobs.md) §§ 1–6, [`workflow.md`](../contracts/workflow.md)
-and [`geometry.md`](../contracts/geometry.md) §§ 2, 3, 5, 8 and 10 own the rules
+and [`geometry.md`](../contracts/geometry.md) §§ 2, 3 and 7; [`mesh.md`](../contracts/mesh.md) §§ 2 and 3 own the rules
 
 ## Context
 
@@ -109,7 +109,7 @@ directed that its design be copied (2026-11-25).
    as the earlier tool runs an engine that runs one process.
 2. **Every step is a program wrapped by a contract** — the person's geometry
    script, femkit's standard import script and each mesher's standard
-   meshing script alike ([`geometry.md`](../contracts/geometry.md) §§ 3, 8):
+   meshing script alike ([`geometry.md`](../contracts/geometry.md) § 3; [`mesh.md`](../contracts/mesh.md) § 3):
    its inputs checked before it runs, what it promises checked after. How the
    program ended and what its contract found are two facts, in two files,
    `ended.json` and `checked.json` (the earlier tool's rule); a run finishes

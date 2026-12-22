@@ -66,7 +66,7 @@ def run(engine: str, brought: Brought, case_file: str, messages: str) -> int:
         case = library.load(case_file)
         mesh = library.mesh(case)
         fields: dict[str, dict] = {}
-        for step in library.setting(case, None, None, tables.ORDER):
+        for step in library.setting(case, None, None, tables.STEPS_KEY):
             reporting.step(f"{step}: parts")
             takes = library.setting(case, step, None, tables.TAKES_FROM) \
                 if tables.TAKES_FROM in tables.table(case, tables.STEP, step) else {}

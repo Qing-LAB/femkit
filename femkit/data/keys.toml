@@ -68,20 +68,14 @@ field = "numerics"
 joined = ["element"]          # its choice the family and the degree, `lagrange/1`
 space = "element.family"      # a family that cannot build the unknown's space has no row (models.md § 6.4)
 
-[mesh]
-rows = "mesher"
-describe = "a setting of a mesh recipe, which each mesher's `[recipe]` holds a row for"
-declared = "schema"
-part = "geometry.recipe"
-
 [femkit]
 rows = "engine"
 describe = "nothing: a value femkit hands the engine itself"
 declared = "femkit"
 # The mesh's name as the solve's run reads it, the coordinates' scaling from the frame's unit, the
-# results' file or folder, as `artifacts.toml` declares it, and the mesh report's name as the solve's
-# run reads it: each a value of no unit. The report's is taken by an engine whose library reads each
-# group's regions from it, as NGSolve's takes a group as the union of its regions (geometry.md
-# § 7.1): only such an engine has a row of it (translation.md § 4).
-keys = { mesh = "1", scaling = "1", results = "1", report = "1" }
-taken = ["report"]
+# results' file or folder, as `artifacts.toml` declares it, the mesh report's name as the solve's run
+# reads it, the geometry order of the case's mesh — the recipe's, or a mesh your script writes as its
+# contract declares it — and the name the geometry's shapes are linked under, where the route's last
+# stage gives them: each a value of no unit. An engine has a row of each it takes, and femkit hands
+# each it has a row of and the case has (translation.md § 4).
+keys = { mesh = "1", scaling = "1", results = "1", report = "1", order = "1", shapes = "1" }

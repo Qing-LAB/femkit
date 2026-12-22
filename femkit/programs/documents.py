@@ -1,5 +1,5 @@
-"""The documents a stage's programs are handed and leave (geometry.md §§ 2–8; workflow.md § 2;
-jobs.md §§ 2, 5.1; models.md § 9.1): each defined once, here, with its `schema` number — built and
+"""The documents a stage's programs are handed and leave (geometry.md §§ 2–5; mesh.md §§ 1–3;
+workflow.md § 2; jobs.md §§ 2, 5.1; models.md § 9.1): each defined once, here, with its `schema` number — built and
 checked by this module, written and read through it by every program that runs inside an
 environment.
 
@@ -10,8 +10,7 @@ control process builds a document with `make` and writes it with its own writer 
 and checks one it reads with `check`. Beside the documents lie the monitor's closing record and the
 names a job's start and wall are exported under (`CLOSED`, `JOB_STARTED`, `WALL`; jobs.md § 4.3), and
 what a check is handed beside its documents: the command's exit status (`COMMAND_STATUS`; jobs.md
-§ 4, block 12) and each start of a line its mesher's tool writes when it gave up (`GAVE_UP_OPTION`;
-workflow.md § 2.3).
+§ 4, block 12).
 
 The documents, each `{"schema": <its number>, …}` — 1, but where `SCHEMAS` names another — and
 the fields below:
@@ -27,36 +26,37 @@ the fields below:
 - `contract` — `contract.json`, what the geometry stage's check is handed (geometry.md § 3): the
   frame's `dimension`, the `groups` it promises, each with its dimension, and `mesh`, the geometry
   order of the mesh the script writes too where the contract declares one (null where it does
-  not); the check writes the geometry's shapes as BREP always (geometry.md § 8), schema 3;
-- `groups` — `groups.json`, what the geometry stage's check observed (geometry.md § 7), schema 5:
+  not); the check writes the geometry's shapes as BREP always (mesh.md § 3), schema 3;
+- `groups` — `groups.json`, what the geometry stage's check observed (geometry.md § 5), schema 5:
   the frame's `dimension`; each promised group's `dimension` and its `pieces` — the geometry's
   entities in it, each by its dimension and tag, with its `centre`, three coordinates in the
   frame's unit, and its `measure`, its length, area or volume, 0 for a point, as Gmsh reads them
-  from the geometry, for the carry of the groups onto Netgen's shapes (geometry.md § 8), and, for a
+  from the geometry, for the carry of the groups onto Netgen's shapes (mesh.md § 3), and, for a
   piece of the frame's dimension, a body, its `faces`, each by its tag: those on its surface and
-  those embedded in it (geometry.md § 7.1); `unpromised`, each group the script made that the
+  those embedded in it (geometry.md § 5.1); `unpromised`, each group the script made that the
   contract does not promise, alike with its name;
-- `recipe` — `recipe.json`, what the mesh stage is handed (geometry.md §§ 5, 6), schema 2: the
-  frame's `dimension` and promised `groups`, and the recipe resolved in the frame's unit —
-  `size`, `order`, `growth` (null where unset) and `sizes`;
-- `regions` — `regions.json`, a mesher's region map (geometry.md § 5), schema 2: each group's
+- `recipe` — `recipe.json`, what the mesh stage is handed (mesh.md §§ 1, 2), schema 3: the
+  frame's `dimension` and promised `groups`, the recipe resolved in the frame's unit — `size`,
+  `order`, `growth` (null where unset) and `sizes` — and `options`, the stage's own mesher's table
+  of the recipe, as written;
+- `regions` — `regions.json`, a mesher's region map (mesh.md § 2), schema 2: each group's
   `dimension` and its number of `elements`;
-- `handed` — `handed.json`, what a conversion is handed (geometry.md §§ 7.1, 8), schema 2: the
+- `handed` — `handed.json`, what a conversion is handed (geometry.md § 5.1; mesh.md § 3), schema 2: the
   frame's `dimension`, the `groups` it hands the engine, each with its dimension, the levels at which
   its converter keeps a piece two of them share in each, `keeps_shared`, and the converter, `tool`;
-- `report` — `report.json`, the engine's mesh report (geometry.md § 8), schema 3: each handed
+- `report` — `report.json`, the engine's mesh report (mesh.md § 3), schema 3: each handed
   group's `regions` as the engine names them — Elmer's whole numbers, NGSolve's region names —
   and its number of `elements` there;
 - `on_groups` — `on_groups.json`, what the solve's groups check holds to the built geometry
-  (geometry.md § 7.1, item 4), derived from the solve's writer input when prep writes the folder and
+  (geometry.md § 5.1, item 4), derived from the solve's writer input when prep writes the folder and
   never a part of its record (workflow.md § 4): the frame's `dimension`; each group the input states
   something on, with its level (`groups`); the `properties` the formulation reads; and `sets`, each
   set of the case's loop — one, unnamed, where it has none; in a run of sets, each set's folder holds
   its own, that set alone (jobs.md § 5.6) — with its `name`, each value that fixes
   an unknown, by the unknown's name, on each group, `fixed`, and each property's value on each group a
   material fills, `filled`, each value in SI with its unit (`VALUED`);
-- `parameters` — `parameters.json`, each parameter of a solve's form as asked: its `handle`, the
-  `section` and `keyword` the engine names it by, its `default` and what is `asked`;
+- `parameters` — `parameters.json`, schema 3, each parameter of a solve's form as asked: its
+  `handle`, the `section` and `keyword` the engine names it by, its `default` and what is `asked`;
 - `status` — a solve's `status.json`, the run-status record its engine's parser's status writes
   (models.md § 9.1), schema 2: `outcome`, `exit`, `reason` — a sentence's data, null where it did
   not fail — `steps`, `iterations`, `converged`, `used`, `norm`;
@@ -119,7 +119,7 @@ value by its name, which femkit reads back whole (`Sentence.of`, core.md § 12).
 Beside the documents lie a group's levels, the one closed list of how many dimensions a group lies
 below its component's frame — `body`, `boundary`, `two_below`, `three_below` (`LEVELS`,
 translation.md § 4) — and their one reader, a group's level from its dimension and the frame's
-(`placed`, geometry.md § 7), by how far below the frame's it lies (`codimension`), and its inverse,
+(`placed`, geometry.md § 5), by how far below the frame's it lies (`codimension`), and its inverse,
 the dimension of a level in a frame (`dimension_of`): for every writer, conversion and mesher, in a
 job or in femkit's process, and for the map's schema model, the formulations' `levels`, the meshers'
 and the converters' `keeps`, which read the words here. Beside them, the one way a message calls a
@@ -170,14 +170,15 @@ class Each:
 NUMBER = float
 #: Each document's name, its one home, beside its shape (`SHAPES`): every program and femkit's own
 #: process name a document by these. What a stage is handed: the geometry's inputs and its contract,
-#: a meshing's recipe, the groups a conversion hands its engine, a solve's group names and its
+#: a meshing's recipe — with its own tool's options, as the recipe writes them, by the tool's own
+#: names (mesh.md § 1) — the groups a conversion hands its engine, a solve's group names and its
 #: parameters, a read's and an observe stage's own (workflow.md § 4). What a stage's programs leave:
 #: the groups a built geometry holds, a mesher's region map, an engine's mesh report, a solve's
 #: run-status record.
 INPUTS, CONTRACT, RECIPE, HANDED, PARAMETERS, READ, OBSERVE = (
     "inputs", "contract", "recipe", "handed", "parameters", "read", "observe")
 #: What the solve's groups check holds to the built geometry: derived from the solve's writer input as
-#: prep writes the folder, no part of its record (geometry.md § 7.1, item 4; workflow.md § 4).
+#: prep writes the folder, no part of its record (geometry.md § 5.1, item 4; workflow.md § 4).
 ON_GROUPS = "on_groups"
 #: An observe stage's attributes document: the one store's attributes of what it writes, derived as
 #: prep writes the folder from its `observe` document and its part's file, no part of its record
@@ -219,16 +220,13 @@ FILED = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS, BEFORE)
 #: of their own, and the install it entered, which its start record holds.
 RECORDS = (*FILED, INSTALL)
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
-SCHEMAS: dict[str, int] = {INPUTS: 3, CONTRACT: 3, GROUPS: 5, RECIPE: 2, REGIONS: 2, REPORT: 3, HANDED: 2,
-                           PARAMETERS: 2, CHECKED: 4, OBSERVE: 9, READ: 2, RETURNED: 2, STATUS: 2, ENDED: 2}
+SCHEMAS: dict[str, int] = {INPUTS: 3, CONTRACT: 3, GROUPS: 5, RECIPE: 3, REGIONS: 2, REPORT: 3, HANDED: 2,
+                           PARAMETERS: 3, CHECKED: 4, OBSERVE: 9, READ: 2, RETURNED: 2, STATUS: 2, ENDED: 2}
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 12).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
-#: The option a mesh stage's check is handed each start of a line its mesher's tool writes when it
-#: gave up by, `--gave-up=<start>`, after the check its mesher declares (workflow.md § 2.3).
-GAVE_UP_OPTION = "--gave-up"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
 #: A piece of the frame's dimension, a body, with its faces, each by its tag: those on its surface and
-#: those embedded in it (geometry.md §§ 7, 7.1).
+#: those embedded in it (geometry.md §§ 5, 5.1).
 BODY_PIECE = {**PIECE, "faces": [int]}
 #: A sentence as a document holds it (`Sentence.data`, core.md § 12): its template, and each value by
 #: its name as its pieces, each a text set apart or not.
@@ -238,7 +236,7 @@ SENTENCE = {"template": str, "values": Each([{"text": str, "apart": bool}])}
 CODED = {"code": str, "sentence": SENTENCE}
 DIMENSIONS = Each(int)   # each group by name, with its dimension
 #: A value the solve's groups check compares, in SI, with its unit: a real number, or a complex one
-#: `{"complex": [real, imaginary]}` (geometry.md § 7.1, item 4).
+#: `{"complex": [real, imaginary]}` (geometry.md § 5.1, item 4).
 VALUED = {"value": (NUMBER, {"complex": [NUMBER]}), "unit": str}
 #: Any JSON value of finite numbers: a value a script reads under `defs`, whatever its table holds.
 ANY = object()
@@ -261,14 +259,14 @@ SHAPES = {
     GROUPS: {"dimension": int, "groups": Each({"dimension": int, "pieces": [(PIECE, BODY_PIECE)]}),
              "unpromised": [{"name": str, "dimension": int, "pieces": [(PIECE, BODY_PIECE)]}]},
     RECIPE: {"dimension": int, "groups": DIMENSIONS, "size": NUMBER, "order": int, "growth": (NUMBER, None),
-             "sizes": Each(NUMBER)},
+             "sizes": Each(NUMBER), "options": Each(ANY)},
     REGIONS: {"groups": Each({"dimension": int, "elements": int})},
     HANDED: {"dimension": int, "groups": DIMENSIONS, "keeps_shared": [str], "tool": str},
     REPORT: {"groups": Each({"regions": [(int, str)], "elements": int})},
     ON_GROUPS: {"dimension": int, "groups": Each(str), "properties": [str],
                 "sets": [{"name": (str, None), "fixed": Each(Each(VALUED)), "filled": Each(Each(VALUED))}]},
-    PARAMETERS: {"rows": [{"handle": str, "section": str, "keyword": (str, None), "default": (str, None),
-                           "asked": (str, None), "written": bool}]},
+    PARAMETERS: {"rows": [{"handle": str, "section": str, "keyword": str, "default": (str, None),
+                           "asked": (str, None)}]},
     STATUS: {"outcome": str, "exit": (int, None), "reason": (SENTENCE, None),
              "steps": [{"name": str, "time": (NUMBER, None)}],
              "iterations": [{"solve": str, "n": int, "residual": NUMBER}],
@@ -488,7 +486,7 @@ LEVELS = (BODY, BOUNDARY, TWO_BELOW, THREE_BELOW)
 
 def placed(dimension: int, frame: int) -> str | None:
     """The level of a group of ``dimension`` in a geometry of ``frame``'s dimension, by how far below
-    it lies (geometry.md § 7; translation.md § 4): a body, of the frame's own dimension; a boundary,
+    it lies (geometry.md § 5; translation.md § 4): a body, of the frame's own dimension; a boundary,
     one below; then two and three below — what an engine's input puts the group by. None for a
     dimension the frame holds no group of, below 0 or above the frame's, which the component's own
     check names (`impossible-dimension`, geometry.md § 3)."""
@@ -523,7 +521,7 @@ def called(dimension: int, frame: int) -> str | None:
     return None if level is None else BY_LEVEL.get(level) or BY_DIMENSION[dimension]
 
 
-#: How a message calls a group's elements (geometry.md § 8): a face's, its boundary pieces; any other
+#: How a message calls a group's elements (mesh.md § 3): a face's, its boundary pieces; any other
 #: group's by the plain word, its elements.
 ELEMENTS_BY_LEVEL = {BOUNDARY: "boundary pieces"}
 ELEMENTS = "elements"

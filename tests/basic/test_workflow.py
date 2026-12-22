@@ -35,11 +35,12 @@ from femkit.core import actions, dirs, persist, reading, text, view
 from femkit.core.errors import PlanStale, Refusal, Refused, Unstated, UsageError
 from femkit.core.operations import SilentObserver
 from femkit.core.schema import described
-from femkit.core.sentence import Piece, count, say
+from femkit.core.sentence import count, say
 from femkit.definitions import catalogue
 from femkit.definitions.stages import document
 from femkit.programs import store
 from femkit.programs import documents
+from femkit.programs.engines.program import tables
 from femkit.jobs import record, runs
 from femkit.jobs.request import Resources
 from femkit.projects import door, layout
@@ -113,7 +114,7 @@ def meshing(outcome) -> str:
 
 #: The stage kinds of a case's job in Elmer that take from the geometry, in the geometry job: its mesh,
 #: and its conversion and its solve, each handed the geometry's groups (jobs.md §§ 1.2, 5.5; workflow.md
-#: § 2.1; geometry.md § 7.1).
+#: § 2.1; geometry.md § 5.1).
 WAITING = {"mesh", "convert", "solve"}
 
 
@@ -271,6 +272,86 @@ def test_a_stages_record_names_the_mesh_recipe_only_where_its_documents_hold_it(
     for n in flow(engine=engine).graph.nodes:
         naming.setdefault(n.kind, set()).add("mesh:uniform" in [r.address for r in n.record])
     assert naming.pop("mesh") == {True} and naming and all(held == {False} for held in naming.values()), naming
+
+
+def test_each_mesh_stage_is_handed_its_own_meshers_options_alone_and_no_other_meshers(laplace, here):
+    """Fails if a mesh stage is not handed its own mesher's table of the recipe as written — Gmsh's in
+    Elmer, Netgen's in NGSolve — or is handed another mesher's; or a change to Netgen's table makes
+    Elmer's mesh stages anew, or leaves NGSolve's standing (mesh.md § 1: "A mesh stage is handed
+    its own mesher's table alone, in its recipe document, so another mesher's never changes it")."""
+    recipe = laplace / "mesh" / "uniform.toml"
+    recipe.write_text(recipe.read_text() + '\n[gmsh]\n"Mesh.Algorithm" = 6\n\n[netgen]\ncurvaturesafety = 2.0\n')
+    assert prepped().ok() and prepped(engine="ngsolve").ok()
+    handed = catalogue.stages(kit.ctx()).kinds["mesh"].documents[documents.RECIPE]
+
+    def meshes(engine: str) -> dict[str, dict]:
+        return {n.address: documents.read(str(kit.folder_of(n) / handed), documents.RECIPE)["options"]
+                for n in by_kind(flow(engine=engine))["mesh"]}
+
+    elmer, ngsolve = meshes("elmer"), meshes("ngsolve")
+    assert list(elmer.values()) == [{"Mesh.Algorithm": 6}] * 3
+    assert list(ngsolve.values()) == [{"curvaturesafety": 2.0}] * 3
+    kit.rewrite(recipe, "curvaturesafety = 2.0", "curvaturesafety = 3.0")
+    assert {n.address for n in by_kind(flow())["mesh"]} == set(elmer)
+    assert {n.address for n in by_kind(flow(engine="ngsolve"))["mesh"]}.isdisjoint(ngsolve)
+
+
+def solve_stages(engine: str) -> dict[str, Path]:
+    """Each solve stage of the study for ``engine``, by its address, with its stage folder."""
+    return {n.address: kit.folder_of(n) for n in by_kind(flow(engine=engine))["solve"]}
+
+
+def test_an_elmer_option_of_yours_replaces_the_line_femkit_writes_and_leaves_ngsolves_solves_standing(
+        laplace, here):
+    """Fails if a keyword of yours in `[elmer.solver]` that femkit also writes is not in the Solver
+    section with your value, once, in place of femkit's; or a change to it makes an NGSolve solve
+    anew (translation.md § 7: "An entry of yours whose keyword femkit writes in that section
+    replaces femkit's line"; models.md § 5.1: "Each engine is handed its own table alone, so another
+    engine's never changes its solves")."""
+    study = laplace / "studies" / "potential_distribution.toml"
+    study.write_text(study.read_text() + '\n[elmer.solver]\n"Nonlinear System Max Iterations" = 3\n')
+    assert prepped().ok() and prepped(engine="ngsolve").ok()
+    ngsolve = solve_stages("ngsolve")
+    for folder in solve_stages("elmer").values():
+        text = (folder / "case.sif").read_text()
+        solver = text[text.index("Solver 1"):]
+        solver = solver[:solver.index("\nEnd")]
+        said = [line.strip() for line in solver.splitlines() if line.strip().startswith("Nonlinear System Max Iterations")]
+        assert said == ["Nonlinear System Max Iterations = 3"], said
+    kit.rewrite(study, '"Nonlinear System Max Iterations" = 3', '"Nonlinear System Max Iterations" = 4')
+    assert solve_stages("ngsolve") == ngsolve
+
+
+def test_a_case_whose_study_writes_its_own_options_out_of_name_order_shows_its_solve_read_and_observe(
+        laplace, here):
+    """Fails if `case show` of a case whose study writes Elmer's own options out of the order of their
+    names lists no solve, read or observe stage of it, its solve's record holding them in another
+    order than the case (workflow.md § 4: "A case's stages are those whose values of what they are
+    fed are the case's")."""
+    study = laplace / "studies" / "potential_distribution.toml"
+    study.write_text(study.read_text() + '\n[elmer.solver]\n"Nonlinear System Max Iterations" = 3\n'
+                     '"Linear System Max Iterations" = 500\n')
+    outcome = prepped()
+    assert outcome.ok() and outcome.added
+    for case in outcome.added:
+        shown = kit.run("case.show", project="laplace_square", case=case[:12])
+        kinds = {s.stage.split(" ")[0] for s in shown.stages}
+        assert {"solve", "read", "observe"} <= kinds, (case, kinds)
+
+
+def test_an_ngsolve_option_of_yours_is_in_the_cases_tables_and_leaves_elmers_solves_standing(laplace, here):
+    """Fails if `[ngsolve.inverse]` is not in each NGSolve case's tables, as written, under the call
+    it is handed to; or a change to it makes an Elmer solve anew (translation.md § 12.1: "`[options.<call>]`
+    holds your own options for that call of femkit's library"; models.md § 5.1)."""
+    study = laplace / "studies" / "potential_distribution.toml"
+    study.write_text(study.read_text() + '\n[ngsolve.inverse]\ninverse = "umfpack"\n')
+    assert prepped().ok() and prepped(engine="ngsolve").ok()
+    elmer = solve_stages("elmer")
+    for folder in solve_stages("ngsolve").values():
+        held = tomllib.loads((folder / "tables.toml").read_text())
+        assert held[tables.OPTIONS] == {"inverse": {"inverse": "umfpack"}}
+    kit.rewrite(study, 'inverse = "umfpack"', 'inverse = "pardiso"')
+    assert solve_stages("elmer") == elmer
 
 
 def test_a_stage_several_cases_share_lies_in_a_shared_box_so_no_two_boxes_of_one_kind_overlap(laplace, here):
@@ -543,25 +624,19 @@ def test_no_projects_package_makes_a_stage_anew(laplace, here):
 
 
 def test_an_edit_to_another_route_makes_no_stage_anew(laplace, here, definitions):
-    """Fails if an edit to the route of Elmer's the study does not take — the mesh a component's
-    script writes, its pass-through's row of the recipe's `size` — or to a part of a mesher's
-    declaration no stage reads — Gmsh's `description`, Netgen's `gave_up`, the words its stage's check
-    is handed — changes any stage's ID (workflow.md § 4: "A route is never among them"; "a change on
-    another route makes no stage anew"; the parts of its tool's declaration it reads: "never its
-    description, its basis or the programs it runs"; § 2.3: "so the words have one home and no stage's
-    record holds them"; ADR 0036 decision 2)."""
+    """Fails if an edit to the route of Elmer's the study does not take — the levels the pass-through
+    keeps of a 2-D mesh, for the mesh a component's script writes — or to a part of a mesher's
+    declaration no stage reads — Gmsh's `description` — changes any stage's ID (workflow.md § 4: "A
+    route is never among them"; "a change on another route makes no stage anew"; the parts of its
+    tool's declaration it reads: "never its description or the programs it runs"; ADR 0036 decision
+    2)."""
     first = ids()
-    kit.rewrite(definitions / "meshers" / "given.toml",
-                'size = { outcome = "left_out", setting = "the script\'s own mesh: no size is applied"',
-                'size = { outcome = "left_out", setting = "the script\'s own mesh, its size its own"')
+    kit.rewrite(definitions / "meshers" / "given.toml", 'keeps = { 2 = ["body", "boundary", "two_below"]',
+                'keeps = { 2 = ["body", "boundary"]')
     assert ids() == first
     kit.rewrite(definitions / "meshers" / "gmsh.toml", 'description = "Gmsh with its OpenCASCADE kernel"',
                 'description = "Gmsh, with OpenCASCADE"')
     assert ids() == first
-    in_ngsolve = {n.address for n in flow(engine="ngsolve").graph.nodes}
-    kit.rewrite(definitions / "meshers" / "netgen.toml", 'gave_up = ["SURFACE MESHING ERROR OCCURRED IN"]',
-                'gave_up = ["SURFACE MESHING ERROR"]')
-    assert {n.address for n in flow(engine="ngsolve").graph.nodes} == in_ngsolve
 
 
 def test_an_edit_to_the_observe_programs_entry_makes_no_stage_anew(laplace, here, definitions, tmp_path):
@@ -653,14 +728,13 @@ def test_moving_a_tool_is_one_name_in_the_table_and_changes_no_stage(laplace, he
     assert not [f for f in run_folder(laplace).glob(f"*/*/{stage_file()}") if "environment" in made_of(f.parent)["record"]]
 
 
-def test_a_row_the_solve_is_handed_makes_it_anew_and_a_package_of_its_environment_does_not(laplace, here,
-                                                                                            definitions):
+def test_a_value_the_solve_is_handed_makes_it_anew_and_a_package_of_its_environment_does_not(laplace, here,
+                                                                                              definitions):
     """Fails if a package added to the engine's environment's `[packages]` makes any stage anew; or
-    if a changed fact of its `engine.toml` — the length unit every value is handed in — leaves the solve
-    as it was, or is said otherwise than as what its engine's writer is handed (workflow.md § 4: the
-    solve's writer input, "every value its engine's `write` is handed that can change"; "The units
-    and the syntax the engine takes reach the solve in these values"; "Why a stage is made anew is
-    said"; ADR 0036 decision 2)."""
+    if a changed fact of its `engine.toml` — a default every input is handed, Elmer's output level —
+    leaves the solve as it was, or is said otherwise than as what its engine's writer is handed
+    (workflow.md § 4: the solve's writer input, "every value its engine's `write` is handed that can
+    change"; "Why a stage is made anew is said"; ADR 0036 decision 2)."""
     from femkit.workflow import identity
     elmer = definitions / "environments" / "elmer.toml"
     first = ids()
@@ -673,7 +747,8 @@ def test_a_row_the_solve_is_handed_makes_it_anew_and_a_package_of_its_environmen
 
     prepped()
     before = solves()
-    kit.rewrite(definitions / "engines" / "elmer" / "engine.toml", 'units = { length = "m",', 'units = { length = "mm",')
+    kit.rewrite(definitions / "engines" / "elmer" / "engine.toml", 'keyword = "Max Output Level", value = 6,',
+                'keyword = "Max Output Level", value = 7,')
     prepped()
     after = {k: v for k, v in solves().items() if k not in before}
     paired = [(o, n) for o in before.values() for n in after.values() if o.takes_from == n.takes_from]
@@ -741,36 +816,6 @@ def refused_for_the_engine(engine: str) -> Refused:
     return caught.value
 
 
-def test_an_engine_that_cannot_take_the_recipes_mesh_refuses_its_prep_and_no_file_is_wrong(laplace, here):
-    """Fails if an engine whose plan makes no mesh at the recipe's order — NGSolve, whose Netgen mesh
-    is of order 1 alone, here at order 2 — is a finding of `project check`,
-    which names no engine, rather than refusing `study prep --engine ngsolve` before anything is
-    written, the error at the study's `mesh`, its next steps the prep with each engine whose plan
-    makes it; or the prep with an engine whose plan makes it at order 2 — Elmer — is refused
-    (workflow.md §§ 2.2, 7; models.md § 5.1; ADR 0027 decision 1)."""
-    kit.rewrite(laplace / "mesh" / "uniform.toml", "order = 1", "order = 2")
-    assert not no_input(kit.run("project.check", project="laplace_square"))
-    refusal = refused_for_the_engine("ngsolve")
-    assert [(a.call.operation, a.call.request.get("engine")) for a in refusal.next] == [("study.prep", "elmer")]
-    assert not (laplace / "runs").exists() and not (laplace / "cases").exists()
-    assert prepped(engine="elmer").ok()
-
-
-def test_an_engine_is_checked_at_each_geometry_order_the_cases_have(laplace, here):
-    """Fails if an engine whose plan makes no mesh at a geometry order an axis gives the recipe is not
-    refused — read at each case's order, not the recipe's as written alone: NGSolve's, whose Netgen
-    mesh is of order 1 alone, makes none at order 2 — or `study list` shows it among the engines that
-    can solve the study
-    (workflow.md § 2.2; models.md § 5.1)."""
-    kit.rewrite(laplace / "studies" / "potential_distribution.toml", '[axes."mesh:uniform:size"]',
-                '[axes."mesh:uniform:order"]\nvalues = [1, 2]\n\n'
-                '[axes."mesh:uniform:size"]')
-    assert not no_input(kit.run("project.check", project="laplace_square"))
-    refused_for_the_engine("ngsolve")
-    (row,) = kit.run("study.list", project="laplace_square").studies
-    assert row.engines == ["elmer"]
-
-
 @pytest.mark.parametrize("verb", sorted(NAMING_WHO_SOLVES))
 def test_an_engine_no_definition_declares_is_refused_with_the_one_it_may_mean(laplace, here, verb):
     """Fails if a command naming who solves — `study prep`, `study flow`, `result show`, `result
@@ -796,9 +841,9 @@ def test_a_component_that_writes_its_own_mesh_takes_the_pass_through_its_engines
     stage of the pass-through, the route Elmer's plan declares for such a mesh, reading the geometry
     stage's mesh alone — the geometry asked for the mesh — and never its `groups.json`, and a
     conversion after it; or the study's mesh has no input (workflow.md §§ 2.2, 2.3: "a
-    **pass-through** takes the mesh the person's script wrote"; geometry.md § 7: "The pass-through
+    **pass-through** takes the mesh the person's script wrote"; geometry.md § 5: "The pass-through
     takes each promised group's dimension from the recipe document it is handed, never from
-    `groups.json`"; § 8)."""
+    `groups.json`"; mesh.md § 3)."""
     kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
                 "[outputs]\nmesh = { order = 2 }\n\n[groups]")
     result = flow()
@@ -811,26 +856,17 @@ def test_a_component_that_writes_its_own_mesh_takes_the_pass_through_its_engines
     assert not no_input(result)
 
 
-@pytest.mark.parametrize("order, route", [(2, True), (1, False)], ids=["order-2", "no-route"])
 def test_a_study_whose_component_meshes_itself_is_refused_in_ngsolve_where_no_route_makes_its_mesh(
-        laplace, here, request, order, route):
-    """Fails if a study whose component writes its own mesh preps in NGSolve where no NGSolve route
-    makes that mesh — at its contract's order 2, whatever the recipe's, or with the route left out —
-    rather than being refused `no-input` at the study's `mesh` (geometry.md § 8; definitions.md § 4).
-    The recipe asks order 1; NGSolve's route from a component's own mesh makes order 1 alone, so at
-    the contract's order 2 the refusal names that order; its next step is the prep in Elmer
-    (geometry.md § 8: "So a component's own mesh at order 2 has no route in NGSolve, and its prep is
-    refused"; definitions.md § 4: "No stage then makes that mesh, so a study whose components write
-    their own is refused at prep in that engine, `no-input` at the study's `mesh`")."""
-    if not route:
-        kit.toml_changed(request.getfixturevalue("definitions") / "engines" / "ngsolve" / "engine.toml",
-                         lambda held: held["route"]["mesh"].pop("given"))
-    kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
-                f"[outputs]\nmesh = {{ order = {order} }}\n\n[groups]")
+        laplace, here, definitions):
+    """Fails if a study whose component writes its own mesh preps in NGSolve with NGSolve's route from
+    a component's own mesh left out, rather than being refused `no-input` at the study's `mesh`; its
+    next step is the prep in Elmer (definitions.md § 4: "No stage then makes that mesh, so a study
+    whose components write their own is refused at prep in that engine, `no-input` at the study's
+    `mesh`")."""
+    kit.elmer_alone(laplace, definitions)
     refusal = refused_for_the_engine("ngsolve")
     assert [(a.call.operation, a.call.request.get("engine")) for a in refusal.next] == [("study.prep", "elmer")]
-    (found,) = [i for i in refusal.issues if i.code == "no-input"]
-    assert kit.apart(found.sentence, "orders") == (["2"] if route else [])
+    assert not (laplace / "runs").exists() and not (laplace / "cases").exists()
 
 
 def test_while_an_error_stands_no_reader_offers_a_parts_next_step(laplace):
@@ -937,11 +973,11 @@ def test_ngsolves_prep_writes_its_tables_and_solve_entry_into_the_solve_and_its_
     run on its own — the case's tables as femkit rendered them, its command NGSolve's solve entry on
     them and the run's messages, its check NGSolve's parser handed the run's log and messages, the
     solve entry with every module its chain reaches, femkit's main loop and NGSolve's library and
-    module among them, its mesh Netgen's, shared by its fixed name — or writes the main loop into the
-    read's folder, whose program is the parser alone (workflow.md § 2.1: "that command names its
-    solve entry as `{solve}`"; "A stage carries only the programs its own commands name";
-    translation.md § 12.5: "the solve's chain, from its entry, reaches every module its run needs";
-    framework.md § 1)."""
+    module among them, its mesh Netgen's and the geometry's shapes, shared by their fixed names — or
+    writes the main loop into the read's folder, whose program is the parser alone (workflow.md § 2.1:
+    "that command names its solve entry as `{solve}`"; "A stage carries only the programs its own
+    commands name"; translation.md § 12.5: "the solve's chain, from its entry, reaches every module its
+    run needs"; framework.md § 1)."""
     import zipfile
     outcome = prepped(engine="ngsolve")
     assert outcome.ok()
@@ -954,7 +990,7 @@ def test_ngsolves_prep_writes_its_tables_and_solve_entry_into_the_solve_and_its_
                             "run.log", "messages.jsonl", "status.json", "checked.json", "outputs.json", "nodes.npz"]
     assert {"programs/engines/ngsolve/solve.py", "programs/engines/ngsolve/parser.py"} <= set(req["programs"])
     assert "tables.toml" in req["inputs"] and req["outputs"] == ["nodes.npz", "status.json"]
-    assert [s_["file"] for s_ in req["shares"]] == ["mesh.vol", "report.json", "groups.json"]
+    assert [s_["file"] for s_ in req["shares"]] == ["mesh.vol", "report.json", "geometry.brep", "groups.json"]
     copied = [n.removeprefix("femkit/") for n in zipfile.ZipFile(solve / files().name("zip")).namelist()]
     entry, main = "programs/engines/ngsolve/solve.py", "programs/engines/program/main.py"
     assert {entry, main, "programs/engines/ngsolve/femkit_ngsolve.py", "programs/engines/program/tables.py",
@@ -967,6 +1003,55 @@ def test_ngsolves_prep_writes_its_tables_and_solve_entry_into_the_solve_and_its_
     rreq = tomllib.loads((read / "job.toml").read_text())
     assert "programs/engines/ngsolve/parser.py" in rreq["programs"] and entry not in rreq["programs"]
     assert not {entry, main} & {n.removeprefix("femkit/") for n in zipfile.ZipFile(read / files().name("zip")).namelist()}
+
+
+@pytest.mark.parametrize("own", [False, True], ids=["from-the-geometry", "the-components-own-mesh"])
+def test_an_ngsolve_solve_is_handed_its_meshs_order_and_the_geometrys_shapes_where_its_route_gives_them(
+        laplace, here, own):
+    """Fails if prep for NGSolve from the geometry does not hand the solve the geometry's shapes,
+    taken from the run its mesh was made from as it takes `groups.json`, and the recipe's geometry
+    order; or if, from a mesh the component's script writes, it hands the shapes, or another order
+    than the one the component declares (translation.md § 4: "femkit hands each of its own values the
+    engine has a row of and the case has"; § 12.1; workflow.md § 2.1, a `route` input "taken where
+    that stage writes or gives a file of the role")."""
+    kit.rewrite(laplace / "mesh" / "uniform.toml", "order = 1", "order = 2")
+    if own:
+        kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
+                    "[outputs]\nmesh = { order = 1 }\n\n[groups]")
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1]")
+    outcome = prepped(engine="ngsolve")
+    assert outcome.ok(), outcome.issues
+    artifacts = catalogue.artifacts(ctx())
+    brep, groups_file = artifacts["geometry/brep"].file, artifacts["geometry/groups"].file
+    (case,) = outcome.points
+    solve = next(Path(s.folder) for s in kit.run("case.show", project="laplace_square", case=case).stages
+                 if s.stage.split()[0] == "solve")
+    shares = {s.file: s for s in runs.request_of(ctx(), solve).shares}
+    written = tomllib.loads((solve / "tables.toml").read_text())["case"]
+    if own:
+        assert brep not in shares and tables.SHAPES not in written, (shares, written)
+        assert written[tables.GEOMETRY_ORDER] == 1
+    else:
+        shapes, groups = shares[brep], shares[groups_file]
+        assert (shapes.folder, shapes.takes_from) == (groups.folder, groups.takes_from)
+        assert (written[tables.GEOMETRY_ORDER], written[tables.SHAPES]) == (2, shapes.in_run)
+
+
+@pytest.mark.parametrize("engine, unit, per", [("ngsolve", "F/mm", 1000), ("elmer", "F/m", 1)])
+def test_a_study_drawn_in_mm_hands_ngsolve_each_value_per_mm_and_elmer_per_metre(laplace, here, engine, unit, per):
+    """Fails if prep, for a study whose component is drawn in mm, hands NGSolve, which takes lengths
+    `drawn`, the vacuum permittivity in another unit than F/mm, 1000 times smaller than in F/m; or
+    Elmer, which takes them `scaled`, in another than F/m; or either a coordinates' scaling other than
+    0.001, from mm to metres (translation.md § 6.4: "`drawn`: every value goes in its row's unit with
+    each metre in that unit read as your drawn unit"; § 4, `scaling`)."""
+    kit.rewrite(laplace / "components" / "square" / "component.toml", 'unit = "m"', 'unit = "mm"')
+    assert prepped(engine=engine).ok()
+    solve = sorted((run_folder(laplace) / "solve").iterdir())[0]
+    (given,) = made_of(solve)["record"]["documents"]["writer_input"]
+    values = {v["handle"]: v for line in given["lines"] for v in line["values"]}
+    eps0 = values["constant:vacuum_permittivity"]
+    assert (eps0["unit"], values["scaling"]["value"]) == (unit, 0.001)
+    assert eps0["value"] == pytest.approx(8.8541878188e-12 / per, rel=1e-12)
 
 
 def test_study_prep_holds_every_folder_it_writes_carries_each_jobs_fit_and_offers_the_first_jobs_launch(
@@ -991,10 +1076,6 @@ def test_study_prep_holds_every_folder_it_writes_carries_each_jobs_fit_and_offer
     assert [(a.call.operation, a.call.request, a.on) for a in nexts(outcome) if a.call is not None] == [
         ("job.launch", {"job": geometry}, None)]
     assert [a.shell for a in nexts(outcome) if a.call is None] == [f"cd {geometry} && bash {files().name('job_script')}"]
-
-
-
-
 
 
 def test_preps_plan_carries_the_report_its_outcome_shows_every_value_stage_and_folder_used_and_left_included(
@@ -1702,7 +1783,8 @@ def test_an_observe_stages_document_holds_its_study_and_its_engine_once(laplace,
 
 
 @pytest.mark.parametrize("verb", sorted(NAMING_WHO_SOLVES))
-def test_prep_or_flow_naming_no_engine_is_refused_with_each_engine_that_can_solve_the_study(laplace, here, verb):
+def test_prep_or_flow_naming_no_engine_is_refused_with_each_engine_that_can_solve_the_study(laplace, here, definitions,
+                                                                                            verb):
     """Fails if a command naming who solves — `study prep`, `study flow`, `result show`, `result
     compare` — given no `--engine`, or `result compare` given one, is refused otherwise than one way,
     `UsageError` · `engine-unchosen` at the study, its next steps that command with each way of
@@ -1710,7 +1792,7 @@ def test_prep_or_flow_naming_no_engine_is_refused_with_each_engine_that_can_solv
     compare`, each pair — none here, Elmer alone solving the study, which its sentence names
     (models.md § 11.1; workflow.md § 7)."""
     assert set(NAMING_WHO_SOLVES) == _taking_the_engine()
-    kit.rewrite(laplace / "mesh" / "uniform.toml", "order = 1", "order = 2")      # Elmer alone can solve it
+    kit.elmer_alone(laplace, definitions)
     for given in ([{}, {"engine": ["elmer"]}] if verb == COMPARING else [{}]):
         with kit.refused(UsageError, "engine-unchosen", "potential_distribution") as caught:
             NAMING_WHO_SOLVES[verb](verb, project="laplace_square", study="potential_distribution", **given)
@@ -2189,7 +2271,7 @@ def test_a_saves_plan_shows_a_built_geometry_that_holds_not_a_group_the_contract
     """Fails if a group added to a component's contract that a finished geometry stage of a study
     pairing it holds not, as its `groups.json` says, is not shown as a warning at the group's key
     (workflow.md § 10: a built geometry's promise, "a group the contract now promises that a built
-    geometry does not hold"; geometry.md § 7)."""
+    geometry does not hold"; geometry.md § 5)."""
     prepped()
     (geometry,) = by_kind(flow())["geometry"]
     run = kit.finished_run(kit.folder_of(geometry))
@@ -2366,12 +2448,11 @@ def test_the_writer_is_handed_femkits_convention_with_the_engines_row_and_the_so
     with the engine's row for it beside it — a flux femkit states as n . D = q handed as q, Elmer's
     row holding it as its keyword's −q — or a material's property otherwise than by femkit's name, its
     row the engine's keyword, sign and unit; if the solve's record does not hold the flux line's own
-    row, its section, keyword, sign, unit and outcome, or holds its note, its reason or the run that
-    checked it; or the solve's parameters do not take each by its row's keyword with its row's sign
-    (models.md § 9.1: "a value that a row of the engine's map holds is in the unit its row gives, with
-    its row's sign"; § 9.4: "of each row, its section, its keyword or its word, its sign, its unit
-    and its outcome; never … a row's `note` and `why` …, and never its `checked`"; materials.md § 8:
-    "The match applies the row, as it applies a condition's row")."""
+    row, its section, keyword, sign and unit, and no reason, a line the engine writes; or the solve's
+    parameters do not take each by its row's keyword with its row's sign (models.md § 9.1: "Every
+    value is in its row's unit, with its row's sign"; § 9.4: "of each row, its level or its choice, its
+    section, its keyword or its word, its sign, its unit and its hook, and the reason of a row the
+    engine lacks"; materials.md § 8: "The match applies the row, as it applies a condition's row")."""
     from femkit.programs.engines.elmer import parser
     _right_normal_flux(laplace)
     assert prepped().ok()
@@ -2381,10 +2462,9 @@ def test_the_writer_is_handed_femkits_convention_with_the_engines_row_and_the_so
     flux, material = lines["conditions.normal_flux.value"], lines["properties.relative_permittivity"]
     ((flux_value,), (permittivity,)) = flux["values"], material["values"]
     assert (flux_value["value"], flux_value["unit"]) == (1e-09, "C/m^2")
-    assert {k: flux["row"][k] for k in ("keyword", "sign", "unit", "section", "outcome")} == {
+    assert {k: flux["row"][k] for k in ("keyword", "sign", "unit", "section", "lacks")} == {
         "keyword": "Surface Charge Density", "sign": -1, "unit": "C/m^2", "section": "boundary_condition",
-        "outcome": "exact"}
-    assert not {"note", "why", "checked"} & set(flux["row"])
+        "lacks": None}
     assert {k: material["row"][k] for k in ("keyword", "sign", "unit", "section")} == {
         "keyword": "Relative Permittivity", "sign": 1, "unit": "1", "section": "material"}
     flux = flux_value
@@ -2403,7 +2483,7 @@ def test_a_steps_kind_its_physics_meaning_and_the_numerics_stay_lines_of_the_cas
     is written too, a solve's lines of its step that stand on no group are exactly the step's kind,
     the physics' meaning, the element — its family and its degree, one choice — the solver's kind and
     its tolerance, each holding the value the study and the physics state, and the row of Elmer's map
-    its choice names, with that row's outcome."""
+    its choice names."""
     from femkit.programs.engines import form
     _iterative(laplace)
     assert prepped().ok()
@@ -2415,20 +2495,27 @@ def test_a_steps_kind_its_physics_meaning_and_the_numerics_stay_lines_of_the_cas
         "steps.kind": ("stationary", ["stationary"]), "meaning": ("per unit depth", ["per unit depth"]),
         "numerics.element": ("lagrange/1", ["lagrange", 1]), "numerics.solver.kind": ("iterative", ["iterative"]),
         "numerics.solver.tolerance": (None, [1e-10])}
-    elmer = catalogue.engine(kit.ctx(), "elmer")
+    rows = dict(catalogue.engine(kit.ctx(), "elmer").maps["electrostatics"].rows())
     for key, line in own.items():
-        row = elmer.row(["electrostatics"], key, line["row"]["at"])
-        assert {k: line["row"][k] for k in ("outcome", "section", "keyword", "word")} == {
-            "outcome": row.outcome, "section": row.section, "keyword": row.keyword, "word": row.word}, key
+        row = rows[(*key.split("."), *filter(None, [line["row"]["at"]]))]
+        assert {k: line["row"][k] for k in ("section", "keyword", "word")} == {
+            "section": row.section, "keyword": row.keyword, "word": row.word}, key
 
 
 def _cornered(laplace: Path) -> None:
     """The Laplace square with a point of it, `corner`, filled with a material: a level a 2-D frame's
     route keeps no group of in either engine — ElmerGrid keeping the names of bodies and faces alone,
-    Netgen keeping no group of points in 2-D (geometry.md § 8)."""
+    Netgen keeping no group of points in 2-D (mesh.md § 3)."""
     component = laplace / "components" / "square" / "component.toml"
     kit.rewrite(component, "sides = 1\n", "sides = 1\ncorner = 0\n")
     component.write_text(component.read_text() + '\n[assign.corner]\nmaterial = "vacuum"\n')
+
+
+def _faced(laplace: Path) -> None:
+    """The Laplace square with a face of it, `left`, given a material: a line both engines' maps lack,
+    each reading a material on a body alone (models.md § 9.1)."""
+    component = laplace / "components" / "square" / "component.toml"
+    component.write_text(component.read_text() + '\n[assign.left]\nmaterial = "vacuum"\n')
 
 
 def _iterative(laplace: Path) -> None:
@@ -2437,9 +2524,19 @@ def _iterative(laplace: Path) -> None:
                 'kind = "iterative"\ntolerance = 1e-10')
 
 
+def _charged(laplace: Path) -> None:
+    """The Laplace physics with the free charge its file holds commented out: a charge density
+    spread through the square's body."""
+    physics = laplace / "physics" / "electrostatics.toml"
+    kit.rewrite(physics, "# [sources]\n# [sources.charge]\n", "[sources]\n[sources.charge]\n")
+    kit.rewrite(physics, '# kind = "charge_density"\n', 'kind = "charge_density"\n')
+    kit.rewrite(physics, '# on = "domain"\n', 'on = "domain"\n')
+    kit.rewrite(physics, '# value = {value = 1e-12, unit = "C/m^3"}', 'value = {value = 1e-12, unit = "C/m^3"}')
+
+
 def _two_charges(laplace: Path) -> None:
     """The Laplace physics with two charge densities in its one body, `domain`."""
-    kit.charged(laplace)
+    _charged(laplace)
     physics = laplace / "physics" / "electrostatics.toml"
     physics.write_text(physics.read_text() + '\n[sources.more]\nkind = "charge_density"\non = "domain"\n'
                                              'value = {value = 2e-12, unit = "C/m^3"}\n')
@@ -2451,6 +2548,7 @@ def _two_charges(laplace: Path) -> None:
 UNSUPPORTED = [
     ("elmer", _cornered, {"component:square:assign.corner": ["elmergrid"]}),
     ("ngsolve", _cornered, {"component:square:assign.corner": ["netgen"]}),
+    *((engine, _faced, {"component:square:assign.left": []}) for engine in ("elmer", "ngsolve")),
     ("ngsolve", _iterative, {"study:potential_distribution:numerics.solver.kind": [],
                              "study:potential_distribution:numerics.solver.tolerance": []}),
     *((engine, _two_charges, {f"physics:electrostatics:sources.{name}.value": [
@@ -2464,7 +2562,8 @@ def held_back(laplace: Path) -> dict:
 
 
 @pytest.mark.parametrize("engine, change, lines", UNSUPPORTED,
-                         ids=["elmer-a point", "ngsolve-a point", "ngsolve-iterative", "elmer-two charges",
+                         ids=["elmer-a point", "ngsolve-a point", "elmer-a face material",
+                              "ngsolve-a face material", "ngsolve-iterative", "elmer-two charges",
                               "ngsolve-two charges"])
 def test_an_unsupported_line_holds_back_its_solves_alone_and_prep_writes_every_other_stage(laplace, here, engine,
                                                                                             change, lines):
@@ -2472,7 +2571,8 @@ def test_an_unsupported_line_holds_back_its_solves_alone_and_prep_writes_every_o
     study for it, or holds back more than that solve — rather than one `match-open` warning per line,
     its subject the line's origin, every other stage written and prep exiting 0 (models.md § 7;
     workflow.md § 6; jobs.md § 5.5, `hold`). The lines: a material filling a point of the square, a
-    level the route keeps no group of in a 2-D frame, its reason naming the stage that drops it;
+    level the route keeps no group of in a 2-D frame, its reason naming the stage that drops it; a
+    material on a face, which both engines' maps lack;
     NGSolve's iterative solve, its row's reason; two charge densities in one body, each writing one
     keyword in one section, the reason naming both (translation.md § 5). Or if an observe stage taking
     from a held-back solve, its script reading what the engine was given, is handed any name under
@@ -2507,12 +2607,11 @@ def test_an_unsupported_line_holds_back_its_solves_alone_and_prep_writes_every_o
                for held in record.values())
 
 
-def _own_mesh(laplace: Path) -> None:
-    """The Laplace square's component writing a mesh of its own at order 2, which only Elmer's route
-    takes (NGSolve's reads order 1 alone, geometry.md § 8), and a point of it filled with a material, a
-    level that route keeps no group of in a 2-D frame."""
-    kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
-                "[outputs]\nmesh = { order = 2 }\n\n[groups]")
+def _own_mesh(laplace: Path, definitions: Path) -> None:
+    """The Laplace square's component writing a mesh of its own, which only Elmer's route takes
+    (`kit.elmer_alone`), and a point of it filled with a material, a level that route keeps no group of in
+    a 2-D frame."""
+    kit.elmer_alone(laplace, definitions)
     _cornered(laplace)
 
 
@@ -2528,11 +2627,11 @@ def _offered(steps) -> list[tuple]:
 ITERATIVE = ["study:potential_distribution:numerics.solver.kind", "study:potential_distribution:numerics.solver.tolerance"]
 
 
-@pytest.mark.parametrize("change, engine, others, lines", [(_iterative, "ngsolve", ["elmer"], ITERATIVE),
-                                                           (_own_mesh, "elmer", [], ["component:square:assign.corner"])],
-                         ids=["another engine can", "none can"])
+@pytest.mark.parametrize("change, engine, others, lines", [
+    (lambda laplace, _: _iterative(laplace), "ngsolve", ["elmer"], ITERATIVE),
+    (_own_mesh, "elmer", [], ["component:square:assign.corner"])], ids=["another engine can", "none can"])
 def test_a_held_back_solve_reads_held_back_wherever_its_case_is_shown_and_offers_only_steps_that_exist(
-        laplace, here, change, engine, others, lines):
+        laplace, here, definitions, change, engine, others, lines):
     """Fails if a solve held back in one engine reads otherwise than `held_back` in `study flow` or
     `case show` once the study is prepped in another engine, says not the line and its reason there,
     shows a folder it has not, or offers any step but the study's prep, its engine asked among the
@@ -2543,7 +2642,7 @@ def test_a_held_back_solve_reads_held_back_wherever_its_case_is_shown_and_offers
     takes every line of the stage's case"; row 3: "a stage it takes from is held back"; core.md § 7:
     "Where the names its facts give are none, there is nothing to choose, and the action offers no
     step")."""
-    change(laplace)
+    change(laplace, definitions)
     outcome = prepped(engine=engine)
     for other in others:
         prepped(engine=other)
@@ -2579,30 +2678,22 @@ def record_of(laplace: Path, node) -> object:
     return held[node.address.rsplit("/", 1)[1]].record
 
 
-@pytest.mark.parametrize("engine, change, reached", [
-    ("elmer", kit.charged, lambda o: ("sources.charge_density.value", "body") in o.unchecked),
-    ("ngsolve", _iterative, lambda o: o.worst == "unsupported")], ids=["a row no run checked", "held back"])
-def test_a_solves_and_a_mesh_stages_card_says_their_outcomes_as_case_show_says_them(laplace, here, engine, change,
-                                                                                    reached):
-    """Fails if `study flow`'s graph, on a prepped study, gives a solve's or a mesh stage's node no fact
-    under the outcomes label `[shown]` declares, or one other than what the one function `case show`
-    and `result show` say a stage's outcomes by says of its record and the engine's map; or gives one
-    to a stage of no line. The solves: in Elmer, one with a charge density whose row no run has
-    checked; in NGSolve, one held back by its iterative solver, `unsupported` (translation.md § 5:
-    "`case show`, `result show` and the page read the outcomes there, and say them beside the stage";
-    web.md § 7.6: a stage's design facts, "on a solve and on a mesh stage, its outcomes"; workflow.md
-    § 3)."""
-    from femkit.workflow import identity
-    change(laplace)
-    assert prepped(engine=engine).ok()
-    label, definition = catalogue.stages(kit.ctx()).shown.outcomes, catalogue.engine(kit.ctx(), engine)
-    nodes = flow(engine=engine).graph.nodes
-    lined = [n for n in nodes if n.kind in ("solve", "mesh")]
+def test_a_solves_card_names_each_line_its_engine_lacks_by_its_origin(laplace, here):
+    """Fails if `study flow`'s graph, on a prepped study, gives a solve's node no fact under the
+    label `[shown]` declares for what its lines became, or one that does not name the line its engine
+    lacks by its origin; or gives one to a stage of no such line. The solve: in NGSolve, one held
+    back by its iterative solver, its solver's line `unsupported` (translation.md § 5: "`case show`
+    and the page read the outcomes there, and say them beside the stage: each line the engine
+    lacks"; web.md § 7.6: "on a solve, each line its engine lacks")."""
+    _iterative(laplace)
+    assert prepped(engine="ngsolve").ok()
+    label = catalogue.stages(kit.ctx()).shown.outcomes
+    nodes = flow(engine="ngsolve").graph.nodes
+    lined = [n for n in nodes if n.kind == "solve"]
     assert lined and all(not [f for f in n.facts if f.label == label] for n in nodes if n not in lined)
     for n in lined:
-        o = identity.outcomes(record_of(laplace, n), definition)
-        assert [f.value for f in n.facts if f.label == label] == [str(identity.outcomes_said(o, engine))], n.address
-    assert all(reached(identity.outcomes(record_of(laplace, n), definition)) for n in lined if n.kind == "solve")
+        (said,) = [f.value for f in n.facts if f.label == label]
+        assert "study:potential_distribution:numerics.solver.kind" in said, (n.address, said)
 
 
 def test_a_held_back_solve_in_a_job_going_reads_held_back_and_offers_its_own_steps(laplace, here):
@@ -2665,33 +2756,20 @@ def test_a_stages_record_holds_nothing_of_how_it_runs_nor_a_sentence_or_path_of_
                 == ({"length": 1}, True), (kind, given)
 
 
-#: A sentence femkit writes beside a value, reworded in Elmer's map, by what it is: the reason of one of
-#: the engine's defaults; a `left_out` row's note, where a material fills a face (translation.md § 6.2).
-REWORDED_SENTENCES = {
-    "a default's reason": ('why = "the direct solver that runs on one rank and on several"',
-                           'why = "the direct solver, which runs on one rank and on several"',
-                           "the direct solver, which runs on one rank"),
-    "a left-out row's note": ('note = "Elmer reads a material on a body alone"',
-                              'note = "Elmer reads a material in a body alone"', "Elmer reads a material in a body alone")}
-
-
-@pytest.mark.parametrize("worded", REWORDED_SENTENCES)
-def test_femkit_rewording_a_sentence_it_writes_beside_a_value_makes_no_solve_anew(laplace, here, definitions, worded):
+def test_femkit_rewording_a_sentence_it_writes_beside_a_value_makes_no_solve_anew(laplace, here, definitions):
     """Fails if a sentence femkit writes beside a value it hands the engine — the reason of one of
-    the engine's defaults, or a `left_out` row's note where a material fills a face — reworded, makes
-    any stage anew, while the rendered input still shows the new sentence (workflow.md § 4: "the
-    sentences femkit writes beside the values … so femkit rewording a sentence makes no solve anew";
-    models.md § 9.4: "never the sentences femkit writes beside them …, a row's `note` and `why` among
-    them")."""
-    old, new, shown = REWORDED_SENTENCES[worded]
-    component = laplace / "components" / "square" / "component.toml"
-    component.write_text(component.read_text() + '\n[assign.left]\nmaterial = "vacuum"\n')
+    the engine's defaults — reworded, makes any stage anew, while the rendered input still shows the
+    new sentence (workflow.md § 4: "the sentences femkit writes beside the values … so femkit
+    rewording a sentence makes no solve anew"; models.md § 9.4: "never the sentences femkit writes
+    beside them")."""
     first = ids()
-    kit.rewrite(definitions / "engines" / "elmer" / "formulations" / "electrostatics.toml", old, new)
+    kit.rewrite(definitions / "engines" / "elmer" / "formulations" / "electrostatics.toml",
+                'why = "the direct solver that runs on one rank and on several"',
+                'why = "the direct solver, which runs on one rank and on several"')
     assert ids() == first
     prepped()
     (solve, *_) = sorted((run_folder(laplace) / "solve").iterdir())
-    assert shown in (solve / "case.sif").read_text()
+    assert "the direct solver, which runs on one rank" in (solve / "case.sif").read_text()
 
 
 def test_a_stage_is_the_same_on_every_machine_its_folder_in_that_machines_run_folder(laplace, here):
@@ -3141,62 +3219,19 @@ def test_a_value_no_single_number_stands_for_at_a_case_is_refused_where_a_script
         "no-single-value", "observables:layer_potentials@observe.py", [chain])
 
 
-def test_prep_notes_what_an_engine_does_not_take_and_writes_the_solve_all_the_same(laplace, here):
-    """Fails if `study prep` says nothing of a recipe key the route's mesher takes another way — `growth`
-    in Elmer, `sizes` and `growth` in NGSolve — or notes a key the recipe does not state, or says it as
-    other than a note at the recipe's key, with its mesher's row's note; or says nothing of a solve
-    asked to run on several ranks while femkit's main loop runs whole on each; or refuses for either
-    rather than writing the solve all the same (models.md § 7: "Three notes come before the match";
-    "a mesh recipe's key that the route's mesher does not take, or takes another way: its row's note,
-    `left_out` or `approximated`")."""
-    meshers = kit.shipped("meshers")
-    recipe = laplace / "mesh" / "uniform.toml"
-
+def test_prep_notes_a_solve_running_whole_on_each_rank_and_writes_it_all_the_same(laplace, here):
+    """Fails if `study prep` says nothing of a solve asked to run on several ranks while femkit's main
+    loop runs whole on each, or says it as other than a note at the study's ranks, or refuses for it
+    rather than writing the solve all the same (models.md § 7)."""
     def noted(engine: str) -> list[tuple]:
         _, plan, _ = kit.planned("study.prep", engine=engine, project="laplace_square",
                                  study="potential_distribution")
-        return sorted((i.code, i.severity, i.file, i.key, "".join(p.text for p in i.sentence.values.get("note", ())))
-                      for i in plan.issues if i.code in ("recipe-not-taken", "whole-on-each-rank"))
+        return sorted((i.code, i.severity, i.file, i.key) for i in plan.issues if i.code == "whole-on-each-rank")
 
-    kit.rewrite(recipe, *kit.GROWTH)
-    kit.rewrite(recipe, *kit.SIZES)
     _solve_table(laplace, "ranks = 1", "ranks = 2")
-    netgen, said = meshers["netgen"].recipe, noted("ngsolve")
-    assert [n[:4] for n in said] == [
-        ("recipe-not-taken", "info", "mesh/uniform.toml", "growth"),
-        ("recipe-not-taken", "info", "mesh/uniform.toml", "sizes"),
-        ("whole-on-each-rank", "info", "studies/potential_distribution.toml", "solve.resources.ranks")]
-    assert [n[4] for n in said[:2]] == [netgen["growth"].note, netgen["sizes"].note]
+    assert noted("ngsolve") == [("whole-on-each-rank", "info", "studies/potential_distribution.toml",
+                                 "solve.resources.ranks")]
     outcome = prepped(engine="ngsolve")
-    assert outcome.ok() and len(list((run_folder(laplace) / "solve").iterdir())) == 3
-    _solve_table(laplace, "ranks = 2", "ranks = 1")
-    assert noted("elmer") == [("recipe-not-taken", "info", "mesh/uniform.toml", "growth",
-                               meshers["gmsh"].recipe["growth"].note)]
-    kit.rewrite(recipe, kit.GROWTH[1], kit.GROWTH[0])
-    kit.rewrite(recipe, kit.SIZES[1], kit.SIZES[0])
-    assert noted("ngsolve") == []
-
-
-@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
-def test_prep_notes_each_line_its_engine_writes_by_a_row_no_run_has_checked(laplace, here, engine):
-    """Fails if `study prep` writes the square's charge density, whose row in the engine's map no run
-    has checked, without saying so as a note naming the row and the engine — in Elmer, whose source
-    line, `Charge Density` in its body's Body Force, it now writes; or says so of a line whose row a
-    run checked, the potential on a side; or says it as other than a note, or refuses for it, rather
-    than writing the solve all the same (translation.md § 5: "A row that is not checked yet is written
-    all the same, and prep adds the note "not checked by a run on `<engine>` yet""; § 6.6: "The
-    source's row has no `checked` … so prep writes it with the note"; conventions.md § 2: what is not
-    measured "is said to be not measured, where the person reads it, and is prepared all the
-    same")."""
-    kit.charged(laplace)
-    _, plan, _ = kit.planned("study.prep", engine=engine, project="laplace_square", study="potential_distribution")
-    notes = [i for i in plan.issues if i.code == "not-checked"]
-    said = {(kit.apart(i.sentence, "key")[0], *kit.apart(i.sentence, "at")) for i in notes}
-    assert ("sources.charge_density.value", "body") in said, said
-    assert not {key for key, *_ in said if key.startswith("conditions.")}, said
-    assert {(i.severity, i.file) for i in notes} == {("info", "studies/potential_distribution.toml")}
-    assert all(kit.apart(i.sentence, "note") == [engine] for i in notes)       # the note of a row no run checked
-    outcome = prepped(engine=engine)
     assert outcome.ok() and len(list((run_folder(laplace) / "solve").iterdir())) == 3
 
 
@@ -3307,7 +3342,7 @@ def test_a_run_whose_before_fails_stops_before_its_command_its_verdict_recorded(
     it does not exit 0, the command is not run. `ended.json` records its status and its reason … The
     program writes its own verdict, `before.json` … The check then runs, as after any failure"; § 5.1).
     The Laplace square with `bottom_a` held at 0 V inside `sides` held at 1 V: the solve's groups check
-    stops it (geometry.md § 7.1, item 4)."""
+    stops it (geometry.md § 5.1, item 4)."""
     tripped = tmp_path / "solver.log"
     kit.rewrite(laplace / "components" / "square" / "component.toml", "sides = 1\n", "sides = 1\nbottom_a = 1\n")
     physics = laplace / "physics" / "electrostatics.toml"
@@ -3335,7 +3370,7 @@ def test_a_set_the_groups_check_stops_stops_alone_and_its_run_says_the_checks_re
     it, or the run's verdict says of the stopped set anything but the check's own reason, naming its
     groups (jobs.md § 5.6: "Sets take nothing from each other … every set stands alone"; "Each set's
     input is in the stage folder's `sets/<name>/`"; § 5.1, `before`: "`case show` says it for a run
-    stopped before the command"; geometry.md § 7.1, item 4)."""
+    stopped before the command"; geometry.md § 5.1, item 4)."""
     from femkit.core.sentence import Sentence
     kit.rewrite(laplace / "components" / "square" / "component.toml", "sides = 1\n", "sides = 1\nbottom_a = 1\n")
     physics = laplace / "physics" / "electrostatics.toml"

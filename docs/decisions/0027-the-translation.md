@@ -96,8 +96,8 @@ It is amended:
 - by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02, the person's),
   in decision 12. Only a line that the engine cannot take holds a solve
   back, with T; until then it refuses `study prep`
-  ([`models.md`](../contracts/models.md) § 7). An `approximated` or
-  `unproven` line is said, and the solve is written. ADR 0033 also
+  ([`models.md`](../contracts/models.md) § 7). Every other line is
+  written, and the solve with it. ADR 0033 also
   withdraws, from decision 1, the worst element and how closely each
   group's measure is kept, since femkit measures nothing of a mesh, and,
   from decision 7, the geometry writing each group's place into
@@ -122,11 +122,26 @@ It is amended:
 - by [ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
   (2026-12-04, the person's), in decision 13's `--target`, which is
   `--machine` (decision 10 there; not built yet: plan § 4, checklist item
-  14b).
+  14b);
+- by the person, 2026-12-21 ("acknowledge that you know nothing better than
+  the user, and expose this all as options/parameters as standard interface
+  for the user to figure out and setup"; "clean up, to cut out unnecessary
+  design that overdo work for the user instead of providing user the
+  necessary framework and UI flow to do flexible work"), in decisions 12,
+  24 and 25: a row of an engine's map writes its line or says why the
+  engine lacks it, with no label of how a line is written, and no row is
+  tied to a measured run; one real calculation per engine against an exact
+  answer holds the signs ([`translation.md`](../contracts/translation.md)
+  §§ 5, 8); and in decision 4: an engine that takes lengths in your drawn
+  unit, as NGSolve does, reads its mesh as drawn and each value in its
+  row's unit with each metre read as your drawn unit, and the coordinates'
+  scaling is from your drawn unit to metres for every engine
+  ([`translation.md`](../contracts/translation.md) § 6.4).
 
 **Authority:** the reasons and the alternatives only;
 [`design.md`](../design.md) (the two layers),
-[`geometry.md`](../contracts/geometry.md) §§ 3–8,
+[`geometry.md`](../contracts/geometry.md) §§ 3–5,
+[`mesh.md`](../contracts/mesh.md) §§ 1–3,
 [`workflow.md`](../contracts/workflow.md) §§ 1–7,
 [`web.md`](../contracts/web.md) §§ 2, 7.6,
 [`models.md`](../contracts/models.md) §§ 2–7, 9–13,
@@ -200,11 +215,11 @@ keyword `Use Mesh Names = True` (or `Use Mesh Body Names`, `Use Mesh
 Boundary Names`), maps each Body and Boundary Condition section to the
 mesh's body or boundary of its name (`fem/src/MeshUtils.F90`,
 `ReadTargetNames`); NGSolve keeps every group's name (measured 2026-11-25,
-[`geometry.md`](../contracts/geometry.md) § 8).
+[`mesh.md`](../contracts/mesh.md) § 3).
 
 Then measured, 2026-11-28, on the Laplace square meshed by Gmsh 4.15.2 —
 each fact written into its contract, where it is stated with its numbers
-([`geometry.md`](../contracts/geometry.md) § 8,
+([`mesh.md`](../contracts/mesh.md) § 3,
 [`models.md`](../contracts/models.md) §§ 4.3, 6.1, 9.1,
 [`jobs.md`](../contracts/jobs.md) § 2): ElmerGrid of Elmer 26.2 reads MSH
 2.2 and 4.1 alike and writes `mesh.names`, each name with Gmsh's physical
@@ -315,7 +330,7 @@ a hard line.
    `outputs.json` as every output is: each handed group's regions as the
    engine names them, the one home of them, which NGSolve's library reads,
    an observe stage hands its script, and its check holds to the engine's
-   mesh (as amended on 2026-12-18; geometry.md §§ 7.1, 8). ElmerGrid writes no
+   mesh (as amended on 2026-12-18; geometry.md § 5.1; mesh.md § 3). ElmerGrid writes no
    such report: Elmer's conversion program gains a step reading each
    group's number from the `mesh.names` ElmerGrid writes, which holds Gmsh's
    physical tags. A component's own mesh, Gmsh's MSH 2.2, reaches NGSolve
@@ -397,7 +412,11 @@ a hard line.
    it, the definition it names, or the engine's declared default and why it
    holds. The coordinates' scaling is one converted value among them, from
    the component's frame unit to the engine's length unit, so the engine
-   reads its mesh in its own units and nothing scales back. The input
+   reads its mesh in its own units and nothing scales back. *Amended
+   2026-12-21:* an engine that takes lengths in your drawn unit, as NGSolve
+   does, reads its mesh as drawn and each value in its row's unit with each
+   metre read as your drawn unit; the scaling is from your drawn unit to
+   metres for every engine (above). The input
    writer returns the form of its input: each file's blocks in order, each
    entry the parameter it spells in its engine's syntax — never a value it
    computed or an origin it named — the command, which of its declared
@@ -430,7 +449,7 @@ a hard line.
    the report's check of every group the conversion keeps and the match's
    `unsupported` already keep a missing name from the engine; the solve's
    `before` is the groups check, of a piece two groups share
-   ([`geometry.md`](../contracts/geometry.md) § 7.1). Elmer's input
+   ([`geometry.md`](../contracts/geometry.md) § 5.1). Elmer's input
    names its mesh `Mesh DB "." "mesh"`, relative to the folder it runs in,
    with no option for another, so the solve's mesh share takes that fixed
    name as a link (decision 9); and since Elmer writes its default outputs
@@ -570,11 +589,11 @@ a hard line.
     would run — a GPU job's device among it — and a solve's provenance and
     asked parameters as its input holds them; and a check reads the log
     after a failure too, so a failed solve says why.
-12. **Matching**: `study match --engine` and `case match`. On a fresh
-    machine every line is `unproven`, so the person's walk starts with
-    `formulation verify`, run on this machine, the benchmark jobs launched,
-    then `formulation record`, its own verb, since it writes into an
-    environment's prefix where `verify` writes benchmark projects. An open
+12. **Matching**: `study match --engine` and `case match`. A row's proof
+    is the person's walk: `formulation verify`, run on this machine, the
+    benchmark jobs launched, then `formulation record`, its own verb, since
+    it writes into an environment's prefix where `verify` writes benchmark
+    projects. An open
     line holds back only the solves it concerns: one warning of prep's for
     each open line, at the study's file, where the decision goes, naming the
     line and the solves it holds back, every other stage written, prep
@@ -900,7 +919,7 @@ a hard line.
   recorded by prep in `computed/<study>/held_back.json`, its task `hold`;
   input roles with their shape, `placed` and `through`; the solve's
   `before`, the names check (withdrawn 2026-12-18: the solve's `before` is
-  the groups check, `stages/check_groups.py`, geometry.md § 7.1); the
+  the groups check, `stages/check_groups.py`, geometry.md § 5.1); the
   launch folder's `unready`.
 - **Programs**: every program a stage runs an entry of `programs.toml`, by
   its path, the monitor and the modules every such program has among its
@@ -981,7 +1000,7 @@ a hard line.
   `ReadGmsh` does with such an element, what Gmsh, ElmerGrid and
   ElmerSolver do with a piece two groups share in 2-D and 3-D, and how
   Netgen keeps a shared piece named after both groups, the rules now in
-  [`geometry.md`](../contracts/geometry.md) § 7.1.
+  [`geometry.md`](../contracts/geometry.md) § 5.1.
 - **Still unmeasured**, each measured by T before code relies on it:
   ElmerGrid's numbering in 3-D;
   each formula function's spelling beyond `sin`, `cos` and `pi`; how each

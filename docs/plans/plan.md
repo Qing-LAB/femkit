@@ -50,8 +50,9 @@ Each engine has its map of the keys the person writes, each line's outcome
 kept in its solve's record, a solve its engine cannot take held back alone,
 and every script of the person's reads through `defs`
 ([ADR 0034](../decisions/0034-the-translation-is-a-map.md)). A component's
-own mesh runs in NGSolve, and `result compare` sets two engines' solves of
-a study side by side, case by case. An environment's GPU build is a member
+own mesh runs in NGSolve, a geometry at order 2 runs there curved, and
+`result compare` sets two engines' solves of a study side by side, case by
+case. An environment's GPU build is a member
 of its family, chosen once for a job by what the job asks.
 
 What is built is said in each contract, section by section; what is not
@@ -73,7 +74,7 @@ chain behind it, each step with its layer and its owner, is
 | 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first error is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
 | 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study or a part it uses | built |
 | 7 | `job launch` on what prep wrote, or `bash job.sh` in a job's folder, with no femkit installed; `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages — the geometry in the study's own job, each mesh in its case's — with `--engine`, the engine's own route for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it | built on a workstation, for Elmer and NGSolve, NGSolve's from a component's own mesh too; its review's fixes J; the page's workflow view, G |
-| 8 | `study match STUDY --engine E` | says for each element whether the chosen engine's translation of it is exact, approximated, left out or unsupported, and whether the engine is proven on this machine. An unsupported line holds back only the solves it concerns, already at `study prep`; every other line is said in the solve's preview | `study match`, T's slice 5; the hold at prep and each stage's outcomes in `case show`, `result show` and on its card, built |
+| 8 | `study match STUDY --engine E` | says for each element whether the chosen engine's map writes it, or why the engine lacks it. A line the engine lacks holds back only the solves it concerns, already at `study prep`; every written line is shown in the solve's preview | `study match`, T's slice 5; the hold at prep and each stage's outcomes in `case show` and on its card, built |
 | 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each row of the engine's map whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
 | 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the geometry job, then of each case's job, each offered by its stages' states once what it reads has finished, every job ending with that next step ([ADR 0032](../decisions/0032-one-job-per-case.md)) | with each case's meshing, each case's solve stage in that engine, running its loop — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, each in its case's job | built for Elmer and NGSolve, one job per case; the jobs layer under them, J |
 | 11 | `job launch\|status\|cancel` through SLURM | submits, watches, cancels what prep wrote | M4; built on a workstation (line 7) |
@@ -223,16 +224,9 @@ has not given yet; such an item is built only after it.
       - the values document's "first set" rule spelled twice:
         `programs/runners/project/definitions.py` and
         `programs/runners/drawing.py`;
-      - prep's notes finding `left_out` and `approximated` lines through
-        `inputs.noted` over the match (`jobs/study.py`), beside
-        `identity.outcomes` over the record, which `framework.md` § 5
-        names;
       - `job.sh`'s sentences for each stage written in `jobs/script.py`,
         the held-back one among them, beside `jobs/files.toml`'s table of
         words;
-      - `defs.engine.lines[].translation` holding what `design.md` calls
-        an outcome (`translation.md` § 9, `layout.toml`,
-        `models/defs.py`);
       - `models/operations.py` joining `project defs`' "read by" cell
         with `", ".join`, beside the message renderer's one joiner;
       - `tests/basic/test_translation.py` branching on an engine's name
@@ -265,13 +259,12 @@ has not given yet; such an item is built only after it.
 
 **The translation, the rest (T)**
 
-15. [ ] Slice 2's remaining steps, 7 to 10, one after another (§ 4, T,
-    "Slice 2"): Netgen's order 2;
-    NGSolve's own loop over a case's sets, measured to run in one process,
-    `loop = "engine"` (`definitions.md` § 4; `jobs.md` § 5.6; ADR 0032
-    decision 3); and what slice 1 carried: the monitor reading an engine's
-    progress and warning when the wall is near (`jobs.md` § 4.3). Steps 1
-    to 6 are built. L.
+15. [ ] Slice 2's remaining steps, 8 to 10, one after another (§ 4, T,
+    "Slice 2"): NGSolve's own loop over a case's sets, measured to run in
+    one process, `loop = "engine"` (`definitions.md` § 4; `jobs.md` § 5.6;
+    ADR 0032 decision 3); and what slice 1 carried: the monitor reading an
+    engine's progress and warning when the wall is near (`jobs.md` § 4.3).
+    Steps 1 to 7 are built. L.
 16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
@@ -316,13 +309,9 @@ has not given yet; such an item is built only after it.
       held for accuracy against its exact answer, never a convergence rate,
       each row they exercise recorded as proven;
     - one study's two engines' solves consistent, case by case, by `result
-      compare`;
-    - every row's `checked` case run again in the engine tier, held to the
-      line its row writes and to the exact answer (`testing.md` § 1).
+      compare`.
 
-    A row's `checked` is the map's (`translation.md` § 5): it names the
-    measured run that showed the row is written as declared, a fact about
-    the map, not an accuracy tolerance. After 18 and 18b. M.
+    After 18 and 18b. M.
 18d. [ ] Axisymmetric electrostatics in both engines (the person,
     2026-12-15: "the geometry is a 2d presentation of a 3d problem and it
     needs that information. elmer is already designed to do this
@@ -337,7 +326,7 @@ has not given yet; such an item is built only after it.
     its electrostatics module, `formulations/electrostatics.py`, given the
     physics' meaning `axisymmetric` and the frame's axis, weights each of
     its integrals by the radius, the frame's other coordinate; its row
-    becomes `exact`. Both held on a coaxial cable's exact potential, its
+    writes its line. Both held on a coaxial cable's exact potential, its
     inner face at 1 V and r = 1 mm, its outer at 0 V and r = 2 mm, φ(1.5
     mm) = ln(2/1.5)/ln 2 ≈ 0.415 V, where the flat reading gives 0.5 V; and
     against each other. Settled with it: what the person's observables are
@@ -405,13 +394,13 @@ prep (the person, 2026-11-28): the geometry, one for every engine; the
 engine's meshing, its route's stages — Elmer's Gmsh meshing and ElmerGrid
 conversion, NGSolve's Netgen — each in its own environment, the stage that
 makes the engine's mesh writing the report of each group's regions as the
-engine names them (`geometry.md` § 8); the solve, its input the form its engine's input writer returns, naming each
+engine names them (`mesh.md` § 3); the solve, its input the form its engine's input writer returns, naming each
 group by its name, rendered by femkit in prep's plan, its provenance in it,
 shown in its preview and checked against femkit's own list of what it
 rendered before anything is written, no group name it uses missing from
 the engine's mesh, and what it states on its groups held to the built
 geometry before the engine starts (`models.md` § 9.1; `geometry.md`
-§ 7.1); each output
+§ 5.1); each output
 translator a part reading the study needs; and observe, the person's
 `observe.py`. Each folder holds everything it runs and is checked against
 its contract; each runs in one of its study's jobs — each case's, holding
@@ -441,8 +430,8 @@ femkit fits no convergence rate
 ([ADR 0027](../decisions/0027-the-translation.md) decision 17).
 
 **What the person does** (§ 2, lines 8–10 and 12; a sketch, its words settled
-in the contracts). On a fresh machine every line of the match is `unproven`; the
-person may prove the engine there first, and nothing waits on it:
+in the contracts). The person may prove the engine on a fresh machine first,
+and nothing waits on it:
 
 ```console
 $ femkit formulation verify electrostatics --engine elmer    # the demos the benchmark set names, every stage of each, their jobs
@@ -451,7 +440,7 @@ $ femkit job launch ~/femkit-projects/demos/layered_capacitor/runs/potential_dis
 $ femkit job launch …/layered_capacitor/runs/potential_distribution/<machine>/jobs/elmer   # its one case: mesh, conversion, solve, read, observe
 $ femkit job launch …/demos/laplace_square/runs/potential_distribution/<machine>/jobs/size-0.05m-elmer   # another demo's case, each alike; once every benchmark's ended: `formulation record`
 $ femkit formulation record electrostatics --engine elmer    # each value against its reference; each row within its accuracy, proven here
-$ femkit study match potential_distribution --engine elmer   # each line exact, approximated, left out or unsupported, proven or not
+$ femkit study match potential_distribution --engine elmer   # each line written, or why the engine lacks it
 $ femkit study prep potential_distribution --engine elmer         # every stage and its jobs at once: the geometry's, one per case; each solve's input in the preview
 $ femkit job launch …/runs/potential_distribution/<machine>/jobs/geometry
 $ femkit job launch …/runs/potential_distribution/<machine>/jobs/size-0.05m-elmer   # offered once the geometry has run; each case's job alike, or `bash job.sh` in its folder; the last ends with `result show`
@@ -481,8 +470,8 @@ its origins, its form, femkit's renderer and check, the groups check, the
 effective parameters, each engine's input as measured, a solve that did not
 converge, a solve's `stage.json`), 10.1, 11.1 (`--engine`, `result show`,
 `result compare`, the flowchart naming no engine) and 13; `geometry.md`
-§§ 3, 5–8 (the recipe naming no mesher, each engine's route for the mesh,
-the converters, the report); `definitions.md` § 4 (an engine's route);
+§§ 3, 5; `mesh.md` §§ 1–3 (the recipe naming no mesher, each engine's
+route for the mesh, the converters, the report); `definitions.md` § 4 (an engine's route);
 `web.md` §§ 2, 7.6 (what the flowchart never shows); `core.md` §§ 4, 11, 11.1;
 `api.md` §§ 3–4; `jobs.md` — a program's entry, a job launched again
 keeping its finished stages, every job ending with its next step, the run
@@ -521,26 +510,28 @@ item that takes it:
 what NGSolve needs beyond its first route, the two engines' solves of one
 study compared case by case, and what slice 1 carried. The person agreed
 its steps on 2026-12-17 ("your recommendations, go ahead"), and step 4b on
-2026-12-18. Steps 1 to 6 are built; the rest
+2026-12-18. Steps 1 to 7 are built; the rest
 are built one after another, each with one test design, one builder and
 one review, to the contract text step 1 wrote. No environment changes: what
 each step uses is in `ngsolve` 6.2.2606 and `gmsh` 4.15.2 as installed
-(measured 2026-12-17). Every run is on the workstation.
+(measured 2026-12-17). Every run is on the workstation. On 2026-12-21 the
+person had the mesh layer cut back to the framework ("clean up, to cut out
+unnecessary design that overdo work for the user instead of providing user
+the necessary framework and UI flow to do flexible work"): a mesher's
+program hands the recipe as written, with no rows of it, no reading of its
+tool's words of giving up, and no refusal of a geometry order
+(`mesh.md` §§ 1, 3). The same day the person had NGSolve take
+Netgen's mesh with the geometry's shapes ("provide a standard workflow to
+go from geometry to a mesh that will be understood by the corresponding
+engine"): Netgen gives the shapes on, NGSolve's solve bends the mesh to the
+geometry order at every order, and it takes every value in the drawn unit
+(`mesh.md` § 3; `translation.md` § 6.4). A recipe's table named after a
+mesher, and a study's named after an engine, hold that tool's own options,
+handed to it alone as written (`mesh.md` § 1; `models.md` § 5.1). On
+2026-12-22 the person had each layer's contract open with one plain page:
+the mesh's, `mesh.md`, moved out of `geometry.md`, and the
+translation's, `translation.md`.
 
-7. [ ] **Order 2 in NGSolve** (`geometry.md` §§ 6, 8; `models.md` § 9.1):
-   the `netgen` mesher making orders 1 and 2 and declaring that the solve
-   curves; the solve taking the geometry's shapes as its own input, asked
-   above order 1 alone, from the run its mesh was made from, so no solve
-   at order 1 changes its ID; the tables holding the order and the shapes'
-   file above order 1;
-   the library scaling the mesh, reading the shapes scaled by the same
-   factor, and curving. Measured first: the same in 3-D. *Acceptance:* a
-   curved component, an annulus drawn in millimetres in the test's own
-   project, at order 2 prepped and run in NGSolve; the solve's used values
-   reporting the order and the shapes; the test's observable integrating 1
-   over the body within 1e-4 of π(R² − r²) at order 2, and off by about
-   1e-3 at order 1 — a check that the curving reached the solve, not an
-   accuracy tolerance, which stays 18c's. M.
 8. [ ] **NGSolve's own loop over a case's sets**, `loop = "engine"`
    (`definitions.md` § 4; `translation.md` § 12; `jobs.md` § 5.6): the
    tables holding every set, the main loop reading the mesh once and
@@ -625,8 +616,8 @@ template, `charged_square`, in both engines.
   computed them and when (`models.md` § 3; ADR 0036 decision 2);
   NGSolve's `VoxelCoefficient` on a regular grid, how the array reaches its
   script measured; Elmer's `DataToFieldSolver` measured, its point file
-  rendered by the writer from the data the core read; data `approximated`, its interpolation among the
-  input's parameters. The solve's groups check (`geometry.md` § 7.1, item 4) given such a value: today
+  rendered by the writer from the data the core read; data's interpolation among the
+  input's parameters. The solve's groups check (`geometry.md` § 5.1, item 4) given such a value: today
   its `on_groups` holds a value that is one number alone, and folder writing leaves any other out
   (`writing.on_groups_of`), so two groups giving one shared piece a formula and a number would pass
   unchecked, and a body filled by a formula alone would read `unassigned` — the check then holds a
@@ -639,14 +630,21 @@ template, `charged_square`, in both engines.
 *Acceptance.* For `charged_square` in Elmer and in NGSolve, NGSolve's on
 Netgen's own mesh of 0.1 m, moved here from slice 2: the `formula`,
 `array` and `file` studies solved, the `array` and `file` lines
-`approximated` with their interpolation among their input's parameters;
+written with their interpolation among their input's parameters;
 a field's formula of a sine of a length, of an unknown name or of another
 dimension than its field's refused at its key by `project check`; an array
 whose coordinates carry no length unit refused at its key; an
 array off a regular grid an `unsupported` line in NGSolve.
 
 **Slice 5 — the match report and the proof** (`models.md` §§ 6.2–6.3,
-11.1): for `electrostatics` in `elmer` and `ngsolve` — `case match` and
+11.1). On 2026-12-21 the person had the translation cut back to the
+framework ("acknowledge that you know nothing better than the user, and
+expose this all as options/parameters as standard interface for the user to
+figure out and setup"; "those errors are fine by themselves but so what?
+user will detect them and will do something about it"): each row of a map
+writes its line or says why the engine lacks it, with no label of how a
+line is written and no run tied to each row (`translation.md` §§ 5, 8).
+For `electrostatics` in `elmer` and `ngsolve` — `case match` and
 `study match`, each with the one `--engine` field, reporting the match
 "The map" built (`translation.md` §§ 2, 5); the extension points; the
 proof record's schema; each row's digest in a solve's record;
@@ -660,9 +658,7 @@ stages finished, holding each benchmark's observables to their exact
 references within the benchmark's accuracy tolerance and writing each
 row proven, its outcome each value against its reference, its
 refusals (`not-verified`, `benchmarks-unfinished`, `benchmark-changed`)
-and its exit 1 where one failed; each line's proof beside its outcome
-wherever the outcome is shown, never on the flowchart (`workflow.md`
-§ 1).
+and its exit 1 where one failed.
 
 From 14a's review, with the match:
 - A line the engine cannot take is shown before prep: by `study match`, and
@@ -671,13 +667,11 @@ From 14a's review, with the match:
   show.
 - The match's line gives a held-back solve its next step: the customization
   that covers it. "The map" names the line by its origin already.
-- A flux condition on a face between two bodies, measured in each engine on
-  a charged sheet between two plates, whose answer is exact: the rows of
-  `surface_charge` and `normal_flux` on such a face checked by that run
+- A flux condition on a face between two bodies, held in each engine on a
+  charged sheet between two plates, whose answer is exact
   (`docs/science/electrostatics.md` § 3; ADR 0034 decision 10).
 
-*Acceptance.* Every line `unproven` on a fresh machine, and every solve
-written all the same, its preview saying so; `formulation record` run on
+*Acceptance.* `formulation record` run on
 the `electrostatics` benchmark set — `layered_capacitor` and the charged
 square's three studies — in both engines, its outcome each value beside
 its reference and tolerance; a benchmark made by the test to miss its
@@ -688,9 +682,7 @@ benchmark whose demo the person changed refused by `formulation record`,
 any project, a demo out of date or changed brought back only by `project
 demos <name>`'s plan, what it removes moved aside; a proof recorded
 making no solve anew; a line of the match for each outcome T can
-reach — `exact`, `approximated`, `unsupported`; `engine-only` comes with
-M8's engine-only options — and for `proven` and `unproven`, with a proof
-record written by the test; the engine tier's calculation per engine, on
+reach — written, `unsupported`; the engine tier's calculation per engine, on
 the input femkit rendered from its input writer's form; each contract T
 reaches read against its code by the review with nothing left differing.
 
@@ -708,11 +700,10 @@ reaches read against its code by the review with nothing left differing.
   kept values (`models.md` § 3); a complex field's formula or array, where
   its field allows a complex value (`models.md` § 3); Elmer's netCDF
   reader, `GridDataReader`, enabled in its recipe, an environment change
-  and the person's (`models.md` § 6.1); each observable's outcomes kept
-  beside it in `observables.nc` (`models.md` § 10.1).
+  and the person's (`models.md` § 6.1).
 - **Questions for the person**, asked at T's start: whether a study's
-  `[solve.<engine>]` — engine-only options, customizations,
-  truncations, each one engine's — stays in the study's file, as ADR 0025
+  `[solve.<engine>]` — customizations and truncations, each one
+  engine's — stays in the study's file, as ADR 0025
   decision 1 put it, or moves with the two layers to the translation's
   side; whether a component's own mesh is chosen by its contract alone —
   every engine's route starting from it — as `geometry.md` § 3 now writes it, where a
@@ -723,12 +714,6 @@ reaches read against its code by the review with nothing left differing.
   the person's own example, `sin(pi*x)*sin(pi*y)`, is written
   `rho0 * sin(pi*x/side) * sin(pi*y/side)`, its amplitude and its length
   each a definition — confirmed with the person before it is built.
-- **Netgen for NGSolve**: its meshing a stage of NGSolve's route, run in
-  the `ngsolve` environment, the geometry's BREP beside `.xao`, each group
-  carried onto Netgen's shapes from `groups.json` by its pieces' centre and
-  measure, measured on 2026-12-03 to match one for one; its report written
-  by that stage (`geometry.md` § 8). Order 2 with slice 2, step 7. Each engine meshes its
-  own way, so whether Elmer could take Netgen's mesh is no longer asked.
 - **The geometry and mesh folders, left**: the order of
   the mesh a script declares checked; each stage program's argument order held to the roles its stage
   kind, mesher or converter declares, which it unpacks by position today;
@@ -738,7 +723,7 @@ reaches read against its code by the review with nothing left differing.
 - **The workflow's documents, left**: the format pages rendering the rows
   of `stages.toml`, `artifacts.toml`, `programs.toml` and the meshers' and
   converters' files and each engine's route, so `workflow.md` §§ 2.1–2.3's
-  and `geometry.md` § 8's tables give way to them;
+  and `mesh.md` § 3's tables give way to them;
   `stage.json`'s model (`StageFile`, in `workflow/identity.py`) on a format
   page, so `models.md` § 9.4's list of a solve's record gives way to it, its
   two facts no other document holds moved to `workflow.md` § 4 first; the
@@ -782,20 +767,23 @@ reaches read against its code by the review with nothing left differing.
   the engine-neutral description and the contract as the one home of a
   component's own mesh, each still passing `project check`.
 - **Left by R1** (2026-12-02): Elmer's `full` and `Axi Symmetric` measured
-  — which coordinate Elmer takes as the radius, for axes `x` and `y` —
-  their rows prepared meanwhile, marked not measured; what Elmer writes on
-  several ranks measured, and whether the outputs check still finds a
-  solve's declared `<name>_t0001.vtu` there; whether `Element = "n:1"` on a
-  second-order mesh solves at degree 2, one unknown per mesh node, rather
-  than the degree stated, measured — Elmer's degree is its mesh's (its
-  quadratic elements, ElmerSolver Manual appendix D; ElmerGrid keeping
-  Gmsh's second order), so where it does, Elmer's `lagrange/2` row is
-  written for a recipe of order 2 and a study of degree 1 on such a mesh
-  carries its note, map rows alone, Elmer doing the work (2026-12-15);
-  and what is not measured said so where
-  the person reads it — the preview, `case show` — not only in a
-  definition's comment (`conventions.md` § 2, "What is not measured keeps
-  working").
+  — which coordinate Elmer takes as the radius, for axes `x` and `y`; what
+  Elmer writes on several ranks measured, and whether the outputs check
+  still finds a solve's declared `<name>_t0001.vtu` there; whether
+  `Element = "n:1"` on a second-order mesh solves at degree 2, one unknown
+  per mesh node, rather than the degree stated, measured — Elmer's degree
+  is its mesh's (its quadratic elements, ElmerSolver Manual appendix D;
+  ElmerGrid keeping Gmsh's second order).
+- **Left by the clean-up's review** (2026-12-22): the unit of a value whose
+  row states none, in both ways an engine takes lengths
+  (`translation.md` § 6.4). In `drawn`, such a value goes in the engine's
+  base units with your drawn unit as their length, so a farad in it is
+  re-expressed in millimetres too, while a row's unit keeps its farad and
+  reads only its metres as millimetres (F/mm). In `scaled`, the mesh is
+  scaled to metres while such a value goes in the engine's own base units,
+  which differ only for an engine whose length is not metres. No row
+  today hands such a value with a dimension, and both engines declare
+  metres, so no answer differs. It is settled when a row first needs it.
 - **A card's output or error, taken by the workflow** (the person,
   2026-12-02: "we just need a mechanism that will take that card's
   output/error in the workflow"): for the translation card it is each
@@ -805,7 +793,7 @@ reaches read against its code by the review with nothing left differing.
   judging first (`conventions.md` § 2). Its one case left: a material's
   dataset that is no single value is a row's `forms` (slice 4).
 - **The observe card**: its output and its error, with its design.
-- After T, not in it: importing a CAD file (`geometry.md` § 9); seeing a
+- After T, not in it: importing a CAD file (`geometry.md` § 6); seeing a
   case's fields (§ 4, V).
 
 **Acceptance.** Each slice's acceptance, in order, its tier green; and the
@@ -1154,10 +1142,8 @@ tables name two queues is refused at prep (`queue-differs`, `jobs.md` § 3), whe
 the earlier tool sends each group alone — whether such a case's job is
 split where its queues differ.
 
-- A proof is per machine (`models.md` § 6.3): a match for another machine,
-  `--machine`, reads the proofs that machine's record carries, beside its
-  environments' fingerprints. Until then such a match reads every line
-  `unproven`, and says so.
+- A proof is per machine (`models.md` § 6.3): another machine's proofs are
+  those its record carries, beside its environments' fingerprints.
 - Each engine told its wall through its own channel, with a slack, as the
   earlier tool does — read from each engine's manual first, then measured;
   today femkit sets `FEMKIT_WALL_S` alone (14b's review; the person,
@@ -1188,9 +1174,8 @@ a customization, an uploaded one included, reaches the study (`web.md` § 5,
 `models.md` § 8.2), never by femkit writing the person's file (`projects.md`
 § 7). With it, the study's `[solve.<engine>]` — what only one engine has,
 under its name, applying only when that engine solves (`models.md` § 5.1):
-engine-only options, customizations; truncations with M9. M8 starts from the
-lightest: the person's `[solve.<engine>]` lines, written as they wrote them,
-and the map's hooks
+customizations; truncations with M9. M8 starts from the lightest: the
+engine's own options, built (`models.md` § 5.1), and the map's hooks
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decision 11); its start weighs whether those, with the person's scripts
 reading `defs`, are enough before any of the five kinds is built. **Needs**
@@ -1209,7 +1194,7 @@ case's customized input edited since its prep refused at the next prep,
 **Purpose.** Frequency-domain Maxwell in both engines, and the analyses a
 study needs. **Needs** T and J; M4 for cluster scale; M8 if a line of the match needs a
 customization; whether absorbing layers are drawn by the geometry script or
-added by the mesh step, the person's (`geometry.md` § 8).
+added by the mesh step, the person's (`mesh.md` § 3).
 
 **Carries**: `maxwell` — its data file and science document; the phasor sign
 and peak or RMS; the `frequency` step kind, supplying the wavelength or
@@ -1268,8 +1253,7 @@ maps complete; fixtures of successful, failed and truncated solver
 logs, for each engine's reader of a solve's log and status;
 comparison tests that tell amplitude agreement from pattern change;
 each benchmark held to its exact answer within its stated tolerance;
-comparisons refused across differing normalization, each side's outcomes
-shown; each engine's declared
+comparisons refused across differing normalization; each engine's declared
 output files found after a solve, femkit reading none of them and importing
 no VTK in the control process.
 

@@ -1,5 +1,5 @@
-"""The carry of a built geometry's groups onto a mesher's own reading of its shapes (geometry.md
-§ 8): each piece of each group, as `groups.json` gives it — its dimension, its centre and its
+"""The carry of a built geometry's groups onto a mesher's own reading of its shapes (mesh.md
+§ 3): each piece of each group, as `groups.json` gives it — its dimension, its centre and its
 measure, as Gmsh read them from the geometry — matched to the shape of its dimension, among the
 distinct shapes the mesher read from the geometry's BREP, whose centre and measure are the same,
 never by their order: Gmsh's BREP keeps no group's name, and a mesher lists the shapes in an order

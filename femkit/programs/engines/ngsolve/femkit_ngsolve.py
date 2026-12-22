@@ -5,9 +5,10 @@ it to the main loop. Each function takes the case, then the step and the physics
 their tables, then the mesh, and builds one piece in NGSolve's own objects:
 
     load(path)                                       the case: the tables, its schema checked
-    mesh(case)                                       the mesh, with every group's name, read by its
-                                                     file's name, scaled; and its report, each group's
-                                                     regions
+    mesh(case)                                       the mesh, with every group's name, read as it is
+                                                     by its file's name, and bent to the geometry
+                                                     order from the geometry's shapes where the case
+                                                     names them; and its report, each group's regions
     setting(case, step, physics, key)                one setting of the case, a step or a physics
     space(case, step, physics, mesh, unknown)        the unknown's space, held on every fixed face and body
     coefficient(case, step, physics, mesh, property) a property, as a coefficient over the bodies, one
@@ -18,24 +19,30 @@ their tables, then the mesh, and builds one piece in NGSolve's own objects:
     fluxes(case, step, physics, mesh, test)          the sum of each face's flux term over its regions
     sources(case, step, physics, mesh, test)         the sum of each body's source term over its regions
     solve(case, step, mesh, parts)                   the step's solve: its fields by name
-    export(case, mesh, fields)                       each node's values, `nodes.npz`, the export of
-                                                     femkit's program package (translation.md § 12.5)
+    export(case, mesh, fields)                       each node's values and its coordinates in metres,
+                                                     `nodes.npz`, the export of femkit's program
+                                                     package (translation.md § 12.5)
 
 Every value a function reads from the tables it reports through the reporting module, by its
 section and key, spelled as the tables spell it: read back from NGSolve's objects where they hold
-it, once applied, and otherwise as it was handed to NGSolve. A section with no entry reports
-nothing. The library applies no unit and no sign: each value is in its row's unit, its row's sign
-applied at prep. It never calls a formulation's module.
+it, once applied, and otherwise as it was handed to NGSolve. Your own options for each of its calls
+that takes them — `FESpace`, `BilinearForm`, `LinearForm` and the matrix's `Inverse`, by the names
+NGSolve's `engine.toml` gives them in `[calls]` — it hands that call as keyword arguments after
+femkit's own, so yours win, each reported as handed (`_own`). A section with no entry reports
+nothing. The library applies no unit and no sign: each value is in its row's unit with each metre
+your drawn unit, as the mesh is, its row's sign applied at prep (translation.md § 6.4); the export
+alone writes each node's coordinates in metres, by `[case]`'s scaling. It never calls a
+formulation's module.
 
 It solves inside NGSolve's task manager, which reads `NGS_NUM_THREADS`, the thread variable of the
 environment it runs in, which the run script exports (measured 2026-12-09); it sets no count of its
 own. Each group is the union of its regions, as the mesh's report `[case]` names lists them — a piece
-two groups share is a region of its own, named after both, `bottom_a+sides` (geometry.md § 7.1) —
+two groups share is a region of its own, named after both, `bottom_a+sides` (geometry.md § 5.1) —
 selected by NGSolve's own selection of regions by name, a pattern: each region's name escaped, as
 Python's `re.escape` does, joined by `|`. A group is a body or a face by its level, its regions the
 mesh's bodies or its faces. On a region two groups share, a fixed value and a coefficient are one
 value, the first group's by name — the groups check stops a run giving one region two (geometry.md
-§ 7.1, item 4), so it is the value of each, or that of a body the physics holds, which reads none —
+§ 5.1, item 4), so it is the value of each, or that of a body the physics holds, which reads none —
 and a flux or a source is the sum of each group's term over its regions. A `fixed` section of a body
 holds the body whole (models.md § 9.1): H1's Dirichlet
 boundaries take boundary names alone, so its unknowns, `GetDofs` of its region, are taken out of the
@@ -56,7 +63,7 @@ from dataclasses import dataclass
 
 import ngsolve
 import numpy
-from netgen import meshing
+from netgen import meshing, occ
 from netgen.read_gmsh import ReadGmsh
 
 from femkit.core.sentence import numeral, say
@@ -66,6 +73,10 @@ from femkit.programs.engines.program import tables
 
 #: The step kinds a step's solve takes, by the tables' word for each.
 STATIONARY = "stationary"
+#: Each call that takes your own options, by the name NGSolve's `engine.toml` gives it in `[calls]`,
+#: repeated here since a run cannot read the definitions (framework.md § 5).
+SPACE, BILINEARFORM, LINEARFORM, INVERSE = "space", "bilinearform", "linearform", "inverse"
+CALLS = (SPACE, BILINEARFORM, LINEARFORM, INVERSE)
 
 
 @dataclass
@@ -84,13 +95,18 @@ class Part:
 
 def load(path: str) -> dict:
     """The case: the tables at ``path``, read by Python's `tomllib`. Refused, a ValueError: tables
-    of another schema than the layout's."""
+    of another schema than the layout's; your own options for a call the library does not name, so a
+    call `engine.toml` names that the library lacks stops the solve that states it, never left out."""
     with open(path, "rb") as f:
         case = tomllib.load(f)
     held = tables.table(case, tables.CASE).get(tables.SCHEMA_KEY)
     if held != tables.SCHEMA:
         raise ValueError(say("the tables are schema {stated}; this library reads schema {current}", stated=held,
                              current=tables.SCHEMA))
+    other = sorted(set(case.get(tables.OPTIONS) or {}) - set(CALLS))
+    if other:
+        raise ValueError(say("the library hands your own options to {calls}, not to {other}", calls=list(CALLS),
+                             other=other))
     _used(tables.heading(tables.CASE), tables.SCHEMA_KEY, held)
     return case
 
@@ -105,26 +121,29 @@ def _loaded(file: str):
 #: The library's readers of a mesh (models.md § 9.1): each mesh its route gives, by the name its file is linked
 #: under in the run, as `artifacts.toml` declares the file of its type — Netgen's own mesh,
 #: `mesh/netgen-vol`, loaded; Gmsh's MSH 2.2, `mesh/msh-2.2`, read by Netgen's reader of Gmsh's mesh,
-#: `ReadGmsh`, which keeps every group's name (geometry.md § 8). Each gives Netgen's mesh.
+#: `ReadGmsh`, which keeps every group's name (mesh.md § 3). Each gives Netgen's mesh.
 MESH_READERS = {"mesh.vol": _loaded, "mesh.msh": ReadGmsh}
 
 
 def mesh(case: dict):
-    """The mesh `[case]` names, with every group's name, read by the reader of its file's name
-    (`MESH_READERS`), its coordinates multiplied by the coordinates' scaling into the engine's length
-    unit (Netgen's `Scale`, measured 2026-12-09: it multiplies each coordinate); and the mesh's report
-    `[case]` names, each group's regions (`_reported`). Refused, a ValueError: a file no reader reads,
-    a report that does not read, or a dimension, read back from the mesh, other than the tables'."""
+    """The mesh `[case]` names, with every group's name, read as it is by the reader of its file's
+    name (`MESH_READERS`); where `[case]` names the geometry's shapes, those shapes set as the mesh's
+    geometry and the mesh bent to `[case]`'s geometry order by NGSolve's `Curve` (mesh.md § 3);
+    and the mesh's report `[case]` names, each group's regions (`_reported`). Refused, a ValueError: a
+    file no reader reads, a report that does not read, or a dimension, read back from the mesh, other
+    than the tables'."""
     section = tables.heading(tables.CASE)
-    file, dimension, scaling = (_key(case, None, None, k) for k in (tables.MESH, tables.DIMENSION, tables.SCALING))
-    report = _key(case, None, None, tables.REPORT)
+    file, dimension, order, report = (_key(case, None, None, k) for k in (tables.MESH, tables.DIMENSION,
+                                                                          tables.GEOMETRY_ORDER, tables.REPORT))
+    shapes = tables.table(case, tables.CASE).get(tables.SHAPES)     # where the route gives them
     _reported(case)
     reader = MESH_READERS.get(os.path.basename(file))
     if reader is None:
         raise ValueError(say("the library reads no mesh named {file}: it reads {files}", file=file,
                              files=sorted(MESH_READERS)))
     held = reader(file)
-    held.Scale(scaling)
+    if shapes is not None:
+        held.SetGeometry(occ.OCCGeometry(shapes, dim=dimension))
     made = ngsolve.Mesh(held)
     if made.dim != dimension:
         raise ValueError(say("the mesh {file} is {dimension}-D; the tables say {stated}-D", file=file,
@@ -132,7 +151,12 @@ def mesh(case: dict):
     _used(section, tables.MESH, file)
     _used(section, tables.REPORT, report)            # its regions read whole: as handed
     _used(section, tables.DIMENSION, made.dim)
-    _used(section, tables.SCALING, scaling)          # Netgen's mesh keeps no factor: as handed
+    if shapes is None:
+        _used(section, tables.GEOMETRY_ORDER, order)                    # a mesh read as it is: as handed
+        return made
+    made.Curve(order)
+    _used(section, tables.GEOMETRY_ORDER, made.GetCurveOrder())         # read back from the mesh, once bent
+    _used(section, tables.SHAPES, shapes)            # its shapes read whole: as handed
     return made
 
 
@@ -174,8 +198,9 @@ def space(case: dict, step: str, physics: str, mesh, unknown: str):
         raise LookupError(say("{section} has no {keys}: the element of {unknown}", section=f"[{section}]",
                               keys=missing, unknown=unknown))
     faces, bodies = _fixed(case, mesh, tables.groups(case, tables.FIXED, step, physics))
-    made = ngsolve.FESpace(numerics[tables.ELEMENT], mesh, order=numerics[tables.DEGREE],
-                           **({"dirichlet": _pattern(_union(faces))} if faces else {}))
+    made = ngsolve.FESpace(numerics[tables.ELEMENT], mesh, **{
+        "order": numerics[tables.DEGREE], **({"dirichlet": _pattern(_union(faces))} if faces else {}),
+        **_own(case, SPACE)})
     if bodies:
         free = made.FreeDofs()
         free &= ~made.GetDofs(_region(mesh, ngsolve.VOL, _union(bodies)))
@@ -291,25 +316,27 @@ def solve(case: dict, step: str, mesh, parts: list[Part]) -> dict:
         raise LookupError(say("{section} has no {key}", section=f"[{tables.heading(tables.NUMERICS, step)}]",
                               key=tables.SOLVER))
     solver = numerics[tables.SOLVER]
-    _used(tables.heading(tables.NUMERICS, step), tables.SOLVER, solver)   # an inverse keeps no name: as handed
     with ngsolve.TaskManager():
-        return SOLVES[kind](step, parts[0], solver)
+        return SOLVES[kind](case, step, parts[0], solver)
 
 
-def _stationary(step: str, part: Part, solver: str) -> dict:
+def _stationary(case: dict, step: str, part: Part, solver: str) -> dict:
     """One assembly and one direct solve, the field's fixed values kept: the free values solve
     A u = f less what the fixed ones give."""
     reporting.step(f"{step}: assemble")
-    a = ngsolve.BilinearForm(part.space)
+    a = ngsolve.BilinearForm(part.space, **_own(case, BILINEARFORM))
     a += part.form
     a.Assemble()
-    f = ngsolve.LinearForm(part.space)
+    f = ngsolve.LinearForm(part.space, **_own(case, LINEARFORM))
     f += part.load
     f.Assemble()
     reporting.step(f"{step}: solve")
     rest = f.vec.CreateVector()
     rest.data = f.vec - a.mat * part.field.vec
-    part.field.vec.data += a.mat.Inverse(part.space.FreeDofs(), inverse=solver) * rest
+    handed = {"inverse": solver, **_own(case, INVERSE)}
+    # An inverse keeps no name: the one handed, yours where you name one.
+    _used(tables.heading(tables.NUMERICS, step), tables.SOLVER, handed["inverse"])
+    part.field.vec.data += a.mat.Inverse(part.space.FreeDofs(), **handed) * rest
     reporting.norm(ngsolve.Norm(part.field.vec), solve=step)
     return {part.unknown: part.field}
 
@@ -323,13 +350,14 @@ SOLVES = {STATIONARY: _stationary}
 def export(case: dict, mesh, fields: dict) -> None:
     """Each node's values into the file `[case]` names, `nodes.npz`, the export of femkit's program
     package in its one form (translation.md § 12.5, its one home), which the package's read takes:
-    `x`, `y` and, in 3-D, `z`, each node's coordinate in the engine's length unit; one array for
+    `x`, `y` and, in 3-D, `z`, each node's coordinate in metres, the mesh's times `[case]`'s scaling
+    from your drawn unit; one array for
     each field, by its name, its value at each node; and `in_<region>` for each region of the mesh,
     whether each node lies in it. Written by NumPy to a name beside it, then renamed whole
     into place. Refused, a ValueError: a field of more than one component, or named as a
     coordinate."""
-    file = setting(case, None, None, tables.EXPORT)
-    points = mesh.ngmesh.Coordinates()
+    file, scaling = (setting(case, None, None, k) for k in (tables.EXPORT, tables.SCALING))
+    points = mesh.ngmesh.Coordinates() * scaling
     arrays = {axis: numpy.ascontiguousarray(points[:, i]) for i, axis in enumerate("xyz"[:mesh.dim])}
     for name, field in fields.items():
         if field.dim != 1 or name in arrays:
@@ -364,7 +392,7 @@ _REPORTS: dict[str, dict[str, list[str]]] = {}
 
 
 def _reported(case: dict) -> dict[str, list[str]]:
-    """Each group's regions, as the mesh's report `[case]` names lists them (geometry.md §§ 7.1, 8),
+    """Each group's regions, as the mesh's report `[case]` names lists them (geometry.md § 5.1; mesh.md § 3),
     read once. Refused, a ValueError: a report that does not read."""
     file = _key(case, None, None, tables.REPORT)
     if file not in _REPORTS:
@@ -396,7 +424,7 @@ def _union(regions: dict) -> list[str]:
 def _pattern(regions) -> str:
     """The pattern NGSolve selects ``regions`` by, each matched whole as written: each name escaped, as
     Python's `re.escape` does — `+`, which joins a shared region's groups, has a meaning of its own
-    there — joined by `|` (measured 2026-12-18, geometry.md § 7.1)."""
+    there — joined by `|` (measured 2026-12-18, geometry.md § 5.1)."""
     return "|".join(re.escape(r) for r in regions)
 
 
@@ -443,6 +471,15 @@ def _values(case: dict, section: str, step: str, physics: str) -> dict:
         raise LookupError(say("{sections} has no {key}", sections=[f"[{tables.heading(section, step, physics, g)}]"
                                                                    for g in bare], key=tables.VALUE))
     return {g: t[tables.VALUE] for g, t in held.items()}
+
+
+def _own(case: dict, call: str) -> dict:
+    """Your own options for ``call``, as the tables hold them, each reported as handed: the keyword
+    arguments the call takes after femkit's own."""
+    held = tables.options(case, call)
+    for key, value in held.items():
+        _used(tables.options_heading(call), key, value)
+    return held
 
 
 def _used(section: str, key: str, value) -> None:

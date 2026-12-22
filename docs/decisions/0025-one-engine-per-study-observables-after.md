@@ -93,7 +93,7 @@ It is amended:
 **Authority:** the reasons and the alternatives only; once accepted,
 [`models.md`](../contracts/models.md) §§ 1, 3, 5, 9, 10 and 11, [`projects.md`](../contracts/projects.md)
 §§ 2–4 and 6, [`workflow.md`](../contracts/workflow.md) §§ 2, 4–7,
-[`geometry.md`](../contracts/geometry.md) § 6, [`core.md`](../contracts/core.md)
+[`mesh.md`](../contracts/mesh.md) § 1, [`core.md`](../contracts/core.md)
 § 4, [`envs.md`](../contracts/envs.md) §§ 3.1, 3.6, 6.1 and
 [`web.md`](../contracts/web.md) § 2.2 own what it decides
 
@@ -191,6 +191,12 @@ withdrawn.
    recipe makes, through a hand-over where one is needed, is checked when
    that engine is chosen; `project check` shows the engines that can, as a
    fact. `[environments]` goes.
+   *Amended 2026-12-22:* an engine's own options stand in the study's
+   table named after the engine and the place they go, `[elmer.solver]`,
+   `[ngsolve.inverse]`, handed to that engine alone as written;
+   `[solve.<engine>]` keeps customizations and truncations (the person,
+   2026-12-21: "expose this all as options/parameters as standard
+   interface for the user to figure out and setup"; `models.md` § 5.1).
 2. **Coupling lives in how studies are organized.** Physics solved together —
    tightly coupled equations — are steps of one study, solved by one engine,
    on one mesh (ADR 0019 decision 4). Physics in different engines are different

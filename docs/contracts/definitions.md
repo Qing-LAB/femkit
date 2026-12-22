@@ -221,7 +221,7 @@ fails when a reference names nothing or two disagree:
   has a module that is not among those its solve entry's chain reaches
   ([`translation.md`](translation.md) §§ 11, 12.3);
 - an engine's route (§ 4) does one of these
-  ([`workflow.md`](workflow.md) § 2; [`geometry.md`](geometry.md) § 6):
+  ([`workflow.md`](workflow.md) § 2; [`mesh.md`](mesh.md) § 1):
   - it names a phase that `stages.toml` leaves to no route;
   - it names a kind that no `stages.toml` declares, or one that the phase
     it realises cannot hold;
@@ -353,15 +353,10 @@ files (§ 2.2), it checks what only the registry can:
 - the page's declaration ([`web.md`](web.md) § 8.1);
 - the theme, and the colour-blind preset by the same theme model: that each
   key is a colour the theme holds;
-- each mesher's rows against the mesh recipe's schema
-  ([`geometry.md`](geometry.md) § 6;
-  [`translation.md`](translation.md) § 6.5): they name no key the schema
-  does not hold, and leave none without a row, so no setting of the recipe
-  is dropped without its outcome;
 - each engine's map's rows of a key a part's schema declares, the study's
   numerics, against that schema ([`translation.md`](translation.md) § 8):
   every key and choice it declares has a row, and no row names one it does
-  not, so no choice of the study's is left without its outcome — but an
+  not, so no choice of the study's is left without its row — but an
   element family that cannot build the space of the map's formulation's
   unknown, which has no row, its choices taken out by the families' one
   list ([`models.md`](models.md) § 6.4; `keys.toml`'s `space`).
@@ -369,10 +364,8 @@ files (§ 2.2), it checks what only the registry can:
 It checks the stage kinds against the layout because the layout's model and
 reader are the projects domain's, above the catalogue. It checks the
 `resources` and `closing` because the study's schema and the registry lie
-above the catalogue too,
-and the meshers' rows because the recipe's schema is the geometry
-domain's, and the maps' numerics rows because the study's schema is the
-models domain's.
+above the catalogue too, and the maps' numerics rows because the study's
+schema is the models domain's.
 
 ## 3. `channels.txt` and `control.txt`
 
@@ -448,7 +441,6 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   route places one stage inside another
   ([ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)
   decision 10).
-  - The geometry orders a route makes are those that all its stages make.
   - The levels a route keeps in a frame are those that all its stages keep
     there, each tool's `keeps` for that frame's dimension
     ([`translation.md`](translation.md) § 5).
@@ -462,19 +454,10 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   - An engine may leave out its route to a mesh the component's script
     writes. No stage then makes that mesh, so a study whose components
     write their own is refused at prep in that engine, `no-input` at the
-    study's `mesh` ([`workflow.md`](workflow.md) § 2.2). An engine's
-    route to it makes only the orders its stages make, and a study asking
-    another is refused the same way (NGSolve's, below).
-- **What a route honours of the recipe** is its mesher's rows: each key of
-  the mesh recipe with its outcome, and the setting it becomes, in words
-  ([`translation.md`](translation.md) § 6.5). Every engine whose route uses
-  that mesher shares them. The match reads each key's row as a line
-  ([`models.md`](models.md) § 6.2). A key the study's recipe sets that the
-  case's route does not take, or takes another way, is said at prep as a
-  note on its line, never a refusal ([`models.md`](models.md) § 7;
-  [ADR 0034](../decisions/0034-the-translation-is-a-map.md) decisions 4,
-  6). The stages' programs apply the recipe in their tools' terms
-  ([`geometry.md`](geometry.md) § 6).
+    study's `mesh` ([`workflow.md`](workflow.md) § 2.2).
+- **What a route does with the recipe** is its mesher's program's: it
+  applies each key in its tool's terms, and hands each value as written
+  ([`mesh.md`](mesh.md) § 1).
 - **The solve** is the kind that `[route.solve] kind` names: a kind that
   `stages.toml` declares, its tool the engine. So the phase left to the
   route names its stage, as the mesh's route names its stages.
@@ -521,11 +504,11 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
   script runs it in the solve's own run, only where the solve runs on more
   than one process ([`jobs.md`](jobs.md) § 4, block 11). So the conversion
   is the same whatever the count, and no stage's record holds a count.
-  Elmer's is ElmerGrid's cut ([`geometry.md`](geometry.md) § 8). NGSolve's
+  Elmer's is ElmerGrid's cut ([`mesh.md`](mesh.md) § 3). NGSolve's
   route states none.
-- **One function reads a route.** The graph, folder writing and prep's
-  notes on the recipe read a route through it ([`workflow.md`](workflow.md)
-  §§ 2–5). A stage's record holds no route: the stages a route composes are
+- **One function reads a route.** The graph, folder writing and the
+  engines that can solve a study (`solvers`) read a route through it
+  ([`workflow.md`](workflow.md) §§ 2–5). A stage's record holds no route: the stages a route composes are
   each one's kind, its tool and the stages it takes from, so a change to
   one route makes no stage of another anew
   ([ADR 0036](../decisions/0036-a-card-is-made-from-what-it-depends-on.md)).
@@ -533,9 +516,7 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
 - Elmer's route is above. NGSolve's route from the geometry is one stage,
   Netgen's meshing, `netgen`. Its route from a component's own mesh is the
   pass-through, `given`, then Netgen's reader of Gmsh's mesh, `readgmsh`
-  ([`geometry.md`](geometry.md) § 8). `readgmsh` makes order 1 alone, so a
-  study whose component writes its own mesh at order 2 is refused at prep
-  in NGSolve, `no-input`, the refusal naming that order.
+  ([`mesh.md`](mesh.md) § 3).
 
 ## 5. Checks
 

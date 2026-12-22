@@ -156,7 +156,7 @@ describe = "two files of the one store compared, which a script of the person's 
 modules = ["programs/store.py"]
 
 ["programs/mesh_report.py"]
-describe = "the report of an engine's mesh, its one writer, and the one rule a region map and a report are held to (geometry.md §§ 5, 8)"
+describe = "the report of an engine's mesh, its one writer, and the one rule a region map and a report are held to (mesh.md §§ 2, 3)"
 
 ["programs/stages/finished.py"]
 describe = "the one reader of \"finished\": whether a run finished, its answer written at the run's end (jobs.md § 5.2)"
@@ -180,28 +180,28 @@ describe = "the geometry's check: the component's contract held to what its scri
 modules = ["programs/mesh_report.py"]
 
 ["programs/stages/gmsh_mesh.py"]
-describe = "Gmsh's meshing of the geometry, as the recipe says (geometry.md § 6)"
+describe = "Gmsh's meshing of the geometry, as the recipe says (mesh.md § 1)"
 
 ["programs/stages/pass_mesh.py"]
 describe = "the pass-through: the mesh the component's script wrote, passed on unchanged (workflow.md § 2.3)"
 
 ["programs/stages/check_mesh.py"]
-describe = "the one check of a mesh, whichever mesher made it (geometry.md § 5)"
+describe = "the one check of a mesh, whichever mesher made it (mesh.md § 2)"
 modules = ["programs/mesh_report.py"]
 
 ["programs/stages/check_report.py"]
-describe = "a converter's check: every handed group in its report, and no piece two groups share lost at a level its converter does not keep it at (geometry.md §§ 7.1, 8)"
+describe = "a converter's check: every handed group in its report, and no piece two groups share lost at a level its converter does not keep it at (geometry.md § 5.1; mesh.md § 3)"
 modules = ["programs/mesh_report.py"]
 
 ["programs/stages/check_groups.py"]
-describe = "the solve's groups check, before its command: no two values on one piece, and every body piece with each property its physics needs (geometry.md § 7.1)"
+describe = "the solve's groups check, before its command: no two values on one piece, and every body piece with each property its physics needs (geometry.md § 5.1)"
 modules = ["programs/mesh_report.py"]
 
 ["programs/stages/check_outputs.py"]
 describe = "the generic check of declared outputs, reading its program's `returned` (workflow.md § 2.1)"
 
 ["programs/engines/elmer/convert.py"]
-describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its report (geometry.md § 8)"
+describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its report (mesh.md § 3)"
 modules = ["programs/mesh_report.py"]
 
 ["programs/engines/elmer/parser.py"]
@@ -229,13 +229,13 @@ modules = ["programs/store.py", "programs/runners/binding.py"]
 timeout = 600
 
 ["programs/stages/carry.py"]
-describe = "the carry of a built geometry's groups onto a mesher's own reading of its shapes, by each piece's centre and measure (geometry.md § 8)"
+describe = "the carry of a built geometry's groups onto a mesher's own reading of its shapes, by each piece's centre and measure (mesh.md § 3)"
 
 ["programs/netgen_regions.py"]
-describe = "NGSolve's one count of a group's elements, for Netgen's meshing and for the reading of a component's own mesh (geometry.md § 8)"
+describe = "NGSolve's one count of a group's elements, for Netgen's meshing and for the reading of a component's own mesh (mesh.md § 3)"
 
 ["programs/stages/netgen_mesh.py"]
-describe = "Netgen's meshing of the geometry's shapes, each group carried onto them, as the recipe says (geometry.md § 8)"
+describe = "Netgen's meshing of the geometry's shapes, each group carried onto them, as the recipe says (mesh.md § 3)"
 modules = ["programs/stages/carry.py", "programs/netgen_regions.py", "programs/mesh_report.py"]
 
 # femkit's one program package (translation.md § 12): the main loop, the tables' layout, and the
@@ -266,7 +266,7 @@ modules = ["programs/engines/parsing.py"]
 # entry, which hands them to the main loop, and its parser; and its reading of a component's own mesh.
 
 ["programs/engines/ngsolve/convert.py"]
-describe = "Netgen's reader of Gmsh's mesh, ReadGmsh, reading a component's own mesh as NGSolve's solve reads it, and its report (geometry.md § 8)"
+describe = "Netgen's reader of Gmsh's mesh, ReadGmsh, reading a component's own mesh as NGSolve's solve reads it, and its report (mesh.md § 3)"
 modules = ["programs/netgen_regions.py", "programs/mesh_report.py"]
 
 ["programs/engines/ngsolve/femkit_ngsolve.py"]

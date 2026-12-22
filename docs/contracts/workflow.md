@@ -28,9 +28,10 @@ Other documents own these:
   [`projects.md`](projects.md) § 2;
 - how a stage runs — where each tool runs, its folder, its job, its runs
   and its state — the run layer: [`jobs.md`](jobs.md);
-- the geometry script, its contract, the mesh recipes, the groups of a
-  built geometry, the mesh's check and how each engine's route realises the
-  mesh: [`geometry.md`](geometry.md);
+- the geometry script, its contract and the groups of a built geometry:
+  [`geometry.md`](geometry.md);
+- the mesh recipes, the mesh's check and how each engine's route realises
+  the mesh: [`mesh.md`](mesh.md);
 - an engine's route as a declaration: [`definitions.md`](definitions.md)
   § 4;
 - the rules each part is checked by: [`models.md`](models.md);
@@ -167,9 +168,8 @@ and the solve:
   decision 10);
 - the solve's kind, and how the solve runs its case's loop.
 
-What each key of the mesh recipe does lies in the rows of the mesher that
-reads it, never in a route ([`geometry.md`](geometry.md) §§ 6, 8;
-[`translation.md`](translation.md) § 6.5).
+What each key of the mesh recipe does lies in the program of the mesher
+that reads it, never in a route ([`mesh.md`](mesh.md) §§ 1, 3).
 
 The workflow reads the chosen engine's route generically, at prep and
 wherever a stage's record is formed: its graph (§ 3) and each stage's
@@ -256,7 +256,7 @@ tool is found in one of four ways, each a fact the kind states:
 - **the route names it**, for a mesh or a convert stage: its mesher or its
   converter (§ 2.3), chosen from the geometry, or from a mesh the
   component's script writes, as its contract declares one
-  ([`geometry.md`](geometry.md) §§ 3, 8);
+  ([`geometry.md`](geometry.md) § 3; [`mesh.md`](mesh.md) § 3);
 - **the engine chosen is it**, for a solve and a read, by `--engine`
   (§ 7). Its declaration is the engine's `engine.toml`, with its map, its
   route and the parser it names ([`translation.md`](translation.md) § 6.4;
@@ -272,13 +272,12 @@ A kind states:
 - `documents`: the documents femkit writes for it, each by its name and
   its file's name. Each is built by its kind's one builder from what the
   stage is handed (§ 4).
-- Its **roles**, `inputs`, `outputs` and `asked`. `asked` holds the
-  outputs it gives, and the inputs it takes, only when asked: the
-  geometry's mesh where the contract declares one, and the solve's
-  `shapes` above order 1 (below). Each is a table from a role to an
-  artifact type (§ 2.2). A role is the name its program and its check call
-  the file by. Where the kind is not its own tool, its roles are its tool's
-  `reads` and `writes`, or, for the solve, its form's (below).
+- Its **roles**, `inputs`, `outputs` and `asked`. Each is a table from a
+  role to an artifact type (§ 2.2). `asked` holds the outputs it gives only
+  when asked: the geometry's mesh where the contract declares one. A role
+  is the name its program and its check call the file by. Where the kind is not its own tool, its roles
+  are its tool's `reads` and `writes`, or, for the solve, its form's
+  (below).
 - `program` and `check`: its tool's, or the kind's own. Each is a femkit
   program, by its path in femkit's table of its programs
   ([`jobs.md`](jobs.md) § 1.1), or a command, with its arguments. Every
@@ -286,20 +285,22 @@ A kind states:
   (`{checked}`, `{outputs}`).
 - `before`, where a kind has one: a femkit program run in the run before
   its program. It must pass for the program to run. The solve's groups
-  check is one ([`geometry.md`](geometry.md) § 7.1).
+  check is one ([`geometry.md`](geometry.md) § 5.1).
 
 **Where each input comes from** is one of a closed list:
 
 - its **tool's** `reads`, from the stage before it on the route, or from
   the geometry;
 - the **route**: the last stage of the engine's route for the case's mesh,
-  by the role's name, from what that stage's tool writes, or gives on
-  through its run (§ 2.3). It gives the solve's `mesh`, Elmer's folder
+  by the role's name, taken where that stage writes or gives a file of the
+  role, from what its tool writes, or gives on through its run (§ 2.3), and
+  not taken otherwise. It gives the solve's `mesh`, Elmer's folder
   `mesh/elmer` from the conversion, and its `report`. A role it gives on
   is taken from the run that stage's run took it from: NGSolve's `mesh`
   on its route from a component's own mesh, the pass-through's MSH 2.2,
-  which `readgmsh` read. Every route has a last stage (§ 2;
-  [`definitions.md`](definitions.md) § 4);
+  which `readgmsh` read; and NGSolve's `shapes` from Netgen, the
+  geometry's BREP, from the geometry's run. Every route has a last stage
+  (§ 2; [`definitions.md`](definitions.md) § 4);
 - the **form**: its engine's form, for its case ([`models.md`](models.md)
   § 9.1). It gives the solve's command, which its engine's `write`
   returns, at prep alone. It also gives the files the solve writes: each
@@ -445,15 +446,15 @@ forms alone (§ 2.4).
 
 The solve kind's `before` is femkit's groups check,
 `programs/stages/check_groups.py`, the one check of what a solve states on its
-groups ([`geometry.md`](geometry.md) § 7.1). It is handed two things:
+groups ([`geometry.md`](geometry.md) § 5.1). It is handed two things:
 
 - the `on_groups` document, which folder writing derives from the writer
   input: each group the input states something on, with its level, and
-  each value [`geometry.md`](geometry.md) § 7.1 says the check holds;
+  each value [`geometry.md`](geometry.md) § 5.1 says the check holds;
 - the built geometry's groups, `geometry/groups`, each with its pieces,
   taken from the run the solve's mesh was made from.
 
-What it stops, each by its code, is [`geometry.md`](geometry.md) § 7.1's.
+What it stops, each by its code, is [`geometry.md`](geometry.md) § 5.1's.
 It stops the run before the engine starts, because the engine would answer
 another problem than the one written, and writes its verdict, `before.json`
 ([`jobs.md`](jobs.md) § 5.1).
@@ -472,12 +473,12 @@ In summary, each kind:
 | realises | the geometry, for every engine | the mesh, where the engine's route composes it | the mesh, where the engine's route composes it | the solve, the kind that the route's solve names | the observables, for every engine | the observables, for every engine | the observables, for every engine |
 | tool | the kind's own: the component's script, under femkit's check | a mesher, named by the route | a converter, named by the route | the engine chosen | the engine chosen: its parser's read | output translators, by the chain of types | the kind's own: femkit's observe program |
 | `per` | case | case, engine | case, engine | case, engine | case, engine | case, engine, translator | case, engine, reader |
-| `inputs` | the kind's: none from a stage. It takes the values its script reads, as the static reader finds them, and the component's declared files ([`geometry.md`](geometry.md) §§ 2–3) | its tool's: what its mesher `reads` (§ 2.3), from the geometry | its tool's: what its converter `reads`, the mesh, from the stage before it on the route. It also takes the document of the groups it keeps, which its check holds the report to ([`geometry.md`](geometry.md) § 8). The kind's: `groups`, the `geometry/groups`, taken from the run its mesh was made from, for which groups share a piece, which its check holds to its converter's `keeps_shared`, carried in `handed` ([`geometry.md`](geometry.md) § 7.1) | the route's, each by its role from the route's last stage: `mesh`, the engine's mesh, of shape `many` for Elmer's folder; and `report`, the `mesh/report`, which NGSolve's library reads. The kind's, taken only when asked: `shapes`, the `geometry/brep`, taken from the run its `mesh` was made from, as `groups` is, above geometry order 1 where the route's mesher leaves the curving to the solve, as Netgen's declares (`solve_curves`); no solve at order 1 takes it, so none changes its stage ID (not built yet: plan § 4, T, slice 2, step 7). The kind's: `groups`, the `geometry/groups`, taken from the run its `mesh` was made from, for each group's pieces and each body's faces, which the groups check reads | its solve's: `outputs`, the files its solve's form says it writes, the run-status record among them. The kind's: `report`, the `mesh/report`, taken from the run its `outputs` were taken from, for each group's regions as the read needs them | its tool's: the standard form its output translator `takes` (§ 2.4) | each role its own source. From its solve: `outputs`, the files its solve's form says it writes, each by its type, of shape `many`. From the part, through `brings`: each standard form its `takes.forms` names, from the read or a translate stage (§ 2.4). From the kind: `report`, the `mesh/report`, for each group's regions under `defs.engine.groups` ([`translation.md`](translation.md) § 9). `outputs` and `report` each take from the runs its `forms` were taken from |
+| `inputs` | the kind's: none from a stage. It takes the values its script reads, as the static reader finds them, and the component's declared files ([`geometry.md`](geometry.md) §§ 2–3) | its tool's: what its mesher `reads` (§ 2.3), from the geometry | its tool's: what its converter `reads`, the mesh, from the stage before it on the route. It also takes the document of the groups it keeps, which its check holds the report to ([`mesh.md`](mesh.md) § 3). The kind's: `groups`, the `geometry/groups`, taken from the run its mesh was made from, for which groups share a piece, which its check holds to its converter's `keeps_shared`, carried in `handed` ([`geometry.md`](geometry.md) § 5.1) | the route's, each by its role from the route's last stage: `mesh`, the engine's mesh, of shape `many` for Elmer's folder; and `report`, the `mesh/report`, which NGSolve's library reads. And `shapes`, the `geometry/brep`, where the route's last stage gives it, as Netgen does, taken from the run its `mesh` was made from, as `groups` is. The kind's: `groups`, the `geometry/groups`, taken from the run its `mesh` was made from, for each group's pieces and each body's faces, which the groups check reads | its solve's: `outputs`, the files its solve's form says it writes, the run-status record among them. The kind's: `report`, the `mesh/report`, taken from the run its `outputs` were taken from, for each group's regions as the read needs them | its tool's: the standard form its output translator `takes` (§ 2.4) | each role its own source. From its solve: `outputs`, the files its solve's form says it writes, each by its type, of shape `many`. From the part, through `brings`: each standard form its `takes.forms` names, from the read or a translate stage (§ 2.4). From the kind: `report`, the `mesh/report`, for each group's regions under `defs.engine.groups` ([`translation.md`](translation.md) § 9). `outputs` and `report` each take from the runs its `forms` were taken from |
 | `outputs` | the kind's: `geometry/xao`, `geometry/groups` and `geometry/brep`, the same for every engine. It also gives `mesh/msh-2.2` when the component's contract declares a mesh | its tool's: its mesher's `writes`. `mesh/report` is among them where it makes the engine's mesh | its tool's: its converter's `writes`, which are the engine's mesh where it makes one, and `mesh/report`; and what it `gives` on through its run, as `readgmsh` gives the mesh it read | the form's: the artifact types its engine's map declares that a solve of its formulation writes, which the form names ([`models.md`](models.md) § 6.1). It also gives the run-status record its check writes | the kind's: `form/nodes`, the first standard form | its tool's: what its output translator `gives`, a standard form | the kind's: `observe/values`, the case's observables ([`models.md`](models.md) § 10.1) |
 | `brings` | `component` | — | — | — | — | `translator`, where its tool is the project's own (§ 2.4) | `observables` |
-| `program` | the kind's: the component's script, run by femkit's program for a geometry script, `{python} {zip} programs/runners/drawing.py {part_script} {defs} {output} {mesh?}`, which binds `project.definitions` to the stage's values document and runs the script with `{output} {mesh?}` ([`geometry.md`](geometry.md) § 2) | its tool's: the mesher's `program` and `arguments` | its tool's: the converter's `program` and `arguments` ([`geometry.md`](geometry.md) § 8) | the form's: the command it returns ([`models.md`](models.md) § 9.1) | the kind's, naming the program its tool gives, `{parser}`: its engine's parser, `read` | the kind's: femkit's runner of the translator's script, `programs/runners/translating.py` | the kind's: femkit's observe program, `{python} {zip} programs/runners/observing.py {part_script} {observe} {attributes} {defs} {values} {returned} {shared}`, then each file the run takes, by its role ([`models.md`](models.md) § 10.1) |
-| `before` | — | — | — | the kind's: `programs/stages/check_groups.py`, the groups check ([`geometry.md`](geometry.md) § 7.1) | — | — | — |
-| `check` | the kind's: `programs/stages/check_geometry.py`, the check of the component's contract ([`geometry.md`](geometry.md) § 3). It writes what the geometry holds into `groups.json` ([`geometry.md`](geometry.md) § 7), and `geometry.brep` with Gmsh | its tool's: its mesher's. That is `programs/stages/check_mesh.py`, the one check of a mesh ([`geometry.md`](geometry.md) § 5). It holds the region map to the promised groups: each must be in the mesh by name, at its dimension, with elements. Where its mesher makes the engine's mesh, it holds the report too, by the same one rule; where its mesher states `gave_up`, it fails, `gave-up`, on such a line of the run's log (§ 2.3) | its tool's: its converter's, by its path. That is `programs/stages/check_report.py`. It holds the report its program wrote to the groups it keeps, by the one check of a report: each must have a region and elements there; and no two of them may share a piece at a level its converter's `keeps_shared` leaves out ([`geometry.md`](geometry.md) §§ 5, 7.1, 8) | the kind's, naming the program its tool gives, `{parser}`: its engine's parser, `status`. It writes the run-status record from the run's log and exit code, the files its form says it writes, and the effective parameters ([`models.md`](models.md) § 9.1) | the kind's: `programs/stages/check_outputs.py`, reading the read's `returned` | the kind's: `programs/stages/check_outputs.py`, the generic check of declared outputs, reading the runner's `returned` | the kind's: `programs/stages/check_outputs.py`, reading the observe program's `returned`: what each function returned, held by the one check of a typed value ([`models.md`](models.md) § 5.2) |
+| `program` | the kind's: the component's script, run by femkit's program for a geometry script, `{python} {zip} programs/runners/drawing.py {part_script} {defs} {output} {mesh?}`, which binds `project.definitions` to the stage's values document and runs the script with `{output} {mesh?}` ([`geometry.md`](geometry.md) § 2) | its tool's: the mesher's `program` and `arguments` | its tool's: the converter's `program` and `arguments` ([`mesh.md`](mesh.md) § 3) | the form's: the command it returns ([`models.md`](models.md) § 9.1) | the kind's, naming the program its tool gives, `{parser}`: its engine's parser, `read` | the kind's: femkit's runner of the translator's script, `programs/runners/translating.py` | the kind's: femkit's observe program, `{python} {zip} programs/runners/observing.py {part_script} {observe} {attributes} {defs} {values} {returned} {shared}`, then each file the run takes, by its role ([`models.md`](models.md) § 10.1) |
+| `before` | — | — | — | the kind's: `programs/stages/check_groups.py`, the groups check ([`geometry.md`](geometry.md) § 5.1) | — | — | — |
+| `check` | the kind's: `programs/stages/check_geometry.py`, the check of the component's contract ([`geometry.md`](geometry.md) § 3). It writes what the geometry holds into `groups.json` ([`geometry.md`](geometry.md) § 5), and `geometry.brep` with Gmsh | its tool's: its mesher's. That is `programs/stages/check_mesh.py`, the one check of a mesh ([`mesh.md`](mesh.md) § 2). It holds the region map to the promised groups: each must be in the mesh by name, at its dimension, with elements. Where its mesher makes the engine's mesh, it holds the report too, by the same one rule | its tool's: its converter's, by its path. That is `programs/stages/check_report.py`. It holds the report its program wrote to the groups it keeps, by the one check of a report: each must have a region and elements there; and no two of them may share a piece at a level its converter's `keeps_shared` leaves out ([`mesh.md`](mesh.md) §§ 2, 3; [`geometry.md`](geometry.md) § 5.1) | the kind's, naming the program its tool gives, `{parser}`: its engine's parser, `status`. It writes the run-status record from the run's log and exit code, the files its form says it writes, and the effective parameters ([`models.md`](models.md) § 9.1) | the kind's: `programs/stages/check_outputs.py`, reading the read's `returned` | the kind's: `programs/stages/check_outputs.py`, the generic check of declared outputs, reading the runner's `returned` | the kind's: `programs/stages/check_outputs.py`, reading the observe program's `returned`: what each function returned, held by the one check of a typed value ([`models.md`](models.md) § 5.2) |
 
 **What a stage's commands may name** by a placeholder is one closed list,
 `stages.toml`'s `placeholders`. The load check of `stages.toml` and folder
@@ -537,11 +538,11 @@ femkit, ParaView
 
 | type | file | format | opened with |
 |---|---|---|---|
-| `geometry/xao` | `geometry.xao` | the OpenCASCADE shapes with their groups ([`geometry.md`](geometry.md) § 10) | Gmsh: `gmsh geometry.xao` |
-| `geometry/brep` | `geometry.brep` | the shapes alone, for Netgen ([`geometry.md`](geometry.md) § 8) | Gmsh: `gmsh geometry.brep` |
-| `geometry/groups` | `groups.json` | each promised group's dimension, and its pieces ([`geometry.md`](geometry.md) § 7) | — |
+| `geometry/xao` | `geometry.xao` | the OpenCASCADE shapes with their groups ([`geometry.md`](geometry.md) § 7) | Gmsh: `gmsh geometry.xao` |
+| `geometry/brep` | `geometry.brep` | the shapes alone, for Netgen ([`mesh.md`](mesh.md) § 3) | Gmsh: `gmsh geometry.brep` |
+| `geometry/groups` | `groups.json` | each promised group's dimension, and its pieces ([`geometry.md`](geometry.md) § 5) | — |
 | `mesh/msh-2.2` | `mesh.msh` | Gmsh's MSH 2.2, as text | Gmsh: `gmsh mesh.msh` |
-| `mesh/regions` | `regions.json` | the region map ([`geometry.md`](geometry.md) § 5) | — |
+| `mesh/regions` | `regions.json` | the region map ([`mesh.md`](mesh.md) § 2) | — |
 
 These are joined with what makes them
 ([ADR 0027](../decisions/0027-the-translation.md) decisions 1, 9),
@@ -550,10 +551,10 @@ femkit's program package, among them:
 
 | type | file | format | opened with |
 |---|---|---|---|
-| `mesh/netgen-vol` | `mesh.vol` | Netgen's own mesh, with every group's name. Netgen's meshing stage writes it, on NGSolve's route from the geometry ([`geometry.md`](geometry.md) § 8) | — |
+| `mesh/netgen-vol` | `mesh.vol` | Netgen's own mesh, with every group's name. Netgen's meshing stage writes it, on NGSolve's route from the geometry ([`mesh.md`](mesh.md) § 3) | — |
 | `solve/nodes-npz` | `nodes.npz` | the export of femkit's program package, the one file of one form every engine whose input is a program writes: NumPy's archive of each node's values, which the engine's library writes at the main loop's end, for the package's read. Its form and its type are [`translation.md`](translation.md) § 12.5's | — |
-| `mesh/elmer` | `mesh/`, a folder | ElmerGrid's mesh: the folder ElmerSolver reads. It holds `mesh.nodes`, `mesh.elements`, `mesh.boundary`, `mesh.header`, `mesh.names` and `entities.sif`, as measured. It is the same whatever the solve's process count (§ 2.3; [`geometry.md`](geometry.md) § 8) | — |
-| `mesh/report` | `report.json` | each kept group's regions as the engine names them (Elmer's numbers, NGSolve's region names), and its elements there. The stage of the engine's route that makes the engine's mesh writes it. It is the one home of a group's regions there ([`geometry.md`](geometry.md) § 8) | — |
+| `mesh/elmer` | `mesh/`, a folder | ElmerGrid's mesh: the folder ElmerSolver reads. It holds `mesh.nodes`, `mesh.elements`, `mesh.boundary`, `mesh.header`, `mesh.names` and `entities.sif`, as measured. It is the same whatever the solve's process count (§ 2.3; [`mesh.md`](mesh.md) § 3) | — |
+| `mesh/report` | `report.json` | each kept group's regions as the engine names them (Elmer's numbers, NGSolve's region names), and its elements there. The stage of the engine's route that makes the engine's mesh writes it. It is the one home of a group's regions there ([`mesh.md`](mesh.md) § 3) | — |
 | `form/nodes` | `nodes.nc` | the first standard form (§ 2.4), which every engine's parser's read gives: a solve's values at its mesh's nodes. It is a file of the one store. It holds the dimension `node`; the coordinates `x`, `y` and, in 3-D, `z`, each a length in metres; and a variable for each field the solve wrote, named by the formulation's declared name, such as `potential`, electrostatics' `unknown`, with its `units`. It also holds `group`, the coordinate of the names of the groups the solve's input names, and `in_group` over `node` and `group`, which says whether each node lies in each group | any netCDF reader |
 | `solve/status` | `status.json` | the run-status record that its engine's parser's status writes ([`models.md`](models.md) § 9.1) | — |
 | `solve/elmer-vtu` | `results`, a folder | what Elmer writes there, whatever the process count: `case_t0001.vtu` on one rank; on N ranks `case_t0001.pvtu` and one piece for each rank, `case_<N>np<k>_t0001.vtu` (measured 2026-12-11, Elmer 26.2). Each holds with its `potential` at each node and each cell's `GeometryIds` (measured, [`models.md`](models.md) § 9.1). Elmer's map declares that a solve of `electrostatics` may write it | ParaView |
@@ -615,23 +616,18 @@ geometry or by a stage before it ([`definitions.md`](definitions.md)
 § 2.2). So nothing the person writes can leave a stage without its input.
 
 **Whether an engine's route realises the study's mesh** is checked when that
-engine is chosen, since the study's file names none. femkit checks the
-route for the study's mesh, from the geometry or from the mesh the
-component's script writes, as its contract declares one. It checks the
-route at each geometry order of the study's cases. An order that no stage
-of the route makes is that prep's refusal: `Refused` · `has-findings`,
-carrying one error, `no-input`, at the study's `mesh`, naming the engine.
-The error is about the solve's mesh, which no stage would write. It is
-never a finding of `project check`, which reads the structure alone. Its
-next steps are the prep with each engine whose route realises the mesh.
-Which engines can is a fact of the map. `study list` shows it, and the
+engine is chosen, since the study's file names none. femkit checks that
+the engine has a route to the study's mesh, from the geometry or from the
+mesh the component's script writes, as its contract declares one. An
+engine with no such route is that prep's refusal: `Refused` ·
+`has-findings`, carrying one error, `no-input`, at the study's `mesh`,
+naming the engine. The error is about the solve's mesh, which no stage
+would write. It is never a finding of `project check`, which reads the
+structure alone. Its next steps are the prep with each engine that has the
+route. Which engines can is a fact of the map. `study list` shows it, and the
 prep's fill offers it ([`models.md`](models.md) §§ 5.1, 11.1). It is never
 drawn on the flowchart (§ 1). In the match report it is a row whose outcome
-is `unsupported` ([`models.md`](models.md) § 6.2), which links here. A
-recipe key that the route's mesher does not honour exactly is a row too,
-by its outcome, and one the study sets is said at prep as a note, never a
-refusal ([`translation.md`](translation.md) § 6.5;
-[`models.md`](models.md) § 7).
+is `unsupported` ([`models.md`](models.md) § 6.2), which links here.
 
 ### 2.3 Meshers and converters — the route's tools for the mesh
 
@@ -644,62 +640,49 @@ converter's, `femkit/data/converters/<name>.toml`
   type: a mesh; `mesh/regions`, where a mesher makes the mesh;
   `mesh/report`, where it makes the engine's mesh; and `mesh/view`, where it
   makes one;
-- the dimensions and the geometry orders it makes;
-- where the geometry order of its mesh comes from, `order`: `recipe`, or,
-  for the pass-through, `contract`, the order the component's contract
-  declares;
+- the dimensions it makes;
+- a mesher that takes options of its own, `options`: the help line of the
+  recipe's table named after it, which its program hands its tool as
+  written ([`mesh.md`](mesh.md) § 1). The pass-through takes none;
 - the levels of group it **keeps**, `keeps`, for each frame's dimension, in
   the level names of [`translation.md`](translation.md) §§ 4, 5;
 - a converter, the levels at which a piece two of its groups share
   reaches the engine's solve in each of them, `keeps_shared`, for each
-  frame's dimension: levels it keeps, as measured, in its `basis`. Its
+  frame's dimension: levels it keeps. Its
   `handed` document carries it, and its check holds it: where two groups
   it keeps share a piece at a level it leaves out, the check fails. Every
   mesher femkit ships leaves each group whole
-  ([`geometry.md`](geometry.md) § 7.1).
+  ([`geometry.md`](geometry.md) § 5.1).
 
-A mesher also holds a row for each setting of the mesh recipe, which says
-what it does with that setting ([`translation.md`](translation.md) § 6.5).
-Where its tool can give up and still exit 0, it states the start of each
-line the tool writes then, `gave_up`, and its check names the run's log,
-`{log}`. The stage's check is handed each start after the check its tool
-declares, as `--gave-up=<start>`, so the words have one home and no
-stage's record holds them (§ 4). Where the log holds a line that starts
-so, the check fails, `gave-up`, with the tool's lines, whole, as its
-reason, and records no output. Netgen's is so ([`geometry.md`](geometry.md)
-§ 8). Loading refuses a mesher that states `gave_up` and whose check
-names no `{log}`.
-Where the solve curves its mesh above order 1, it says so, `solve_curves`,
-as Netgen's does, and the solve then takes the geometry's shapes (§ 2.1).
-Not built yet (plan § 4, T, slice 2, step 7).
+A mesher's program maps each setting of the mesh recipe onto its tool's
+own ([`mesh.md`](mesh.md) § 1).
 
-A converter also states what it `gives` on through its run, a table from a
-role to an artifact type: a mesh it reads and does not write, which a
-stage after it takes. `readgmsh` gives the mesh it read, since it writes
-no mesh of its own. The file is linked into the conversion's run as every
-file it takes is. A stage that takes it takes it from the run the
-conversion's run took it from ([`jobs.md`](jobs.md) § 2), so the solve
-reads the very mesh the conversion read, never a newer one. Loading refuses
-a role it gives on that is not of a type it reads once, or that it writes.
+A tool, a mesher or a converter, also states what it `gives` on through
+its run, a table from a role to an artifact type: a file it reads and does
+not write, which a stage after it takes. `readgmsh` gives the mesh it
+read, since it writes no mesh of its own. Netgen gives the geometry's
+shapes, which NGSolve's solve reads with its mesh. The file is linked into
+the tool's run as every file it takes is. A stage that takes it takes it
+from the run the tool's run took it from ([`jobs.md`](jobs.md) § 2), so
+the solve reads the very file the tool read, never a newer one. Loading
+refuses a role it gives on that is not of a type it reads once, or that it
+writes.
 
 A converter's conversion is the same whatever the solve's process count.
 Elmer's mesh is cut for that count in the solve's own run, never by its
-conversion ([`jobs.md`](jobs.md) § 2; [`geometry.md`](geometry.md) § 8).
+conversion ([`jobs.md`](jobs.md) § 2; [`mesh.md`](mesh.md) § 3).
 
 Neither a mesher nor a converter names an engine, and none is a default.
-The engine's route names which of them realise its mesh, in order. A
-recipe key its mesher does not honour exactly is a row of the match, and one
-the study sets is a note on its line at prep, never a refusal
-([`models.md`](models.md) §§ 6.2, 7; [`geometry.md`](geometry.md) § 6). The
+The engine's route names which of them realise its mesh, in order. The
 recipe and the study never name them.
 
 | mesher | reads | writes | named by |
 |---|---|---|---|
 | `gmsh` | `geometry/xao` | `mesh/msh-2.2`, `mesh/regions`, and `mesh/view` once built | Elmer's route |
-| `netgen` | `geometry/brep`, `geometry/groups` | `mesh/netgen-vol`, `mesh/regions`, `mesh/report` | NGSolve's route ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md); [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)). Its program is `programs/stages/netgen_mesh.py`, which reads the recipe and the groups through the documents module, as Gmsh's does ([`geometry.md`](geometry.md) § 8) |
+| `netgen` | `geometry/brep`, `geometry/groups` | `mesh/netgen-vol`, `mesh/regions`, `mesh/report` | NGSolve's route ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md); [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)). Its program is `programs/stages/netgen_mesh.py`, which reads the recipe and the groups through the documents module, as Gmsh's does ([`mesh.md`](mesh.md) § 3) |
 | `given`, the pass-through | `mesh/msh-2.2`, from the geometry stage, and its `recipe` document, each promised group's dimension | the same mesh unchanged, and `mesh/regions` | Elmer's route, and NGSolve's |
 
-The converters are [`geometry.md`](geometry.md) § 8's, with what each was
+The converters are [`mesh.md`](mesh.md) § 3's, with what each was
 measured to keep. They are `elmergrid`, ElmerGrid's, and `readgmsh`,
 Netgen's reader of a component's own mesh.
 
@@ -712,7 +695,7 @@ mesh for such a component. The mesh stage's program, `pass_mesh.py`, passes
 it on unchanged: the file is copied byte for byte, never written again. The
 program writes its region map from the mesh and the `recipe` document it is
 handed, each promised group's dimension, never from `groups.json`
-([`geometry.md`](geometry.md) § 7). The same check holds it as any
+([`geometry.md`](geometry.md) § 5). The same check holds it as any
 mesher's. It honours no recipe key. Whether
 `geometry.xao` keeps such controls is not measured.
 
@@ -905,9 +888,9 @@ its design facts:
   it is. A geometry node names none, since it serves every engine;
 - its **facts**: what a person reads of it on its card, each under the
   label `[shown]` gives it (§ 2.1; [`web.md`](web.md) § 7.6). A solve's
-  and a mesh stage's facts say their outcomes, what their lines became,
-  read from their record and said by the one function `case show` and
-  `result show` say them by ([`translation.md`](translation.md) § 5).
+  facts say each line its engine lacks, read from its record and said by
+  the one function `case show` says them by
+  ([`translation.md`](translation.md) § 5).
 
 Beside them it holds **a run part, which only the run layer fills**: its
 state, its block word and its actions; the line that opens its folder; the
@@ -966,19 +949,20 @@ stage is made from these:
   what the stage is handed of its case and from nothing else of the case.
   These are:
   - the geometry's `inputs` and `contract`;
-  - a meshing stage's `recipe`;
+  - a meshing stage's `recipe`, with its own mesher's options alone,
+    never another's ([`mesh.md`](mesh.md) § 1);
   - the conversion's `handed`, the groups it keeps, its converter's
     `keeps_shared`, and the converter by its name, `tool`, which its check
     names. It is handed no process count, since the conversion is
     the same whatever the count (§ 2.3);
   - the solve's **writer input**: every value its engine's `write` is
     handed that can change, each by its handle, with its value, its unit,
-    its line's origin, and the row of the engine's map it is written by and
-    that row's outcome, an `unsupported` line's among them
-    ([`models.md`](models.md) § 9.1; [`translation.md`](translation.md)
-    § 5). They are its case's values, every
-    value final, at every set of its loop, and, with M8, what the study
-    states under the engine's name, `[solve.<engine>]`. The units and the
+    its line's origin, and the row of the engine's map it is written by, an
+    `unsupported` line's among them ([`models.md`](models.md) § 9.1;
+    [`translation.md`](translation.md) § 5). They are its case's values, every
+    value final, at every set of its loop, and the engine's own options the
+    study states under its name, its own alone, never another engine's
+    ([`models.md`](models.md) § 5.1). The units and the
     syntax the engine takes reach the solve in these values, so they are
     held there once. Never among them: the case's ID, because a changed
     loop changes it ([ADR 0032](../decisions/0032-one-job-per-case.md)
@@ -1017,16 +1001,14 @@ stage is made from these:
   `parameters`, which its check reads, is derived from its writer input
   through its engine's `write`, and its input's text is rendered from it.
   Its `on_groups`, which its groups check reads, is derived from its
-  writer input ([`geometry.md`](geometry.md) § 7.1). Each is written into
+  writer input ([`geometry.md`](geometry.md) § 5.1). Each is written into
   its folder ([`jobs.md`](jobs.md) § 1.1) — for a run of sets, each set's
   own into the set's folder, `sets/<name>/` ([`jobs.md`](jobs.md) § 5.6)
-  — and none is a part of what it is made from. So a row's note, or a run
-  that checks a row, makes no solve anew. A stage's values document
+  — and none is a part of what it is made from. A stage's values document
   is derived the same way, when prep writes its folder: from the stage's
   record, from those of the stages it takes from, which its record names,
   and from what prep derives from them as it writes a solve's input, each
-  row's note from the engine's map and each section's number from its
-  grammar. A geometry's values document is derived from its `inputs`,
+  section's number from its grammar. A geometry's values document is derived from its `inputs`,
   which holds the values its script reads, as the static reader finds
   them. Where its solve is held back (§ 6), an observe stage's
   document holds no name under `defs.engine`, since no input was written:
@@ -1045,7 +1027,7 @@ stage is made from these:
   or to a file's shape, makes no stage anew.
 - the **parts of its tool's declaration it reads**, by their SHA-256, as a
   value: for a mesher and a converter, the formats it reads and writes,
-  never its description, its basis or the programs it runs, which are
+  never its description or the programs it runs, which are
   femkit's code. An engine is held by its name alone: what a solve reads of
   its declaration reaches it in its writer input. A route is never among
   them: the stages it composes are the stage's kind, its tool and the
@@ -1218,7 +1200,7 @@ layer's `jobs/study.py` ([`framework.md`](framework.md) § 7.1;
 | `study prep STUDY --engine NAME [--machine NAME]` | Prep: the study, from its written parts to what its jobs run, on that machine ([ADR 0022](../decisions/0022-one-prep-step.md)). It computes the study's definitions and validates every value. It makes its cases, every stage and their jobs. `--engine` names the engine that solves the study. Every stage its route composes is written at once: the geometry, its meshing and conversion, its solves, and its read and observe stages. `--engine` is required, since prep is the structure's consolidation for an engine (§ 1). `--dry-run` is its preview | `cases/<study>/`, `computed/`, the study's run folder for the machine |
 | `study flow STUDY --engine NAME [--machine NAME]` | The study's workflow graph for the engine `--engine` names, drawn without a machine (§ 3), with the run facts of the study's run folder for the machine `--machine` names laid over it, chosen as prep chooses it ([`jobs.md`](jobs.md) § 3, step 2). It shows each stage with its state, folder and actions, and the run its newest run took of each stage it takes from. It shows the study's jobs as its boxes, each with its label, its state's word and its launch. Before prep, a job shows no launch, and the graph shows what prep will make. It lists the stage folders no current case uses, and the job folders that hold no stage the study still makes (§ 4). `--engine` is required, as it is for prep | no file, but a job's word ([`jobs.md`](jobs.md) § 5.1) |
 | `case list` | Each study's cases, as [`models.md`](models.md) § 5.3 says: the design layer alone, with no stage and no state. A case's stages and their states are `study flow`'s and the Runs workspace's (§ 9) | no file |
-| `case show CASE [--study STUDY] [--machine NAME]` | One case of a study in full, with every engine's stages of it apart, from the study's run folder for the machine `--machine` names, chosen as prep chooses it ([`jobs.md`](jobs.md) § 3, step 2). It shows each stage's kind, its engine where it has one, its state and its folder. For each of its runs, it shows the run each file was taken from, and whether `--from` named it, from its `shared.json` ([`jobs.md`](jobs.md) § 5.1). For a solve's run, it shows the run-status record: its result, whether it converged, its steps and its result norm ([`models.md`](models.md) § 9.1). It shows what the stage was prepared with: its environment and its machine, from its request and `prepared.json`; and, for its newest run, the install of that environment the run entered, from the run's start record ([`jobs.md`](jobs.md) § 5.1). For a solve's newest run, where it is or got to, from its monitor's record ([`jobs.md`](jobs.md) § 4.3; not built yet: plan § 4, T, slice 2, step 9). For a stage whose newest run finished, these are what that run ran, from the run's own copy of `prepared.json`, so a folder prepared again since does not change what its outputs were made with; for any other stage, its folder's, what its next run takes ([`jobs.md`](jobs.md) § 3). A finished stage whose folder prep refreshed to newer code reads `refreshed`, and offers its job's launch with `--cold`, which runs it again with it, from the stage's table ([`jobs.md`](jobs.md) §§ 3, 5.5). For a solve, it also shows the files of its input with their SHA-256. Beside each solve and each mesh stage stand its outcomes, read from its record: its worst line's word, and each line left out, approximated, unsupported or whose row no run has checked ([`models.md`](models.md) §§ 9.4, 10.1). A held-back stage is listed from the held-back record (§ 6). All of it is in words, so the person never reads a record. It ends with what its stages' states allow, each step once. `CASE` is a case's ID or a unique prefix of it, found among every study's written cases. So `--study` is asked only where the prefix names cases of several studies. It is refused `UsageError` · `no-such-case` where it names none, and `UsageError` · `case-ambiguous` where it names several. The next steps are then `case show` with each case, by its longer prefix or with each study | no file, but a job's word |
+| `case show CASE [--study STUDY] [--machine NAME]` | One case of a study in full, with every engine's stages of it apart, from the study's run folder for the machine `--machine` names, chosen as prep chooses it ([`jobs.md`](jobs.md) § 3, step 2). It shows each stage's kind, its engine where it has one, its state and its folder. For each of its runs, it shows the run each file was taken from, and whether `--from` named it, from its `shared.json` ([`jobs.md`](jobs.md) § 5.1). For a solve's run, it shows the run-status record: its result, whether it converged, its steps and its result norm ([`models.md`](models.md) § 9.1). It shows what the stage was prepared with: its environment and its machine, from its request and `prepared.json`; and, for its newest run, the install of that environment the run entered, from the run's start record ([`jobs.md`](jobs.md) § 5.1). For a solve's newest run, where it is or got to, from its monitor's record ([`jobs.md`](jobs.md) § 4.3; not built yet: plan § 4, T, slice 2, step 9). For a stage whose newest run finished, these are what that run ran, from the run's own copy of `prepared.json`, so a folder prepared again since does not change what its outputs were made with; for any other stage, its folder's, what its next run takes ([`jobs.md`](jobs.md) § 3). A finished stage whose folder prep refreshed to newer code reads `refreshed`, and offers its job's launch with `--cold`, which runs it again with it, from the stage's table ([`jobs.md`](jobs.md) §§ 3, 5.5). For a solve, it also shows the files of its input with their SHA-256. Beside each solve stand its outcomes, read from its record: each line its engine lacks, `unsupported` ([`models.md`](models.md) §§ 9.4, 10.1). A held-back stage is listed from the held-back record (§ 6). All of it is in words, so the person never reads a record. It ends with what its stages' states allow, each step once. `CASE` is a case's ID or a unique prefix of it, found among every study's written cases. So `--study` is asked only where the prefix names cases of several studies. It is refused `UsageError` · `no-such-case` where it names none, and `UsageError` · `case-ambiguous` where it names several. The next steps are then `case show` with each case, by its longer prefix or with each study | no file, but a job's word |
 | `project save ADDRESS` | Of the page alone ([`api.md`](api.md) § 2): a file written exactly as the person typed it. Its plan is the change's impact (§ 10; [`projects.md`](projects.md) § 7) | that one file |
 
 Where the machine's record cannot enter a stage's environment, `study flow`
@@ -1298,9 +1280,10 @@ written: stages are made for a chosen engine (§ 1).
   don't see the point of having prep to run without an engine"). A prep
   that names none is refused, `engine-unchosen`. Its next steps are
   `study prep STUDY --engine E` for each engine that can solve the study.
-- **With `--engine`**, before its first step, prep checks that the engine's
-  route realises the study's mesh at each geometry order of its cases
-  (§ 2.2). Otherwise prep is refused, with the error at the study's `mesh`.
+- **With `--engine`**, before its first step, prep checks that the engine
+  has a route to the study's mesh: from the geometry, or from the mesh the
+  component's script writes (§ 2.2). Otherwise prep is refused, with the
+  error at the study's `mesh`.
   Its outcome names the engine. It says what each kind of its stages stands
   at, from the stages' states and nothing else. Each is said by the stage
   table's word for its state, with the job that holds them: "1 geometry
@@ -1425,7 +1408,7 @@ written: stages are made for a chosen engine (§ 1).
 | a part the study uses has an error. Among them: a definition that does not compute or validate, at its key, with its file and line; the study's mesh with no input, `no-input` (§ 2.2) ([`models.md`](models.md) §§ 3, 5.3); and the study read by an observables part and stating no `[observe]`, an error that `project check` finds at the study ([`models.md`](models.md) § 5.1). An observables part that reads the study is none of them: its error holds back only its own observe stages (§ 6) | `Refused` · `has-findings` | the first; next: `project check` |
 | the study's own file does not load. A table every study states, `[solve]` or `[meshing]`, left out is among the causes, which `project check` finds at the file ([`models.md`](models.md) § 5.1) | `UsageError` · `unloadable` | the study; next: `project check` |
 | `--engine` naming an engine that no engine declares | `UsageError` · `no-such-engine` | the name given; next: prep with each engine that can solve the study |
-| `--engine` naming an engine whose route does not realise the study's mesh at a geometry order of its cases (§ 2.2) | `Refused` · `has-findings`, carrying the error `no-input` at the study's `mesh` | the study's `mesh`; next: prep with each engine that can take it |
+| `--engine` naming an engine with no route to the study's mesh (§ 2.2) | `Refused` · `has-findings`, carrying the error `no-input` at the study's `mesh` | the study's `mesh`; next: prep with each engine that can take it |
 | `model_prep` in a state that does not allow its use, for a project with a computed definition | `Refused` · `not-allowed` (or `Busy`, while a command holds it) | `model_prep`; next: that state's own steps ([`envs.md`](envs.md) § 2.2), `env install model_prep` where it is absent |
 | the cases cannot be made: the refusals of [`models.md`](models.md) § 5.3, passed through as they are, kind, code and subject. `study flow` passes them too | theirs | theirs |
 | prep or `study flow` naming no engine. Prep is the consolidation for an engine, and there is nothing to consolidate without one | `UsageError` · `engine-unchosen` | the study; next: the same command with `--engine E`, for each engine that can solve the study |
@@ -1514,7 +1497,7 @@ is no longer used, and the jobs going — each through the opened run folder
 |---|---|---|
 | the file | the part's schema, through the projects domain ([`projects.md`](projects.md) § 6) | whether it loads; where not, its file, key and reason |
 | the project's findings | `project check` on both (§ 7; [`models.md`](models.md) § 11.2) | each finding new and each resolved, by its code, file and key. A broken promise is among them: a group the contract no longer promises, which a physics, a recipe, an observables part or an assignment names, or a script reads; or a definition a script reads that no longer exists, `no-such-definition` at the script's line ([`translation.md`](translation.md) § 9) |
-| a built geometry's promise | each finished geometry stage's `groups.json` ([`geometry.md`](geometry.md) § 7) | a group the contract now promises that a built geometry does not hold |
+| a built geometry's promise | each finished geometry stage's `groups.json` ([`geometry.md`](geometry.md) § 5) | a group the contract now promises that a built geometry does not hold |
 | each study's cases | the cases rule that `study prep` follows ([`models.md`](models.md) § 5.3) | the cases no longer made, and the new ones |
 | each study's workflow | the graph on both (§ 3), for each engine whose stages the study has, with no machine | the stages whose record changes: they are made anew, and their finished runs are no longer used. The stages made impossible: an input that no stage writes (§ 2.2). The stages no longer needed. Where the stages cannot form on either side, why, by the one reason deriving gives (§ 3), and no stage compared |
 | the jobs going | each job folder, read once by the one test of a job going: its newest start and that start's end record or cut-off record ([`jobs.md`](jobs.md) § 5.1) | a job still going that runs a stage the change makes anew. It runs on with what it was given, and its result serves no case of the changed study |
@@ -1567,7 +1550,7 @@ What of each is not built yet is said once, in the section that owns it.
 |---|---|
 | phases, stage kinds, artifacts | `femkit/data/stages.toml`, `femkit/data/artifacts.toml`; `femkit/definitions/stages.py` (§§ 2.1, 2.2) |
 | each engine's route | its declaration ([`definitions.md`](definitions.md) § 4; [`translation.md`](translation.md) § 6.4). One function of `definitions/meshers.py` reads it, which the graph and folder writing call (§ 2) |
-| meshers and converters | `femkit/data/meshers/`, `femkit/data/converters/`; `femkit/definitions/meshers.py`. An engine's route names them ([`geometry.md`](geometry.md) §§ 6, 8; § 2.3) |
+| meshers and converters | `femkit/data/meshers/`, `femkit/data/converters/`; `femkit/definitions/meshers.py`. An engine's route names them ([`mesh.md`](mesh.md) §§ 1, 3; § 2.3) |
 | output translators | `femkit/data/translators/`, and the person's own (§ 2.4; not built yet: plan § 4, T, slice 3) |
 | the graph | `femkit/workflow/graph.py`: the stages and their boxes, the study's jobs. It also holds where each axis enters, and which axes make cases and which a loop (§ 3) |
 | the record | `femkit/workflow/identity.py`: what a stage is made from, and its documents' builders (§ 4) |

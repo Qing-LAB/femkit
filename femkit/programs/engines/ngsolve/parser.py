@@ -10,9 +10,10 @@ NGSolve's formats, by the one API of `femkit/programs/engines/parsing.py`.
   under its row's keyword in its row's section, placed for its step, its physics and its group, each
   section's keys in the order the layout holds them; each value as the tables spell it, its row's
   sign applied; each word as NGSolve takes it; a row's hook where the row names one — the element,
-  its word and its degree under the layout's key; a `left_out` line's note above where its key would
-  stand; a row with no keyword, in a section of a group, its section alone, naming the group in its
-  heading, its origin above. It decides nothing and refuses nothing. Its command runs NGSolve's
+  its word and its degree under the layout's key; a row with no keyword, in a section of a group, its
+  section alone, naming the group in its heading, its origin above. Your own options, a study's
+  `[ngsolve.<call>]`, it writes after the sections, a table for each call, `[options.<call>]`, each
+  entry as the tables spell it, by name. It decides nothing and refuses nothing. Its command runs NGSolve's
   solve entry, which runs femkit's main loop on the tables, the run's messages its last argument.
 - `status(run)` and `read(source)` — femkit's one program package's, named here as its own
   (translation.md § 12.5): the run's messages to the run-status record, `program/status.py`; the
@@ -79,8 +80,8 @@ def write(writer_input: form.WriterInput) -> form.Form:
                                                        own=True))
     put(tables.CASE, (), tables.DIMENSION, form.Entry(line=f"{tables.DIMENSION} = {tables.spell(writer_input.dimension)}",
                                                       own=True))
-    put(tables.CASE, (), tables.ORDER, form.Entry(
-        line=f"{tables.ORDER} = {tables.spell([s.name for s in writer_input.steps])}", own=True))
+    put(tables.CASE, (), tables.STEPS_KEY, form.Entry(
+        line=f"{tables.STEPS_KEY} = {tables.spell([s.name for s in writer_input.steps])}", own=True))
     for s in writer_input.steps:
         put(tables.STEP, (s.name,), tables.PHYSICS_KEY, form.Entry(
             line=f"{tables.PHYSICS_KEY} = {tables.spell([p.name for p in s.physics])}", own=True))
@@ -92,12 +93,6 @@ def write(writer_input: form.WriterInput) -> form.Form:
             continue
         section = line.row.section
         at = form.placed(line, writer_input.sections[section])
-        if line.row.outcome == form.LEFT_OUT:      # its note where the line would stand, and what was asked
-            held(section, at)
-            entry, row = form.left_out(line, heading(section, at), _spelled)
-            put(section, at, line.row.keyword or "", entry)
-            rows.setdefault(index, []).extend([row] if row is not None else [])
-            continue
         if line.row.keyword is None:              # a row with no keyword: its section alone, in a group's
             if writer_input.sections[section] == form.GROUP:
                 held(section, at)
@@ -116,24 +111,35 @@ def write(writer_input: form.WriterInput) -> form.Form:
                         key=lambda e: (keys.index(e[1][0]) if e[1][0] in keys else len(keys), e[0]))
         members.append(form.Section(heading=f"[{heading(section, at)}]", entries=tuple(e for _, (_, e) in listed),
                                     handles=named.get((section, at), ())))
+    calls: dict[str, list[form.Option]] = {}
+    for o in writer_input.options:
+        calls.setdefault(o.place, []).append(o)
+    yours: list[form.Row] = []
+    for call, held_ in calls.items():
+        said = tables.options_heading(call)
+        members.append(form.Section(heading=f"[{said}]", entries=tuple(
+            form.Entry(line=f"{tables.named(o.name)} = {tables.spell(o.value.value)}", handles=(o.value.handle,))
+            for o in held_)))
+        yours += [form.Row(handle=o.value.handle, section=said, keyword=o.name, default=None,
+                           asked=tables.spell(o.value.value)) for o in held_]
     return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT)},
-                     command=COMMAND, writes=writer_input.writes, parameters=tuple(r for i in sorted(rows) for r in rows[i]))
+                     command=COMMAND, writes=writer_input.writes,
+                     parameters=(*(r for i in sorted(rows) for r in rows[i]), *yours))
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
 #: beside it (models.md § 9.1): the case's lines, before any engine — the one case every parser's
 #: write fixture names, `engines/fixtures/` — which the match gives the write,
-#: and the entries its form must hold, each section's by its heading; the runs that measured each row
-#: of its map; and the messages and nodes runs of femkit's main loop wrote, 2026-12-09 with NGSolve 6.2.2606 — the
+#: and the entries its form must hold, each section's by its heading; and the messages and nodes runs
+#: of femkit's main loop wrote, 2026-12-09 with NGSolve 6.2.2606 — the
 #: Laplace demo's solve at 0.1 m through femkit, finished; one whose tables name a face its mesh
 #: lacks, ended by its error, run again 2026-12-11 on the same tables and mesh by the main loop as it
 #: now writes an error, its sentence whole; the finished run's messages cut inside the record
 #: after its solve step, as a run stopped while writing it leaves them; and, 2026-12-18 with the same
 #: NGSolve, the messages and nodes of the same square with `bottom_a`, the half of its bottom side
 #: x < 0.5 m, inside `sides`, at 0.1 m through femkit, finished: its shared edge's region
-#: `bottom_a+sides` the one region of `bottom_a` and one of `sides`'s two (geometry.md § 7.1).
+#: `bottom_a+sides` the one region of `bottom_a` and one of `sides`'s two (geometry.md § 5.1).
 FIXTURES = (
-    parsing.Fixture("write", {"measured": "measured.json"}, {}),
     parsing.Fixture("write", {"lines": "lines.json"},
                     {"[case]": ['mesh = "mesh.vol"', 'export = "nodes.npz"'],
                      "[steps.potential.numerics]": ['element = "h1ho"', "order = 1", 'solver = "sparsecholesky"'],

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path, PurePosixPath
 from typing import (TYPE_CHECKING, Annotated, Any, Callable, Generic, Iterable, Iterator, Literal, NamedTuple, TypeVar,
-                    Union, get_args, get_origin)
+                    Union, get_args, get_origin, get_type_hints)
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel, Strict, ValidationError
 from pydantic.fields import FieldInfo
@@ -216,15 +216,30 @@ def _union_args(annotation: Any) -> list:
     return [annotation]
 
 
+@functools.cache
+def beyond(cls: type[BaseModel]) -> Any:
+    """What a model that takes keys beyond its fields holds at each of them, as it declares it,
+    pydantic's own way (`__pydantic_extra__: dict[str, …]`); None for a model that takes none, or
+    does not say."""
+    if cls.model_config.get("extra") != "allow":
+        return None
+    return get_type_hints(cls, include_extras=True).get("__pydantic_extra__")
+
+
 def _within(members: list, key: Any) -> Any:
     """The annotation of ``key`` in a value of one of ``members``: a model's field — a root model's
-    root read through — a table's values or a list's items; None where the schema does not say."""
+    root read through — what a model declares at a key beyond its fields (`beyond`), a table's
+    values or a list's items; None where the schema does not say."""
     for annotation in members:
         for cls in classes(annotation):
             if issubclass(cls, RootModel):
                 return _within([cls.model_fields["root"].annotation], key)
             if named := field_named(cls, str(key)):
                 return named[1].annotation
+    for annotation in members:
+        for cls in classes(annotation):
+            if (extra := beyond(cls)) is not None:
+                return values_of(extra)
     for annotation in members:
         found = items_of(annotation) if isinstance(key, int) else values_of(annotation)
         if found is not None:
@@ -371,19 +386,49 @@ def problems(model: type[BaseModel], data: Any, errors: Iterable[dict]) -> list[
     return [_joined(path, group) for path, group in grouped.items()]
 
 
+def _ends_beyond_fields(model: type[BaseModel], loc: tuple) -> bool:
+    """Whether ``loc`` ends, as written, at a key beyond its table's fields: one no field of its
+    table's models names (`field_named`), where each of those models declares what such keys hold
+    (`beyond`)."""
+    if not loc or not isinstance(loc[-1], str):
+        return False
+    models = [cls for m in _walk(model, loc[:-1])[1] or () for cls in classes(m)]
+    return bool(models) and all(beyond(cls) is not None and field_named(cls, loc[-1]) is None for cls in models)
+
+
+def _stray(model: type[BaseModel], data: Any, loc: tuple, keys: tuple) -> str | None:
+    """The key beside a missing one, at ``loc``, that most nearly spells it, where its table takes keys
+    beyond its fields, so a misspelt key loads as one of them — `szie` beside a missing `size`: said
+    as an unknown key; None where none spells it."""
+    held = _at(data, keys[:-1])
+    if not isinstance(held, dict):
+        return None
+    return nearest(str(keys[-1]),
+                   [k for k in held if isinstance(k, str) and _ends_beyond_fields(model, (*loc[:-1], k))])
+
+
+def _unknown(model: type[BaseModel], data: Any, loc: tuple, keys: tuple) -> _Said:
+    """The key at ``loc``, written as ``keys``, as no key of its table: the keys its table may still
+    take, the closest first, and the one it most nearly spells."""
+    name, table = str(keys[-1]), keys[:-1]
+    held = _at(data, table)
+    free = [k for k in _keys_of(_walk(model, loc[:-1])[1]) if not isinstance(held, dict) or k not in held]
+    ranked = closest(name, free)
+    near = nearest(name, ranked)
+    return _Said(keys, say("{name} is no key here{meant}", name=name, meant=meant(name, ranked)),
+                 values=tuple(key_path((k,)) for k in ranked), meant=(*table, near) if near else None)
+
+
 def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
     keys, members = _walk(model, err["loc"])
     kind, name = err["type"], keys[-1] if keys else None
-    if kind == "extra_forbidden" and name is not None:
-        table = keys[:-1]
-        held = _at(data, table)
-        free = [k for k in _keys_of(_walk(model, err["loc"][:-1])[1])
-                if not isinstance(held, dict) or k not in held]
-        ranked = closest(str(name), free)
-        near = nearest(str(name), ranked)
-        return _Said(keys, say("{name} is no key here{meant}", name=str(name), meant=meant(str(name), ranked)),
-                     values=tuple(key_path((k,)) for k in ranked), meant=(*table, near) if near else None)
+    if (kind == "extra_forbidden" or (kind == "dict_type" and _ends_beyond_fields(model, err["loc"]))) \
+            and name is not None:
+        return _unknown(model, data, err["loc"], keys)
     if kind == "missing" and name is not None:
+        stray = _stray(model, data, err["loc"], keys)
+        if stray is not None:
+            return _unknown(model, data, (*err["loc"][:-1], stray), (*keys[:-1], stray))
         return _Said(keys[:-1], missing=keys)
     if "[key]" in err["loc"] and name is not None:       # a table's key, not its value, is wrong
         closed_keys = [str(k) for m in _walk(model, err["loc"][:-2])[1] or () for k in allowed(keys_of(m))] \

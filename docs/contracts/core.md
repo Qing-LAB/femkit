@@ -339,7 +339,13 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
     fits.
 - **Every load is exact.** Each TOML float is read from its decimal text as
   a `Decimal` (`persist.exact_number`), never as a binary float. So a
-  model's numbers enter a case ID exactly (§ 11).
+  model's numbers enter a case ID exactly (§ 11). In a part's file, the
+  one exception is a value in a table of a tool's own options
+  (`schemas.ToolOptions`), which femkit hands its tool and computes nothing
+  from: a number there is held as the binary float nearest the exact
+  reading, as the tool takes it. femkit's own declarations hold some
+  numbers as binary floats too: an engine map's fixed and default values
+  and its placeholders, and an environment check's bounds and tolerance.
 - **Loading fails whole.** Every field problem in a file is reported at
   once, each as `(key path, reason)`. The key path is the one the file
   writes (`problem_path`). It uses dots and `[index]`, as in
@@ -356,7 +362,17 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   - An unknown key is one problem at it: "`szie` is no key here; did you
     mean `size`?". Its choices are the keys its table may still take, the
     closest first. A required key that it most nearly spells is not also
-    said to be missing.
+    said to be missing. A table may take keys beyond its fields, its model
+    declaring what each holds, pydantic's own way (`__pydantic_extra__`).
+    There a key of no field is unknown so too where it is written as no
+    table and those keys are tables, and where it most nearly spells a
+    missing key beside it: `szie = 0.1`, or `szie = {value = 0.1, unit =
+    "m"}` beside a missing `size`, is no key here. Any other key beyond the
+    fields is read by what the model declares there, so a wrong value inside
+    it is one problem at the key its file writes: `[szies]` holding `left =
+    {value = 0.01, unit = "m"}` is one problem at `szies.left`. Whether such
+    a key names a tool is its part's check, once the file loads
+    ([`projects.md`](projects.md) § 6).
   - A value outside a closed list says so. Its choices are those values, the
     closest first. Where there is one value, it is the problem's `right`
     instead.
@@ -1372,6 +1388,10 @@ class Units:
                                                                    # included
     def unit(self, text: str) -> Quantity                         # a unit, or a product of them; `1` a plain number
     def si(self, dimension) -> str                                 # a dimension's SI unit, as a definition reads it
+    def with_length(self, unit: str, length: str) -> str          # ``unit`` with each metre in it read as ``length``:
+                                                   # `F/mm` for `F/m` in `mm`, `V` as it is; what an engine
+                                                   # that takes lengths `drawn` is given a value in
+                                                   # (translation.md § 6.4)
     def coherent(self, declared, dimension) -> str                 # the unit a value in SI is said in: the one its
                                                    # declaration writes, each SI prefix dropped where its
                                                    # unprefixed symbol is coherent, where that is one coherent
@@ -1605,11 +1625,9 @@ decision 3). This section is the one home of its rules, and
   in degrees as every angle is held, in every case alike.
 - **Handed to an engine converted, in one direction.** Before an engine's
   input writer is handed a case, femkit converts the case here, by the one
-  rule that [`models.md`](models.md) § 9.1 states. Each value goes into the
-  unit its row in the engine's map names, its `unit` (`convert`). Any other
-  value goes into the base units its `engine.toml` declares, its `units`
-  (`in_base`; [`translation.md`](translation.md) §§ 6.2, 6.4). Each
-  definition a formula names is among them. So the writer spells what it is
+  rule [`translation.md`](translation.md) § 6.4 states, as its engine's
+  `lengths` says (`convert`, `in_base`, `with_length`). Each definition a
+  formula names is converted so too. So the writer spells what it is
   handed, and converts nothing ([`framework.md`](framework.md) § 1,
   rule 3).
 
@@ -1633,12 +1651,13 @@ decision 3). This section is the one home of its rules, and
     coordinates `tx(0)` and `tx(1)`; its power `^`.
   - NGSolve: its coordinates `x` and `y`.
 
-  **The coordinates are scaled once, in one direction.** The engine's mesh
-  is in the component's frame unit. The one factor from that unit to the
-  engine's length unit is handed as a converted value. The input writer
-  spells it as its engine reads a mesh's scale. So the engine reads its
-  mesh, and every coordinate a formula names, in its own length unit.
-  Nothing is scaled back ([`models.md`](models.md) § 9.1).
+  **A formula's coordinates are in the unit its engine reads the mesh
+  in**, as the engine's `lengths` says ([`translation.md`](translation.md)
+  § 6.4). The engine's mesh is in the component's frame unit. An engine
+  told the factor from that unit to metres, as Elmer is, reads the mesh,
+  and every coordinate a formula names, in metres; one taking lengths
+  `drawn`, as NGSolve does, reads both in your drawn unit. Nothing is
+  scaled back ([`models.md`](models.md) § 9.1).
 
 **Data**, an array over the coordinates, is no text, and no grammar reads
 it. It is either a definition returning a DataArray, kept by the one store,

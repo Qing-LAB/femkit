@@ -1,4 +1,4 @@
-"""NGSolve's reading of a component's own mesh (geometry.md § 8): the conversion `readgmsh`, the
+"""NGSolve's reading of a component's own mesh (mesh.md § 3): the conversion `readgmsh`, the
 block of NGSolve's route that writes the report of the mesh the component's script wrote, inside
 NGSolve's environment:
 
@@ -13,7 +13,7 @@ its elements there, by NGSolve's one count (`netgen_regions.tally`). It writes n
 (measured 2026-11-28). Its converter gives MESH on through its run, and the solve takes that very
 file (workflow.md § 2.3). Its check holds the report to the handed groups, and refuses two of them
 sharing a piece, which `ReadGmsh` names after one of them alone (`stages/check_report.py`,
-geometry.md § 7.1).
+geometry.md § 5.1).
 
 `ReadGmsh` prints its own reminder into the run's log, `WARNING: Physical groups detected - Be
 sure to define them for every geometrical entity.`, of every mesh with named groups (measured
@@ -24,7 +24,7 @@ A program run in a case's job, in its conversion stage, with `documents.py`, `ne
 standard library, Netgen's and NGSolve's Python modules, and those. It exits 0 when it wrote the
 report; 1, its last line the reason, when MESH is not there or NGSolve does not read it; 2 for a
 malformed call or document. A handed group NGSolve holds no region of is left out of the report,
-and the conversion's check names it (`check_report.py`, geometry.md § 8).
+and the conversion's check names it (`check_report.py`, mesh.md § 3).
 """
 
 import os

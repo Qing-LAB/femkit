@@ -93,7 +93,7 @@ def fixes(kind: str, f: FormulationDefinition) -> bool:
     """Whether a condition of ``kind`` fixes the unknown of ``f`` itself: its `defines` names the
     unknown's symbol as its quantity (models.md § 4.3). Read from the formulation's declaration alone:
     the one reading of which groups fix the unknown, which the bodies a physics holds (`held`) and the
-    solve's groups check take (geometry.md § 7.1, item 4)."""
+    solve's groups check take (geometry.md § 5.1, item 4)."""
     declared = f.conditions.get(kind)
     return declared is not None and declared.defines.quantity == f.unknown.symbol
 

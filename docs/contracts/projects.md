@@ -9,8 +9,9 @@ the one door that every read and write of a project passes through, the
 check frame beside it, and what femkit writes into a project. What
 each part holds inside is decided by the contract that owns it:
 [`models.md`](models.md) for physics, studies, observables parts and
-analyses; [`geometry.md`](geometry.md) for the geometry script, its contract
-and mesh recipes; [`materials.md`](materials.md) for materials and their
+analyses; [`geometry.md`](geometry.md) for the geometry script and its
+contract; [`mesh.md`](mesh.md) for mesh recipes;
+[`materials.md`](materials.md) for materials and their
 assignment. The reasons are in
 [ADR 0011](../decisions/0011-project-structure.md).
 
@@ -114,7 +115,7 @@ What each place holds is decided by the contract that owns it:
 | `materials/<m>/` | One material of the project's own: `material.toml` and its tables | [`materials.md`](materials.md) § 3 |
 | `components/<c>/` | One geometry: `component.toml`, which holds the script's contract and the material assignment; the script, `geometry.py`; and each file the script reads, as its contract declares it | [`geometry.md`](geometry.md) §§ 2, 3; [`materials.md`](materials.md) § 5 |
 | `physics/<p>.toml` | One physics, on named groups | [`models.md`](models.md) § 3 |
-| `mesh/<r>.toml` | One mesh recipe, on named groups | [`geometry.md`](geometry.md) § 6 |
+| `mesh/<r>.toml` | One mesh recipe, on named groups | [`mesh.md`](mesh.md) § 1 |
 | `studies/<s>.toml` | One study: the parts it pairs, what varies, its jobs' resources | [`models.md`](models.md) § 5 |
 | `observables/<o>/` | One observables part: `observables.toml`, the studies it reads and each observable, and `observe.py`, a function for each observable | [`models.md`](models.md) § 5.2 |
 | `modules/` | Zip modules of the project's own, each `<name>.zip`, holding a Python module or package its scripts may import beyond their environment. Every script of the project may import one | [`models.md`](models.md) § 2; [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 3 |
@@ -547,6 +548,15 @@ written, `machine-in-name`, naming the study and the machine.
   `bad-quantity`. Where it is not in that dimension, the finding is
   `wrong-dimension`. A value using a definition that does not resolve gets
   no finding here, because that definition's own finding says why.
+
+  A part whose keys beyond its fields are tables of a tool's own options,
+  by the tool's own names (`schemas.ToolOptions`: a mesh recipe, a study),
+  is checked by one function of the frame, `tool_tables`. Its part's check
+  hands it the tools that take options from that part, each with its
+  table's help. A table named after none of them is `no-such-tool`, its
+  choices the closest of their names and the part's own keys. What a table
+  holds is never read. The page's keys for those tables are `tool_keys`,
+  from the same tools ([`web.md`](web.md) § 8.3).
 
   `run(opened, ctx, defined)` gives every finding: the door's, the definitions' and
   each loaded part's checks'. The errors come first, then the warnings, then

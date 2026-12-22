@@ -6,9 +6,10 @@ solved, the status of femkit's program package run as the solve's check runs it,
 read stage runs it, in `postprocess`.
 
 The Laplace square: 0 V on its left side, 1 V on its right, its top and bottom insulated, drawn in
-centimetres, its coordinates scaled into metres. Its potential is φ = x / (1 cm) exactly, at every
-point, and linear elements reproduce a linear field exactly, at every mesh: a fixed value on the wrong
-face, a scaling not applied or a node's value exported at another node reads wrong there."""
+centimetres, solved as drawn, its nodes' coordinates exported in metres. Its potential is
+φ = x / (1 cm) exactly, at every point, and linear elements reproduce a linear field exactly, at
+every mesh: a fixed value on the wrong face, a scaling not applied or a node's value exported at
+another node reads wrong there."""
 
 from __future__ import annotations
 
@@ -34,10 +35,11 @@ face.edges.Max(Y).name = "sides"
 OCCGeometry(face, dim=2).GenerateMesh(maxh=0.1).Save(sys.argv[1])
 """
 
-#: How far a coordinate is scaled into the engine's length unit: the square drawn in centimetres.
+#: How far a coordinate is scaled into metres: the square drawn in centimetres.
 SCALING, UNIT = 0.01, "cm"
 
-#: The case's tables as models.md § 9.1 lays them out, the mesh's report named beside the mesh.
+#: The case's tables as models.md § 9.1 lays them out, the mesh's report named beside the mesh, each
+#: value per centimetre, as NGSolve is handed it (translation.md § 6.4).
 TABLES = f"""\
 [case]
 schema = {tables.SCHEMA}
@@ -45,11 +47,12 @@ mesh = "mesh.vol"
 report = "report.json"
 dimension = 2
 scaling = {SCALING}
+order = 1
 steps = ["potential"]
 export = "nodes.npz"
 
 [constants]
-vacuum_permittivity = 8.8541878188e-12
+vacuum_permittivity = 8.8541878188e-14
 
 [steps.potential]
 kind = "stationary"
@@ -81,7 +84,7 @@ relative_permittivity = 1.0
 #: direct and its elements linear (measured 2026-12-09: at most 5.6e-16 V on this mesh unscaled).
 ROUND_OFF = 1e-12
 
-#: The square's mesh's report, as Netgen's meshing writes it: each group its own region (geometry.md § 8).
+#: The square's mesh's report, as Netgen's meshing writes it: each group its own region (mesh.md § 3).
 REPORT = {"domain": ["domain"], "left": ["left"], "right": ["right"], "sides": ["sides"]}
 
 
@@ -127,6 +130,18 @@ def test_a_run_ended_by_an_error_records_it_and_exits_1(tmp_path):
     assert (held[-1]["kind"], said["missing"], said["kind"]) == ("error", [{"apart": True, "text": "top"}],
                                                                  [{"apart": False, "text": "face"}])
     assert reporting.steps(held)[-1] == {"name": "potential: parts", "time": held[-1]["seconds"]}
+    assert not (work / "nodes.npz").exists()
+
+
+def test_your_options_for_a_call_the_library_does_not_name_end_the_run_naming_the_call(tmp_path):
+    """Fails if a case's tables holding your own options for a call femkit's library for NGSolve does
+    not name — `fespace`, where it names `space` — are solved with them left out, rather than the run
+    ending with exit 1, its reason naming the call, and no export written (translation.md § 12.1: "A
+    table for a call the library does not name stops the solve at the tables' load, naming it")."""
+    work, result = ran(tmp_path, TABLES + "\n[options.fespace]\norder = 2\n")
+    assert not result.ok and result.returncode == 1
+    held = reporting.records(str(work / "messages.jsonl"))
+    assert (held[-1]["kind"], held[-1]["sentence"]["values"]["other"]) == ("error", [{"apart": True, "text": "fespace"}])
     assert not (work / "nodes.npz").exists()
 
 

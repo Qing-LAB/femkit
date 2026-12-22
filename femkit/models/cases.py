@@ -1,15 +1,16 @@
 """Cases (models.md § 5.3): the component, the steps' physics, the materials' data, the mesh
-recipe, the numerics, one point of the axes that make cases, and its loop — the sets of every other
-axis's values — each resolved, every quantity in its exact form and every other number as its exact
-text. Each study's cases are its own, in its own folder,
+recipe, the numerics, each engine's own options the study states, one point of the axes that make
+cases, and its loop — the sets of every other axis's values — each resolved, every quantity in its
+exact form and every other number as its exact text, a tool's own options as written. Each study's
+cases are its own, in its own folder,
 `cases/<study>/<id>/case.json`, where the door forms it, the ID the SHA-256 of the case's canonical
 JSON, by which `study prep` of the same study knows a case it wrote already; nothing is shared or
 compared between studies. `study prep` writes one for each point it lacks; it is refused while a
 part the study uses does not load, or `project check` has a finding on one.
 
 `case.json` is a typed model, `Case`: its component, steps, mesh, numerics, point and loop each a
-model of its own, which its writer (`build`) and every reader — the workflow's, a stage's `stage.json`,
-the format page — read by its fields, never as a table by its keys' names. A part's value in a
+model of its own, and each engine's own options as written, which its writer (`build`) and every
+reader — the workflow's, a stage's `stage.json`, the format page — read by its fields, never as a table by its keys' names. A part's value in a
 case is the model of it in a case (`in_case`), derived from the part's own schema, so each of its
 fields is declared once, there: every quantity an `Exact`, every other number its exact text,
 every field written.
@@ -60,11 +61,11 @@ from femkit.models import axes, definitions, scripts
 from femkit.models.parts import (Contract, Parameterized, called, contract, datasets, material, quantities,
                                  table)
 from femkit.models.physics import Physics
-from femkit.models.study import Numerics, PhysicsStep, Study, cites, reads, used
+from femkit.models.study import EngineOptions, Numerics, PhysicsStep, Study, cites, reads, used
 from femkit.projects import door, names, state
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
-from femkit.projects.schemas import UNLOADABLE, PartFile
+from femkit.projects.schemas import UNLOADABLE, PartFile, ToolOptions
 
 
 # ------------------------------------------------------------------ the exact form
@@ -131,7 +132,8 @@ def in_case(model: type[BaseModel], **fields: Any) -> type[Model]:
     quantity of a kind read as one (`QUANTITIES`) an `Exact` — a range's a list of them — beside
     any closed value the field allows; every other number its exact text; a model, its own model in
     a case; a table's values and a list's items, theirs; each parameter a
-    declaration lists for its kind (`Parameterized`), an `Exact`. Its fields keep their
+    declaration lists for its kind (`Parameterized`), an `Exact`; each tool's own options
+    (`ToolOptions`), as written. Its fields keep their
     descriptions, their `doc` and their `ref`. ``fields``, each `(annotation, Field(...))`, are the
     fields a case states in place of the part's — a physics' `meaning`, for the case's frame
     alone — given where the model in a case is declared, once: one model in a case per part's."""
@@ -148,14 +150,15 @@ def in_case(model: type[BaseModel], **fields: Any) -> type[Model]:
         kept = {k: v for k, v in field_extras(f).items() if k in _KEPT}
         made[name] = (_in_case(f.annotation, kind is not None and QUANTITIES[kind].reads == "quantity"),
                       Field(alias=f.alias, description=f.description, json_schema_extra=kept or None))
-    listed = issubclass(model, Parameterized)
+    listed, tools = issubclass(model, Parameterized), issubclass(model, ToolOptions)
     doc = " ".join((model.__doc__ or "").split())
     _IN_CASE[model] = create_model(
-        f"Case{model.__name__}", __base__=_Parameters if listed else Model, __module__=__name__,
-        **{**made, **fields},
+        f"Case{model.__name__}", __base__=_Parameters if listed else ToolOptions if tools else Model,
+        __module__=__name__, **{**made, **fields},
         __doc__=f"{doc} As a case holds it (models.md § 5.3): every quantity exact, every other number its exact "
                 "text, every field written" + ("; each key beyond its fields a parameter its kind lists, an "
-                                               "`Exact`." if listed else "."))
+                                               "`Exact`." if listed else "; each tool's own options as written."
+                                               if tools else "."))
     return _IN_CASE[model]
 
 
@@ -251,7 +254,7 @@ class CaseComponent(Drawing):
 
 #: The shape `case.json` is written in (models.md § 2): a case of another reads as one whose file does
 #: not load.
-SHAPE = 3
+SHAPE = 4
 
 #: A value a set's table holds (models.md § 5.3): a quantity exact; a name, or a number's exact text,
 #: as itself; none; or a list of them, a value of the case's parts held whole.
@@ -272,8 +275,11 @@ class Case(Model):
     steps: dict[str, CaseStep] = Field(description="each step by its name: its kind, its physics resolved — the "
                                                    "meaning of the component's dimension alone — and what it takes")
     mesh: CaseRecipe = Field(description="the mesh recipe, resolved, every default written",
-                             json_schema_extra={"doc": "geometry.md § 6"})
+                             json_schema_extra={"doc": "mesh.md § 1"})
     numerics: CaseNumerics = Field(description="the numerics, every default written")
+    options: dict[str, EngineOptions] = Field(description="each engine's own options the study states under the "
+                                                         "engine's name, as written; none where it states none",
+                                              json_schema_extra={"doc": "models.md § 5.1"})
     point: dict[str, Exact | str] = Field(description="each address of an axis that makes cases, and its value: a "
                                                       "quantity exact; a dataset's name, or a plain number's exact "
                                                       "text, as itself")
@@ -282,6 +288,13 @@ class Case(Model):
                                                         "its address, and each value of its parts the loop varies, by "
                                                         "its key path in the case; none where every axis makes cases",
                                             json_schema_extra={"doc": "models.md § 5.3"})
+
+
+def geometry_order(case: Case) -> int:
+    """The geometry order of a case's mesh recipe, a whole number, from the exact text the case holds
+    it as (mesh.md § 1): what the mesh stage is handed, and the solve where the recipe makes its
+    mesh (translation.md § 4)."""
+    return int(Fraction(case.mesh.order))
 
 
 def case_id(case: Case) -> str:
@@ -321,9 +334,11 @@ def content(value: BaseModel, definition_values: dict[str, Quantity], units: Uni
     too; each quantity its schema writes in its exact form — read with the case's definitions
     where its kind may cite one, alone where it names none (core.md §§ 2, 11) — a unit's text as
     written; every other number its exact text; ``stated``, the fields its model in a case states
-    in place of the part's. A part's file shape is its own, never the case's. One naming a
-    definition of ``waits`` is not made: `Waits`, naming it."""
-    tree = plain(value.model_dump(mode="python", by_alias=True))
+    in place of the part's. A part's file shape is its own, never the case's. A tool's own options
+    (`ToolOptions`) as written, each value its own type. One naming a definition of ``waits`` is not
+    made: `Waits`, naming it."""
+    own = value.options if isinstance(value, ToolOptions) else {}
+    tree = plain(value.model_dump(mode="python", by_alias=True, exclude=set(own)))
     for at, kind, written in quantities(value):
         if QUANTITIES[kind].reads == "unit":
             continue
@@ -334,7 +349,7 @@ def content(value: BaseModel, definition_values: dict[str, Quantity], units: Uni
                                    Address(where.kind, where.name, tuple(map(str, at))), waits))
     for name, f in (PartFile.model_fields.items() if isinstance(value, PartFile) else ()):
         tree.pop(f.alias or name)
-    return in_case(type(value)).model_validate({**tree, **stated})
+    return in_case(type(value)).model_validate({**tree, **own, **stated})
 
 
 def _read(given: Any, definition_values: dict[str, Quantity] | None, units: Units, where: Address,
@@ -375,6 +390,7 @@ def build(c: Checking, study: door.ProjectPart, point: dict[str, Any], applied: 
                 steps=steps,
                 mesh=content(applied.parts.get(str(recipe.address), recipe.data), definition_values, units, recipe.address, waits),
                 numerics=content((changed or data).numerics, definition_values, units, study.address, waits),
+                options=data.options,
                 point={key: _value(c, study, key, value, applied) for key, value in point.items()}, loop=[])
 
 

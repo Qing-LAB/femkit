@@ -1,5 +1,5 @@
-"""Elmer's conversion and every parser's read, run inside the person's environments (geometry.md
-§§ 5, 8; models.md § 9.1; testing.md § 1): ElmerGrid's conversion of a second-order mesh, its report
+"""Elmer's conversion and every parser's read, run inside the person's environments (mesh.md
+§§ 2, 3; models.md § 9.1; testing.md § 1): ElmerGrid's conversion of a second-order mesh, its report
 holding every handed group; and each parser's read on the read fixtures it declares, in the
 environment its engine's definition names for its read, giving the standard form they must give."""
 
@@ -24,8 +24,8 @@ from tests.kit import ctx, disk, inside, mesh, shipped, staged
 def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_its_elements(tmp_path):
     """Fails if ElmerGrid's conversion of the unit disk meshed at order 2 fails, or its report
     leaves out a handed group or holds another number of its elements than the region map of the
-    mesh it converts (geometry.md § 5: "Every group must be there, at its dimension where the document
-    states one, with at least one element, and with a region where the document names them"; § 8:
+    mesh it converts (mesh.md § 2: "Every group must be there, at its dimension where the document
+    states one, with at least one element, and with a region where the document names them"; § 3:
     "a converter can drop a group's name silently")."""
     contract = disk(tmp_path)
     assert mesh(tmp_path, contract, size=0.2, order=2).ok

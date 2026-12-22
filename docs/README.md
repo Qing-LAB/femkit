@@ -283,11 +283,12 @@ Moving or merging a document is a review, not a file move:
   material format, the global and local libraries, a property's data for a
   case, importers.
 - [`contracts/geometry.md`](contracts/geometry.md) — the geometry script, its
-  contract, the mesh recipe as an engine-neutral description naming no
-  mesher, the groups of a built geometry, the mesh's check, and each engine's route to the
-  mesh — its meshers and conversions, the report of each group's regions —
-  ElmerGrid's and NGSolve's reading of Gmsh's mesh as measured, and
-  importing.
+  contract, the groups of a built geometry, and importing.
+- [`contracts/mesh.md`](contracts/mesh.md) — the mesh layer on one page;
+  the mesh card, `mesh/<recipe>.toml`, an engine-neutral description naming
+  no mesher; the mesh's check; and each engine's route to the mesh — its
+  meshers and conversions, the report of each group's regions — ElmerGrid's
+  and NGSolve's reading of Gmsh's mesh as measured.
 - [`contracts/models.md`](contracts/models.md) — how a calculation is described
   once, a study naming no engine, solved by the engine chosen when it is
   solved, matched against that engine's map, its rows declared and proven —
@@ -306,8 +307,8 @@ Moving or merging a document is a review, not a file move:
   flow`, `case list`, `case show`, a change's impact and `project save`.
 - [`contracts/translation.md`](contracts/translation.md) — how the person's
   engine-neutral files become one engine's instructions: the keys, each engine's map, route and parser, the
-  engine's grammar and each line's outcome — `exact`, `approximated`,
-  `left_out`, `unsupported`; the program package every engine whose input
+  engine's grammar and each line's outcome — written, or `unsupported`
+  with the engine's reason; the program package every engine whose input
   is a program shares; the folders, file names and naming rules it
   follows; each map checked when it loads and held complete by the tests;
   what the person's scripts read, `defs`, and the names offered while
@@ -423,7 +424,10 @@ Written on each machine by `femkit schema docs`, and never kept in git
 - [`decisions/0017-netgen-curves-ngsolve-geometry.md`](decisions/0017-netgen-curves-ngsolve-geometry.md)
   — curved geometry in NGSolve: Netgen meshes it, in a step of its own in
   `ngsolve`; amended by 0027: Netgen meshes for NGSolve at every order, as
-  its plan says; by 0035: in a block of its own, never inside the solve.
+  its plan says; by 0035: in a block of its own, never inside the solve;
+  and by the person's decision: Netgen handed `sizes` and `growth` as
+  written, its words of giving up left in the run's log, and NGSolve's
+  solve bending the mesh to the case's order from the geometry's shapes.
 - [`decisions/0018-one-graph-from-description-to-execution.md`](decisions/0018-one-graph-from-description-to-execution.md)
   — one graph from description to execution: a workflow layer of declared
   stages between the project and its jobs; a plain text editor on the page;
@@ -476,7 +480,11 @@ Written on each machine by `femkit schema docs`, and never kept in git
   every stage, and stages do not chain; each value reaches the engine's
   input with its origin; accuracy on easy exact benchmarks, never a
   convergence rate; amends 0014, 0016, 0017, 0020, 0021, 0022 and 0025, and
-  sharpens 0018; amended by 0028, 0032, 0033, 0034, 0035, 0036 and 0037.
+  sharpens 0018; amended by 0028, 0032, 0033, 0034, 0035, 0036 and 0037,
+  and by the person's decision: a row writes its line or says why the
+  engine lacks it, and no row is tied to a measured run; NGSolve takes
+  lengths in your drawn unit, and the scaling goes to metres for every
+  engine.
 - [`decisions/0028-one-root-demos-no-test-switches.md`](decisions/0028-one-root-demos-no-test-switches.md)
   — one root for femkit's files, `FEMKIT_HOME`, every folder derived from it,
   only the projects root and the `femkit` link outside it; a test, a check
@@ -538,7 +546,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   grammar spells the case's tables, and a row's section names how the
   library applies its line; and by the person's decision: a map holds
   rows only at the levels a kind stands on and the choices that can be
-  built.
+  built; and a row writes its line or says why the engine lacks it, with
+  no label of how and no run that checked it.
 - [`decisions/0035-an-engine-script-is-a-library-and-tables.md`](decisions/0035-an-engine-script-is-a-library-and-tables.md)
   — an engine whose input is a program, NGSolve: femkit's main loop,
   running the case's steps in order, each by one call, and coupling their

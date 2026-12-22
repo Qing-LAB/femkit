@@ -1,5 +1,7 @@
 """A study is the problem's design and names no engine; its observables come after it (ADR 0025;
-models.md §§ 2, 5.1, 5.2, 11; projects.md § 4): a file writing `engine` not loading; the engines
+models.md §§ 2, 5.1, 5.2, 11; projects.md § 4): a file writing `engine` not loading; a tool's own
+options in a table named after no tool that takes them, or an engine's in a place it has not or beside
+its groups, a finding; a recipe's key a mesher's table could hold, one finding at its key; the engines
 that can solve a study shown as a fact, and alone offered as the engine its prep asks for; a part's
 file stating another shape not loading; a mesh recipe writing `mesher` not loading;
 the observables part — a folder, its file and its script read without running it, ranked after
@@ -13,7 +15,7 @@ import pytest
 from femkit.core.errors import Refused
 from femkit.core.sentence import toml_line
 from tests import kit
-from tests.kit import laplace, slab, this_machine  # noqa: F401 -- fixtures
+from tests.kit import laplace, this_machine  # noqa: F401 -- fixtures
 
 STUDY = "studies/potential_distribution.toml"
 PART = "observables/midpoint_potential"
@@ -46,37 +48,104 @@ def test_a_study_or_recipe_naming_who_solves_or_meshes_does_not_load_its_finding
     """Fails if a study's file that writes `engine`, or a recipe's that writes `mesher`, loads, or is
     not one finding at that key: neither names who solves or meshes, chosen at prep (models.md § 5.1:
     "A study's file that writes `engine` does not load: it is an unknown key, with the finding at
-    it"; geometry.md § 6: "A file that writes `mesher` does not load: it is an unknown key, refused
+    it"; mesh.md § 1: "A file that writes `mesher` does not load: it is an unknown key, refused
     at the key"; ADR 0025 decision 1)."""
     kit.rewrite(laplace / file, old, f'{old}\n{key} = "elmer"')
     assert at(checked(), "unloadable", file, key)
     assert kit.opened(laplace).parts[part].data is None
 
 
-def test_the_engines_that_can_solve_a_study_are_a_fact_of_project_check_and_study_list(laplace):
+def test_an_engines_own_options_in_a_section_it_has_not_are_a_finding_at_the_key_naming_its_sections(laplace):
+    """Fails if `[elmer.solvr]` in a study is not one finding at `elmer.solvr` naming each section of
+    Elmer's input, `solver` its closest choice (models.md § 5.1: "a place the engine has not,
+    `no-such-place`, naming the places it has")."""
+    with (laplace / STUDY).open("a") as f:
+        f.write('\n[elmer.solvr]\n"Linear System Max Iterations" = 500\n')
+    (found,) = at(checked(), "no-such-place", STUDY, "elmer.solvr")
+    sections = kit.shipped("engines")["elmer"].sections
+    assert found.choices[0] == '"solver"' and len(found.choices) == len(sections)
+
+
+RECIPE = "mesh/uniform.toml"
+
+
+@pytest.mark.parametrize("file, table, key, tool", [
+    (RECIPE, '[gmhs]\n"Mesh.Algorithm" = 6', "gmhs", "gmsh"),
+    (STUDY, '[elmr.solver]\n"Linear System Max Iterations" = 500', "elmr", "elmer"),
+], ids=["a recipe's", "a study's"])
+def test_a_table_of_own_options_named_after_no_tool_that_takes_them_is_one_finding_at_it(laplace, file, table, key,
+                                                                                        tool):
+    """Fails if a table of a tool's own options named after no tool that takes them, in a recipe or a
+    study, is not one finding at its key, `no-such-tool`, the closest tool its first choice (models.md
+    § 13: "a table of a tool's own options, in a mesh recipe or a study, named after no tool that
+    takes them"; mesh.md § 1: "A table named after no mesher that takes options is a finding at its
+    key")."""
+    with (laplace / file).open("a") as f:
+        f.write(f"\n{table}\n")
+    (found,) = at(checked(), "no-such-tool", file)
+    assert found.key == key and found.choices[0] == toml_line(tool), (found.key, found.choices)
+
+
+@pytest.mark.parametrize("table, code, key", [
+    ('[elmer.boundary_condition]\n"Target Boundaries" = 1', "group-needed",
+     'elmer.boundary_condition."Target Boundaries"'),
+    ('[elmer.solver.left]\n"Linear System Max Iterations" = 500', "no-group-here", "elmer.solver.left"),
+], ids=["a group's section", "a section of no group"])
+def test_an_engines_option_beside_its_sections_groups_is_one_finding_at_it(laplace, table, code, key):
+    """Fails if an entry of a section Elmer writes for each group that is no group's table, or a group's
+    table in a section it writes for no group, is not one finding at its key (models.md § 5.1: "an
+    entry of a place written for each group that is no group's table, `group-needed`; and a group's
+    table in any other place, `no-group-here`")."""
+    with (laplace / STUDY).open("a") as f:
+        f.write(f"\n{table}\n")
+    assert [i.key for i in at(checked(), code, STUDY)] == [key]
+
+
+def test_a_misspelt_recipe_key_a_meshers_table_could_hold_is_one_finding_at_it_naming_the_key(laplace):
+    """Fails if `szie` beside a missing `size` in a recipe, whose value a mesher's table could hold, is
+    not one finding at `szie` naming `size` (core.md § 2: "where it most nearly spells a missing key
+    beside it: `szie = 0.1`, or `szie = {value = 0.1, unit = "m"}` beside a missing `size`, is no key
+    here")."""
+    kit.rewrite(laplace / RECIPE, 'size = {value = 0.1, unit = "m"}', 'szie = {value = 0.1, unit = "m"}')
+    (found,) = at(checked(), "unloadable", RECIPE)
+    assert found.key == "szie" and found.choices[0] == "size", (found.key, found.choices)
+
+
+def test_a_meshers_option_whose_dotted_name_toml_reads_as_a_table_is_one_finding_at_it(laplace):
+    """Fails if `Mesh.Algorithm = 6`, unquoted in a recipe's `[gmsh]`, which TOML reads as a table
+    `Mesh`, is not one finding at `gmsh.Mesh`, the key its file writes (core.md § 2: "a wrong value
+    inside it is one problem at the key its file writes")."""
+    with (laplace / RECIPE).open("a") as f:
+        f.write("\n[gmsh]\nMesh.Algorithm = 6\n")
+    (found,) = at(checked(), "unloadable", RECIPE)
+    assert found.key == "gmsh.Mesh", found.key
+
+
+def test_the_engines_that_can_solve_a_study_are_a_fact_of_project_check_and_study_list(laplace, definitions):
     """Fails if `project check` and `study list` do not show, for each study, the engines that can
-    solve it — each an engine whose plan realises the study's mesh at each geometry order of its
-    cases: Elmer's, from the geometry, at orders 1 and 2; NGSolve's, Netgen's mesh, at order 1 alone —
-    or if an engine that cannot is a finding, since no engine is chosen in the file (models.md
-    §§ 5.1, 11.1; workflow.md § 2.2; geometry.md § 8: NGSolve "from the geometry: 1")."""
+    solve it — each an engine with a route to the study's mesh: with NGSolve's route from a
+    component's own mesh left out, Elmer alone for a component writing its own — or if an engine that
+    cannot is a finding, since no engine is chosen in the file (models.md §§ 5.1, 11.1; workflow.md
+    § 2.2; definitions.md § 4)."""
     def engines():
         rows = {r.part: r for r in checked().parts}
         listed = {s.name: s for s in kit.run("study.list", project="laplace_square").studies}
         return rows["study:potential_distribution"].engines, listed["potential_distribution"].engines
 
     assert engines() == (["elmer", "ngsolve"], ["elmer", "ngsolve"])
-    kit.rewrite(laplace / "mesh/uniform.toml", "order = 1", "order = 2")
+    kit.elmer_alone(laplace, definitions)
     assert engines() == (["elmer"], ["elmer"])
     assert not at(checked(), "no-input")
     assert {r.part: r.state for r in checked().parts}["study:potential_distribution"] != "errors"
 
 
-def test_the_prep_a_study_offers_asks_for_one_of_the_engines_that_can_solve_it(laplace, this_machine):
+def test_the_prep_a_study_offers_asks_for_one_of_the_engines_that_can_solve_it(laplace, this_machine, definitions):
     """Fails if the `study prep` a study's state offers — the part's next step in `project check`,
     `study list` and the graph, as the page's prepare action — does not ask for the engine that solves
     it, a fill of the request's `engine` which may be left unset, its choices the engines that can
-    solve the study, by the one rule `study.solvers` — Elmer at orders 1 and 2, NGSolve at order 1
-    alone — never every engine femkit declares, which the command line would refuse (workflow.md § 7:
+    solve the study, by the one rule `study.solvers` — Elmer alone, for a component writing its own
+    mesh with NGSolve's route from one left out — never every engine femkit declares, which the
+    command line would refuse (workflow.md § 7:
     "its choices are the engines that can solve the study, by the one rule `solvers` … So the page offers
     no engine that the command line would refuse"; core.md § 7; web.md § 7.2)."""
     def offered() -> list[list[str] | None]:
@@ -93,7 +162,7 @@ def test_the_prep_a_study_offers_asks_for_one_of_the_engines_that_can_solve_it(l
         return out
 
     assert offered() == [["elmer", "ngsolve"]] * 3
-    kit.rewrite(laplace / "mesh/uniform.toml", "order = 1", "order = 2")
+    kit.elmer_alone(laplace, definitions)
     assert offered() == [["elmer"]] * 3
 
 

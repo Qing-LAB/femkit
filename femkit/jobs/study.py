@@ -50,7 +50,6 @@ from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, S
 from femkit.core.schema import DefinitionError, Model, render
 from femkit.core.sentence import Sentence, count, number_text, numeral, say, spoken
 from femkit.definitions import catalogue
-from femkit.programs.engines import form
 from femkit.programs import documents
 from femkit.geometry.steps import GROUPS, built, unheld
 from femkit.jobs import flow, folder, folders, launch, layout, prepare, runs, stages, writing
@@ -252,18 +251,9 @@ def _live(jobs: list[states.Seen], seen: Mapping[str, states.Seen]) -> bool:
 #: The code of prep's refusal of a study whose name has a step that is the machine's: its run folder
 #: would lie inside another study's (projects.md § 5).
 MACHINE_IN_NAME = "machine-in-name"
-#: The codes of the notes prep says of what an engine does not take of what a study asks, on each
-#: solve they concern, never a refusal (models.md § 7): a key of the mesh recipe the route's mesher
-#: does not take, or takes another way; several ranks for an engine whose input is a program, each
-#: rank solving it whole; a line the engine writes by a row no run has checked (translation.md § 5); a
-#: line its row writes another way, and one its row leaves out.
-RECIPE_NOT_TAKEN, WHOLE_ON_EACH_RANK, NOT_CHECKED = "recipe-not-taken", "whole-on-each-rank", "not-checked"
-APPROXIMATED, LEFT_OUT = "approximated", "left-out"
-#: What prep says of a key of the mesh recipe the study's recipe states, by its row's outcome on a
-#: mesher of the engine's route, where the mesher does not take it as written (models.md § 7;
-#: translation.md § 6.5): taken another way, or left out, each with the row's note.
-RECIPE_NOTED = {form.APPROXIMATED: "{engine} takes this recipe's {key} another way: {note}. It concerns {concerns}",
-                form.LEFT_OUT: "{engine} meshes without this recipe's {key}: {note}. It concerns {concerns}"}
+#: The code of the note prep says on each solve of a study asking several ranks of an engine whose
+#: input is a program, each rank solving it whole, never a refusal (models.md § 7).
+WHOLE_ON_EACH_RANK = "whole-on-each-rank"
 #: The warning of a line the engine cannot take, which holds back the solves it concerns (models.md
 #: § 7; workflow.md § 6): one for each such line, its subject the line's origin.
 MATCH_OPEN = "match-open"
@@ -548,8 +538,8 @@ def _step_stages(p: Prep, ctx: Context) -> None:
     """Its third: the study's stages for the engine alone, with no machine, every case as the cases
     step fixed it (`graph.derive`; workflow.md §§ 3, 4); each solve a line of whose case the match gives
     `unsupported` held back, with the other engines that can solve its case (`graph.elsewhere`), and
-    one warning, `match-open`, for each such line (`_holding`); and the notes on the other solves of
-    what the engine does not take of what the study asks (`_notes`)."""
+    one warning, `match-open`, for each such line (`_holding`); and the note on the other solves where
+    the engine runs whole on each of several ranks (`_notes`)."""
     p.derived = graph.derive(ctx, p.opened, p.c, p.part, p.made, p.req.engine, p.found)
     for s in p.derived.stages.values():
         lines = list(dict.fromkeys(m.line.origin for one in s.matched or () for m in one.unsupported))
@@ -619,77 +609,27 @@ def _write_held(p: Prep, ctx: Context, key: str) -> None:
 
 
 def _notes(p: Prep, ctx: Context) -> list[Issue]:
-    """What the engine does not take of what the study asks, each a note on the solves it concerns,
-    never a refusal (models.md § 7): each key of the mesh recipe a mesh stage's outcomes name taken
-    another way, `approximated`, or left out, `left_out` (`identity.outcomes`), with its mesher's row's
-    note (`RECIPE_NOTED`; translation.md § 6.5); and,
-    for an engine whose input is a program — its parser names its solve entry — a study whose
-    solve asks more than one rank, the main loop running whole on each, so each rank solves the
-    whole problem and writes the same files; each line a solve writes by a row of the engine's
-    map no run has checked, by the row's map key and its level or choice, written all the same
-    (translation.md § 5: "not checked by a run on `<engine>` yet"); and each line the match gives a
-    row `approximated` or `left_out`, by its origin, with its row's note — each as the match found it
-    (`identity.outcomes`, `inputs.noted`)."""
+    """The note on the solves of an engine whose input is a program — its parser names its solve entry
+    — where the study's solve asks more than one rank, never a refusal (models.md § 7): the main loop
+    runs whole on each, so each rank solves the whole problem and writes the same files."""
     solves = [s for s in p.derived.stages.values() if s.writer_input is not None and s.address not in p.held_back]
     if not solves:
         return []
     engine, study_name = p.req.engine, p.req.study
-    concerns = say("{count} of {study} ({solves})", count=say(count(len(solves), "solve")), study=study_name,
-                   solves=[cases.short(s.id) for s in solves])
-    out: list[Issue] = []
-    recipe = study.cites(p.c.opened, "mesh", p.part.data.mesh)
     definition = p.c.engines[engine]
-    noted: dict[str, Sentence] = {}
-    for s in p.derived.stages.values():
-        if s.record.tool is None or s.record.tool.recipe is None:      # no mesh stage: no recipe key
-            continue
-        rows = p.c.tools[s.declared.tool][s.tool].recipe
-        o = identity.outcomes(s.record, definition)
-        for key in (k for k in rows if k in (*o.approximated, *o.left_out)):
-            noted.setdefault(key, say(RECIPE_NOTED[rows[key].outcome], engine=engine, key=key,
-                                      note=Sentence.plain(rows[key].note), concerns=concerns))
-    out += [door.finding(p.opened, Address(recipe.address.kind, recipe.address.name, (key,)), code=RECIPE_NOT_TAKEN,
-                         severity="info", sentence=said) for key, said in noted.items()]
     kind = definition.route.solve.kind
     ranks = writing.table(ctx, p.opened, p.part, kind).ranks
-    if definition.parser.solve is not None and ranks > 1:
-        table = catalogue.tools(ctx).kinds[kind].resources
-        out.append(door.finding(p.opened, Address(p.part.address.kind, study_name, (*table.split("."), "ranks")),
-                                code=WHOLE_ON_EACH_RANK, severity="info",
-                                sentence=say("{engine} runs femkit's main loop whole on each of the {ranks} asked: "
-                                             "each rank solves the whole problem and writes the same files. It "
-                                             "concerns {concerns}", engine=engine, ranks=say(count(ranks, "rank")),
-                                             concerns=concerns)))
-    def solves_of(found: dict[Any, list[str]]) -> dict[Any, Sentence]:
-        return {line: say("{count} of {study} ({solves})", count=say(count(len(ids), "solve")), study=study_name,
-                          solves=[cases.short(i) for i in ids]) for line, ids in found.items()}
-
-    def gathered(find: Callable[[graph.Made], list]) -> dict[Any, list[str]]:
-        found: dict[Any, list[str]] = {}
-        for s in solves:
-            for line in find(s):
-                found.setdefault(line, [])
-                if s.id not in found[line]:
-                    found[line].append(s.id)
-        return found
-
-    at_study = Address(p.part.address.kind, study_name)
-    for (key, at), said in solves_of(gathered(lambda s: identity.outcomes(s.record, definition).unchecked)).items():
-        out.append(door.finding(p.opened, at_study, code=NOT_CHECKED, severity="info",
-                                sentence=say("{key}, {at}: {note}. It concerns {concerns}", key=key, at=at,
-                                             note=inputs.not_checked(engine), concerns=said) if at is not None else
-                                say("{key}: {note}. It concerns {concerns}", key=key, note=inputs.not_checked(engine),
-                                    concerns=said)))
-    for code, outcome, words in ((APPROXIMATED, form.APPROXIMATED, "{origin} is written another way in {engine}: "
-                                                                   "{note}. It concerns {concerns}"),
-                                 (LEFT_OUT, form.LEFT_OUT, "{origin} is not written in {engine}: {note}. It concerns "
-                                                           "{concerns}")):
-        for (origin, note), said in solves_of(gathered(
-                lambda s, o=outcome: [n for m in s.matched for n in inputs.noted(m, o)])).items():
-            out.append(door.finding(p.opened, at_study, code=code, severity="info",
-                                    sentence=say(words, origin=origin, engine=engine, note=Sentence.plain(note),
-                                                 concerns=said)))
-    return out
+    if definition.parser.solve is None or ranks <= 1:
+        return []
+    concerns = say("{count} of {study} ({solves})", count=say(count(len(solves), "solve")), study=study_name,
+                   solves=[cases.short(s.id) for s in solves])
+    table = catalogue.tools(ctx).kinds[kind].resources
+    return [door.finding(p.opened, Address(p.part.address.kind, study_name, (*table.split("."), "ranks")),
+                         code=WHOLE_ON_EACH_RANK, severity="info",
+                         sentence=say("{engine} runs femkit's main loop whole on each of the {ranks} asked: each "
+                                      "rank solves the whole problem and writes the same files. It concerns "
+                                      "{concerns}", engine=engine, ranks=say(count(ranks, "rank")),
+                                      concerns=concerns))]
 
 
 def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput]:
@@ -1360,7 +1300,7 @@ def _geometry(ctx: Context) -> str:
 
 def _promise(ctx: Context, opened: door.Opened, after: impact.Side, address: Address) -> list[Issue]:
     """Each group the saved contract promises that a finished geometry stage of a study pairing it
-    holds not, as that stage's newest finished run's `groups.json` says (geometry.md § 7) — each
+    holds not, as that stage's newest finished run's `groups.json` says (geometry.md § 5) — each
     stage found by its `stage.json`, whichever machine's run folder of the project as it is,
     ``opened``, holds it (workflow.md § 4), its newest finished run by the one reader of "finished"
     (jobs.md § 5.2)."""
@@ -1545,8 +1485,8 @@ class ShownStage(Model):
                                                                       "run entered, from that run's start record; "
                                                                       "empty where no run recorded one",
                                             json_schema_extra={"doc": "workflow.md § 7"})
-    outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="for a solve or a mesh stage, "
-                                        "what its lines became, from its record", json_schema_extra={"doc": "models.md § 10.1"})
+    outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="for a solve, what its lines "
+                                        "became, from its record", json_schema_extra={"doc": "models.md § 10.1"})
     folder: str = Field(default="", description="its folder; none for a stage held back, which has none")
 
 
@@ -1575,7 +1515,7 @@ class CaseShow(Result):
                                         point=Sentence.plain(self.point),
                                         stages=say(count(len(self.stages), "stage")))),
             view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN) - {"outcomes", "install"}),
-                                        "outcomes": identity.outcomes_said(s.outcomes, s.engine or None),
+                                        "outcomes": identity.outcomes_said(s.outcomes),
                                         "install": _install_said(s.install) if s.install is not None else None,
                                         "folder": text.path(s.folder) if s.folder else ""}
                                        for s in self.stages], *SHOWN),
@@ -1648,7 +1588,6 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
                                      seen=rf.stage(stage_folder)))
     chain = sorted(_case_stages(ctx, found_, held, writer, definitions.declared(opened, ctx).whole)
                    if not isinstance(held, str) else [], key=lambda f: (f.machine, order.index(f.kind)))
-    engines = catalogue.engines(ctx)
     for f in chain:
         made = f.held
         held = rf.made_with(f.folder) if f.seen.facts.there else None
@@ -1656,7 +1595,7 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
         if held is not None and made.record.documents.writer_input:
             input_files = {n: h for n, h in held.files.items() if n not in _prepared_files(ctx)}
             prepared.append("its input " + ", ".join(f"{n} {cases.short(h)}" for n, h in input_files.items()))
-        o = identity.outcomes(made.record, engines.get(made.record.engine))
+        o = identity.outcomes(made.record)
         newest = rf.newest(f.folder) if f.seen.facts.there else None
         started = newest.facts.started if newest is not None else None    # its newest run's own start record
         shown_stages.append(ShownStage(stage=_short(made.kind, f.id), engine=made.record.engine or "",

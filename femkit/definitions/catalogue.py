@@ -486,7 +486,7 @@ def _meshers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, MesherDefiniti
 
 
 def _converters(root: Path, loaded_: Mapping[str, Any]) -> dict[str, ConverterDefinition]:
-    """Every converter (geometry.md § 8)."""
+    """Every converter (mesh.md § 3)."""
     return _load_dir(root, "converters", ConverterDefinition)
 
 

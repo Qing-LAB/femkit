@@ -41,11 +41,9 @@ and the states it reports
 - **Basic** drives operations the way a person does. It loads definitions,
   plans, observes states from records written by the real writers, and
   prepares a job. It checks what comes back and what is written. It loads
-  every engine's map and holds it complete, and holds each row's `checked`
-  run, as its engine's fixtures record it, to the line its row writes and
-  to the exact answer, and holds that a changed value changes the input in
-  its row's line alone ([`translation.md`](translation.md) § 8, tests 1 to
-  4).
+  every engine's map and holds it complete, and holds that a changed value
+  changes the input in its row's line alone
+  ([`translation.md`](translation.md) § 8, tests 1 to 3).
 - **Field** first proves the toolchain on this machine. Each default engine
   environment's packages are solved by the install's own `create` step, and
   put through its own `toolchain` step
@@ -61,7 +59,7 @@ and the states it reports
     (`job launch --check`, plan § 4, M4).
 - **Engine** runs femkit's work inside the person's installed
   environments, which it only reads (§ 2.1). It spends the machine's cores,
-  and runs on the person's word. It holds five kinds of test:
+  and runs on the person's word. It holds six kinds of test:
   - **One real calculation per engine**, made as chapter 7 of the manual
     makes it: `study prep`, each job through `job launch`, then
     `result show`. Every node's value the read wrote is held to the exact
@@ -80,18 +78,21 @@ and the states it reports
     right layer a body held at 1 V with no material, each node within
     round-off of φ = min(2x, 1) on both sides of the face between the
     layers (`tests/engine/test_calculations.py`;
-    [`models.md`](models.md) § 9.1). It runs again the case of the run
-    `held`, the entry of each engine's measured runs that each map's
-    potential row on a body names as its `checked`
-    ([`translation.md`](translation.md) § 8); the line that row writes is
-    held by the basic tier (the same section, test 4).
+    [`models.md`](models.md) § 9.1).
+  - **A mesh curved in NGSolve**, made the same way to its read: the
+    annulus of radii 1 and 2 mm, its inner circle at 0 V and its outer at
+    1 V, at geometry orders 1 and 2. Each solve reports the order and the
+    shapes it used, and the order-2 solve's largest nodal error against
+    the exact φ = ln(r/a)/ln(b/a) is at least `CURVED_GAIN` times smaller
+    than order 1's (`tests/engine/test_calculations.py`; [`mesh.md`](mesh.md)
+    § 3).
   - **femkit's programs that run inside an environment**, on the templates'
     geometries and on shapes whose measures are known exactly:
     - the geometry stage's check; Gmsh's meshing, Netgen's meshing and the
       pass-through, each with the mesh's check; Elmer's conversion of a
       mesh; and NGSolve's, `readgmsh`, with its check holding each group
       it keeps, a piece two groups share among them
-      ([`geometry.md`](geometry.md) §§ 5, 7, 7.1, 8);
+      ([`mesh.md`](mesh.md) §§ 2, 3; [`geometry.md`](geometry.md) §§ 5, 5.1);
     - NGSolve's solve entry, running femkit's main loop with femkit's
       library for NGSolve and its electrostatics module: the Laplace square
       solved to its exact field at every node, and a run that an error ends
@@ -106,10 +107,6 @@ and the states it reports
     read around its main loop ([`models.md`](models.md) § 9.1).
   - **An environment's own check**, run as `env validate` runs it, its
     records kept in the test's own folder ([`envs.md`](envs.md) § 6.2).
-
-  Not built yet (plan § 4, item 18c): the engine tier running every other
-  row's `checked` case again and holding it to its line and to the exact
-  answer.
 - **The web tier's browser tests** (`tests/web/test_canvas.py`,
   `tests/web/test_page_reads.py`) drive the built page in a headless
   chromium, through Playwright and pytest-playwright. These are the `web`

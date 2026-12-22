@@ -841,8 +841,7 @@ kind = "interface"
 - `[sources]`: a free charge density in a body, when there is one; on a
   face it is `wrong-level`, since a face holds no volume (a charge on a face
   is `surface_charge`). Elmer takes it as its body's `Charge Density`, and
-  NGSolve as its body's `source`; no run has checked either yet, so
-  `study prep` writes it and says so, as a note (chapter 7).
+  NGSolve as its body's `source`.
 
 A condition on a group the component does not promise:
 
@@ -928,7 +927,8 @@ them — is listed with its help in the
 A mesh recipe says what mesh you want — how fine, over the whole geometry
 and near named groups, and how closely it follows curved surfaces — and
 names no mesher: the engine you choose meshes it its own way, as its route
-says (chapter 7):
+says (chapter 7). A table of one mesher's own options, `[gmsh]` or
+`[netgen]` (below), applies only where that mesher meshes it:
 
 ```console
 $ cat ~/femkit-projects/square/mesh/uniform.toml
@@ -962,6 +962,19 @@ order = 1
   curved surface.
 - `[sizes]` with `growth`: a finer size on and near named groups, and how
   fast the size grows away from them.
+- `[gmsh]`, `[netgen]`: any option of that mesher's own, by the mesher's
+  own name, handed to it as you write it, after femkit's own settings, so
+  yours win. Each mesher reads its own table alone: Gmsh in Elmer's route,
+  Netgen in NGSolve's. A name the mesher has not stops the mesh stage, in
+  the mesher's own words.
+
+```toml
+[gmsh]
+"Mesh.Algorithm" = 6        # Gmsh's own option, by Gmsh's own name
+
+[netgen]
+curvaturesafety = 2.0       # Netgen's own, by Netgen's
+```
 
 The mesher answers for the shape of its elements. femkit checks only that
 every group the component promises is in the mesh, by name; the engine
@@ -986,34 +999,20 @@ size 0.2: its area is off by 0.6 % at order 1, and by 0.0003 % at order 2.
 When your result depends on a curved surface — the field at a rounded metal
 tip, say — ask for `order = 2`.
 
-Each engine's route says how it makes a curved mesh, and which of the
-recipe's values it applies exactly:
+Each engine's route says how it makes a curved mesh:
 
 - **Elmer** meshes your geometry with Gmsh, at the recipe's order, curved
   at order 2, and ElmerGrid turns that mesh into Elmer's own, keeping its
-  curved elements. Gmsh takes `growth` close to what you ask, its
-  elements in 3-D up to about a fifth larger; at a growth of 1 or 2 its
-  elements come out finer than asked away from the group. `study prep` says so, as a note at the recipe's key. A component
-  whose script writes its own mesh (above) takes it on unchanged instead,
-  then ElmerGrid's conversion.
-- **NGSolve** bends its elements using the shape behind the mesh, so its
-  route meshes your geometry with its own mesher, Netgen, at the recipe's
-  `size` and order 1; order 2 is not built yet (the reasons:
-  [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)).
-  Your geometry is made once; Netgen meshes the same shapes Gmsh does.
-  Netgen takes the recipe's `sizes` and `growth` its own way: each size
-  is set as Netgen's own size on that group, and its elements there come
-  out 1.0 to 1.9 times the size you ask, by their longest edge; the size
-  grows away from the group by `growth`. `study prep` says so, as a note at each key, and
-  writes the solves all the same. Keep `growth` below 1. At 1 or more,
-  Netgen may give up on part of your shape: the mesh stage then stops
-  with Netgen's own words, and no solve runs on that mesh; in 3-D it may
-  hang instead, until you stop it with `job cancel`. Or it may stop
-  making the mesh finer near the group, and say nothing. A component
-  whose script writes its own mesh (above) takes it on unchanged
-  instead, at order 1, read by Netgen's reader of Gmsh's meshes; at order 2
-  `study prep` refuses the study, at its `mesh`, naming the order no route
-  makes.
+  curved elements. A component whose script writes its own mesh (above)
+  takes it on unchanged instead, then ElmerGrid's conversion.
+- **NGSolve** meshes your geometry with its own mesher, Netgen, at the
+  recipe's `size`, each size of `sizes` set as Netgen's own size on that
+  group and growing away from it by `growth`. NGSolve reads that mesh with
+  your geometry's shapes and bends it to your recipe's `order` (the
+  reasons: [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)).
+  It takes every value in your drawn unit: where you draw in mm, a
+  permittivity in F/mm. A mesh your script writes (above) is read as it
+  is, by Netgen's reader of Gmsh's meshes.
 
 A piece may lie in two of your groups: an edge in both `sides` and
 `bottom_a`. Each statement holds on it as written: two charges on it add,
@@ -1042,7 +1041,7 @@ $ femkit project check --project square
   Component    component:square                components/square/component.toml                 up to date       complete
   Physics      physics:electrostatics          physics/electrostatics.toml                      up to date       complete
   Mesh         mesh:uniform                    mesh/uniform.toml                                needs attention  unloadable
-  Study        study:potential_distribution    studies/potential_distribution.toml              needs attention  uses_errors
+  Study        study:potential_distribution    studies/potential_distribution.toml              needs attention  uses_errors  elmer, ngsolve
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  up to date       complete
   x `szie` is no key here; did you mean `size`?
       mesh/uniform.toml, line 13: szie
@@ -1052,7 +1051,9 @@ $ femkit project check --project square
 A key femkit does not know makes the file unreadable — its state is
 `unloadable` — so `one of:` lists the keys the file may hold and does not
 hold yet; what the study pairs with the recipe is checked once the file
-reads. Put it back:
+reads. A table of plain values under a name no mesher has, `[gmhs]`,
+does read, and the check says it names no mesher that takes its own
+options. Put it back:
 
 <!-- edit ~/femkit-projects/square/mesh/uniform.toml -->
 ```diff
@@ -1239,9 +1240,7 @@ memory = "1G"
   machine needs only that one of the engine's two. Its geometry, Gmsh's
   meshing, the read and the observe stages run where they always do. In Elmer, the solve's own
   run cuts the mesh for its `ranks`, so a changed `ranks` makes no stage
-  anew. What only one engine has — its own options — will go under that
-  engine's name, `[solve.elmer]`, and apply only when it solves; that is
-  not built yet.
+  anew.
 - `[meshing]`: `resources` alone, what each geometry, mesh and conversion
   stage asks, each one process — so it asks for one core and far less time
   than a solve.
@@ -1249,6 +1248,29 @@ memory = "1G"
   observables part's functions, run on each solve, one process each. A
   study an observables part reads must state it: one that does not is an
   error, at the study, naming the part.
+- `[elmer.<section>]`, `[ngsolve.<call>]`: any option of that engine's
+  own, by the engine's own name, handed to that engine alone as you write
+  it, after femkit's own lines, so yours win. For Elmer the table names a
+  section of its input — `solver`, `simulation`, or a group's
+  `boundary_condition.<group>` — and each entry is written there as
+  `Keyword = value`, in place of femkit's line of the same keyword; a
+  text goes as you write it, so `"Linear System Solver" = "Iterative"`
+  writes `Linear System Solver = Iterative`, and a text Elmer wants in
+  quotes carries them inside, `'"..."'`. For
+  NGSolve it names the call of femkit's library the entry goes to —
+  `space`, `bilinearform`, `linearform` or `inverse` — as a keyword of
+  that call. A place the engine has not is an error at its key, naming the
+  places it has; a name the engine has not, the engine refuses in its own
+  words. Changing one engine's table leaves the other engine's solves as
+  they are.
+
+```toml
+[elmer.solver]
+"Linear System Max Iterations" = 500
+
+[ngsolve.inverse]
+inverse = "umfpack"
+```
 
 Each table is what one stage of its kinds asks. A job asks what its stages
 ask together: the largest counts any of them asks, and the sum of their
@@ -1353,8 +1375,9 @@ $ femkit project check --project square
 
 Chapter 5 is about studies, their axes, and the calculations they make. Every
 key a study may hold — its steps, numerics, axes, the axes that step
-together, and the resources of its solve, its meshing and its observables —
-is listed with its help in the [parts' format page](../formats/parts.md).
+together, the resources of its solve, its meshing and its observables, and
+each engine's own options — is listed with its help in the [parts' format
+page](../formats/parts.md).
 
 ## Observables — `observables/<name>/`
 

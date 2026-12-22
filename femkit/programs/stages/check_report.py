@@ -1,4 +1,4 @@
-"""A converter's check (geometry.md §§ 5, 7.1, 8; workflow.md § 2.1), run after its conversion in the
+"""A converter's check (mesh.md §§ 2, 3; geometry.md § 5.1; workflow.md § 2.1), run after its conversion in the
 environment that provides it:
 
     python check_report.py HANDED REPORT GROUPS CHECKED OUTPUTS [MESH]
@@ -13,7 +13,7 @@ one reading of it (`mesh_report.sharing`), at a level `keeps_shared` leaves out,
 `shared-not-kept`, naming both groups, the piece as a message calls it by its level
 (`documents.called`), and the converter — whatever the order the
 script named them in, and whether or not a study uses them, since the engine would hold them wrong
-(geometry.md § 7.1, item 3). A group the one rule fails too is named once, by this. It names no
+(geometry.md § 5.1, item 3). A group the one rule fails too is named once, by this. It names no
 engine of its own: every converter's check is this one.
 
 It writes its two records (`documents.judged`): passed, each of MESH's files — a folder's file by
@@ -36,12 +36,12 @@ from femkit.core.sentence import say
 from femkit.programs import documents, mesh_report
 
 #: The code of two groups a converter hands sharing a piece at a level it does not keep a shared
-#: piece at (geometry.md § 7.1, item 3).
+#: piece at (geometry.md § 5.1, item 3).
 SHARED_NOT_KEPT = "shared-not-kept"
 
 
 def main(argv: list[str]) -> int:
-    p = argparse.ArgumentParser(prog="check_report.py", description="a converter's check (geometry.md § 8)")
+    p = argparse.ArgumentParser(prog="check_report.py", description="a converter's check (mesh.md § 3)")
     for name in ("handed", "report", "groups", "checked", "outputs"):
         p.add_argument(name)
     p.add_argument("mesh", nargs="?")

@@ -1,37 +1,16 @@
-# Gmsh's mesher (workflow.md § 2.3; geometry.md §§ 5, 6): the mesh stage's tool, declared once —
+# Gmsh's mesher (workflow.md § 2.3; mesh.md §§ 1, 2): the mesh stage's tool, declared once —
 # where it runs is the run layer's table's (jobs.md § 1.3) — its program meshes the geometry stage's shapes as the
-# recipe says, in Gmsh's terms, and writes the mesh as MSH 2.2 text, every promised group a named
+# recipe says, in Gmsh's terms, then sets each option of the recipe's `[gmsh]` table, by Gmsh's own
+# name, as written, so yours win, and writes the mesh as MSH 2.2 text, every promised group a named
 # group of it, and the region map. An engine's route names it — Elmer's, from the geometry
-# (geometry.md § 8). It keeps every promised group, of every level of each frame, for its region map
-# and the mesh's check (geometry.md § 8).
+# (mesh.md § 3). It keeps every promised group, of every level of each frame, for its region map
+# and the mesh's check (mesh.md § 3).
 description = "Gmsh with its OpenCASCADE kernel"
 dimensions = [2, 3]
-orders = [1, 2]
-order = "recipe"
+options = "Gmsh's own options, by Gmsh's own names, handed to Gmsh as you write them"
 program = "programs/stages/gmsh_mesh.py"
 arguments = ["{recipe}", "{geometry}", "{mesh}", "{regions}"]
 check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}"]
 reads = { geometry = "geometry/xao" }
 writes = { mesh = "mesh/msh-2.2", regions = "mesh/regions" }
 keeps = { 2 = ["body", "boundary", "two_below"], 3 = ["body", "boundary", "two_below", "three_below"] }
-basis = """measured 2026-11-23 on Gmsh 4.15.2 (conda-forge, OpenCASCADE 8.0.1): its build options; \
-measured 2026-11-25: orders 1 and 2 written as MSH 2.2, every group a named \
-group of it. Measured 2026-12-17 in 2-D, a unit square at size 0.2 with a size of 0.01 on a corner, on the \
-side x = 0 or on the left half, and 2026-12-21 in 3-D, a unit cube of two halves at size 0.25 with a size of \
-0.025 on a corner, on the edge x = y = 0, on the face x = 0 or on the left half, as its meshing program sets \
-the recipe, at a growth of 0.1, 0.3, 0.9, 1 and 2, each element's longest edge against the size the recipe \
-asks at its distance d from the group, the size there plus growth times d, at most the size: at 0.1 and \
-0.3 the median of each band of distance 0.94 to 1.08 in 2-D, as at its elements of the recipe's size alone, \
-and 1.0 to 1.65 in 3-D, up to about a fifth above its elements of the recipe's size alone, a tetrahedron's \
-longest edge 1.2 to 1.4 times it; at 1 and 2 finer than asked \
-away from the group, the medians near it 0.56 to 0.9 in 2-D, and between 0.05 and 0.2 from it in 3-D \
-0.93 to 1.08 at 1, the edge's 1.05 and 1.32, and 0.67 to 0.9 at 2, the edge's 0.91 to 1.07"""
-
-# What Gmsh does with each setting of the mesh recipe (translation.md § 6.5; geometry.md § 6),
-# whichever engine reads its mesh: its growth another way than the recipe's meaning, as measured
-# (basis, above).
-[recipe]
-size = { outcome = "exact", setting = "Gmsh's largest element size, Mesh.MeshSizeMax, no size taken from points, curvature or the boundary" }
-order = { outcome = "exact", setting = "Gmsh's element order, a second-order mesh bent onto the geometry's true surfaces, which ElmerGrid keeps" }
-sizes = { outcome = "exact", setting = "a size field starting at each group: its distance from a point, an edge or a face, or a constant size inside a body" }
-growth = { outcome = "approximated", setting = "each size field growing at this rate until it reaches the size, the smallest applying where they meet", note = "at a growth of 0.1 and 0.3, Gmsh's elements follow the sizes asked as its elements at the recipe's size do in 2-D, and are up to about a fifth larger in 3-D; at 1 and 2, they are finer than asked away from the group" }

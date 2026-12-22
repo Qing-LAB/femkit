@@ -307,8 +307,8 @@ $ femkit project check
   Component    component:slab                components/slab/component.toml                 up to date       complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              needs attention  unloadable
-  Study        study:fine                    studies/fine.toml                              needs attention  uses_errors
-  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors
+  Study        study:fine                    studies/fine.toml                              needs attention  uses_errors  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x a table opened with `{` is not closed with `}`

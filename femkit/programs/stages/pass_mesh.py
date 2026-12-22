@@ -1,4 +1,4 @@
-"""The pass-through, the `given` mesher's program (workflow.md § 2.3; geometry.md §§ 3, 5), in the
+"""The pass-through, the `given` mesher's program (workflow.md § 2.3; geometry.md § 3; mesh.md § 2), in the
 `gmsh` environment:
 
     python pass_mesh.py GIVEN RECIPE MESH REGIONS
@@ -10,9 +10,9 @@ standard library, Gmsh's Python module and `documents` only.
 GIVEN is the mesh the component's script wrote, `mesh.msh`, which its contract declares
 (`[outputs] mesh`); RECIPE the `recipe` document the mesh stage is handed, whose promised groups,
 each with its dimension, are the ones it maps — never the geometry's `groups.json` (geometry.md
-§ 7). The program passes GIVEN on unchanged as MESH — its bytes copied to a name beside MESH
+§ 5). The program passes GIVEN on unchanged as MESH — its bytes copied to a name beside MESH
 and renamed in whole — and writes REGIONS, a `regions` document, the region map, in the one shape
-every mesher's is (`documents.py`; geometry.md § 5). For each promised group that the mesh holds
+every mesher's is (`documents.py`; mesh.md § 2). For each promised group that the mesh holds
 at its promised dimension, the map gives the number of elements of that dimension. The one mesh
 check reads the map (`check_mesh.py`).
 

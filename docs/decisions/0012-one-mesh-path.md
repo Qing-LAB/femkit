@@ -23,7 +23,7 @@ NGSolve — so decision 1's one path is Elmer's plan, and decision 2's
 hand-over a conversion block a plan composes
 
 **Authority:** the reasons and the alternatives only;
-[`geometry.md`](../contracts/geometry.md) owns the rules
+[`mesh.md`](../contracts/mesh.md) owns the rules
 
 ## Context
 

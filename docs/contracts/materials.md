@@ -323,7 +323,7 @@ datasets = { relative_permittivity = "johnson" }
   [`api.md`](api.md) § 6). It reads the component's groups through the
   layout's object types.
 - **A material fills any group the component promises.** femkit never judges
-  whether the group is a body ([`geometry.md`](geometry.md) § 7). A group the
+  whether the group is a body ([`geometry.md`](geometry.md) § 5). A group the
   component does not promise is a finding at `assign.<group>`,
   `not-promised`, with the groups it promises as its choices.
 - **A property with several datasets names one.** It names it under the
@@ -341,7 +341,7 @@ group:
 - A body piece the formulation reads a property in that takes no
   material, or two materials at different values, is stopped by the
   solve's groups check before the engine, `unassigned` or `two-values`
-  ([`geometry.md`](geometry.md) § 7.1; of two materials, the person,
+  ([`geometry.md`](geometry.md) § 5.1; of two materials, the person,
   2026-12-18: "yes, stop it the same way"). The answer depends on that value,
   so femkit never fills it in, as it does for a held body below.
 - A material that holds the property neither under its own name nor

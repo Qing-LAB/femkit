@@ -5,13 +5,14 @@ each stage that runs a script is handed.
 - **The names** (`tables`): of a study — the names of femkit's tables under `defs` for it, the layout's
   `[defs] tables`, each a table of names down to a value, a `Leaf` holding what declares it: `frame`,
   each length definition, in the component frame's unit; each table femkit's keys declare (`[defs]
-  keys`: constants, materials, conditions, sources, mesh, numerics), read from `keys.toml` as the load
+  keys`: constants, materials, conditions, sources, numerics), read from `keys.toml` as the load
   check reads it — a material by its name alone (`material_name`), a condition or a source with its
   schema's fields and its kind's declared parameters, at its group's level; `groups`, each group its
-  component promises, by the component's schema; `engine`, the same for every engine — the layout's
-  `[defs] names` under it and each table whose values it was given (`[defs] given`). A name whose
-  declaration the check refuses is none of them. The one builder of these names, which the list of
-  them builds on (translation.md § 10).
+  component promises, by the component's schema; `mesh`, each setting of the mesh recipe, by the
+  recipe's schema; `engine`, the same for every engine — the layout's `[defs] names` under it and
+  each table whose values it was given (`[defs] given`). A name whose declaration the check refuses
+  is none of them. The one builder of these names, which the list of them builds on (translation.md
+  § 10).
 - **The list** (`listed`): every name under `defs` on that tree — the project's definitions, each
   length again under `frame` in each component's frame's unit, and a study's names — each with what
   it holds, its unit (`units.coherent`; each engine's for what an engine was given, as the match gives
@@ -53,6 +54,7 @@ from femkit.programs.engines import form
 from femkit.programs.documents import ENGINE, FRAME
 from femkit.definitions import engines
 from femkit.geometry import component
+from femkit.geometry.recipe import Recipe
 from femkit.models import cases, inputs, physics, project, scripts
 from femkit.models.parts import contract
 from femkit.models.study import cites, formulation, mesh_given, reads
@@ -69,6 +71,8 @@ BY_JSON = {json: word for word, (json, _) in reversed(list(HOLDS.items()))}
 #: The table of the groups under `defs`, its names — each group's dimension and the material filling it —
 #: and the component's fields that declare them (translation.md § 9).
 GROUPS, DIMENSION, MATERIAL, ASSIGN = "groups", "dimension", "material", "assign"
+#: The table of the mesh recipe's settings under `defs` (translation.md § 9).
+MESH = "mesh"
 #: A plain number's unit, as the unit table writes it (core.md § 11).
 PLAIN = "1"
 
@@ -130,9 +134,10 @@ def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
     names down to a value, a `Leaf`, in the layout's order: `frame`, each length definition; each table
     femkit's keys declare (the layout's `[defs] keys`), read as the load check reads `keys.toml`
     (`_declared_table`); `groups`, each group the component promises, its dimension and its material,
-    by the component's schema; `engine`, femkit's own names under it (the layout's `[defs] names`), and
-    each table whose values the engine is given (`[defs] given`), a copy of femkit's own, its values
-    alone. A name whose declaration the check refuses — a kind its formulation lacks, a parameter it
+    by the component's schema; `mesh`, each setting of the mesh recipe, a keyed one by each key the
+    study's recipe gives it, by the recipe's schema; `engine`, femkit's own names under it (the
+    layout's `[defs] names`), and each table whose values the engine is given (`[defs] given`), a copy
+    of femkit's own, its values alone. A name whose declaration the check refuses — a kind its formulation lacks, a parameter it
     does not list, a group the component does not promise — is none of them: the check says why."""
     layout = c.opened.layout
     st = studied(c, study)
@@ -149,6 +154,11 @@ def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
         elif table == GROUPS:
             out[table] = {g: {name: _schema_leaf(component.Component, path) for name, path in
                               ((DIMENSION, (GROUPS, g)), (MATERIAL, (ASSIGN, g, MATERIAL)))} for g in promised}
+        elif table == MESH:
+            held = st.recipe.data if st.recipe is not None else None
+            out[table] = {name: {g: _schema_leaf(Recipe, (name, g)) for g in (getattr(held, name, None) or {})}
+                          if _keyed(Recipe.model_fields[name].annotation) else _schema_leaf(Recipe, (name,))
+                          for name in settings(Recipe)}
     if ENGINE in layout.defs.tables:
         own = _fixed(layout, promised)
         given = {table: held for table in layout.defs.given if (held := _given_only(out.get(table, {})))}
@@ -162,7 +172,7 @@ def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mappin
     a property under each material filling a group the physics reads it in (`reads`), at the
     levels of those groups; a kind with parameters, each of the physics' entries of it, by its own name,
     its schema's fields and its kind's declared parameters, at its group's level — or a part's schema
-    fields, a mesher's settings by their names, any other by `engines.schema_keys`."""
+    fields by `engines.schema_keys`."""
     k = st.k
     frame = k.dimension if k is not None else None
 
@@ -172,14 +182,6 @@ def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mappin
     out: dict[str, Any] = {}
     if t.declared == "schema":
         model = registered()[t.part]
-        if t.rows == "mesher":                               # a mesher's settings, by their names
-            held = st.recipe.data if st.recipe is not None else None
-            for name in settings(model):
-                if _keyed(model.model_fields[name].annotation):
-                    out[name] = {g: _schema_leaf(model, (name, g)) for g in (getattr(held, name, None) or {})}
-                else:
-                    out[name] = _schema_leaf(model, (name,))
-            return out
         for name in engines.schema_keys(key, model, t.field, (), PartFile.model_fields):
             *at, last_ = name.split(".")[1:]
             _put(out, (*at, last_), _schema_leaf(model, (*([t.field] if t.field else []), *at, last_)))
@@ -213,8 +215,8 @@ def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mappin
 
 
 def settings(model: type) -> tuple[str, ...]:
-    """A part schema's own settings: its fields, but those every part's file has — a mesher's rows' keys,
-    as the load check reads them (translation.md § 4)."""
+    """A part schema's own settings: its fields, but those every part's file has — the mesh recipe's,
+    under `mesh` (translation.md § 9)."""
     return tuple(f for f in model.model_fields if f not in PartFile.model_fields)
 
 
@@ -332,12 +334,13 @@ def listed(c: Checking, study: ProjectPart | None = None) -> list[Name]:
         return out
     st = studied(c, study)
     kept = _kept(c, st)
+    frame = st.k.frame.unit if st.k is not None and st.k.frame is not None else None
     tree = tables(c, study)
     for chain, leaf in _leaves({t: v for t, v in tree.items() if t != FRAME}):
         unit = c.units.coherent(leaf.unit, leaf.dimension) if leaf.dimension is not None else None
         given = chain.startswith(f"{ENGINE}.") and leaf.key is not None
         out.append(Name(name=chain, type=leaf.holds, unit=None if given else unit,
-                        units=_given(c, leaf, unit, kept) if given else {},
+                        units=_given(c, leaf, unit, kept, frame) if given else {},
                         dimension=dict(leaf.dimension) if leaf.dimension is not None else None,
                         scripts=readers(chain.split(".")[0]),
                         sentence=f"{leaf.sentence}, {said.given}" if given else leaf.sentence or chain))
@@ -354,14 +357,15 @@ def _kept(c: Checking, st: Studied) -> dict[str, list[str]]:
             for name, e in c.engines.items()}
 
 
-def _given(c: Checking, leaf: Leaf, si: str | None, kept: Mapping[str, list[str]]) -> dict[str, str]:
-    """Each engine's unit of a value it is given, by the engine: what the match gives it in, at the
-    first level of the value's groups where the engine's map writes a line of it (`inputs.given_in`);
-    an engine that writes none, none."""
+def _given(c: Checking, leaf: Leaf, si: str | None, kept: Mapping[str, list[str]], frame: str | None
+           ) -> dict[str, str]:
+    """Each engine's unit of a value it is given, by the engine: what the match gives it in for the
+    study's component, drawn in ``frame``, at the first level of the value's groups where the engine's
+    map writes a line of it (`inputs.given_in`); an engine that writes none, none."""
     out: dict[str, str] = {}
     for name, e in sorted(c.engines.items()):
         for level in leaf.levels or (None,):
-            unit = inputs.given_in(e, leaf.formulation, leaf.key, level, kept.get(name, ()), si)
+            unit = inputs.given_in(e, leaf.formulation, leaf.key, level, kept.get(name, ()), si, c.units, frame)
             if unit is not None:
                 out[name] = unit
                 break
@@ -647,7 +651,7 @@ def valued(case: cases.Case, definitions: Mapping[str, Any], exact: Mapping[str,
             out["sources"][n] = {"kind": src.kind, "on": src.on,
                                  **{p: number(v) for p, v in (src.model_extra or {}).items()}}
     recipe = case.mesh.model_dump(mode="json", by_alias=True)
-    out["mesh"] = {key: number(recipe[key]) for key in settings(type(case.mesh)) if key in recipe}
+    out[MESH] = {key: number(recipe[key]) for key in settings(type(case.mesh)) if key in recipe}
     out["numerics"] = number(case.numerics.model_dump(mode="json"))
     return out
 
@@ -681,8 +685,7 @@ def engine(name: str, units: Mapping[str, str], writer_input: form.WriterInput |
         built["lines"] = [{"origin": line.address, "group": line.group,
                            "section": heading(made, [v.handle for v in line.spelled]), "keyword": line.row.keyword,
                            "value": signed(line.values[0].value, line.row.sign) if len(line.values) == 1 else
-                           [signed(v.value, line.row.sign) for v in line.values],
-                           "translation": line.row.outcome, "note": line.row.note} for line in writer_input.lines]
+                           [signed(v.value, line.row.sign) for v in line.values]} for line in writer_input.lines]
     own = list(dict.fromkeys(pattern.split(".")[1] for pattern in declared.names))
     lacking = [n for n in own if n not in ("name", "units", "groups", "lines")]
     if lacking:

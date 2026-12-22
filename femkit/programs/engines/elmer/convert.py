@@ -1,4 +1,4 @@
-"""ElmerGrid's conversion (geometry.md § 8): the block of Elmer's plan that makes Elmer's mesh from
+"""ElmerGrid's conversion (mesh.md § 3): the block of Elmer's plan that makes Elmer's mesh from
 Gmsh's, and writes its report, inside Elmer's environment:
 
     python convert.py MESH HANDED OUT REPORT
@@ -6,11 +6,11 @@ Gmsh's, and writes its report, inside Elmer's environment:
 MESH is the mesh stage's mesh, Gmsh's MSH 2.2 text format; HANDED a `handed` document, the groups
 the conversion hands Elmer, of the levels its converter `keeps`. It writes MESH with
 those groups alone, `elmer.msh`, beside OUT, and runs `ElmerGrid 14 2 elmer.msh -out OUT`: the same
-whatever the solve's process count, since the solve's own run cuts its mesh for it (geometry.md § 8;
+whatever the solve's process count, since the solve's own run cuts its mesh for it (mesh.md § 3;
 jobs.md § 4, block 11). Then femkit's report step reads each handed
 group's number from OUT's `mesh.names` — Gmsh's physical tag, as ElmerGrid keeps it — counts its
 elements in OUT's `mesh.elements` (a body) or `mesh.boundary` (a face), and writes REPORT, a
-`report` document (geometry.md § 8). Its check holds every handed group to be in the report
+`report` document (mesh.md § 3). Its check holds every handed group to be in the report
 (`stages/check_report.py`).
 
 Why only bodies and faces (measured 2026-11-25, ElmerGrid of Elmer 26.2): ElmerGrid drops a point
@@ -24,7 +24,7 @@ imports the standard library, what the `elmer` environment holds — meshio and 
 `sentence`, by which it says its stop. It exits 0 when it wrote the report; 1, its last line the
 reason, when ElmerGrid failed or wrote no `mesh.names`; 2 for a malformed call. A handed group whose
 name ElmerGrid did not keep is left out of the report, and the conversion's check names it
-(`stages/check_report.py`, geometry.md § 8).
+(`stages/check_report.py`, mesh.md § 3).
 """
 
 import os
@@ -80,7 +80,7 @@ def names(names_file: str) -> dict[str, dict[str, int]]:
 
 
 def report(out: str, groups: dict, dimension: int) -> dict:
-    """Each handed group's regions and elements in Elmer's mesh (geometry.md § 8), as a report
+    """Each handed group's regions and elements in Elmer's mesh (mesh.md § 3), as a report
     holds them."""
     found = names(os.path.join(out, "mesh.names"))
     tally: dict[tuple, int] = {}

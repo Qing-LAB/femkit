@@ -8,7 +8,6 @@ from fractions import Fraction
 
 from femkit.core import view
 from femkit.results import operations as results
-from femkit.workflow import identity
 from tests import kit
 
 
@@ -25,7 +24,7 @@ def test_every_cases_results_are_a_row_for_each_case_its_observables_columns_and
     units = {"potential_centre": "V", "field_centre": "V/m"}
     rows = [results.ResultRow(case=c, point={"mesh:uniform:size": results.AxisValue(value=size, unit="m")},
                               observable=name, value=held[c][name], unit=units[name],
-                              outcomes=identity.Outcomes(worst="unproven"), converged="yes")
+                              converged="yes")
             for c, size in ((a, 0.1), (b, 0.05)) for name in units]
     every = results.ResultShow(project="p", study="s", engine="elmer", rows=rows).report
     (table,) = [x for x in every.blocks if isinstance(x, view.Table)]
@@ -41,18 +40,17 @@ def test_every_cases_results_are_a_row_for_each_case_its_observables_columns_and
 
 
 def test_a_cell_holds_the_text_its_report_wrote_with_no_mark_of_the_command_lines_own():
-    """Fails if a cell of `result show`'s tables — an array's dimensions in its value's place, its
-    solve's outcomes naming lines, a case's finding that its observables do not read — holds a value
-    set apart in the command line's own way, its backticks, which the page would show as they are
-    (web.md § 7.5: "A cell holds text its report wrote, or an `Action` ... No renderer writes a cell its
-    own way: the command line prints the text as it is, and the page draws it")."""
+    """Fails if a cell of `result show`'s tables — an array's dimensions in its value's place, a
+    case's finding that its observables do not read — holds a value set apart in the command line's
+    own way, its backticks, which the page would show as they are (web.md § 7.5: "A cell holds text
+    its report wrote, or an `Action` ... No renderer writes a cell its own way: the command line
+    prints the text as it is, and the page draws it")."""
     from femkit.core.issues import Issue
     from femkit.core.sentence import say
     a = "a" * 64
     point = {"mesh:uniform:size": results.AxisValue(value=0.1, unit="m")}
-    said = identity.Outcomes(worst="unproven", left_out=["component:square:assign.left"])
     rows = [results.ResultRow(case=a, point=point, observable="profile", unit="V", dimensions=["samples", "x"],
-                              outcomes=said, converged="yes"),
+                              converged="yes"),
             results.ResultRow(case="b" * 64, point=point, finding=Issue(
                 severity="warning", code="unreadable", subject="stage:s/observe/x",
                 sentence=say("{file} does not read: {why}", file="observables.nc", why=say("{name} has no units",

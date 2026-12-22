@@ -19,8 +19,11 @@ from pathlib import Path
 import pytest
 
 from femkit.core import schema
-from femkit.core.sentence import Sentence
+from femkit.definitions import catalogue
 from femkit.definitions.stages import document
+from femkit.programs import documents
+from femkit.programs.engines import parsing
+from femkit.programs.engines.program import tables
 from tests import kit
 
 ENGINE = "elmer"
@@ -30,6 +33,10 @@ CASES = 3
 #: How far, in volts, a node's potential may lie from φ = x: round-off alone, since the solve is
 #: direct and its elements linear (measured 2026-12-03: at most 5.3e-15 V on the finest mesh).
 ROUND_OFF = 1e-12
+#: How many times farther from the exact potential a mesh uncurved lies than the same mesh curved by
+#: NGSolve's solve at geometry order 2, at least: the curving reached the solve. An accuracy tolerance is
+#: no part of it (mesh.md § 3). Ten is chosen, not measured.
+CURVED_GAIN = 10
 
 #: The check of one read's form, run inside `postprocess`, which holds xarray: its nodes, and the
 #: largest distance of their potential from φ = x, with the units the form gives x and φ.
@@ -128,7 +135,7 @@ def test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_th
     conversion's run, not the solve's own; or if a case's centre potential differs from the one
     process's by more than round-off (framework.md § 7.1: "8 processes for the solves | run |
     nothing: each case job's request changes; Elmer cuts its mesh in the solve's own run"; jobs.md
-    § 4, block 11; § 4.1, step 4; geometry.md § 8)."""
+    § 4, block 11; § 4.1, step 4; mesh.md § 3)."""
     root = tmp_path / "projects"
     projects = [kit.copy_template(root, "laplace_square", name) for name in ("one", "two")]
     kit.apply("config.init", no_preamble=True, command="conda activate")
@@ -246,7 +253,7 @@ def meshing_itself(root: Path) -> Path:
     """The Laplace square as step 4 makes it, the project `square` under ``root``: a copy of the
     template drawn in centimetres, its script meshing it itself at order 1 (`kit.meshing_itself`), its
     study on one mesh, `ONE_MESH` — a component's own mesh, the one route every engine takes it by
-    (geometry.md §§ 3, 8). Returns the project."""
+    (geometry.md § 3; mesh.md § 3). Returns the project."""
     project = kit.copy_template(root, "laplace_square", "square")
     kit.meshing_itself(project)
     kit.rewrite(project / "components" / "square" / "component.toml", 'unit = "m"', 'unit = "cm"')
@@ -260,11 +267,11 @@ def meshing_itself(root: Path) -> Path:
 def test_the_laplace_square_drawn_in_centimetres_and_meshed_by_its_script_is_phi_equal_to_x_in_ngsolve(tmp_path):
     """Fails if the Laplace square drawn in centimetres, its script meshing it itself at order 1, does
     not run in NGSolve through chapter 7's chain, or any node of its read form lies farther than
-    round-off from φ = x (geometry.md § 8; models.md § 9.1). The chain is NGSolve's route from a
+    round-off from φ = x (mesh.md § 3; models.md § 9.1). The chain is NGSolve's route from a
     component's own mesh: the pass-through, `readgmsh`, then the solve, which reads the MSH by
-    `ReadGmsh` and scales it from centimetres into metres, as it scales every mesh (geometry.md § 8:
-    "The pass-through's MSH 2.2 is what NGSolve reads, by `ReadGmsh`, when its solve runs"; models.md
-    § 9.1: "Its coordinates are scaled into the engine's length unit by Netgen's `Scale`")."""
+    `ReadGmsh` as it is, in centimetres, each value it is handed per centimetre, and exports each
+    node's coordinates in metres (mesh.md § 3: "The pass-through's MSH 2.2 is what NGSolve reads,
+    by `ReadGmsh`, when its solve runs"; translation.md § 6.4)."""
     root = tmp_path / "projects"
     meshing_itself(root)
     kit.apply("config.init", no_preamble=True, command="conda activate")
@@ -281,6 +288,139 @@ def test_the_laplace_square_drawn_in_centimetres_and_meshed_by_its_script_is_phi
     assert ran.ok, ran.stdout
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked
+
+
+#: The annulus 1 mm ≤ r ≤ 2 mm, drawn in millimetres by Gmsh's OpenCASCADE kernel, a script of the
+#: test's own written to the hand-over (geometry.md § 2): the body `body`, its inner circle `inner` and
+#: its outer circle `outer`, told apart by their lengths.
+ANNULUS = """\
+import math
+import sys
+
+import gmsh
+
+INNER, OUTER = 1.0, 2.0          # the radii, in the frame's unit, millimetres
+
+
+def main(output: str) -> None:
+    gmsh.initialize()
+    try:
+        gmsh.option.setNumber("General.Terminal", 1)
+        gmsh.model.add("annulus")
+        occ = gmsh.model.occ
+        (body,), _ = occ.cut([(2, occ.addDisk(0, 0, 0, OUTER, OUTER))], [(2, occ.addDisk(0, 0, 0, INNER, INNER))])
+        occ.synchronize()
+        between = math.pi * (INNER + OUTER)                # between the two circles' lengths
+        inner, outer = [], []
+        for _, curve in gmsh.model.getBoundary([body], combined=False, oriented=False):
+            (inner if occ.getMass(1, abs(curve)) < between else outer).append(abs(curve))
+        name(2, [body[1]], "body")
+        name(1, inner, "inner")
+        name(1, outer, "outer")
+        gmsh.write(output)
+    finally:
+        gmsh.finalize()
+
+
+def name(dimension: int, tags: list[int], group: str) -> None:
+    gmsh.model.setPhysicalName(dimension, gmsh.model.addPhysicalGroup(dimension, sorted(tags)), group)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
+"""
+
+#: The annulus's contract, its frame in millimetres, its body filled with the template's `vacuum`; its
+#: physics, 0 V on the inner circle and 1 V on the outer.
+ANNULUS_COMPONENT = ('schema = 2\n\n[frame]\ndimension = 2\nunit = "mm"\n\n[groups]\nbody = 2\ninner = 1\nouter = 1\n\n'
+                     '[assign]\n\n[assign.body]\nmaterial = "vacuum"\n')
+ANNULUS_PHYSICS = ('schema = 1\nformulation = "electrostatics"\n\n[meaning]\n2 = "per unit depth"\n\n[conditions]\n\n'
+                   '[conditions.inner]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n\n'
+                   '[conditions.outer]\nkind = "potential"\nvalue = {value = 1, unit = "V"}\n')
+#: The study's two cases: the recipe's geometry order 1 and 2.
+ORDERS = '[axes."mesh:uniform:order"]\nvalues = [1, 2]\n'
+
+#: The check of a read form of the annulus, run inside `postprocess`: the largest distance of the
+#: potential at its nodes from φ = ln(r/a)/ln(b/a), r in metres as the form gives x and y, with the
+#: units the form gives x and φ.
+ANNULUS_FIELD = """\
+import json, sys
+import numpy, xarray
+a, b = 1e-3, 2e-3
+with xarray.open_dataset(sys.argv[1]) as nodes:
+    r, phi = numpy.hypot(nodes["x"].values, nodes["y"].values), nodes["potential"].values
+    units = [nodes["x"].attrs.get("units"), nodes["potential"].attrs.get("units")]
+exact = numpy.log(r / a) / numpy.log(b / a)
+print(json.dumps({"nodes": int(r.size), "error": float(numpy.abs(phi - exact).max()), "units": units}))
+"""
+
+
+def annulus(root: Path) -> Path:
+    """The annulus, the project `annulus` under ``root``: the Laplace template's layout, its component
+    the annulus (`ANNULUS`) and its physics `ANNULUS_PHYSICS`; its recipe's size 0.5 mm; its element of
+    degree 2; its study's two cases, at geometry orders 1 and 2 (`ORDERS`); no observables, whose
+    script reads the square. Returns the project."""
+    project = kit.copy_template(root, "laplace_square", "annulus")
+    component = project / "components" / "square"
+    (component / "geometry.py").write_text(ANNULUS)
+    (component / "component.toml").write_text(ANNULUS_COMPONENT)
+    (project / "physics" / "electrostatics.toml").write_text(ANNULUS_PHYSICS)
+    kit.rewrite(project / "mesh" / "uniform.toml", 'size = {value = 0.1, unit = "m"}',
+                'size = {value = 0.5, unit = "mm"}')
+    shutil.rmtree(project / "observables")
+    study = project / "studies" / f"{STUDY}.toml"
+    kit.rewrite(study, "degree = 1", "degree = 2")
+    text = study.read_text()
+    start = text.index('[axes."mesh:uniform:size"]')
+    study.write_text(text[:start] + ORDERS + text[text.index("\n\n", start):])
+    return project
+
+
+def solved_at_each_order(root: Path, work: Path) -> dict[int, tuple[dict, dict]]:
+    """The annulus under ``root``, made as chapter 7 makes it in NGSolve: for each geometry order, the
+    values its solve's run-status record says the engine used, and its read form's largest distance
+    from the exact φ, as `ANNULUS_FIELD` gives it, run in ``work`` — each case's solve and read found
+    by `case show`."""
+    annulus(root)
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    step = kit.apply("study.prep", project="annulus", study=STUDY, engine="ngsolve")
+    assert step.ok(), step.issues
+    points = dict(step.points)
+    step = launched(step, "geometry")
+    for request in [a.call.request for a in step.next if a.call is not None and a.call.operation == "job.launch"]:
+        step = kit.apply("job.launch", **request, foreground=True)
+        assert step.ok() and step.stages, [(r.folder, r.state, r.words) for r in step.stages]
+    work.mkdir()
+    (work / "field.py").write_text(ANNULUS_FIELD)
+    handed = catalogue.stages(kit.ctx()).kinds["mesh"].documents[documents.RECIPE]   # the mesh stage's recipe
+    out = {}
+    for case in points:
+        shown = {s.stage.split()[0]: Path(s.folder) for s in kit.run("case.show", project="annulus", case=case).stages}
+        order = documents.read(str(shown["mesh"] / handed), documents.RECIPE)["order"]
+        used = documents.read(str(shown["solve"] / "run-001" / "status.json"), "status")["used"]
+        ran = kit.inside("postprocess", ["python", "field.py", shown["read"] / "run-001" / "nodes.nc"], work)
+        assert ran.ok, ran.stdout
+        out[order] = used, json.loads(ran.stdout.strip().splitlines()[-1])
+    return out
+
+
+def test_the_annulus_drawn_in_millimetres_at_geometry_order_2_is_bent_in_ngsolve_to_the_geometrys_shapes(tmp_path):
+    """Fails if an annulus drawn in millimetres, prepped and run in NGSolve through chapter 7's chain at
+    geometry orders 1 and 2, does not run, a solve does not report the geometry order its mesh was bent
+    to and the shapes it was bent to, or its order-2 potential lies no closer to the exact
+    φ = ln(r/a)/ln(b/a) than order 1's by `CURVED_GAIN` — the bending not reaching the solve
+    (mesh.md § 3; models.md § 9.1). A check that the bending reached the solve, not an accuracy
+    tolerance."""
+    held = solved_at_each_order(tmp_path / "projects", tmp_path / "field")
+    case = tables.heading(tables.CASE)
+    order, shapes = (parsing.used(case, k) for k in (tables.GEOMETRY_ORDER, tables.SHAPES))
+    (used_1, form_1), (used_2, form_2) = held[1], held[2]
+    brep = catalogue.artifacts(kit.ctx())["geometry/brep"].file           # the name the shapes are linked under
+    for n, (used, _) in held.items():
+        assert (used.get(order), used.get(shapes)) == (str(n), tables.spell(brep)), used
+    assert all(f["units"] == ["m", "V"] and f["nodes"] for f in (form_1, form_2)), (form_1, form_2)
+    assert form_2["error"] * CURVED_GAIN < form_1["error"], (form_1, form_2)
 
 
 def msh_taken(engine: str) -> set[str]:
@@ -351,7 +491,7 @@ def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tm
     """Fails if the layered capacitor's slab, its right layer `high` a body held at the bias, 1 V, beside
     its right side held at the same bias, and assigned no material, does not run through chapter 7's
     chain — the prep, the geometry job, the case's job, each stage finished, the groups check reading
-    Gmsh's own faces of `high` and passing its right side's value, the body's (geometry.md § 7.1, item
+    Gmsh's own faces of `high` and passing its right side's value, the body's (geometry.md § 5.1, item
     4) — or if any node of its read form,
     on either side of the face x = 0.5 m, holds a potential farther than round-off from
     φ = min(2x, 1): 2x through the left layer, 1 V throughout the held one, its surface included
@@ -384,7 +524,7 @@ def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tm
     assert checked["error"] < ROUND_OFF, checked
 
 
-# ------------------------------------------------------------------ two statements on a shared piece (geometry.md § 7.1)
+# ------------------------------------------------------------------ two statements on a shared piece (geometry.md § 5.1)
 
 #: Each physics of the halves (`kit.halves`), the halves' every relative permittivity 1: `left` held at 0 V
 #: and its lower edge `left_lo` insulating, the top and bottom insulating; and on the right, by the case —
@@ -451,7 +591,7 @@ print(json.dumps({"nodes": int(x.size), "error": float(numpy.abs(phi - eval(sys.
 def test_two_statements_on_one_shared_piece_each_hold_as_written(tmp_path, case, engine):
     """Fails if two statements on one shared piece do not hold as written — a fixed value held on the
     union of a group's regions, flux and source terms added, a coefficient one value — so some node lies
-    farther than round-off from the exact field (geometry.md § 7.1: "a value that fixes the unknown, and
+    farther than round-off from the exact field (geometry.md § 5.1: "a value that fixes the unknown, and
     a material's property, are one value on a piece"; "a flux, a charge on a face and a source in a body
     are each a term over its whole group. On a shared piece the terms of both groups add"; "NGSolve's
     library selects each group as the union of its regions"; models.md § 9.1). The halves (`kit.halves`):
@@ -482,20 +622,14 @@ def test_two_statements_on_one_shared_piece_each_hold_as_written(tmp_path, case,
     assert checked["error"] < ROUND_OFF, checked
 
 
-#: The Laplace study on one mesh, at the size 0.2 m, its left side sized 0.01 m: where Netgen gives up on
-#: the square's face at a growth of 1 and 2, and meshes it whole at 0.9 (geometry.md § 8, measured
-#: 2026-12-17).
+#: The Laplace study on one mesh, at the size 0.2 m, its left side sized 0.01 m.
 COARSE_MESH = '[axes."mesh:uniform:size"]\nvalues = [0.2]\nunit = "m"\n'
 FINE_LEFT = '[sizes]\nleft = {value = 0.01, unit = "m"}'
 
 
-@pytest.mark.parametrize("growth", [0.3, 2])
-def test_netgen_giving_up_fails_the_mesh_stage_with_its_words_and_no_stage_takes_the_mesh(tmp_path, growth):
-    """Fails if the Laplace square in NGSolve, sized 0.01 m on its left side, at a growth of 2 — where
-    Netgen gives up on a face and still returns a mesh — finishes its mesh stage, or fails it otherwise
-    than by the check's `gave-up` with Netgen's own lines from the run's log, or lets a stage take that
-    mesh; or if at a growth of 0.3 the same study does not finish with φ = x at every node
-    (geometry.md §§ 5, 8; workflow.md § 2.3)."""
+def test_netgen_meshes_a_recipe_with_sizes_and_growth_and_the_study_finishes(tmp_path):
+    """Fails if the Laplace square in NGSolve, sized 0.01 m on its left side at a growth of 0.3, does
+    not finish with φ = x at every node (mesh.md §§ 1, 2, 3)."""
     engine = "ngsolve"
     root = tmp_path / "projects"
     project = kit.copy_template(root, "laplace_square", "square")
@@ -504,40 +638,18 @@ def test_netgen_giving_up_fails_the_mesh_stage_with_its_words_and_no_stage_takes
     start = text.index('[axes."mesh:uniform:size"]')
     study.write_text(text[:start] + COARSE_MESH + text[text.index("\n\n", start):])
     recipe = project / "mesh" / "uniform.toml"
-    kit.rewrite(recipe, kit.GROWTH[0], f"growth = {growth}")
+    kit.rewrite(recipe, kit.GROWTH[0], "growth = 0.3")
     kit.rewrite(recipe, kit.SIZES[0], FINE_LEFT)
     kit.apply("config.init", no_preamble=True, command="conda activate")
     kit.apply("job.probe", write=True)
     step = kit.apply("study.prep", project="square", study=STUDY, engine=engine)
     assert step.ok(), step.issues
-    step = launched(step, "geometry")
-    if growth < 1:
-        launched(step, f"size-0.2m-{engine}")
-        (form,) = (root / "square" / "runs" / STUDY / "local" / "read").glob("*/run-001/nodes.nc")
-        work = tmp_path / "field"
-        work.mkdir()
-        (work / "field.py").write_text(FIELD)
-        ran = kit.inside("postprocess", ["python", "field.py", form], work)
-        assert ran.ok, ran.stdout
-        checked = json.loads(ran.stdout.strip().splitlines()[-1])
-        assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked
-        return
-    request = next_call(step, "job.launch")
-    assert Path(request["job"]).name == f"size-0.2m-{engine}"
-    ended = kit.apply("job.launch", **request, foreground=True)
-    assert not ended.ok(), [(r.folder, r.state, r.words) for r in ended.stages]
-    nodes = kit.run("study.flow", project="square", study=STUDY, engine=engine).graph.nodes
-    (mesh,) = [n for n in nodes if n.kind == "mesh"]
-    (ran,) = kit.folder_of(mesh).glob("run-*")
-    held = schema.read_record(ran / kit.files().record("checked"), document("checked"))
-    assert held.reads, held.problem
-    verdict = held.value
-    assert not verdict.passed and verdict.reason.code == "gave-up", verdict
-    starts = tuple(kit.shipped("meshers")["netgen"].gave_up)
-    wrote = [line for line in (ran / kit.files().name("log")).read_text(errors="replace").splitlines()
-             if line.startswith(starts)]
-    told = kit.apart(Sentence.of(verdict.reason.sentence.model_dump(by_alias=True)))
-    assert wrote and all(line in told for line in wrote), (wrote, told)
-    assert not (ran / kit.files().record("outputs")).exists()
-    taking = [n for n in nodes if n.kind in ("solve", "read", "observe")]
-    assert len(taking) == 3 and not [n.address for n in taking if list(kit.folder_of(n).glob("run-*"))], taking
+    launched(launched(step, "geometry"), f"size-0.2m-{engine}")
+    (form,) = (root / "square" / "runs" / STUDY / "local" / "read").glob("*/run-001/nodes.nc")
+    work = tmp_path / "field"
+    work.mkdir()
+    (work / "field.py").write_text(FIELD)
+    ran = kit.inside("postprocess", ["python", "field.py", form], work)
+    assert ran.ok, ran.stdout
+    checked = json.loads(ran.stdout.strip().splitlines()[-1])
+    assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked

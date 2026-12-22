@@ -47,6 +47,7 @@ the rules: [`models.md`](../contracts/models.md) §§ 3, 5.1–5.3, 9.1 and 10;
 [`web.md`](../contracts/web.md) §§ 2.2, 2.4, 7.6 and 8.1;
 [`framework.md`](../contracts/framework.md) § 5;
 [`geometry.md`](../contracts/geometry.md);
+[`mesh.md`](../contracts/mesh.md);
 [`projects.md`](../contracts/projects.md); and
 [`../design.md`](../design.md).
 

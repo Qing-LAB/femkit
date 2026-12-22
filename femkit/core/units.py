@@ -417,6 +417,17 @@ class Units:
                 return bare
         return self.si(dimension)
 
+    def with_length(self, unit: str, length: str) -> str:
+        """``unit`` with each metre written in it read as ``length``, a unit of length: `F/mm` for `F/m`
+        in `mm`, `C/mm^2` for `C/m^2`, `V` as it is — what an engine that takes every value in your
+        drawn unit is given a value in (translation.md § 6.4)."""
+        metre = self.canonical(self.unit(length).dimension)
+        out = unit
+        for token in reversed(_tokens(unit)):                  # from the end, so each place stays where it was
+            if token.kind == "name" and token.text == metre:
+                out = out[:token.start] + length + out[token.end:]
+        return out
+
     def si(self, dimension: Dimension) -> str:
         """The SI unit of ``dimension`` as text — each base dimension's canonical unit with its
         power, `kg^-1 m^-3 s^4 A^2`; `1` for a plain number (core.md § 11)."""
@@ -470,7 +481,7 @@ class Units:
         """The quantity's value in the base units ``base`` names for each base dimension — an
         engine's declared units — exactly: what a value an engine's parser's write is handed is
         converted into where no row of the engine's map names its unit, by the one
-        rule of models.md § 9.1. Refused where ``base`` names no unit for a dimension the quantity
+        rule of translation.md § 6.4. Refused where ``base`` names no unit for a dimension the quantity
         has, or one of another dimension."""
         value = quantity.value
         for name, power in quantity.dimension:

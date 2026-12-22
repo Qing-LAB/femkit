@@ -1,5 +1,5 @@
-"""What femkit's control process reads of a built geometry and hands each engine (geometry.md §§ 7,
-8): the groups a converter hands its engine (`handed`), the converter the engine's route names; where the
+"""What femkit's control process reads of a built geometry and hands each engine (geometry.md § 5;
+mesh.md § 3): the groups a converter hands its engine (`handed`), the converter the engine's route names; where the
 stage programs are and what is copied beside them is the jobs domain's catalogue (jobs.md § 1.1).
 
 The programs themselves run inside an environment — `femkit/programs/stages/` and each engine's
@@ -23,12 +23,12 @@ from femkit.programs import documents
 from femkit.definitions.stages import document
 
 #: The artifact type whose document, `documents.GROUPS`, says what a built geometry holds — each
-#: promised group's pieces, and each group it made unpromised (workflow.md § 2.2; geometry.md § 7).
+#: promised group's pieces, and each group it made unpromised (workflow.md § 2.2; geometry.md § 5).
 GROUPS = "geometry/groups"
 
 
 def built(ctx: Context, run: Path) -> dict | None:
-    """What the geometry built in ``run`` holds, as its check wrote it (geometry.md § 7): its
+    """What the geometry built in ``run`` holds, as its check wrote it (geometry.md § 5): its
     `groups.json`, by the model of the stage programs' document (`stages.document`), as the
     document's plain values; None where it is not there, or does not read. The run is the run
     layer's to find and hand here: the geometry reads it, and imports nothing of the run layer
@@ -40,7 +40,7 @@ def built(ctx: Context, run: Path) -> dict | None:
 def unheld(promised: Mapping[str, int], observed: dict) -> list[str]:
     """Each group ``promised`` — by its name, with its dimension — that the built geometry
     ``observed`` holds not: no group of that name and dimension with pieces, among those it was
-    promised or those it made unpromised (geometry.md § 7)."""
+    promised or those it made unpromised (geometry.md § 5)."""
     held = {(name, group["dimension"]) for name, group in observed["groups"].items() if group["pieces"]}
     held |= {(group["name"], group["dimension"]) for group in observed["unpromised"] if group["pieces"]}
     return [name for name, dimension in promised.items() if (name, dimension) not in held]
@@ -48,6 +48,6 @@ def unheld(promised: Mapping[str, int], observed: dict) -> list[str]:
 
 def handed(converter: ConverterDefinition, frame: int, groups: Mapping[str, int]) -> dict[str, int]:
     """The promised ``groups`` — each by name with its dimension — that a ``converter`` hands its
-    engine (geometry.md § 8): those of a level it `keeps` in a frame of ``frame``'s dimension, the
+    engine (mesh.md § 3): those of a level it `keeps` in a frame of ``frame``'s dimension, the
     geometry's, each read from its dimension (`documents.placed`)."""
     return {name: d for name, d in groups.items() if documents.placed(d, frame) in converter.kept(frame)}

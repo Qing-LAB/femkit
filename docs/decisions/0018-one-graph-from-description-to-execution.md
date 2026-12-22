@@ -26,7 +26,7 @@ in a project, [`jobs.md`](../contracts/jobs.md) the execution,
 
 By the end of X's design, the pipeline lived in three documents: the
 project's run folders in `projects.md`, the stages and their mesher in
-`geometry.md` §§ 4, 5 and 8, the groups and sequences in `jobs.md` § 1.2. Three
+`geometry.md` §§ 4, 5 and 8 (today `geometry.md` § 4 and `mesh.md` §§ 2, 3), the groups and sequences in `jobs.md` § 1.2. Three
 reviews of the run design found the same fact stated in two or three places
 and stated differently. The page drew the description alone, and nothing said
 how a study's stages and runs would be shown. ADR 0015 kept the page from

@@ -1,4 +1,4 @@
-"""The solve's groups check (geometry.md § 7.1, item 4; workflow.md § 2.1), run in the solve's run
+"""The solve's groups check (geometry.md § 5.1, item 4; workflow.md § 2.1), run in the solve's run
 before the engine starts (`before`, jobs.md § 2; § 4, block 11):
 
     python check_groups.py ON_GROUPS GROUPS BEFORE
@@ -35,7 +35,7 @@ import sys
 from femkit.core.sentence import number_text, say
 from femkit.programs import documents, mesh_report
 
-#: The codes it stops a run with (geometry.md § 7.1, item 4).
+#: The codes it stops a run with (geometry.md § 5.1, item 4).
 TWO_VALUES, UNASSIGNED = "two-values", "unassigned"
 USAGE = "python check_groups.py ON_GROUPS GROUPS BEFORE"
 

@@ -166,7 +166,7 @@ Measured that day with femkit's own units module: one permittivity written
 
 - Every part's schema, the materials' values, the templates, the manual and
   every axis address change with the definitions: `models.md` §§ 3, 5.1,
-  `geometry.md` § 6 (a recipe's `"gap / 4"`), `materials.md` §§ 3, 7 (a
+  `mesh.md` § 1 (a recipe's `"gap / 4"`), `materials.md` §§ 3, 7 (a
   value written `"4"`, an importer's `"0.0684043 um"`), `core.md` §§ 2, 11 (the
   quantity kinds that read expressions), and
   [ADR 0019](0019-section-order-block-states-axes-together.md) decision 3,

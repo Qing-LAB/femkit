@@ -7,9 +7,9 @@
 # Each slot is stated by the kind, or names its source (`{ source = … }`): `tool`, its tool's
 # declaration — what it reads, what it writes, its program, its check; an input role whose source is
 # `tool` stands for each file its tool reads, each by its own name, beside the kind's own roles;
-# `route`, the last stage of the engine's route for the case's mesh, by the role's name; `form`, its
-# engine's parser's form for its case; `solve`, the form of the solve it takes from; `brings`, the
-# part it brings. A
+# `route`, the last stage of the engine's route for the case's mesh, by the role's name, taken where
+# that stage writes or gives a file of the role and not taken otherwise; `form`, its engine's parser's
+# form for its case; `solve`, the form of the solve it takes from; `brings`, the part it brings. A
 # placeholder of a stage's commands names one of `placeholders` below, one of its kind's documents
 # or roles, or a program the engine gives: `{parser}`, and `{solve}`, named by the form's command of
 # an engine whose input is a program; `{name?}` one it is handed only when asked; `by_role`, its
@@ -60,7 +60,7 @@ kinds = ["read", "observe"]
 # The component's script builds the geometry (geometry.md § 2), run by femkit's program for it, which
 # binds `project.definitions` to the stage's values document, derived from its `inputs`, the script
 # named by the name the project layout fixes for it, `{part_script}`; and its
-# contract's check judges it (§ 3), writing what the geometry holds into `groups.json` (§ 7). It reads
+# contract's check judges it (§ 3), writing what the geometry holds into `groups.json` (§ 5). It reads
 # no stage's output.
 [kinds.geometry]
 description = "the component's script builds the geometry, then femkit checks it against component.toml"
@@ -88,10 +88,10 @@ outputs = { source = "tool" }
 program = { source = "tool" }
 check = { source = "tool" }
 
-# A converter turns the mesh into the engine's own and writes its report (geometry.md § 8), where
+# A converter turns the mesh into the engine's own and writes its report (mesh.md § 3), where
 # the engine's route composes it: what its converter reads, each by the name its declaration gives it
 # (`mesh`, its source `tool`), and the geometry's groups from the run the mesh it reads was made from,
-# which its check holds to its converter's `keeps_shared`, carried in `handed` (geometry.md § 7.1).
+# which its check holds to its converter's `keeps_shared`, carried in `handed` (geometry.md § 5.1).
 [kinds.convert]
 description = "a converter turns the mesh into the engine's format and reports each group's regions"
 section = "Mesh"
@@ -104,18 +104,19 @@ program = { source = "tool" }
 check = { source = "tool" }
 
 # The engine solves the case (models.md § 9): its input the form its parser's write returns, which
-# femkit renders and checks at prep; its mesh and its report from the route's last stage, the
-# mesh placed by its fixed name, and the geometry's groups from the run its mesh was made from; the
-# groups check before the engine, which stops a run giving one piece two values, or leaving a body
-# piece with no material (geometry.md § 7.1, item 4); its parser's status as its check, reading the
-# run's log and its messages, writing the run-status record.
+# femkit renders and checks at prep; its mesh, its report and the geometry's shapes from the route's
+# last stage, each where that stage writes or gives it, the mesh placed by its fixed name; the
+# geometry's groups from the run its mesh was made from; the groups check before the engine, which
+# stops a run giving one piece two values, or leaving a body piece with no material (geometry.md
+# § 5.1, item 4); its parser's status as its check, reading the run's log and its messages, writing
+# the run-status record.
 [kinds.solve]
 description = "the engine solves the case from the input femkit wrote, and femkit reads how it ran"
 section = "Study"
 tool = "engine"
 documents = { on_groups = "on_groups.json", parameters = "parameters.json" }
 per = ["case", "engine"]
-inputs = { mesh = { source = "route", placed = true }, report = { source = "route" }, groups = { type = "geometry/groups", takes_from = "mesh" } }
+inputs = { mesh = { source = "route", placed = true }, report = { source = "route" }, shapes = { source = "route" }, groups = { type = "geometry/groups", takes_from = "mesh" } }
 outputs = { source = "form" }
 program = { source = "form" }
 before = ["{python}", "{zip}", "programs/stages/check_groups.py", "{on_groups}", "{groups}", "{before}"]
@@ -157,8 +158,8 @@ check = ["{python}", "{zip}", "programs/stages/check_outputs.py", "{returned}", 
 # § 7.6): the label of each fact a stage's card and its inspector show — the environment it runs in;
 # for a solve, whether its solver converged; the run its newest run read of each stage it takes from;
 # a run of sets' count; for a solve, its case's loop, and the loop's words, `{axes}` and how many
-# `{sets}`; how many cases' meshes take from a geometry, where two or more do; for a solve and a mesh
-# stage, its outcomes, what its lines became (translation.md § 5) — and a case's stage as
+# `{sets}`; how many cases' meshes take from a geometry, where two or more do; for a solve, its
+# outcomes, what its lines became (translation.md § 5) — and a case's stage as
 # any text but its card says it, by its label and its job's, `{stage}` and `{job}`, a geometry the
 # cases share by its label alone; the label of each
 # fact a part's card shows — how many cases `study prep` makes now of a study, a definition's value,

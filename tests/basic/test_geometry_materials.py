@@ -1,5 +1,5 @@
 """A component's contract, a mesh recipe, a material and a component's assignment (geometry.md §§ 3,
-6, 7; materials.md §§ 1, 3–5): each part's check, on a copy of a template changed as its person
+5; mesh.md § 1; materials.md §§ 1, 3–5): each part's check, on a copy of a template changed as its person
 would change it, through `project check`. That each template passes, and carries each key's help,
 is tests/basic/test_templates.py's."""
 
@@ -224,7 +224,7 @@ def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(sla
     does not read is not a finding at its key; if a definition's name of the right dimension is,
     or one whose own finding says it does not resolve; if sizes without a growth, a growth not above
     0, or a size or a size on a group not above 0 are not — each would fail only once the mesh step
-    runs (geometry.md § 6: "Every rule a recipe's values follow is the recipe's check's … `project
+    runs (mesh.md § 1: "Every rule a recipe's values follow is the recipe's check's … `project
     check` finds a broken rule at the key"; core.md § 11; projects.md § 6: "A value using a
     definition that does not resolve gets no finding here, because that definition's own finding
     says why")."""
@@ -251,7 +251,8 @@ def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(sla
 
 # ------------------------------------------------------------------ the stages' documents and the mesh's check
 
-RECIPE = {"dimension": 2, "groups": {"domain": 2, "left": 1}, "size": 0.1, "order": 1, "growth": None, "sizes": {}}
+RECIPE = {"dimension": 2, "groups": {"domain": 2, "left": 1}, "size": 0.1, "order": 1, "growth": None, "sizes": {},
+          "options": {}}
 
 
 @pytest.mark.parametrize("document, where", [
@@ -276,8 +277,8 @@ def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, whe
     with pytest.raises(documents.Malformed) as caught:
         documents.check("recipe", {"schema": 1, **RECIPE})
     said = caught.value.sentence.values
-    assert [said[k] for k in ("stated", "current")] == [(Piece("1", True),), (Piece("2", True),)]
-    assert documents.make("recipe", **RECIPE) == {"schema": 2, **RECIPE}
+    assert [said[k] for k in ("stated", "current")] == [(Piece("1", True),), (Piece("3", True),)]
+    assert documents.make("recipe", **RECIPE) == {"schema": 3, **RECIPE}
 
 
 # The region map of a mesh holding every promised group — femkit's own document, as a mesher
@@ -311,7 +312,7 @@ def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, report: dict | 
 def test_the_mesh_check_passes_a_mesh_holding_every_promised_group_and_records_its_outputs(tmp_path):
     """Fails if the one check of every mesher's mesh refuses a region map holding every promised
     group at its dimension with elements; or passes without its verdict, `passed`, and the SHA-256 of the region map and the mesh, by their
-    paths as given — what a later stage's launch checks what it shares against (geometry.md § 5;
+    paths as given — what a later stage's launch checks what it shares against (mesh.md § 2;
     jobs.md § 2)."""
     from femkit.programs import documents
     result, verdict, outputs = mesh_check(tmp_path, REGIONS)
@@ -329,7 +330,7 @@ def test_the_mesh_check_passes_a_mesh_holding_every_promised_group_and_records_i
 def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_path, change, named):
     """Fails if the one check of every mesher's mesh passes a region map missing a promised group,
     or holding it at another dimension or empty; or fails without naming the group in its verdict,
-    or records outputs (geometry.md § 5; jobs.md § 2: "passed, or failed with its reason")."""
+    or records outputs (mesh.md § 2; jobs.md § 2: "passed, or failed with its reason")."""
     from femkit.programs import documents
     groups = {n: g for n, g in (REGIONS["groups"] | change).items() if g is not None}
     result, verdict, outputs = mesh_check(tmp_path, REGIONS | {"groups": groups})
@@ -342,7 +343,7 @@ def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_pa
 
 
 # The report of a mesh Netgen made for NGSolve, each group's region its own name, as Netgen's mesher
-# writes it with its region map (geometry.md § 8).
+# writes it with its region map (mesh.md § 3).
 REPORT = {"groups": {"domain": {"regions": ["domain"], "elements": 32}, "left": {"regions": ["left"], "elements": 4}}}
 
 
@@ -352,8 +353,8 @@ def test_the_mesh_check_holds_the_report_of_a_mesher_that_makes_the_engines_mesh
     """Fails if the mesh check, handed the report of a mesher that makes the engine's mesh, passes
     a report missing a promised group, or holding no element of it, though the region map holds
     every one; or fails without naming the group in its verdict; or passes a whole report without recording it
-    beside the region map and the mesh (geometry.md § 5: "Where its stage makes the engine's mesh
-    and writes its report, the check holds the report to the handed groups by the one rule"; § 8:
+    beside the region map and the mesh (mesh.md § 2: "Where its stage makes the engine's mesh
+    and writes its report, the check holds the report to the handed groups by the one rule"; § 3:
     "A mesher hands every promised group, so its report gives each")."""
     whole, lacking = tmp_path / "whole", tmp_path / "lacking"
     whole.mkdir(), lacking.mkdir()
@@ -384,7 +385,7 @@ def test_each_piece_is_carried_onto_the_one_shape_of_its_centre_and_measure_and_
     """Fails if a group's piece is carried by its order rather than by its centre and measure; or
     carried where it is the same as none of Netgen's shapes, or as more than one, rather than
     refused naming it with its values; or a shape within the tolerance at the geometry's extent is
-    not the same, or one beyond it is (geometry.md § 8: "Each group is carried onto Netgen's shapes
+    not the same, or one beyond it is (mesh.md § 3: "Each group is carried onto Netgen's shapes
     from `groups.json` by its pieces' centre and measure, never by their order"; "A piece that
     matches none, or more than one, is refused, naming it")."""
     from femkit.programs.stages import carry

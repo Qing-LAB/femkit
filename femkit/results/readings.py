@@ -8,8 +8,8 @@ the one reader of the one store (`schema.read_record`) on the one typed model of
 (`typed.StoredFile`), `Observed`. Each observe stage of a case is found by the study's workflow graph
 in an engine: the stages that bring a part reading the study, by the layout's reading relation, each
 output it gives read by the one reader, and the solve each reads, the stage it takes from that gives
-the run-status record `stages.toml` declares — its outcomes as its record holds them
-(`identity.outcomes`) and whether it converged, in the run layer's one word for it. A stage not
+the run-status record `stages.toml` declares — whether it converged, in the run layer's one word
+for it. A stage not
 finished is held with its state alone; a file that does not read, with the finding that says why,
 `unreadable` (models.md § 13). Two engines' readings are paired by the case's ID and the part, in the
 first engine's order: one study, one case, two engines' solves, never two studies.
@@ -17,7 +17,7 @@ first engine's order: one study, one case, two engines' solves, never two studie
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar, Iterable, Iterator, Literal, Mapping, Sequence
 
@@ -35,7 +35,6 @@ from femkit.models.observables import OBSERVED
 from femkit.models.typed import StoredFile
 from femkit.projects.checking import Checking
 from femkit.projects.door import Opened
-from femkit.workflow import identity
 from femkit.workflow.graph import Derived, Made
 
 
@@ -74,15 +73,14 @@ def unreadable(stage: Made, file: Path, why: Any) -> Issue:
 class Reading:
     """One observe stage of one case in one engine, as the one reader reads it (models.md § 11.1):
     what `result show` shows and `result compare` pairs. The case; its stage; how it is seen; for a
-    finished one, its newest run, its solve's outcomes as its record holds them, whether its solve
-    converged, and each output it gives, read by the one reader on its typed model — or, where one
-    does not read, the finding that says why, `unreadable` (models.md § 13)."""
+    finished one, its newest run, whether its solve converged, and each output it gives, read by the
+    one reader on its typed model — or, where one does not read, the finding that says why,
+    `unreadable` (models.md § 13)."""
 
     case: cases.MadeCase
     stage: Made
     now: states.Seen
     run: Path | None = None
-    outcomes: identity.Outcomes = field(default_factory=identity.Outcomes)
     converged: str = ""
     held: tuple[Observed | Issue, ...] = ()
 
@@ -106,13 +104,12 @@ def readings(ctx: Context, opened: Opened, c: Checking, derived: Derived, seen: 
             run = now.facts.newest.run
             solve = next((i.source for i in s.takes.values() if status in i.source.gives.values()), None)
             converged = _converged(ctx, seen[solve.address]) if solve is not None else flow.NOT_REPORTED
-            o = identity.outcomes(solve.record, c.engines[derived.engine]) if solve is not None else identity.Outcomes()
             held: list[Observed | Issue] = []
             for ty in s.gives.values():
                 file = run / artifacts[ty].file
                 found = schema.read_record(file, Observed)
                 held.append(found.value if found.reads else unreadable(s, file, found.problem))
-            yield Reading(case=m, stage=s, now=now, run=run, outcomes=o, converged=converged, held=tuple(held))
+            yield Reading(case=m, stage=s, now=now, run=run, converged=converged, held=tuple(held))
 
 
 def _converged(ctx: Context, seen: states.Seen) -> flow.Converged:

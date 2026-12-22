@@ -276,7 +276,7 @@ side, which only the physics reads:
 $ femkit study list --project square
 [study list] `square`: 1 study
   study                   prep can make its cases  cases  engines that can solve it  why not
-  potential_distribution  yes                      3      elmer
+  potential_distribution  yes                      3      elmer, ngsolve
 next -- prep a study:
     femkit study prep --project square potential_distribution --engine ENGINE   # Prepare
 ```

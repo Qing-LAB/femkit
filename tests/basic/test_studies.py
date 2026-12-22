@@ -49,7 +49,8 @@ def test_prep_writes_one_complete_case_per_point_named_by_its_content(laplace, t
     """Fails if `study prep` does not write the Laplace study's three cases in the study's own
     folder, each `case.json` in the shape models.md § 5.3 states — every quantity exact, every
     other number its exact text, every default written, nothing of the study's own beyond its
-    numerics — under the SHA-256 of its canonical JSON; or writes one again (models.md § 5.3)."""
+    numerics and each engine's own options — under the SHA-256 of its canonical JSON; or writes one
+    again (models.md § 5.3)."""
     outcome = prepped()
     cases_there = written(laplace)
     assert outcome.ok() and sorted(outcome.added) == sorted(cases_there) and len(cases_there) == 3
@@ -58,8 +59,8 @@ def test_prep_writes_one_complete_case_per_point_named_by_its_content(laplace, t
     for name, data in cases_there.items():
         canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
         assert hashlib.sha256(canonical).hexdigest() == name
-        assert sorted(data) == ["component", "loop", "mesh", "numerics", "point", "schema", "steps"]
-        assert data["loop"] == []
+        assert sorted(data) == ["component", "loop", "mesh", "numerics", "options", "point", "schema", "steps"]
+        assert data["loop"] == [] and data["options"] == {}
         assert door.read_record(kit.opened(laplace),
                                 door.case_file(kit.opened(laplace), "potential_distribution", name),
                                 cases.Case).value.schema_ == cases.SHAPE
@@ -239,7 +240,7 @@ def test_case_list_orders_a_studys_cases_by_their_point_as_the_study_lists_it(la
 def test_an_axis_value_out_of_its_recipes_range_is_a_finding_and_prep_makes_nothing(laplace, this_machine):
     """Fails if an axis giving a recipe's size a value its recipe's own rules refuse — 0 m — passes
     `project check` and `study prep`, to fail only once the mesh step runs (models.md § 5.1: a
-    recipe's value "checked again by its own rules at that key"; geometry.md § 6)."""
+    recipe's value "checked again by its own rules at that key"; mesh.md § 1)."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0]")
     issues = kit.run("project.check", project="laplace_square").issues
     assert [(i.code, i.label) for i in issues if i.severity == "error"] == [("bad-axis-value", "0 m")]

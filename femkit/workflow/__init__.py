@@ -7,8 +7,8 @@ Its modules, each the one home of what it names:
                  the study makes now: each case's stages as that engine's route composes them —
                  its geometry, the study's own and every engine's, then the engine's own, keyed
                  by it — shared by their record within the study, their typed ports and wires,
-                 each case a box; the finding at the study's `mesh` where the engine's route makes
-                 no mesh at a case's geometry order (§§ 2.2, 3, 4)
+                 each case a box; the finding at the study's `mesh` where the engine has no route
+                 to it (§§ 2.2, 3, 4)
 - `identity`   — a stage's record — `stage.json`, its model, written and read there alone — and
                  its ID (§ 4)
 - `chosen`     — what a command on one study's stages chooses first: the engine, and the study's

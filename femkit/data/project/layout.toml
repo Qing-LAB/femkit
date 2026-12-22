@@ -141,7 +141,6 @@ constants = "constants"
 materials = "properties"
 conditions = "conditions"
 sources = "sources"
-mesh = "mesh"
 numerics = "numerics"
 
 [defs.given]
@@ -155,7 +154,7 @@ constants = "constant"
 [defs.names]
 "engine.name" = { type = "word", sentence = "the engine whose solve the script reads" }
 "engine.units" = { type = "table", sentence = "the unit the engine's input writes each base dimension in" }
-"engine.lines" = { type = "list", sentence = "each line of the engine's input: its origin, group, section, keyword, value, translation (its outcome) and note" }
+"engine.lines" = { type = "list", sentence = "each line of the engine's input: its origin, group, section, keyword and value" }
 "engine.groups.*.regions" = { type = "list", sentence = "the group's regions in the engine's mesh, as the engine names them" }
 "engine.groups.*.section" = { type = "word", sentence = "the section of the engine's input that names the group, with its number" }
 

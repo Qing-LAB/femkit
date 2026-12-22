@@ -17,10 +17,11 @@ by its name; one the stage of the engine's route names, among the declarations o
 names; or none, the kind its own tool. Each slot is filled from its declared source, each by one
 generic function, never a kind's, tool's or engine's name — `_inputs`, `_outputs`, `_program`,
 `_check`: stated by the kind; `tool`, the tool's declaration, by the field it declares the slot in
-(`TOOL_FIELDS`); `route`, the stage before it, the last stage of the engine's route, by
-the role's name — a role its tool `gives`, a file it read (`_gives_from`), taken from the run it took
-that file from; `form`, its engine's — the files its engine's map declares a solve of its formulation
-writes, and the run-status record its check writes, never its parser's write, which prep alone runs
+(`TOOL_FIELDS`); `route`, the stage before it, the last stage of the engine's route, by the
+role's name, where that stage writes a file of the role or its tool `gives` one, a file it read
+(`_gives_from`), taken from the run it took that file from, and not taken otherwise; `form`, its
+engine's — the files its engine's map declares a solve of its formulation writes, and the
+run-status record its check writes, never its parser's write, which prep alone runs
 (workflow.md § 4); `solve`, the files the solve it takes from gives; `brings`, the standard forms
 the part it brings declares it takes (`forms`). An input that `takes_from` another takes from the
 runs that input's stage took from, back to the stage that writes its type.
@@ -40,14 +41,11 @@ apart (`_called`), typed ports that say no word, `record`, the parts and stages 
 its study — a solve's physics and component among them, the parts its writer input is read from —
 each by what a person calls it, for a kind keyed by the engine, the engine,
 and its design facts: each axis value on the first stage whose documents it changes, the loop on the
-solve, how many cases share a geometry, and a solve's and a mesh stage's outcomes (`graph`). A wire
+solve, how many cases share a geometry, and a solve's outcomes (`graph`). A wire
 joins each output to the input it feeds. Where each stage lies is one rule (`boxed`): the study's
 geometries in its one shared box, `geometry`, every other stage in its case's box, named by the
 case's axis values; the boxes are the study's jobs (jobs.md § 1.2). Its run part — state, word,
 actions and its run's facts — is the run layer's to lay over it.
-
-Whether the engine's route realises the study's mesh at each geometry order of its cases is asked
-when an engine is chosen (`taking`, the models' one rule `study.takes`; workflow.md § 2.2).
 """
 
 from __future__ import annotations
@@ -59,7 +57,7 @@ from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import field_extras
-from femkit.core.sentence import Sentence, count, say, spoken
+from femkit.core.sentence import count, say, spoken
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Named, Wire
 from femkit.definitions import catalogue
 from femkit.definitions.engines import Engine, Route, composed, mesh_route, stages_kept
@@ -67,7 +65,7 @@ from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, S
 from femkit.programs.engines import form, parsing
 from femkit.programs import documents
 from femkit.models import axes, cases, inputs, scripts
-from femkit.models.study import PhysicsStep, Study, cites, mesh_given, meshed_order, orders, solvers, takes
+from femkit.models.study import PhysicsStep, Study, cites, mesh_given, solvers
 from femkit.models.parts import called
 from femkit.projects import state
 from femkit.projects.addresses import Address, Stage
@@ -75,30 +73,10 @@ from femkit.projects.checking import Checking
 from femkit.projects.door import Opened, ProjectPart, case_file, finding
 from femkit.workflow import identity
 
-NO_INPUT = "no-input"   # the study's mesh no stage of the engine's route makes (workflow.md § 2.2)
+NO_INPUT = "no-input"   # the study's mesh the engine has no route to (workflow.md § 2.2)
 #: The study's shared box's name, its geometries', shared by every case and every engine: its job's
 #: name too, the geometry job (web.md § 7.6; jobs.md § 1.2).
 GEOMETRY = "geometry"
-
-
-# ------------------------------------------------------------------ the engine's route to the mesh
-
-def taking(c: Checking, study: ProjectPart, engine: str) -> Sentence:
-    """Why ``engine`` — one the catalogue's `engines` holds, as every command checks first — cannot
-    take the mesh the study's recipe asks for, in the words its refusal at the study's `mesh` says it
-    (workflow.md § 2.2)."""
-    holder = cites(c.opened, "component", study.data.component)
-    recipe = cites(c.opened, "mesh", study.data.mesh)
-    if holder is None or recipe is None:
-        return say("the engine {engine} cannot take this recipe's mesh", engine=engine)
-    if mesh_route(c.engines[engine].route, mesh_given(holder.data)) is None:
-        return say("the engine {engine} has no route to a mesh the component's script writes", engine=engine)
-    # Each order the case's mesh has where the route makes none: the contract's, for the script's own
-    # mesh, whatever the recipe's (`meshed_order`).
-    missing = list(dict.fromkeys(meshed_order(o, holder.data) for o in orders(c, study, recipe)
-                                 if not takes(c, c.engines[engine].route, holder.data, o)))
-    return (say("the route of {engine} makes no mesh at geometry order {orders}", engine=engine, orders=missing)
-            if missing else say("the engine {engine} cannot take this recipe's mesh", engine=engine))
 
 
 # ------------------------------------------------------------------ the stages
@@ -266,10 +244,9 @@ def _gives_from(kind: StageKind, tool: Tool | None) -> dict[str, str]:
 
 def _check(kind: StageKind, tool: Tool | None) -> list[str]:
     """A stage's check, by its slot's source: the kind's own, its program given by its tool where it
-    names one by a placeholder; or its tool's, followed by the options its tool's declaration hands it
-    (`check_options`, workflow.md § 2.3)."""
+    names one by a placeholder; or its tool's (workflow.md § 2.3)."""
     if kind.sourced("check") == "tool":
-        return [*_from_tool(tool, "check"), *tool.declaration.check_options()]
+        return list(_from_tool(tool, "check"))
     return _given(kind.check, _gives(kind, tool))
 
 
@@ -309,10 +286,10 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
     """Each input of a stage, by role, from its source (workflow.md § 2.1): its tool's — each
     artifact its declaration reads, from the latest stage before it that gives its type; or the
     kind's roles, each from its own source — `tool`, each artifact its tool's declaration reads, by
-    the name it gives it, as above; `route`, the stage before it, the last stage of the
-    route or the geometry, by the role's name, a role whose file that stage read and gives taken as it
-    took it, from the run its own run took it from (jobs.md § 2); `solve`, each file the solve it
-    takes from gives;
+    the name it gives it, as above; `route`, the stage before it, the last stage of the route or the
+    geometry, by the role's name, where that stage writes a file of the role, or gives one it read,
+    taken as it took it, from the run its own run took it from (jobs.md § 2), and no input otherwise;
+    `solve`, each file the solve it takes from gives;
     `brings`, each standard form the part it brings declares it takes (`forms`), where a stage
     before it gives it — or by its type, from the latest stage before it that gives it, taking from
     the run of the stage another of its inputs comes from where the role says so (`takes_from`)."""
@@ -346,8 +323,10 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
                 taken = last.takes[last.gives_from[role]]
                 out[role] = Input(type=taken.type, source=taken.source, role=taken.role, placed=inp.placed,
                                   takes_from=[last, *taken.takes_from])
-            else:
+            elif role in last.gives:
                 out[role] = Input(type=last.gives[role], source=last, role=role, placed=inp.placed)
+            else:                         # neither written nor given there: not taken
+                continue
             fed[role] = last
         elif inp.source == "solve":
             solve = next(s for s in reversed(chain) if s.declared.sourced("outputs") == "form")
@@ -430,10 +409,11 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
         writer_input = matched = None
         if kind.sourced("outputs") == "form":     # its tool the engine: each set of its case's loop matched against
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)     # its map, and its writer input
-            report = takes.get(inputs.REPORT)     # the report it takes, by its role, the key it is named by
+            named = {r: (k.artifacts[takes[r].type].file, r) for r in (inputs.REPORT, inputs.SHAPES) if r in takes}
             matched = [inputs.matched(lines, k.definition, engine, units, k.artifacts,
                                        mesh=(k.artifacts[mesh.type].file, role), route=route,
-                                       report=(k.artifacts[report.type].file, inputs.REPORT) if report else None)
+                                       order=_order(component, study, one.case), report=named.get(inputs.REPORT),
+                                       shapes=named.get(inputs.SHAPES))
                        for one in m.sets for lines, route in [stated_in(ctx, origins, one.case, k.definition, given)]]
             writer_input = [one.writer_input for one in matched]
         sets = [one.name for one in m.sets] if m.case.loop and (
@@ -499,10 +479,11 @@ def _held_back(ctx: Context, opened: Opened, part: ProjectPart, study: ProjectPa
 def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[identity.Record, cases.Case], Any]:
     """What a solve's record would hold of its writer input for a case, at every set of its loop, as
     prep builds it (models.md § 9.1; workflow.md § 4): for its engine, by its name, from the case
-    alone — the name its run reads its mesh by, and its mesh's report where its engine takes it, and
-    the groups its engine's mesh keeps, the route's,
-    as the record holds them — what `case show` and a save's impact find a case's solves by, never
-    its ID (`identity.of_case`). None where it cannot be built from the study as it is now."""
+    alone — the name its run reads its mesh by, and its mesh's report and the geometry's shapes where
+    it was handed them, as the record holds them, the geometry order of the case's mesh (`_order`), and
+    the groups its engine's mesh keeps, the route's — what `case show` and a save's impact find a case's
+    solves by, never its ID (`identity.of_case`). None where it cannot be built from the study as it is
+    now."""
     def ref(field: str) -> str:
         return field_extras(Study.model_fields[field])["ref"]
 
@@ -519,22 +500,34 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
             return None
         written = record.documents.writer_input[0].model_dump(mode="json")
         mesh, report = inputs.own_of(written, inputs.MESH), inputs.own_of(written, inputs.REPORT)
+        shapes = inputs.own_of(written, inputs.SHAPES)
         placed = next(r for r, i in catalogue.stages(ctx).kinds[record.kind].stated_inputs().items() if i.placed)
         definition = engines[record.engine]
         origins = inputs.Origins(study=study, component=component, physics=physics)
         try:
             held = [form.recorded(inputs.matched(lines, definition, record.engine, units, artifacts,
-                                                  mesh=(mesh, placed), route=route,
-                                                  report=(report, inputs.REPORT) if report is not None else None
+                                                  mesh=(mesh, placed), route=route, order=_order(component, study, one),
+                                                  report=(report, inputs.REPORT) if report is not None else None,
+                                                  shapes=(shapes, inputs.SHAPES) if shapes is not None else None
                                                   ).writer_input)
-                    for n in range(max(1, len(case.loop)))
-                    for lines, route in [stated_in(ctx, origins, cases.at_set(case, n), definition,
-                                                   mesh_given(component.data))]]
+                    for n in range(max(1, len(case.loop))) for one in [cases.at_set(case, n)]
+                    for lines, route in [stated_in(ctx, origins, one, definition, mesh_given(component.data))]]
         except (Refusal, KeyError, StopIteration):
             return None
         return identity.Documents(writer_input=held).model_dump(mode="json")[identity.WRITER_INPUT]
 
     return writer
+
+
+def _order(component: ProjectPart, study: ProjectPart, case: cases.Case) -> tuple[int, Address]:
+    """The geometry order of a case's mesh, with the address of the field that states it: the mesh the
+    component's script writes, its contract's; else the study's recipe's, at the case (geometry.md
+    § 3; mesh.md § 1) — femkit's own `order`, which a solve is handed (translation.md § 4)."""
+    declared = component.data.outputs.mesh
+    if declared is not None:
+        return declared.order, Address(component.address.kind, component.address.name, ("outputs", "mesh", "order"))
+    return cases.geometry_order(case), Address(field_extras(Study.model_fields["mesh"])["ref"], study.data.mesh,
+                                               ("order",))
 
 
 def stated_in(ctx: Context, origins: inputs.Origins, case: cases.Case, definition: Engine, given: bool
@@ -696,11 +689,11 @@ def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
     documents hold the writer input, the solve, under the label ``shown`` gives it, said by the
     message renderer, the axes joined by its one joiner (core.md § 12); on each of the study's
     shared stages, its geometries, that two or more cases take from, how many, under ``shown``'s
-    label — one a single case takes from says nothing of it; and on each stage whose lines have
-    outcomes, a solve and a mesh stage, what they became, read from its record and the engine's map
-    and said by the one function `case show` and `result show` say them by (`identity.outcomes_said`;
-    translation.md § 5), under ``shown``'s label. Read from the documents, the records and the cases'
-    chains alone, never from a kind's name; each fact once, where several cases share a stage."""
+    label — one a single case takes from says nothing of it; and on each solve, each line its engine
+    lacks, read from its record and said by the one function `case show` says them by
+    (`identity.outcomes_said`; translation.md § 5), under ``shown``'s label. Read from the
+    documents, the records and the cases' chains alone, never from a kind's name; each fact once,
+    where several cases share a stage."""
     study = derived.study
     keys = list(study.data.axes)
     names = axes.short_names(keys)
@@ -729,9 +722,8 @@ def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
         served = sum(a in members for _, members in derived.cases)
         if served > 1:
             out.setdefault(a, []).append(Fact(label=shown.shared, value=count(served, "case")))
-    engine = c.engines[derived.engine]
     for a, s in derived.stages.items():
-        if said := identity.outcomes_said(identity.outcomes(s.record, engine), derived.engine):
+        if said := identity.outcomes_said(identity.outcomes(s.record)):
             out.setdefault(a, []).append(Fact(label=shown.outcomes, value=str(said)))
     return {a: list({(f.label, f.value): f for f in held}.values()) for a, held in out.items()}
 

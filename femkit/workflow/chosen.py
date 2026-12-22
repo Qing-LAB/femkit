@@ -41,8 +41,8 @@ def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPar
     declares, with the one closest it may mean among those ``ctx``'s definitions declare
     (`requests.unknown`); where one is named twice (`requests.same`); where it names none, or fewer
     than it takes, one way in every command that names who solves (`requests.unchosen`); `Refused` ·
-    `has-findings`, carrying the error `no-input` at the study's `mesh`, where an engine's plan makes
-    no mesh at a geometry order of the study's cases (`study.solvers`) — each refusal's next steps
+    `has-findings`, carrying the error `no-input` at the study's `mesh`, where an engine has no route
+    to the study's mesh (`study.solvers`) — each refusal's next steps
     ``verb`` with each way of completing the field from the engines that can solve the study
     (`requests.completions`)."""
     named, address = requests.named(req.engine), part.address
@@ -59,8 +59,8 @@ def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPar
         raise requests.unchosen(address.name, verb.request, steps, able)
     for e in named:
         if can is not None and e not in can:
-            why = graph.taking(c, part, e)
             mesh = Address(address.kind, address.name, ("mesh",))
+            why = say("the engine {engine} has no route to a mesh the component's script writes", engine=e)
             raise Refused(say("the engine {engine} cannot make the mesh the study {study} asks for", engine=e,
                               study=address.name), steps, code="has-findings", subject=str(mesh),
                           issues=[finding(opened, mesh, code=graph.NO_INPUT, sentence=why)])

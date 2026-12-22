@@ -1,19 +1,17 @@
-# Netgen's mesher (workflow.md § 2.3; geometry.md §§ 5, 6, 8): the mesh stage's tool, declared once —
+# Netgen's mesher (workflow.md § 2.3; mesh.md §§ 1, 2, 3): the mesh stage's tool, declared once —
 # where it runs is the run layer's table's (jobs.md § 1.3) — its program reads the geometry stage's shapes as BREP,
 # carries each promised group onto them by its pieces' centre and measure before Netgen's geometry is
 # built, sets each group's size of the recipe's sizes as maxh on its pieces' shapes, meshes them at the
 # recipe's size as Netgen's largest element size, maxh, with the recipe's growth as Netgen's grading,
-# handed as written, and writes Netgen's own mesh with every name, the region map and the report of
-# the engine's mesh, since it makes NGSolve's mesh at once. Where Netgen gave up on a face, its check
-# reads Netgen's words from the run's log, and fails (gave_up, below). An engine's route names it —
-# NGSolve's, from the geometry. It keeps a group of faces, of edges and of points in 3-D, and in 2-D
-# no group of points (geometry.md § 8; measured 2026-12-09, below).
+# handed as written, and each option of the recipe's `[netgen]` table after them, by Netgen's own
+# name, as written, so yours win, and writes Netgen's own mesh with every name, the region map and the report of
+# the engine's mesh, since it makes NGSolve's mesh at once; it gives on the shapes it read, beside its
+# mesh, from which NGSolve's library bends the mesh to the recipe's order (ADR 0017; mesh.md § 3).
+# An engine's route names it — NGSolve's, from the geometry. It keeps a group of faces, of edges and of
+# points in 3-D, and in 2-D no group of points (mesh.md § 3).
 description = "Netgen with its OpenCASCADE kernel"
 dimensions = [2, 3]
-# Order 1 alone: Netgen's mesh as it is made. Order 2 is the solve's curving of that mesh from the
-# true shapes, designed and measured with slice 2 (geometry.md § 6).
-orders = [1]
-order = "recipe"
+options = "Netgen's own options, by Netgen's own names, handed to Netgen as you write them"
 program = "programs/stages/netgen_mesh.py"
 # The last argument is the carry's tolerance (programs/stages/carry.py): a piece and one of Netgen's shapes
 # are the same where each coordinate of their centres differs by at most it times the geometry's
@@ -25,44 +23,8 @@ program = "programs/stages/netgen_mesh.py"
 # at a thousand times the size; the closest other shape of a piece's dimension lay 6e-2 of the
 # extent away. 1e-9 lies a hundred times above the one and far below the other.
 arguments = ["{recipe}", "{geometry}", "{groups}", "{mesh}", "{regions}", "{report}", "1e-9"]
-check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}", "{report}",
-         "--log", "{log}"]
-# The start of the line Netgen writes when it gave up meshing a face, which its check reads from the
-# run's log (workflow.md § 2.3). Its source writes it exactly when a face failed, after a line
-# " ERROR: Problem in Surface mesh generation" for each (libsrc/meshing/basegeom.cpp, Netgen
-# 6.2.2606). Measured 2026-12-17 in 2-D and 3-D, and 2026-12-21 in 3-D, Netgen 6.2.2606, at a growth
-# of 1 or more: in 2-D, but for a point, it wrote "SURFACE MESHING ERROR OCCURRED IN 1 FACES:" and returned a
-# mesh with that face not meshed, raising nothing; in 3-D, but for a point at 1, "… IN 2 FACES:" to
-# "… IN 11 FACES:", then raised "Meshing failed!", or the process died or hung. At 0.9 or less, and
-# for a point where it meshed whole, it wrote nothing of it.
-gave_up = ["SURFACE MESHING ERROR OCCURRED IN"]
+check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}", "{report}"]
 reads = { geometry = "geometry/brep", groups = "geometry/groups" }
 writes = { mesh = "mesh/netgen-vol", regions = "mesh/regions", report = "mesh/report" }
+gives = { shapes = "geometry/brep" }
 keeps = { 2 = ["body", "boundary"], 3 = ["body", "boundary", "two_below", "three_below"] }
-basis = """measured 2026-12-03 on NGSolve and Netgen 6.2.2606 with OpenCASCADE 7.9.3, on the Laplace geometry \
-femkit's geometry stage wrote: every group carried by its pieces' centre and measure before Netgen's geometry \
-was built reached the mesh by name, and names set on a geometry already built were lost; meshes at maxh 0.1, \
-0.05 and 0.025 m had 136, 507 and 1942 nodes; a mesh saved as mesh.vol loaded in another process with every \
-name. Measured 2026-12-09, the same versions: the Laplace square and the layered capacitor meshed in 2-D, and \
-two boxes fragmented with a sphere in 3-D, a group of faces, of edges and of points each kept by name. Netgen \
-lists a piece several shapes share once for each, and a sphere's degenerate edges at its poles share their \
-centre and their measure, 0, so a group holding them is not carried. Measured 2026-12-17 in 2-D, a unit \
-square at size 0.2 with a size of 0.01 on a corner, on the side x = 0 or on the left half, and 2026-12-21 in \
-3-D, a unit cube of two halves at size 0.25 with a size of 0.025 on a corner, on the edge x = y = 0, on the \
-face x = 0 or on the left half, each set as maxh on its shapes, at a grading of 0.1, 0.3, 0.9, 1 and 2, \
-each element's longest edge against the size the recipe asks at its distance d from the group, the size \
-there plus growth times d, at most the size: nearest the group 1.0 to 1.9 times the size asked; farther, \
-up to about 1.7 times in 2-D and 2.3 in 3-D, where a tetrahedron's longest edge is about 1.5 times the size \
-alone. At a grading of 1 or more Netgen gave up on a face, in 2-D returning the mesh with that face not \
-meshed, in 3-D raising or dying, and once, measured 2026-12-17 on a unit cube sized 0.01 on one edge at \
-a grading of 1, hanging until it was stopped; but for a point, in 2-D at 1 and 2 and in 3-D at 1, it meshed whole and \
-no longer refined at it, with no words. Netgen's grading is the size added per unit of distance, one box \
-of its tree at a time (libsrc/meshing/localh.cpp, LocalH::SetH, Netgen 6.2.2606)"""
-
-# What Netgen does with each setting of the mesh recipe (translation.md § 6.5; geometry.md § 6): its
-# local sizes and its grading each another way than the recipe's meaning, as measured (basis, above).
-[recipe]
-size = { outcome = "exact", setting = "Netgen's largest element size, maxh" }
-order = { outcome = "exact", setting = "Netgen's mesh as it is made, at order 1" }
-sizes = { outcome = "approximated", setting = "Netgen's maxh on each group's pieces' shapes: the size there on a point, an edge or a face, the largest inside a body, spread over Netgen's tree of boxes; the smaller where two sized groups share a piece", note = "Netgen sets each size as its own size on the group's shapes, and its elements there are 1.0 to 1.9 times the size asked, by their longest edge" }
-growth = { outcome = "approximated", setting = "Netgen's grading, handed as written: the size grows by it times the distance, one box of Netgen's tree at a time", note = "away from a group, Netgen's elements are up to about 1.7 times the size asked in 2-D and 2.3 in 3-D, by their longest edge; Netgen meshes only below a growth of 1: at 1 or more it gives up on a face, and the mesh stage stops with its words, or in 3-D it may hang until the job is cancelled; or it stops refining at the group, with no words" }
