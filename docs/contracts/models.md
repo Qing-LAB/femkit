@@ -1800,9 +1800,10 @@ Elmer's `DataToFieldSolver`, in Elmer as femkit builds it, reads a file
 of points, `x y z value`, and fits them onto the mesh by a Galerkin
 projection. This was found in its source, not run. So Elmer's data line
 is `unsupported` until T measures it. Elmer's own tables over one
-coordinate are not measured. Elmer's netCDF reader, `GridDataReader`, is
-in Elmer's source but not in femkit's recipe. Enabling it is an
-environment change, and the person's (plan § 4, T).
+coordinate are not measured. Elmer's NetCDF readers, `GridDataReader` and
+`UGridDataReader`, are in femkit's Elmer, built with Elmer/Ice and NetCDF
+([ADR 0004](../decisions/0004-elmer-stability-first-baseline.md)); how a
+case's data reaches them is not measured (plan § 4, T, slice 4).
 
 ### 6.2 The match and its report
 
