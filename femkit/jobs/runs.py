@@ -40,8 +40,10 @@ from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions import catalogue
+from femkit.definitions.engines import OWN_LOOP
 from femkit.programs.stages import finished
-from femkit.programs.documents import BEFORE, CHECKED, ENDED, INSTALL, OUTPUTS, SETS, SHARED
+from femkit.programs.documents import BEFORE, CHECKED, ENDED, INSTALL, OUTPUTS, SETS, SHARED, STATUS
+from femkit.programs.engines import parsing
 from femkit.programs.documents import CLOSED
 from femkit.definitions.stages import document
 from femkit.jobs import folders, layout
@@ -564,14 +566,14 @@ def _with_word(f: RunFacts, gone: Gone) -> RunFacts:
 @dataclass(frozen=True)
 class RunSeen:
     """One run as every reader shows it: its state, its card's word for it, its words, whether it
-    finished, by the one reader of "finished", and, for a run of sets, its count."""
+    finished, by the one reader of "finished", and, for a loop, its count."""
 
     run: Path
     state: Enum
     words: str
     facts: RunFacts
     shows: str = ""     # its state's word, as its card shows it, by the machine it was observed by (web.md § 7.6)
-    sets: dict[str, int] = field(default_factory=dict)   # a run of sets' count: how many, and of each word
+    sets: dict[str, int] = field(default_factory=dict)   # a loop's count: how many, and of each word
 
     @property
     def finished(self) -> bool:
@@ -580,7 +582,7 @@ class RunSeen:
 
 def observe(ctx: Context, run: Path) -> RunSeen:
     """A run's state and its words, its records read once and the job's word asked and written once
-    (jobs.md §§ 5.1, 5.2) — for a run of sets, its count among them (`count`, § 5.6). The opened run
+    (jobs.md §§ 5.1, 5.2) — for a loop, its count among them (`count`, § 5.6). The opened run
     folder asks it once for each run, and holds what it saw."""
     f = ask(ctx, facts(ctx, run, dirs.host(), ctx.now()))
     if f.going and f.wall_at is not None:
@@ -594,24 +596,25 @@ def observe(ctx: Context, run: Path) -> RunSeen:
     return RunSeen(run=run, state=state, words=said, facts=f, shows=m.word(state) or "", sets=counted)
 
 
-# ------------------------------------------------------------------ a set of a run of sets (jobs.md § 5.6)
+# ------------------------------------------------------------------ a set of a loop (jobs.md § 5.6)
 
 @dataclass(frozen=True)
 class SetFacts:
-    """What is observed of one set of a run of sets: its records in its folder of the run."""
+    """What is observed of one set of a loop, in its folder of the run (jobs.md § 5.6): whether it
+    passed, ended not ok, ended and started — for a run of sets, by its records, as any run's; for a
+    loop the engine runs, by its run-status record and its messages (`set_facts`)."""
 
-    records: dict[str, schema.Read]
-
-    def __getitem__(self, role: str) -> schema.Read:
-        return self.records[role]
+    passed: bool
+    ended_not_ok: bool
+    ended: bool
+    started: bool
 
 
 SET = states.Binding("set", {
-    "passed": lambda f: f["ended"].reads and f["ended"].value.status == 0 and f[CHECKED].reads
-    and f[CHECKED].value.passed and f[OUTPUTS].reads,
-    "ended_not_ok": lambda f: f["ended"].there and not (f["ended"].reads and f["ended"].value.status == 0),
-    "ended": lambda f: f["ended"].there,
-    "started": lambda f: f["started"].there,
+    "passed": lambda f: f.passed,
+    "ended_not_ok": lambda f: f.ended_not_ok,
+    "ended": lambda f: f.ended,
+    "started": lambda f: f.started,
 }, reads=frozenset({"done", "failed", "not_done", "running", "not_run"}))
 
 
@@ -620,24 +623,52 @@ def set_machine(ctx: Context) -> states.Machine:
     return catalogue.machine(ctx, SET)
 
 
-def set_word(ctx: Context, folder: Path) -> Enum:
-    """A set's state, by `set.toml`'s rows over the records in its folder ``folder`` (jobs.md § 5.6):
-    the state a person reads as its word."""
+def set_facts(ctx: Context, folder: Path, loop: str | None = None) -> SetFacts:
+    """What is observed of the set whose folder of the run is ``folder`` (jobs.md § 5.6): for a run of
+    sets, it passed where it ran, exiting 0, and its check passed, its outputs recorded; it ended not
+    ok where its `ended.json` holds another status, or does not read; it ended where that is there,
+    and started where its `started.json` is. For a loop the engine runs, ``loop``, it passed where its
+    run-status record reads and does not say the set failed, ended not ok where it says it failed, or
+    does not read, ended where it is there, and started where its messages are."""
     files = layout.read_once(ctx)
-    return set_machine(ctx).observe(SetFacts(_records(files, folder)))
+    if loop == OWN_LOOP:
+        held = run_status(ctx, folder)
+        messages = folder / files.name("messages")
+        reading.looked(messages)
+        passed = held.reads and held.value.outcome != parsing.FAILED
+        return SetFacts(passed=passed, ended_not_ok=held.there and not passed, ended=held.there,
+                        started=messages.is_file())
+    r = _records(files, folder)
+    ran = r["ended"].reads and r["ended"].value.status == 0
+    return SetFacts(passed=ran and r[CHECKED].reads and r[CHECKED].value.passed and r[OUTPUTS].reads,
+                    ended_not_ok=r["ended"].there and not ran, ended=r["ended"].there, started=r["started"].there)
+
+
+def set_word(ctx: Context, folder: Path, loop: str | None = None) -> Enum:
+    """A set's state, by `set.toml`'s rows over what is observed of it in its folder ``folder``, its
+    loop's ``loop`` (`set_facts`; jobs.md § 5.6): the state a person reads as its word."""
+    return set_machine(ctx).observe(set_facts(ctx, folder, loop))
+
+
+def run_status(ctx: Context, run: Path) -> schema.Read:
+    """A solve's run-status record in its run, or in a set's folder of it, read by its one model
+    (models.md § 9.1): the artifact type `stages.toml` declares it by, `status`."""
+    file = catalogue.artifacts(ctx)[catalogue.stages(ctx).status].file
+    return schema.read_record(run / file, document(STATUS))
 
 
 def count(ctx: Context, f: RunFacts) -> dict[str, int]:
-    """A run of sets' count (jobs.md § 5.6), from its facts ``f``: how many sets, how many are done, how
+    """A loop's count (jobs.md § 5.6), from its run's facts ``f``: how many sets, how many are done, how
     many of those were taken over, and how many have each other word, each word where a set has it —
-    every set's word by `set.toml`'s rows (`set_word`); none for a run that is no run of sets."""
+    every set's word by `set.toml`'s rows (`set_word`), whichever way its loop runs; none for a run
+    that runs no loop."""
     run, names = f.run, f.request.sets if f.request is not None else None
     if not names:
         return {}
     m, files = set_machine(ctx), layout.read_once(ctx)
     index = schema.read_record(run / files.record(SETS), document(SETS))
     taken = {s.name for s in index.value.sets if s.taken_from} if index.reads else set()
-    held = [set_word(ctx, run / n) for n in names]
+    held = [set_word(ctx, run / n, f.request.loop) for n in names]
     done = m.states.done
     out = {"sets": len(names), str(spoken(done.value)): held.count(done)}
     taken_done = len(taken & {n for n, w in zip(names, held) if w is done})
@@ -647,7 +678,7 @@ def count(ctx: Context, f: RunFacts) -> dict[str, int]:
 
 
 def counted_words(counted: dict[str, int]) -> str:
-    """A run of sets' count in words, as every reader shows it (jobs.md § 5.6): *7 of 12 sets done,
+    """A loop's count in words, as every reader shows it (jobs.md § 5.6): *7 of 12 sets done,
     3 taken over, 1 failed, 2 not run, 1 not done*."""
     first = next(w for w in counted if w != "sets")
     said = [f"{counted[first]} of {counted['sets']} sets {first}"]

@@ -29,8 +29,6 @@ from femkit.core.operations import Context
 from femkit.core.sentence import count, lines, say
 from femkit.core.view import Fact, Graph
 from femkit.definitions import catalogue
-from femkit.definitions.stages import document
-from femkit.programs import documents
 from femkit.jobs import folder, runs, stages
 from femkit.jobs.prepare import ChosenMachine, target_environment
 from femkit.jobs.requests import STUDY_FLOW
@@ -233,7 +231,7 @@ def facts(ctx: Context, shown: Any, seen: states.Seen, named: Callable[[Path], A
     environment it runs in, as the one gatherer of its facts reads it — from its folder, once prep
     wrote it, else where it is placed (jobs.md §§ 1, 1.3) — for a solve whether its newest run
     converged, which run its newest run took of each stage it takes from — each stage as ``named``
-    calls its folder — and a run of sets' count, each by the label ``shown`` — `stages.toml`'s — gives
+    calls its folder — and a loop's count, each by the label ``shown`` — `stages.toml`'s — gives
     it. Its folder is no fact: the line that opens it is (`drawn`)."""
     said = {"environment": seen.facts.environment or "", **newest_said(ctx, seen, named)}
     return [Fact(label=getattr(shown, key), value=value) for key in ("environment", "converged", "read", "sets")
@@ -261,12 +259,12 @@ YES, NO, NOT_REPORTED, NOT_SOLVED = get_args(Converged)
 
 def run_converged(ctx: Context, seen: runs.RunSeen) -> Converged | Literal[""]:
     """Whether a solve run's solver converged, in the one word every command shows it by
-    (`converged`): from its run-status record — for a run of sets, each set's, `no` where one did
+    (`converged`): from its run-status record — for a loop, each set's, `no` where one did
     not, `yes` where each did (jobs.md § 5.6) — nothing for a run that holds none. A run whose request
     does not read has its own words say why."""
     run, req = seen.run, seen.facts.request
     names = req.sets if req is not None else None
-    held = [run_status(ctx, run / n) for n in names] if names else [run_status(ctx, run)]
+    held = [runs.run_status(ctx, run / n) for n in names] if names else [runs.run_status(ctx, run)]
     if not any(h.there for h in held):
         return ""
     said = [converged(h) for h in held]
@@ -292,13 +290,6 @@ def read_in_words(ctx: Context, run: Path, named: Callable[[Path], Any] | None =
         said.append(say("{file} from {stage} {run}, {how}", file=s.file, stage=called(source.parent),
                         run=source.name, how=how))
     return str(lines(said, "; ")) if said else ""
-
-
-def run_status(ctx: Context, run: Path) -> schema.Read:
-    """A solve's run-status record in its run, read by its one model (models.md § 9.1): the artifact
-    type `stages.toml` declares it by, `status`."""
-    file = catalogue.artifacts(ctx)[catalogue.stages(ctx).status].file
-    return schema.read_record(run / file, document(documents.STATUS))
 
 
 def converged(held: schema.Read) -> Converged:

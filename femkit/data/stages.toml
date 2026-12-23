@@ -157,7 +157,7 @@ check = ["{python}", "{zip}", "programs/stages/check_outputs.py", "{returned}", 
 # What a card says of its node in femkit's own words, their one home (workflow.md § 2.1; web.md
 # § 7.6): the label of each fact a stage's card and its inspector show — the environment it runs in;
 # for a solve, whether its solver converged; the run its newest run read of each stage it takes from;
-# a run of sets' count; for a solve, its case's loop, and the loop's words, `{axes}` and how many
+# a loop's count; for a solve, its case's loop, and the loop's words, `{axes}` and how many
 # `{sets}`; how many cases' meshes take from a geometry, where two or more do; for a solve, its
 # outcomes, what its lines became (translation.md § 5) — and a case's stage as
 # any text but its card says it, by its label and its job's, `{stage}` and `{job}`, a geometry the

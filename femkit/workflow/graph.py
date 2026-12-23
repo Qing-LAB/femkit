@@ -60,7 +60,7 @@ from femkit.core.schema import field_extras
 from femkit.core.sentence import count, say, spoken
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Named, Wire
 from femkit.definitions import catalogue
-from femkit.definitions.engines import Engine, Route, composed, mesh_route, stages_kept
+from femkit.definitions.engines import OWN_LOOP, Engine, Loop, Route, composed, mesh_route, stages_kept
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, StageKind, Stages, is_placeholder
 from femkit.programs.engines import form, parsing
 from femkit.programs import documents
@@ -140,12 +140,25 @@ class Made:
     sets: list[str] | None = None                              # the sets of its case's loop, by name, for the solve
                                                                # that runs them and each stage reading it; none
                                                                # where the case has no loop (jobs.md § 5.6)
+    loop: Loop | None = None                                   # for a solve of them, how its engine's route runs
+                                                               # them: `femkit` or `engine` (definitions.md § 4)
     made_case: cases.MadeCase | None = None                    # its case, as the study makes it, its sets with it
 
     @property
     def takes_from(self) -> dict[str, tuple[str, "Made", str]]:
         """Each input by role: its type, the stage that feeds it and that stage's output role."""
         return {r: (i.type, i.source, i.role) for r, i in self.takes.items()}
+
+    @property
+    def own_loop(self) -> bool:
+        """Whether its engine runs its case's loop itself, every set in one engine run (jobs.md § 5.6)."""
+        return self.loop == OWN_LOOP
+
+    @property
+    def each_input(self) -> list[str | None]:
+        """The set each of its inputs is written for, in order (jobs.md § 5.6; models.md § 9.1): each set
+        of a run of sets; one input, of no set, where its case has no loop or its engine runs it."""
+        return list(self.sets) if self.sets and not self.own_loop else [None]
 
 
 @dataclass
@@ -431,7 +444,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                      tool=tool.name if tool is not None else None, writer_input=writer_input, matched=matched, part=part,
                      study=study, declaration=tool.declaration if tool is not None else None,
                      programs=_gives(kind, tool), cut=k.route.solve.cut if kind_name == k.route.solve.kind else None,
-                     sets=sets, made_case=m)
+                     sets=sets, loop=k.route.solve.loop if sets and writer_input is not None else None, made_case=m)
         probe.documents = identity.built(probe, handing)
         # the parts and stages its record names: the mesh recipe where its documents hold the recipe
         probe.parts = list(dict.fromkeys([

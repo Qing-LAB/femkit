@@ -576,23 +576,24 @@ def _all_filled(material: str, high_held: bool = False):
     return edit
 
 
-def _groups_check(project: Path, edit, work: Path) -> dict:
+def _groups_check(project: Path, edit, work: Path, engine: str = "elmer") -> dict:
     """``project`` changed by ``edit``, which returns its built geometry's `groups` document's groups,
-    prepped for Elmer; then its solve's `before`, as its request names it, run on the control python as
-    the solve's run runs it (jobs.md § 2, `before`), once for each set of its case's loop, each in a
-    folder of its own below ``work``: `{zip}` femkit's zip as a job holds it, each file of the stage
-    folder its words name — a set's own from `sets/<name>/`, as its run copies it in, the `on_groups`
-    document as prep wrote it (jobs.md § 5.6) — and `{share:groups.json}` that typed `groups`
-    document. Its verdict, `before.json`, as read, by each set's name; None for a case with no loop."""
+    prepped for ``engine``; then its solve's `before`, as its request names it, run on the control python
+    as the solve's run runs it (jobs.md § 2, `before`), once for each set of a run of sets, else once,
+    each in a folder of its own below ``work``: `{zip}` femkit's zip as a job holds it, each file of the
+    stage folder its words name — a set's own from `sets/<name>/`, as its run copies it in, the
+    `on_groups` document as prep wrote it (jobs.md § 5.6) — and `{share:groups.json}` that typed
+    `groups` document. Its verdict, `before.json`, as read, by each set's name; None for the one run of a
+    case with no loop or of a loop the engine runs."""
     from femkit.jobs import runs
     built = edit(project)
     issues = kit.run("project.check", project=project.name).issues
     assert [i.code for i in issues if i.severity == "error"] == [] and "unassigned" not in {i.code for i in issues}
-    assert kit.apply("study.prep", engine="elmer", project=project.name, study="potential_distribution").ok()
+    assert kit.apply("study.prep", engine=engine, project=project.name, study="potential_distribution").ok()
     folder = sorted((project / "runs" / "potential_distribution" / "local" / "solve").iterdir())[0]
     request = runs.request_of(kit.ctx(), folder)
     words, verdicts = request.before, {}
-    for name in request.sets or [None]:
+    for name in (request.sets if request.loop is None else None) or [None]:
         here = work / (name or "run")
         here.mkdir(parents=True)
         for w in words:
@@ -611,19 +612,23 @@ def _groups_check(project: Path, edit, work: Path) -> dict:
     return verdicts
 
 
-#: B2's cases: the template, its change, and what the groups check gives — passed, or both groups,
-#: what they set, each one's value with its unit, and the set.
+#: B2's cases: the template, its change, the engine prep is given, and what the groups check gives —
+#: passed, or both groups, what they set, each one's value with its unit, and the set.
 TWO_VALUES = {
-    "a face inside a face at another potential": ("laplace_square", _bottom_a(0),
+    "a face inside a face at another potential": ("laplace_square", _bottom_a(0), "elmer",
                                                   ({"bottom_a": "0", "sides": "1"}, "potential", "V", None)),
-    "a face inside a face at the same potential": ("laplace_square", _bottom_a(1), None),
+    "a face inside a face at the same potential": ("laplace_square", _bottom_a(1), "elmer", None),
     "a face of a held body at another potential at one set": ("layered_capacitor", _high_held_bias_looped,
-                                                              ({"high": "1", "right": "2"}, "potential", "V",
-                                                               "bias-2V")),
-    "a body two materials fill at other values": ("layered_capacitor", _all_filled("dielectric_2"),
+                                                              "elmer", ({"high": "1", "right": "2"}, "potential",
+                                                                        "V", "bias-2V")),
+    "a face of a held body at another potential at one set of a loop the engine runs": (
+        "layered_capacitor", _high_held_bias_looped, "ngsolve",
+        ({"high": "1", "right": "2"}, "potential", "V", "bias-2V")),
+    "a body two materials fill at other values": ("layered_capacitor", _all_filled("dielectric_2"), "elmer",
                                                   ({"all": "4", "low": "1"}, "relative_permittivity", "1", None)),
     "a body two materials fill at one value, the other held": ("layered_capacitor",
-                                                               _all_filled("dielectric_1", high_held=True), None),
+                                                               _all_filled("dielectric_1", high_held=True), "elmer",
+                                                               None),
 }
 
 
@@ -635,17 +640,21 @@ def test_the_groups_check_stops_two_groups_giving_one_piece_two_values(case, tmp
     item 4: "`two-values`, where two groups give one piece two values of one thing at a set … It names
     both groups, what they set, both values and the set. The same value on both stands"; "A piece some
     group holds reads no property, so no property is compared there"); or if a set it stops stops
-    another, whose values hold (jobs.md § 5.6: "every set stands alone")."""
+    another, whose values hold (jobs.md § 5.6: "every set stands alone"); or, in a loop the engine
+    runs, lets the one run's check pass a set after the first that gives one piece two values
+    (geometry.md § 5.1, item 4: "at each set of the case's loop")."""
     from femkit.core.sentence import Sentence
-    template, edit, gives = TWO_VALUES[case]
+    from femkit.definitions.engines import OWN_LOOP
+    template, edit, engine, gives = TWO_VALUES[case]
     project = kit.copy_template(tmp_path / "projects", template, "p")
-    verdicts = _groups_check(project, edit, tmp_path / "work")
+    verdicts = _groups_check(project, edit, tmp_path / "work", engine)
     if gives is None:
         assert all(v["passed"] and v["reason"] is None for v in verdicts.values())
         return
     values, what, unit, at = gives
-    assert [n for n, v in verdicts.items() if not v["passed"]] == [at]
-    held = verdicts[at]
+    stopped = None if _definition(engine).route.solve.loop == OWN_LOOP else at
+    assert [n for n, v in verdicts.items() if not v["passed"]] == [stopped]
+    held = verdicts[stopped]
     assert held["reason"]["code"] == "two-values"
     said = Sentence.of(held["reason"]["sentence"])
     first, second = sorted(values)

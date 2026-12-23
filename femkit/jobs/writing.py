@@ -51,14 +51,16 @@ from femkit.core.schema import render, render_arguments
 from femkit.core.sentence import count, parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
+from femkit.definitions.engines import OWN_LOOP
 from femkit.definitions.stages import ENGINE, PART_SCRIPT, RANKS, ZIP
 from femkit.programs.engines.form import ROW, Form, rows
 from femkit.programs import documents
+from femkit.programs.stages import finished
 from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folders, layout, prepare, stages
 from femkit.jobs.request import PYTHON, SHARE, JobRequest, NextStep, wall_seconds
 from femkit.jobs.script import MARK, NextLine
-from femkit.models import axes, cases, defs, definitions, physics, scripts
+from femkit.models import axes, cases, defs, definitions, inputs, physics, scripts
 from femkit.models.inputs import Rendered, base
 from femkit.models.study import Resources
 from femkit.projects import checking, state
@@ -184,9 +186,11 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     ``table``, in a study prepared for ``engine`` (jobs.md § 1.1), each stage it takes from placed as
     ``on`` places it: its request, and every file beside it, by its name there. A solve of a case
     with a loop holds one input for each set, with its own parameters and what its groups check holds
-    to the geometry, that set's alone, in `sets/<name>/`, and names its sets; a stage reading it takes
-    each set's files, each by its role below its set, and gives each set's outputs in the set's
-    folder of its run (jobs.md § 5.6; models.md § 9.1). Each document derived from its record is built by its kind's builder (`DERIVED`):
+    to the geometry, that set's alone, in `sets/<name>/`, and names its sets — or, where its engine
+    runs the loop itself, its one input and what its groups check holds, every set's, once, each set's
+    own parameters in `sets/<name>/`, its check handed each set's outputs below the set's folder, and
+    says so, `loop`; a stage reading it takes each set's files, each by its role below its set, and
+    gives each set's outputs in the set's folder of its run (jobs.md § 5.6; models.md § 9.1). Each document derived from its record is built by its kind's builder (`DERIVED`):
     its values document (`values_of`), an observe stage's with what its solve's engine was given, its
     input among ``solves`` — none for one held back — as its script in the project ``opened`` reads it;
     what a solve's groups check holds to the built geometry (`on_groups_of`); and a read's or an
@@ -199,11 +203,14 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     derived = {d: held for d in docs if d in DERIVED
                and (held := DERIVED[d](Deriving(ctx, s, engine, solves or {}, opened))) is not None}
     # Each document a solve holds one of for each set of its case's loop, in the set's folder, so each
-    # set stands alone (jobs.md § 5.6): what it asked, and what its groups check holds to the geometry.
+    # set stands alone (jobs.md § 5.6): what it asked, and what its groups check holds to the geometry —
+    # the latter once, every set's, where its engine runs the loop in one run.
+    own = s.own_loop
     each: dict[str, list[dict]] = {}
     if given is not None and documents.PARAMETERS in docs:
-        each[documents.PARAMETERS] = [documents.make(documents.PARAMETERS, rows=rows(g.form)) for g in given]
-    if documents.ON_GROUPS in derived:
+        each[documents.PARAMETERS] = [documents.make(documents.PARAMETERS, rows=held) for held in (
+            [inputs.rows_at(given[0].form, n) for n in s.sets] if own else [rows(g.form) for g in given])]
+    if documents.ON_GROUPS in derived and not own:
         whole = derived.pop(documents.ON_GROUPS)
         each[documents.ON_GROUPS] = [{**whole, "sets": [one]} for one in whole["sets"]]
     built |= {d: persist.json_text(held).encode("utf-8") for d, held in derived.items()}
@@ -262,7 +269,8 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
             command += [f"{role}={{{SHARE}:{linked(role, file, i.placed)}}}" for r, i in s.takes.items()
                         for role, file in taken(r, i)]
     check = rendered(s.check)
-    named_roles = {p for a in s.check for p in _names_in(a)}     # a check is handed each output it does not name
+    named_roles = {p for a in s.check for p in _names_in(a)}     # a check is handed each output it does not name,
+    #                                                              or, in a loop the engine runs, every set's
 
     def given_files(ty: str) -> list[str]:
         """An output's files: a standard form one for each set it reads, in the set's folder — the read
@@ -270,13 +278,15 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
         file = artifacts[ty].file
         return [f"{n}/{file}" for n in reading] if reading and artifacts[ty].form is not None else [file]
 
+    listed = [artifacts[ty].file for ty in s.gives.values()]
     outputs = [f for ty in s.gives.values() for f in given_files(ty)]
-    check += [f for role, ty in s.gives.items() if role not in named_roles for f in given_files(ty)]
+    check += finished.of_sets(listed, s.sets) if own else \
+        [f for role, ty in s.gives.items() if role not in named_roles for f in given_files(ty)]
     files = {name: built[d] for d, name in docs.items() if d in built}
     files |= s.brings | by_set
     if given is not None:
-        files |= {(f"{documents.SET_INPUTS}/{n}/{name}" if s.sets else name): r.text.encode("utf-8")
-                  for n, g in zip(s.sets or [None], given) for name, r in g.rendered.items()}
+        files |= {(f"{documents.SET_INPUTS}/{n}/{name}" if n is not None else name): r.text.encode("utf-8")
+                  for n, g in zip(s.each_input, given) for name, r in g.rendered.items()}
     request = JobRequest(
         name=f"{s.kind}-{cases.short(s.id)}", environment=placed.environment, command=command,
         inputs=sorted(files), resources=held,
@@ -284,8 +294,9 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
         imports=scripts.imports(opened, s.part) if opened is not None and s.part is not None
         and kind.brings is not None else [],
         one_process=catalogue.tools(ctx).kinds[s.kind].one_process,
-        outputs=outputs if reading else [artifacts[ty].file for ty in s.gives.values()],
+        outputs=outputs if reading else listed,
         before=rendered(s.before), check=check, cut=rendered(s.cut), sets=s.sets if given is not None else None,
+        loop=OWN_LOOP if own else None,
         shares=[{"folder": folders.from_here(placed.folder, on[i.source.address].folder), "file": file,
                  **({"linked": linked(role, file, i.placed)} if linked(role, file, i.placed) != file else {}),
                  "placed": i.placed,
@@ -372,9 +383,9 @@ def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[Solv
     """A stage's values document (translation.md § 9; workflow.md § 4): what its script reads under
     `defs`, at each set of its case's loop, derived from its record — a geometry's from its `inputs`;
     an observe stage's from its sets, each with what its solve's engine was given at that set, as its
-    script reads it, from the solve's writer input and the input its engine's write made of it, each
-    group's `regions` its run's to add (`defs.engine`) — none where its solve is held back, which no
-    input was written for."""
+    script reads it, from the solve's writer input and the input its engine's write made of it — the
+    one input, at every set, of a loop the engine runs — each group's `regions` its run's to add
+    (`defs.engine`) — none where its solve is held back, which no input was written for."""
     if documents.INPUTS in s.documents:
         return drawn(s.documents[documents.INPUTS])
     held = s.documents[documents.OBSERVE]
@@ -388,8 +399,9 @@ def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[Solv
     for i, one in enumerate(held["sets"]):
         values = dict(one["defs"])
         if given is not None and read:
+            made = given[0 if solve.own_loop else i].form
             engine_values = defs.chosen({documents.ENGINE: defs.engine(
-                engine, units, solve.writer_input[i], given[i].form, case, opened.layout.defs)}, read)
+                engine, units, solve.writer_input[i], made, case, opened.layout.defs)}, read)
             identity.handed_whole(engine_values, s, opened.layout, tuple(state.checking(
                 ctx, opened.project.root, opened.layout, opened.project, opened)))
             values |= engine_values

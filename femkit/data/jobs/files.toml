@@ -132,9 +132,9 @@ says = "the run script's standard output and error, the command's among them (jo
 name = "messages.jsonl"
 lies = ["run"]
 writer = "femkit's main loop for an engine whose input is a program, through femkit/programs/engines/reporting.py"
-readers = ["the check", "a person"]
+readers = ["the check", "the run door", "a person"]
 own = true
-says = "the run's messages: its steps, each value the engine used, an error that ended it, and its end (models.md § 9.1)"
+says = "the run's messages: its steps, each value the engine used, an error that ended it, and its end; for a loop the engine runs, each set's own too, in the set's folder (models.md § 9.1)"
 
 [files.check_log]
 name = "check.log"

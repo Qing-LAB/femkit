@@ -13,8 +13,12 @@ NGSolve's formats, by the one API of `femkit/programs/engines/parsing.py`.
   its word and its degree under the layout's key; a row with no keyword, in a section of a group, its
   section alone, naming the group in its heading, its origin above. Your own options, a study's
   `[ngsolve.<call>]`, it writes after the sections, a table for each call, `[options.<call>]`, each
-  entry as the tables spell it, by name. It decides nothing and refuses nothing. Its command runs NGSolve's
-  solve entry, which runs femkit's main loop on the tables, the run's messages its last argument.
+  entry as the tables spell it, by name. For a loop the engine runs, `[case] sets` names the sets, and
+  each set's lines that differ from the first set's follow, written the same way, each table's heading
+  below the set's name, `[sets.<set>.<heading>]` (translation.md § 12.1); each of their parameters rows
+  names the table it lies in at that set. It decides nothing and refuses nothing. Its command runs
+  NGSolve's solve entry, which runs femkit's main loop on the tables, the run's messages its last
+  argument.
 - `status(run)` and `read(source)` — femkit's one program package's, named here as its own
   (translation.md § 12.5): the run's messages to the run-status record, `program/status.py`; the
   export the main loop wrote, `nodes.npz`, to `form/nodes`, `program/read.py`.
@@ -59,7 +63,24 @@ def element(line: form.Line) -> list[tuple[str, str, tuple[str, ...]]]:
 
 
 def write(writer_input: form.WriterInput) -> form.Form:
-    """The form of NGSolve's tables for ``writer_input`` (models.md § 9.1; translation.md § 7)."""
+    """The form of NGSolve's tables for ``writer_input`` (models.md § 9.1; translation.md §§ 7, 12.1):
+    the first set's tables, then, for a loop the engine runs, each set's entries that differ from
+    them, each table's heading below the set's name, each parameters row by the heading the set's
+    tables hold it under."""
+    members, rows = _tables(writer_input, writer_input.lines, writer_input.options, lambda h: h, own=True)
+    for one in writer_input.sets:
+        held, held_rows = _tables(writer_input, one.lines, (), lambda h, name=one.name: tables.set_heading(name, h),
+                                  own=False)
+        members += held
+        rows += held_rows
+    return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT)},
+                     command=COMMAND, writes=writer_input.writes, parameters=tuple(rows))
+
+
+def _tables(writer_input: form.WriterInput, lines: tuple[form.Line, ...], options: tuple[form.Option, ...],
+            under, own: bool) -> tuple[list[form.Section], list[form.Row]]:
+    """The tables of ``lines`` and ``options``, each table's heading as ``under`` writes it, and their
+    parameters rows, each by its table's own heading; with the layout's own keys where ``own``."""
     entries: dict[tuple[str, tuple], list[tuple[str, form.Entry]]] = {}
     named: dict[tuple[str, tuple], tuple[str, ...]] = {}
     rows: dict[int, list[form.Row]] = {}
@@ -76,19 +97,24 @@ def write(writer_input: form.WriterInput) -> form.Form:
         if writer_input.sections[section] == form.GROUP:
             named[(section, at)] = (groups[at[2]].value.handle,)
 
-    put(tables.CASE, (), tables.SCHEMA_KEY, form.Entry(line=f"{tables.SCHEMA_KEY} = {tables.spell(tables.SCHEMA)}",
-                                                       own=True))
-    put(tables.CASE, (), tables.DIMENSION, form.Entry(line=f"{tables.DIMENSION} = {tables.spell(writer_input.dimension)}",
-                                                      own=True))
-    put(tables.CASE, (), tables.STEPS_KEY, form.Entry(
-        line=f"{tables.STEPS_KEY} = {tables.spell([s.name for s in writer_input.steps])}", own=True))
-    for s in writer_input.steps:
-        put(tables.STEP, (s.name,), tables.PHYSICS_KEY, form.Entry(
-            line=f"{tables.PHYSICS_KEY} = {tables.spell([p.name for p in s.physics])}", own=True))
-        for p in s.physics:
-            for key, value in ((tables.FORMULATION, p.formulation), (tables.UNKNOWN, p.unknown)):
-                put(tables.PHYSICS, (s.name, p.name), key, form.Entry(line=f"{key} = {tables.spell(value)}", own=True))
-    for index, line in enumerate(writer_input.lines):
+    if own:
+        put(tables.CASE, (), tables.SCHEMA_KEY, form.Entry(line=f"{tables.SCHEMA_KEY} = {tables.spell(tables.SCHEMA)}",
+                                                           own=True))
+        put(tables.CASE, (), tables.DIMENSION, form.Entry(
+            line=f"{tables.DIMENSION} = {tables.spell(writer_input.dimension)}", own=True))
+        put(tables.CASE, (), tables.STEPS_KEY, form.Entry(
+            line=f"{tables.STEPS_KEY} = {tables.spell([s.name for s in writer_input.steps])}", own=True))
+        if writer_input.sets:
+            put(tables.CASE, (), tables.SETS_KEY, form.Entry(
+                line=f"{tables.SETS_KEY} = {tables.spell([s.name for s in writer_input.sets])}", own=True))
+        for s in writer_input.steps:
+            put(tables.STEP, (s.name,), tables.PHYSICS_KEY, form.Entry(
+                line=f"{tables.PHYSICS_KEY} = {tables.spell([p.name for p in s.physics])}", own=True))
+            for p in s.physics:
+                for key, value in ((tables.FORMULATION, p.formulation), (tables.UNKNOWN, p.unknown)):
+                    put(tables.PHYSICS, (s.name, p.name), key, form.Entry(line=f"{key} = {tables.spell(value)}",
+                                                                          own=True))
+    for index, line in enumerate(lines):
         if line.row.section is None:
             continue
         section = line.row.section
@@ -100,31 +126,27 @@ def write(writer_input: form.WriterInput) -> form.Form:
         held(section, at)
         for key, text, handles in form.spelled(line, sys.modules[__name__], _spelled):
             put(section, at, key, form.Entry(line=f"{tables.named(key)} = {text}", handles=handles))
-            row = form.parameter(line, handles, heading(section, at), key, text)
-            if row is not None:
-                rows.setdefault(index, []).append(row)
+            rows.setdefault(index, []).append(form.parameter(line, handles, heading(section, at), key, text))
     order = list(writer_input.sections)
     members = []
     for section, at in sorted(entries, key=lambda s_at: (order.index(s_at[0]), s_at[1][2:], s_at[1][:2])):
         keys = tables.KEYS.get(section, ())
         listed = sorted(enumerate(entries[(section, at)]),
                         key=lambda e: (keys.index(e[1][0]) if e[1][0] in keys else len(keys), e[0]))
-        members.append(form.Section(heading=f"[{heading(section, at)}]", entries=tuple(e for _, (_, e) in listed),
-                                    handles=named.get((section, at), ())))
+        members.append(form.Section(heading=f"[{under(heading(section, at))}]",
+                                    entries=tuple(e for _, (_, e) in listed), handles=named.get((section, at), ())))
     calls: dict[str, list[form.Option]] = {}
-    for o in writer_input.options:
+    for o in options:
         calls.setdefault(o.place, []).append(o)
     yours: list[form.Row] = []
     for call, held_ in calls.items():
         said = tables.options_heading(call)
-        members.append(form.Section(heading=f"[{said}]", entries=tuple(
+        members.append(form.Section(heading=f"[{under(said)}]", entries=tuple(
             form.Entry(line=f"{tables.named(o.name)} = {tables.spell(o.value.value)}", handles=(o.value.handle,))
             for o in held_)))
         yours += [form.Row(handle=o.value.handle, section=said, keyword=o.name, default=None,
                            asked=tables.spell(o.value.value)) for o in held_]
-    return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT)},
-                     command=COMMAND, writes=writer_input.writes,
-                     parameters=(*(r for i in sorted(rows) for r in rows[i]), *yours))
+    return members, [*(r for i in sorted(rows) for r in rows[i]), *yours]
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`

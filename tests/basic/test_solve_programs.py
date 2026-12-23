@@ -6,6 +6,7 @@ with no solver."""
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import subprocess
@@ -21,6 +22,7 @@ from femkit.core import clock
 from femkit.programs.engines import reporting
 from femkit.programs.engines.program import main, tables
 from tests import kit
+from tests.kit import laplace, this_machine  # noqa: F401 -- fixtures
 
 
 def test_each_message_is_one_line_with_its_kind_and_moment_as_the_event_logs_write_them(tmp_path):
@@ -205,3 +207,131 @@ def test_a_solve_entry_whose_modules_fail_to_import_ends_its_run_with_that_error
     assert ran.returncode == 1, ran.stderr
     assert [(r["kind"], r.get("engine")) for r in held[:1]] == [("start", "ngsolve")], ran.stderr
     assert held[-1]["kind"] == "error" and "libngsolve.so: cannot open shared object file" in held[-1]["message"]
+
+
+# ------------------------------------------------------------------ a loop the engine runs (translation.md § 12.2)
+
+#: Two axes that make no case, in place of the Laplace study's mesh sizes: the bias and the element's
+#: degree, each with two values, which the case's loop crosses into four sets (models.md § 5.1).
+CROSSED = ('[axes."project:definitions.bias"]\nvalues = [1, 2]\nunit = "V"\n\n'
+           '[axes."study:potential_distribution:numerics.element.degree"]\nvalues = [1, 2]')
+#: The point at which the test's own library raises: 1 V at degree 2, the set `RAISED`.
+RAISES = (1.0, 2)
+#: Each set of `CROSSED`, named by its values (jobs.md § 5.6), with the right side's value and the
+#: element's degree it is solved at; `RAISED`, the one at `RAISES`.
+AT = {"bias-1V-degree-1": (1.0, 1), "bias-2V-degree-1": (2.0, 1), "bias-1V-degree-2": (1.0, 2),
+      "bias-2V-degree-2": (2.0, 2)}
+RAISED = "bias-1V-degree-2"
+
+
+class _Looped(_Library):
+    """An engine's library of the test's own for a loop: its solve reads the right side's held value and
+    the element's degree from the tables it is handed, reports the value as the library of NGSolve does,
+    and raises at `RAISES`; its export writes the pair it solved into the file `[case]` names, where the
+    run stands, making no folder. Its `mesh` reports `[case]`'s geometry order once, in the run's own
+    messages before the sets, as femkit's library for NGSolve reports a mesh read as it is."""
+
+    def mesh(self, case: dict) -> str:
+        held = tables.table(case, tables.CASE)
+        reporting.values([(tables.heading(tables.CASE), tables.GEOMETRY_ORDER,
+                           tables.spell(held[tables.GEOMETRY_ORDER]))])
+        return "the mesh"
+
+    def solve(self, case: dict, step: str, mesh, parts: list) -> dict:
+        (physics,) = case["steps"][step]["physics"]
+        section = tables.heading(tables.FIXED, step, physics, "right")
+        value = tables.groups(case, tables.FIXED, step, physics)["right"][tables.VALUE]
+        reporting.values([(section, tables.VALUE, tables.spell(value))])
+        degree = tables.table(case, tables.NUMERICS, step)[tables.DEGREE]
+        if (value, degree) == RAISES:
+            raise ValueError("the test's own library raises at 1 V, degree 2")
+        return {"potential": [value, degree]}
+
+    def export(self, case: dict, mesh, fields: dict) -> None:
+        Path(self.setting(case, None, None, tables.EXPORT)).write_text(json.dumps(fields["potential"]))
+
+
+def _looped_run(laplace: Path, run: Path) -> tuple[int, Path, list[str]]:
+    """The Laplace study, its loop `CROSSED`, prepped for NGSolve; its solve's prepared files copied into
+    ``run`` as a run's opener copies them, and femkit's main loop run there on its tables with the
+    test's own library: its exit, the solve's stage folder, and the sets its tables name."""
+    from femkit.programs import documents
+    study = laplace / "studies" / "potential_distribution.toml"
+    text = study.read_text()
+    start = text.index('[axes."mesh:uniform:size"]')
+    study.write_text(text[:start] + CROSSED + text[text.index("\n\n", start):])
+    kit.apply("study.prep", project="laplace_square", study="potential_distribution", engine="ngsolve")
+    (solve,) = [n for n in kit.run("study.flow", project="laplace_square", study="potential_distribution",
+                                   engine="ngsolve").graph.nodes if n.kind == "solve"]
+    folder = kit.folder_of(solve)
+    from femkit.jobs import runs
+    for name in runs.request_of(kit.ctx(), folder).inputs:
+        placed = run / documents.copied_in_run(name)
+        placed.parent.mkdir(parents=True, exist_ok=True)
+        placed.write_bytes((folder / name).read_bytes())
+    names = tomllib.loads((run / "tables.toml").read_text())["case"]["sets"]
+    module = SimpleNamespace(parts=lambda case, step, physics, mesh, fields: [])
+    with kit.inside_folder(run):
+        exit = main.main("an engine of the test's own", lambda: (_Looped(), {"electrostatics": module}.__getitem__),
+                         ["tables.toml", "messages.jsonl"])
+    return exit, folder, names
+
+
+def test_the_main_loop_solves_each_set_of_a_loop_the_engine_runs_at_its_own_values_into_its_own_folder(
+        laplace, this_machine, tmp_path):
+    """Fails if femkit's main loop, on tables prep wrote for a loop the engine runs, solves a set at
+    another set's values, exports a set's fields outside that set's own folder, or stops at a set whose
+    steps raise instead of going on and failing the run (translation.md § 12.2: "lays that set's entries
+    over the tables … exports the fields into the set's own folder"; "A set whose steps raise ends that
+    set … The run fails where any set failed"; models.md § 9.1, "Where it says `engine`": "The one form
+    holds every set")."""
+    run = tmp_path / "run"
+    run.mkdir()
+    exit, _, names = _looped_run(laplace, run)
+    assert exit == 1
+    exported = {n: tuple(json.loads((run / n / "nodes.npz").read_text())) for n in names
+                if (run / n / "nodes.npz").exists()}
+    assert exported == {n: at for n, at in AT.items() if n != RAISED}
+
+
+def test_the_status_of_a_loop_the_engine_runs_gives_each_set_its_record_and_fails_the_run_naming_the_set(
+        laplace, this_machine, tmp_path):
+    """Fails if the status of a loop the engine runs, run as the solve's check from femkit's zip, does
+    not give each set a record of its own in its folder, with that set's outcome, reason and values
+    used, or does not fail the run naming the failed set in a run of sets' words (translation.md
+    § 12.5: "it gives a record for each set, from that set's messages, with the values the run's own
+    report for every set, its mesh's, in the set's folder, and the run's own from the run's, which
+    fails where a set is short of done, said in the words of a run of sets"; models.md § 9.1; jobs.md
+    § 5.6); or if a set's record lacks a value the run's own messages report for every set, as the
+    mesh's geometry order (models.md § 9.1: "from that set's messages and the values it used"); or if
+    the run door reads a set of it in other words than `set.toml`'s rows give from the record the
+    status wrote in its folder: the raising set `failed`, every other `done`, the word the verdict
+    names (jobs.md § 5.6)."""
+    from femkit.core.sentence import Sentence
+    from femkit.jobs import runs
+    from femkit.programs import documents
+    from femkit.programs.engines import parsing
+    run = tmp_path / "run"
+    run.mkdir()
+    exit, folder, names = _looped_run(laplace, run)
+    check = runs.request_of(kit.ctx(), folder).check
+    parser = check[2]
+    ran = subprocess.run([sys.executable, *kit.staged(parser, run), *check[3:]], cwd=run, capture_output=True,
+                         text=True, env={**os.environ, documents.COMMAND_STATUS: str(exit)})
+    assert ran.returncode == 0, ran.stderr
+    assert documents.read(str(run / "status.json"), "status")["outcome"] == parsing.FAILED
+    held = {n: documents.read(str(run / n / "status.json"), "status") for n in names}
+    right = parsing.used("steps.potential.electrostatics.fixed.right", "value")
+    assert {n: r["outcome"] for n, r in held.items()} == \
+        {n: parsing.FAILED if n == RAISED else parsing.FINISHED for n in AT}
+    assert "the test's own library raises" in str(Sentence.of(held[RAISED]["reason"]))
+    assert {n: r["used"][right] for n, r in held.items()} == {n: tables.spell(value) for n, (value, _) in AT.items()}
+    order = parsing.used(tables.heading(tables.CASE), tables.GEOMETRY_ORDER)
+    asked = tables.spell(tomllib.loads((run / "tables.toml").read_text())["case"][tables.GEOMETRY_ORDER])
+    assert {n: r["used"].get(order) for n, r in held.items()} == {n: asked for n in names}
+    checked = documents.read(str(run / "checked.json"), documents.CHECKED)
+    assert not checked["passed"]
+    assert kit.apart(Sentence.of(checked["reason"]["sentence"]), "set", "word") == [RAISED, "failed"]
+    loop = runs.request_of(kit.ctx(), folder).loop
+    assert {n: runs.set_word(kit.ctx(), run / n, loop).value for n in names} == \
+        {n: "failed" if n == RAISED else "done" for n in names}

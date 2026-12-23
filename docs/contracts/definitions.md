@@ -491,9 +491,8 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
     decision 5).
 
   `engine` is declared only where measured. Elmer's is `femkit`: whether
-  Elmer loops in one run of its own is not measured. NGSolve's is `femkit`
-  today, and `engine` with plan § 4, T, slice 2, step 8, which is not built
-  yet. Its own loop is measured: on 2026-12-17, NGSolve 6.2.2606, the
+  Elmer loops in one run of its own is not measured. NGSolve's is `engine`,
+  its own loop measured: on 2026-12-17, NGSolve 6.2.2606, the
   layered slab on one Netgen mesh of 501 nodes, its bias and a layer's
   permittivity varied over 40 sets, each set's space, forms and direct
   solve built anew on the mesh read once:
@@ -504,8 +503,6 @@ cut = ["ElmerGrid", "2", "2", "{mesh}", "-metis", "{ranks}"]   # the mesh cut fo
     100.0 MiB after the 40th;
   - each set after the first took 0.004 s, where a process for one set
     takes 1.8 s on the workstation measured, its environment entered.
-
-  Until step 8 is built, a route declaring `engine` does not load.
 - **The cut**, `[route.solve] cut`, is for an engine that reads a mesh cut
   into one part per process. It is the command that cuts the solve's mesh
   for the process count prep fixed, rendered by the one closed list of what

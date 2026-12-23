@@ -9,7 +9,9 @@ group the lines name, with its dimension and its level; the artifact types its s
 engine's sections, each with what it is written for, which its grammar places each line by; its
 lines, in the order the match gives them; and the engine's own options your study states under its
 name (`Option`), each with its place, its group where it is a group's, its name and its value, handed
-as written, which the grammar places its own way. A line (`Line`) is one value of the case, a fixed line
+as written, which the grammar places its own way; and, for a loop the engine runs, each set (`Set`) by
+its name, with its lines whose values differ from the first set's, each value's handle the set's own,
+which the grammar places under the set's name. A line (`Line`) is one value of the case, a fixed line
 or a default, with the row of the engine's map it is written by (`MapRow`): its section, its keyword
 or its word, its sign, its unit and its hook, or, for a line the engine lacks, why (`lacks`). Each
 value it spells is a `Value` with its handle — the name the writer spells it by — converted into its
@@ -170,10 +172,22 @@ class Option:
 
 
 @dataclass(frozen=True)
+class Set:
+    """One set of a loop the engine runs (models.md § 9.1, "Where it says `engine`"): its name, and
+    its lines whose values differ from the first set's, each value's handle the set's own, so the
+    writer spells each under the set's name. It holds no option: an option is handed as written, and
+    no axis varies it (models.md § 13, `bad-axis`), so every set's are the first set's."""
+
+    name: str
+    lines: tuple[Line, ...] = ()
+
+
+@dataclass(frozen=True)
 class WriterInput:
     """What an engine's parser's write is handed (models.md § 9.1). Its lines hold a line the engine
     lacks too, so a held-back solve's record holds it (translation.md § 5); the grammar is never
-    handed one, since its solve is held back (§ 7)."""
+    handed one, since its solve is held back (§ 7). For a loop the engine runs, its lines and options
+    are the first set's, and its sets each set's lines that differ from them."""
 
     steps: tuple[Step, ...]
     dimension: int
@@ -183,12 +197,14 @@ class WriterInput:
     sections: dict[str, str]             # its input's sections, the closed list, in their order, each with what it
     #   is written for, one of `WRITTEN_FOR` (translation.md § 6.4): the grammar's, never part of a solve's record
     options: tuple[Option, ...] = ()     # the engine's own options, by place, group and name
+    sets: tuple[Set, ...] = ()           # a loop the engine runs: each set, in order (models.md § 9.1)
     schema: int = SCHEMA
 
     def values(self) -> list[Value]:
         """Every value handed, each spelled by an entry (models.md § 9.1)."""
         return [*(g.value for g in self.groups), *(v for line in self.lines for v in line.spelled),
-                *(o.value for o in self.options)]
+                *(o.value for o in self.options),
+                *(v for s in self.sets for line in s.lines for v in line.spelled)]
 
 
 @dataclass(frozen=True)
@@ -292,9 +308,10 @@ def placed(line: Line, written_for: str) -> tuple[str | None, ...]:
 
 #: The fields of what a writer is handed that a solve's record holds none of (workflow.md § 4; models.md
 #: § 9.4): the words femkit writes beside each value — its origin, a default's reason — the engine's
-#: sections, which are its grammar's, and the schema of this module. Fields of femkit's dataclasses,
-#: never a key of a table, which may be a name of the person's.
-UNRECORDED = {(Value, "origin"), (WriterInput, "sections"), (WriterInput, "schema")}
+#: sections, which are its grammar's; the sets of a loop the engine runs, which prep composes from
+#: each set's own writer input, the record holding each whole; and the schema of this module. Fields
+#: of femkit's dataclasses, never a key of a table, which may be a name of the person's.
+UNRECORDED = {(Value, "origin"), (WriterInput, "sections"), (WriterInput, "sets"), (WriterInput, "schema")}
 
 
 def recorded(writer_input: WriterInput) -> dict:

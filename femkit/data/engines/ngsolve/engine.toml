@@ -41,7 +41,7 @@ stages = [{ kind = "mesh", tool = "given" }, { kind = "convert", tool = "readgms
 
 [route.solve]
 kind = "solve"
-loop = "femkit"                       # each set of a case's loop its own input, run in turn (jobs.md § 5.6)
+loop = "engine"                       # its own main loop runs every set in one run (translation.md § 12.2)
 
 # The rows of femkit's own values (translation.md § 6.4), each under its key in `[case]`: the mesh's
 # file; the coordinates' scaling from your drawn unit to metres, by which the library writes each node's

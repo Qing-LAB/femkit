@@ -9,8 +9,9 @@ library find each section by it, in a run.
                                                  report's file, the dimension, the coordinates'
                                                  scaling, the geometry order of the mesh, the
                                                  geometry's shapes' file where the route gives them,
-                                                 the steps in the order to solve them, and the file
-                                                 the solve exports to
+                                                 the steps in the order to solve them, the file
+                                                 the solve exports to, and, for a loop the engine
+                                                 runs, its sets in their order
     [constants]                                  the case: each constant the physics take, by its name
     [steps.<step>]                               a step: its kind, its physics and the steps it takes from
     [steps.<step>.numerics]                      a step: its element, its order and its solver
@@ -24,6 +25,10 @@ library find each section by it, in a run.
     [options.<call>]                             the case: your own options for one call of the engine's
                                                  library, by the call's name, each handed to it as a
                                                  keyword argument as written, after femkit's own
+    [sets.<set>.<heading>]                       a loop the engine runs: each set's entries that differ
+                                                 from the first set's, under the heading of their own
+                                                 table below the set's name; `[case] sets` names the
+                                                 sets in their order
 
 So a physics is never named as a key or a section of its step: `kind`, `physics`, `takes_from`,
 `numerics` (`taken`).
@@ -64,13 +69,13 @@ STEPS = "steps"
 #: are the properties, by their names in the property list, and `[constants]`' the constants, by the
 #: formulation's names; `natural` holds none. `[case]`'s shapes stand where the route gives them
 #: (translation.md § 12.1).
-SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, GEOMETRY_ORDER, SHAPES, STEPS_KEY, EXPORT = (
-    "schema", "mesh", "report", "dimension", "scaling", "order", "shapes", "steps", "export")
+SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, GEOMETRY_ORDER, SHAPES, STEPS_KEY, EXPORT, SETS_KEY = (
+    "schema", "mesh", "report", "dimension", "scaling", "order", "shapes", "steps", "export", "sets")
 KIND, PHYSICS_KEY, TAKES_FROM = "kind", "physics", "takes_from"
 FORMULATION, UNKNOWN, MEANING = "formulation", "unknown", "meaning"
 ELEMENT, DEGREE, SOLVER = "element", "order", "solver"
 VALUE = "value"
-KEYS = {CASE: (SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, GEOMETRY_ORDER, SHAPES, STEPS_KEY, EXPORT),
+KEYS = {CASE: (SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, GEOMETRY_ORDER, SHAPES, STEPS_KEY, EXPORT, SETS_KEY),
         STEP: (KIND, PHYSICS_KEY, TAKES_FROM),
         NUMERICS: (ELEMENT, DEGREE, SOLVER), PHYSICS: (FORMULATION, UNKNOWN, MEANING), FIXED: (VALUE,), FLUX: (VALUE,),
         SOURCE: (VALUE,), NATURAL: ()}
@@ -81,6 +86,10 @@ taken = frozenset({*KEYS[STEP], NUMERICS})
 #: The table of your own options, a table for each call of the engine's library by the call's name
 #: (translation.md § 12.1): beside the sections, never one of them, since no row of a map writes in it.
 OPTIONS = "options"
+
+#: The table of a loop the engine runs, a table for each set by the set's name, each holding the set's
+#: entries that differ from the first set's, each under its own table's heading (translation.md § 12.1).
+SETS = "sets"
 
 #: A key TOML writes bare.
 BARE = re.compile(r"[A-Za-z0-9_-]+")
@@ -149,6 +158,27 @@ def options(case: dict, call: str) -> dict:
     """Your own options for ``call`` in the tables ``case``, each by its name, as written; none where
     the tables hold none."""
     return _at(case, (OPTIONS, call)) or {}
+
+
+def set_heading(name: str, heading_: str) -> str:
+    """The heading of a table at the set ``name`` of a loop the engine runs, its own heading
+    ``heading_`` below the set's name, as the tables write it: `sets.bias-2V.steps.potential.…`."""
+    return ".".join((named(SETS), named(name), heading_))
+
+
+def at_set(case: dict, name: str) -> dict:
+    """The tables ``case`` at the set ``name`` of a loop the engine runs, one `[case] sets` names
+    (translation.md §§ 12.1, 12.2): the set's own table laid over the tables as read, table by table,
+    each of its values in the place of the one it differs from; the sets' table left out."""
+    return _laid({k: v for k, v in case.items() if k != SETS}, _at(case, (SETS, name)) or {})
+
+
+def _laid(under: dict, over: dict) -> dict:
+    """``over`` laid over ``under``, table by table: each value of ``over`` in its place."""
+    out = dict(under)
+    for key, value in over.items():
+        out[key] = _laid(out[key], value) if isinstance(value, dict) and isinstance(out.get(key), dict) else value
+    return out
 
 
 def _at(case: dict, names: tuple[str, ...]) -> dict | None:

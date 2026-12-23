@@ -480,8 +480,8 @@ class RunRow(Model):
                        json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.2"})
     words: str = Field(default="", description="what its records say of it")
-    sets: dict[str, int] = Field(default_factory=dict, description="for a run of sets, how many sets it holds, and "
-                                 "how many have each word", json_schema_extra={"doc": "jobs.md § 5.6"})
+    sets: dict[str, int] = Field(default_factory=dict, description="for a run of a case's loop, how many sets it "
+                                 "holds, and how many have each word", json_schema_extra={"doc": "jobs.md § 5.6"})
 
 
 class FileRun(RunRow):

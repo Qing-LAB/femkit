@@ -191,7 +191,9 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     runs every set of its loop inside its one solve, on its one mesh"; § 5.2: "femkit calls the
     function once for each set of its case's loop"; § 10.1: "Its outputs are each observable's typed
     value over the loop's dimensions"; § 3: "The case's point is its values of the axes that make
-    cases, never its ID"; §§ 10.1, 3: a coordinate's declared unit)."""
+    cases, never its ID"; §§ 10.1, 3: a coordinate's declared unit); or if the solve's run does not
+    count both sets done, read from each set's own record, whichever way its engine runs the loop
+    (jobs.md § 5.6: "The count is shown wherever the run is shown"; translation.md § 12.2)."""
     from femkit.results.readings import Observed
     root = tmp_path / "projects"
     project = kit.copy_template(root, "laplace_square", "square")
@@ -216,6 +218,7 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     (run,) = solve.glob("run-*")
     assert sorted(p.name for p in run.iterdir() if p.is_dir() and p.name.startswith("bias-")) == \
         ["bias-1000mV", "bias-2000mV"]
+    assert kit.run("job.status", dir=str(solve)).runs[0].sets == {"sets": 2, "done": 2}
     every = kit.run("result.show", **next_call(step, "result.show"))
     (case,) = {r.case for r in every.rows}
     shown = kit.run("result.show", **{**next_call(step, "result.show"), "case": case})

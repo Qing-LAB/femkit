@@ -335,7 +335,7 @@ class CardWords(Model):
     environment: str = Field(description="the label of the environment it runs in")
     converged: str = Field(description="the label of whether its newest run's solver converged, for a solve")
     read: str = Field(description="the label of the run its newest run read of each stage it takes from")
-    sets: str = Field(description="the label of a run of sets' count, for a solve running its case's loop")
+    sets: str = Field(description="the label of a loop's count, for a solve running its case's loop")
     loop: str = Field(description="the label of a case's loop on its solve: the loop's axes and how many sets it "
                                   "runs", json_schema_extra={"doc": "workflow.md § 3"})
     looped: templated("axes", "sets") = Field(description="the loop's words: its `{axes}` and how many `{sets}` it "

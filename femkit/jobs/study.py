@@ -634,12 +634,14 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
 
 def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput]:
     """A solve's input, in prep's plan (models.md § 9.1): one for each set of its case's loop, in
-    order — one where it has none — its engine's parser's write handed the lines the match gave at
-    that set — run here once for each, and nowhere else (workflow.md § 4) — its form rendered by
-    femkit and checked against femkit's own list."""
+    order — one where it has none, or where its engine runs the loop itself, its writer input every
+    set's (`inputs.engine_loop_input`) — its engine's parser's write handed the lines the match gave at that
+    set — run here once for each, and nowhere else (workflow.md § 4) — its form rendered by femkit
+    and checked against femkit's own list."""
     definition = p.c.engines[p.req.engine]
+    handed = [inputs.engine_loop_input(s.sets, s.writer_input)] if s.own_loop else s.writer_input
     out = []
-    for one in s.writer_input:
+    for one in handed:
         f = definition.parser_module.write(one)
         rendered = inputs.render(f, one)
         inputs.check(one, f, rendered, definition)
@@ -1124,9 +1126,9 @@ def _inputs(p: Prep) -> list[PrepInput]:
     out: list[PrepInput] = []
     first: dict[str, tuple[str, str]] = {}
     written = {s.address for s, _, does in p.rows if stages.WRITE in does}
-    sets = {s.address: s.sets for s in p.derived.stages.values()} if p.derived is not None else {}
+    each = {s.address: s.each_input for s in p.derived.stages.values()} if p.derived is not None else {}
     for address, held in [(a, g) for a, g in p.inputs.items() if a in written]:
-        for n, given in zip(sets.get(address) or [None], held):
+        for n, given in zip(each.get(address, [None]), held):
             for name, r in given.rendered.items():
                 name = f"{n}/{name}" if n else name
                 base = name.rpartition("/")[2]
@@ -1536,15 +1538,17 @@ def _install_said(install: runs.RunInstall) -> Sentence:
     return documents.install_said(held | {k: cases.short(v) for k, v in digests.items() if v is not None})
 
 
-def _run_outcome(ctx: Context, run: Path) -> str:
+def _run_outcome(ctx: Context, seen: runs.RunSeen) -> str:
     """A solve run's run-status record in words (models.md § 9.1): its outcome, whether it
-    converged, each result norm; nothing for a run that holds none."""
-    held = flow.run_status(ctx, run)
+    converged — in a loop the engine runs, every set's, as `study flow` says it (`flow.run_converged`)
+    — each result norm; nothing for a run that holds none."""
+    held = runs.run_status(ctx, seen.run)
     if not held.there:
         return ""
     if not held.reads:
         return f"its run-status record {held.problem}"
-    said = [held.value.outcome, f"{catalogue.stages(ctx).shown.converged}: {flow.converged(held)}"]
+    said = [held.value.outcome,
+            f"{catalogue.stages(ctx).shown.converged}: {flow.run_converged(ctx, seen) or flow.NOT_REPORTED}"]
     said += [f"result norm of {s} {number_text(n)}" for s, n in held.value.norm.items()]
     return ", ".join(filter(None, said))
 
@@ -1610,7 +1614,7 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
             runs_.append(ShownRun(stage=_short(made.kind, f.id), run=r.name, shows=observed_.shows,
                                   state=observed_.state.value,
                                   words=observed_.words, read=flow.read_in_words(ctx, r),
-                                  outcome=_run_outcome(ctx, r)))
+                                  outcome=_run_outcome(ctx, observed_)))
     held = written[study_name][case_id]
     part = opened.parts.get(str(Address(opened.layout.kind_of(study.KEY), study_name)))
     point = held if isinstance(held, str) else cases.at_point(

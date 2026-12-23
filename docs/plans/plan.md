@@ -259,12 +259,10 @@ has not given yet; such an item is built only after it.
 
 **The translation, the rest (T)**
 
-15. [ ] Slice 2's remaining steps, 8 to 10, one after another (§ 4, T,
-    "Slice 2"): NGSolve's own loop over a case's sets, measured to run in
-    one process, `loop = "engine"` (`definitions.md` § 4; `jobs.md` § 5.6;
-    ADR 0032 decision 3); and what slice 1 carried: the monitor reading an
-    engine's progress and warning when the wall is near (`jobs.md` § 4.3).
-    Steps 1 to 7 are built. L.
+15. [ ] Slice 2's remaining steps, 9 and 10, one after another (§ 4, T,
+    "Slice 2"): what slice 1 carried, the monitor reading an engine's
+    progress and warning when the wall is near (`jobs.md` § 4.3); and the
+    slice's close. Steps 1 to 8 are built. M.
 16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
@@ -509,7 +507,7 @@ item that takes it:
 what NGSolve needs beyond its first route, the two engines' solves of one
 study compared case by case, and what slice 1 carried. The person agreed
 its steps on 2026-12-17 ("your recommendations, go ahead"), and step 4b on
-2026-12-18. Steps 1 to 7 are built; the rest
+2026-12-18. Steps 1 to 8 are built; the rest
 are built one after another, each with one test design, one builder and
 one review, to the contract text step 1 wrote. No environment changes: what
 each step uses is in `ngsolve` 6.2.2606 and `gmsh` 4.15.2 as installed
@@ -531,26 +529,23 @@ handed to it alone as written (`mesh.md` § 1; `models.md` § 5.1). On
 the mesh's, `mesh.md`, moved out of `geometry.md`, and the
 translation's, `translation.md`.
 
-8. [ ] **NGSolve's own loop over a case's sets**, `loop = "engine"`
-   (`definitions.md` § 4; `translation.md` § 12; `jobs.md` § 5.6): the
-   tables holding every set, the main loop reading the mesh once and
-   running each set into its own folder, a status record for each set.
-   *Acceptance:* the engine tier's loop over the bias holding for NGSolve
-   as one engine run holding both sets' folders, each set's form within
-   round-off of φ = bias · x, `result show` as before; a set that fails
-   leaving the run failed, naming the set. M–L.
 9. [ ] **The monitor: an engine's progress, and the wall near** (`jobs.md`
    § 4.3; `models.md` § 9.1): the parser's reading pass, `progress`, a
    member of its API, which its status ends, read by the monitor through
    the parser its request names; a run of sets read through
    `programs/stages/sets.py`; `progress.json`, shown by `job status` and
-   `case show`; the warning once, on a scheduler alone. *Acceptance:* a
-   solve's monitor recording its progress in the engine's terms for Elmer
-   and NGSolve, and its sets for a loop; `job status` of a running solve
-   and `case show` of its stage showing how far it has got; on this
-   workstation no warning; the warning itself with M4, where a scheduler
-   holds a job to its wall. After step 8, so it reads both kinds of loop.
-   M.
+   `case show`; the warning once, on a scheduler alone. A set of a loop
+   the engine runs is read from its record, which the run's check writes;
+   so a run stopped before its check (`job cancel`, a wall reached) leaves
+   every set it started reading `running`, the sets it finished too. This
+   step reads each set's end from its messages, so no set of an ended run
+   reads `running` (the person, 2026-12-23: "yes, leave it to step 9").
+   *Acceptance:* a solve's monitor recording its progress in the engine's
+   terms for Elmer and NGSolve, and its sets for both kinds of loop; `job
+   status` of a running solve and `case show` of its stage showing how far
+   it has got; an NGSolve loop stopped by `job cancel` with no set reading
+   `running`; on this workstation no warning; the warning itself with M4,
+   where a scheduler holds a job to its wall. M.
 10. [ ] **The slice's close**: both demos and that component in Elmer
     and NGSolve, compared by `result compare`; the manual's chapter 3 (a
     component's own mesh in each engine, order 2) and chapter 7 (`result compare`'s example printed by the
@@ -1474,6 +1469,19 @@ with no user went into 14i's cleanup (§ 4).
   tier), and the configuration checks catching only a file that does not load
   (no door makes `settings.load` fail otherwise); each gets its test when a
   door reaches it.
+- **A loop the engine runs keeps a first set's line a later set does not
+  write** (slice 2, step 8's review): its one writer input is the first
+  set's lines with each set's differing lines over them
+  (`models/inputs.py`, `engine_loop_input`, each line matched by where it
+  is written and what states it, its keyword and word among them), so a
+  line the first set writes and a later set does not — a row or default
+  whose `when` names a choice an axis varies, or a row whose keyword or
+  word differs between such choices — stays at the later set. No engine
+  reaches it today: NGSolve's only `when`s name the solver's kind, which no
+  axis can vary (a text, `bad-axis-value`), and its rows for a choice an
+  axis can vary, the element's degree, write one keyword and one word.
+  Fixed when an engine whose route says `engine` gains such a row or
+  default: each set states every line it lacks, or its tables say so.
 - **A written file's head has two homes**, left by R1's answers' step
   review (2026-12-02): the theme templates' prose `config init` writes is
   read from the command line's own declaration (`commandline.toml`,

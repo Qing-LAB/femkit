@@ -545,6 +545,7 @@ outputs = ["mesh.msh", "regions.json"]           # what its tool promises; made 
 check = ["{python}", "{zip}", "programs/stages/check_mesh.py", "recipe.json", "regions.json"]   # the tool's check of them
 shares = [{ folder = "../../geometry/3f2a…", file = "geometry.xao" }] # what it takes from an earlier stage
 sets = ["wavelength-500nm", "wavelength-600nm"]  # a run of sets, each set's input in sets/<name>/ (§ 5.6)
+loop = "engine"                                  # or the engine's own loop, every set in one engine run (§ 5.6)
 before = ["{python}", "{zip}", "programs/stages/check_groups.py", "on_groups.json", "{share:groups.json}", "before.json"]   # run before the command; must pass; writes before.json
 parser = "programs/engines/elmer/parser.py"                       # a solve's: its engine's parser, which the monitor reads its run through (§ 4.3)
 ```
@@ -1762,7 +1763,7 @@ row that holds gives it:
 
 | # | word | when |
 |---|---|---|
-| 1 | **done** | it ran and its check passed, so `outputs.json` lists its outputs. For a solve, the check reads the set's entry in the engine's status |
+| 1 | **done** | it ran and its check passed, so `outputs.json` lists its outputs. For a solve, the check reads the set's own run-status record ([`models.md`](models.md) § 9.1) |
 | 2 | **failed** | its command did not exit 0, or it stopped before its end |
 | 3 | **not done** | it ran to its end and its check did not pass |
 | 4 | **running** | it started and has not ended: it has `started.json` and no `ended.json` |
@@ -1778,8 +1779,8 @@ A set **short of done** is failed, not done or not run.
   (`femkit/data/states/run.toml`). The run writes its own `ended.json` and
   `checked.json` from its sets.
   - The run exits 0, and its check passes, once every set is done.
-  - Otherwise its check names the first set that is short of done, in
-    order, by its word and the reason, for example *wavelength-650nm:
+  - Otherwise its check, `set-short`, names the first set that is short of
+    done, in order, by its word and the reason, for example *wavelength-650nm:
     failed -- exit 1*. Where more than one set is short of done, it adds
     *k of N sets short of done*.
 - **The count** is shown wherever the run is shown: `job status`,
@@ -1812,11 +1813,21 @@ Where it departs from the earlier tool:
   warning ([`models.md`](models.md) § 9.1).
 
 A solve whose engine loops by itself (`engine`) is one engine run, never a
-run of sets. Each set's state is read by `set.toml`'s rows from that set's
-entry in the run-status record ([`models.md`](models.md) § 9.1), so it is
-said in the same words, and launching it again runs every set. Which
-engine's route says which is [`definitions.md`](definitions.md) § 4's. Not
-built yet (plan § 4, T, slice 2, step 8).
+run of sets. Its request names its sets as a run of sets' does, and says
+so, `loop = "engine"`; its run starts the engine once, and the engine
+writes each set's files in the set's folder below the run's. Its input
+lies in the stage folder once, every set in it, with one `on_groups`
+holding every set's, which its groups check reads once
+([`geometry.md`](geometry.md) § 5.1, item 4); each set's own
+`parameters` lies in `sets/<name>/`, as a run of sets' does. Its check
+runs once, handed each set's outputs below the set's folder. Each set's
+state is read by `set.toml`'s rows from that set's run-status record, in
+its folder ([`models.md`](models.md) § 9.1), so it is said in the same
+words: done where its record reads and does not say the set failed,
+failed where it says it failed or does not read, running where its
+messages are there and its record is not, not run where neither is. The run's check names the first set short of done
+in the same words. Launching it again runs every set. Which engine's
+route says which is [`definitions.md`](definitions.md) § 4's.
 
 ## 6. Rules
 

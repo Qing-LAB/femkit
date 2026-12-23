@@ -2284,11 +2284,13 @@ for every engine (`documents.py`, `status`). It is what the page and
   for every parser and for the solve's check, which joins each parameters
   row to what was used by it;
 - `norm`: a result norm by each solve, where the engine gives one;
-- `sets`: for a loop the engine runs, an entry for each set, by its name,
-  holding that set's outcome, exit, reason, steps, iterations, convergence,
-  values used and norm, as the fields above hold the run's. `set.toml`'s
-  rows read a set's state from it ([`jobs.md`](jobs.md) § 5.6). Not built
-  yet (plan § 4, T, slice 2, step 8).
+- for a loop the engine runs, each set has a record of its own, of this
+  shape, in the set's folder, from that set's messages and the values it
+  used: `set.toml`'s rows read a set's state from it, and the read takes
+  it as it takes a set's of a run of sets ([`jobs.md`](jobs.md) § 5.6).
+  The run's own record holds what ran before the first set and after the
+  last, and fails where a set is short of done, naming the first such
+  set as a run of sets does.
 
 Elmer's parser fills it from Elmer's own log, in the forms measured
 2026-11-28 with Elmer 26.2:
@@ -2431,13 +2433,15 @@ framework:
   its count and its launch again are [`jobs.md`](jobs.md)'s. The status is
   read for each set.
 - **Where it says `engine`**, the writer input holds the case with every
-  set. Each set's values are its parameters, and each set's origin is its
-  place. The one form holds every set: for an engine whose input is a
-  program, the tables hold each set's entries that differ from the first
-  set's ([`translation.md`](translation.md) § 12.1). The engine runs every
-  set in one run, and writes each set's files in the folder femkit names
-  for it. Its status gives a record for each set. Not built yet (plan § 4,
-  T, slice 2, step 8).
+  set: the first set's lines, and each set's lines by its name. Each set's
+  values are its parameters, and each set's origin is its place. A line of
+  a set whose values differ from the first set's is handed under the
+  set's name, so femkit's check holds the writer to spelling it there, and
+  every other line once. The one form holds every set: for an engine whose
+  input is a program, the tables hold each set's entries that differ from
+  the first set's ([`translation.md`](translation.md) § 12.1). The engine
+  runs every set in one run, and writes each set's files in the folder
+  femkit names for it. Its status gives a record for each set.
 
 A case with no loop is one set, and its solve's run holds no set's folder.
 The read gives one standard form for each set. Which way each engine's
@@ -2486,8 +2490,9 @@ branch of the framework.
   - a block, as it is.
 
   Then it writes one block of its own, the **parameters** block: each
-  row's default and what the case asks, fenced by markers declared once in
-  `femkit/programs/engines/form.py`. So a person opening the input reads where each
+  row's default and what the case asks, and, for a loop the engine runs,
+  each set's own rows after the first set's, each said at its set, fenced
+  by markers declared once in `femkit/programs/engines/form.py`. So a person opening the input reads where each
   value came from beside the value, with no record to look up.
 - **It runs at prep, in femkit's own process**, as a declared pure
   computation of the plan ([`api.md`](api.md) § 3). `study prep`'s stages

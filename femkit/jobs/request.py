@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import re
 from pathlib import PurePosixPath
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, Field, ValidationInfo, field_validator, model_validator
 
 from femkit.core.schema import Model, check_arguments, matching, refuse
 from femkit.core.sentence import Sentence, parsed, say
+from femkit.definitions.engines import OWN_LOOP
 from femkit.definitions.stages import ZIP
 from femkit.programs import documents
 from femkit.models.axes import NAME_HOLDS
@@ -159,8 +160,13 @@ class JobRequest(Model):
     shares: list[Share] = Field(default_factory=list, description="files other stages made, each linked into the run "
                                                               "by its name as the run opens")
     sets: list[Annotated[str, matching(SET)]] | None = Field(
-        default=None, min_length=1, description="a run of sets: each set's name, in order, its input in "
-                                                "`sets/<name>/`, run in its own folder of the run",
+        default=None, min_length=1, description="the sets of the case's loop, each by its name, in order, each run in "
+                                                "its own folder of the run: a run of sets, each set's input in "
+                                                "`sets/<name>/`; or, with `loop`, the sets the engine runs",
+        json_schema_extra={"doc": "jobs.md § 5.6"})
+    loop: Literal[OWN_LOOP] | None = Field(
+        default=None, description="the engine runs the sets itself: one engine run, its input once, each set's files "
+                                  "and its run-status record in the set's folder",
         json_schema_extra={"doc": "jobs.md § 5.6"})
     stages: list[Folder] | None = Field(default=None, min_length=1,
                                         description="for a job: its stages' folders, by path from this one, in the order "
@@ -190,6 +196,8 @@ class JobRequest(Model):
                          for key in ("environment", "command") if getattr(self, key) is None]
             if self.next:
                 problems.append((("next",), say("a stage's folder ends with no line of its own: its job does")))
+            if self.loop is not None and self.sets is None:
+                problems.append((("loop",), say("a loop the engine runs names its sets")))
         problems += self._names((info.context or {}).get(RESERVED, frozenset()))
         problems += self._placeholders()
         refuse("JobRequest", problems)

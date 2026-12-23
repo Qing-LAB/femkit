@@ -422,10 +422,12 @@ flowchart LR
    ([`models.md`](models.md) § 4.3); the properties the formulation reads,
    and each body's value of each, at each set
    ([`materials.md`](materials.md) § 6). In a run of sets, each set's run
-   reads its own, that set's alone, so a set it stops stops alone
-   ([`jobs.md`](jobs.md) § 5.6). Each group that fixes the unknown
-   covers its pieces, and a body it holds covers its faces too, on its
-   surface and inside it ([`models.md`](models.md) § 4.3). A piece some
+   reads its own, that set's alone, so a set it stops stops alone. A
+   loop the engine runs is one run, so its check reads every set's and
+   runs once, and a set it stops stops the run ([`jobs.md`](jobs.md)
+   § 5.6). Each group that fixes the unknown covers its pieces, and a
+   body it holds covers its faces too, on its surface and inside it
+   ([`models.md`](models.md) § 4.3). A piece some
    group holds reads no property, so no property is compared there, and
    none is asked of it. It stops the run before the engine, naming the
    groups:

@@ -29,7 +29,13 @@ module, none where the run wrote none — and the command's exit status, `FEMKIT
 prints the effective parameters — each row of PARAMETERS, its default, what was asked and what the
 engine used — into the check's log, and writes the verdict: passed for a run that finished, with
 the warning `not-converged` for one that finished without converging, each OUTPUT recorded; failed,
-with the record's reason, otherwise.
+with the record's reason, otherwise. Of a loop the engine runs, each set's OUTPUTs are handed below
+its folder, `SET/OUTPUT`, its run-status record among them, `SET/STATUS`, which names the set: for
+each set whose messages, `SET/MESSAGES`, are there, the parser's status fills that set's record from
+them, with the values the run's own messages report for every set, its mesh's, beside its own
+PARAMETERS, `SET/PARAMETERS`; the run's own record, STATUS, is of the run's own messages, and fails
+where it reached its end and a set is short of done, naming the first such set in the words of a run
+of sets (jobs.md § 5.6).
 
     python parser.py read READ ATTRIBUTES NODES RETURNED ROLE=PATH ...
 
@@ -215,9 +221,14 @@ def _status(parser, argv: list[str]) -> int:
         return documents.stop(say("usage: {usage}", usage="python parser.py status PARAMETERS LOG MESSAGES STATUS "
                                                          "CHECKED OUTPUTS [OUTPUT ...]"), 2)
     parameters_file, log_file, messages_file, status_file, checked, outputs, *files = argv
+    record = os.path.basename(status_file)
+    names = documents.loop_sets(files, record)                     # each set of a loop the engine runs
+    started = [n for n in names if os.path.exists(os.path.join(n, messages_file))]
     try:
-        rows = documents.read(parameters_file, documents.PARAMETERS)["rows"]
-        messages = reporting.records(messages_file)
+        rows = {n: documents.read(os.path.join(n, parameters_file), documents.PARAMETERS)["rows"] for n in started} \
+            if names else {None: documents.read(parameters_file, documents.PARAMETERS)["rows"]}
+        messages = {n: reporting.records(os.path.join(n, messages_file)) for n in started}
+        own = reporting.records(messages_file)
     except (documents.Malformed, ValueError) as exc:
         return documents.stop(documents.said(exc), 2)
     try:
@@ -226,23 +237,78 @@ def _status(parser, argv: list[str]) -> int:
     except OSError:
         log = ""
     exit = documents.command_status() if os.environ.get(documents.COMMAND_STATUS) else None   # none: run by hand
-    found = parser.status(Run(log=log, exit=exit, messages=messages))
-    missing = [f for f in files if not os.path.exists(f)] if found["outcome"] != FAILED else []
-    unwritten = say("it wrote no {files}", files=missing) if missing else None
-    if unwritten is not None:
-        found = dict(found, outcome=FAILED, reason=unwritten.data())
+    if not names:
+        found = _found(parser, Run(log=log, exit=exit, messages=own), files)
+        documents.write(status_file, documents.STATUS, found)
+        _told(found, rows[None])
+        return _judged(found, checked, outputs, [*files, status_file], _not_converged(found))
+    found, code = parser.status(Run(log=log, exit=exit, messages=own)), SOLVE_FAILED
+    below, each = documents.by_set({f: f for f in files}, names), {}
+    for n in started:
+        held = _found(parser, Run(log=log, exit=None, messages=messages[n]),
+                      [f for role, f in below[n].items() if role != record])
+        each[n] = dict(held, used={**found["used"], **held["used"]})   # and what the run used for every set
+        documents.write(os.path.join(n, record), documents.STATUS, each[n])
+        _told(each[n], rows[n], n)
+    if parser.status(Run(log=log, exit=None, messages=own))["outcome"] != FAILED:   # it reached its end: its sets
+        short = documents.short_of_done([(n, *_word(each.get(n))) for n in names])  # say how it went
+        if short is not None:
+            found, code = dict(found, outcome=FAILED, reason=short.data()), documents.SET_SHORT
     documents.write(status_file, documents.STATUS, found)
-    print("the parameters, each with its default, what the case asked and what the engine used:")
-    for row in rows:
-        value = found["used"].get(used(row["section"], row["keyword"]), "not reported")
-        print(f"  {asked(row)}, used {value}")
+    _told(found)
+    return _judged(found, checked, outputs, files, [w for n, held in each.items() for w in _not_converged(held, n)],
+                   code)
+
+
+def _found(parser, run: Run, files: list[str]) -> dict:
+    """The run-status record the parser's status gives of ``run``: failed where it wrote none of
+    ``files``, each an output its run must leave."""
+    found = parser.status(run)
+    missing = [f for f in files if not os.path.exists(f)] if found["outcome"] != FAILED else []
+    return dict(found, outcome=FAILED, reason=say("it wrote no {files}", files=missing).data()) if missing else found
+
+
+def _word(found: dict | None) -> tuple[str, Sentence | None]:
+    """A set's word in a loop the engine runs, as `set.toml`'s rows give it, from its run-status
+    record, ``found``, once the run ended (jobs.md § 5.6): done, failed with its reason, or, with no
+    record, not run."""
+    if found is None:
+        return documents.SET_NOT_RUN, documents.not_reached()
+    if found["outcome"] == FAILED:
+        return documents.SET_FAILED, Sentence.of(found["reason"]) if found["reason"] else say("it failed")
+    return documents.SET_DONE, None
+
+
+def _told(found: dict, rows: list[dict] | None = None, at: str | None = None) -> None:
+    """Into the check's log: each parameter of ``rows``, its default, what was asked and what the
+    engine used, then the outcome — at the set ``at`` of a loop the engine runs."""
+    if rows is not None:
+        print("the parameters" + (f" at {at}" if at else "") + ", each with its default, what the case asked and "
+                                                                "what the engine used:")
+        for row in rows:
+            value = found["used"].get(used(row["section"], row["keyword"]), "not reported")
+            print(f"  {asked(row)}, used {value}")
     said = Sentence.of(found["reason"]) if found["reason"] else None      # the record's reason, back whole
-    print(f"outcome: {found['outcome']}" + (f" ({said})" if said else ""))
-    reason = (SOLVE_FAILED, said or say("it failed")) if found["outcome"] == FAILED else None
-    warnings = [(NOT_CONVERGED, say("the solver did not converge: {solvers}",
-                                    solvers=[s for s, c in found["converged"].items() if c is False]))] \
-        if found["outcome"] == NOT_CONVERGED else []
-    documents.judged(checked, outputs, reason, [*files, status_file] if reason is None else [], warnings)
+    print("outcome" + (f" at {at}" if at else "") + f": {found['outcome']}" + (f" ({said})" if said else ""))
+
+
+def _not_converged(found: dict, at: str | None = None) -> list[tuple[str, Sentence]]:
+    """The warning of a run, or of its set ``at``, that finished without converging, naming its
+    solvers."""
+    if found["outcome"] != NOT_CONVERGED:
+        return []
+    solvers = [s for s, c in found["converged"].items() if c is False]
+    return [(NOT_CONVERGED, say("the solver did not converge: {solvers}", solvers=solvers) if at is None else
+             say("{set}: the solver did not converge: {solvers}", set=at, solvers=solvers))]
+
+
+def _judged(found: dict, checked: str, outputs: str, files: list[str], warnings: list,
+            code: str = SOLVE_FAILED) -> int:
+    """The verdict of the run whose record is ``found``: passed, each of ``files`` recorded, with
+    ``warnings``; failed, with the record's reason under ``code``, otherwise."""
+    said = Sentence.of(found["reason"]) if found["reason"] else None
+    reason = (code, said or say("it failed")) if found["outcome"] == FAILED else None
+    documents.judged(checked, outputs, reason, files if reason is None else [], warnings)
     return 0
 
 
@@ -258,8 +324,7 @@ def _read(parser, argv: list[str]) -> int:
     except (documents.Malformed, ValueError) as exc:
         return documents.stop(documents.said(exc), 2)
     refused: list[dict] = []
-    status = "/" + doc["status"]          # each set of the loop hands its own run-status record, below it
-    names = [role[:-len(status)] for role in given if role.endswith(status)] or [None]
+    names = documents.loop_sets(given, doc["status"]) or [None]   # each set hands its own run-status record
     for name, held in documents.by_set(given, names).items():
         files = {role: pathlib.Path(path) for role, path in held.items()}
         what = f"the read of {name}" if name else "the read"

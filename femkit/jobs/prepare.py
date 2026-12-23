@@ -626,13 +626,14 @@ def run_script(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequ
     ``t``, whose scheduler is of the kind ``kind``, entering the environment ``env`` — the one
     rendering of it, by which prep prepares a stage (`stage`) and refreshes a finished one
     (`refresh`), so a stage folder's run script and femkit's programs it runs are of one femkit
-    (§ 3)."""
+    (§ 3). A loop the engine runs is one engine run, run as any run is, never a run of sets (§ 5.6)."""
     return script.render(script.StageScript(
         name=req.name, target=script_target(t, kind), files=layout.read_once(ctx), resources=req.resources,
         environment=target_environment(ctx, t.name, t.record, env), definition=state.definition(ctx, env),
         command=tuple(req.command), check=tuple(req.check) if req.check else None, outputs=tuple(req.outputs),
         shares=tuple(req.shares), before=tuple(req.before) if req.before else None,
-        cut=tuple(req.cut) if req.cut else None, inputs=tuple(req.inputs), sets=tuple(req.sets or ()),
+        cut=tuple(req.cut) if req.cut else None, inputs=tuple(req.inputs),
+        sets=tuple(req.sets or ()) if req.loop is None else (),
         roles=carried(ctx), copies=tuple(folders.copies(ctx, list(req.inputs)))))
 
 

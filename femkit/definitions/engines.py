@@ -50,7 +50,7 @@ from pathlib import PurePosixPath
 from types import ModuleType
 from typing import Annotated, Any, Callable, Iterable, Literal, Mapping, Union
 
-from pydantic import Discriminator, Field, RootModel, Tag, field_validator, model_validator
+from pydantic import Discriminator, Field, RootModel, Tag, model_validator
 
 from femkit.core.schema import Model, allowed, classes, key_path, placeholders, refuse
 from femkit.core.sentence import Sentence, say
@@ -83,6 +83,10 @@ Table = Literal[TABLES]
 #: told the factor to metres; `drawn`, every value in your drawn unit, nothing rescaled.
 SCALED, DRAWN = "scaled", "drawn"
 Lengths = Literal[SCALED, DRAWN]
+#: How an engine's solve runs its case's loop (definitions.md § 4): `femkit`, a run of sets, each set
+#: its own engine run; `engine`, the engine's own, every set in one engine run.
+RUN_OF_SETS, OWN_LOOP = "femkit", "engine"
+Loop = Literal[RUN_OF_SETS, OWN_LOOP]
 
 
 # ------------------------------------------------------------------ femkit's keys, `keys.toml`
@@ -493,22 +497,12 @@ class Solving(Model):
     case's loop, and, for an engine that reads a mesh cut into one part per process, the cut."""
 
     kind: str = Field(description="the stage kind that realises the solve, one `stages.toml` declares")
-    loop: Literal["femkit", "engine"] = Field(description="how it runs its case's loop: `femkit`, the engine run on "
-                                              "each set in turn, a run of sets; `engine`, its own solve looping",
-                                              json_schema_extra={"doc": "definitions.md § 4"})
+    loop: Loop = Field(description="how it runs its case's loop: `femkit`, the engine run on each set in turn, a "
+                                   "run of sets; `engine`, its own solve looping, every set in one run",
+                       json_schema_extra={"doc": "definitions.md § 4"})
     cut: list[str] | None = Field(default=None, min_length=1, description="the command that cuts the solve's mesh for "
                                   "the process count prep fixed, run in the solve's own run where it runs on more than "
                                   "one process; none: its mesh is read whole", json_schema_extra={"doc": "jobs.md § 4"})
-
-    @field_validator("loop")
-    @classmethod
-    def _loop(cls, value: str) -> str:
-        """`engine` is declared only where measured: until a solve that loops by itself is built, a
-        route declaring it does not load (definitions.md § 4)."""
-        if value == "engine":
-            raise ValueError(say("{engine}: a solve that loops by itself is not built yet; declare {femkit}, the "
-                                 "engine run on each set in turn", engine="engine", femkit="femkit"))
-        return value
 
 
 class Route(Model):

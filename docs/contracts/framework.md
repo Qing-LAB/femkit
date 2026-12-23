@@ -259,7 +259,7 @@ The orders:
 
   | level | what it holds | modules |
   |---|---|---|
-  | 1 | what crosses into a run and back | `documents.py`, the documents a stage's programs are handed and leave, the names a job's start, wall and end are written under, and what a check is handed beside them, its command's exit status; `store.py`, the one store ([`models.md`](models.md) § 3); `compare.py`, two of its files compared ([`models.md`](models.md) § 11.1); `summary.py` and `junit.py`, a check's results; `outputs.py`, what a check program prints and reports, read back by its engine's reader; `mesh_report.py`, an engine's mesh report; `netgen_regions.py`, a group's regions in a mesh Netgen made; `cuda.py`, the GPU helper NGSolve's GPU check uses: the device used, and data proven in its memory |
+  | 1 | what crosses into a run and back | `documents.py`, the documents a stage's programs are handed and leave, the names a job's start, wall and end are written under, what a check is handed beside them, its command's exit status, and a set's words and the code of a run short of done, said in a run's verdict; `store.py`, the one store ([`models.md`](models.md) § 3); `compare.py`, two of its files compared ([`models.md`](models.md) § 11.1); `summary.py` and `junit.py`, a check's results; `outputs.py`, what a check program prints and reports, read back by its engine's reader; `mesh_report.py`, an engine's mesh report; `netgen_regions.py`, a group's regions in a mesh Netgen made; `cuda.py`, the GPU helper NGSolve's GPU check uses: the device used, and data proven in its memory |
   | 2 | the programs | `stages/`, the programs a stage's job runs; `runners/`, the programs that run the person's Python, after `runners/project/`, the module the person's scripts import, and `runners/binding.py`; `toolchain.py` and `audit.py`, the install's programs |
   | 2 | the engines | `engines/`: first what every engine's adapter shares, `form.py`, `reporting.py` and `parsing.py`; then `engines/program/`, the package every engine whose input is a program shares; then each engine's own folder, `elmer/` and `ngsolve/`, neither importing the other |
 
@@ -524,7 +524,7 @@ it is not.
 | what one job runs, and how it is started | its `job.sh`, which runs its stages' `run.sh` in order: by `bash job.sh`, or by `job launch`, which starts it or submits it through `submit.sh` | [`jobs.md`](jobs.md) |
 | a run whose work is several engine runs: a loop's sets | a run of sets, the earlier tool's run of points, one rule in the jobs domain | [`jobs.md`](jobs.md); [`models.md`](models.md) § 9.1 |
 | a case's loop run by the engine itself | the route's `loop = "engine"`, declared only where measured; one engine run, its writer input holding every set, each set's files in the folder femkit names for it, a status record for each set | [`definitions.md`](definitions.md) § 4; [`translation.md`](translation.md) § 12.2; [`jobs.md`](jobs.md) § 5.6 |
-| a set's state: done, failed, not done, running or not run | `set.toml`, the rule's one home, read by the run door; the run of sets' own program, `programs/stages/sets.py`, codes its rows again for a run on its own, held to them by a basic test over the same records, and is the monitor's reader of a run of sets; a set of a loop the engine runs read by the same rows from that set's entry in the run-status record | [`jobs.md`](jobs.md) §§ 4.3, 5.6; [`models.md`](models.md) § 9.1 |
+| a set's state: done, failed, not done, running or not run | `set.toml`, the rule's one home, read by the run door; the run of sets' own program, `programs/stages/sets.py`, codes its rows again for a run on its own, held to them by a basic test over the same records, and is the monitor's reader of a run of sets; a set of a loop the engine runs read by the same rows from that set's run-status record, in its folder, and in its run by the status of that loop, `programs/engines/parsing.py`, which codes them again from those records to say the run's check; a set's words, the code of a run short of done and its sentence at one home, `programs/documents.py` | [`jobs.md`](jobs.md) §§ 4.3, 5.6; [`models.md`](models.md) § 9.1 |
 | a program femkit runs in an environment, and the modules it runs with | its entry in `programs.toml`, its chain followed by `definitions/programs.reached`; every file of femkit's a folder holds for them, `definitions/programs.holds`, read with each package's `__init__.py` by `catalogue.program_files`, for the one travelling zip and for `project stubs` alike | [`jobs.md`](jobs.md) § 1.1; [`envs.md`](envs.md) § 5 |
 | a group's regions in an engine's mesh | `mesh/report`, written by the stage that makes the engine's mesh | [`mesh.md`](mesh.md) § 3; [`models.md`](models.md) § 9.1 |
 | which groups of a built geometry share a piece | one function, `programs/mesh_report.py`'s `sharing`, over the geometry's `groups.json`, each piece by its dimension and its tag; the geometry's check says it, the converter's check and the solve's groups check read it | [`geometry.md`](geometry.md) §§ 5, 5.1 |
@@ -664,6 +664,11 @@ second home is a defect, fixed where it is found.
     itself, so a run of sets takes over and closes its sets with no
     femkit ([`jobs.md`](jobs.md) § 5.6). A basic test holds its word for a
     set to the table's over the same records.
+  - The status of a loop the engine runs, `programs/engines/parsing.py`,
+    codes the same rows again from each set's run-status record, so the
+    run's check names a set short of done in a run of sets' words
+    ([`translation.md`](translation.md) § 12.5). A basic test holds the
+    run door's word for each set of such a run to the set the check names.
   - The stage programs' install document names a prefix's manifest's
     install fingerprint, lock's SHA-256 and version itself, by the
     manifest's own names (`documents.py`, `install`), and the opener reads

@@ -1,5 +1,7 @@
 """A run of sets (jobs.md § 5.6), the earlier tool's run of points: the one rule of a set's word, the
-take-over of the sets done in the newest run, and the run's own records from its sets.
+take-over of the sets done in the newest run, and the run's own records from its sets. A set's
+words, the code of a run short of done and its sentence are `documents`', which the status of a loop
+the engine runs says too.
 
     python <zip> stages/sets.py take --prefix PREFIX --writes SETS [--cold] RECORDS NAME ...
     python <zip> stages/sets.py close --writes SETS RECORDS NAME ...
@@ -31,8 +33,8 @@ pass; **running**, it started and has not ended; **not run**, it never started. 
 is failed, not done or not run.
 
 A program run in a job (framework.md § 1): the standard library, and `documents` and the message
-renderer with it, only. femkit's control process imports it by the same name,
-`femkit.programs.stages.sets`, and asks it, and nothing else, a set's word.
+renderer with it, only. femkit's control process reads a set's word by `set.toml` itself, through
+the run door (`jobs.runs.set_word`).
 """
 
 import argparse
@@ -44,12 +46,6 @@ import sys
 from femkit.core.sentence import Sentence, say
 from femkit.programs import documents
 
-#: A set's words, in the order of its rows (jobs.md § 5.6).
-DONE, FAILED, NOT_DONE, RUNNING, NOT_RUN = "done", "failed", "not done", "running", "not run"
-#: The words a set short of done takes.
-SHORT = (FAILED, NOT_DONE, NOT_RUN)
-#: The code of a run of sets' verdict where a set is short of done (jobs.md §§ 5.1, 5.6).
-SET_SHORT = "set-short"
 #: The records of a set its word is read from, each by its role in the run's catalogue (`word`).
 WORD_RECORDS = ("started", "ended", "checked", "outputs", "before")
 
@@ -68,22 +64,23 @@ def word(folder: str, *, started: str, ended: str, checked: str, outputs: str,
     before it, that program's own reason, its `before.json` (jobs.md §§ 2, 5.1)."""
     end = _read(os.path.join(folder, ended), documents.ENDED)
     if end is None and os.path.exists(os.path.join(folder, ended)):
-        return FAILED, say("its {ended} does not read: it stopped before its end", ended=ended)
+        return documents.SET_FAILED, say("its {ended} does not read: it stopped before its end", ended=ended)
     if end is None:
         if os.path.exists(os.path.join(folder, started)):
-            return RUNNING, say("it started and has not ended")
-        return NOT_RUN, say("the run ended before it reached this set")
+            return documents.SET_RUNNING, say("it started and has not ended")
+        return documents.SET_NOT_RUN, documents.not_reached()
     if end["status"] != 0:
         stopped = _read(os.path.join(folder, before), documents.BEFORE)
         held = stopped["reason"] if stopped is not None and not stopped["passed"] else end.get("reason")
-        return FAILED, Sentence.of(held["sentence"]) if held else say("exit {status}", status=end["status"])
+        return documents.SET_FAILED, Sentence.of(held["sentence"]) if held else \
+            say("exit {status}", status=end["status"])
     verdict = _read(os.path.join(folder, checked), documents.CHECKED)
     made = _read(os.path.join(folder, outputs), documents.OUTPUTS)
     if verdict is not None and verdict["passed"] and made is not None:
-        return DONE, None
+        return documents.SET_DONE, None
     why = Sentence.of(verdict["reason"]["sentence"]) if verdict is not None and verdict["reason"] else \
         say("its check did not pass")
-    return NOT_DONE, why
+    return documents.SET_NOT_DONE, why
 
 
 def _number(name: str, prefix: str) -> int | None:
@@ -106,7 +103,7 @@ def taken(run: str, names: list[str], *, prefix: str, cold: bool, records: dict[
     before = {s["name"]: s["taken_from"] for s in index["sets"]} if index is not None else {}
     for name in names:
         source = os.path.join(newest, name)
-        if word(source, **{k: records[k] for k in WORD_RECORDS})[0] != DONE:
+        if word(source, **{k: records[k] for k in WORD_RECORDS})[0] != documents.SET_DONE:
             continue
         target = os.path.join(run, name)
         if os.path.lexists(target):
@@ -128,13 +125,9 @@ def closed(run: str, names: list[str], records: dict[str, str]) -> tuple[Sentenc
     short of done; and, once every set is done, each set's output by its path from the run, with its
     SHA-256."""
     words = [(name, *word(os.path.join(run, name), **{k: records[k] for k in WORD_RECORDS})) for name in names]
-    short = [(name, w, why) for name, w, why in words if w != DONE]
-    if short:
-        name, w, why = short[0]
-        if len(short) > 1:
-            return say("{set}: {word} -- {why}; {short} sets short of done", set=name, word=w,
-                       why=why or say("it did not end"), short=say("{k} of {n}", k=len(short), n=len(names))), {}
-        return say("{set}: {word} -- {why}", set=name, word=w, why=why or say("it did not end")), {}
+    short = documents.short_of_done(words)
+    if short is not None:
+        return short, {}
     files = {}
     for name in names:
         made = documents.read(os.path.join(run, name, records["outputs"]), documents.OUTPUTS)
@@ -168,8 +161,8 @@ def main(argv: list[str]) -> int:
     if reason is None:
         documents.write(args.outputs, documents.OUTPUTS, documents.make(documents.OUTPUTS, files=files))
     documents.write(args.checked, documents.CHECKED, documents.make(
-        documents.CHECKED, passed=reason is None, reason=documents.coded(SET_SHORT, reason) if reason is not None else None,
-        warnings=[]))
+        documents.CHECKED, passed=reason is None,
+        reason=documents.coded(documents.SET_SHORT, reason) if reason is not None else None, warnings=[]))
     print(f"femkit: {'every set is done' if reason is None else reason}", flush=True)
     return 0 if reason is None else 1
 

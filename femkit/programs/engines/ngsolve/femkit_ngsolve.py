@@ -387,7 +387,9 @@ def _regions(mesh) -> dict:
     return {vb: sorted(set(names) - {""}) for vb, names in held.items()}
 
 
-#: Each mesh report read, by its file: each group's regions (`_reported`).
+#: Each mesh report read, by its file: each group's regions (`_reported`). Read once, by `mesh`, where
+#: the run stands; each set of a loop the engine runs then solves in its own folder, where the
+#: report's file is not, and finds it here (translation.md § 12.2).
 _REPORTS: dict[str, dict[str, list[str]]] = {}
 
 

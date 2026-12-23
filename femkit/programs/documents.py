@@ -10,7 +10,9 @@ control process builds a document with `make` and writes it with its own writer 
 and checks one it reads with `check`. Beside the documents lie the monitor's closing record and the
 names a job's start and wall are exported under (`CLOSED`, `JOB_STARTED`, `WALL`; jobs.md § 4.3), and
 what a check is handed beside its documents: the command's exit status (`COMMAND_STATUS`; jobs.md
-§ 4, block 12).
+§ 4, block 12); and a set's words, the code of a run short of done and its sentence, which a run of
+sets' close and the status of a loop the engine runs say in a run's verdict (`SET_SHORT`,
+`short_of_done`; jobs.md § 5.6).
 
 The documents, each `{"schema": <its number>, …}` — 1, but where `SCHEMAS` names another — and
 the fields below:
@@ -366,6 +368,32 @@ COMMAND_EXITED, MALFORMED, NOT_WRITTEN, UNREADABLE, NOT_HELD, ABOVE_FRAME, REFUS
     "command-exited", "malformed", "not-written", "unreadable", "not-held", "above-frame", "refused")
 
 
+#: A set's words, in the order of `set.toml`'s rows (jobs.md § 5.6), in which a run of sets' close
+#: and the status of a loop the engine runs say each set; and the code of a run's verdict where a set
+#: is short of done — failed, not done or not run.
+SET_DONE, SET_FAILED, SET_NOT_DONE, SET_RUNNING, SET_NOT_RUN = "done", "failed", "not done", "running", "not run"
+SET_SHORT = "set-short"
+
+
+def not_reached() -> Sentence:
+    """Why a set that never started is not run, once its run ended (jobs.md § 5.6, row 5)."""
+    return say("the run ended before it reached this set")
+
+
+def short_of_done(words: "list[tuple[str, str, Sentence | None]]") -> Sentence | None:
+    """Why a run is short of done, from each set's name, word and why, in order (jobs.md § 5.6): the
+    first set short of done, its word and why, and, where more than one is, how many of all; None once
+    every set is done. The one sentence, for a run of sets and a loop the engine runs."""
+    short = [(name, w, why) for name, w, why in words if w != SET_DONE]
+    if not short:
+        return None
+    name, w, why = short[0]
+    if len(short) > 1:
+        return say("{set}: {word} -- {why}; {short} sets short of done", set=name, word=w,
+                   why=why or say("it did not end"), short=say("{k} of {n}", k=len(short), n=len(words)))
+    return say("{set}: {word} -- {why}", set=name, word=w, why=why or say("it did not end"))
+
+
 def coded(code: str, sentence: Sentence) -> dict:
     """A code and its sentence as a document holds them (`CODED`): a check's reason, a warning, how a
     run ended."""
@@ -607,12 +635,20 @@ def pairs(words: list[str]) -> dict[str, str]:
     return out
 
 
+def loop_sets(handed, status: str) -> list[str]:
+    """The sets of a loop whose files ``handed`` names, each by its name or role, in order: each by
+    the folder its run-status record, ``status``, lies in, `<set>/<status>` (jobs.md § 5.6); none where
+    the record is handed at the run's own level. With `by_set`, the one rule, which a parser's status
+    and its read share."""
+    return [h[:-len(status) - 1] for h in handed if h.endswith(f"/{status}")]
+
+
 def by_set(shared: dict, names: list) -> dict:
     """Each file a run shares by its role, for each set of its case's loop, ``names`` — one, None,
     where it has none: a file handed below a set's folder, `<set>/<role>`, that set's alone; every
     other at every set (jobs.md § 5.6). A role's own name may hold a `/`, as a standard form's does,
     `forms.form/nodes`: only a set's name before it makes it one set's. The one rule, which the
-    observe program and a parser's read share."""
+    observe program and a parser's status and read share."""
     below = [n for n in names if n is not None]
     common = {role: path for role, path in shared.items() if not any(role.startswith(f"{n}/") for n in below)}
     return {name: {**common, **{role[len(name) + 1:]: path for role, path in shared.items()

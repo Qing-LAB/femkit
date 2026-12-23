@@ -31,12 +31,15 @@ with its origin and its row's level or choice; the grammar is handed it only whe
 line of a case is the same match (`takes_every_line`), reading the maps alone. Two lines are refused while the
 stages are derived, `Refused` · `unsupported`: a material's dataset that is no single value, and a
 value whose unit the engine's keyword cannot take (models.md § 7, a row's `forms`, plan § 4, T, slice
-4).
+4). For a loop the engine runs, the one writer input its write is handed is the first set's, with each
+set's lines that differ from it, each value's handle the set's own (`engine_loop_input`), and each set's
+parameters rows are read from the one form (`rows_at`).
 
 **The renderer** (`render`) turns a form into text: each file's members in order — a section's
 heading, with the origin of each value it spells above it, each entry's line as the engine spelled
 it with its origin written as a comment directly above it, the section's close; a block as it is —
-then the parameters block, fenced by the markers `programs/engines/form.py` declares. It keeps its
+then the parameters block, fenced by the markers `programs/engines/form.py` declares, a set's own
+row of a loop the engine runs named by its set. It keeps its
 own list of every line it rendered — each heading, each entry's line and each origin's line — which
 the check finds, verbatim, in the text (`check`), never through a parse of that text: a renderer's
 bug leaves no trace in what it failed to write. The check also holds every handed value spelled by
@@ -711,6 +714,55 @@ def _ordered(placed: list[form.Line], fixed: list[form.Line], defaults: list[tup
     return out + [line for d, line in defaults if not d.when]
 
 
+#: The kind of a value's handle at a set of a loop the engine runs, before the set's name and the
+#: value's own handle: `set:bias-2V:condition:right:value` (models.md § 9.1, "Where it says `engine`").
+AT_SET = "set"
+
+
+def engine_loop_input(names: list[str], held: list[form.WriterInput]) -> form.WriterInput:
+    """The one writer input of a loop the engine runs, its sets ``names``, each set's own writer input
+    in ``held`` (models.md § 9.1, "Where it says `engine`"): the first set's, with each set holding its
+    lines whose values differ from the first set's — each matched by where it is written and what
+    states it — each value's handle the set's own (`AT_SET`), so femkit's check holds the writer to
+    spelling it under the set's name. Its options are the first set's, as every set's are (`form.Set`)."""
+    first = held[0]
+    lines = {_placed(line): _stated(line) for line in first.lines}
+    sets = []
+    for name, one in zip(names, held):
+        def own(v: form.Value, name: str = name) -> form.Value:
+            return replace(v, handle=handle(AT_SET, name, v.handle))
+
+        sets.append(form.Set(
+            name=name,
+            lines=tuple(replace(line, values=tuple(map(own, line.values)), said=tuple(map(own, line.said)))
+                        for line in one.lines if lines.get(_placed(line)) != _stated(line))))
+    return replace(first, sets=tuple(sets))
+
+
+def _placed(line: form.Line) -> tuple:
+    """Where a line is written and what states it: its map key, what makes it, its step, its physics,
+    its group, its origin's address, and its row's section, keyword and word — one line in each place,
+    since one keyword is written by one line (translation.md § 5)."""
+    return (line.key, line.made, line.step, line.physics, line.group, line.address, line.row.section,
+            line.row.keyword, line.row.word)
+
+
+def _stated(line: form.Line) -> tuple:
+    """What a line writes: its row, and each value it spells with its unit."""
+    return line.row, tuple((v.value, v.unit) for v in line.spelled)
+
+
+def rows_at(f: form.Form, name: str) -> list[dict]:
+    """The parameters rows of the form ``f`` of a loop the engine runs at its set ``name``, as the
+    `parameters` document holds them (models.md § 9.1): the first set's, each replaced by the set's
+    own row of its table and keyword, which the set's tables hold in its place."""
+    at = handle(AT_SET, name, "")
+    own = {(r.section, r.keyword): r for r in f.parameters if r.handle.startswith(at)}
+    first = [r for r in f.parameters if handled(r.handle)[0] != AT_SET]
+    return form.rows(replace(f, parameters=(*(own.pop((r.section, r.keyword), r) for r in first),
+                                            *own.values())))
+
+
 def own_of(writer_input: Mapping[str, Any], key: str) -> str | None:
     """A value of femkit's own a solve's run reads by its name, from its writer input as its record
     holds it — the name of its mesh, `MESH`, of its mesh's report, `REPORT`, or of the geometry's
@@ -767,7 +819,8 @@ def render(f: form.Form, writer_input: form.WriterInput) -> dict[str, Rendered]:
             lines.append("")
         lines.append(f"{file.comment} {form.PARAMETERS[0]}")
         for r in form.rows(f):
-            lines.append(f"{file.comment}   {parsing.asked(r)}")
+            kind, *names = handled(r["handle"])       # a set's own row, of a loop the engine runs: at its set
+            lines.append(f"{file.comment}   " + (f"at {names[0]}, " if kind == AT_SET else "") + parsing.asked(r))
         lines.append(f"{file.comment} {form.PARAMETERS[1]}")
         out[name] = Rendered(text="\n".join(lines) + "\n", lines=tuple(listed))
     return out

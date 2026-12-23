@@ -3279,34 +3279,29 @@ def test_a_changed_loop_is_a_new_case_its_geometry_and_mesh_found_made(laplace, 
     assert [s.stage for s in shown.stages if s.stage.startswith("solve ")] == [f"solve {new.split('/')[-1][:12]}"]
 
 
-#: The files each set's folder of a solve holds, by its engine: its form's input, its parameters and
-#: what its groups check holds to the geometry (models.md § 9.1; jobs.md § 5.6).
-SET_FILES = {"elmer": ["case.sif", "on_groups.json", "parameters.json"],
-             "ngsolve": ["on_groups.json", "parameters.json", "tables.toml"]}
+#: The files each set's folder of an Elmer solve holds: its form's input, its parameters and what its
+#: groups check holds to the geometry (models.md § 9.1; jobs.md § 5.6).
+SET_FILES = ["case.sif", "on_groups.json", "parameters.json"]
 
 
-@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
-def test_a_loops_solve_has_one_input_per_set_in_its_own_folder(laplace, here, engine):
-    """Fails if the solve of a case whose loop holds two biases does not name its two sets in its
-    request, by their values, in order, each with its own input — its form's files, its parameters
-    and its `on_groups` — in `sets/<name>/`, NGSolve's tables holding each set's bias; or if the template's own
-    study, which has no loop, names a set or writes a set's folder (models.md § 9.1: "one input for
-    each set"; "A case with no loop is one set"; jobs.md § 5.6: `sets`, "Each set's input is in the
-    stage folder's `sets/<name>/`")."""
+def test_a_loops_solve_has_one_input_per_set_in_its_own_folder(laplace, here):
+    """Fails if the Elmer solve of a case whose loop holds two biases — Elmer's route runs its loop as a
+    run of sets — does not name its two sets in its request, by their values, in order, each with its
+    own input — its form's files, its parameters and its `on_groups` — in `sets/<name>/`; or if the
+    template's own study, which has no loop, names a set or writes a set's folder (models.md § 9.1,
+    "Where the route says `femkit`": "one input for each set"; "A case with no loop is one set";
+    jobs.md § 5.6: `sets`, "Each set's input is in the stage folder's `sets/<name>/`")."""
     original = (laplace / "studies" / "potential_distribution.toml").read_text()
     sweep_side(laplace, LOOP)
-    prepped(engine=engine)
-    (solve,) = [n for n in flow(engine=engine).graph.nodes if n.kind == "solve"]
+    prepped()
+    (solve,) = [n for n in flow().graph.nodes if n.kind == "solve"]
     folder = kit.folder_of(solve)
     assert runs.request_of(ctx(), folder).sets == ["bias-1V", "bias-2V"]
     for name in ("bias-1V", "bias-2V"):
-        assert sorted(p.name for p in (folder / "sets" / name).iterdir()) == SET_FILES[engine]
-    if engine == "ngsolve":
-        held = [tomllib.loads((folder / "sets" / n / "tables.toml").read_text()) for n in ("bias-1V", "bias-2V")]
-        assert [t["steps"]["potential"]["electrostatics"]["fixed"]["right"]["value"] for t in held] == [1.0, 2.0]
+        assert sorted(p.name for p in (folder / "sets" / name).iterdir()) == SET_FILES
     (laplace / "studies" / "potential_distribution.toml").write_text(original)
-    prepped(engine=engine)
-    for n in flow(engine=engine).graph.nodes:
+    prepped()
+    for n in flow().graph.nodes:
         if n.kind == "solve":
             assert runs.request_of(ctx(), kit.folder_of(n)).sets is None and not (kit.folder_of(n) / "sets").exists()
 
@@ -3317,23 +3312,46 @@ STAND_IN_ELMER = {"ElmerSolver": "#!/bin/sh\nexit 1\n", "ElmerGrid": "#!/bin/sh\
 
 
 def a_loops_solve(laplace: Path, tmp_path: Path, tripwire_dir: Path, loop: str = LOOP,
-                  elmer: dict[str, str] = STAND_IN_ELMER, bottom_a: bool = False) -> tuple[Path, str]:
-    """On a machine of stand-ins, its `elmer` environment's programs ``elmer``, the Laplace study prepped
-    with ``loop`` as its case's loop, every stage before its solve finished, the geometry's run holding
-    the built square as its check writes it — with ``bottom_a``, the square's `bottom_a`, the bottom edge
-    `sides` holds too (`kit.square_built`): the solve's folder, and its case's job's folder."""
-    root = kit.stand_in_machine(tmp_path, tripwire_dir, {"elmer": elmer})
-    write_record("local", root=str(root), manager=os.environ["FEMKIT_ENV_MANAGER"], **SOLVED)
+                  elmer: dict[str, str] = STAND_IN_ELMER, bottom_a: bool = False,
+                  engine: str = "elmer") -> tuple[Path, str]:
+    """On a machine of stand-ins — its `elmer` environment's programs ``elmer``; for another ``engine``,
+    that engine's environment holding the test's own python alone — the Laplace study prepped for
+    ``engine`` with ``loop`` as its case's loop, every stage before its solve finished, the geometry's
+    run holding the built square as its check writes it — with ``bottom_a``, the square's `bottom_a`,
+    the bottom edge `sides` holds too (`kit.square_built`): the solve's folder, and its case's job's
+    folder."""
+    root = kit.stand_in_machine(tmp_path, tripwire_dir, {engine: elmer if engine == "elmer" else {}})
+    write_record("local", root=str(root), manager=os.environ["FEMKIT_ENV_MANAGER"], **{**SOLVED, engine: FINGERPRINT})
     sweep_side(laplace, loop)
-    outcome = prepped()
-    nodes = by_kind(flow())
+    outcome = prepped(engine=engine)
+    nodes = by_kind(flow(engine=engine))
     groups = catalogue.artifacts(ctx())["geometry/groups"].file
     for kind in ("geometry", "mesh", "convert"):
-        for n in nodes[kind]:
+        for n in nodes.get(kind, []):
             kit.finished_run(kit.folder_of(n), given={groups: json.dumps(kit.square_built(bottom_a))})
     (solve,) = nodes["solve"]
     (job,) = [s for s in sequences(outcome) if Path(s).name != "geometry"]
     return kit.folder_of(solve), job
+
+
+def test_a_solve_whose_engine_loops_by_itself_is_one_engine_run_its_sets_read_from_their_records(
+        laplace, tmp_path, tripwire_dir):
+    """Fails if a solve whose engine loops by itself, launched where NGSolve cannot load — its
+    environment holding the control environment's python, which holds no NGSolve — runs as a run of
+    sets, or says its sets in other words than `set.toml`'s rows give them from their run-status
+    records (both not run, the run having ended before them), rather than as one engine run that
+    failed, its own error its reason (jobs.md § 5.6: "is one engine run, never a run of sets"; "Each
+    set's state is read by `set.toml`'s rows from that set's run-status record"; translation.md § 12.4;
+    § 12.5: "An `error` record is the run's reason", "A run its own `error` ended fails under the
+    solve's code, `solve-failed`")."""
+    folder, job = a_loops_solve(laplace, tmp_path, tripwire_dir, engine="ngsolve")
+    kit.apply("job.launch", job=job, foreground=True)
+    (run,) = kit.run("job.status", dir=str(folder)).runs
+    assert run.state == "failed"
+    assert run.sets == {"sets": 2, "done": 0, "not run": 2}
+    (held,) = runs.runs(ctx(), folder)
+    checked = documents.read(str(held / files().record("checked")), documents.CHECKED)
+    assert checked["reason"]["code"] == "solve-failed"
 
 
 def test_a_run_whose_before_fails_stops_before_its_command_its_verdict_recorded(laplace, tmp_path, tripwire_dir):

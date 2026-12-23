@@ -227,18 +227,26 @@ def folders_prepared(folder: Path):
     return folders.prepared(ctx(), folder).value
 
 
-def test_a_study_whose_only_axis_is_a_loop_has_the_jobs_geometry_and_its_engines(laplace, here):
+#: Each engine's wall for the loop over two sets: Elmer's a run of sets, NGSolve's its own loop.
+LOOP_WALL = {
+    "elmer": "00:40:00",  # mesh 5 + convert 5 + solve 10 × 2 sets + read none + observe 5 × 2 sets
+    "ngsolve": "00:35:00",  # mesh 5 + solve 10 × 2 sets + read none + observe 5 × 2 sets
+}
+
+
+@pytest.mark.parametrize("engine", list(LOOP_WALL))
+def test_a_study_whose_only_axis_is_a_loop_has_the_jobs_geometry_and_its_engines(engine, laplace, here):
     """Fails if a study whose one axis goes into each case's loop has other jobs than `geometry` and
-    one named by the engine alone, its solve's wall counted once for each set it runs (jobs.md § 1.2:
-    "A stage counts its wall once for each set it runs"; workflow.md § 7, step 6)."""
+    one named by the engine alone, its solve's wall counted once for each set it runs, whichever way its
+    engine's route runs the loop (jobs.md § 1.2: "A stage counts its wall once for each set it runs";
+    workflow.md § 7, step 6; definitions.md § 4)."""
     path = laplace / "studies" / f"{STUDY}.toml"
     kit.rewrite(path, '[axes."mesh:uniform:size"]', '[axes."project:definitions.bias"]')
     kit.rewrite(path, 'values = [0.1, 0.05, 0.025]\n# the unit of its values, where what it varies has one\nunit = "m"',
                 'values = [1, 2]\n# the unit of its values, where what it varies has one\nunit = "V"')
-    jobs = jobs_of(prepped())
-    assert list(jobs) == ["geometry", "elmer"]
-    # mesh 5 + convert 5 + solve 10 × 2 sets + read none + observe 5 × 2 sets
-    assert runs.request_of(ctx(), jobs["elmer"]).resources.wall == "00:40:00"
+    jobs = jobs_of(prepped(engine=engine))
+    assert list(jobs) == ["geometry", engine]
+    assert runs.request_of(ctx(), jobs[engine]).resources.wall == LOOP_WALL[engine]
 
 
 def test_the_geometry_jobs_end_offers_every_prepped_engines_case_jobs(laplace, here):

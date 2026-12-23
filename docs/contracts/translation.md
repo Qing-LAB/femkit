@@ -1102,9 +1102,11 @@ NGSolve's `Curve`. It uses the scaling in its export alone, writing each
 node's coordinates in metres (§ 12.5). The library reads each group's
 regions from the mesh report `[case]` names, and selects the group as
 their union
-([`geometry.md`](geometry.md) § 5.1). Not built yet (plan § 4, T, slice
-2, step 8): the sets. Today a loop is run by femkit, one tables file for
-each set.
+([`geometry.md`](geometry.md) § 5.1). For a loop the engine runs,
+`[case] sets` names the sets in their order, and `[sets.<set>]` holds each
+set's entries that differ from the first set's, each under its own
+section's heading below the set's name, so laying a set's table over the
+tables gives the tables at that set.
 
 ```toml
 [steps.potential.electrostatics.fixed.right]
@@ -1192,10 +1194,11 @@ set's messages there too (§ 12.4). A set whose steps raise ends that set,
 recorded as its error, and the main loop goes on to the next set. The run
 fails where any set failed. Measured on NGSolve itself
 ([`definitions.md`](definitions.md) § 4): each set solved so in one process
-gives the answer of the same set solved alone, to round-off. Not built yet
-(plan § 4, T, slice 2, step 8): today the main loop runs one set, and
-which way each engine's route says is [`definitions.md`](definitions.md)
-§ 4's.
+gives the answer of the same set solved alone, to round-off. Each set is
+laid over the tables as read, never over the set before it. The set's
+steps and its export run in the set's folder, so its files lie there
+under the names the tables give them. Which way each engine's route says
+is [`definitions.md`](definitions.md) § 4's.
 
 ### 12.3 The module call
 
@@ -1243,6 +1246,7 @@ library call it:
 | call | records |
 |---|---|
 | `start(engine, file)` | opens the run's messages, `file`, and writes their first record: the schema of its records, and the engine |
+| `of_set(engine, file)` | for a loop the engine runs, while one set runs: opens that set's own messages, `file` in the set's folder, started as a run's are; then closes them and takes the run's own back, with the step it was running |
 | `step(name)` | a step begins, by its name; the one before ends, its time measured from the clock of the process |
 | `iteration(n, residual, solve=None)` | a solver iteration's number and residual |
 | `converged(flag, solve=None)` | whether a solve converged |
@@ -1261,8 +1265,7 @@ library call it:
 - For a loop the engine runs, each set's messages are a file of their own,
   `messages.jsonl` in the set's folder, opened and ended as a run's are.
   The run's own file holds what comes before the first set and after the
-  last: the mesh read, and the end (not built yet: plan § 4, T, slice 2,
-  step 8).
+  last: the mesh read, the sets as one step, and the end.
 - Each record is flushed at once. A last line cut short, by a run stopped
   while writing it, is dropped, as the earlier tool drops a block with no
   end.
@@ -1278,8 +1281,12 @@ library call it:
   Elmer's log into ([`models.md`](models.md) § 9.1). An `error` record is
   the run's reason. `done()` absent is a run stopped before its end. For a
   loop the engine runs, it gives a record for each set, from that set's
-  messages, said in the words of a run of sets ([`jobs.md`](jobs.md)
-  § 5.6; not built yet: slice 2, step 8).
+  messages, with the values the run's own report for every set, its mesh's,
+  in the set's folder, and the run's own from the run's, which
+  fails where a set is short of done, said in the words of a run of sets and
+  under its code, `set-short`
+  ([`jobs.md`](jobs.md) § 5.6; [`models.md`](models.md) § 9.1). A run its
+  own `error` ended fails under the solve's code, `solve-failed`.
 - **The read** is the package's, shared. It takes the export the
   library's `export` wrote, and gives the standard form from it
   ([`models.md`](models.md) § 9.1). The export is one file of one form for

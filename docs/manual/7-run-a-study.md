@@ -454,10 +454,23 @@ exit, and `status.json`, which Elmer's parser writes from them: each
 step and its time, each iteration's residual, whether each solver
 converged, the values Elmer used, the result's norm and how the run ended.
 
-A solve whose case has a loop holds one input for each set, in
-`sets/<set>/` of its folder, and its one run solves each set in turn, in a
-folder of its own, `run-001/bias-2V/`, on the one mesh. Launched again, its
-job's new run takes over each set already done and solves the rest;
+A solve whose case has a loop solves each set in turn on the one mesh,
+in one run, each set's results in a folder of its own, `run-001/bias-2V/`.
+How depends on the engine:
+
+- **Elmer** runs once for each set. The solve holds one input for each
+  set, in `sets/<set>/` of its folder, and its groups check stops a set
+  alone. Launched again, its job's new run takes over each set already
+  done and solves the rest.
+- **NGSolve** runs once for every set. The solve holds one `tables.toml`
+  for all of them: the first set's values, then, under `[sets.<set>]`,
+  each set's values that differ from the first's; its parameters block
+  lists those after the first set's, each starting `at <set>,`. Its groups
+  check reads every set's values at once, so a set it stops stops the
+  whole run. A set that fails is recorded in its folder, the next set
+  still runs, and the run ends failed, naming the set. Launched again, the
+  run solves every set.
+
 `--cold` runs every stage of the job again and solves every set again.
 Each observe stage computes your
 observables at each set, and keeps each over the loop's axes.
@@ -544,9 +557,11 @@ engine never started, where:
 `case show` says it beside the solve, *stopped before the command*, `what
 ran before its command did not hold:` and the check's reason, naming the
 groups, what they set and both values; its verdict lies in the run's
-`before.json`. In a case's loop each set is checked alone: a set the check
-stops is named with that reason, and the other sets run. Change the condition or the material, prep again and
-launch the case's job: the mesh already made is used, never made anew.
+`before.json`. In Elmer's loop each set is checked alone: a set the check
+stops is named with that reason, and the other sets run. NGSolve's check
+reads every set at once, so a set it stops stops the whole run (see the
+loop above). Change the condition or the material, prep again and launch
+the case's job: the mesh already made is used, never made anew.
 
 `result show` shows each case's observables in the engine, a row for each
 case and a column for each observable, each value in your study's display

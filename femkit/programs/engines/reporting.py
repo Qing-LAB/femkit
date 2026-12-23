@@ -4,6 +4,8 @@ program tells its parser what it did — the one writer and the one reader of `m
 The main loop and the library for the engine call it, each call one record:
 
     start(engine, file)               the file's first record: the schema of its records, and the engine
+    of_set(engine, file)              for a loop the engine runs, a set's own messages, started as a run's
+                                      are, while its set runs; the run's own taken back after it
     step(name)                        a step begins; the one before ends, its seconds in this record
     iteration(n, residual, solve)     a solver iteration's number and residual
     converged(flag, solve)            whether a solve converged
@@ -39,7 +41,8 @@ from __future__ import annotations
 
 import json
 import time
-from typing import IO, Iterable
+from contextlib import contextmanager
+from typing import IO, Iterable, Iterator
 
 from femkit.core import clock
 from femkit.core.sentence import Sentence, say
@@ -63,6 +66,22 @@ def start(engine: str, file: str) -> None:
         _out.close()
     _out, _since = open(file, "w", encoding="utf-8"), None
     _write(START, schema=SCHEMA, engine=engine)
+
+
+@contextmanager
+def of_set(engine: str, file: str) -> Iterator[None]:
+    """For a loop the engine runs (translation.md § 12.4): a set's own messages, ``file``, written anew
+    and started as a run's are, written to while the set runs; then closed, and the run's own taken
+    back, with the step they were running."""
+    global _out, _since
+    held = _out, _since
+    _out, _since = open(file, "w", encoding="utf-8"), None
+    try:
+        _write(START, schema=SCHEMA, engine=engine)
+        yield
+    finally:
+        _out.close()
+        _out, _since = held
 
 
 def step(name: str) -> None:
