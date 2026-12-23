@@ -96,7 +96,10 @@ that all inlcuded by the engine already?"
    - the check that a drawing crosses its axis of revolution;
    - femkit's own measuring of a mesh: a group's measure held to the
      geometry's within the recipe's `tolerance`, and its elements'
-     quality. The mesher checks its own mesh;
+     quality. The mesher checks its own mesh. *Amended 2026-12-22:*
+     a validation the person adds may measure a mesh, and
+     reports what it measured for information alone
+     ([ADR 0038](0038-validation-is-information-you-ask-for.md));
    - a material's loss sign: `wrong-sign`, `active`, and a dispersion
      parameter's `sign`;
    - an axis's `class`, `[crossing]`, a `together` group's `reason`, and
@@ -142,7 +145,11 @@ that all inlcuded by the engine already?"
   engine are known. A hint is never a finding, a refusal or a state, and
   it computes nothing an engine computes (the person, 2026-12-02:
   "SUGGESTION/HINT, rather than DECISION"; "if it actually takes
-  calculation - that's engine's job"; plan § 4, H).
+  calculation - that's engine's job"; plan § 4, H). *Amended
+  2026-12-22:* it comes back as a validation, which the person
+  adds to a study's validation card; its stage takes from the stage it
+  looks at, stops nothing, and reports notices for information alone
+  ([ADR 0038](0038-validation-is-information-you-ask-for.md)).
 
 ## Departures from the earlier tool
 

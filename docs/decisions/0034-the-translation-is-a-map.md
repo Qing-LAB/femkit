@@ -215,7 +215,10 @@ such that user would have the right hint when he edits the script?"
 13. **The names are offered while the person edits, from one list**: in the
     page's editor, through a stub file for the person's own editor
     (`project stubs`), and on the command line (`project defs`). *Why:* the
-    person's question. "Hint" stays the word of plan § 4, H.
+    person's question. "Hint" stays the word of plan § 4, H. *Amended
+    2026-12-22:* H's word is "validation", and "hint" stays the
+    word of a help line on the page
+    ([ADR 0038](0038-validation-is-information-you-ask-for.md)).
 
 ## Alternatives not chosen
 
@@ -234,8 +237,9 @@ such that user would have the right hint when he edits the script?"
 - **The mesh recipe's rows in each engine**: the same rows repeated for
   every engine that reads one mesher's mesh.
 - **A check of the translation's own after prep** (a first draft's `study
-  validate`): the outcomes are shown before prep by `study match`, and the
-  check after prep is plan § 4, H's.
+  validate`): the outcomes are shown before prep by `study match`, and
+  what a person may ask to be reported after prep is a validation's, plan
+  § 4, H's ([ADR 0038](0038-validation-is-information-you-ask-for.md)).
 - **`takes` kept, and the code checked against it**: what a script reads
   written twice. Handing a stage only what was found makes a missed read
   fail as loudly.

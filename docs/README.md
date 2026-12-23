@@ -320,6 +320,12 @@ Moving or merging a document is a review, not a file move:
   femkit's opener; runs, their records and states, and a stage's and a
   job's states read from them; the monitor; and how femkit uses a
   scheduler.
+- [`contracts/validation.md`](contracts/validation.md) — validation on one
+  page: a study's validation card, on, off or not added; each validation
+  declared as data with its tools, its stage beside the stage it looks at,
+  which nothing takes from; its notices, information alone, saying what
+  was measured, what was asked and what it cannot tell. Decided by ADR
+  0038; not built yet (plan § 4, H).
 - [`contracts/testing.md`](contracts/testing.md) — test tiers, isolation, what
   earns a test, and the runner: the one way the suite runs, and every run's
   log kept.
@@ -535,7 +541,9 @@ Written on each machine by `femkit schema docs`, and never kept in git
   finding; and by the person's decision: a condition or a source stands
   at the levels its formulation declares, a kind on another level an error
   of `project check`, `potential` held on a body as well as a face, and an
-  element family that cannot build the unknown's space an error too.
+  element family that cannot build the unknown's space an error too; and
+  by 0038: a withdrawn check comes back as a validation the
+  person adds, reporting for information alone.
 - [`decisions/0034-the-translation-is-a-map.md`](decisions/0034-the-translation-is-a-map.md)
   — the translation is a map: the keys the person writes, each engine's
   complete map of them by level of group, checked when it loads, a grammar
@@ -547,7 +555,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   library applies its line; and by the person's decision: a map holds
   rows only at the levels a kind stands on and the choices that can be
   built; and a row writes its line or says why the engine lacks it, with
-  no label of how and no run that checked it.
+  no label of how and no run that checked it; and by 0038:
+  plan § 4, H's word is "validation", "hint" a help line's on the page.
 - [`decisions/0035-an-engine-script-is-a-library-and-tables.md`](decisions/0035-an-engine-script-is-a-library-and-tables.md)
   — an engine whose input is a program, NGSolve: femkit's main loop,
   running the case's steps in order, each by one call, and coupling their
@@ -595,6 +604,13 @@ Written on each machine by `femkit schema docs`, and never kept in git
   never changed, a second machine a second run folder; Elmer's mesh cut for
   its processes in the solve's own run; fewer parts; one name for each
   thing; amends 0016, 0022, 0025, 0027, 0032, 0035 and 0036.
+- [`decisions/0038-validation-is-information-you-ask-for.md`](decisions/0038-validation-is-information-you-ask-for.md)
+  — validation is information you ask for: a study's validation
+  card, on, off (the workflow bypassing it) or not added; each validation
+  beside the stage it looks at, which nothing takes from, so it never stops
+  a run or remakes a stage; its notices facts for an experienced
+  scientist, never a finding, a grade or advice; the first, `mesh-sizes`,
+  what the mesh layer's clean-up took out; amends 0033 and 0034.
 
 ### Plan
 

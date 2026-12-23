@@ -507,7 +507,7 @@ $ femkit config theme
 with a mistake — a name femkit's theme does not hold, or a value that
 is no colour, or a space off the 4-pixel grid — is left out, femkit's own
 value kept in its place, and the rest of your file still taken; the page says
-the same in a notice when it loads. A colour that leaves a text or a mark
+the same in a notification when it loads. A colour that leaves a text or a mark
 too faint on its background is drawn as you wrote it, with a warning naming
 both colours and their contrast.
 

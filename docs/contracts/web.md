@@ -1450,9 +1450,10 @@ line heads its tables with its facts (§ 7.5):
     for an axis is its short name, as a case's label writes it (`size`). A
     stage is called by its kind. Where its job holds several of its kind,
     the stage adds what tells it apart, from its record: the part it
-    brings, the translator it runs, or, for a geometry, the axis values
-    that reach it, as a case's label writes them
-    (`observe midpoint_potential`, `geometry width-0.2m`).
+    brings, the translator it runs, the validation it runs (not built
+    yet, plan § 4, H), or, for a geometry, the axis values that reach it,
+    as a case's label writes them (`observe midpoint_potential`,
+    `geometry width-0.2m`).
   - `note` is the person's note, as its file writes it: a part's in its own
     file, a definition's in its table. There is none where none is written,
     and none for a stage (§ 2.2).
@@ -1486,7 +1487,10 @@ line heads its tables with its facts (§ 7.5):
     - an object's value: an axis's values, the material an assignment
       names, a condition's or a source's kind and value, each name as its
       file writes it and each number by the one writer of a number
-      ([`api.md`](api.md) § 2.3).
+      ([`api.md`](api.md) § 2.3); and the validation card's, on or off,
+      and its validations. That card is the study's object `validation`,
+      drawn on the flowchart as a card of its own (`canvas.cards`, § 8.1;
+      [`validation.md`](validation.md) § 6; not built yet, plan § 4, H).
 
     A stage's `facts` are its design facts: what it is made from, the same
     on every machine ([`workflow.md`](workflow.md) §§ 2.1, 3). They are:
@@ -1496,10 +1500,14 @@ line heads its tables with its facts (§ 7.5):
     - on a solve, each line its engine lacks, read from its record, in
       the words `case show` says them by
       ([`translation.md`](translation.md) § 5).
+
   - `run`, for a stage, is its run part: what only the run layer fills, for
     the machine chosen. It holds its environment, whether its newest run
     converged, which run it took of each stage it takes from, and its sets'
-    count, their one home ([`jobs.md`](jobs.md)). It is never mixed with
+    count, their one home ([`jobs.md`](jobs.md)); and, for a validation's
+    stage, every notice of its newest run, each drawn whole and none
+    dropped, beside its validation's `limits`
+    ([`validation.md`](validation.md) § 6; not built yet, plan § 4, H). It is never mixed with
     `facts`, and the inspector shows it. It is empty without a machine.
   - `opens`, for a stage on a machine, is the line that opens its stage
     folder: a `shell` action that enters the folder, `cd <folder>`, written
@@ -1517,7 +1525,8 @@ line heads its tables with its facts (§ 7.5):
     its name, a stage as the closing rule below names it.
   - `engine`, for a stage of a kind keyed by the engine, is the engine whose
     stage it is ([`workflow.md`](workflow.md) § 2.1). Such stages are each
-    stage the engine's route composes, and what follows the solve. `engine`
+    stage the engine's route composes, what follows the solve, and a
+    validation's stage (not built yet, plan § 4, H). `engine`
     is never read from the stage's label. A geometry stage has none, since
     it serves every engine. No part has one: the flowchart is
     engine-neutral ([`workflow.md`](workflow.md) § 1). It is data: no card
@@ -1584,8 +1593,8 @@ line heads its tables with its facts (§ 7.5):
   that makes cases has one case, whose box is named as its job is,
   `elmer` ([`jobs.md`](jobs.md) § 1.2). Each carries its job's
   state's word and its next steps, as the job's table gives them, its
-  ended line among them once every stage finished ([`jobs.md`](jobs.md)
-  § 5.5): Prepare before prep, then its launch (§ 2.2). Each is what the
+  ended line among them once its job reads `finished` or `ended`
+  ([`jobs.md`](jobs.md) § 5.5): Prepare before prep, then its launch (§ 2.2). Each is what the
   Runs job chooser chooses, and its members alone are drawn (§ 2.2).
 - **One plain word per card.** The words are a closed list, declared once
   in the vocabulary, `Shows`
@@ -1893,7 +1902,8 @@ derived is never written in the file (`page.Page`: the file's model
   opens on.
 - **The action machine** (`action`): its states, what each shows and
   offers, and each event's move (§ 9.1).
-- **The notices**: how many stay in the stack, and the templates the page
+- **The notifications** (`notices`, a key renamed `notifications` with
+  plan § 4, H): how many stay in the stack, and the templates the page
   writes its own words with (`line`, `copies`, `labelled`).
 - **The lists of sentences** (`sentences`). They say a wire clicked and a
   help's place in the manual (§ 7.1). Each is a list of templates over the
@@ -2171,7 +2181,7 @@ holds this ([`testing.md`](testing.md) § 3).
   Nothing is applied from an address, and an action is never in one.
 - **One store** (`kernel/store.ts`) holds what the page holds while it is
   open: the page state, the documents read, each by its request (above),
-  the dialogs open, the runs, the notices, the text typed and not saved, a
+  the dialogs open, the runs, the notifications, the text typed and not saved, a
   plan's marks, and the scheme. Each is a store of the one kernel
   primitive. A view reads it through its hook and changes it through its
   own functions, never through a mechanism of its own.
@@ -2221,7 +2231,7 @@ The elements `Keys`, `Confirm` and `Busy` are not built yet: plan § 4, G.
 | `Plan`, `Progress` | a `PlanAnswer`, the event log's fold (`LogState`) | A plan's steps, by `Steps`, each with its command, then its Preview and its findings. A run's steps as they go, by `Steps`, each said as its start line states it (§ 1), with the running step said |
 | `Sentence` | a sentence the server wrote: a `Sentence`, its template and its values, or a text of femkit's own | Its words as they are, a word of femkit's own between backticks drawn as code; each value from its pieces, a piece set apart drawn as code. It is the one renderer of the server's sentences (§ 9.1) |
 | `Key` | one `Field` of a node's keys | One key a file may hold: its path, its sentence, whether it must be stated, its choices and units, and its place in the manual. The text editor shows it on hover and beside a suggestion |
-| `Help`, `ManualPlace`, `Context`, `Chooser`, `Notifications`, `Document` | a field's help, a `Chapter`, a `ContextPart`, a run's end, a document | `Help` and `ManualPlace`: a sentence on hover and on focus of its `?`. The `?` opens its place in the manual, where it names one: the chapter, at its section, in the document viewer. That place is said in the declaration's `sentences.manual`, in a help and beside a key in the text editor alike. `Context` and `Chooser`: the context's choosers; one with no choice to offer says its `empty`. `Notifications`: the one stack of what applied and what failed. `Document`: a document of the viewer |
+| `Help`, `ManualPlace`, `Context`, `Chooser`, `Notifications`, `Document` | a field's help, a `Chapter`, a `ContextPart`, a run's end, a document | `Help` and `ManualPlace`: a sentence on hover and on focus of its `?`. The `?` opens its place in the manual, where it names one: the chapter, at its section, in the document viewer. That place is said in the declaration's `sentences.manual`, in a help and beside a key in the text editor alike. `Context` and `Chooser`: the context's choosers; one with no choice to offer says its `empty`. `Notifications`: the one stack of what applied and what failed. Once built (plan § 4, H), it also says that a validation's stage finished while the page was open: where a document read again or checked anew (§ 9.1) holds a validation's stage whose state is `finished` and was not in the document the page held before, it adds one entry, of the tone `info`, keyed by the stage's address, so one stage is one row. The entry names the validation and its stage, has no grade, and opens the stage's card. It stays until it is dismissed, or until newer entries push it out of the stack; the notices stay on the card ([`validation.md`](validation.md) § 6). `Document`: a document of the viewer |
 | `Keys` | a node's keys | The help of every key an object may hold, beside its text |
 | `Button`, `Press`, `Entry`, `Tile`, `Input`, `Search`, `Switch`, `Trail`, `CopyLine`, `Icon`, `Tabs`, `Dialog`, `Drawer`, `Card`, `Badge`, `Empty`, `Banner` | — (primitives) | `Button`: a press, primary, quiet or danger. `Press`: a press with no frame of its own, such as a link, a step, a place in a file, or the way to the documents. `Entry`: one entry of a list; the one chosen is marked, with a tone's mark beside it. `Tile`: a card to press, with its actions at its foot. `Input`: the one text, number, choice or file input. `Search`: the one search field. `Switch`: one of a few choices, each an icon. `Trail`: a trail of steps, the last where the page stands. `CopyLine`: a line to copy, with its Copy control. `Icon`: an icon the declaration names. `Tabs`: one tab strip, with one tab stop and the arrow keys. `Dialog`: the one dialog, never the browser's. `Drawer`: a side panel on a narrow screen. `Card`: a surface. `Badge`: a word toned by its ancestor's binding. `Empty`: what to do first. `Banner`: the mark, name and tagline |
 | `Confirm`, `Busy` | — | `Confirm`: the one confirmation. `Busy`: one cover for a long action |
@@ -2368,7 +2378,7 @@ type, everything the theme holds. It needs no rebuild of the page
   operation (§ 1). It asks the operation page.toml names for it (`theme`,
   § 8.1), never one named in the page's code. It applies the text as a
   sheet of its own after `tokens.css` (`kernel/styles.ts`, `adopt`, which
-  the page's policy allows, § 5). It shows the findings as a notice. Until
+  the page's policy allows, § 5). It shows the findings as a notification. Until
   then, the page is drawn in femkit's theme. A change to the file shows at
   the page's next load, with no rebuild and no restart. A size the person
   changes can crowd the page. The layout's breakpoints are read from the

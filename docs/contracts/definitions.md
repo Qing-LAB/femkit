@@ -34,13 +34,16 @@ catalogue, and why. `femkit schema check` lists every type and file it
 loaded. `femkit schema docs` renders the list into the format pages, each
 type beside its model.
 
-Two kinds of definition are not built yet, as the person decided:
+Three kinds of definition are not built yet, as the person decided:
 couplings, after M9 ([`models.md`](models.md) § 4.5;
 [ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)
 decisions 4–5),
-and femkit's standard output translators, with T
+femkit's standard output translators, with T
 ([`workflow.md`](workflow.md) § 2.4;
-[ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
+[ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)),
+and the validations, `femkit/data/validations/`, with H
+([`validation.md`](validation.md) § 2;
+[ADR 0038](../decisions/0038-validation-is-information-you-ask-for.md)).
 Each engine is one folder of data, `femkit/data/engines/<engine>/`, read by
 one loader ([`translation.md`](translation.md) § 3).
 
@@ -69,10 +72,12 @@ model's, on its format page
 ([`../formats/definitions.md`](../formats/definitions.md)).
 
 **A tool is declared once, and names no environment.** A tool is what does
-a stage's work: a mesher, a converter, an engine, or a script of the
-person's that femkit's program runs, `definitions.py` at prep among them.
-Its declaration says four things: what it reads, what it writes, its
-program and its check. Where it runs is the run layer's one table
+a stage's work: a mesher, a converter, an engine, a script of the
+person's that femkit's program runs, `definitions.py` at prep among them,
+or, once built, a validation's tool, declared inside its validation's file
+and named by the validation's name and its own (plan § 4, H). Its
+declaration says four things: what it reads, what it writes, its program
+and its check. Where it runs is the run layer's one table
 ([`jobs.md`](jobs.md) § 1.3;
 [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)).
 Moving a tool is one name in that table. No other shipped file names an
@@ -164,8 +169,9 @@ A file fails on its own when:
 - an ID repeats within its file, or a placeholder is not one its field
   accepts ([`envs.md`](envs.md) § 3.4);
 - in `stages.toml`, or a tool's declaration:
-  - a tool's declaration lacks what it reads, what it writes, its program
-    or its check;
+  - a tool's declaration, a validation's tool's among them (not built
+    yet, plan § 4, H), lacks what it reads, what it writes, its program or
+    its check;
   - a stage kind or a tool names an environment (§ 1);
   - a stage kind that brings no part, or a tool, names `{part_script}`,
     the script of the part a stage brings ([`workflow.md`](workflow.md)
@@ -207,8 +213,12 @@ fails when a reference names nothing or two disagree:
 
 - a check's reader, or an engine, names no ID an engine adapter
   registered;
-- a stage, mesher or converter program, or a module one runs with, is not
-  held by `programs.toml` by its path, or not by `femkit/programs/`;
+- a stage, mesher or converter program, a validation's tool's program
+  (not built yet, plan § 4, H), or a module one runs with, is not held by
+  `programs.toml` by its path, or not by `femkit/programs/`;
+- a validation's `looks_at` names a kind `stages.toml` does not declare
+  before `validate` (not built yet, plan § 4, H;
+  [`workflow.md`](workflow.md) § 2.1);
 - the run layer's table names a tool no declaration holds, or gives a tool
   a place that is no family's name and not `engine`, a family being the
   environments one definition makes ([`envs.md`](envs.md) § 3.5); or it

@@ -291,6 +291,7 @@ reads code ([`testing.md`](testing.md) § 3).
 | mesh recipes, the mesh's check, and how each engine's route realises the mesh | [`mesh.md`](mesh.md) |
 | the design layer: the phases, the stage kinds and how the chosen engine's route composes them into a study's stages, each stage's record, the artifacts, the tools' place in a route, a study's graph, and a change's impact | [`workflow.md`](workflow.md) |
 | an engine's route: its declaration, the route's one owner | [`definitions.md`](definitions.md) § 4 |
+| validation: a study's validation card, each validation's declaration and tools, its stage beside the stage it looks at, which nothing takes from, and its notices, information alone (not built yet, plan § 4, H) | [`validation.md`](validation.md) |
 | how prep turns the person's files into one engine's instructions: the keys, each engine's map and parser, the engine's grammar, each line's outcome, the program package every engine whose input is a program shares, their folders, file names and naming rules, `defs` (what each script of the person's reads), and the names offered while the person edits | [`translation.md`](translation.md) |
 | a project's definitions: their tables, and `definitions.py` read without running it. Its functions run by femkit's program, declared in `programs.toml`, where the run layer's table runs it ([`jobs.md`](jobs.md) § 1.3). The models domain runs them through the envs domain's one door ([`envs.md`](envs.md) § 5), in `project check` and in `study prep`. An axis's values are computed among them. Each study's values are kept. The row also covers a typed value, a definition's and an observable's, and the one store. How every script reads them, `defs`, is [`translation.md`](translation.md) § 9's | [`models.md`](models.md) § 3 |
 | calculations: physics, studies, observables parts, cases, formulations, proofs, the match report (each engine's map applied to a case, [`translation.md`](translation.md)), customizations, preparation, results and analyses | [`models.md`](models.md) |
@@ -493,6 +494,11 @@ it is not.
 | what a built geometry holds, against its contract | `geometry.steps.built` and `unheld`, over `groups.json` | [`geometry.md`](geometry.md) § 5 |
 | a built geometry's groups carried onto a mesher's shapes | `programs/stages/carry.py` | [`mesh.md`](mesh.md) § 3 |
 | whether a mesh holds what its component promises | `programs/stages/check_mesh.py`, every mesher's | [`mesh.md`](mesh.md) § 2 |
+| a study's validation card, and each validation | the study's `[validation]` table, which decides which validation stages prep makes; each validation's one declaration in `femkit/data/validations/`, loaded with femkit's other declarations, its tools placed by the run layer's table | [`validation.md`](validation.md) §§ 1, 2 |
+| a stage beside the stage it looks at, which nothing takes from | the validate kind: its `per`, `validation`, and its input source, the stage it looks at | [`workflow.md`](workflow.md) § 2.1; [`validation.md`](validation.md) § 3 |
+| a stage that counts for no job's end | its kind's row in the run layer's table, `job_end`, rendered into `job.sh`'s end by prep, and read by the job's state table and `job launch --foreground` | [`jobs.md`](jobs.md) §§ 1.3, 4.2, 5.5 |
+| a validation's notices, written and read | their one shape in `programs/documents.py`, written by its tool's program, read by one reader for `case show` and the page | [`validation.md`](validation.md) § 5 |
+| a validation's stage newly finished while the page was open | the one stack, `Notifications`, fed when a document read again or checked anew holds that stage `finished`, where it was not: one row for each stage | [`web.md`](web.md) § 9.2; [`validation.md`](validation.md) § 6 |
 | a tool's own failure that it neither raises nor exits with | its own words in the run's log, `{log}`, read by its stage's check, the run's one verdict and the one writer of its reason: Elmer's `ERROR::` lines and `ALL DONE` by its parser's status. femkit judges no mesh and no solve | [`models.md`](models.md) § 9.1 |
 | the levels a conversion keeps, and whether its report holds them | the converter's declared levels, applied by `geometry.steps.handed`; `programs/mesh_report.py`'s `held` | [`mesh.md`](mesh.md) §§ 2, 3; [`models.md`](models.md) § 9.1 |
 | a group's level, from its dimension | `documents.placed`, by `documents.codimension`, of the four levels `documents.LEVELS`; none for a dimension the frame holds no group of; a level's dimension in a frame, `documents.dimension_of` | [`translation.md`](translation.md) § 4; [`geometry.md`](geometry.md) § 5 |
@@ -573,7 +579,7 @@ it is not.
 | what the page holds while it is open | a store of the one kernel primitive, `kernel/store.ts` | [`web.md`](web.md) § 9.1 |
 | a key the page answers | the declaration's `shortcuts`, bound by `kernel/keys.ts` | [`web.md`](web.md) §§ 8.1, 9.1 |
 | a context's choices, and a document's address in the viewer | `kernel/choices.ts`, and `kernel/documents.ts` | [`web.md`](web.md) §§ 8.1, 2.3 |
-| the scheme chosen, and the notices kept | `kernel/scheme.ts`, and `kernel/notify.ts` | [`web.md`](web.md) §§ 10.2, 9.2 |
+| the scheme chosen, and the notifications kept | `kernel/scheme.ts`, and `kernel/notify.ts` | [`web.md`](web.md) §§ 10.2, 9.2 |
 | a value written as TOML text on the page | `kernel/toml.ts`'s `write` | [`web.md`](web.md) § 8.3 |
 | what the bundle carries before any token | `frontend/src/generated/bundle.json`, written by `schema docs` | [`web.md`](web.md) § 8.1 |
 | something the page shows | the element of its vocabulary model | [`web.md`](web.md) § 9.2 |
@@ -828,6 +834,15 @@ never written by hand is said.
   page file changes, and nothing branches on its name. A route adds no
   stage kind of its own, unless a stage that no kind realises is needed;
   that stage's kind is then added, as above.
+- **A validation**: its one declaration in `femkit/data/validations/`,
+  naming the kind it looks at, what it compares, femkit's words for it,
+  and its tools, one for each artifact type it reads that differs between
+  routes, each tool's program an entry of `programs.toml` by its path; and
+  a row for each tool in the run layer's table
+  ([`validation.md`](validation.md) § 2). It adds no stage kind, artifact
+  type or page file: the `validate` kind, the notices' type and their card
+  are one for every validation. No branch is written on its name. Not
+  built yet (plan § 4, H).
 - **A function a field's formula may call**:
   - its row in `units.toml`'s `[functions]`: its name, its arguments, and
     how a dimension passes through it ([`core.md`](core.md) § 11.1);
@@ -927,7 +942,7 @@ nothing else.
 | study | what is computed: its steps, and its axes, each a key and its values | its file | [`models.md`](models.md) § 5 |
 | case | one point of the axes that change what the geometry or the mesh is handed, with its **loop**: the sets of every other axis's values. Named by its content, engine-neutral | the study and the parts it names | [`models.md`](models.md) § 5.3 |
 | route | the stage kinds an engine chains, in order: geometry, mesh, a conversion where the engine needs one, solve, read, observe | the engine's declaration | [`translation.md`](translation.md); [`definitions.md`](definitions.md) § 4 |
-| stage | one step of one case for one engine: its kind, the stages it takes from, the documents it is handed, and its **record**, what it is made from, whose hash is its stage ID. The geometry is shared by every engine | the case, the route, the stages it takes from | [`workflow.md`](workflow.md) § 4 |
+| stage | one step of one case for one engine: its kind, the stages it takes from, the documents it is handed, and its **record**, what it is made from, whose hash is its stage ID. The geometry is shared by every engine. A validation's stage, where the study's card chooses it, takes from the stage it looks at, and nothing takes from it (not built yet, plan § 4, H) | the case, the route, the stages it takes from; for a validation's, the stage it looks at and its validation's tool | [`workflow.md`](workflow.md) § 4; [`validation.md`](validation.md) § 3 |
 
 #### The run layer — how it runs
 
@@ -1060,6 +1075,7 @@ row marked — is set on the command line alone.
 | `studies/<study>.toml`'s axes | prep's cases step | `cases/<study>/<id>/case.json`, one for each point | the stages | the text editor | [`models.md`](models.md) § 5 |
 | `studies/<study>.toml`'s numerics and its mesh | prep's stages step | the solve's writer input; the mesh's `recipe.json` | the writer; the mesher | the text editor | [`models.md`](models.md) § 9.1; [`mesh.md`](mesh.md) § 1 |
 | `studies/<study>.toml`'s resources, `[meshing]`, `[solve]` and `[observe]` | prep's jobs step | each job's request and its scheduler header | `job.sh` and `submit.sh`: ranks, threads, wall; a solve's process count, for Elmer's partition in its run; a launch may restate the wall alone | the text editor | [`jobs.md`](jobs.md) |
+| `studies/<study>.toml`'s `[validation]` (not built yet, plan § 4, H) | prep's stages step | which validation stages prep makes; no record holds the card | each validation's stage, whose program writes its notices | the text editor | [`validation.md`](validation.md) §§ 1, 3 |
 | `studies/<study>.toml`'s `display` | `result show`, `result compare` | — | — | the text editor | [`models.md`](models.md) § 5.1 |
 | `components/<component>/component.toml` (its frame, groups, `[assign]` and files) and `geometry.py` | prep's stages step | the geometry stage's `contract.json`, its `inputs.json` of the values its script reads and its values document derived from it, `values.json`, and the `geometry.py` it brings | the geometry script and its check | the text editor | [`geometry.md`](geometry.md) §§ 2–3; [`translation.md`](translation.md) § 9 |
 | `mesh/<recipe>.toml` | prep's stages step | the mesh stage's `recipe.json` | the mesher and its check | the text editor | [`mesh.md`](mesh.md) § 1 |
@@ -1094,7 +1110,7 @@ waits for it.
 | 11 | read | the parser's `read`, a stage's program | `form/nodes` in the one store | run | [`models.md`](models.md) § 9.1, which owns what it reads |
 | 12 | observe | femkit's observe program, a stage's program | the person's observables | run | [`models.md`](models.md) § 10.1, which owns what it reads |
 | 13 | each job's end | `job.sh`'s last line; the stages' state tables | the next step: the next job's launch, or `result show` | run | [`jobs.md`](jobs.md) |
-| 14 | the results | `result show`, `result compare`, `case show`, `study flow` | the records and the one store, read back | — | [`workflow.md`](workflow.md) § 7; [`models.md`](models.md) § 11 |
+| 14 | the results | `result show`, `result compare`, `case show`, `study flow` | the records and the one store, read back; a validation's notices, in `case show` and on the page (not built yet, plan § 4, H) | — | [`workflow.md`](workflow.md) § 7; [`models.md`](models.md) § 11; [`validation.md`](validation.md) § 6 |
 
 Not built at all yet, each with its place in the chain kept, and its owner,
 which names its plan item:

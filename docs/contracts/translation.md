@@ -151,9 +151,9 @@ What `study prep --engine E` does for each case:
 [`models.md`](models.md) § 7 says
 ([ADR 0034](../decisions/0034-the-translation-is-a-map.md)).
 
-**A check after prep is plan § 4, H's.** H reads a study once it is prepped
-and its geometry is built, and it gives hints, never findings. The
-translation gives no hint.
+**What is reported after prep is a validation's**, where the person adds
+one to a study ([`validation.md`](validation.md); not built yet, plan § 4,
+H). It reports notices, never findings. The translation gives no notice.
 
 **The same mechanism at every layer of prep.** Each step from one layer to
 the next is declared data, applied by one generic program:

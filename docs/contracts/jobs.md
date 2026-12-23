@@ -198,6 +198,7 @@ runs, so a run folder copied anywhere prints lines that work there
   | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Where the route gives them, as Netgen does, the geometry's shapes too, taken from the run its mesh was made from, as the groups are. Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `on_groups` document, derived from the writer input, which the groups check reads ([`geometry.md`](geometry.md) § 5.1 says what it holds); the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`models.md`](models.md) § 9.1). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc` (not built yet: plan § 4, T, slice 4) |
   | translate | the output of the stage it takes from, taken; and the output translator's declaration and script, copied, as what the person brings is (not built yet: plan § 4, T, slice 3) |
   | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read stage, or a translate stage once built (plan § 4, T, slice 3). Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1) |
+  | validate | the files its tool reads, taken from the stage it looks at, or along what that stage took ([`workflow.md`](workflow.md) § 2.1); its `validated` document; and its tool's declaration ([`validation.md`](validation.md) § 3; not built yet, plan § 4, H) |
   | every kind | the stage's kind, the environment its job uses of its tool's family (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2) |
 
   A stage whose kind runs the person's script is handed the values its
@@ -244,8 +245,9 @@ runs, so a run folder copied anywhere prints lines that work there
   ([`translation.md`](translation.md) § 9). A program may be a stage program, the person's
   runner, the generic check of declared outputs, an engine's conversion,
   an engine's solve entry, which runs femkit's main loop for an engine
-  whose input is a program, or the engine's reader of a solve's log or
-  messages. Each is an entry of femkit's one table of its programs,
+  whose input is a program, the engine's reader of a solve's log or
+  messages, or a validation's tool's program (not built yet, plan § 4,
+  H). Each is an entry of femkit's one table of its programs,
   `femkit/data/programs.toml`
   ([`envs.md`](envs.md) § 3.6).
   - **Keyed by its path only.** A program a stage runs is keyed by its path
@@ -328,7 +330,10 @@ presents one job". Each is one job folder, written by prep:
   it is. No engine keys it.
 - **A case's job** holds that case's stages after its geometry, in one
   engine: its mesh and conversion stages, its solve running its loop, and
-  its read, translate and observe stages. It is named by the case's label
+  its read, translate and observe stages; and, where the study's
+  validation card is on, its validations' stages, each after the phase of
+  the stage it looks at ([`workflow.md`](workflow.md) § 2.1; not built
+  yet, plan § 4, H). It is named by the case's label
   and the engine, `size-0.05m-elmer`, or by the engine alone, `elmer`,
   where no axis makes cases ([`workflow.md`](workflow.md) § 7).
 
@@ -415,9 +420,8 @@ stages in its job that it takes from (§ 4.2).
 
 ### 1.3 Where each tool runs — one table
 
-A **tool** is what does a stage's work: the person's script, a mesher, a
-converter, an engine, femkit's observe program, an output translator
-([`workflow.md`](workflow.md) § 2.1). **One table says where every tool
+A **tool** is what does a stage's work ([`workflow.md`](workflow.md) § 2.1
+names each). **One table says where every tool
 runs**, `femkit/data/jobs/tools.toml`, and nothing else says it
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decisions 2–3). Its value for a tool is a **family** of environments, by
@@ -434,7 +438,9 @@ It changes no stage, no record and no stage ID.
   engine running it for this reason: "a mesh depends on no engine".
 - Every other tool's place is its row in the table, with its reason
   beside it: each mesher's, each converter's, each engine's, each stage
-  kind's, and femkit's own programs'. Of them, `model_prep`, where prep's
+  kind's, femkit's own programs', and each validation's tools', under
+  `[validations.<name>]`, each found by its validation's name and its own
+  ([`validation.md`](validation.md) § 2; not built yet, plan § 4, H). Of them, `model_prep`, where prep's
   definitions program runs, takes no project packages
   ([`models.md`](models.md) § 3).
 - A file type opened for viewing opens with its tool, in the plain
@@ -443,10 +449,15 @@ It changes no stage, no record and no stage ID.
 
 **The table holds each stage kind's resources too**: the study's resource
 table that stages of the kind ask (`resources`, § 1.2), whether the kind
-runs one process (`one_process`, § 1.1), and whether a stage of the kind
-adds its table's wall to its job's (`wall`, § 1.2). These say how a stage runs,
-so they lie beside each tool's family, never in the design layer's
-`stages.toml`.
+runs one process (`one_process`, § 1.1), whether a stage of the kind
+adds its table's wall to its job's (`wall`, § 1.2), and whether it counts
+toward its job's end (`job_end`, §§ 4.2, 5, 5.5). Every kind counts but
+`validate`, since a validation's notices are information alone (the
+person, 2026-12-22: "does not stop the run"); it asks `[meshing]`, runs
+one process and adds its wall, so a validation never shortens the time the
+solve has ([`validation.md`](validation.md) § 4; not built yet, plan § 4,
+H). These say how a stage runs, so they lie beside each tool's family,
+never in the design layer's `stages.toml`.
 
 **Contained, never merged**
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
@@ -1063,8 +1074,12 @@ step 6). It is one script, the same with or without a scheduler (§ 4.4).
 - **Its end.** It ends with the job's next line to type (§ 1.2). Where a
   stage failed, it says so: which stage, its run's log, and that launching
   the job again runs what has not finished (§ 5.3). It exits 0 only when
-  every stage finished: kept, or run and finished. Otherwise it exits 1: a
-  stage failed, or was left out. Stopped by a signal, it exits 128 + the
+  every stage that counts toward its end (§ 1.3, `job_end`) finished:
+  kept, or run and finished. Otherwise it exits 1: such a stage failed, or
+  was left out. A stage that does not count, a validation's, is named
+  where it failed, with its run's log, and changes no end; prep renders
+  which stages count into `job.sh` from the table (not built yet, plan
+  § 4, H). Stopped by a signal, it exits 128 + the
   signal's number. This is the rule of `job launch --foreground` (§ 5), so
   whoever started the job reads from its exit whether it finished.
 - **Its end record.** As it ends, `job.sh` writes the end record of its
@@ -1262,8 +1277,9 @@ three ways:
 - **Here, waited on**, with `--foreground`. The job runs in the launch's own
   process group, so Ctrl-C reaches it. When the process ends, the launch
   reads each stage's state, says it, and removes its address. It exits 0
-  when every stage finished. It exits 1 when any did not, or when a state
-  could not be read. This is the earlier tool's rule, so a script that
+  when every stage that counts toward the job's end finished (§ 1.3,
+  `job_end`; that a stage may not count is not built yet, plan § 4, H).
+  It exits 1 when any did not, or when a state could not be read. This is the earlier tool's rule, so a script that
   trusts the exit status is told what happened. Stopped at its terminal,
   the launch waits up to twice the run script's 10 seconds for the job to
   close. It then reads each stage once, and says how it ended. A job not
@@ -1688,11 +1704,21 @@ typed again, or the page's Refresh, reads them all anew
 | 1 | a scheduler holds it, not started: its address names a job sent, the one test of a job going says it goes, and it has no start record of that launch. Not built yet (plan § 4, M4) | `queued` | `job status`, `job cancel <job folder>` | refused, `in-job` | *waiting* |
 | 2 | it goes, by the one test of a job going (§ 5.1): launched, its start record not written yet; or its newest start has no end record or cut-off record, and still goes, or, started on another host, may, its wall not passed | `running` | `job status`, `job cancel <job folder>` | refused, `in-job` | *running* |
 | 3 | every stage of it finished | `finished` | its next line (§ 1.2) | refused, `not-allowed`: nothing to run; `start` with `--cold` | *up to date* |
-| — | otherwise | the state of its first stage, in its order, that has not finished | that stage's | `start` where that state is `not_run` or `failed`; otherwise refused in its words: `waiting`, `held-back`, `not-prepared` | that stage's |
+| 4 | every stage of it that counts toward its end (§ 1.3, `job_end`) finished, and every stage that does not has a run that ended, one of them not finished. Not built yet (plan § 4, H) | `ended` — *every stage that counts finished; a validation's did not* | its next line (§ 1.2) | `start`, never offered as a next step ([`core.md`](core.md) § 7): it runs the stages that did not finish, every finished one kept; and `--cold` | *up to date* |
+| — | otherwise | the state of its first stage, in its order, that keeps row 4 from holding: one that counts toward its end and has not finished, or one that does not and has no run | that stage's | `start` where that state is `not_run` or `failed`; otherwise refused in its words: `waiting`, `held-back`, `not-prepared` | that stage's |
 
-So a job that ended is never *running* itself, on any host, and no process
-is asked for it. It is `finished` where every stage finished, and otherwise
-in the state of its first stage not finished. A job is offered for launch
+A stage that does not count toward its job's end, a validation's, is not
+built yet (plan § 4, H). One that failed leaves its job `ended`: the job
+ends with its next line, as a finished job does, and its failure is shown
+on its own card, whose next step, its job's launch, the job takes, running
+that stage alone. One that has no run, as when the study's validation card
+is turned on after the job finished, makes its job offer its launch, which
+runs it and keeps every finished stage.
+
+So a job no longer going is never *running* itself, on any host, and no process
+is asked for it. It is `finished` where row 3 holds, `ended` where row 4
+holds, and otherwise in the state of the first stage that keeps row 4
+from holding. A job is offered for launch
 only once what its first stage waits on has finished. `job status DIR`
 shows a job's state in its words,
 and each stage's beside it, with each run's and the files each run left;

@@ -70,7 +70,7 @@ chain behind it, each step with its layer and its owner, is
 | 1 | `bash scripts/install-env.sh bootstrap` | builds and proves the control environment and the default ones ([`envs.md`](../contracts/envs.md) § 3.1), writes the machine record; `doctor` says ready | built; the cluster runs, M1 |
 | 2 | `config init`, when bootstrap left the projects root unset | asks for the projects root, and sets it | built |
 | 3 | `project demos`, to see the examples work first; `project new bowtie --from laplace_square`, a template, or `--from` a project of theirs | places the demos under `demos/`, an out-of-date one replaced, the person's own files moved aside; copies a template or project whole, never over an existing project; on a new root, seeds the global material library | built |
-| 4 | writes each part as text — in their own editor, or the page's when the project is remote — the manual beside them: a study, naming no engine; an observables part — `observables.toml` and `observe.py` — naming the studies it reads; `material import` brings a refractiveindex.info file in as a new material | each key of a template carries its help as its schema states it, the file's head naming the manual's chapter once | built |
+| 4 | writes each part as text — in their own editor, or the page's when the project is remote — the manual beside them: a study, naming no engine, with a validation card where they want femkit to report what the tools made; an observables part — `observables.toml` and `observe.py` — naming the studies it reads; `material import` brings a refractiveindex.info file in as a new material | each key of a template carries its help as its schema states it, the file's head naming the manual's chapter once | built; the validation card, H |
 | 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first error is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
 | 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study or a part it uses | built |
 | 7 | `job launch` on what prep wrote, or `bash job.sh` in a job's folder, with no femkit installed; `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages — the geometry in the study's own job, each mesh in its case's — with `--engine`, the engine's own route for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it | built on a workstation, for Elmer and NGSolve, NGSolve's from a component's own mesh too; its review's fixes J; the page's workflow view, G |
@@ -78,7 +78,7 @@ chain behind it, each step with its layer and its owner, is
 | 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each row of the engine's map whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
 | 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the geometry job, then of each case's job, each offered by its stages' states once what it reads has finished, every job ending with that next step ([ADR 0032](../decisions/0032-one-job-per-case.md)) | with each case's meshing, each case's solve stage in that engine, running its loop — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, each in its case's job | built for Elmer and NGSolve, one job per case; the jobs layer under them, J |
 | 11 | `job launch\|status\|cancel` through SLURM | submits, watches, cancels what prep wrote | M4; built on a workstation (line 7) |
-| 12 | `job launch` of each case's job (line 10); `result show S --engine E`, `result compare S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `postprocess` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words | `result show`, `case show` and `result compare` built; the jobs layer, J |
+| 12 | `job launch` of each case's job (line 10); `result show S --engine E`, `result compare S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `postprocess` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words; where the study's validation card is on, each validation's notices, for information alone | `result show`, `case show` and `result compare` built; the jobs layer, J; the notices, H |
 | 13 | looks at a case's fields: their own figures, drawn by `observe.py`; a quick look in the page | the figures kept as declared outputs and shown with the case; the field as a surface the engine's parser's read makes, drawn by vtk.js — coloured, turned, cut by a plane; ParaView for the rest | V |
 | 14 | analyses | the cross-engine check — an analysis of two engines' solves of one study's cases — a spectrum's resonance and linewidth, the spectrum an observable over a case's loop; fields to ParaView; a convergence study the person's own, mesh sizes on a study's axis computed in their script | M9 |
 | 15 | the bowtie | the mesh, padding and layer ladder converged and cross-checked; then wavelength, gap, water or air; then tunneling | after M9 |
@@ -139,7 +139,7 @@ flowchart LR
     J --> M8["M8 · customizations,<br/>when a line needs one"]
     J --> M9["M9 · Maxwell<br/>and analysis"]
     M4 -.->|"cluster scale"| M9
-    T --> H["H · hints: the scientific<br/>checks as suggestions"]
+    T --> H["H · validation: notices<br/>beside your workflow"]
     M9 --> B["the bowtie"]
     B --> R7["M7's remainder:<br/>sign-in, TLS"]
 ```
@@ -274,11 +274,10 @@ has not given yet; such an item is built only after it.
     one. The square whose right half is held at 1 V, φ = 2x in its left
     half (14e, step 4b), joins the electrostatics benchmark set, so
     `potential`'s row on a body can be proven. After 17. M.
-18b. [ ] H: the scientific checks as hints. They run after prep, in a
-    module of their own (the person, 2026-12-02). A candidate hint: a
-    `potential` or a flux on a face lying on an axisymmetric frame's axis,
-    which has no effect there (`science/electrostatics.md` § 6). After 16.
-    M.
+18b. [ ] H: the validation card, a study's `[validation]`, whose
+    validations run beside the stages they look at and report notices, for
+    information alone (`contracts/validation.md`, ADR 0038; the person,
+    2026-12-22). The first: `mesh-sizes`. After 16. M.
 18c. [ ] The science checks, last: each engine's accuracy on exact answers,
     and Elmer against NGSolve. Every accuracy assertion and tolerance of
     14b, 14e, the slices and the engine tier is this item's; each keeps its
@@ -799,73 +798,81 @@ reaches read against its code by the review with nothing left differing.
 **Acceptance.** Each slice's acceptance, in order, its tier green; and the
 review of T's contracts against their code with nothing left differing.
 
-### H — Hints: the scientific checks as suggestions, after prep
+### H — Validation: information beside your workflow, when you ask for it
 
-**Purpose.** The person, 2026-12-02: "all the scientific checking and
-validation should be separated as an independent module (may including the
-ones you have removed) such that this can be used after the task is prep
-and with parameter, geometry, context are clear, then it would have enough
-to actually give user some SUGGESTION/HINT, rather than DECISION. that
-would be something useful and actually helpful."
+**Purpose.** The person's words are in
+[ADR 0038](../decisions/0038-validation-is-information-you-ask-for.md)
+(2026-12-22), after their 2026-12-02 words in
+[ADR 0033](../decisions/0033-a-finding-is-a-fact.md): what the mesh and
+translation layers' clean-up took out comes back as validations the person
+adds to a study, which report what the tools made, for information alone,
+and never stop a run.
 
-H is a module of its own. It runs once a study has been prepped for an
-engine and its geometry has been built, when the values, the cases and the
-groups as built are all known. It reads them and gives the person hints:
-things they may want to look at, and why. A hint is never a finding, a
-refusal or a state. It changes no case, holds nothing back and needs no
-answer. Prep, launch and the checks of the files run the same with or
-without it ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)).
+**The design** is [`contracts/validation.md`](../contracts/validation.md),
+decided by ADR 0038: a study's `[validation]` card, on, off (the
+workflow bypassing it) or not added; each validation declared as data,
+with its tools; its stage taking from the stage it looks at, which nothing
+takes from; notices with no grade, shown in `case show`, on its stage's
+card, and once for each stage on the page's one stack of notifications.
 
-**Needs** T's slices 1–3: prep, the built geometry, and a body's material
-and an interface in both engines' input.
+**Needs** T's slice 2, the mesh layer's stages as they stand now. It is
+built after slice 3 (checklist 16), in the plan's order.
 
 **Carries:**
-- *Its own package*, `femkit/hints/`, with its own contract,
-  `contracts/hints.md`, written when the step starts. It sits above the
-  models and the workflow. Only femkit's surfaces import it; the checks,
-  prep and the jobs never do.
-- *Each hint is a declared rule*, written as data: what it reads, when it
-  applies, its sentence, and what the person might do. The list is closed
-  and grows by declaration, never by a branch in code.
-- *What it reads*, without changing anything: prep's records (the cases
-  and each value in SI), the built geometry, and the materials' data as
-  written. It reads the geometry with a program of its own in the `gmsh`
-  environment: which bodies each face touches, and the axis of
-  revolution.
-- *What it never does*: anything an engine or a mesher does. It measures
-  no mesh, evaluates no material at a wavelength and grades no engine's
-  method (the person, 2026-12-02: "if it actually takes calculation -
-  that's engine's job").
-- *Where the person sees it*: its own command, run after prep, and its own
-  place on the page, beside the card a hint is about. Hints are kept apart
-  from the findings and never look like them. The names and words are
-  settled in its contract.
-- *The first hints* come from the checks that ADR 0033 withdrew — the
-  places, a material's loss sign, the axes' classes, a drawing crossing its
-  axis of revolution — and from the designs it withdrew. Each is a simple comparison on what the person
-  wrote or on the built geometry:
-  - a condition on a group whose faces lie between two bodies, or inside
-    one;
-  - a material on a face;
-  - an outer face that no condition names, and what the engine assumes
-    there by default;
-  - a body that no material fills, or a face that two conditions name;
-  - a drawing that crosses its axis of revolution;
-  - material data whose loss has the sign that gives energy under the
-    convention the data states: the sign of a table row's imaginary part,
-    or of a model parameter;
-  - a mesh-size axis crossed with a physical sweep, and how many cases
-    that makes;
-  - a data grid that does not cover the groups its field is applied to.
+- the card in the study's schema; its object type in the project layout,
+  drawn as a card of its own; and its one finding, the warning
+  `no-such-validation`;
+- the `validate` stage kind in `stages.toml`, with the `per` value
+  `validation` and its input source, the stage it looks at; its row in
+  the run layer's table, with `job_end`, rendered into `job.sh`'s end by
+  prep, and read by the job's state table and `job launch --foreground`;
+  and `[validations]`, each tool's family;
+- the job's state `ended` in `states/job.toml` (jobs.md § 5.5, row 4),
+  with prep's next steps offering a launch only where a job's state offers
+  one, and the first stage a job and a waiting stage name following row
+  —'s rule; the solve's route source kept the route's last mesh stage,
+  never a validation's stage placed after it;
+- the first validation, `mesh-sizes`, and its two tools' programs in
+  `femkit/programs/validations/`;
+- `validated` and the notices' shape in `programs/documents.py`, their one
+  reader, and the artifact type `validation/notices`;
+- on the page: the kind's icon, the category's colour, the notices in a
+  stage's run part, and the stack's tone `info`, fed once for each
+  stage; the page's key `notices` renamed `notifications`, and
+  `kernel/notify.ts`'s words with it;
+- the manual's chapters on the study file and on running a study.
 
-**Acceptance.** For each first hint, a small project built to show it gives
-that hint, with its sentence and what the person might do, and prep and
-launch go exactly as they would without it. The demos as shipped give only
-the hints their setup calls for. The page shows each hint beside its card,
-apart from the findings, checked in Chrome. The step review passes. M.
+**Later validations**, each by its own file, once the person asks for it
+and once it rests on something observed. Those that look at no single
+stage, such as an axis crossing, need a design first:
+- a condition on a group whose faces lie between two bodies, or inside
+  one;
+- an outer face that no condition names, and what the engine assumes
+  there by default;
+- a drawing that crosses its axis of revolution;
+- a `potential` or a flux on a face lying on an axisymmetric frame's axis
+  (`science/electrostatics.md` § 6);
+- material data whose loss has the sign that gives energy under the
+  convention the data states;
+- a data grid that does not cover the groups its field is applied to;
+- `tool-words`: a tool's words of giving up in its run's log, quoted whole
+  (Netgen's "SURFACE MESHING ERROR OCCURRED IN",
+  `libsrc/meshing/basegeom.cpp`; Netgen can write it and still exit
+  normally). It waits on a run's log becoming a file a stage can take,
+  which the opener links only from a run's recorded outputs
+  ([`jobs.md`](../contracts/jobs.md) § 4.1).
 
-**Open**, for the person when the step starts: which hints come first, and
-whether prep's closing message names the hints command.
+**Acceptance.** A small project built to show `mesh-sizes`' notices in
+both engines, with what was measured and what it cannot tell; the same
+project with the card off and with no card: every other stage's ID and
+state the same, and the job's end the same. A validation's stage made to
+fail leaves the job ended, with its closing step offered, and `job launch
+--foreground` exits 0; a plain `job launch` then runs that validation
+alone; the card turned on after a job finished makes its job offer a launch, which
+runs the validation alone. A component whose script writes its own mesh
+gets no validation stage. The
+page shows the card and its notices, apart from the findings, checked in
+Chrome. The step review passes. M.
 
 ### J — Jobs: running the folders
 
@@ -1352,8 +1359,8 @@ the page can act as the person.
 ## 5. Questions for the person
 
 Each step's questions are asked when it starts. Open: what T's start
-settles and the questions under T; J's, under J; M4's, under M4; H's,
-under H; V's, under V.
+settles and the questions under T; J's, under J; M4's, under M4; V's,
+under V.
 
 ## 6. Decisions not yet in a contract
 

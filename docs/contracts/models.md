@@ -1162,10 +1162,11 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
 | `axes` | What varies. An axis varies a definition written as its value, a mesh recipe's value, a numerics field or a material assignment's dataset. Each of these is an input a card declares. An axis makes cases, or it is its case's loop (below). Each axis is keyed by the address of what it varies ([`projects.md`](projects.md) § 5). Its values are plain numbers, with its `unit` stated once on the axis (`values = [0.1, 0.05, 0.025]`, `unit = "m"`; [ADR 0021](../decisions/0021-definitions.md)). In place of `values`, an axis may state `function`: the name of the function in the project's `definitions.py` that returns them, as a list of plain numbers in SI, computed at prep (§ 3). Such an axis states no `unit`: its values are in SI. femkit converts the values to what the varied field reads |
 | `together` | Groups of axes that step together, each by its name. A group's `axes` are two or more addresses of the study's axes, with as many values each ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)) |
 | `solve` | What belongs to the solve, whatever engine solves. `resources` is what each of its solves and their reads asks for one set of the case's loop ([`jobs.md`](jobs.md) §§ 1.2, 2). It is stated, never derived. It is required, as `[meshing]` is, because every prep names an engine and writes the study's solves. So a study stating no `[solve]` does not load, and `project check` says so at the study's file: "`solve` is missing". Where its solves run, and which environment of the engine's family these resources choose, is the run layer's ([`jobs.md`](jobs.md) § 1.3). Its customizations (§ 8) and its truncation of each radiation boundary are only one engine's, and go under that engine's name, `[solve.<engine>]`, applying only when that engine solves. A truncation is an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`mesh.md`](mesh.md) § 3). Each may be limited by axis values where it says so, to the cases, or the sets of a case's loop, whose values it names. These are not built yet, and this is said here once. Customizations join with M8, and truncations with M9. Until then `[solve]` holds `resources` alone |
-| `meshing` | `resources` alone: what its geometries, and the engine's meshing and conversion stages, ask in each engine ([ADR 0022](../decisions/0022-one-prep-step.md) decision 10, as [ADR 0032](../decisions/0032-one-job-per-case.md) decision 9 amends it; [`jobs.md`](jobs.md) § 1.2). It is stated, never derived. It holds nothing of an engine's |
+| `meshing` | `resources` alone: what its geometries, the engine's meshing and conversion stages, and its validations' stages (not built yet, plan § 4, H), ask in each engine ([ADR 0022](../decisions/0022-one-prep-step.md) decision 10, as [ADR 0032](../decisions/0032-one-job-per-case.md) decision 9 amends it; [`jobs.md`](jobs.md) § 1.2). It is stated, never derived. It holds nothing of an engine's |
 | `observe` | `resources` alone: what its observe stages ask in each engine, and its translate stages once built (plan § 4, T, slice 3), for one set of the case's loop ([`jobs.md`](jobs.md) § 1.2). It is stated where an observables part reads the study, and it is never derived or defaulted. A study that an observables part reads, and that states none, is an error of `project check` at the study, `resource-unstated`, naming the part. So prep, which refuses it (`has-findings`), never refuses it without `project check` saying where ([`workflow.md`](workflow.md) § 7; [ADR 0027](../decisions/0027-the-translation.md) decision 6) |
 | `display` | A list of units, the study's display units (`["nm"]` for a nanogap). Which values show in them, and in which unit a value shows where none measures its dimension, is § 3's ("Shown to a person") |
 | `<engine>` | That engine's own options, by the engine's own names, in the place they go: `[elmer.solver]`, `[ngsolve.inverse]` (below) |
+| `validation` | The validation card, where the person adds it: `on`, and the validations to run beside the stages they look at, each reporting notices for information alone. It decides which validation stages prep makes, and is in no case's identity and no stage's record ([`validation.md`](validation.md) § 1). Not built yet (plan § 4, H) |
 
 - **No key names an engine.** The engine is chosen when the study is
   solved, `femkit study prep STUDY --engine ENGINE`. A study's file that
@@ -3296,7 +3297,9 @@ own.
   - the definitions, each with its value in its unit where one is at hand;
   - each component, its promised groups as typed ports;
   - the physics and mesh recipes;
-  - each study, as written;
+  - each study, as written, with its validation card beside it where it
+    has one: a card of its own, saying on or off, and its validations
+    ([`validation.md`](validation.md) § 6; not built yet, plan § 4, H);
   - each observables part, after the studies it reads;
   - each analysis.
 
@@ -3395,14 +3398,15 @@ Each row's kind is one of two things. Where a command refuses, it is a
 refusal's kind ([`core.md`](core.md) § 9). Where `project check` or prep's
 plan finds it, it is a finding's severity ([`core.md`](core.md) § 10). Each
 comes with its code. A defect is femkit's own code failing: an exception,
-exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (M8) or (M9) is not built yet
-(plan § 4).
+exit 1 ([`api.md`](api.md) § 4.3). A row marked (T), (H), (M8) or (M9) is not built
+yet (plan § 4).
 
 | refused | kind · code | names | what resolves it |
 |---|---|---|---|
 | an unknown key; a dimensional value without its unit | error · `unloadable`, the part's file not loading | the key | the schema's key; the value with its unit |
 | a part's file stating another shape than femkit reads (§ 2) | error · `unloadable` | `schema` | the file in the shape femkit reads |
 | a table of a tool's own options, in a mesh recipe or a study, named after no tool that takes them; in a study, a table of an engine's naming a place the engine has not; an entry of a place written for each group that is no group's table; a group's table in any other place (§ 5.1; [`mesh.md`](mesh.md) § 1) | error · `no-such-tool`; error · `no-such-place`; error · `group-needed`; error · `no-group-here` | the table's key | a tool that takes options, as the finding names them; a place the engine has; the entry in its group's table; the entries in the place's own table |
+| a name in a study's `[validation] validations` that names no validation (H) | warning · `no-such-validation`: it makes no stage, holds nothing back, and is said whether the card is on or off | the name, at its key | one of the validations femkit declares, which the finding lists ([`validation.md`](validation.md) § 1) |
 | a physics whose `meaning` states nothing for the dimension of the component a study pairs it with; an axisymmetric physics paired with a frame stating no axis of revolution | error · `no-meaning`; error · `no-axis` | the physics; the component's frame | a meaning for that dimension; `[frame.symmetry]` |
 | a command's `--engine` naming an engine no definition declares | `UsageError` · `no-such-engine` | the name given | one engine of those declared |
 | `result compare` naming one engine twice | `UsageError` · `same-engine` | `--engine` | two engines |

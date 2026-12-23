@@ -71,8 +71,10 @@ each runs is the run layer's ([`jobs.md`](jobs.md) § 1.3).
 mesh, by name, at its dimension, with elements (§ 2), and, where a
 converter makes the engine's mesh, that no two groups it keeps share a
 piece at a level it loses (`shared-not-kept`,
-[`geometry.md`](geometry.md) § 5.1). It never measures or judges the
-elements.
+[`geometry.md`](geometry.md) § 5.1). The mesh layer never measures or
+judges the elements. A validation you add to your study may report their
+sizes, for information alone ([`validation.md`](validation.md) § 7; not
+built yet, plan § 4, H).
 
 **When a tool fails** or gives a poor mesh, you see the tool's own words
 and its log. An option the tool refuses stops that mesh stage.
