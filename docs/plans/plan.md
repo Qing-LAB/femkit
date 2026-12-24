@@ -114,9 +114,10 @@ one line each:
   and changes to an established design (`conventions.md` §§ 1, 6). A changed
   definition is solved whole, every GPU environment included, before it is
   pushed. A note is a lead, never evidence.
-- **In series**: a step's test design, one builder in its own worktree, one
-  review at its end; long checks run in the background
-  (`conventions.md` § 6).
+- **In series**: a step's contract first where it changes (a framework
+  created where none is established is read before it lands), its test
+  design, one builder in its own worktree, one review at its end; long checks
+  run in the background (`conventions.md` § 6).
 
 **Reviews** are `conventions.md` § 1, step 7's. The systematic review is
 held at **R3**, after J and V (before M4), which reads the rest of T with
@@ -312,14 +313,14 @@ has not given yet; such an item is built only after it.
       declaration, a typed value or one function every caller uses, never
       a patch at the site.
     - *Where nothing is established yet:* where no contract states a
-      framework or an API for the concern, or it is done by hand at several
-      sites, it creates the one the need calls for by good engineering
+      framework or an API for the concern, so each site that needs it does
+      it by hand, it creates the one the need calls for by good engineering
       practice — the need whole, the lowest owner, the interface first,
       data rather than branches, every copy in reach unified onto it — its
       rule written into the owning contract and its row into `framework.md`
       § 5 in the same change, reported as created and read by the person
       before it lands (`conventions.md` § 1). A change to what a contract
-      already states is proposed first.
+      already states, built or not, is the person's: it brings it back.
     - *One API shape:* new code takes its neighbours' shape; two shapes for
       one job become one.
     - *Handcrafted code checked:* each file it writes or touches read whole
@@ -331,12 +332,14 @@ has not given yet; such an item is built only after it.
       meet in the person's use, or a simpler design, argued in its report
       with its evidence; it never acts on its own argument, and builds the
       agreed design meanwhile, unless the problem makes a piece wrong.
-    - It follows, in this order, the person's decisions, femkit's documents,
-      the house limits and its procedure; where its brief and a contract
-      disagree, the contract wins and it asks. It reads the step's contract
-      sections whole, makes each edit by `conventions.md` § 1's order,
-      changes only the answers its brief lists, writes only the tests the
-      step's test design lists, and reports each piece with what it found
+    - It follows, in this order, the person's — what they keep for themselves
+      (`conventions.md` § 6: environment changes, cluster submissions, history
+      and authorship) and their decisions — then femkit's documents, then its
+      procedure; where its brief and a contract disagree beyond what the agreed
+      design changes, it stops that piece and brings it back. It reads the
+      step's contract sections whole, makes each edit by `conventions.md` § 1's
+      order, changes only the answers its brief lists, writes only the tests
+      the step's test design lists, and reports each piece with what it found
       and extended, and what it created, removed or left for 14m's list or
       § 7. Its brief follows one template: the step and its kind, the
       person's words, the premise, the agreed design, what changes for the

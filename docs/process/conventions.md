@@ -17,7 +17,7 @@ for code and configuration, and working practice;
 | Every fact has one home and one reader; the core is the only way to write a file, start a process or take a lock | 2, 3 |
 | The repository holds no user, machine or environment data | 4 |
 | Environment changes, cluster submissions and history are the person's decisions | 6 |
-| A step's work runs in series: its test design, one builder in its own worktree, one review at its end; nothing edits a checkout a running check reads | 6 |
+| A step's work runs in series: its contract first where it changes, its test design, one builder in its own worktree, one review at its end; nothing edits a checkout a running check reads | 6 |
 | What the person types, writes or sees is in the manual, changed in the same change, its examples run by the tests | 1 |
 | Every text the person reads is short, plain and on topic, in the manual's words ([`docs/README.md`](../README.md) § 3.2) | 7 |
 
@@ -47,12 +47,13 @@ flowchart LR
    it.
 3. **Contract.** The owning contract changes first, or an ADR is written when a
    settled choice changes. A change to an established design is proposed and
-   agreed before it is written. Where none is established for the concern —
-   no contract states a framework or an API for it, or it is done by hand at
-   several sites — the one the need calls for is created by good engineering
-   practice, not waited for: its rule written into the owning contract and its
-   row into `framework.md` § 5 in the same change, and the person reads it
-   before it lands.
+   agreed before it is written; a design a contract states and nothing builds
+   yet is established, and is built as stated. Where none is established for
+   the concern — no contract states a framework or an API for it, so each
+   site that needs it does it by hand — the one the need calls for is created
+   by good engineering practice, not waited for: its rule written into the
+   owning contract and its row into `framework.md` § 5 in the same change, and
+   the person reads it before it lands.
 4. **Code and tests.** Tests are written from the contract, and each is seen to
    fail with the rule it guards broken ([`testing.md`](../contracts/testing.md)
    § 3). The operation is implemented in its domain; surfaces reach it only
@@ -291,13 +292,16 @@ the runner, agreed like any other, never a harness written beside it.
 - **Uncommitted work is never discarded to undo an experiment**: the file is
   copied aside first and copied back.
 - **Published history is never rewritten.**
-- **In series.** A step's work runs one part after another: its test
-  design first, then one builder in its own git worktree, briefed with its
-  contract and its tests, then the reading of the whole change and one review
-  at its end; the next step starts once the last has landed. Helpers run
-  side by side only when the person asks for it. Long checks — a test tier,
-  an environment's validation, a review — run in the background while other
-  work goes on, and nothing edits a checkout a running check reads.
+- **In series.** A step's work runs one part after another: where it changes a
+  contract, that writing first, read by the person (a framework created where
+  none is established is written during the step and read before it lands, § 1,
+  step 3); then its test design, then one builder in its own git worktree,
+  briefed with its contract and its test design, then the reading of the whole
+  change and one review at its end; the next step starts once the last has
+  landed. Helpers run side by side only when the person asks for it. Long
+  checks — a test tier, an environment's validation, a review — run in the
+  background while other work goes on, and nothing edits a checkout a running
+  check reads.
 
 ## 7. Checklist
 
