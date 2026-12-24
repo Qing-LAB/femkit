@@ -1,20 +1,29 @@
 """The one API every engine's parser implements (models.md § 9.1; ADR 0027 decision 22): declared
-once, here — what each of its three functions takes and gives, and the command line by which a
-stage's job runs the two that run there.
+once, here — what each of its four functions takes and gives, and the command line by which a
+stage's job runs the three that run there.
 
     write(writer_input: form.WriterInput) -> form.Form   in femkit's own process, at prep
-    status(run: Run) -> dict                             the run-status record, in the solve's run
+    progress(run: Run, carry: dict | None) -> Reading    its reading pass: the run as far as it has gone,
+                                                         from where its last pass stopped, handed what
+                                                         that pass carried on; in the solve's run, by
+                                                         the monitor, and in femkit's own process, by
+                                                         the run door
+    status(run: Run) -> dict                             the run-status record, in the solve's run: its
+                                                         reading pass ended with the run's result
     read(source: Source) -> xarray.Dataset               the standard form, in the read stage's run
 
 A parser is `femkit/programs/engines/<engine>/parser.py`, standard library only at import — what its read
 needs of its environment imported inside it — and declares `FIXTURES`, what the one generic test of
-every parser runs it on (`Fixture`). For an engine whose input is a program, its status and its read
-are femkit's one program package's, which it names as its own (translation.md § 12.5).
+every parser runs it on (`Fixture`). For an engine whose input is a program, its reading pass, its
+status and its read are femkit's one program package's, which it names as its own (translation.md § 12.5).
 
-**What every parser shares** lies here, beside the API: the one ending of every status, `ended`,
-which turns what a status found into the record's outcome and reason; and the one builder of the
-standard form `form/nodes` from a read's nodes, field and groups, `nodes`, by the form's declaration
-in `artifacts.toml`, which the read's document holds (models.md § 9.1).
+**What every parser shares** lies here, beside the API: what its reading pass gives, `Reading`;
+the one reading of a folder of a run as it stands, `reading_of`, and the one reading of a folder on
+from where the last stopped, `read_on`, into the monitor's record; the one ending of every status,
+`ended`, which turns what its reading pass found into the record's outcome and reason; and the one
+builder of the standard form `form/nodes` from a read's nodes, field
+and groups, `nodes`, by the form's declaration in `artifacts.toml`, which the read's document holds
+(models.md § 9.1).
 
 **Its command line**, in a stage's job, where it travels with this module, `form.py`, the reporting
 module, the documents, the one store and the message renderer, each imported by its full name, and
@@ -36,6 +45,18 @@ them, with the values the run's own messages report for every set, its mesh's, b
 PARAMETERS, `SET/PARAMETERS`; the run's own record, STATUS, is of the run's own messages, and fails
 where it reached its end and a set is short of done, naming the first such set in the words of a run
 of sets (jobs.md § 5.6).
+
+    python parser.py progress LOG MESSAGES RECORD FOLDER ...
+
+the monitor's reading of a solve while it runs (jobs.md § 4.3): for each FOLDER of the run — the
+run's own, `.`, or a set's — what its log, LOG, and its messages, MESSAGES, gained since the
+monitor's record of its reading, RECORD, says it read, each where it is there, read on by the
+parser's `progress` from what its last pass carried (`read_on`); RECORD then written whole, a
+`reading` document: each folder's bytes read, its solver phases done, the one underway and the last,
+its last iteration, whether it ended, whether it ended well, the error it ended on, when it began
+and when it ended where the engine's records hold the time, and what the parser carries on. A
+folder not in RECORD is read from its start; one whose messages do not read is given that as its
+error.
 
     python parser.py read READ ATTRIBUTES NODES RETURNED ROLE=PATH ...
 
@@ -117,9 +138,11 @@ SOLVE_FAILED = "solve-failed"
 
 @dataclass(frozen=True)
 class Run:
-    """What a parser's status reads: the run's log as text, the command's exit status, and the run's
-    messages — each complete record the reporting module reads, in order; none where the run wrote
-    none, as Elmer's runs write none (models.md § 9.1)."""
+    """What a parser's reading pass and its status read: the run's log as text, the command's exit
+    status — none for a run still going, as its reading pass reads it — and the run's messages, each
+    complete record the reporting module reads, in order; none where the run wrote none, as Elmer's
+    runs write none (models.md § 9.1). For the monitor's pass, the log and the messages a folder
+    gained since its last reading (`read_on`)."""
 
     log: str
     exit: int | None
@@ -158,6 +181,102 @@ class Fixture:
     expects: dict[str, Any]
 
 
+@dataclass(frozen=True)
+class Reading:
+    """A run as far as it has gone, as a parser's reading pass, `progress`, gives it (models.md
+    § 9.1): each step of the run with its seconds, as the run-status record's `steps` hold them; each
+    solver phase, with its seconds once it is done, none for one underway or one an error ended —
+    never a study's physics step, nor Elmer's total time; each iteration with the solve it
+    belongs to, and the last iteration read, its solve none where the engine has not named it yet, as
+    Elmer names a linear solve only after its iterations; each solve's convergence and norm; the
+    values the engine used, as far as it reported them; the first error it reported; whether it
+    reached its end; when it began and when it ended, by the times the engine's records hold, none
+    where they hold none; and what the pass carries to its next pass over what follows, `carry`, in
+    the parser's own words, so the parts of a run read one after another say where the run is as
+    one pass over it does (`read_on`)."""
+
+    steps: list[dict] = field(default_factory=list)
+    phases: list[dict] = field(default_factory=list)
+    iterations: list[dict] = field(default_factory=list)
+    iteration: dict | None = None
+    converged: dict = field(default_factory=dict)
+    used: dict = field(default_factory=dict)
+    norm: dict = field(default_factory=dict)
+    error: Sentence | None = None
+    done: bool = False
+    began_at: str | None = None
+    ended_at: str | None = None
+    carry: dict = field(default_factory=dict)
+
+    @property
+    def underway(self) -> str | None:
+        """The solver phase underway, or the one an error ended: the last, where the engine has not
+        said its seconds."""
+        return self.phases[-1]["name"] if self.phases and self.phases[-1]["time"] is None else None
+
+    @property
+    def ended(self) -> bool:
+        """Whether it ended: it reached its end, or the engine reported an error (jobs.md § 5.6)."""
+        return self.done or self.error is not None
+
+    @property
+    def ended_well(self) -> bool:
+        """Whether it reached its end without an error — a set the engine finished (jobs.md § 5.6)."""
+        return self.done and self.error is None
+
+
+def reading_of(parser, log: str, messages: str | None, carry: dict | None = None) -> Reading:
+    """A folder of a run as it stands, by ``parser``'s reading pass (models.md § 9.1; jobs.md §§ 4.3,
+    5.6): its log ``log`` through its last newline — a line not yet ended is read once it is — and
+    its messages ``messages``, none where it has none, each complete record, a torn last one dropped;
+    messages that do not read are its error. Where ``log`` and ``messages`` are what the folder gained
+    since a pass, ``carry`` is what that pass carried. The run door reads a set by it; the monitor's
+    pass reads each part of a folder by it (`read_on`)."""
+    try:
+        held = reporting.records_of(messages) if messages is not None else []
+    except ValueError as exc:                  # messages that do not read: the folder's error
+        return Reading(error=documents.said(exc), carry=carry or {})
+    return parser.progress(Run(log=log[:log.rfind("\n") + 1], exit=None, messages=held), carry)
+
+
+def read_on(parser, entry: dict | None, folder: str, log_file: str, messages_file: str) -> dict:
+    """The monitor's record of ``folder``, ``entry``, read on (models.md § 9.1; jobs.md § 4.3): only
+    what its log and its messages gained since, each through its last newline, so a line not yet
+    ended is read once it is, read by `reading_of` handed what its last pass carried; and its reading
+    folded into the reading so far: its solver phases done counted on, the last one done, the one
+    underway, the last iteration, the first error, whether it reached its end, when it began and when
+    it ended. A folder with no entry yet is read from its start."""
+    held = entry or {"folder": folder, "log": 0, "messages": 0, "phase": None, "phases_done": 0, "last_done": None,
+                     "iteration": None, "done": False, "error": None, "began_at": None, "ended_at": None, "carry": {}}
+    log, log_at = _gained(os.path.join(folder, log_file), held["log"])
+    messages, messages_at = _gained(os.path.join(folder, messages_file), held["messages"])
+    part = reading_of(parser, log or "", messages, held["carry"] or None)
+    timed = [p for p in part.phases if p["time"] is not None]
+    error = held["error"] if held["error"] is not None else part.error.data() if part.error is not None else None
+    so_far = Reading(error=Sentence.of(error) if error is not None else None, done=held["done"] or part.done)
+    return {"folder": folder, "log": log_at, "messages": messages_at,
+            "phase": part.underway if part.phases else held["phase"],
+            "phases_done": held["phases_done"] + len(timed),
+            "last_done": timed[-1]["name"] if timed else held["last_done"],
+            "iteration": part.iteration or held["iteration"], "done": so_far.done, "error": error,
+            "ended": so_far.ended, "ended_well": so_far.ended_well,
+            "began_at": held["began_at"] or part.began_at, "ended_at": held["ended_at"] or part.ended_at,
+            "carry": part.carry}
+
+
+def _gained(path: str, at: int) -> tuple[str | None, int]:
+    """What the run's file ``path`` gained past its byte ``at``, through its last newline, as text,
+    and the byte the next reading starts at; none, and ``at``, where there is no file."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(at)
+            data = f.read()
+    except OSError:
+        return None, at
+    whole = data[:data.rfind(b"\n") + 1]
+    return whole.decode("utf-8", "replace"), at + len(whole)
+
+
 def record(outcome: str, exit: int | None, reason: Sentence | None = None, steps=(), iterations=(), converged=None,
            used=None, norm=None) -> dict:
     """A run-status record, the one shape every parser's status returns, checked: its reason a
@@ -168,20 +287,20 @@ def record(outcome: str, exit: int | None, reason: Sentence | None = None, steps
                           norm=dict(norm or {}))
 
 
-def ended(run: Run, error: Sentence | None, stopped: Sentence | None, exited: Sentence, steps=(), iterations=(),
-          converged=None, used=None, norm=None) -> dict:
-    """The run-status record of ``run`` from what a parser's status found in it (models.md § 9.1):
-    the one ending of every status, each reason in the parser's own words. The run failed where the
-    engine reported an error, ``error``, its first; else where the run did not reach its end,
+def ended(run: Run, found: Reading, stopped: Sentence | None, exited: Sentence) -> dict:
+    """The run-status record of ``run`` from what a parser's reading pass found in it, ``found``
+    (models.md § 9.1): the one ending of every status, each reason in the parser's own words. The run
+    failed where the engine reported an error, its first; else where the run did not reach its end,
     ``stopped`` saying why — None where it did; else where its command exited otherwise than 0,
     ``exited`` saying so. Otherwise it finished, or finished without converging where a solve said
     it did not converge (`converged`, false)."""
-    why = error if error is not None else stopped if stopped is not None else \
+    why = found.error if found.error is not None else stopped if stopped is not None else \
         exited if run.exit not in (0, None) else None
+    held = (found.steps, found.iterations, found.converged, found.used, found.norm)
     if why is not None:
-        return record(FAILED, run.exit, why, steps, iterations, converged, used, norm)
-    outcome = NOT_CONVERGED if any(c is False for c in (converged or {}).values()) else FINISHED
-    return record(outcome, run.exit, None, steps, iterations, converged, used, norm)
+        return record(FAILED, run.exit, why, *held)
+    outcome = NOT_CONVERGED if any(c is False for c in found.converged.values()) else FINISHED
+    return record(outcome, run.exit, None, *held)
 
 
 def axes(read: dict) -> list[str]:
@@ -231,11 +350,7 @@ def _status(parser, argv: list[str]) -> int:
         own = reporting.records(messages_file)
     except (documents.Malformed, ValueError) as exc:
         return documents.stop(documents.said(exc), 2)
-    try:
-        with open(log_file, encoding="utf-8", errors="replace") as f:
-            log = f.read()
-    except OSError:
-        log = ""
+    log = _text(log_file) or ""
     exit = documents.command_status() if os.environ.get(documents.COMMAND_STATUS) else None   # none: run by hand
     if not names:
         found = _found(parser, Run(log=log, exit=exit, messages=own), files)
@@ -312,6 +427,31 @@ def _judged(found: dict, checked: str, outputs: str, files: list[str], warnings:
     return 0
 
 
+def _text(path: str) -> str | None:
+    """A run's log as text, as its status reads it; none where it is not there."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _progress(parser, argv: list[str]) -> int:
+    if len(argv) < 4:
+        return documents.stop(say("usage: {usage}", usage="python parser.py progress LOG MESSAGES RECORD FOLDER ..."),
+                              2)
+    log_file, messages_file, record, *folders = argv
+    try:
+        held = {e["folder"]: e for e in documents.read(record, documents.READING)["folders"]} \
+            if os.path.exists(record) else {}
+    except documents.Malformed as exc:
+        return documents.stop(documents.said(exc), 2)
+    for folder in folders:
+        held[folder] = read_on(parser, held.get(folder), folder, log_file, messages_file)
+    documents.write(record, documents.READING, documents.make(documents.READING, folders=list(held.values())))
+    return 0
+
+
 def _read(parser, argv: list[str]) -> int:
     if len(argv) < 4:
         return documents.stop(say("usage: {usage}", usage="python parser.py read READ ATTRIBUTES NODES RETURNED "
@@ -348,7 +488,7 @@ def _read(parser, argv: list[str]) -> int:
 
 
 #: The functions a stage's job runs, by the word that names each on the command line.
-COMMANDS: dict[str, Callable] = {"status": _status, "read": _read}
+COMMANDS: dict[str, Callable] = {"status": _status, "progress": _progress, "read": _read}
 
 
 def main(parser, argv: list[str]) -> int:

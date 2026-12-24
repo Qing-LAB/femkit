@@ -61,8 +61,8 @@ cannot say. An engine's folder of data, `femkit/data/engines/<engine>/`,
 declares the rest: its route (§ 4), its parser's paths, and its map, how
 its input is written. Both are listed once, file by file, with
 what each holds, in [`translation.md`](translation.md) § 11. The main
-loop, the tables' layout, the status and the read of every engine whose
-input is a program are femkit's one program package, shared
+loop, the tables' layout, the reading pass, the status and the read of
+every engine whose input is a program are femkit's one program package, shared
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decision 5; [`translation.md`](translation.md) § 12).
 

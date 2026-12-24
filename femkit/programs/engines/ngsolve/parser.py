@@ -19,9 +19,10 @@ NGSolve's formats, by the one API of `femkit/programs/engines/parsing.py`.
   names the table it lies in at that set. It decides nothing and refuses nothing. Its command runs
   NGSolve's solve entry, which runs femkit's main loop on the tables, the run's messages its last
   argument.
-- `status(run)` and `read(source)` — femkit's one program package's, named here as its own
-  (translation.md § 12.5): the run's messages to the run-status record, `program/status.py`; the
-  export the main loop wrote, `nodes.npz`, to `form/nodes`, `program/read.py`.
+- `progress(run, carry)`, `status(run)` and `read(source)` — femkit's one program package's, named
+  here as its own (translation.md § 12.5): the run's messages as far as they go, and to the run-status
+  record, `program/status.py`; the export the main loop wrote, `nodes.npz`, to `form/nodes`,
+  `program/read.py`.
 
 Standard library only at import.
 """
@@ -34,7 +35,7 @@ from femkit.core.sentence import say
 from femkit.programs.engines import form, parsing
 from femkit.programs.engines.program import tables
 from femkit.programs.engines.program.read import NODES, read            # the package's read, named as its own
-from femkit.programs.engines.program.status import status               # the package's status, likewise
+from femkit.programs.engines.program.status import progress, status     # the package's pass and status, likewise
 
 #: The tables' file, the one file of NGSolve's input, its comment marker and the indent of an entry.
 INPUT, COMMENT, INDENT = "tables.toml", "#", ""

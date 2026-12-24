@@ -19,12 +19,17 @@ formats, by the one API of `femkit/programs/engines/parsing.py`.
   section, by Elmer's rule of keywords, whatever their case, yours stands in its place, femkit's
   value its parameter's default. It decides nothing and
   refuses nothing; every measured form of Elmer's input it writes is models.md § 9.1's.
-- `status(run)` — Elmer's log and exit code to the run-status record: the values it resolved,
-  echoed after `ListEchoKeywords`; each linear iteration's residual; each solve's `ComputeChange`
-  norm and its `Result Norm`; each solver's assembly and solve times; whether a linear solve did not
-  converge (`IterSolve: Linear iteration did not converge to tolerance`, printed from `Max Output
-  Level = 6` up); its `ALL DONE` and `ERROR::` lines and its exit — never the exit alone, since
-  Elmer exits 0 when a solver module it names fails to load (measured 2026-11-25).
+- `progress(run, carry)` — Elmer's log as far as it goes, its reading pass: the values it resolved,
+  echoed after `ListEchoKeywords`; each linear iteration's residual, given its solve at the
+  `ComputeChange` line after it, the last read whether or not it has one yet; each solve's
+  `ComputeChange` norm and its `Result Norm`; each solver's assembly and solve times, its solver
+  phases, each once it ended, as Elmer prints them, and the run's total time, a step of its record
+  and no solver phase; whether a linear solve did not converge (`IterSolve: Linear iteration did not converge to
+  tolerance`, printed from `Max Output Level = 6` up); its
+  first `ERROR::` line, and whether it reached `ALL DONE`. Read on from where its last pass
+  stopped, it is handed what that pass carried: the last iteration not yet given its solve.
+- `status(run)` — that pass ended with the run's exit, to the run-status record: never the exit
+  alone, since Elmer exits 0 when a solver module it names fails to load (measured 2026-11-25).
 - `read(source)` — the VTU its solve wrote, in its results folder — one file on one rank, a piece
   for each rank on several, its nodes the pieces share taken once — to `form/nodes`, by the one
   builder of it, `parsing.nodes`: each node's coordinates and the formulation's field, by its
@@ -218,10 +223,14 @@ UNCONVERGED = "IterSolve: Linear iteration did not converge to tolerance"
 DONE, ERROR, ECHOING = "ALL DONE", "ERROR::", "ListEchoKeywords:"
 
 
-def status(run: "parsing.Run") -> dict:
-    """The run-status record of an Elmer run from its log and its exit (models.md § 9.1)."""
-    steps, iterations, converged, used, norm = [], [], {}, {}, {}
-    pending: list[tuple[int, float]] = []
+def progress(run: "parsing.Run", carry: dict | None = None) -> "parsing.Reading":
+    """An Elmer run as far as its log goes, from where its last pass stopped (models.md § 9.1): its
+    reading pass. It carries on the last iteration read whose solve Elmer has not named yet, which a
+    later `ComputeChange:` line names."""
+    steps, phases, iterations, converged, used, norm = [], [], [], {}, {}, {}
+    waiting = (carry or {}).get("pending")    # the last iteration its last pass left unnamed
+    pending: list[tuple[int, float]] = [(waiting["n"], waiting["residual"])] if waiting else []
+    last: dict | None = None                  # the last iteration read
     unconverged, result_norm, echoing, errors, done = False, None, False, [], False
     for line in run.log.splitlines():
         if line.startswith(ECHOING):
@@ -234,6 +243,7 @@ def status(run: "parsing.Run") -> dict:
             echoing = False
         if (found := ITERATION.match(line)):
             pending.append((int(found[1]), float(found[2])))
+            last = {"solve": None, "n": int(found[1]), "residual": float(found[2])}
         elif UNCONVERGED in line:
             unconverged = True
         elif (found := NORM.match(line)):
@@ -241,6 +251,8 @@ def status(run: "parsing.Run") -> dict:
         elif (found := CHANGE.match(line)):
             solve = found[3]
             iterations += [{"solve": solve, "n": n, "residual": r} for n, r in pending]
+            if pending:
+                last = iterations[-1]
             pending = []
             if found[1] == "NS":
                 converged[solve] = not unconverged
@@ -248,17 +260,28 @@ def status(run: "parsing.Run") -> dict:
             norm[solve] = result_norm if result_norm is not None else float(found[2])
             result_norm = None
         elif (found := TIMED.match(line)):
-            steps.append({"name": f"{found[1]}: {found[2].lower()}", "time": float(found[3])})
-        elif (found := TOTAL.match(line)):
+            phases.append({"name": f"{found[1]}: {found[2].lower()}", "time": float(found[3])})
+            steps.append(phases[-1])
+        elif (found := TOTAL.match(line)):                 # a step of its record, and no solver phase
             steps.append({"name": "the whole run", "time": float(found[1])})
         if DONE in line:
             done = True
         if line.startswith(ERROR):
             errors.append(line.strip())
+    unnamed = {"solve": None, "n": pending[-1][0], "residual": pending[-1][1]} if pending else None
+    return parsing.Reading(steps=steps, phases=phases, iterations=iterations, iteration=last, converged=converged,
+                           used=used, norm=norm, error=Sentence.plain(errors[0]) if errors else None, done=done,
+                           carry={"pending": unnamed})
+
+
+def status(run: "parsing.Run") -> dict:
+    """The run-status record of an Elmer run from its log and its exit (models.md § 9.1): its reading
+    pass, ended with its exit."""
+    found = progress(run)
     exited = say("ElmerSolver exited {status}", status=run.exit)
-    stopped = None if done else exited if run.exit not in (0, None) else say("its log does not end {done}", done=DONE)
-    return parsing.ended(run, Sentence.plain(errors[0]) if errors else None, stopped, exited, steps, iterations,
-                         converged, used, norm)
+    stopped = None if found.done else exited if run.exit not in (0, None) else \
+        say("its log does not end {done}", done=DONE)
+    return parsing.ended(run, found, stopped, exited)
 
 
 # ------------------------------------------------------------------ read

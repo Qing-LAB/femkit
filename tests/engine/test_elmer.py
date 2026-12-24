@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import shutil
-from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
@@ -18,7 +17,7 @@ from femkit.core.schema import Model
 from femkit.definitions import catalogue
 from femkit.programs.engines import parsing, reporting
 from femkit.programs import documents, store
-from tests.kit import ctx, disk, inside, mesh, shipped, staged
+from tests.kit import ctx, disk, inside, mesh, parser_fixtures, shipped, staged
 
 
 def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_its_elements(tmp_path):
@@ -69,7 +68,7 @@ def test_every_parser_reads_its_fixtures_into_the_standard_form_they_must_give(e
     d = catalogue.engine(ctx(), engine)
     tools = catalogue.tools(ctx())
     p, given = d.parser_module, fixture.given
-    held = Path(p.__file__).parent / "fixtures"
+    held = parser_fixtures(engine)
     stages, artifacts = catalogue.stages(ctx()), catalogue.artifacts(ctx())
     formulation = catalogue.formulations(ctx())[given["formulation"]]
     status = parsing.shared(stages.status)

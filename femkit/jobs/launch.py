@@ -26,15 +26,15 @@ from femkit.core.operations import Context
 from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.envs.start import clean
-from femkit.programs.documents import WALL
-from femkit.jobs import addresses, folder, layout, record, runs, script, stages
+from femkit.programs.documents import MONITOR_CLOSE, WALL
+from femkit.jobs import addresses, folder, layout, record, runs, stages
 from femkit.jobs.prepare import record_steps, sends
 from femkit.jobs.request import JobRequest, wall_seconds
 from femkit.jobs.requests import JOB_LIST, JOB_STATUS, LOCAL, CancelRequest, LaunchRequest
 
 #: How long a launch waited on and stopped at its terminal waits for the job to close: twice the
 #: run script's own wait for its monitor (jobs.md § 5).
-CLOSE = 2 * script.MONITOR_CLOSE
+CLOSE = 2 * MONITOR_CLOSE
 
 
 def requested(ctx: Context, named: str, job: bool = True) -> tuple[Path, JobRequest, folder.RunFolder]:

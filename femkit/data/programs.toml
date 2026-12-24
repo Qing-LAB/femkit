@@ -145,7 +145,7 @@ beside = true
 describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders (models.md § 9.1)"
 
 ["programs/engines/parsing.py"]
-describe = "the one API every engine's parser implements: what each of its functions takes and gives, how a job runs them, and what every parser shares, the one ending of a status and the one builder of form/nodes (models.md § 9.1)"
+describe = "the one API every engine's parser implements: what each of its functions takes and gives, how a job runs them, and what every parser shares, what its reading pass gives, the one reading of a folder and the one reading of a folder on from where it stopped, the one ending of a status and the one builder of form/nodes (models.md § 9.1)"
 modules = ["programs/store.py", "programs/engines/reporting.py"]
 
 ["programs/store.py"]
@@ -172,7 +172,8 @@ describe = "a run of sets: its take-over of the sets done in the newest run, and
 role = "sets"
 
 ["programs/stages/monitor.py"]
-describe = "the monitor started beside every run (jobs.md § 4.3)"
+describe = "the monitor started beside every run, reading where a solve is through its parser's reading pass, on what the run gained since its record of its reading (jobs.md § 4.3)"
+modules = ["programs/stages/sets.py"]
 role = "monitor"
 
 ["programs/stages/check_geometry.py"]
@@ -205,7 +206,7 @@ describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its r
 modules = ["programs/mesh_report.py"]
 
 ["programs/engines/elmer/parser.py"]
-describe = "Elmer's parser: the status of a solve from its log, and the read of its VTU (models.md § 9.1)"
+describe = "Elmer's parser: a solve's log read as far as it goes, from where its last pass stopped, its status from the whole, and the read of its VTU (models.md § 9.1)"
 modules = ["programs/engines/form.py", "programs/engines/parsing.py"]
 
 ["programs/runners/project/definitions.py"]
@@ -239,8 +240,8 @@ describe = "Netgen's meshing of the geometry's shapes, each group carried onto t
 modules = ["programs/stages/carry.py", "programs/netgen_regions.py", "programs/mesh_report.py"]
 
 # femkit's one program package (translation.md § 12): the main loop, the tables' layout, and the
-# status and the read every engine whose input is a program names as its own; with the run's
-# messages, the reporting module. Each names in `modules` the modules its own file imports, beyond
+# reading pass, the status and the read every engine whose input is a program names as its own;
+# with the run's messages, the reporting module. Each names in `modules` the modules its own file imports, beyond
 # those beside (jobs.md § 1.1), and none names an engine's.
 
 ["programs/engines/reporting.py"]
@@ -255,7 +256,7 @@ describe = "femkit's main loop: reads the case's tables, solves its steps in ord
 modules = ["programs/engines/program/tables.py", "programs/engines/reporting.py"]
 
 ["programs/engines/program/status.py"]
-describe = "the status of a run of the main loop: its messages read into the run-status record, which the parser of an engine whose input is a program names as its own (translation.md § 12.5)"
+describe = "the reading pass and the status of a run of the main loop: its messages read as far as they go, from where its last pass stopped, and into the run-status record, which the parser of an engine whose input is a program names as its own (translation.md § 12.5)"
 modules = ["programs/engines/parsing.py", "programs/engines/reporting.py"]
 
 ["programs/engines/program/read.py"]
@@ -282,7 +283,7 @@ describe = "NGSolve's solve entry: runs femkit's main loop, handing it the engin
 modules = ["programs/engines/program/main.py", "programs/engines/ngsolve/femkit_ngsolve.py", "programs/engines/ngsolve/formulations/electrostatics.py"]
 
 ["programs/engines/ngsolve/parser.py"]
-describe = "NGSolve's parser: the case's tables written, and the status and the read of femkit's program package named as its own (models.md § 9.1)"
+describe = "NGSolve's parser: the case's tables written, and the reading pass, the status and the read of femkit's program package named as its own (models.md § 9.1)"
 modules = ["programs/engines/form.py", "programs/engines/parsing.py", "programs/engines/program/status.py", "programs/engines/program/read.py", "programs/engines/program/tables.py"]
 
 # ------------------------------------------------------------------ the programs an environment's check runs

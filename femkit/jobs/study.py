@@ -1489,13 +1489,18 @@ class ShownStage(Model):
                                             json_schema_extra={"doc": "workflow.md § 7"})
     outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="for a solve, what its lines "
                                         "became, from its record", json_schema_extra={"doc": "models.md § 10.1"})
+    progress: runs.RunProgress | None = Field(default=None, description="for a solve, where its newest run is or got "
+                                              "to, from that run's monitor's record; empty where it wrote none",
+                                              json_schema_extra={"doc": "workflow.md § 7"})
+    running: bool = Field(default=False, description="whether its newest run is running, so where it is is said as "
+                        "underway, or as not finished", json_schema_extra={"doc": "jobs.md § 4.3"})
     folder: str = Field(default="", description="its folder; none for a stage held back, which has none")
 
 
-#: The columns of `case show`'s table of stages: each stage's outcomes and its install, said in words
-#: by its report (`identity.outcomes_said`, `documents.install_said`), the fields that hold them apart
-#: left to `--json` and the page.
-SHOWN = ("stage", "engine", "shows", "state", "outcomes", "prepared", "install", "folder")
+#: The columns of `case show`'s table of stages: each stage's outcomes, its install and where its
+#: newest run is, said in words by its report (`identity.outcomes_said`, `documents.install_said`,
+#: `documents.progress_said`), the fields that hold them apart left to `--json` and the page.
+SHOWN = ("stage", "engine", "shows", "state", "outcomes", "prepared", "install", "progress", "folder")
 
 
 class CaseShow(Result):
@@ -1516,9 +1521,12 @@ class CaseShow(Result):
             view.Text(text=reports.line(CASE_SHOW, "case", case=self.case, study=self.study,
                                         point=Sentence.plain(self.point),
                                         stages=say(count(len(self.stages), "stage")))),
-            view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN) - {"outcomes", "install"}),
+            view.Table.of(ShownStage, [{**s.model_dump(include=set(SHOWN) - {"outcomes", "install", "progress"}),
                                         "outcomes": identity.outcomes_said(s.outcomes),
                                         "install": _install_said(s.install) if s.install is not None else None,
+                                        "progress": documents.progress_said(s.progress.model_dump(mode="json"),
+                                                                            s.running)
+                                        if s.progress is not None else None,
                                         "folder": text.path(s.folder) if s.folder else ""}
                                        for s in self.stages], *SHOWN),
             *([view.Table.of(ShownRun, [r.model_dump() for r in self.runs], "stage", "run", "shows", "state", "words",
@@ -1605,7 +1613,9 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
         shown_stages.append(ShownStage(stage=_short(made.kind, f.id), engine=made.record.engine or "",
                                  shows=f.seen.word or "", state=f.seen.state.value,
                                  prepared="; ".join(prepared), install=started.install if started else None,
-                                 outcomes=o, folder=str(f.folder) if f.seen.facts.there else ""))
+                                 outcomes=o, progress=newest.progress if newest is not None else None,
+                                 running=newest.running if newest is not None else False,
+                                 folder=str(f.folder) if f.seen.facts.there else ""))
         mine = [flow.there(opened, t, n) for n in f.seen.next]
         steps |= {a.command: a for a in mine if a.command not in steps}   # as the machine takes each (jobs.md § 1)
         unread += flow.held_findings(f.seen, mine)                     # what holds it back (workflow.md § 6)

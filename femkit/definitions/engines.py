@@ -83,10 +83,9 @@ Table = Literal[TABLES]
 #: told the factor to metres; `drawn`, every value in your drawn unit, nothing rescaled.
 SCALED, DRAWN = "scaled", "drawn"
 Lengths = Literal[SCALED, DRAWN]
-#: How an engine's solve runs its case's loop (definitions.md § 4): `femkit`, a run of sets, each set
-#: its own engine run; `engine`, the engine's own, every set in one engine run.
-RUN_OF_SETS, OWN_LOOP = "femkit", "engine"
-Loop = Literal[RUN_OF_SETS, OWN_LOOP]
+#: How an engine's solve runs its case's loop (definitions.md § 4), by the documents' two words, which
+#: the run script hands the monitor too: a run of sets, or the engine's own loop.
+Loop = Literal[documents.LOOPS]
 
 
 # ------------------------------------------------------------------ femkit's keys, `keys.toml`

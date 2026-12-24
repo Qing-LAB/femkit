@@ -37,6 +37,7 @@ from femkit.core.sentence import Sentence, count, lines, numeral, say
 from femkit.definitions import catalogue
 from femkit.definitions.programs import PACKAGE, ROLES, holds, is_path, reached, role
 from femkit.definitions.models import SchedulerKind
+from femkit.programs import documents
 from femkit.envs import manager, start, state, toolchain
 from femkit.jobs import folder, folders, layout, record, script
 from femkit.jobs.request import JobRequest, wall_seconds
@@ -633,7 +634,7 @@ def run_script(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequ
         command=tuple(req.command), check=tuple(req.check) if req.check else None, outputs=tuple(req.outputs),
         shares=tuple(req.shares), before=tuple(req.before) if req.before else None,
         cut=tuple(req.cut) if req.cut else None, inputs=tuple(req.inputs),
-        sets=tuple(req.sets or ()) if req.loop is None else (),
+        sets=tuple(req.sets or ()), loop=(req.loop or documents.RUN_OF_SETS) if req.sets else None, parser=req.parser,
         roles=carried(ctx), copies=tuple(folders.copies(ctx, list(req.inputs)))))
 
 

@@ -264,6 +264,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | geometry job | the job that makes a study's geometries, shared by every case and engine: `runs/<study>/<machine>/jobs/geometry/`, launched first | 7 |
 | `job.sh` | a job's script, which `study prep` writes in the job's folder: `bash job.sh` there runs the job, with or without femkit installed, as `job launch` does | 7 |
 | run | one go of a stage or a job, kept in a folder of its own with its logs | 7 |
+| solver phase | a piece of a solve's work as its engine reports it — Elmer's assembly and solve of each solver, a step of the main loop — which `job status` and `case show` count while a solve runs | 7 |
 | run script | `run.sh`, one stage's script, which `study prep` writes in the stage folder and each run of the stage executes; a job's script is `job.sh` | 7 |
 | standard form | what every engine's read of a solve gives, the same whatever engine solved it: `form/nodes`, the solution at the mesh's nodes, which your `observe.py` reads | 3, 7 |
 | tables | `tables.toml`, your case as femkit writes it for an engine that solves by femkit's own program, today NGSolve: each value under the section that says how it applies, with where it comes from above it | 7 |

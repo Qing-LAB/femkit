@@ -209,7 +209,7 @@ says = "the run finished, and when: the one reader of finished's answer, written
 name = "sets.json"
 lies = ["run"]
 writer = "the run of sets, as it starts and at its end"
-readers = ["the run door", "the run of sets that takes over from it"]
+readers = ["the run door", "the run of sets that takes over from it", "the monitor"]
 own = true
 document = "sets"
 says = "a run of sets' index: each set's name, in order, and for one taken over, the run it was computed in (jobs.md § 5.6)"
@@ -221,6 +221,24 @@ writer = "the monitor"
 readers = ["a person", "the run door"]
 own = true
 says = "the monitor's records, its closing one among them (jobs.md § 4.3)"
+
+[files.progress]
+name = "progress.json"
+lies = ["run"]
+writer = "the monitor"
+readers = ["the run door", "a person"]
+own = true
+document = "progress"
+says = "where a solve is, in its engine's words, and the warning near its wall once given, written whole each time where it is moves (jobs.md § 4.3)"
+
+[files.reading]
+name = "reading.json"
+lies = ["run"]
+writer = "the parser's reading pass, which the monitor runs"
+readers = ["the monitor", "the parser's reading pass"]
+own = true
+document = "reading"
+says = "how far the monitor read a solve's log and messages, and where the solve is so far, which the parser's reading pass reads on from at each wake (jobs.md § 4.3)"
 
 [files.util]
 name = "util.csv"

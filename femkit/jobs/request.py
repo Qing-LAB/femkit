@@ -20,7 +20,6 @@ from pydantic import AfterValidator, Field, ValidationInfo, field_validator, mod
 
 from femkit.core.schema import Model, check_arguments, matching, refuse
 from femkit.core.sentence import Sentence, parsed, say
-from femkit.definitions.engines import OWN_LOOP
 from femkit.definitions.stages import ZIP
 from femkit.programs import documents
 from femkit.models.axes import NAME_HOLDS
@@ -164,10 +163,14 @@ class JobRequest(Model):
                                                 "its own folder of the run: a run of sets, each set's input in "
                                                 "`sets/<name>/`; or, with `loop`, the sets the engine runs",
         json_schema_extra={"doc": "jobs.md § 5.6"})
-    loop: Literal[OWN_LOOP] | None = Field(
+    loop: Literal[documents.OWN_LOOP] | None = Field(
         default=None, description="the engine runs the sets itself: one engine run, its input once, each set's files "
                                   "and its run-status record in the set's folder",
         json_schema_extra={"doc": "jobs.md § 5.6"})
+    parser: Annotated[str, matching(PROGRAM)] | None = Field(
+        default=None, description="a solve's: its engine's parser, by its path in femkit/, which the run script "
+                                  "hands its monitor to read where the solve is, and the run door reads a set of a "
+                                  "loop the engine runs through", json_schema_extra={"doc": "jobs.md § 2"})
     stages: list[Folder] | None = Field(default=None, min_length=1,
                                         description="for a job: its stages' folders, by path from this one, in the order "
                                                     "they run", json_schema_extra={"doc": "jobs.md § 1.2"})

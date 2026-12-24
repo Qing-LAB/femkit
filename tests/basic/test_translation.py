@@ -176,7 +176,7 @@ def test_every_parser_gives_the_run_status_record_its_fixtures_say(engine, fixtu
     program's sentence "reaches femkit's own process whole: its template and its values")."""
     from femkit.core.sentence import Sentence
     p = dict(_parsers())[engine]
-    held, given = Path(p.__file__).parent / "fixtures", fixture.given
+    held, given = kit.parser_fixtures(engine), fixture.given
     log, messages = (str(held / given[k]) if k in given else str(tmp_path / f"absent.{k}") for k in ("log", "messages"))
     documents.write(str(tmp_path / "parameters.json"), "parameters", documents.make("parameters", rows=[]))
     files = [str(tmp_path / f) for f in ("parameters.json", "status.json", "checked.json", "outputs.json")]
@@ -189,6 +189,50 @@ def test_every_parser_gives_the_run_status_record_its_fixtures_say(engine, fixtu
     verdict, failed = documents.read(files[2], documents.CHECKED), record["outcome"] == parsing.FAILED
     assert verdict["passed"] is not failed
     assert not failed or Sentence.of(verdict["reason"]["sentence"]) == Sentence.of(record["reason"])
+
+
+@pytest.mark.parametrize("stride", [7, 300], ids=["a few bytes a pass", "a few hundred bytes a pass"])
+@pytest.mark.parametrize("engine,fixture", _status_fixtures(),
+                         ids=lambda v: v if isinstance(v, str) else v.given.get("log", v.given.get("messages")))
+def test_every_parsers_reading_pass_read_on_part_by_part_says_where_the_run_is_as_one_pass_over_it_does(
+        engine, fixture, stride, tmp_path):
+    """Fails if a parser's reading pass, run as the monitor runs it while a run's log or messages
+    grow — each pass on what they gained since the monitor's record of its reading says the last
+    stopped, handed what that pass carried — leaves a record that says otherwise where the run is
+    than one pass over the same bytes from the start: the solver phase underway, how many are done,
+    the last done, the last iteration, the first error, whether it ended and ended well, when it
+    began and when it ended — or, read whole, other moments than its records' (models.md § 9.1: "so
+    the parts read one after another say where the run is as one pass over it does"; "when it began
+    and when it ended, by the times the engine's records hold, where they hold one, as the run's
+    messages do and Elmer's log does not"; jobs.md § 4.3: "Each pass reads only what each file
+    gained since, takes up the parser's reading where it stopped"). The files grow by a stride of
+    bytes, so most passes fall inside a line, as a wake falls."""
+    p, held, given = dict(_parsers())[engine], kit.parser_fixtures(engine), fixture.given
+    names = {"log": "run.log", "messages": "messages.jsonl"}
+    run = {k: (held / given[k]).read_bytes() for k in names if k in given}
+    grown, whole = tmp_path / "grown", tmp_path / "whole"
+    grown.mkdir()
+    whole.mkdir()
+    said = ("phase", "phases_done", "last_done", "iteration", "error", "ended", "ended_well", "began_at", "ended_at")
+
+    def where(folder: Path, record: Path) -> dict:
+        assert parsing.main(p, ["progress", names["log"], names["messages"], str(record), str(folder)]) == 0
+        return {k: documents.read(str(record), documents.READING)["folders"][0][k] for k in said}
+
+    size = max(len(data) for data in run.values())
+    for at in [*range(stride, size, stride), size]:
+        for k, data in run.items():
+            file = grown / names[k]
+            with file.open("ab") as out:              # as the run's writes grow it
+                out.write(data[file.stat().st_size if file.exists() else 0:at])
+            (whole / names[k]).write_bytes(data[:at])
+        (tmp_path / "whole.json").unlink(missing_ok=True)
+        last = where(grown, tmp_path / "grown.json")
+        assert last == where(whole, tmp_path / "whole.json"), at
+    # the run's moments, as its records hold them: its first record's, and that of the one that ended it
+    records = [json.loads(line) for line in run["messages"].decode().splitlines()] if "messages" in run else []
+    ends = [r["time"] for r in records if r["kind"] in ("done", "error")]
+    assert (last["began_at"], last["ended_at"]) == (records[0]["time"] if records else None, ends[0] if ends else None)
 
 
 @pytest.mark.parametrize("engine,section,keyword,run,used", [
@@ -205,7 +249,7 @@ def test_the_solves_check_finds_each_value_the_engine_used_by_the_one_key_its_ro
     p = dict(_parsers())[engine]
     row = {"handle": "condition:right:value", "section": section, "keyword": keyword, "default": None, "asked": "1.0"}
     documents.write(str(tmp_path / "parameters.json"), "parameters", documents.make("parameters", rows=[row]))
-    held = Path(p.__file__).parent / "fixtures"
+    held = kit.parser_fixtures(engine)
     log, messages = (str(held / f) if f else str(tmp_path / absent) for f, absent in zip(run, ("run.log", "messages.jsonl")))
     files = [str(tmp_path / f) for f in ("parameters.json", "status.json", "checked.json", "outputs.json")]
     assert parsing.main(p, ["status", files[0], log, messages, *files[1:]]) == 0
@@ -644,7 +688,7 @@ def test_the_groups_check_stops_two_groups_giving_one_piece_two_values(case, tmp
     runs, lets the one run's check pass a set after the first that gives one piece two values
     (geometry.md § 5.1, item 4: "at each set of the case's loop")."""
     from femkit.core.sentence import Sentence
-    from femkit.definitions.engines import OWN_LOOP
+    from femkit.programs.documents import OWN_LOOP
     template, edit, engine, gives = TWO_VALUES[case]
     project = kit.copy_template(tmp_path / "projects", template, "p")
     verdicts = _groups_check(project, edit, tmp_path / "work", engine)

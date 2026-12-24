@@ -25,12 +25,14 @@ short of done, its word and why, and, where more than one is, how many of all �
 set's outputs by their paths from the run. It writes SETS again, whole, and exits 0 when every set is
 done, else 1: the run's exit.
 
-A set's word, the first that holds (`set.toml`'s rows, coded here, as the one reader of "finished"
-codes rule 1, and held to them by a basic test over the same records): **done**, it ran and its
-check passed, its outputs recorded; **failed**, its command did not exit 0, or it stopped before its
-end — its `ended.json` there and not reading among them; **not done**, it ran to its end and its check did not
-pass; **running**, it started and has not ended; **not run**, it never started. A set short of done
-is failed, not done or not run.
+A set's word in a run that goes, the first that holds (`set.toml`'s rows, coded here, as the one
+reader of "finished" codes rule 1, and held to them by a basic test over the same records): **done**,
+it ran and its check passed, its outputs recorded; **failed**, its command did not exit 0, or it
+stopped before its end — its `ended.json` there and not reading among them; **not done**, it ran to
+its end and its check did not pass; **running**, it started and has not ended; **not run**, it never
+started. A set short of done is failed, not done or not run. It is read here only while the run
+goes, by its close and its monitor; in a run that is over, a set started and not ended is failed
+(`set.toml`).
 
 A program run in a job (framework.md § 1): the standard library, and `documents` and the message
 renderer with it, only. femkit's control process reads a set's word by `set.toml` itself, through
@@ -50,7 +52,9 @@ from femkit.programs import documents
 WORD_RECORDS = ("started", "ended", "checked", "outputs", "before")
 
 
-def _read(path: str, kind: str):
+def record(path: str, kind: str):
+    """A record of a run or of a set, of the documents' ``kind``, by its path; none where it is not
+    there or does not read."""
     try:
         return documents.read(path, kind)
     except (OSError, ValueError):
@@ -62,7 +66,7 @@ def word(folder: str, *, started: str, ended: str, checked: str, outputs: str,
     """A set's word, by the first of its rows that holds, from its records in ``folder``, each by its
     name; and why, for a set short of done or running — for one stopped before its command by what ran
     before it, that program's own reason, its `before.json` (jobs.md §§ 2, 5.1)."""
-    end = _read(os.path.join(folder, ended), documents.ENDED)
+    end = record(os.path.join(folder, ended), documents.ENDED)
     if end is None and os.path.exists(os.path.join(folder, ended)):
         return documents.SET_FAILED, say("its {ended} does not read: it stopped before its end", ended=ended)
     if end is None:
@@ -70,12 +74,12 @@ def word(folder: str, *, started: str, ended: str, checked: str, outputs: str,
             return documents.SET_RUNNING, say("it started and has not ended")
         return documents.SET_NOT_RUN, documents.not_reached()
     if end["status"] != 0:
-        stopped = _read(os.path.join(folder, before), documents.BEFORE)
+        stopped = record(os.path.join(folder, before), documents.BEFORE)
         held = stopped["reason"] if stopped is not None and not stopped["passed"] else end.get("reason")
         return documents.SET_FAILED, Sentence.of(held["sentence"]) if held else \
             say("exit {status}", status=end["status"])
-    verdict = _read(os.path.join(folder, checked), documents.CHECKED)
-    made = _read(os.path.join(folder, outputs), documents.OUTPUTS)
+    verdict = record(os.path.join(folder, checked), documents.CHECKED)
+    made = record(os.path.join(folder, outputs), documents.OUTPUTS)
     if verdict is not None and verdict["passed"] and made is not None:
         return documents.SET_DONE, None
     why = Sentence.of(verdict["reason"]["sentence"]) if verdict is not None and verdict["reason"] else \
@@ -99,7 +103,7 @@ def taken(run: str, names: list[str], *, prefix: str, cold: bool, records: dict[
     if cold or not earlier:
         return out
     newest = os.path.join(stage, max(earlier)[1])
-    index = _read(os.path.join(newest, records["sets"]), documents.SETS)
+    index = record(os.path.join(newest, records["sets"]), documents.SETS)
     before = {s["name"]: s["taken_from"] for s in index["sets"]} if index is not None else {}
     for name in names:
         source = os.path.join(newest, name)
@@ -154,7 +158,7 @@ def main(argv: list[str]) -> int:
                 print(f"femkit: {name} is done in {from_}: taken over", flush=True)
         index(args.writes, held)
         return 0
-    held_index = _read(args.writes, documents.SETS)
+    held_index = record(args.writes, documents.SETS)
     held = {s["name"]: s["taken_from"] for s in held_index["sets"]} if held_index is not None else {}
     reason, files = closed(run, args.names, records)
     index(args.writes, {name: held.get(name) for name in args.names})

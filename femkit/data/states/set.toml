@@ -2,18 +2,22 @@
 # gathers and names of the set's folder in its run. For a run of sets: `passed`, it ran and its check
 # passed, so outputs.json lists its outputs; `ended_not_ok`, its ended.json holds another status than
 # 0, or does not read — it stopped before its end; `ended`, its ended.json is there; `started`, its
-# started.json is there. For a loop the engine runs, from the set's run-status record: `passed`, it
-# reads and does not say the set failed; `ended_not_ok`, it says it failed, or does not read; `ended`,
-# it is there; `started`, the set's messages are there. The first rule that holds gives the state, its
-# word the state's name spoken. The run of sets' own program, femkit/programs/stages/sets.py, and the
-# status of a loop the engine runs, femkit/programs/engines/parsing.py, code these rows again in a
-# run; a basic test holds each to the same answers.
+# started.json is there. For a loop the engine runs, from the set's run-status record where the run's
+# check wrote it: `passed`, it does not say the set failed; `ended_not_ok`, it says it failed, or does
+# not read; `ended` and `started`, it is there; else from the set's messages, through its parser's
+# reading pass: `passed`, they reached their end without an error; `ended_not_ok`, they hold an error,
+# or do not read; `ended`, either; `started`, they are there. For both: `run_over`, the run the set
+# lies in is over (jobs.md § 5.2), so a set it started and never ended stopped with it. The first
+# rule that holds gives the state, its word the state's name spoken. The run of sets' own program,
+# femkit/programs/stages/sets.py, which reads its sets as its run goes, and the status of a loop the
+# engine runs, femkit/programs/engines/parsing.py, code these rows again in a run; a basic test holds
+# each to the same answers.
 
 [states]
 done = "it ran and its check passed"
 failed = "its command did not exit 0, or it stopped before its end"
 not_done = "it ran to its end and its check did not pass"
-running = "it started and has not ended"
+running = "it started and has not ended, and its run goes"
 not_run = "the run never started it"
 
 [[rules]]
@@ -22,7 +26,7 @@ when = "passed"
 
 [[rules]]
 state = "failed"
-when = "ended_not_ok"
+when = "ended_not_ok or (started and not ended and run_over)"
 
 [[rules]]
 state = "not_done"

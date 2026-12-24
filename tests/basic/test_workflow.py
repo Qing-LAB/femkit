@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import threading
@@ -3334,16 +3335,16 @@ def a_loops_solve(laplace: Path, tmp_path: Path, tripwire_dir: Path, loop: str =
     return kit.folder_of(solve), job
 
 
-def test_a_solve_whose_engine_loops_by_itself_is_one_engine_run_its_sets_read_from_their_records(
+def test_a_solve_whose_engine_loops_by_itself_is_one_engine_run_and_a_set_it_never_began_reads_not_run(
         laplace, tmp_path, tripwire_dir):
     """Fails if a solve whose engine loops by itself, launched where NGSolve cannot load — its
     environment holding the control environment's python, which holds no NGSolve — runs as a run of
-    sets, or says its sets in other words than `set.toml`'s rows give them from their run-status
-    records (both not run, the run having ended before them), rather than as one engine run that
-    failed, its own error its reason (jobs.md § 5.6: "is one engine run, never a run of sets"; "Each
-    set's state is read by `set.toml`'s rows from that set's run-status record"; translation.md § 12.4;
-    § 12.5: "An `error` record is the run's reason", "A run its own `error` ended fails under the
-    solve's code, `solve-failed`")."""
+    sets, or says its sets in other words than `set.toml`'s rows give them (both not run, the run
+    having ended before them: neither their run-status record nor their messages are there), rather
+    than as one engine run that failed, its own error its reason (jobs.md § 5.6: "is one engine run,
+    never a run of sets"; "Each set's state is read by `set.toml`'s rows": "not run where neither is
+    there"; translation.md § 12.4; § 12.5: "An `error` record is the run's reason", "A run its own
+    `error` ended fails under the solve's code, `solve-failed`")."""
     folder, job = a_loops_solve(laplace, tmp_path, tripwire_dir, engine="ngsolve")
     kit.apply("job.launch", job=job, foreground=True)
     (run,) = kit.run("job.status", dir=str(folder)).runs
@@ -3472,6 +3473,62 @@ def test_a_failed_set_fails_its_run_named_and_launching_again_takes_over_the_set
     third = runs.runs(ctx(), folder)[-1]
     held = documents.read(str(third / files().name("sets")), "sets")
     assert [s["taken_from"] for s in held["sets"]] == [None, None]
+
+#: Elmer's measured run its parser declares a fixture of: its log and its results (models.md § 9.1).
+ELMER_FIXTURES = kit.parser_fixtures("elmer")
+
+
+def held_in_its_second_set(hold: Path) -> str:
+    """A stand-in `ElmerSolver` for a run of the bias's two sets: in `bias-1V`, Elmer's measured run —
+    its log whole, its results — exiting 0; in any other, that log up to the line Elmer names its first
+    linear solve on, then held while ``hold`` is there."""
+    log, results = (shlex.quote(str(ELMER_FIXTURES / n)) for n in ("finished.log", "results"))
+    return (f'#!/bin/sh\nif [ "$(basename "$PWD")" = bias-1V ]; then\n  cat {log}; cp -r {results} .; exit 0\nfi\n'
+            f'sed "/ComputeChange:/,\\$d" {log}\nwhile [ -e {shlex.quote(str(hold))} ]; do sleep 0.1; done\nexit 1\n')
+
+
+def test_a_run_of_sets_says_where_it_is_while_it_goes_and_none_of_its_sets_runs_once_it_is_cancelled(
+        laplace, tmp_path, tripwire_dir):
+    """Fails if a run of sets launched by `job launch` and held in its second set leaves no monitor's
+    record of where it is, `job status` does not give that record and its sets' count while it runs,
+    any set still reads running once `job cancel` stopped it, or `case show` does not say where it got
+    to from that record (jobs.md §§ 2, 4.3, 5.2 rule 6, 5.6; workflow.md § 7)."""
+    hold = tmp_path / "hold"
+    hold.touch()
+    folder, job = a_loops_solve(laplace, tmp_path, tripwire_dir,
+                                elmer={**STAND_IN_ELMER, "ElmerSolver": held_in_its_second_set(hold)})
+    (case,) = prepped().points
+
+    def record() -> dict | None:
+        """The newest run's monitor's record, as it reads; none until it does."""
+        made = runs.runs(ctx(), folder)
+        try:
+            return documents.read(str(made[-1] / files().record(documents.PROGRESS)), documents.PROGRESS) \
+                if made else None
+        except documents.Malformed:
+            return None
+
+    def status():
+        (row,) = kit.run("job.status", dir=str(folder)).runs
+        return row
+
+    try:
+        kit.apply("job.launch", job=job)
+        assert kit.wait_until(lambda: (r := record()) is not None and r["set"] == "bias-2V", 60), record()
+        held = record()
+        assert (held["phases_done"] > 0, held["wall"], held["warning"]) == (True, None, None)
+        going = status()
+        assert (going.state, going.progress.model_dump(mode="json", by_alias=True), going.sets) == \
+            ("running", held, {"sets": 2, "done": 1, "running": 1})
+        kit.apply("job.cancel", job=job)
+        assert kit.wait_until(lambda: status().state != "running", 60)
+        assert status().sets == {"sets": 2, "done": 1, "failed": 1}
+        (solve,) = [s for s in kit.run("case.show", project="laplace_square", case=case).stages
+                    if s.folder and Path(s.folder) == folder]
+        assert solve.progress.model_dump(mode="json", by_alias=True) == record()
+    finally:
+        hold.unlink(missing_ok=True)
+
 
 def test_result_show_of_a_prepped_study_with_no_result_yet_shows_each_cases_state(laplace, here):
     """Fails if `result show`, through its operation, of a study prepped whose jobs have not run, fails or

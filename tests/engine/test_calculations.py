@@ -154,6 +154,9 @@ def test_elmer_on_two_processes_cuts_its_mesh_in_the_solves_own_run_and_gives_th
 #: and its coordinate shows in the unit its axis is written in (models.md § 3).
 ONE_MESH = '[axes."mesh:uniform:size"]\nvalues = [0.1]\nunit = "m"\n'
 BIASES = '[axes."project:definitions.bias"]\nvalues = [1000, 2000]\nunit = "mV"\n'
+#: The last solver phase each engine's run of a set names (jobs.md § 4.3): Elmer's solve of
+#: its one solver; the export, the last step of femkit's main loop.
+LAST_PHASE = {"elmer": "StatElecSolver: solve", "ngsolve": "export"}
 #: An array over a dimension of its own, `profile`, the potential along y = side/2 at x = side/4, side/2
 #: and 3·side/4, a DataArray over x in SI, its coordinate declared in centimetres: its lines in
 #: `observables.toml`, then its function in `observe.py`.
@@ -193,7 +196,12 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     value over the loop's dimensions"; § 3: "The case's point is its values of the axes that make
     cases, never its ID"; §§ 10.1, 3: a coordinate's declared unit); or if the solve's run does not
     count both sets done, read from each set's own record, whichever way its engine runs the loop
-    (jobs.md § 5.6: "The count is shown wherever the run is shown"; translation.md § 12.2)."""
+    (jobs.md § 5.6: "The count is shown wherever the run is shown"; translation.md § 12.2); or if its
+    monitor's record, read as the run's beside its state, does not hold where the run got to: the last
+    set, its last phase done, as the engine named it, and none underway (jobs.md § 4.3: "between two
+    sets, and after the last, it is the last set that ended"; "Elmer's assembly and solve of each
+    solver, never its run's total time; the steps of femkit's main loop"; "so a run shorter than its
+    interval leaves its record too")."""
     from femkit.results.readings import Observed
     root = tmp_path / "projects"
     project = kit.copy_template(root, "laplace_square", "square")
@@ -219,6 +227,8 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     assert sorted(p.name for p in run.iterdir() if p.is_dir() and p.name.startswith("bias-")) == \
         ["bias-1000mV", "bias-2000mV"]
     assert kit.run("job.status", dir=str(solve)).runs[0].sets == {"sets": 2, "done": 2}
+    got_to = kit.run("job.status", dir=str(solve)).runs[0].progress
+    assert (got_to.set, got_to.phase, got_to.last_done) == ("bias-2000mV", None, LAST_PHASE[engine]), got_to
     every = kit.run("result.show", **next_call(step, "result.show"))
     (case,) = {r.case for r in every.rows}
     shown = kit.run("result.show", **{**next_call(step, "result.show"), "case": case})

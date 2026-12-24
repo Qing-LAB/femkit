@@ -22,7 +22,7 @@ from femkit.core import clock
 from femkit.programs.engines import reporting
 from femkit.programs.engines.program import main, tables
 from tests import kit
-from tests.kit import laplace, this_machine  # noqa: F401 -- fixtures
+from tests.kit import laplace, sleeper, this_machine  # noqa: F401 -- fixtures
 
 
 def test_each_message_is_one_line_with_its_kind_and_moment_as_the_event_logs_write_them(tmp_path):
@@ -251,10 +251,14 @@ class _Looped(_Library):
         Path(self.setting(case, None, None, tables.EXPORT)).write_text(json.dumps(fields["potential"]))
 
 
-def _looped_run(laplace: Path, run: Path) -> tuple[int, Path, list[str]]:
-    """The Laplace study, its loop `CROSSED`, prepped for NGSolve; its solve's prepared files copied into
-    ``run`` as a run's opener copies them, and femkit's main loop run there on its tables with the
-    test's own library: its exit, the solve's stage folder, and the sets its tables name."""
+def _looped_run(laplace: Path, process: kit.Identity | None = None) -> tuple[int, Path, Path, list[str]]:
+    """The Laplace study, its loop `CROSSED`, prepped for NGSolve; its solve's next run made as its
+    opener makes it — the request, `prepared.json` and the prepared files copied in — with a start
+    record naming ``process`` on this host, else the test's own, as the run script writes it (jobs.md
+    § 4, block 3), and femkit's main loop run there on its tables with the test's own library: its
+    exit, the solve's stage folder, the run, and the sets its tables name."""
+    from femkit.core import dirs, process as processes
+    from femkit.jobs import runs
     from femkit.programs import documents
     study = laplace / "studies" / "potential_distribution.toml"
     text = study.read_text()
@@ -264,30 +268,31 @@ def _looped_run(laplace: Path, run: Path) -> tuple[int, Path, list[str]]:
     (solve,) = [n for n in kit.run("study.flow", project="laplace_square", study="potential_distribution",
                                    engine="ngsolve").graph.nodes if n.kind == "solve"]
     folder = kit.folder_of(solve)
-    from femkit.jobs import runs
+    run, names = kit.opened_run(folder), kit.files()
     for name in runs.request_of(kit.ctx(), folder).inputs:
         placed = run / documents.copied_in_run(name)
         placed.parent.mkdir(parents=True, exist_ok=True)
         placed.write_bytes((folder / name).read_bytes())
-    names = tomllib.loads((run / "tables.toml").read_text())["case"]["sets"]
+    who = process or processes.identify(os.getpid())
+    runs.write(run / names.name("started"), runs.RunStarted(time=clock.stamp(), host=dirs.host(), pid=who.pid,
+                                                            start=who.start, boot=who.boot))
+    sets = tomllib.loads((run / "tables.toml").read_text())["case"]["sets"]
     module = SimpleNamespace(parts=lambda case, step, physics, mesh, fields: [])
     with kit.inside_folder(run):
         exit = main.main("an engine of the test's own", lambda: (_Looped(), {"electrostatics": module}.__getitem__),
                          ["tables.toml", "messages.jsonl"])
-    return exit, folder, names
+    return exit, folder, run, sets
 
 
 def test_the_main_loop_solves_each_set_of_a_loop_the_engine_runs_at_its_own_values_into_its_own_folder(
-        laplace, this_machine, tmp_path):
+        laplace, this_machine):
     """Fails if femkit's main loop, on tables prep wrote for a loop the engine runs, solves a set at
     another set's values, exports a set's fields outside that set's own folder, or stops at a set whose
     steps raise instead of going on and failing the run (translation.md § 12.2: "lays that set's entries
     over the tables … exports the fields into the set's own folder"; "A set whose steps raise ends that
     set … The run fails where any set failed"; models.md § 9.1, "Where it says `engine`": "The one form
     holds every set")."""
-    run = tmp_path / "run"
-    run.mkdir()
-    exit, _, names = _looped_run(laplace, run)
+    exit, _, run, names = _looped_run(laplace)
     assert exit == 1
     exported = {n: tuple(json.loads((run / n / "nodes.npz").read_text())) for n in names
                 if (run / n / "nodes.npz").exists()}
@@ -295,7 +300,7 @@ def test_the_main_loop_solves_each_set_of_a_loop_the_engine_runs_at_its_own_valu
 
 
 def test_the_status_of_a_loop_the_engine_runs_gives_each_set_its_record_and_fails_the_run_naming_the_set(
-        laplace, this_machine, tmp_path):
+        laplace, this_machine):
     """Fails if the status of a loop the engine runs, run as the solve's check from femkit's zip, does
     not give each set a record of its own in its folder, with that set's outcome, reason and values
     used, or does not fail the run naming the failed set in a run of sets' words (translation.md
@@ -303,17 +308,12 @@ def test_the_status_of_a_loop_the_engine_runs_gives_each_set_its_record_and_fail
     report for every set, its mesh's, in the set's folder, and the run's own from the run's, which
     fails where a set is short of done, said in the words of a run of sets"; models.md § 9.1; jobs.md
     § 5.6); or if a set's record lacks a value the run's own messages report for every set, as the
-    mesh's geometry order (models.md § 9.1: "from that set's messages and the values it used"); or if
-    the run door reads a set of it in other words than `set.toml`'s rows give from the record the
-    status wrote in its folder: the raising set `failed`, every other `done`, the word the verdict
-    names (jobs.md § 5.6)."""
+    mesh's geometry order (models.md § 9.1: "from that set's messages and the values it used")."""
     from femkit.core.sentence import Sentence
     from femkit.jobs import runs
     from femkit.programs import documents
     from femkit.programs.engines import parsing
-    run = tmp_path / "run"
-    run.mkdir()
-    exit, folder, names = _looped_run(laplace, run)
+    exit, folder, run, names = _looped_run(laplace)
     check = runs.request_of(kit.ctx(), folder).check
     parser = check[2]
     ran = subprocess.run([sys.executable, *kit.staged(parser, run), *check[3:]], cwd=run, capture_output=True,
@@ -332,6 +332,43 @@ def test_the_status_of_a_loop_the_engine_runs_gives_each_set_its_record_and_fail
     checked = documents.read(str(run / "checked.json"), documents.CHECKED)
     assert not checked["passed"]
     assert kit.apart(Sentence.of(checked["reason"]["sentence"]), "set", "word") == [RAISED, "failed"]
-    loop = runs.request_of(kit.ctx(), folder).loop
-    assert {n: runs.set_word(kit.ctx(), run / n, loop).value for n in names} == \
-        {n: "failed" if n == RAISED else "done" for n in names}
+
+
+@pytest.mark.parametrize("then", ["stopped", "checked"])
+def test_a_set_of_a_loop_the_engine_runs_reads_as_its_messages_say_until_the_runs_check_writes_its_record(
+        laplace, this_machine, sleeper, then):
+    """Fails if a set of a loop the engine runs reads otherwise than its messages say until the run's
+    check writes its record — done where they reached their end without an error, failed where they
+    hold one, running while the run goes and failed once it is over — or otherwise than that record once
+    written, a set that finished without its output failed (jobs.md § 5.6: "a set the engine finished
+    reads done before the run's check"; "no set of a run that is over reads running"; the person,
+    2026-12-23: "done, your recommendation, go ahead")."""
+    from femkit.core.sentence import Sentence
+    from femkit.jobs import runs
+    from femkit.programs import documents
+    exit, folder, run, names = _looped_run(laplace, sleeper.identity)
+    cut, missing = [n for n in names if n != RAISED][:2]
+    messages = run / cut / kit.files().name("messages")
+    messages.write_text("".join(messages.read_text().splitlines(keepends=True)[:-1]))  # as a set underway leaves them
+    (run / missing / "nodes.npz").unlink()                                              # its export not written
+
+    def counted() -> dict[str, int]:
+        (row,) = kit.run("job.status", dir=str(folder)).runs
+        return row.sets
+
+    assert counted() == {"sets": 4, "done": 2, "failed": 1, "running": 1}
+    if then == "stopped":                                  # what `job cancel` leaves: its record, the run ended
+        runs.write(run / kit.files().name("cancel"), runs.Cancelled(time=clock.stamp()))
+        sleeper.end()
+        assert counted() == {"sets": 4, "done": 2, "failed": 2}
+    else:                                                  # the run's check, from the zip, as block 12 runs it
+        check = runs.request_of(kit.ctx(), folder).check
+        ran = subprocess.run([sys.executable, *kit.staged(check[2], run), *check[3:]], cwd=run, capture_output=True,
+                             text=True, env={**os.environ, documents.COMMAND_STATUS: str(exit)})
+        assert ran.returncode == 0, ran.stderr
+        assert counted() == {"sets": 4, "done": 1, "failed": 3}
+        checked = documents.read(str(run / kit.files().record("checked")), documents.CHECKED)
+        named, word = kit.apart(Sentence.of(checked["reason"]["sentence"]), "set", "word")
+        assert (named, word) == (cut, "failed")
+        # the run door's word for the set the check names, by the same rows (framework.md § 5)
+        assert runs.set_word(kit.ctx(), run / named, runs.request_of(kit.ctx(), run)).value == word

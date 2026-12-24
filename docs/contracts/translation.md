@@ -632,11 +632,12 @@ each value's origin above it, and it is checked as any file is
 section its row names, placed for its step, its physics and its group,
 under its row's keyword. Its `command` runs the engine's
 solve entry, which runs femkit's main loop on them. It writes no code. The
-tables' layout, the main loop, the status and the read are femkit's one
-program package's (§ 12).
+tables' layout, the main loop, the reading pass, the status and the read are
+femkit's one program package's (§ 12).
 
-For an engine whose input is a file, such as Elmer, the parser's `status`
-and `read` are its own ([`models.md`](models.md) § 9.1).
+For an engine whose input is a file, such as Elmer, the parser's reading
+pass, `progress`, its `status` and its `read` are its own
+([`models.md`](models.md) § 9.1).
 
 **The order of the input.** Its sections come in the order its
 `engine.toml` declares them, each written once for what it is written for:
@@ -983,7 +984,7 @@ names what an engine declares points here.
 | `femkit/data/engines/<engine>/engine.toml` | what holds for every formulation of the engine (§ 6.4) |
 | `femkit/data/engines/<engine>/formulations/<formulation>.toml` | its map of each formulation it solves (§ 6.1) |
 | its line in the run layer's one table ([`jobs.md`](jobs.md) § 1.3) | the family of environments it runs in. How each of the family's environments is installed is the family's own file, `femkit/data/environments/<family>.toml`, which names no engine: its GPU environment, where it has one, is its `[cuda]` part, which names it ([`envs.md`](envs.md) §§ 3, 3.5) |
-| `femkit/programs/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its `status` and its `read` ([`models.md`](models.md) § 9.1); for an engine whose input is a program, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
+| `femkit/programs/engines/<engine>/parser.py` | its grammar, `write` (§ 7); for an engine whose input is a file, also its reading pass, `progress`, its `status` and its `read` ([`models.md`](models.md) § 9.1); for an engine whose input is a program, the reading pass, the status and the read of femkit's program package, which it names as its own (§ 12.5) |
 | `femkit/programs/engines/<engine>/fixtures/` | the fixtures its parser declares for the one generic test of a parser |
 | its conversions, such as `femkit/programs/engines/elmer/convert.py` | the programs of the converters its route names, which turn a mesh into the engine's own and write its report ([`mesh.md`](mesh.md) § 3) |
 | `femkit/programs/engines/<engine>/checks/` | its environment's check programs: small numerical problems run inside the environment, each writing the common summary ([`envs.md`](envs.md) § 6.4) |
@@ -995,8 +996,9 @@ names what an engine declares points here.
 
 Each program and module among them is an entry of `programs.toml`
 ([`jobs.md`](jobs.md) § 1.1). An engine whose input is a
-program takes its main loop, its tables' layout, its status and its read
-from femkit's one program package, `femkit/programs/engines/program/` (§ 12).
+program takes its main loop, its tables' layout, its reading pass, its
+status and its read from femkit's one program package,
+`femkit/programs/engines/program/` (§ 12).
 
 **Each extension is files.** No code path is added for one engine, one
 formulation or one key.
@@ -1042,7 +1044,8 @@ loop"). What every such engine runs the same way is femkit's, written once:
 one package, `femkit/programs/engines/program/`, shared by every such engine
 ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
 decision 5). It holds the tables' layout, the main loop and the one call a
-formulation's module answers; and on them, the status and the read. It is
+formulation's module answers; and on them, the reading pass, the status and
+the read. It is
 the same text for every case and every such engine. The run's messages are
 written and read through the reporting module, `femkit/programs/engines/reporting.py`,
 which every parser shares too (§ 12.4). The engine brings its library, one
@@ -1062,9 +1065,9 @@ programs of its own:
   modules (§ 12.2). Its entry in `programs.toml` names each of them in its
   `modules`, so each travels by its own entry's word, as every module does
   (§ 12.5).
-- **Its parser** names the package's status and read as its own, so the
-  solve's check and the read stage run them as they run every engine's
-  (§ 12.5).
+- **Its parser** names the package's reading pass, status and read as its
+  own, so the monitor, the solve's check and the read stage run them as
+  they run every engine's (§ 12.5).
 
 ### 12.1 The tables
 
@@ -1272,9 +1275,18 @@ library call it:
 - They go to a file of their own rather than as a prefix in the run's log,
   since the engine's libraries write to the same log unprompted.
 
-### 12.5 The status, the read, and the programs
+### 12.5 The reading pass, the status, the read, and the programs
 
-- **The status** is the package's, shared. The solve's check is handed the
+- **The reading pass**, `progress`, is the package's, shared: the run's
+  messages as far as they go, from where its last pass stopped, each set's
+  for a loop the engine runs; it carries on the step underway, so the
+  messages read in parts say where the run is as one pass over them does.
+  A step an error ended is no solver phase done. The monitor reads it
+  while the run goes, on what the messages gained, and the run door reads a
+  set by it where the run's check has not written its record
+  ([`models.md`](models.md) § 9.1; [`jobs.md`](jobs.md) §§ 4.3, 5.6).
+- **The status** is the package's, shared, that pass ended with the run's
+  exit. The solve's check is handed the
   messages' file, `{messages}` ([`workflow.md`](workflow.md) § 2.1), and
   `parsing.Run` holds its records beside the log and the exit code. The
   status reads them into the same run-status record as Elmer's parser reads
@@ -1302,13 +1314,14 @@ library call it:
   report names them. The export's artifact type is the package's too,
   `solve/nodes-npz`, which the map of each formulation of every such engine
   declares its solves write (§ 6.1).
-- **How the solve's check and the read reach them.** The engine's parser
-  names the package's `status` and `read` as its own. So the solve's check
-  runs `{parser} status`, and the read stage runs `{parser} read`, through
+- **How the monitor, the solve's check and the read reach them.** The
+  engine's parser names the package's `progress`, `status` and `read` as its
+  own. So the monitor runs `{parser} progress`, the solve's check runs
+  `{parser} status`, and the read stage runs `{parser} read`, through
   `parsing.py`'s one command line, as for every engine
   ([`workflow.md`](workflow.md) § 2.1).
 - **The programs.** The engine's solve entry, the main loop, the tables'
-  layout, the package's status and read, the reporting module, the
+  layout, the package's reading pass and status, its read, the reporting module, the
   engine's library and each formulation's module are each an entry of
   `programs.toml`. Each entry names in `modules` the
   modules its own file imports, as every entry does ([`jobs.md`](jobs.md)
@@ -1317,8 +1330,8 @@ library call it:
     formulation's module;
   - the main loop's names the tables' layout and the reporting module, and
     no engine's module;
-  - a parser's names the package's status and read, and the tables'
-    layout;
+  - a parser's names the package's reading pass and status, its read,
+    and the tables' layout;
   - the tables' layout's names the form of an engine's input, `form.py`,
     whose words of what a section is written for it reads (§ 6.4);
   - the library's names the tables' layout and the reporting module;

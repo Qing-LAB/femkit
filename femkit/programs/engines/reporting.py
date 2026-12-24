@@ -25,10 +25,12 @@ hold the seconds of the step they end. Each record is flushed at once, so a read
 record a run stopped by a signal wrote whole. The file is a record of the run, as its log is: never
 a document of the documents module, which writes each document once, whole.
 
-The reader, `records`, gives every complete record, in order: a last line cut short, by a run
-stopped while writing it, is dropped, as the earlier tool drops a block with no end; none where the
-run wrote no file. `steps` gives each step with the seconds it took, as the run-status record holds
-them (models.md § 9.1).
+The reader, `records`, gives every complete record of a file, in order, and `records_of` those of
+a text, as the reading pass reads what a file gained: a last line cut short, by a run stopped while
+writing it, or not yet ended, is dropped, as the earlier tool drops a block with no end; none where
+the run wrote no file. `steps` gives each step with the seconds it took, as the run-status record
+holds them, the step a reading left running first; and, by the records it is told end a step, the
+solver phases, which an error does not end done (models.md § 9.1).
 
 Standard library only, with no import of femkit's but `clock`, how femkit writes a moment (core.md
 § 1), and the message renderer, `sentence` (core.md § 12): it travels with the main loop and every
@@ -144,14 +146,20 @@ def _write(kind: str, **fields) -> None:
 # ------------------------------------------------------------------ the reader
 
 def records(file: str) -> list[dict]:
-    """Every complete record of the run's messages ``file``, in order; none where there is no file.
-    A last line cut short is dropped. Refused, a ValueError: messages whose first record states
-    another schema than this module's."""
+    """Every complete record of the run's messages ``file``, in order; none where there is no file
+    (`records_of`)."""
     try:
         with open(file, encoding="utf-8", errors="replace") as f:
             held = f.read()
     except FileNotFoundError:
         return []
+    return records_of(held)
+
+
+def records_of(held: str) -> list[dict]:
+    """Every complete record of the run's messages, their text ``held``, in order. A last line cut
+    short is dropped. Refused, a ValueError: messages whose first record states another schema than
+    this module's."""
     *lines, _torn = held.split("\n")          # after the last newline: a line cut short, or nothing
     out = [json.loads(line) for line in lines]
     if out and out[0].get("kind") == START and out[0].get("schema") != SCHEMA:
@@ -160,13 +168,16 @@ def records(file: str) -> list[dict]:
     return out
 
 
-def steps(held: list[dict]) -> list[dict]:
+def steps(held: list[dict], running: str | None = None,
+          ended_by: tuple[str, ...] = (STEP, ERROR, DONE)) -> list[dict]:
     """Each step of the records ``held``, in order, with its ``name`` and the seconds it took,
-    ``time``: those the next step's, the error's or the end's record holds; none for a step a
-    stopped run left running."""
-    out: list[dict] = []
+    ``time``: those the next record of a kind ``ended_by`` holds — the next step's, the error's or the
+    end's, as the run-status record times them; none for a step a stopped run left running, or one
+    whose end no such record holds. Where ``held`` are the records a run gained since a reading, the
+    step that reading left running, ``running``, comes first (models.md § 9.1)."""
+    out: list[dict] = [{"name": running, "time": None}] if running is not None else []
     for r in held:
-        if r.get("kind") in (STEP, ERROR, DONE) and out and out[-1]["time"] is None:
+        if r.get("kind") in ended_by and out and out[-1]["time"] is None:
             out[-1]["time"] = r.get("seconds")
         if r.get("kind") == STEP:
             out.append({"name": r.get("name"), "time": None})

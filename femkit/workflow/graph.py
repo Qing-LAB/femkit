@@ -60,7 +60,7 @@ from femkit.core.schema import field_extras
 from femkit.core.sentence import count, say, spoken
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Named, Wire
 from femkit.definitions import catalogue
-from femkit.definitions.engines import OWN_LOOP, Engine, Loop, Route, composed, mesh_route, stages_kept
+from femkit.definitions.engines import Engine, Loop, Route, composed, mesh_route, stages_kept
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, StageKind, Stages, is_placeholder
 from femkit.programs.engines import form, parsing
 from femkit.programs import documents
@@ -152,7 +152,7 @@ class Made:
     @property
     def own_loop(self) -> bool:
         """Whether its engine runs its case's loop itself, every set in one engine run (jobs.md § 5.6)."""
-        return self.loop == OWN_LOOP
+        return self.loop == documents.OWN_LOOP
 
     @property
     def each_input(self) -> list[str | None]:

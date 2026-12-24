@@ -482,6 +482,8 @@ class RunRow(Model):
     words: str = Field(default="", description="what its records say of it")
     sets: dict[str, int] = Field(default_factory=dict, description="for a run of a case's loop, how many sets it "
                                  "holds, and how many have each word", json_schema_extra={"doc": "jobs.md § 5.6"})
+    progress: runs.RunProgress | None = Field(default=None, description="for a solve, where it is or got to, its "
+                                              "monitor's record", json_schema_extra={"doc": "jobs.md § 4.3"})
 
 
 class FileRun(RunRow):
@@ -543,7 +545,8 @@ def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
     m = stages.machine(ctx)
     seen = rf.stage(named_folder)
     rows = [FileRun(run=r.name, shows=(x := rf.run(r)).shows, state=x.state.value, words=x.words, sets=x.sets,
-                    files=folders.own_files(ctx, r, x.facts.request)) for r in rf.runs(named_folder)]
+                    progress=x.progress, files=folders.own_files(ctx, r, x.facts.request))
+            for r in rf.runs(named_folder)]
     words = seen.facts.newest.words if seen.facts.newest is not None and not m.own(seen.state) else ""
     machine = made_for(ctx, named_folder)
     return JobStatusResult(folder=req.dir, shows=seen.word or "", state=seen.state.value,

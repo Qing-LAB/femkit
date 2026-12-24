@@ -551,9 +551,9 @@ parser = "programs/engines/elmer/parser.py"                       # a solve's: i
 ```
 
 A solve's request names its engine's parser, `parser`, by its path in
-`programs.toml`. The run script hands it to the monitor (§ 4, block 10), which
-reads the run's progress through it (§ 4.3). Not built yet (plan § 4, T,
-slice 2, step 9).
+`programs.toml`. The run script hands it to the monitor (§ 4, block 10),
+which reads the run's progress through it (§ 4.3), and the run door reads a
+set of a loop the engine runs through it (§ 5.6).
 
 A job's request, in its job folder, lists its stages, in order, by their
 paths from its folder, and states the job's resources (§ 1.2):
@@ -938,7 +938,7 @@ contract:
 | 7 | **Start clean.** Every exported variable that the declared start does not pass, or removes, is unset. Every exported shell function that the machine's scheduler kind does not declare is no longer exported. The shell keeps it, and a preamble's `module` may call it. `PATH` is the system's own ([`envs.md`](envs.md) § 5). These are the lines `envs/start.py` writes from `process.toml` and from the scheduler kind's `passes` and `functions`. Then **enter the environment**, with unset variables allowed (`set +u`; `-e` stays on), since a site's or a package's activation scripts read variables that may be unset. First comes the machine's `activation.preamble`, from the record's `settings`, verbatim. Before it runs, every absolute path that a bare `source X` or `. X` line of it names is checked to be readable. A missing one stops the run, naming it, so a preamble written for another machine fails here, not halfway. A relative path, or one built from a variable, is left as written. Next comes the machine's activation of the environment by its name with the manager, `femkit-<name>` ([`config.md`](config.md) § 3.1; [`envs.md`](envs.md) § 3.1), each form as [`envs.md`](envs.md) § 5.4 says: for a shell function, such as `conda activate`, the manager kind's own hook (`activate.hook`) is evaluated first, from the manager the record names, which a missing manager stops, naming it; for the activate script, `source activate`, its script is found on `PATH` once the preamble ran, or the run stops, saying that nothing put it there after the clean start. A failed activation stops the run, naming the environment, and is written in the run (block 5). Then `set -u` again |
 | 8 | **Verify the environment entered.** The variable that the manager kind's activation sets (`activate.active`, [`envs.md`](envs.md) § 3.8), `CONDA_PREFIX`, names an environment of the name entered: its last step is that name. The environment's own `python`, `$CONDA_PREFIX/bin/python`, is there, and is `{python}` from here on (§ 2). The command's program resolves inside the prefix. With `ranks > 1`, so does the launcher, the first word of its environment's launch line ([`envs.md`](envs.md) § 3.3). Otherwise the script stops with the reason. **Then it runs the opener** on `{python}` (§ 4.1), which is the run's one check that femkit's programs load here. Where the opener does not exit 0, the script stops with its reason. The opener also reads the install the run entered from the prefix's manifest, `<prefix>/.femkit/manifest.json` ([`envs.md`](envs.md) § 4.3): its install fingerprint, its lock's SHA-256, and the version its environment's command stated. It reads those three keys by name and nothing else of the manifest, so the envs domain's model of it may add fields freely: the opener, a program of a job, never imports that model, and a basic test holds the three names to it. It hands the three back, and the run script adds them to `started.json` as `install`, as it adds a GPU's model (block 6), so the record keeps its one writer. The run's log names the install it entered. A manifest missing or not read is recorded so, with why, and the run goes on. The run never stops on them, as the earlier tool's run enters its environment by name and checks only its `python` and its program. A dry run prints the install it would record, and records nothing. With `--dry-run`, the opener shows what it would copy and link, writing nothing, and the script prints what it would run, and exits 0. It prints the command as it would start it, through its environment's launch line where it would. It prints each count and its source, the environment it entered and its `python`, and the check. For an input femkit rendered, it prints each entry with the origin femkit wrote directly above it, and the parameters block, read by their markers ([`models.md`](models.md) § 9.1). Where the request states `before`, it prints the program run before the command, with each input of the folder its words name printed whole. A solve's groups check is such a program. Its `on_groups.json`, what it holds to the built geometry, is printed whole. What a dry run prints was found where it would run, after the preamble and the activation. A dry run stops where a start would stop, from block 6 on, saying why and writing nothing |
 | 9 | Export each of the environment's `thread_variables`, set to `threads`, and its `fixed_variables`, set to their values ([`envs.md`](envs.md) § 3.4). An engine's own settings are its environment's, which its activation and its definition give. Export the job's wall, in seconds, as `FEMKIT_WALL_S`, counted from `FEMKIT_JOB_STARTED`. The earlier tool tells a run its wall in the same way. Whether an engine can stop on it is not measured |
-| 10 | **Start the monitor** (§ 4.3) on `{python}`, at `nice 19`, in the background. It watches the run script's own PID, and is given the cores the run uses, `ranks × threads`. Where the request names a `parser` (§ 2), the monitor is given it, from the run's zip, to read the run's progress (not built yet: plan § 4, T, slice 2, step 9). Its start, and any error loading it, are written to `run.log` |
+| 10 | **Start the monitor** (§ 4.3) on `{python}`, at `nice 19`, in the background. It watches the run script's own PID, and is given the cores the run uses, `ranks × threads`, and, inside a scheduler's job, that it runs in one. It is given the records a set's word is read from (§ 5.6), the run's own `ended.json` and `checked.json` among them, which its closing `[STATUS]` reads. Where the request names a `parser` (§ 2), the monitor is given it, by its path in the run's zip, to read the run's progress, with the run's messages, the names of its records, `progress.json` and `reading.json`, and, for a loop, its sets and how the loop runs, and, for a run of sets, the run's index, `sets.json`, which says the sets taken over (§ 5.6). Its start, and any error loading it, are written to `run.log` |
 | 11 | **The cut.** Where the request states a cut, as Elmer's solve does, and `ranks > 1`, run the cut first, after the opener and before `before` and the command. Elmer's declaration names it, `[route.solve] cut` ([`definitions.md`](definitions.md) § 4): a command rendered by the one closed list of what a command may name, `{ranks}` and the mesh folder among them. Its output goes to the run's log. It writes its `partitioning.<N>/` into the run's own mesh folder, beside the linked files, never into the conversion's run (§ 4.1). A failed cut stops the run before the command, with its reason. Then, when the request states `before`, run it on `{python}`, its output to the run's log. Where it does not exit 0, keep its status and reason for block 13, and go to block 12 without the command (§ 2). Then run the command as a child, through its environment's launch line when `ranks > 1` ([`envs.md`](envs.md) § 3.3). Its output goes to the run's log, and its exit status is kept. Under a scheduler no binding or mapping options are added: the scheduler has placed the job. For a prepared case, the steps its request lists run before and after the command, each with its own log ([`models.md`](models.md) § 8.3; not built yet, plan § 4, M8) |
 | 12 | When the request states a `check`, run it, however the command exited. It runs on `{python}`, with the command's exit status in `FEMKIT_COMMAND_STATUS`, and its output goes to `check.log`. The check writes `checked.json`. When it passed, and never for a command that did not exit 0, it also writes `outputs.json` and makes the outputs read-only (§ 2). It writes in the shapes the stage programs' documents declare (`femkit/programs/documents.py`). After a failure, it reads what it can of why into `checked.json`'s reason: for a solve, what its engine left, by its engine's parser, Elmer's log or the run's messages ([ADR 0027](../decisions/0027-the-translation.md) decision 11; [`models.md`](models.md) § 9.1). A solve's check also writes the effective parameters into `check.log`: each parameter's default, what the input asked, and what the engine used. It reads them from what the engine wrote of its own reading of its input before its solve started, where it has one. Otherwise it reads them from what its log reports after ([`models.md`](models.md) § 9.1). The script records nothing of the check. It keeps the check's exit status, 0 when it held, for block 13 |
 | 13 | Write `ended.json`, the command's exit status. Then, with the environment still entered, the one reader of "finished" (§ 5.2) reads the run's records on `{python}`, and where the run finished it writes its answer, `finished.json`. These are the script's last acts. Exit with the command's status, or with 1 when it was 0 and the check did not pass. So whoever started the script reads from its exit whether the run finished |
@@ -1149,8 +1149,8 @@ reading moved by a tenth of its last value, or 300 seconds passed:
 |---|---|---|
 | `[MACHINE]` | first | the node, its cores, memory and GPUs |
 | `[MONITOR] start` | at start | the interval, the watched PID, the first reading |
-| `[STATUS]` | when the run's log grew, and once at the end | what it read; with `FEMKIT_WALL_S`, the time left before the wall |
-| `[WALL]` | once, when the wall cannot be counted | why |
+| `[STATUS]` | when the run's log grew, or, for a solve, when where it is moved; and once at the end | for a solve, where it is (below); for any other stage, what its log gained; inside a scheduler's job with `FEMKIT_WALL_S`, the time left before the wall |
+| `[WALL]` | inside a scheduler's job: once, when the wall cannot be counted; once, when it is near (below) | why |
 | `[MONITOR] job ended` | the first closing line | why it stopped: `stopped by SIGTERM`, or `watched pid N gone`. This is the closing record the state rules read (§ 5.2) |
 | `[STATUS]` | after it | the run's records as they stand: `ended.json`'s status and reason, `checked.json`'s verdict, or neither. It never says a state of its own: the run's state is the one reader of runs' (§ 5.2). The earlier tool's monitor asks its run reader. femkit's monitor runs on the environment's own `python`, with the standard library and femkit's stage programs' modules alone, which hold no reader of runs |
 | `[UTIL-SUMMARY]`, `[UTIL-BASIS]` | at the end | the CPU use's mean and range; what every percentage is a fraction of |
@@ -1168,47 +1168,123 @@ without the machine line and the start.
 
 **Where a solve is, in the engine's words.** The monitor has no reader of
 its own, as the earlier tool's has none. For a solve, the run script hands
-it the parser its request names (§ 2; block 10). The monitor reads the
-run's log, or its messages, as they grow, through the parser's reading
-pass, `progress`, the pass its status ends with the run's result
-([`models.md`](models.md) § 9.1). Each `[STATUS]` line then says where the
-run is: the solver's phase underway and how many are done, as the
-run-status record's `steps` name a solver's phases (never a study's
-physics step), its last iteration and residual, and, for a loop, how many
-sets are done of how many. A run of sets is read through `programs/stages/sets.py`,
-the one reader of `set.toml`'s rows a run carries (§ 5.6). A loop the
-engine runs is read by `progress`, set by set. A stage that is no solve
-says what its log gained, as now.
+it the parser its request names (§ 2; block 10). Each time the run's log or
+its messages grow, the monitor runs the parser's reading pass, `progress`,
+on what they gained, as the earlier tool's monitor feeds its reader only
+what its file gained. The parser's status reads the whole run with the same
+pass once, as the run ends ([`models.md`](models.md) § 9.1). The monitor
+runs the pass as the solve's check runs the parser's status, by the
+parser's one command line, from the run's zip, on `{python}`: the monitor is
+a stage program, which imports no engine's module
+([`framework.md`](framework.md) § 1.1), and a parser that fails stops no
+monitor. Each `[STATUS]` line then says where the run is:
 
-**The wall near, where a wall is enforced.** On a machine with a
-scheduler, which holds a job to its wall, the monitor warns once, as the
-earlier tool's does:
-- for a loop, where the sets left need more than the time left, at the pace
-  its finished sets measured;
-- otherwise, where the time left falls below the longest of the solver's
-  phases the run has taken so far, each from one phase's end to the next,
-  the first from the monitor's start.
+- the solver phase underway, and how many are done, each as the parser's
+  pass names it ([`models.md`](models.md) § 9.1), never a study's physics
+  step nor a phase of the flowchart: Elmer's assembly and solve of each
+  solver, never its run's total time; the steps of femkit's main loop. A
+  solver phase is done once the engine says what it took; one an error
+  ended is not. Where the engine reports a solver phase only once it ended,
+  as Elmer's log does, it says the last one done;
+- its last iteration, the solve it belongs to and its residual, where the
+  engine reports them;
+- for a loop, the set it read, and how many sets are done of how many.
 
-A run that states no phases is counted down, and never warned. The warning
-stops nothing and asks nothing. On this workstation, and on any machine
-without a scheduler, nothing holds a job to its wall (§ 5.1, rule 4), and
-the earlier tool says a run there has none: the monitor shows progress
-alone, and warns of no wall.
+A run of sets is read through `programs/stages/sets.py`, which codes
+`set.toml`'s rows for a run that goes (§ 5.6): a set is done by its word
+there, and has ended where its `ended.json` is there. The set read is the
+set underway, the one running; between two sets, and after the last, it is
+the last set that ended, by when its `ended.json` was written, so a run's
+record says where it got to: a set taken over keeps its earlier run's time,
+and a set this run ended is read after it. A loop the
+engine runs is read by `progress`, set by set, from each set its engine
+began: a set has ended where its messages reached their end or hold an
+error, and is done where they reached their end without one, as § 5.6 reads
+it. The set read is the first that has not ended, else the last that ended.
+Before any set began, the run's own folder is read. A stage that is no
+solve says what its log gained. This departs from the earlier tool, whose
+every point is a run of its own with its own monitor, and whose run door
+picks the point at work: here a run of sets is one run (§ 5.6), with one
+monitor, which picks the set it reads.
+
+**Its own record of what it read.** The pass is a program started at each
+wake, which keeps nothing from one wake to the next. So the monitor keeps a
+record of its reading, `reading.json`, which the pass reads and writes
+whole. For each folder read, it holds:
+- how far the log and the messages were read, in bytes, each through its
+  last newline: a line not yet ended is read once it is;
+- where the run is, as far as it was read: the solver phase underway, how
+  many are done and the last one done; the last iteration; the first error; whether
+  the run reached its end, and so whether it ended and ended well; when it
+  began and when it ended, where the engine's records hold the time;
+- what the parser carries to its next pass, its own and in its own words,
+  such as Elmer's iterations not yet named by their solve.
+
+Each pass reads only what each file gained since, takes up the parser's
+reading where it stopped, and writes the record anew. A run's log and
+messages are written by that run alone, from its start (block 2: a run is
+one start), so a file only grows. The record holds counts and the last of
+each, never every iteration, so it stays small however long the log grows.
+A folder not yet in the record is read from its start.
+
+Where the parser's pass does not run, or leaves a record that does not
+read, the monitor says why once, on a `[STATUS]` line, and that wake says
+what the log gained, as for a stage that is no solve. It reads again at the next wake its
+files changed, as the earlier tool's monitor never stops reading: it
+observes, and never stops a run. As it closes, after its closing lines, it
+reads where the solve is once more, so a run shorter than its interval
+leaves its record too.
+
+**The wall near, where a wall is enforced.** Inside a scheduler's job,
+which holds a job to its wall, the monitor warns once, as the earlier
+tool's does, on a `[WALL]` line. It asks at every wake, from its last
+reading and the pace it measured:
+- for a loop, where the sets left, those not yet ended, need more than the
+  time left, at the pace of the sets it timed (below);
+- otherwise, and for a loop none of whose sets it timed yet, where the time
+  left falls below the longest solver phase the run has taken so far.
+
+It times each solver phase by its own clock, as the earlier tool times its
+steps: from the end of one to the end of the next, the first from the
+monitor's start. It times each set by the set's own records, as the
+earlier tool times its points, over the sets this run computed, never one
+taken over (`sets.json`, § 5.6): a set of a run of sets from when its
+`started.json` was written to when its `ended.json` was, so its time holds
+its check too; a set of a loop the engine runs from its messages' first
+record to the one that ended it, by the times they hold, as the parser's
+pass gives them. A set not yet ended is not timed.
+
+A run that states no solver phases and runs no loop is never warned. The
+warning stops nothing and asks nothing. On this workstation, and on any
+machine without a scheduler, nothing holds a job to its wall (§ 5.1, rule
+4), and the earlier tool counts no wall for a run there: the monitor shows
+progress alone, with no time left, no `[WALL]` line and no warning. The run
+door still holds a silent run to its wall on any machine (§ 5.2, rule 5),
+from the run's newest write, not from the monitor's count.
 
 **Its record, and where it is shown.** What the monitor reads of a solve,
 and its warning, are also a record, `progress.json`, so a reader takes
 them as data, never from the log's text. The monitor writes it whole each
-time a reading moves, through the documents module: where the run is, the
-sets done, the time left where a wall is enforced, and the warning once it
-is given. The catalogue declares it (§ 1.1). `job status` shows it for a
-running job's running stage (§ 8), and `case show` for a stage's newest run
-([`workflow.md`](workflow.md) § 7), each read from that record. So a long
-solve shows how far it has got.
-
-Not built yet (plan § 4, T, slice 2, step 9): the parser's reading pass in
-the monitor, the warning, `progress.json` and where it is shown. Today the
-monitor quotes the log's last line. Telling channels outside the run, as
-the earlier tool's notifications do, is not scheduled.
+time where the run is moves, through the documents module: when it read
+it; the solver phase underway, how many are done and the last one done;
+the last iteration, its solve and its residual; for a loop, the set it read; where
+a wall is enforced, the moment it falls; and the warning once given. The
+catalogue declares it and `reading.json` (§ 1.1); no reader but the monitor
+and its pass reads `reading.json`. It holds no count of a loop's sets: every
+reader shows the run door's (§ 5.6), and the monitor's own count is in its
+line alone. Where a running run is shows beside its state's words (§ 5.2,
+rule 6), in `job status` (§ 8) and wherever a run's words are shown;
+`case show` shows where a stage's newest run is or got to
+([`workflow.md`](workflow.md) § 7), a solver phase a run that is over did
+not finish said as not finished. Each reads that record, and says it in one
+form of words, the documents module's. So a long solve shows how far it has
+got. This departs from the earlier tool, whose run door runs its reader
+itself: femkit's readers read the monitor's record, which alone holds the
+warning, a thing only the monitor knows. The moment the wall falls it holds
+as the job's start and its wall give it, which the job's start record holds
+too (§ 5.1); its readers take it from that record with M4 (plan § 4).
+Telling channels outside the run, as the earlier tool's notifications do,
+is not scheduled.
 
 ### 4.4 A job on its own — by hand, through a scheduler, and its dry run
 
@@ -1441,7 +1517,7 @@ The earlier tool's order of evidence is declared as data, in
 | 3 | the job's word says it is over: `gone.json`, read or not, or the scheduler's line; or, for a run started on another host, the start of its job it ran in has ended (§ 5.1, the job's word) | `failed`: *stopped before its end*, with that word: its job ended, or its job's time limit passed. It says *cancelled* where `cancel.json` is there |
 | 4 | the monitor's closing record | `failed`: *stopped before its end: no exit recorded*. It says *cancelled* where `cancel.json` is there |
 | 5 | started with a wall, and its newest own write older than that wall. Its own writes are its log, the monitor's log and its outputs, never a record femkit writes of it | `failed`: *nothing was written for longer than its time limit* |
-| 6 | otherwise: `started.json`, read or not | `running`, with the moment the run last wrote, never how long ago, so an answer the page holds stays true ([`api.md`](api.md) § 2.4). Read from another machine, it adds *ask on* that machine |
+| 6 | otherwise: `started.json`, read or not | `running`, with the moment the run last wrote, never how long ago, so an answer the page holds stays true ([`api.md`](api.md) § 2.4); for a solve, where it is, from its monitor's record (§ 4.3). Read from another machine, it adds *ask on* that machine |
 
 **"Finished" has one home**: rule 1 of `run.toml`. **One reader** of it,
 `programs/stages/finished.py`, says whether a run finished. It codes the
@@ -1482,7 +1558,8 @@ Rules 5 and 6 rest on the clock, and on the times of a run's own files,
 which the reader of one run looks at without opening them. So it adds each
 such file to what the read rests on, with its time as it read it, and the
 moment rule 5 would hold ([`api.md`](api.md) § 2.4). Rule 6's words say the
-moment the run last wrote, so they add none. Rule 3, for a run read from
+moment the run last wrote, so they add none of those; where they say where a
+solve is, they add its monitor's record. Rule 3, for a run read from
 another host, rests on its job's records too, each opened by its name, and,
 for a start on another host, on the moment its wall passes, which it adds.
 
@@ -1764,12 +1841,18 @@ row that holds gives it:
 | # | word | when |
 |---|---|---|
 | 1 | **done** | it ran and its check passed, so `outputs.json` lists its outputs. For a solve, the check reads the set's own run-status record ([`models.md`](models.md) § 9.1) |
-| 2 | **failed** | its command did not exit 0, or it stopped before its end |
+| 2 | **failed** | its command did not exit 0, or it stopped before its end: a set that started and has not ended, in a run that is over (§ 5.2), stopped with its run |
 | 3 | **not done** | it ran to its end and its check did not pass |
-| 4 | **running** | it started and has not ended: it has `started.json` and no `ended.json` |
+| 4 | **running** | it started and has not ended, and its run goes: it has `started.json` and no `ended.json` |
 | 5 | **not run** | otherwise: the run never started it, so it has no `started.json`. Once the run ended, it says *the run ended before it reached this set*. It is never *failed*, because it did not run |
 
 A set **short of done** is failed, not done or not run.
+
+So no set of a run that is over reads *running*: a set the run was in when
+`job cancel`, a wall or a lost node stopped it reads *failed*, and the sets
+it never reached read *not run*. The run's own program of sets, `sets.py`,
+reads its own sets as the run goes, and an earlier run's only for those
+done, which it takes over; so it reads no run over.
 
 - **Sets take nothing from each other.** No set starts from another's
   files. So the run goes past a set that is short of done to the next one,
@@ -1821,13 +1904,24 @@ holding every set's, which its groups check reads once
 ([`geometry.md`](geometry.md) § 5.1, item 4); each set's own
 `parameters` lies in `sets/<name>/`, as a run of sets' does. Its check
 runs once, handed each set's outputs below the set's folder. Each set's
-state is read by `set.toml`'s rows from that set's run-status record, in
-its folder ([`models.md`](models.md) § 9.1), so it is said in the same
-words: done where its record reads and does not say the set failed,
-failed where it says it failed or does not read, running where its
-messages are there and its record is not, not run where neither is. The run's check names the first set short of done
-in the same words. Launching it again runs every set. Which engine's
-route says which is [`definitions.md`](definitions.md) § 4's.
+state is read by `set.toml`'s rows, so it is said in the same words:
+
+- from that set's run-status record, in its folder, which the run's check
+  writes ([`models.md`](models.md) § 9.1): done where it reads and does not
+  say the set failed, failed where it says it failed or does not read;
+- where the check has not written it, as the run still goes or stopped
+  before its check, from the set's messages, through the parser's reading
+  pass, `progress`, the request's `parser`'s (§ 2): done where they reached
+  their end without an error, failed where they hold an error or do not
+  read, running where they are there and the run goes, failed where they
+  are there and the run is over;
+- not run where neither is there.
+
+So a set the engine finished reads done before the run's check, which then
+holds it to its outputs: failed where it did not write one. The run's check names
+the first set short of done in the same words. Launching it again runs
+every set. Which engine's route says which is
+[`definitions.md`](definitions.md) § 4's.
 
 ## 6. Rules
 
@@ -1878,7 +1972,7 @@ partitions.
 |---|---|
 | `job launch JOB [--from RUN] [--wall WALL] [--cold] [--foreground] [--check]` | § 5: in the background, or waited on. `--from` takes from the run it names (§ 2). `--wall` restates the job's wall for this launch. `--cold` runs every stage and every set of the job anew, finished ones included (§§ 4.2, 5.6). `--check` asks the scheduler without submitting (not built yet, plan § 4, M4) |
 | `bash job.sh [--dry-run] [--from RUN] [--cold]` | typed in a job's folder: runs the job with no femkit (§ 4.4) |
-| `job status DIR` | a job's or a stage's state, in its words, each stage's and each run's, and the files each run left (§ 5.5). For a running solve, where it is, from its monitor's record (§ 4.3; not built yet: plan § 4, T, slice 2, step 9). For a queued job, the scheduler's state and reason (not built yet: plan § 4, M4) |
+| `job status DIR` | a job's or a stage's state, in its words, each stage's and each run's, and the files each run left (§ 5.5). For a running solve, where it is, from its monitor's record (§ 4.3). For a queued job, the scheduler's state and reason (not built yet: plan § 4, M4) |
 | `job list` | every job launched from this machine, its state and its stages' states (§ 5.4) |
 | `job cancel JOB [--yes]` | stop the job a job folder's newest start record names (§ 5.4) |
 | `job probe [--write] [--name NAME] [--set KEY=VALUE] [--scheduler KIND]` | measure this machine (§ 9.2) |

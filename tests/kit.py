@@ -1467,6 +1467,24 @@ def inside_folder(folder: Path):
         os.chdir(held)
 
 
+def parser_fixtures(engine: str) -> Path:
+    """The folder of ``engine``'s parser's fixtures, beside its module as the engine's one loader gives
+    it (models.md § 9.1): the measured runs and files its `FIXTURES` name."""
+    return Path(shipped("engines")[engine].parser_module.__file__).parent / "fixtures"
+
+
+def opened_run(folder: Path) -> Path:
+    """The next run of the stage folder ``folder``, made, its request and `prepared.json` copied in as
+    the opener copies them (jobs.md § 4.1)."""
+    from femkit.jobs import runs
+    run = runs.next_run(ctx(), folder)
+    run.mkdir()
+    names = files()
+    for copied in (names.name("request"), names.name("prepared")):
+        (run / copied).write_bytes((folder / copied).read_bytes())
+    return run
+
+
 def finished_run(folder: Path, given: dict[str, str] | None = None) -> Path:
     """A stage's run that finished, its next run in its stage folder ``folder``: the request and
     `prepared.json` copied in as the opener copies them, what it took recorded as the opener records it —
@@ -1479,12 +1497,9 @@ def finished_run(folder: Path, given: dict[str, str] | None = None) -> Path:
     from femkit.programs import documents
     from femkit.programs.stages import finished
     from femkit.jobs import runs
-    run = runs.next_run(ctx(), folder)
-    run.mkdir()
+    run = opened_run(folder)
     req = runs.request_of(ctx(), folder)
     names = files()
-    for copied in (names.name("request"), names.name("prepared")):
-        (run / copied).write_bytes((folder / copied).read_bytes())
     made = finished.of_sets(req.outputs, req.sets)
     for output in made:
         (run / output).parent.mkdir(parents=True, exist_ok=True)

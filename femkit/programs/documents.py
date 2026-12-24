@@ -3,16 +3,20 @@ workflow.md § 2; jobs.md §§ 2, 5.1; models.md § 9.1): each defined once, her
 checked by this module, written and read through it by every program that runs inside an
 environment.
 
-Standard library only, and the message renderer (`sentence`, core.md § 12): it travels with each
-femkit program that runs in a job, in femkit's zip, and every program and femkit's control process
-import it by one name, `femkit.programs.documents` (framework.md §§ 1, 1.1; jobs.md § 1.1); femkit's
-control process builds a document with `make` and writes it with its own writer (`core.persist`),
-and checks one it reads with `check`. Beside the documents lie the monitor's closing record and the
-names a job's start and wall are exported under (`CLOSED`, `JOB_STARTED`, `WALL`; jobs.md § 4.3), and
-what a check is handed beside its documents: the command's exit status (`COMMAND_STATUS`; jobs.md
-§ 4, block 12); and a set's words, the code of a run short of done and its sentence, which a run of
-sets' close and the status of a loop the engine runs say in a run's verdict (`SET_SHORT`,
-`short_of_done`; jobs.md § 5.6).
+Standard library only, the message renderer (`sentence`, core.md § 12) and how femkit writes a
+moment (`clock`, core.md § 1): it travels with each femkit program that runs in a job, in femkit's
+zip, and every program and femkit's control process import it by one name,
+`femkit.programs.documents` (framework.md §§ 1, 1.1; jobs.md § 1.1); femkit's control process builds
+a document with `make` and writes it with its own writer (`core.persist`), and checks one it reads
+with `check`. Beside the documents lie the monitor's closing record, how long the run script waits
+for it, and the names a job's start and wall are exported under (`CLOSED`, `MONITOR_CLOSE`,
+`JOB_STARTED`, `WALL`; jobs.md § 4.3); the two ways a loop runs (`LOOPS`: `RUN_OF_SETS`, `OWN_LOOP`;
+definitions.md § 4); what a check is handed beside its documents: the command's exit status
+(`COMMAND_STATUS`; jobs.md § 4, block 12); a set's words, the code of a run short of done and its
+sentence, which a run of sets' close and the status of a loop the engine runs say in a run's verdict
+(`SET_SHORT`, `short_of_done`; jobs.md § 5.6); and the words every reader says a run's progress in:
+where a solve is (`where_said`, `progress_said`) and a loop's count (`counted_said`; jobs.md §§ 4.3,
+5.6).
 
 The documents, each `{"schema": <its number>, …}` — 1, but where `SCHEMAS` names another — and
 the fields below:
@@ -109,7 +113,20 @@ the fields below:
   by the manifest's own name (envs.md § 4.3), and `why`, null; or, where none was read, each null
   and `why` none was, a sentence (`SENTENCE`);
 - `sets` — a run of sets' `sets.json`, its index (jobs.md § 5.6): each set's `name`, in order, and,
-  for one taken over, the run it was computed in, `taken_from`.
+  for one taken over, the run it was computed in, `taken_from`;
+- `progress` — a solve's `progress.json`, where it is, written whole by its monitor each time that
+  moves (jobs.md § 4.3): when it was read, `time`; the solver phase underway, `phase`, or the one
+  an error ended, how many are done, `phases_done`, and the last one done, `last_done` (`WHERE`); the
+  last `iteration`, its `solve` — null where the engine has not named it yet —, its `n` and its
+  `residual`; for a loop, the `set` it read — the set underway, else the last that ended; where a
+  wall is enforced, the moment it falls, `wall`; and the `warning` once given, a sentence;
+- `reading` — a solve's `reading.json`, the monitor's record of its reading, which the parser's
+  reading pass reads on from and writes whole at each wake (`parsing.py`'s `progress` command;
+  jobs.md § 4.3): each `folder` read, how far its `log` and its `messages` were read, in bytes;
+  where it is, as `progress` holds it (`WHERE`); whether it reached its end, `done`; its first
+  `error`, a sentence; whether it `ended` and whether it `ended_well` — reached its end without an
+  error —; when it began, `began_at`, and when it ended, `ended_at`, where the engine's records
+  hold the time; and what the parser carries to its next pass, `carry`, in its own words.
 
 A program checks only a document's shape — its keys and the kind of each value; what a value
 may be is checked where the person wrote it (`project check`), before anything runs. A document of
@@ -138,7 +155,8 @@ import os
 import sys
 import traceback
 
-from femkit.core.sentence import Sentence, lines, say
+from femkit.core import clock
+from femkit.core.sentence import Sentence, count, lines, numeral, say, spoken
 
 #: The monitor's closing record, which the run's state reads (jobs.md §§ 4.3, 5.2).
 CLOSED = "[MONITOR] job ended"
@@ -146,6 +164,14 @@ CLOSED = "[MONITOR] job ended"
 #: its walk export them (jobs.md § 4, blocks 3 and 9), and the monitor reads them.
 JOB_STARTED = "FEMKIT_JOB_STARTED"
 WALL = "FEMKIT_WALL_S"
+#: How long the run script's exit trap waits for the monitor's closing lines, in seconds (jobs.md § 4,
+#: block 5); the monitor's reading as it closes takes half of it at most, so they come within it.
+MONITOR_CLOSE = 10
+#: The two ways a case's loop runs (definitions.md § 4), as an engine's route, a solve's request and
+#: the run script name them: `femkit`, a run of sets, each set its own engine run; `engine`, the
+#: engine's own, every set in one engine run.
+RUN_OF_SETS, OWN_LOOP = "femkit", "engine"
+LOOPS = (RUN_OF_SETS, OWN_LOOP)
 
 
 def schema(kind: str) -> int:
@@ -215,9 +241,12 @@ SET_INPUTS = "sets"
 #: The install of its environment a run entered, which the opener hands the run script for
 #: `started.json` (jobs.md §§ 4, block 8; 4.1): a run's record with no file of its own.
 INSTALL = "install"
+#: Where a solve is, written by its monitor; and the monitor's record of its reading, which the
+#: parser's reading pass reads on from (jobs.md § 4.3; models.md § 9.1).
+PROGRESS, READING = "progress", "reading"
 #: The records a run holds each in a file of its own, which the run's catalogue names
 #: (`femkit/data/jobs/files.toml`).
-FILED = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS, BEFORE)
+FILED = (CHECKED, OUTPUTS, RETURNED, SHARED, ENDED, FINISHED, SETS, BEFORE, PROGRESS, READING)
 #: Every record a run holds, the run's own and never its stage's (models.md § 9.4): those in files
 #: of their own, and the install it entered, which its start record holds.
 RECORDS = (*FILED, INSTALL)
@@ -253,6 +282,12 @@ POINT = Each(({"value": str, "dimension": Each(int)}, str))
 #: What a read's or an observe stage's file says it applies to, as its record holds it (workflow.md § 4).
 PROVENANCE = {"study": str, "point": POINT, "engine": str}
 
+#: An iteration, as the reading pass gives the last one: its solve, none where the engine has not
+#: named it yet — the run-status record's each name theirs (models.md § 9.1).
+ITERATION = {"solve": (str, None), "n": int, "residual": NUMBER}
+#: Where a solve is, as its monitor's records hold it (jobs.md § 4.3): the solver phase underway, or
+#: the one an error ended; how many are done, and the last of them; the last iteration.
+WHERE = {"phase": (str, None), "phases_done": int, "last_done": (str, None), "iteration": (ITERATION, None)}
 #: Each document's shape, by its name.
 SHAPES = {
     INPUTS: {"defs": NAMED},
@@ -271,7 +306,7 @@ SHAPES = {
                            "asked": (str, None)}]},
     STATUS: {"outcome": str, "exit": (int, None), "reason": (SENTENCE, None),
              "steps": [{"name": str, "time": (NUMBER, None)}],
-             "iterations": [{"solve": str, "n": int, "residual": NUMBER}],
+             "iterations": [{**ITERATION, "solve": str}],
              "converged": Each((bool, None)), "used": Each(str), "norm": Each(NUMBER)},
     READ: {"field": str, "unit": str, "dimension": int, "form": Each((str, Each(str))), "status": str,
            "attributes": PROVENANCE},
@@ -290,6 +325,10 @@ SHAPES = {
     ENDED: {"status": int, "time": str, "reason": (CODED, None)},
     FINISHED: {"time": str},
     SETS: {"sets": [{"name": str, "taken_from": (str, None)}]},
+    PROGRESS: {"time": str, **WHERE, "set": (str, None), "wall": (str, None), "warning": (SENTENCE, None)},
+    READING: {"folders": [{"folder": str, "log": int, "messages": int, **WHERE, "done": bool,
+                           "error": (SENTENCE, None), "ended": bool, "ended_well": bool, "began_at": (str, None),
+                           "ended_at": (str, None), "carry": Each(ANY)}]},
     INSTALL: {"install_fingerprint": (str, None), "lock_sha256": (str, None), "version": (str, None),
               "why": (SENTENCE, None)},
 }
@@ -464,6 +503,57 @@ def install_said(install: dict) -> Sentence:
         return say("none read: {why}", why=Sentence.of(install[WHY]))
     return say("version {version}, install fingerprint {fingerprint}, lock {lock}", version=install["version"],
                fingerprint=install["install_fingerprint"], lock=install["lock_sha256"])
+
+
+def where_said(progress: dict, running: bool = True) -> Sentence:
+    """Where a solve is, from its monitor's record ``progress`` (`PROGRESS`), in words — the one way
+    the monitor's line, a running run's words and `case show` say it (jobs.md §§ 4.3, 5.2; workflow.md
+    § 7): the solver phase underway, or, of a run that is no longer ``running``, the one it did not
+    finish, and how many are done, or how many are done and the last; its last iteration and the
+    solve it belongs to, where the engine named it; for a loop, the set read."""
+    done = say(count(progress["phases_done"], "solver phase"))
+    if progress["phase"] is not None:
+        said = [say("solver phase {phase} underway, {done} done" if running else
+                    "solver phase {phase} not finished, {done} done", phase=progress["phase"], done=done)]
+    elif progress["last_done"] is not None:
+        said = [say("{done} done, the last {last}", done=done, last=progress["last_done"])]
+    else:
+        said = [say("no solver phase reported yet")]
+    if (it := progress["iteration"]) is not None:
+        n = numeral(it["n"])
+        said.append(say("last iteration {n} of {solve}, residual {residual}", n=n, solve=it["solve"],
+                        residual=it["residual"]) if it["solve"] is not None else
+                    say("last iteration {n}, residual {residual}", n=n, residual=it["residual"]))
+    if progress["set"] is not None:
+        said.append(say("at the set {set}", set=progress["set"]))
+    return lines(said, "; ")
+
+
+def progress_said(progress: dict, running: bool = True) -> Sentence:
+    """A monitor's record whole in words (`where_said`), as a run's readers show it, of a run
+    ``running`` or no longer: where the solve is, then, where a wall is enforced, the moment it falls,
+    and the warning once given (jobs.md § 4.3)."""
+    said = [where_said(progress, running)]
+    if progress["wall"] is not None:
+        said.append(say("its time limit falls at {moment}", moment=clock.from_stamp(progress["wall"])))
+    if progress["warning"] is not None:
+        said.append(Sentence.of(progress["warning"]))
+    return lines(said, "; ")
+
+
+#: The key of a loop's count that says how many sets it has (`counted_said`).
+IN_ALL = "sets"
+
+
+def counted_said(counted: "dict[str, int]") -> Sentence:
+    """A loop's count in words, as every reader shows it (jobs.md §§ 4.3, 5.6), from how many sets,
+    `IN_ALL`, and how many have each word, the first word the one counted of all: *7 of 12 sets done,
+    3 taken over, 1 failed, 2 not run*; the monitor's own, *1 of 3 sets done*."""
+    first = next(w for w in counted if w != IN_ALL)
+    said = [say("{n} of {sets} sets {word}", n=numeral(counted[first]), sets=numeral(counted[IN_ALL]),
+                word=spoken(first))]
+    said += [say("{n} {word}", n=numeral(n), word=spoken(w)) for w, n in counted.items() if w not in (IN_ALL, first)]
+    return lines(said, ", ")
 
 
 def stop(reason: Sentence, status: int = 1) -> int:

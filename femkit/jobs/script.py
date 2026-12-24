@@ -46,8 +46,6 @@ from femkit.models.study import Resources
 #: ended.json; the two that are logged while the run goes on (jobs.md § 4, block 5).
 STOP_SIGNALS = ("HUP", "INT", "QUIT", "ALRM", "TERM", "XCPU", "XFSZ", "VTALRM", "PROF")
 GOING_ON = ("USR1", "USR2")
-#: How long the exit trap waits for the monitor's closing lines, in seconds (jobs.md § 4, block 5).
-MONITOR_CLOSE = 10
 #: How often, in seconds, the exit trap looks whether the monitor opened its log, or closed.
 MONITOR_POLL = 0.1
 #: The schema of `ended.json`, the stage programs' document the script writes (jobs.md § 5.1).
@@ -155,7 +153,10 @@ class StageScript:
     before: tuple[str, ...] | None = None
     cut: tuple[str, ...] | None = None    # the cut of the mesh it takes for its ranks, run where ranks > 1 (jobs.md § 4)
     inputs: tuple[str, ...] = ()          # its inputs, those femkit rendered read by their markers in a dry run
-    sets: tuple[str, ...] = ()            # a run of sets: each set, in order, its own folder in the run (jobs.md § 5.6)
+    sets: tuple[str, ...] = ()            # a case's loop: each set, in order, its own folder in the run (jobs.md § 5.6)
+    loop: str | None = None               # how it runs, a run of sets or the engine's own loop; none without sets
+    parser: str | None = None             # a solve's: its engine's parser, at its path in femkit's zip, whose reading
+                                          # pass its monitor runs (jobs.md §§ 2, 4.3)
     copies: tuple[str, ...] = ()          # what the opener copies in from the stage folder, by name, as the catalogue
                                           # marks it `copied` (`folders.copies`; jobs.md §§ 1.1, 4.1)
 
@@ -396,6 +397,7 @@ def traps(s: StageScript) -> list[str]:
     directly and exits 128 + its number, writing no ended.json. USR1 and USR2 are logged."""
     log = q(log_of(s))
     early = s.files.stop("before-end", ())
+    polls = round(documents.MONITOR_CLOSE / MONITOR_POLL)    # how often it looks for the monitor's close
     doing = coded_text(early + ": {doing} ended with exit {status}", "before-end",
                        doing=Expanded("$doing"), status=Expanded("$status"))
     return ['doing=""', 'reason=""', 'reason_said=""', 'stopped=""', 'stopped_said=""', 'stopped_by=""',
@@ -417,9 +419,9 @@ def traps(s: StageScript) -> list[str]:
             '  if [ -n "$monitor" ]; then       # once it opened its log it answers SIGTERM with its closing lines',
             "    local n=0",
             f'    while [ ! -e {q(s.files.name("monitor_log"))} ] && kill -0 "$monitor" 2>/dev/null && '
-            f'[ "$n" -lt {round(MONITOR_CLOSE / MONITOR_POLL)} ]; do sleep {MONITOR_POLL}; n=$((n + 1)); done',
+            f'[ "$n" -lt {polls} ]; do sleep {MONITOR_POLL}; n=$((n + 1)); done',
             '    kill -TERM "$monitor" 2>/dev/null',
-            f'    while kill -0 "$monitor" 2>/dev/null && [ "$n" -lt {round(MONITOR_CLOSE / MONITOR_POLL)} ]; do '
+            f'    while kill -0 "$monitor" 2>/dev/null && [ "$n" -lt {polls} ]; do '
             f'sleep {MONITOR_POLL}; n=$((n + 1)); done',
             "  fi",
             "  exec >&- 2>&-",
@@ -566,12 +568,21 @@ def variables(s: StageScript) -> list[str]:
 
 def monitor(s: StageScript) -> list[str]:
     """10 — the monitor, on `{python}` at nice 19 in the background, watching this script's own
-    process, given the cores the run uses; its start and any error loading it into the log."""
+    process, given the cores the run uses and the records a set's word is read from, the run's own
+    `ended.json` and `checked.json` among them; for a solve, its parser, from the run's zip, its
+    messages and its records, `progress.json` and `reading.json`, and, for a loop, how it runs and its
+    sets, and, for a run of sets, its index, `sets.json`, which says the sets taken over (jobs.md § 4,
+    block 10; § 4.3); its start and any error loading it into the log."""
+    f = s.files
     flags = ['--watch-pid "$$"', f"--cores {s.resources.cores}",
              *([f"--gpus {s.resources.gpus}"] if s.resources.gpus else []),
-             f"--log {q(s.files.name('log'))}", f"--writes {q(s.files.name('monitor_log'))}",
-             f"--util {q(s.files.name('util'))}", f"--ended {q(s.files.name('ended'))}",
-             f"--checked {q(s.files.record(documents.CHECKED))}"]
+             f"--log {q(f.name('log'))}", f"--writes {q(f.name('monitor_log'))}", f"--util {q(f.name('util'))}",
+             word_records(s)]
+    if s.parser is not None:
+        flags += ['--zip "$zip"', f"--parser {q(s.parser)}", f"--messages {q(f.name('messages'))}",
+                  f"--progress {q(f.record(documents.PROGRESS))}", f"--reading {q(f.record(documents.READING))}",
+                  *([f"--loop {s.loop}", "--sets", *(q(n) for n in s.sets)] if s.loop is not None else []),
+                  *([f"--index {q(f.record(documents.SETS))}"] if s.loop == documents.RUN_OF_SETS else [])]
     return ['doing="starting the monitor"',
             f'echo "femkit: monitor: starting {s.roles["monitor"]} from $zip on $python"',
             f'nice -n 19 "$python" "$zip" {q(s.roles["monitor"])} {" ".join(flags)} ${{{GRANTED["id"]}:+--in-job}} '
@@ -583,7 +594,7 @@ def command(s: StageScript) -> list[str]:
     """11 — where the request states a cut and it runs more than one rank, the cut first (`cut`);
     where the request states `before`, it next (`before`); then the command (`the_command`) — each
     after the last exited 0. For a run of sets, the cut once, then each set in turn (`each_set`)."""
-    if s.sets:
+    if s.loop == documents.RUN_OF_SETS:
         return each_set(s)
     return ['doing=""', 'reason=""', 'reason_said=""', "status=0", *cut(s), *before(s), *the_command(s)]
 
@@ -681,7 +692,7 @@ def check(s: StageScript) -> list[str]:
     For a run of sets, each set's check ran in its own folder: the run's own verdict and outputs are
     written from its sets (jobs.md § 5.6) — its exit the run's status, where the run's own blocks
     before its sets, the cut among them, exited 0."""
-    if s.sets:
+    if s.loop == documents.RUN_OF_SETS:
         return ['verdict=""',
                 'doing="the run\'s records from its sets"',
                 "set +e",
@@ -717,10 +728,17 @@ def the_check(s: StageScript) -> list[str]:
 
 def set_records(s: StageScript) -> str:
     """The records a run of sets' program reads and writes, each by the catalogue's name."""
+    return " ".join(q(w) for w in ("--writes", s.files.record(documents.SETS))) + " " + word_records(s)
+
+
+def word_records(s: StageScript) -> str:
+    """The records a set's word is read from (jobs.md § 5.6), each by the catalogue's name, as the run of
+    sets' program and the monitor take them; the monitor reads the run's own `ended.json` and
+    `checked.json` by them too (jobs.md § 4.3)."""
     f = s.files
-    return " ".join(q(w) for w in ("--writes", f.record(documents.SETS), "--started", f.name("started"), "--ended",
-                                   f.name("ended"), "--checked", f.record(documents.CHECKED), "--outputs",
-                                   f.record(documents.OUTPUTS), "--before", f.record(documents.BEFORE)))
+    return " ".join(q(w) for w in ("--started", f.name("started"), "--ended", f.name("ended"), "--checked",
+                                   f.record(documents.CHECKED), "--outputs", f.record(documents.OUTPUTS), "--before",
+                                   f.record(documents.BEFORE)))
 
 
 def finishing(files: RunCatalogue, finished: str) -> list[str]:

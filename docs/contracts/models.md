@@ -1738,7 +1738,8 @@ adds what models needs of them.
   engine's formats. Its status is the solve stage's check, and its read is
   the read stage's program. Where each runs is the run layer's table's
   ([`jobs.md`](jobs.md)). For an engine whose input is a program, the
-  status and the read are femkit's one program package's, shared, and
+  reading pass, the status and the read are femkit's one program
+  package's, shared, and
   `engine.toml` names for its solve the engine's solve entry, which runs
   the package's main loop ([`translation.md`](translation.md) § 12).
 - **Its units.** Its unit for each base dimension, `units`, and how it
@@ -2183,14 +2184,19 @@ API, declared once, `femkit/programs/engines/parsing.py`:
 | function | takes | gives | runs |
 |---|---|---|---|
 | `write(input)` | The **writer input**: the lines the match gives for a case, its groups by name, materials, physics, numerics, a field's formula or data. Each value is converted into its row's unit, with its row and its origin (below) | The **form** of the engine's input (`form.Form`, below), spelled and nothing decided. femkit renders it and checks it: Elmer's input file; for an engine whose input is a program, NGSolve, the case's tables, which femkit's main loop reads ([`translation.md`](translation.md) § 12) | In femkit's own process, at prep, in its plan |
-| `progress(run)` | The run as far as it has gone: the engine's log, or the run's messages, as they stand | Its reading pass: each solver phase as the run-status record's `steps` name them, and its time; each iteration and its residual; each solve's convergence so far; and, for a loop the engine runs, each set's. The monitor reads it while the run goes ([`jobs.md`](jobs.md) § 4.3). Not built yet (plan § 4, T, slice 2, step 9) | In the solve's run, beside it, by the monitor |
+| `progress(run, carry)` | A part of the run, as `parsing.Run` holds it: the engine's log, or the run's messages, from where its last pass over the same folder stopped, the whole run where none did; and what that pass carried on, `carry`, none for the run's start | Its reading pass, `parsing.Reading`: each step of the run, with its time, as the run-status record's `steps` hold them; each solver phase, with its time once it is done, none for one underway or one an error ended, and the solver phase underway — Elmer's assembly and solve of each solver, never its run's total time; the steps of femkit's main loop; each iteration with its solve and its residual, and the last iteration read, its solve none where the engine has not named it yet, as Elmer's log names a linear solve's only after its iterations; each solve's convergence and norm so far; the values the engine used, as far as it reported them; the first error the engine reported; whether the run reached its end; and so whether it ended, at its end or on an error, and whether it ended well, at its end without one; when it began and when it ended, by the times the engine's records hold, where they hold one, as the run's messages do and Elmer's log does not; and what it carries to its next pass over what follows, `carry`, in its own words, so the parts read one after another say where the run is as one pass over it does. A log is read through its last newline, so a line the engine has not ended yet is read once it has, as the run's messages drop a torn last record ([`translation.md`](translation.md) § 12.4); a folder whose messages do not read is given that as its error (`parsing.reading_of`). For a loop the engine runs, the same pass reads each set's messages. The monitor reads it while the run goes, each time on what the run gained, its record holding the reading so far (`parsing.read_on`; [`jobs.md`](jobs.md) § 4.3), and the run door a set's end where the run's check has not written the set's record ([`jobs.md`](jobs.md) § 5.6) | In the solve's run, beside it, by the monitor, through the parser's one command line, as the check runs its status; in femkit's own process, by the run door |
 | `status(run)` | The run, as `parsing.Run` holds it: the engine's log, the command's exit code, and the run's messages, none where it wrote none. `parsing.py`'s generic status then joins the record with the run's parameters as the form asked them. For an engine whose input is a program, the status is femkit's one program package's, shared ([`translation.md`](translation.md) § 12.5) | The **run-status record** (below) | In the solve's run, after its command, however it ended: the solve stage's check |
 | `read(source)` | The engine's result files: those its solve's form says it writes, each by its role and SHA-256. Also the run-status record, and each group's regions from the engine's mesh report the solve read (`parsing.Source`) | The **standard form**, `form/nodes`: an xarray Dataset, held by the one check to the form's declaration and kept by the one store. It is the same for every engine, and it is what the person's `observe.py` reads | As a stage of the `read` kind, where the run layer's table runs it ([`jobs.md`](jobs.md)): there meshio reads Elmer's VTU, and NumPy the nodes NGSolve's library exported. For an engine whose input is a program, the read is the program package's, shared ([`translation.md`](translation.md) § 12.5) |
 
 **What every parser shares lies in `parsing.py`**, beside the API. That is
-the one builder of the standard form, `form/nodes`, from a read's nodes,
-fields and groups, by the form's declaration in `artifacts.toml`; and the
-one ending of every status, which turns what it found into the record's
+what its reading pass gives, `Reading`; the one reading of a folder of a
+run as it stands, `reading_of`, which the run door reads a set by; the one
+reading of a folder on from where the last stopped, `read_on`, which the
+monitor's pass reads by, into the monitor's record, each part read through
+`reading_of`; the one builder of the standard form, `form/nodes`, from a
+read's nodes, fields and groups, by the form's declaration in
+`artifacts.toml`; and the one ending of every status, which turns what it
+found into the record's
 outcome and reason: an error, whether the run reached its end, the
 command's exit and each solve's convergence. `parsing.py` applies no row
 of a map: the match does (§ 6.2). Each parser holds its syntax, its reading
@@ -2199,13 +2205,13 @@ For an engine whose input is a program, both readings are femkit's program
 package's ([`translation.md`](translation.md) § 12.5).
 
 **A parser's reading of its run is one pass, `progress`.** It reads the
-engine's log, or the run's messages, as far as they go. Its `status` is
-that pass ended with the run's result, by `parsing.py`'s one ending. The
-monitor runs the same pass while the run goes, to say where the run is in
+engine's log, or the run's messages, as far as they go, from where its last
+pass stopped. Its `status` is that pass over the whole run, ended with the
+run's result, by `parsing.py`'s one ending, each
+reason in the parser's own words. The monitor runs the same pass while the
+run goes, on what the run gained at each wake, to say where the run is in
 the engine's own words ([`jobs.md`](jobs.md) § 4.3). So the monitor has no
-reader of its own, as the earlier tool's monitor has none. Not built yet
-(plan § 4, T, slice 2, step 9): today each status reads its run whole,
-after its end.
+reader of its own, as the earlier tool's monitor has none.
 
 **What a parser must expose to the person** is the contract every parser
 is held to:
@@ -2226,6 +2232,9 @@ the fixtures it declares, `FIXTURES` in its module:
   named as each engine's route names it;
 - for `status`: a log the engine wrote, measured, with its exit code and
   the record it must give;
+- for `progress`, over the same logs: their parts read one after another,
+  as the monitor's pass reads a run that grows, say where the run is as one
+  pass over the whole does;
 - for `read`: result files the engine wrote, measured, each by the role its
   read is handed it under, with the log of the run that wrote them and each
   group's regions. It also holds the standard form they must give: its
@@ -2261,7 +2270,7 @@ defined once, in the standard library only, with a `schema` number, in
 "The input writer" in what follows is the parser's `write`, the engine's
 grammar: it spells what the match gives, and decides nothing
 ([`translation.md`](translation.md) § 7). "The reader of a solve's log" is
-its `status`. Elmer's parser and NGSolve's are each the grammar
+its reading pass, `progress`, and its `status`, which ends it. Elmer's parser and NGSolve's are each the grammar
 [`translation.md`](translation.md) § 7 makes it.
 
 **The run-status record**, `status.json` in the solve's run, is one shape
@@ -3389,7 +3398,7 @@ each; each directory's owner is [`framework.md`](framework.md) § 1's map.
 | an engine's map, its route, and what holds for every formulation it solves | `femkit/data/engines/<engine>/`, its files listed once in [`translation.md`](translation.md) § 11; its extension points come with M8 |
 | the documents crossing into an environment | `femkit/programs/`, standard library only. The stages' documents are in `femkit/programs/documents.py` (§ 9.1) |
 | an engine's code: its parser, `parser.py`, which knows its engine's formats, by the one API of `femkit/programs/engines/parsing.py` (§ 9.1), and the rest of its files | `femkit/programs/engines/<engine>/`, its files listed once in [`translation.md`](translation.md) § 11 |
-| the main loop, the tables' layout, the status and the read of every engine whose input is a program | femkit's one program package, `femkit/programs/engines/program/` ([`translation.md`](translation.md) § 12) |
+| the main loop, the tables' layout, the reading pass, the status and the read of every engine whose input is a program | femkit's one program package, `femkit/programs/engines/program/` ([`translation.md`](translation.md) § 12) |
 | the form's schema (the writer input, and what an input writer returns), and the markers of the blocks femkit renders into an input, once | `femkit/programs/engines/form.py` (§ 9.1) |
 | a field's formula: its grammar and its functions | `femkit/core/units.py`, `femkit/data/units.toml` ([`core.md`](core.md) § 11.1) |
 | the netCDF files of a field's data the person brings | the project's `data/` ([`projects.md`](projects.md) § 2) |

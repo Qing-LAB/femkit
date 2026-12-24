@@ -53,7 +53,9 @@ and every script of the person's reads through `defs`
 own mesh runs in NGSolve, a geometry at order 2 runs there curved, and
 `result compare` sets two engines' solves of a study side by side, case by
 case. NGSolve runs a case's loop itself, every set in one engine run, each
-set solved into its own folder with its own record. Every tool option is a
+set solved into its own folder with its own record. A solve's monitor
+records where it is in its engine's own terms, which `job status` and
+`case show` show. Every tool option is a
 setting the person makes, handed to the tool as written
 ([`mesh.md`](../contracts/mesh.md), [`translation.md`](../contracts/translation.md)).
 An environment's GPU build is a member
@@ -122,7 +124,7 @@ checklist.
 ## 4. The road
 
 T, the translation, is under way on the bowtie's path: its slice 1 and
-slice 2's steps 1 to 8 are built. H, validation, follows T's slice 3; J, the
+slice 2's steps 1 to 9 are built. H, validation, follows T's slice 3; J, the
 jobs that run what T makes, follows T; G runs beside them, and V, seeing a
 case's fields, follows T and G. The checklist below orders every open item.
 The translation comes first (the person, 2026-11-28): how a study's
@@ -156,8 +158,7 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **15**, T's slice 2: step 9, the monitor; then step 10, the
-   slice's close.
+1. [ ] **15**, T's slice 2: step 10, the slice's close.
 2. [ ] **16**, slice 3; then **18b**, H, and **17**, slice 4; then **18**,
    slice 5; **18c**, the science checks; **18d**, axisymmetric
    electrostatics.
@@ -269,10 +270,8 @@ has not given yet; such an item is built only after it.
 
 **The translation, the rest (T)**
 
-15. [ ] Slice 2's remaining steps, 9 and 10, one after another (§ 4, T,
-    "Slice 2"): what slice 1 carried, the monitor reading an engine's
-    progress and warning when the wall is near (`jobs.md` § 4.3); and the
-    slice's close. Steps 1 to 8 are built. M.
+15. [ ] Slice 2's last step, 10 (§ 4, T, "Slice 2"): the slice's close.
+    Steps 1 to 9 are built. S–M.
 16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
@@ -502,33 +501,19 @@ reaches. `study match`, `case match` and the proof are slice 5's.
 what NGSolve needs beyond its first route, the two engines' solves of one
 study compared case by case, and the monitor slice 1 carried. The person
 agreed its steps on 2026-12-17 ("your recommendations, go ahead"). Steps 1
-to 8 are built; steps 9 and 10 are built one after the other. No
+to 9 are built; step 10 is next. No
 environment changes: what each step uses is in `ngsolve` 6.2.2606 and
 `gmsh` 4.15.2 as installed (measured 2026-12-17). Every run is on the
 workstation.
 
-9. [ ] **The monitor: an engine's progress, and the wall near** (`jobs.md`
-   § 4.3; `models.md` § 9.1): the parser's reading pass, `progress`, a
-   member of its API, which its status ends, read by the monitor through
-   the parser its request names; a run of sets read through
-   `programs/stages/sets.py`; `progress.json`, shown by `job status` and
-   `case show`; the warning once, on a scheduler alone. A set of a loop
-   the engine runs is read from its record, which the run's check writes;
-   so a run stopped before its check (`job cancel`, a wall reached) leaves
-   every set it started reading `running`, the sets it finished too. This
-   step reads each set's end from its messages, so no set of an ended run
-   reads `running` (the person, 2026-12-23: "yes, leave it to step 9").
-   *Acceptance:* a solve's monitor recording its progress in the engine's
-   terms for Elmer and NGSolve, and its sets for both kinds of loop; `job
-   status` of a running solve and `case show` of its stage showing how far
-   it has got; an NGSolve loop stopped by `job cancel` with no set reading
-   `running`; on this workstation no warning; the warning itself with M4,
-   where a scheduler holds a job to its wall. M.
 10. [ ] **The slice's close**: both demos and that component in Elmer
     and NGSolve, compared by `result compare`; the manual's chapter 3 (a
     component's own mesh in each engine, order 2) and chapter 7 (`result compare`'s example printed by the
     demos' real comparison, with a mesh column where the script reads a
-    group; the install in `case show`; the monitor's lines); `schema docs`;
+    group; the install in `case show`; the monitor's lines: where a solve
+    is in `job status` and `case show`, a solver phase a stopped run did
+    not finish, a stopped loop's sets failed, the record `progress.json`, and
+    its warning near a wall in a scheduler's job alone); `schema docs`;
     this plan's item 15 struck. *Acceptance:* each step's acceptance held
     in one run of the tiers, the web tier where a step reached the page;
     the step review whole. S–M.
@@ -1097,7 +1082,11 @@ split where its queues differ.
   2026-10: every engine is told its wall, "mandatory for all engines").
 - The monitor's warning when the wall is near, built with T's slice 2,
   step 9, is given only where a scheduler holds a job to its wall
-  (`jobs.md` § 4.3), so it is proven here.
+  (`jobs.md` § 4.3), so it is proven here. With it, the moment the wall
+  falls: the monitor's record, `progress.json`, holds it as the job's start
+  and its wall give it, a copy of what the job's start record holds (step
+  9's review): its readers take it from that record, and the monitor's
+  record holds the warning alone.
 
 **Acceptance.** A job submitted, queried and cancelled on the cluster;
 `launch --check` naming a request the record cannot fit; a solve told a
@@ -1391,6 +1380,16 @@ or a name with no user, is drift, and goes on 14m's list (§ 4).
   out by name. The fix, the facts `envs.md` § 6.1 names hashed one by one,
   moves every fingerprint once: it goes with the next rebuild of every
   environment from a first install.
+
+- **A document printed on standard output is spelled in two programs**
+  (T, slice 2, step 9's review): the opener's install and a check program's
+  outputs each print their document by their own lines; one way, in the
+  documents module, beside `write`.
+
+- **The monitor's closing words are spelled twice** (T, slice 2, step 9's
+  last reading): the documents module's `CLOSED`, which the run door reads,
+  and the monitor's own line that writes it; the monitor's head says it
+  writes the documents' words. One home, the monitor writing `CLOSED`.
 
 - **The script's own mesh is checked twice** (14a's review): the geometry's
   check finds each promised group in it, and the mesh check finds them again

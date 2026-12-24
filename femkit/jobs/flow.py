@@ -32,6 +32,7 @@ from femkit.definitions import catalogue
 from femkit.jobs import folder, runs, stages
 from femkit.jobs.prepare import ChosenMachine, target_environment
 from femkit.jobs.requests import STUDY_FLOW
+from femkit.programs.documents import counted_said
 from femkit.projects import door
 from femkit.projects.checking import Checking
 from femkit.workflow import graph
@@ -246,7 +247,7 @@ def newest_said(ctx: Context, seen: states.Seen, named: Callable[[Path], Any] | 
     if newest is None:
         return {}
     return {"read": read_in_words(ctx, newest.run, named), "converged": run_converged(ctx, newest),
-            "sets": runs.counted_words(newest.sets) if newest.sets else ""}
+            "sets": str(counted_said(newest.sets)) if newest.sets else ""}
 
 
 #: Whether a solve's solver converged, in the one word every command shows it by (models.md § 9.1, a

@@ -51,8 +51,7 @@ from femkit.core.schema import render, render_arguments
 from femkit.core.sentence import count, parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
-from femkit.definitions.engines import OWN_LOOP
-from femkit.definitions.stages import ENGINE, PART_SCRIPT, RANKS, ZIP
+from femkit.definitions.stages import ENGINE, PARSER, PART_SCRIPT, RANKS, ZIP
 from femkit.programs.engines.form import ROW, Form, rows
 from femkit.programs import documents
 from femkit.programs.stages import finished
@@ -296,7 +295,7 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
         one_process=catalogue.tools(ctx).kinds[s.kind].one_process,
         outputs=outputs if reading else listed,
         before=rendered(s.before), check=check, cut=rendered(s.cut), sets=s.sets if given is not None else None,
-        loop=OWN_LOOP if own else None,
+        loop=documents.OWN_LOOP if own else None, parser=s.programs.get(PARSER) if given is not None else None,
         shares=[{"folder": folders.from_here(placed.folder, on[i.source.address].folder), "file": file,
                  **({"linked": linked(role, file, i.placed)} if linked(role, file, i.placed) != file else {}),
                  "placed": i.placed,

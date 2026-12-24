@@ -16,6 +16,7 @@ through femkit's own models: femkit's own format.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -1499,10 +1500,10 @@ def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path
     ("", "not_run"),
 ])
 def test_a_sets_word_is_set_toml_s_and_the_run_of_sets_program_says_the_same(tmp_path, case, expected):
-    """Fails if a set's state, by `set.toml`'s rows over its records, differs from the word the run of
-    sets' own program gives it, which codes those rows again for a run on its own — an `ended.json`
-    that does not read among them, which stopped before its end (jobs.md § 5.6: "A set's state is one
-    table, `set.toml`"; framework.md § 5)."""
+    """Fails if a set's state, by `set.toml`'s rows over its records in a run that goes, differs from
+    the word the run of sets' own program gives it, which codes those rows again for a run on its own —
+    an `ended.json` that does not read among them, which stopped before its end (jobs.md § 5.6: "A
+    set's state is one table, `set.toml`"; framework.md § 5)."""
     from femkit.programs.stages import sets
     folder = tmp_path / "bias-1V"
     folder.mkdir()
@@ -1523,7 +1524,7 @@ def test_a_sets_word_is_set_toml_s_and_the_run_of_sets_program_says_the_same(tmp
     if "outputs" in words:
         runs.write(folder / files().name("outputs"), document("outputs").model_validate(
             {"schema": documents.schema("outputs"), "files": {}}))
-    state = runs.set_word(ctx(), folder)
+    state = runs.set_word(ctx(), folder, over=False)   # its run goes, as the program's run does
     assert state.value == expected
     word, _ = sets.word(str(folder), started=files().name("started"), ended=files().name("ended"),
                         checked=files().record("checked"), outputs=files().record("outputs"),
@@ -1593,3 +1594,337 @@ def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(t
                 process_.wait()
     tags = re.findall(r"\] \[([A-Z-]+)\] (\S+)", held)
     assert tags[:3] == [("MACHINE", tags[0][1]), ("MONITOR", "start"), ("MONITOR", "job")], held
+
+
+# ------------------------------------------------------------------ the monitor of a solve (jobs.md § 4.3)
+
+def _solve_monitor(run: Path, engine: str, watched: int, *more: str, env: dict | None = None) -> subprocess.Popen:
+    """The monitor of a solve of ``engine`` in ``run``, from femkit's zip with the engine's parser
+    beside it, given the flags the run script's block 10 gives it — ``more`` after them — watching the
+    process ``watched`` (jobs.md § 4, block 10)."""
+    parser, f = kit.shipped("engines")[engine].parser.path, files()
+    monitor = kit.staged(kit.role("monitor"), run, parser)
+    flags = ["--watch-pid", str(watched), "--cores", "1", "--interval", "0.2", "--log", f.name("log"),
+             "--writes", f.name("monitor_log"), "--util", f.name("util"), "--started", f.name("started"),
+             "--ended", f.name("ended"), "--checked", f.record(documents.CHECKED), "--outputs",
+             f.record(documents.OUTPUTS), "--before", f.record(documents.BEFORE), "--zip", monitor[0],
+             "--parser", parser, "--messages", f.name("messages"), "--progress", f.record(documents.PROGRESS),
+             "--reading", f.record(documents.READING)]
+    return subprocess.Popen([sys.executable, *monitor, *flags, *more], cwd=run, stderr=subprocess.PIPE, text=True,
+                            env={**os.environ, **(env or {})})
+
+
+def _grow(file: Path, text: str) -> None:
+    """``file`` grown to ``text`` by what it lacks, appended, as a run's writes grow its log and its
+    messages: what it holds already is a start of ``text``."""
+    held = file.read_text() if file.exists() else ""
+    assert text.startswith(held), (file, len(held))
+    with file.open("a") as out:
+        out.write(text[len(held):])
+
+
+def _progress(run: Path) -> dict | None:
+    """The monitor's record in ``run``, `progress.json`, as it reads; none until it does."""
+    try:
+        return documents.read(str(run / files().record(documents.PROGRESS)), documents.PROGRESS)
+    except documents.Malformed:
+        return None
+
+
+def _closed(monitor: subprocess.Popen, watched) -> None:
+    """The watched process ended and the monitor seen to close by itself, as a run's end closes it."""
+    watched.end()
+    try:
+        assert monitor.wait(timeout=30) == 0, monitor.stderr.read()
+    finally:
+        if monitor.poll() is None:
+            monitor.kill()
+            monitor.wait()
+
+
+#: Each engine's measured run its parser declares a fixture of — Elmer's log, NGSolve's messages, one
+#: that ends on an error — and the start of the line Elmer names its first linear solve on, after
+#: that solve's iterations.
+ELMER_LOG = kit.parser_fixtures("elmer") / "finished.log"
+NGSOLVE_MESSAGES = kit.parser_fixtures("ngsolve") / "finished.jsonl"
+NGSOLVE_FAILED = kit.parser_fixtures("ngsolve") / "failed.jsonl"
+NAMED = "ComputeChange:"
+#: Where each measured run is, by the solver phases it states (jobs.md § 4.3): Elmer's log, cut
+#: before its first `ComputeChange:` line (72), after its solver's assembly (52), and whole, after its
+#: solve (73) — its total time (139) no solver phase; NGSolve's messages after their second step's record,
+#: and whole; and the run that ends on an error, after its first step's record, and whole, the step
+#: the error ended not done.
+ELMER_CUT = {"phase": None, "phases_done": 1, "last_done": "StatElecSolver: assembly"}
+ELMER_WHOLE = {"phase": None, "phases_done": 2, "last_done": "StatElecSolver: solve"}
+NGSOLVE_PART = {"phase": "potential: parts", "phases_done": 1, "last_done": "mesh"}
+NGSOLVE_WHOLE = {"phase": None, "phases_done": 5, "last_done": "export"}
+FAILED_PART = {"phase": "mesh", "phases_done": 0, "last_done": None}
+FAILED_WHOLE = {"phase": "potential: parts", "phases_done": 1, "last_done": "mesh"}
+#: How long a test holds a phase or a set, in seconds, and the wall it states, counted from its start:
+#: a wall near enough that the phase held leaves less time than it took (jobs.md § 4.3).
+HELD, NEAR = 6, 11
+
+
+def _cut(text: str, before: str) -> str:
+    """``text`` up to the start of its first line holding ``before``."""
+    return text[:text.rindex("\n", 0, text.index(before)) + 1]
+
+
+def _torn(text: str, before: str) -> str:
+    """``text`` cut inside its first line holding ``before``, halfway through the solve that line
+    names, as a write in blocks leaves a log the engine is still writing."""
+    line = text[len(_cut(text, before)):].splitlines(keepends=True)[0]
+    name = line.split("::")[-1].strip()
+    return _cut(text, before) + line[:line.rindex(name) + len(name) // 2]
+
+
+def _through_step(file: Path, n: int) -> str:
+    """The messages ``file`` holds, cut after their ``n``-th step's record, as a run within that step
+    leaves them."""
+    held = file.read_text().splitlines(keepends=True)
+    steps = [i for i, line in enumerate(held) if json.loads(line)["kind"] == "step"]
+    return "".join(held[:steps[n - 1] + 1])
+
+
+def _stamped(text: str, first: datetime, rest: datetime | None = None) -> str:
+    """The messages ``text`` holds, their first record at ``first`` and every later one at ``rest`` —
+    at ``first`` too where none is given —, each written as the program writes its records."""
+    held = [json.loads(line) for line in text.splitlines()]
+    return "".join(json.dumps({**r, "time": clock.stamp(rest if at and rest is not None else first)}, sort_keys=True)
+                   + "\n" for at, r in enumerate(held))
+
+
+def _set_started(folder: Path, when: datetime | None = None) -> None:
+    """A set of a run of sets started, at ``when`` — now where none is given —, its record written
+    through femkit's own model, at that moment as its time and its file's."""
+    folder.mkdir(exist_ok=True)
+    _recorded(folder / files().name("started"), runs.RunStarted(time=clock.stamp(when), host="h"), when)
+
+
+def _set_ended(folder: Path, status: int, when: datetime | None = None) -> None:
+    """A set of a run of sets ended with ``status``, at ``when`` — now where none is given —, its
+    records written through femkit's own models: done where it is 0, its check passed and its outputs
+    recorded (jobs.md § 5.6). A set taken over keeps its earlier run's moment, in its record and in its
+    file's time alike, as its copy leaves them."""
+    f = files()
+    _recorded(folder / f.name("ended"), runs.RunEnded.model_validate(
+        {"schema": documents.schema(documents.ENDED), "status": status, "time": clock.stamp(when), "reason": None}),
+        when)
+    if status == 0:
+        runs.write(folder / f.record(documents.CHECKED), document(documents.CHECKED).model_validate(
+            {"schema": documents.schema(documents.CHECKED), "passed": True, "reason": None, "warnings": []}))
+        runs.write(folder / f.record(documents.OUTPUTS), document(documents.OUTPUTS).model_validate(
+            {"schema": documents.schema(documents.OUTPUTS), "files": {}}))
+
+
+def _recorded(file: Path, model, when: datetime | None) -> None:
+    """``model`` written to ``file``, its file's time ``when`` where one is given."""
+    runs.write(file, model)
+    if when is not None:
+        os.utime(file, (when.timestamp(), when.timestamp()))
+
+
+def _indexed(run: Path, names: list[str], taken: dict[str, str] | None = None) -> list[str]:
+    """A run of sets' index, `sets.json`, as its take-over writes it, each set ``taken`` naming the run
+    that computed it (jobs.md § 5.6); and the flags the run script's block 10 hands the monitor for
+    such a run: how its loop runs, its sets and its index."""
+    record = files().record(documents.SETS)
+    documents.write(str(run / record), documents.SETS, documents.make(documents.SETS, sets=[
+        {"name": n, "taken_from": (taken or {}).get(n)} for n in names]))
+    return ["--loop", documents.RUN_OF_SETS, "--sets", *names, "--index", record]
+
+
+@pytest.mark.parametrize("engine", ["elmer", "ngsolve", "ngsolve, its step ended by an error", "ngsolve's loop",
+                                    "elmer's run of sets"])
+def test_the_monitor_records_where_a_solve_is_in_its_engines_terms_as_its_run_grows(engine, tmp_path, sleeper):
+    """Fails if the monitor, handed a solve's parser as the run script hands it, does not record in
+    `progress.json`, as the run's log or messages grow, where the solve is in its engine's terms — the
+    solver phases, never Elmer's total time, one an error ended not done; the last iteration before
+    Elmer names its solve; a line Elmer has not ended read only once it has; and for a loop the set
+    underway or, once none is, the last set that ended (jobs.md § 4.3: "Elmer's assembly and solve of
+    each solver, never its run's total time; the steps of femkit's main loop. A solver phase is done
+    once the engine says what it took; one an error ended is not"; "between two sets, and after the last,
+    it is the last set that ended, by when its `ended.json` was written, so a run's record says where
+    it got to: a set taken over keeps its earlier run's time, and a set this run ended is read after
+    it"; "the first that has not ended, else the last that ended"; models.md § 9.1: "A log is read
+    through its last newline")."""
+    run, f = tmp_path / "run", files()
+    run.mkdir()
+    parser = "ngsolve" if engine.startswith("ngsolve") else "elmer"
+    sets = ["bias-1V", "bias-2V", "bias-3V"] if "loop" in engine or "sets" in engine else []
+    for name in sets:
+        (run / name).mkdir()
+    whole, log, part = NGSOLVE_MESSAGES.read_text(), ELMER_LOG.read_text(), _through_step(NGSOLVE_MESSAGES, 2)
+    loop: list[str] = []
+    # Each moment: each file the run holds then, by its name, with its text; each set ended then, with
+    # its exit; the set the monitor reads at it; and where that set, or the run, is then.
+    if engine == "elmer":
+        moments = [([(f.name("log"), _torn(log, NAMED))], [], None, ELMER_CUT),
+                   ([(f.name("log"), log)], [], None, ELMER_WHOLE)]
+    elif engine == "ngsolve":
+        moments = [([(f.name("messages"), part)], [], None, NGSOLVE_PART),
+                   ([(f.name("messages"), whole)], [], None, NGSOLVE_WHOLE)]
+    elif engine.startswith("ngsolve, "):
+        moments = [([(f.name("messages"), _through_step(NGSOLVE_FAILED, 1))], [], None, FAILED_PART),
+                   ([(f.name("messages"), NGSOLVE_FAILED.read_text())], [], None, FAILED_WHOLE)]
+    elif engine == "ngsolve's loop":
+        messages = [f"{n}/{f.name('messages')}" for n in sets]
+        loop = ["--loop", documents.OWN_LOOP, "--sets", *sets]
+        moments = [([(messages[0], whole), (messages[1], part)], [], sets[1], NGSOLVE_PART),
+                   ([(messages[1], whole), (messages[2], part)], [], sets[2], NGSOLVE_PART),
+                   ([(messages[2], whole)], [], sets[2], NGSOLVE_WHOLE)]
+    else:
+        logs = [f"{n}/{f.name('log')}" for n in sets]
+        # the last set done in an earlier run and taken over: copied whole, its end keeping that run's moment
+        (run / logs[2]).write_text(log)
+        _set_ended(run / sets[2], 0, datetime.now(timezone.utc) - timedelta(hours=1))
+        loop = _indexed(run, sets, {sets[2]: "run-001"})
+        moments = [([(logs[0], log), (logs[1], _cut(log, NAMED))], [(sets[0], 0), (sets[1], 1)], sets[1], ELMER_CUT)]
+
+    def hold(moment) -> None:
+        for name, text in moment[0]:
+            _grow(run / name, text)
+        for name, status in moment[1]:
+            _set_ended(run / name, status)
+
+    hold(moments[0])
+    monitor = _solve_monitor(run, parser, sleeper.identity.pid, *loop)
+    try:
+        for at, moment in enumerate(moments):
+            hold(moment)
+            want = moment[3] | {"set": moment[2]}
+            assert wait_until(lambda: (p := _progress(run)) is not None and {k: p[k] for k in want} == want), \
+                (_progress(run), want)
+            if engine == "elmer" and at == 0:     # its iterations, before Elmer has named their solve whole
+                assert _progress(run)["iteration"] == {"solve": None, "n": 18, "residual": float("0.2213E-12")}
+    finally:
+        _closed(monitor, sleeper)
+
+
+@pytest.mark.parametrize("case", ["a pass that did not run", "a run shorter than its interval"])
+def test_the_monitor_reads_again_after_a_pass_that_did_not_run_and_once_more_as_it_closes(case, tmp_path, sleeper):
+    """Fails if the monitor of a solve stops reading where it is once its parser's pass did not run at a
+    wake — as a pass that ran out of its time on a loaded machine does — rather than reading again at
+    the next wake its files changed, or if a run that ends before the monitor's first wake leaves no
+    record of where it got to (jobs.md § 4.3: "It reads again at the next wake its files changed"; "so
+    a run shorter than its interval leaves its record too")."""
+    run, f = tmp_path / "run", files()
+    run.mkdir()
+    log, want = ELMER_LOG.read_text(), ELMER_WHOLE
+    tag = re.compile(r"\] \[([A-Z-]+)\] ")
+    tags = lambda: tag.findall((run / f.name("monitor_log")).read_text()) if (run / f.name("monitor_log")).exists() \
+        else []
+    if case == "a pass that did not run":
+        (run / f.name("log")).write_text(_cut(log, NAMED))
+        later = "later.zip"                        # the zip its pass runs from, not there at its first wake
+        monitor = _solve_monitor(run, "elmer", sleeper.identity.pid, "--zip", later)
+        try:
+            assert wait_until(lambda: "STATUS" in tags()), tags()
+            shutil.copy(run / f.name("zip"), run / later)
+            _grow(run / f.name("log"), log)
+            assert wait_until(lambda: (p := _progress(run)) is not None and {k: p[k] for k in want} == want), \
+                _progress(run)
+        finally:
+            _closed(monitor, sleeper)
+    else:
+        (run / f.name("log")).write_text(log)
+        monitor = _solve_monitor(run, "elmer", sleeper.identity.pid, "--interval", "60")
+        try:
+            assert wait_until(lambda: "MONITOR" in tags()), tags()
+            monitor.send_signal(signal.SIGTERM)               # as the run script's exit trap stops it
+            assert monitor.wait(timeout=30) == 0, monitor.stderr.read()
+        finally:
+            if monitor.poll() is None:
+                monitor.kill()
+                monitor.wait()
+        held = _progress(run)
+        assert held is not None and {k: held[k] for k in want} == want, held
+
+
+#: A run of sets each shorter than the monitor's wake, its wake, in seconds, and the wall it states,
+#: well past the run's end at the pace the sets' own records give (jobs.md § 4.3).
+SHORT, WAKE, PAST = 0.2, "3", 20
+#: A set of a loop the engine runs, how long it took by its messages' times, and the time left once it
+#: ended, in seconds: less than the sets left need at its pace (jobs.md § 4.3).
+TOOK, LEFT = 100, 60
+
+
+@pytest.mark.parametrize("case,in_job,wall,warned", [
+    ("in a job, the wall falling", True, NEAR, True),
+    ("in a job, a day left", True, 86400, False),
+    ("here, the wall falling", False, NEAR, False),
+    ("in a job, a loop whose sets state no phases", True, NEAR, True),
+    ("in a job, a run of sets shorter than a wake, one taken over", True, PAST, False),
+    ("in a job, NGSolve's own loop, its first set ended before the monitor started", True, TOOK + LEFT, True)])
+def test_the_monitor_warns_once_and_inside_a_job_alone_where_the_wall_is_near(case, in_job, wall, warned, tmp_path,
+                                                                             sleeper):
+    """Fails if the monitor warns that the wall is near otherwise than once, while time is left, and
+    inside a scheduler's job alone — where the time left falls below the longest solver phase or, for
+    a loop, below the sets left at their pace, each set timed by its own records over the sets this
+    run computed, a loop the engine runs' sets by their messages' times — or counts the wall outside
+    such a job, its moment recorded or a `[WALL]` line written (jobs.md § 4.3: "It times each set by
+    the set's own records, as the earlier tool times its points, over the sets this run computed,
+    never one taken over"; "a set of a loop the engine runs from its messages' first record to the
+    one that ended it, by the times they hold"; "the monitor shows progress alone, with no time left,
+    no `[WALL]` line and no warning")."""
+    run, f = tmp_path / "run", files()
+    run.mkdir()
+    started = math.ceil(time.time()) - (TOOK if "own loop" in case else 0)
+    env = {documents.JOB_STARTED: str(started), documents.WALL: str(wall)}
+    log = ELMER_LOG.read_text().splitlines(keepends=True)
+    more: list[str] = []
+    engine = "elmer"
+    if "no phases" in case:                    # the sets' logs empty: no phase is ever reported
+        sets = ["bias-1V", "bias-2V"]
+        more = _indexed(run, sets)
+        _set_started(run / sets[0])
+        moments = [lambda: (time.sleep(HELD), _set_ended(run / sets[0], 0), _set_started(run / sets[1]))]
+        reached = [lambda p: p["set"] == sets[0], lambda p: p["set"] == sets[1]]
+    elif "wake" in case:                       # the first taken over, an hour long; each of the rest run here
+        sets = [f"bias-{n}mV" for n in range(40)]
+        earlier = datetime.now(timezone.utc) - timedelta(hours=2)
+        _set_started(run / sets[0], earlier)
+        _set_ended(run / sets[0], 0, earlier + timedelta(hours=1))
+        more = [*_indexed(run, sets, {sets[0]: "run-001"}), "--interval", WAKE]
+
+        def each_set() -> None:
+            for name in sets[1:]:
+                _set_started(run / name)
+                time.sleep(SHORT)
+                _set_ended(run / name, 0)
+        moments = [each_set]
+        reached = [lambda p: p["set"] == sets[0], lambda p: p["set"] == sets[-1]]
+    elif "own loop" in case:                   # the job began with the first set, TOOK long by its messages and
+                                               # ended before the monitor started; the second set underway
+        engine, sets = "ngsolve", ["bias-1V", "bias-2V", "bias-3V"]
+        began = datetime.fromtimestamp(started, timezone.utc)
+        for name in sets:
+            (run / name).mkdir()
+        (run / sets[0] / f.name("messages")).write_text(
+            _stamped(NGSOLVE_MESSAGES.read_text(), began, began + timedelta(seconds=TOOK)))
+        (run / sets[1] / f.name("messages")).write_text(
+            _stamped(_through_step(NGSOLVE_MESSAGES, 2), began + timedelta(seconds=TOOK)))
+        more = ["--loop", documents.OWN_LOOP, "--sets", *sets]
+        moments = []
+        reached = [lambda p: p["set"] == sets[1]]
+    else:                                      # Elmer's log, grown twice: one phase, then both
+        (run / f.name("log")).write_text("".join(log[:40]))
+        moments = [lambda: (time.sleep(HELD), _grow(run / f.name("log"), "".join(log[:71]))),
+                   lambda: _grow(run / f.name("log"), "".join(log[:80]))]
+        reached = [lambda p, n=n: p["phases_done"] == n for n in range(3)]
+    monitor = _solve_monitor(run, engine, sleeper.identity.pid, *(["--in-job"] if in_job else []), *more, env=env)
+    try:
+        for at, reach in enumerate(reached):
+            if at:
+                moments[at - 1]()
+            assert wait_until(lambda: (p := _progress(run)) is not None and reach(p)), _progress(run)
+        if warned:
+            assert wait_until(lambda: _progress(run)["warning"] is not None), _progress(run)
+        held = _progress(run)
+    finally:
+        _closed(monitor, sleeper)
+    falls = clock.stamp(datetime.fromtimestamp(started + wall, timezone.utc)) if in_job else None
+    tags = re.findall(r"\] \[([A-Z-]+)\] ", (run / f.name("monitor_log")).read_text())
+    before = warned and clock.from_stamp(held["time"]) < clock.from_stamp(held["wall"])
+    assert (held["warning"] is not None, tags.count("WALL"), held["wall"], before) == \
+        (warned, int(warned), falls, warned)

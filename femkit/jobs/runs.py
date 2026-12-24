@@ -40,9 +40,9 @@ from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions import catalogue
-from femkit.definitions.engines import OWN_LOOP
 from femkit.programs.stages import finished
-from femkit.programs.documents import BEFORE, CHECKED, ENDED, INSTALL, OUTPUTS, SETS, SHARED, STATUS
+from femkit.programs.documents import (BEFORE, CHECKED, ENDED, IN_ALL, INSTALL, OUTPUTS, OWN_LOOP, PROGRESS, SETS,
+                                       SHARED, STATUS, counted_said, progress_said)
 from femkit.programs.engines import parsing
 from femkit.programs.documents import CLOSED
 from femkit.definitions.stages import document
@@ -170,10 +170,14 @@ RunEnded = document(ENDED)
 #: Each record a run's facts read that its run script and its readers write, by its role in the
 #: catalogue: its model.
 RECORDS: dict[str, type[schema.Model]] = {"started": RunStarted, "ended": RunEnded, "gone": Gone, "cancel": Cancelled}
-#: Each record a stage's check writes, and the verdict of the program its request runs before its
-#: command, by the stage programs' document it holds — named there once, `documents.RECORDS` — its
-#: file the one the catalogue says holds it (jobs.md § 5.1): its model.
-CHECKS: dict[str, type[schema.Model]] = {CHECKED: document(CHECKED), OUTPUTS: document(OUTPUTS), BEFORE: document(BEFORE)}
+#: `progress.json`, where a solve is, written by its monitor (jobs.md § 4.3): in the shape of the stage
+#: programs' document it is.
+RunProgress = document(PROGRESS)
+#: Each record a stage's check writes, the verdict of the program its request runs before its
+#: command, and its monitor's record, by the stage programs' document it holds — named there once,
+#: `documents.RECORDS` — its file the one the catalogue says holds it (jobs.md § 5.1): its model.
+CHECKS: dict[str, type[schema.Model]] = {CHECKED: document(CHECKED), OUTPUTS: document(OUTPUTS), BEFORE: document(BEFORE),
+                                         PROGRESS: RunProgress}
 
 
 def write(file: Path, record: schema.Model) -> Path:
@@ -566,7 +570,7 @@ def _with_word(f: RunFacts, gone: Gone) -> RunFacts:
 @dataclass(frozen=True)
 class RunSeen:
     """One run as every reader shows it: its state, its card's word for it, its words, whether it
-    finished, by the one reader of "finished", and, for a loop, its count."""
+    finished, by the one reader of "finished", whether it goes, and, for a loop, its count."""
 
     run: Path
     state: Enum
@@ -574,6 +578,14 @@ class RunSeen:
     facts: RunFacts
     shows: str = ""     # its state's word, as its card shows it, by the machine it was observed by (web.md § 7.6)
     sets: dict[str, int] = field(default_factory=dict)   # a loop's count: how many, and of each word
+    running: bool = False                                # whether its state is running (jobs.md § 5.2)
+
+    @property
+    def progress(self) -> schema.Model | None:
+        """Where a solve is or got to, its monitor's record as it reads (jobs.md § 4.3); none where its
+        monitor wrote none, or it does not read."""
+        held = self.facts[PROGRESS]
+        return held.value if held.reads else None
 
     @property
     def finished(self) -> bool:
@@ -589,11 +601,12 @@ def observe(ctx: Context, run: Path) -> RunSeen:
         reading.until(f.wall_at)              # past it, rule 5 holds by the clock alone (api.md § 2.4)
     m = machine(ctx)
     state = m.observe(f)
-    counted = count(ctx, f)
+    running = state is m.states.running
+    counted = count(ctx, f, over=not running)
     said = words(f, state, m)
     if counted:
-        said = "; ".join(filter(None, [said, counted_words(counted)]))
-    return RunSeen(run=run, state=state, words=said, facts=f, shows=m.word(state) or "", sets=counted)
+        said = "; ".join(filter(None, [said, str(counted_said(counted))]))
+    return RunSeen(run=run, state=state, words=said, facts=f, shows=m.word(state) or "", sets=counted, running=running)
 
 
 # ------------------------------------------------------------------ a set of a loop (jobs.md § 5.6)
@@ -602,12 +615,14 @@ def observe(ctx: Context, run: Path) -> RunSeen:
 class SetFacts:
     """What is observed of one set of a loop, in its folder of the run (jobs.md § 5.6): whether it
     passed, ended not ok, ended and started — for a run of sets, by its records, as any run's; for a
-    loop the engine runs, by its run-status record and its messages (`set_facts`)."""
+    loop the engine runs, by its run-status record, or, where the run's check has not written it, by
+    its messages (`set_facts`) — and whether the run it lies in is over (§ 5.2)."""
 
     passed: bool
     ended_not_ok: bool
     ended: bool
     started: bool
+    run_over: bool = False
 
 
 SET = states.Binding("set", {
@@ -615,6 +630,7 @@ SET = states.Binding("set", {
     "ended_not_ok": lambda f: f.ended_not_ok,
     "ended": lambda f: f.ended,
     "started": lambda f: f.started,
+    "run_over": lambda f: f.run_over,
 }, reads=frozenset({"done", "failed", "not_done", "running", "not_run"}))
 
 
@@ -623,31 +639,53 @@ def set_machine(ctx: Context) -> states.Machine:
     return catalogue.machine(ctx, SET)
 
 
-def set_facts(ctx: Context, folder: Path, loop: str | None = None) -> SetFacts:
-    """What is observed of the set whose folder of the run is ``folder`` (jobs.md § 5.6): for a run of
-    sets, it passed where it ran, exiting 0, and its check passed, its outputs recorded; it ended not
-    ok where its `ended.json` holds another status, or does not read; it ended where that is there,
-    and started where its `started.json` is. For a loop the engine runs, ``loop``, it passed where its
-    run-status record reads and does not say the set failed, ended not ok where it says it failed, or
-    does not read, ended where it is there, and started where its messages are."""
+def set_facts(ctx: Context, folder: Path, request: JobRequest | None = None, over: bool = False) -> SetFacts:
+    """What is observed of the set whose folder of the run is ``folder``, of the run whose request is
+    ``request``, over where ``over`` (jobs.md § 5.6): for a run of sets, it passed where it ran,
+    exiting 0, and its check passed, its outputs recorded; it ended not ok where its `ended.json`
+    holds another status, or does not read; it ended where that is there, and started where its
+    `started.json` is. For a loop the engine runs, by its run-status record where the run's check
+    wrote it: it passed where the record does not say the set failed, ended not ok where it says so or
+    does not read; else by its messages, through the request's parser's reading pass
+    (`set_reading`): passed where they reached their end without an error, ended not ok where they
+    hold an error or do not read, ended where either, started where they are there."""
     files = layout.read_once(ctx)
-    if loop == OWN_LOOP:
+    if request is not None and request.loop == OWN_LOOP:
         held = run_status(ctx, folder)
+        if held.there:
+            passed = held.reads and held.value.outcome != parsing.FAILED
+            return SetFacts(passed=passed, ended_not_ok=not passed, ended=True, started=True, run_over=over)
         messages = folder / files.name("messages")
         reading.looked(messages)
-        passed = held.reads and held.value.outcome != parsing.FAILED
-        return SetFacts(passed=passed, ended_not_ok=held.there and not passed, ended=held.there,
-                        started=messages.is_file())
+        if not messages.is_file():
+            return SetFacts(passed=False, ended_not_ok=False, ended=False, started=False, run_over=over)
+        found = set_reading(ctx, request, folder, files)
+        return SetFacts(passed=found.ended_well, ended_not_ok=found.ended and not found.ended_well, ended=found.ended,
+                        started=True, run_over=over)
     r = _records(files, folder)
     ran = r["ended"].reads and r["ended"].value.status == 0
     return SetFacts(passed=ran and r[CHECKED].reads and r[CHECKED].value.passed and r[OUTPUTS].reads,
-                    ended_not_ok=r["ended"].there and not ran, ended=r["ended"].there, started=r["started"].there)
+                    ended_not_ok=r["ended"].there and not ran, ended=r["ended"].there, started=r["started"].there,
+                    run_over=over)
 
 
-def set_word(ctx: Context, folder: Path, loop: str | None = None) -> Enum:
-    """A set's state, by `set.toml`'s rows over what is observed of it in its folder ``folder``, its
-    loop's ``loop`` (`set_facts`; jobs.md § 5.6): the state a person reads as its word."""
-    return set_machine(ctx).observe(set_facts(ctx, folder, loop))
+def set_reading(ctx: Context, request: JobRequest, folder: Path, files: layout.RunCatalogue) -> parsing.Reading:
+    """A set of a loop the engine runs as far as its log and its messages go, by the reading pass of the
+    parser the run's request names, the monitor's, read through the one reading of a folder
+    (`parsing.reading_of`; models.md § 9.1; jobs.md § 5.6). A parser no engine declares reads no end."""
+    engine = next((e for e in catalogue.engines(ctx).values() if e.parser.path == request.parser), None)
+    if engine is None:
+        return parsing.Reading()
+    text = [persist.read_bytes(folder / files.name(role)) for role in ("log", "messages")]
+    log, messages = (b.decode("utf-8", "replace") if b is not None else None for b in text)
+    return parsing.reading_of(engine.parser_module, log or "", messages)
+
+
+def set_word(ctx: Context, folder: Path, request: JobRequest | None = None, over: bool = False) -> Enum:
+    """A set's state, by `set.toml`'s rows over what is observed of it in its folder ``folder``, of the
+    run whose request is ``request``, over where ``over`` (`set_facts`; jobs.md § 5.6): the state a
+    person reads as its word."""
+    return set_machine(ctx).observe(set_facts(ctx, folder, request, over))
 
 
 def run_status(ctx: Context, run: Path) -> schema.Read:
@@ -657,32 +695,24 @@ def run_status(ctx: Context, run: Path) -> schema.Read:
     return schema.read_record(run / file, document(STATUS))
 
 
-def count(ctx: Context, f: RunFacts) -> dict[str, int]:
-    """A loop's count (jobs.md § 5.6), from its run's facts ``f``: how many sets, how many are done, how
-    many of those were taken over, and how many have each other word, each word where a set has it —
-    every set's word by `set.toml`'s rows (`set_word`), whichever way its loop runs; none for a run
-    that runs no loop."""
+def count(ctx: Context, f: RunFacts, over: bool = False) -> dict[str, int]:
+    """A loop's count (jobs.md § 5.6), from its run's facts ``f``, the run over where ``over``: how many
+    sets, how many are done, how many of those were taken over, and how many have each other word,
+    each word where a set has it — every set's word by `set.toml`'s rows (`set_word`), whichever way
+    its loop runs; none for a run that runs no loop."""
     run, names = f.run, f.request.sets if f.request is not None else None
     if not names:
         return {}
     m, files = set_machine(ctx), layout.read_once(ctx)
     index = schema.read_record(run / files.record(SETS), document(SETS))
     taken = {s.name for s in index.value.sets if s.taken_from} if index.reads else set()
-    held = [set_word(ctx, run / n, f.request.loop) for n in names]
+    held = [set_word(ctx, run / n, f.request, over) for n in names]
     done = m.states.done
-    out = {"sets": len(names), str(spoken(done.value)): held.count(done)}
+    out = {IN_ALL: len(names), str(spoken(done.value)): held.count(done)}
     taken_done = len(taken & {n for n, w in zip(names, held) if w is done})
     if taken_done:
         out["taken over"] = taken_done
     return out | {str(spoken(w.value)): held.count(w) for w in m.states if w is not done and held.count(w)}
-
-
-def counted_words(counted: dict[str, int]) -> str:
-    """A loop's count in words, as every reader shows it (jobs.md § 5.6): *7 of 12 sets done,
-    3 taken over, 1 failed, 2 not run, 1 not done*."""
-    first = next(w for w in counted if w != "sets")
-    said = [f"{counted[first]} of {counted['sets']} sets {first}"]
-    return ", ".join(said + [f"{n} {w}" for w, n in counted.items() if w not in ("sets", first)])
 
 
 def words(f: RunFacts, state: Enum, m: states.Machine) -> str:
@@ -719,11 +749,14 @@ def _said(reason: schema.Model | None) -> Sentence:
 
 def _running(f: RunFacts) -> str:
     """A running run's words: the moment it last wrote, a moment to the second, as femkit writes one,
-    formed by the message renderer by its type (core.md §§ 1, 12)."""
+    formed by the message renderer by its type (core.md §§ 1, 12); for a solve, where it is, from its
+    monitor's record, in the documents' words (jobs.md §§ 4.3, 5.2, rule 6)."""
     said = "running"
     if f.newest_write is not None:
         wrote = datetime.fromtimestamp(f.newest_write, timezone.utc).replace(microsecond=0)
         said = str(say("running, last wrote at {moment}", moment=wrote))
+    if (held := f[PROGRESS]).reads:
+        said += f"; {progress_said(held.value.model_dump(mode='json'))}"
     started_ = f.started
     if started_ is not None and started_.host != f.here:
         said += f"; started on {started_.host}: ask on that machine"
