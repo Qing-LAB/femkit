@@ -46,8 +46,13 @@ flowchart LR
    fact? An operation is declared once in its domain and every surface serves
    it.
 3. **Contract.** The owning contract changes first, or an ADR is written when a
-   settled choice changes. A design change is proposed and agreed before it is
-   written.
+   settled choice changes. A change to an established design is proposed and
+   agreed before it is written. Where none is established for the concern —
+   no contract states a framework or an API for it, or it is done by hand at
+   several sites — the one the need calls for is created by good engineering
+   practice, not waited for: its rule written into the owning contract and its
+   row into `framework.md` § 5 in the same change, and the person reads it
+   before it lands.
 4. **Code and tests.** Tests are written from the contract, and each is seen to
    fail with the rule it guards broken ([`testing.md`](../contracts/testing.md)
    § 3). The operation is implemented in its domain; surfaces reach it only

@@ -101,8 +101,9 @@ The rules live in [`../process/conventions.md`](../process/conventions.md); in
 one line each:
 
 - **Order:** architecture, then framework and API, then the contract, and the
-  code last (§ 1); a design change is proposed and agreed before it is
-  written; a measured defect is fixed directly.
+  code last (§ 1); a change to an established design is proposed and agreed
+  before it is written, and one where none is established is created and read
+  by the person before it lands; a measured defect is fixed directly.
 - **Discipline:** declarations, not branches; one fact, one home; the core is
   the only way to write a file, start a process or take a lock (§ 2, § 3).
 - **Tests:** written from the contract and seen to fail with the rule broken,
@@ -110,8 +111,9 @@ one line each:
   § 3); the basic tier after every step, the field tier where the change
   reaches it.
 - **The person decides**: environment changes, cluster runs, commits and pushes,
-  and design changes (`conventions.md` § 6). A changed definition is solved whole, every GPU
-  environment included, before it is pushed. A note is a lead, never evidence.
+  and changes to an established design (`conventions.md` §§ 1, 6). A changed
+  definition is solved whole, every GPU environment included, before it is
+  pushed. A note is a lead, never evidence.
 - **In series**: a step's test design, one builder in its own worktree, one
   review at its end; long checks run in the background
   (`conventions.md` § 6).
@@ -288,8 +290,16 @@ has not given yet; such an item is built only after it.
     3", its stress "do not reinvent the wheel", "framework level design
     when it is the right way to do it and unified api practice", "handcraft
     code should be checked to see if duplication, redundancy and obosolete
-    residue should be addressed at framework level"): the one helper that
-    edits a step, built outside this repository.
+    residue should be addressed at framework level"; the same day: "we need
+    to open flexibility when a api design or framework has not been
+    established yet, so the builder would have its power to follow best
+    practice and software engineering methods to properly create needed
+    framework and unify api", "the builder would also have the power to
+    bring counter argument if during development it finds inconsistency or
+    potential issues, or possible ways to optimize/simplify the design"):
+    the one helper that edits a step, a documents step or a code step,
+    built outside this repository; femkit's facts reach it from femkit's own
+    documents, never from its own text.
     - *The wheel first:* before writing a function, table, constant or
       message, it finds what already does that job, by what it does, not
       by a name: `framework.md` § 5's one way for the concern, the core,
@@ -300,7 +310,16 @@ has not given yet; such an item is built only after it.
       one case of a general need (several callers, one decision at several
       sites, a branch on a name, a slot the framework already has), a
       declaration, a typed value or one function every caller uses, never
-      a patch at the site; a new owner or a moved rule proposed first.
+      a patch at the site.
+    - *Where nothing is established yet:* where no contract states a
+      framework or an API for the concern, or it is done by hand at several
+      sites, it creates the one the need calls for by good engineering
+      practice — the need whole, the lowest owner, the interface first,
+      data rather than branches, every copy in reach unified onto it — its
+      rule written into the owning contract and its row into `framework.md`
+      § 5 in the same change, reported as created and read by the person
+      before it lands (`conventions.md` § 1). A change to what a contract
+      already states is proposed first.
     - *One API shape:* new code takes its neighbours' shape; two shapes for
       one job become one.
     - *Handcrafted code checked:* each file it writes or touches read whole
@@ -308,12 +327,21 @@ has not given yet; such an item is built only after it.
       reads; fixed at the framework level within the step's reach, the rest
       written where the plan keeps it, with where and why: drift on 14m's
       list, a framework debt in § 7 (§ 7's head).
-    - It reads the step's contract sections whole, makes each edit by
-      `conventions.md` § 1's order, writes only the tests the step's test
-      design lists, and reports each piece with what it extended, and what
-      it removed or left for 14m's list or § 7. Its brief follows one
-      template: the person's words for the step, the premise, the
-      contract's sections and the test list, with no house rule repeated.
+    - *Its counter-arguments:* an inconsistency, a problem the design will
+      meet in the person's use, or a simpler design, argued in its report
+      with its evidence; it never acts on its own argument, and builds the
+      agreed design meanwhile, unless the problem makes a piece wrong.
+    - It follows, in this order, the person's decisions, femkit's documents,
+      the house limits and its procedure; where its brief and a contract
+      disagree, the contract wins and it asks. It reads the step's contract
+      sections whole, makes each edit by `conventions.md` § 1's order,
+      changes only the answers its brief lists, writes only the tests the
+      step's test design lists, and reports each piece with what it found
+      and extended, and what it created, removed or left for 14m's list or
+      § 7. Its brief follows one template: the step and its kind, the
+      person's words, the premise, the agreed design, what changes for the
+      person, the acceptance, what is out of reach, the test design and the
+      tree, with no house rule repeated.
 
     *Acceptance:* slice 3 built by it. S.
 16. [ ] Slice 3: the layered capacitor in both engines, built by 15b's
