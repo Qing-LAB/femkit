@@ -20,8 +20,8 @@
   three checks of a second. They were brought, the same day, to what was
   measured on Gmsh 4.15.2, Elmer 26.2 and NGSolve and Netgen 6.2.2606, and
   to the last checks' findings, decisions 20 and 21 among them.
-- Built with plan § 4, T, slice 1, and checklist item 14g. What is left is
-  in T's slices 2–5.
+- Built with plan § 4, T, slices 1 and 2, and checklist item 14g. What is
+  left is in T's slices 3–5.
 
 It amends:
 
@@ -1008,6 +1008,4 @@ a hard line.
   `DataToFieldSolver` run, and how the array
   reaches NGSolve's script; the file NGSolve's script exports for its
   standard translator, and the environment each standard translator runs
-  in; whether Netgen meshes femkit's geometry file as written, and how each
-  recipe key maps onto Netgen's settings — slice 2, which settles NGSolve's
-  plan, a Netgen meshing block or Netgen inside its solve.
+  in.

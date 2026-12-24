@@ -244,7 +244,8 @@ Moving or merging a document is a review, not a file move:
   observables — `study prep` and `study flow`, each solve's input with
   where each value comes from, the geometry job and each case's job, by
   `job launch` or `bash job.sh`, a second machine, a solve that failed or
-  did not converge, `result show` and `case show`.
+  did not converge, where a solve is while it runs, `result show`,
+  `result compare` and `case show`.
 
 ### Contracts
 

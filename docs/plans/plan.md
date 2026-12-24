@@ -123,10 +123,10 @@ checklist.
 
 ## 4. The road
 
-T, the translation, is under way on the bowtie's path: its slice 1 and
-slice 2's steps 1 to 9 are built. H, validation, follows T's slice 3; J, the
-jobs that run what T makes, follows T; G runs beside them, and V, seeing a
-case's fields, follows T and G. The checklist below orders every open item.
+T, the translation, is under way on the bowtie's path: its slices 1 and 2
+are built. H, validation, follows T's slice 3; J, the jobs that run what T
+makes, follows T; G runs beside them, and V, seeing a case's fields,
+follows T and G. The checklist below orders every open item.
 The translation comes first (the person, 2026-11-28): how a study's
 stage folders group into jobs can only be defined once those folders are
 complete for each engine and proven, so the jobs layer's parked fixes are
@@ -158,7 +158,7 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **15**, T's slice 2: step 10, the slice's close.
+1. [ ] **15b**, the builder (§ 3's "one builder"), before slice 3.
 2. [ ] **16**, slice 3; then **18b**, H, and **17**, slice 4; then **18**,
    slice 5; **18c**, the science checks; **18d**, axisymmetric
    electrostatics.
@@ -266,13 +266,58 @@ has not given yet; such an item is built only after it.
     - From slice 2's step 4b: the stage programs reading their arguments
       two ways, `programs/stages/check_report.py` and `check_mesh.py` by
       `argparse`, the others by counting `sys.argv`.
+    - From slice 2's step 9: a document printed on standard output spelled
+      in two programs, the opener's install and a check program's outputs
+      each by their own lines, where one way belongs in the documents
+      module, beside `write`; the monitor's closing words spelled twice,
+      the documents module's `CLOSED`, which the run door reads, and the
+      monitor's own line that writes it, where the monitor writing
+      `CLOSED` is the one home.
+    - From slice 2's close: a solver phase still called a step in the code
+      and its files' keys, the run's messages' `step(name)`
+      (translation.md § 12.4) and the run-status record's `steps`, where
+      the glossary keeps "step" for a study's physics step.
     S.
 
 **The translation, the rest (T)**
 
-15. [ ] Slice 2's last step, 10 (§ 4, T, "Slice 2"): the slice's close.
-    Steps 1 to 9 are built. S–M.
-16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
+15b. [ ] The builder, § 3's "one builder", before slice 3 (the person,
+    2026-12-21, asking that the writer "understand the api/framework
+    requirement with project specific information so the code quality can
+    be better"; 2026-12-24: "add it to the plan between step 10 and slice
+    3", its stress "do not reinvent the wheel", "framework level design
+    when it is the right way to do it and unified api practice", "handcraft
+    code should be checked to see if duplication, redundancy and obosolete
+    residue should be addressed at framework level"): the one helper that
+    edits a step, built outside this repository.
+    - *The wheel first:* before writing a function, table, constant or
+      message, it finds what already does that job, by what it does, not
+      by a name: `framework.md` § 5's one way for the concern, the core,
+      the declared tables and the schema, the earlier tool's way, the
+      tool's own command; it extends that to serve every caller, never a
+      second beside it.
+    - *The framework level where that is the right way:* where the piece is
+      one case of a general need (several callers, one decision at several
+      sites, a branch on a name, a slot the framework already has), a
+      declaration, a typed value or one function every caller uses, never
+      a patch at the site; a new owner or a moved rule proposed first.
+    - *One API shape:* new code takes its neighbours' shape; two shapes for
+      one job become one.
+    - *Handcrafted code checked:* each file it writes or touches read whole
+      for a rule spelled twice, two ways of one job and residue nobody
+      reads; fixed at the framework level within the step's reach, the rest
+      written where the plan keeps it, with where and why: drift on 14m's
+      list, a framework debt in § 7 (§ 7's head).
+    - It reads the step's contract sections whole, makes each edit by
+      `conventions.md` § 1's order, writes only the tests the step's test
+      design lists, and reports each piece with what it extended, and what
+      it removed or left for 14m's list or § 7. Its brief follows one
+      template: the person's words for the step, the premise, the
+      contract's sections and the test list, with no house rule repeated.
+
+    *Acceptance:* slice 3 built by it. S.
+16. [ ] Slice 3: the layered capacitor in both engines, built by 15b's
+    builder: its build is 15b's acceptance. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
 18. [ ] Slice 5: the match and the proof. A proof is checked by kind, but a
@@ -495,28 +540,8 @@ builder and one review (§ 3).
 
 **Built in five slices, in order**, each a chain that runs end to end before
 the next starts, each with its own acceptance and the manual's chapters it
-reaches. `study match`, `case match` and the proof are slice 5's.
-
-**Slice 2 — a component's own mesh in NGSolve, and `result compare`**:
-what NGSolve needs beyond its first route, the two engines' solves of one
-study compared case by case, and the monitor slice 1 carried. The person
-agreed its steps on 2026-12-17 ("your recommendations, go ahead"). Steps 1
-to 9 are built; step 10 is next. No
-environment changes: what each step uses is in `ngsolve` 6.2.2606 and
-`gmsh` 4.15.2 as installed (measured 2026-12-17). Every run is on the
-workstation.
-
-10. [ ] **The slice's close**: both demos and that component in Elmer
-    and NGSolve, compared by `result compare`; the manual's chapter 3 (a
-    component's own mesh in each engine, order 2) and chapter 7 (`result compare`'s example printed by the
-    demos' real comparison, with a mesh column where the script reads a
-    group; the install in `case show`; the monitor's lines: where a solve
-    is in `job status` and `case show`, a solver phase a stopped run did
-    not finish, a stopped loop's sets failed, the record `progress.json`, and
-    its warning near a wall in a scheduler's job alone); `schema docs`;
-    this plan's item 15 struck. *Acceptance:* each step's acceptance held
-    in one run of the tiers, the web tier where a step reached the page;
-    the step review whole. S–M.
+reaches. `study match`, `case match` and the proof are slice 5's. Slices
+1 and 2 are built.
 
 **Slice 3 — `layered_capacitor`**: the layered capacitor, in both engines, with
 what an interface, a body's material and a reading part's own translators
@@ -537,6 +562,12 @@ rest.
   part's observe stages in that engine, and an observables part with an
   error holding back its own, `part-errors`, each by the held-back record
   and state, with its own next steps (`jobs.md` § 5.5).
+- *What `result show` and `result compare` say of a case not shown*: one
+  row for each of its observe stages, each naming its observables part.
+  Today a case whose two parts each failed, as the layered capacitor's
+  `layer_energies` and `layer_potentials` do until this slice computes
+  them, reads two identical rows in each engine (found at slice 2's
+  close, 2026-12-24).
 
 *Acceptance.* For `layered_capacitor` in Elmer and in NGSolve: slice 1's chain;
 the interface jump and the field's energy in each layer computed by its
@@ -545,7 +576,9 @@ femkit's reaches refused by `project check`; a chained translator running
 after the one it takes from in its case's job; a standard form no chain reaches holding
 back that part's observe stages at prep, `form-unreached`, a warning, prep
 exiting 0; an observables part with an error holding back its own observe
-stages, `part-errors`, each such stage `held_back`.
+stages, `part-errors`, each such stage `held_back`; a case whose observe
+stages failed read by `result show` and `result compare` as one row for
+each stage, naming its observables part (`models.md` § 11.1).
 
 **Slice 4 — the field-formula and field-data benchmarks**: the third
 template, `charged_square`, in both engines.
@@ -676,7 +709,10 @@ reaches read against its code by the review with nothing left differing.
   D4); the "newest finished run" of ADRs 0022 and 0025's status lines brought
   to the one wording, the newest run, which must be finished.
 - **The manual**, brought along by each slice: chapter 7's translators
-  your project brings (slice 3); a field's formula and data, and chapter
+  your project brings, and `result compare`'s example printed by the
+  layered capacitor's real comparison, with its mesh column, the groups
+  `low` and `high` its script reads, which no demo's script read with
+  results before (slice 3); a field's formula and data, and chapter
   2's templates with `charged_square` among them (slice 4); proving an
   engine on a fresh machine — `formulation verify`, the benchmark jobs
   launched, `formulation record` and its outcome, the benchmarks as
@@ -1380,16 +1416,6 @@ or a name with no user, is drift, and goes on 14m's list (§ 4).
   out by name. The fix, the facts `envs.md` § 6.1 names hashed one by one,
   moves every fingerprint once: it goes with the next rebuild of every
   environment from a first install.
-
-- **A document printed on standard output is spelled in two programs**
-  (T, slice 2, step 9's review): the opener's install and a check program's
-  outputs each print their document by their own lines; one way, in the
-  documents module, beside `write`.
-
-- **The monitor's closing words are spelled twice** (T, slice 2, step 9's
-  last reading): the documents module's `CLOSED`, which the run door reads,
-  and the monitor's own line that writes it; the monitor's head says it
-  writes the documents' words. One home, the monitor writing `CLOSED`.
 
 - **The script's own mesh is checked twice** (14a's review): the geometry's
   check finds each promised group in it, and the mesh check finds them again

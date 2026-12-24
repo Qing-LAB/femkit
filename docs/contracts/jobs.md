@@ -1182,10 +1182,10 @@ monitor. Each `[STATUS]` line then says where the run is:
 - the solver phase underway, and how many are done, each as the parser's
   pass names it ([`models.md`](models.md) § 9.1), never a study's physics
   step nor a phase of the flowchart: Elmer's assembly and solve of each
-  solver, never its run's total time; the steps of femkit's main loop. A
-  solver phase is done once the engine says what it took; one an error
-  ended is not. Where the engine reports a solver phase only once it ended,
-  as Elmer's log does, it says the last one done;
+  solver, never its run's total time; the pieces femkit's main loop names
+  as it begins each. A solver phase is done once the engine says what it
+  took; one an error ended is not. Where the engine reports a solver phase
+  only once it ended, as Elmer's log does, it says the last one done;
 - its last iteration, the solve it belongs to and its residual, where the
   engine reports them;
 - for a loop, the set it read, and how many sets are done of how many.

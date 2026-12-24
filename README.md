@@ -60,7 +60,8 @@ Its first scientific use is frequency-domain electromagnetics of nanogaps.
   value comes from, and the jobs that run them — the geometry job and one
   for each case, its loop inside its solve — planned whole before anything
   is written (`study list`, `prep`, `flow`; `case list`, `show`);
-- each case's observables shown (`result show`);
+- each case's observables shown (`result show`), and compared between two
+  engines, case by case (`result compare`);
 - materials as values, tables and dispersion formulas, your global library,
   and imports from refractiveindex.info (`material import`);
 - the jobs prep wrote, run on this workstation (`job launch`, `status`,
@@ -68,10 +69,8 @@ Its first scientific use is frequency-domain electromagnetics of nanogaps.
   femkit installed;
 - the web page's look made your own (`theme.toml`, `config theme`).
 
-**Not built yet** ([`docs/plans/plan.md`](docs/plans/plan.md)): comparing
-two engines' solves; matching a study against an engine's proven abilities;
-one job for each case, run by `bash job.sh` in its folder with no femkit
-installed; sending jobs through SLURM.
+**Not built yet** ([`docs/plans/plan.md`](docs/plans/plan.md)): matching a
+study against an engine's proven abilities; sending jobs through SLURM.
 
 ## Start here
 

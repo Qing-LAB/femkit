@@ -580,8 +580,8 @@ material = "dielectric_2"
   its mesh there as MSH 2.2 text (setting `Mesh.MshFileVersion` to 2.2 and
   `Mesh.Binary` to 0 first), and every group it promises must be a named
   group of that mesh. Each engine then starts from that mesh, taking it on
-  unchanged and checking it as any mesh is; NGSolve takes it at order 1
-  alone (A mesh recipe, below).
+  unchanged and checking it as any mesh is; NGSolve reads it at order 1
+  alone (Curved surfaces, below).
 - `[groups]`: every group the script promises, with its dimension — the
   frame's for a body, one less for a face, 1 for an edge in 3-D, 0 for a
   point. Every other part names only these.
@@ -1004,7 +1004,8 @@ Each engine's route says how it makes a curved mesh:
 - **Elmer** meshes your geometry with Gmsh, at the recipe's order, curved
   at order 2, and ElmerGrid turns that mesh into Elmer's own, keeping its
   curved elements. A component whose script writes its own mesh (above)
-  takes it on unchanged instead, then ElmerGrid's conversion.
+  takes it on unchanged instead, then ElmerGrid's conversion, which keeps
+  its order: written at order 2, it is solved curved.
 - **NGSolve** meshes your geometry with its own mesher, Netgen, at the
   recipe's `size`, each size of `sizes` set as Netgen's own size on that
   group and growing away from it by `growth`. NGSolve reads that mesh with
@@ -1012,7 +1013,9 @@ Each engine's route says how it makes a curved mesh:
   reasons: [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)).
   It takes every value in your drawn unit: where you draw in mm, a
   permittivity in F/mm. A mesh your script writes (above) is read as it
-  is, by Netgen's reader of Gmsh's meshes.
+  is, by Netgen's reader of Gmsh's meshes, which reads a mesh of order 1
+  alone: it misreads one written at order 2, reading a square drawn in
+  2-D as a 3-D mesh with no body. For NGSolve, write your mesh at order 1.
 
 A piece may lie in two of your groups: an edge in both `sides` and
 `bottom_a`. Each statement holds on it as written: two charges on it add,

@@ -571,7 +571,7 @@ engine lacks, `unsupported`, by where you wrote it; empty where the map
 writes every line, as for every solve that ran. Whether a written line
 does what you meant is yours to judge from the results. `study flow` says
 it as each solve's `outcomes`, and the page on its card. The
-first digits of a case's ID after the command — `14bada8a` —
+first digits of a case's ID after the command — `f212ee98` —
 show that case alone, a row for each of its observables and each array
 whole, in a table of its own. Each number shows as its digits read back
 exactly: a plain decimal from 0.0001 up to below 10 000, `0.025`, with an
@@ -590,9 +590,9 @@ show` prints them:
 ```text
 [result show] `potential_distribution` in `elmer`: 3 cases with results
   case          point                        potential_centre      converged
-  14bada8ada00  mesh:uniform:size = 0.1 m    0.5000000000000004 V  yes
-  4bf084a86bf2  mesh:uniform:size = 0.05 m   0.500000000000002 V   yes
-  c000dac99d76  mesh:uniform:size = 0.025 m  0.5000000000000002 V  yes
+  f212ee982e35  mesh:uniform:size = 0.1 m    0.5000000000000004 V  yes
+  7aefb5af9b52  mesh:uniform:size = 0.05 m   0.500000000000002 V   yes
+  373244f4a744  mesh:uniform:size = 0.025 m  0.5000000000000002 V  yes
 ```
 
 The exact potential at the square's centre is half the bias, 0.5 V, for
@@ -605,7 +605,7 @@ own `x` — shows in its row the dimensions the array lies over:
 ```text
 [result show] `potential_distribution` in `elmer`: 1 case with results
   case          point                      amplitude      profile                 converged
-  14bada8ada00  mesh:uniform:size = 0.1 m  1.5 - 0.25i V  over `samples` and `x`  yes
+  f212ee982e35  mesh:uniform:size = 0.1 m  1.5 - 0.25i V  over `samples` and `x`  yes
 ```
 
 Named by its ID, the case shows the array whole: its coordinates `dataset`
@@ -616,9 +616,9 @@ metres:
 ```text
 [result show] `potential_distribution` in `elmer`: 1 case with results
   case          point                      observable  value                   converged
-  14bada8ada00  mesh:uniform:size = 0.1 m  amplitude   1.5 - 0.25i V           yes
-  14bada8ada00  mesh:uniform:size = 0.1 m  profile     over `samples` and `x`  yes
-`profile` of `14bada8ada00`, over `samples` and `x`
+  f212ee982e35  mesh:uniform:size = 0.1 m  amplitude   1.5 - 0.25i V           yes
+  f212ee982e35  mesh:uniform:size = 0.1 m  profile     over `samples` and `x`  yes
+`profile` of `f212ee982e35`, over `samples` and `x`
   dataset  level  x      value
   a        1 mV   0 nm   1 V
   a        1 mV   15 nm  2 V
@@ -633,11 +633,13 @@ each of its stages with its state, its folder, what it was prepared with
 (its machine and its environment, a solve's input files with their
 SHA-256) and the install of that environment its newest run entered (its
 version, install fingerprint and lock's SHA-256, as the install recorded
-them); and each run with what it read from the stages before it and how it
-ended:
+them: `version 26.2, install fingerprint c2c3a58a8d1d, lock af26b4741649`
+for Elmer's solve); for a solve, where its newest run is or got to
+(Following a job, below); and each run with what it read from the stages
+before it and how it ended:
 
 ```bash
-femkit case show 14bada8a --project square
+femkit case show f212ee98 --project square
 ```
 
 On the page, `case show` is a form under Operations; in Runs, choose the
@@ -767,9 +769,9 @@ naming the step it was in. A direct solve says nothing of converging, so
 ```text
 [result show] `potential_distribution` in `ngsolve`: 3 cases with results
   case          point                        potential_centre       converged
-  14bada8ada00  mesh:uniform:size = 0.1 m    0.49999999999999944 V  not reported
-  4bf084a86bf2  mesh:uniform:size = 0.05 m   0.5000000000000004 V   not reported
-  c000dac99d76  mesh:uniform:size = 0.025 m  0.4999999999999984 V   not reported
+  f212ee982e35  mesh:uniform:size = 0.1 m    0.49999999999999944 V  not reported
+  7aefb5af9b52  mesh:uniform:size = 0.05 m   0.5000000000000004 V   not reported
+  373244f4a744  mesh:uniform:size = 0.025 m  0.4999999999999984 V   not reported
 ```
 
 Netgen's meshes are not Gmsh's, so the last digits differ from Elmer's;
@@ -786,28 +788,30 @@ femkit result compare --project square potential_distribution --engine elmer --e
 
 It pairs each case with itself, by its ID: the same case, its geometry and
 its mesh recipe the study's, solved by each engine. For each observable it
-shows the value in each engine, A first — the engine you named first —
-then B, in your study's display units; their difference, A − B; and its
-relative size, |A − B| / max(|A|, |B|), a complex value's by its modulus,
-and 0 where both are 0. A count's difference is a whole number. Under them,
-each engine's solve of each case: whether it converged, and,
-for each group your `observe.py` reads, its elements in that engine's mesh,
-a column of its own:
+shows the value in each engine, A first — the engine you named first — then
+B, in your study's display units; their difference, A − B, computed exactly
+from the two values the engines' results hold, then shown in your display
+unit; and its relative size, |A − B| / max(|A|, |B|), a complex value's by
+its modulus, and 0 where both are 0. A count's difference is a whole number.
+Under them, each engine's solve of each case: whether it converged, and, for
+each group your `observe.py` reads, its elements in that engine's mesh, a
+column of its own. The square's script reads no group, so its comparison has
+no such column:
 
 ```text
 [result compare] `potential_distribution` in `elmer` and `ngsolve`: 3 cases compared
-  case          point                        observable        elmer                 ngsolve                difference                relative size
-  14bada8ada00  mesh:uniform:size = 0.1 m    potential_centre  0.5000000000000004 V  0.49999999999999944 V  9.992007221626409e-16 V   1.99840144432528e-15
-  4bf084a86bf2  mesh:uniform:size = 0.05 m   potential_centre  0.500000000000002 V   0.5000000000000004 V   1.5543122344752192e-15 V  3.108624468950426e-15
-  c000dac99d76  mesh:uniform:size = 0.025 m  potential_centre  0.5000000000000002 V  0.4999999999999984 V   1.8318679906315083e-15 V  3.663735981263015e-15
+  case          point                        observable        elmer                 ngsolve                difference  relative size
+  f212ee982e35  mesh:uniform:size = 0.1 m    potential_centre  0.5000000000000004 V  0.49999999999999944 V  9.6e-16 V   1.9199999999999985e-15
+  7aefb5af9b52  mesh:uniform:size = 0.05 m   potential_centre  0.500000000000002 V   0.5000000000000004 V   1.6e-15 V   3.1999999999999873e-15
+  373244f4a744  mesh:uniform:size = 0.025 m  potential_centre  0.5000000000000002 V  0.4999999999999984 V   1.8e-15 V   3.5999999999999985e-15
 each engine's solve of each case compared
   case          engine   converged
-  14bada8ada00  elmer    yes
-  14bada8ada00  ngsolve  not reported
-  4bf084a86bf2  elmer    yes
-  4bf084a86bf2  ngsolve  not reported
-  c000dac99d76  elmer    yes
-  c000dac99d76  ngsolve  not reported
+  f212ee982e35  elmer    yes
+  f212ee982e35  ngsolve  not reported
+  7aefb5af9b52  elmer    yes
+  7aefb5af9b52  ngsolve  not reported
+  373244f4a744  elmer    yes
+  373244f4a744  ngsolve  not reported
 ```
 
 Each engine meshed the square its own way here, Gmsh for Elmer and Netgen
@@ -847,7 +851,7 @@ its `tolerance` under the study's `[numerics.solver]`, the first of its two
 warnings reads:
 
 ```text
-  ! `ngsolve` cannot take `study:potential_distribution:numerics.solver.kind`: femkit's library for NGSolve solves a step directly alone: an iterative solve is not built. It holds back 3 solves of `potential_distribution` (`448c51c72045`, `a66d717ae35a` and `72f82ce747bd`)
+  ! `ngsolve` cannot take `study:potential_distribution:numerics.solver.kind`: femkit's library for NGSolve solves a step directly alone: an iterative solve is not built. It holds back 3 solves of `potential_distribution` (`f32cc9d59283`, `cc6fcb271372` and `0f459c687aa7`)
       studies/potential_distribution.toml, line 47: numerics.solver.kind
       femkit study prep --project square potential_distribution --machine local --engine ENGINE   # Prepare in another engine, which takes every line of the case
 ```
@@ -943,6 +947,73 @@ everything again from your files whenever you want: on a cluster, a file
 saved from another node can show its new time late, and Refresh reads past
 that. On the command line, every command reads everything anew, so `job
 status` typed again is always current.
+
+### Where a solve is, while it runs
+
+Beside every run, its **monitor** looks at what the run has written, every
+10 seconds. For a solve, it reads the engine's own reports, and says where
+the solve is in **solver phases**, the pieces of its work as its engine
+reports them: in Elmer, the assembly and the solve of each solver; in
+NGSolve, each piece femkit's main loop names as it begins it, as `export`.
+`job status` of the solve's job says it beside the running solve's state.
+The Laplace square on a mesh of 0.002 m, its bias looped at 1 V and 2 V as
+chapter 5 shows, in NGSolve:
+
+```text
+running, last wrote at `2026-12-24T20:04:06+00:00`; solver phase `export` underway, 3 solver phases done; at the set `bias-1V`; 0 of 2 sets done, 1 running, 1 not run
+```
+
+and in Elmer, as its second set begins:
+
+```text
+running, last wrote at `2026-12-24T20:02:02+00:00`; no solver phase reported yet; at the set `bias-2V`; 1 of 2 sets done, 1 running
+```
+
+Elmer reports a solver phase once it has ended, so a set it has just begun
+shows none yet; femkit's main loop reports each one as it starts. Where
+the engine reports its iterations, as Elmer does for an iterative solver,
+the last one shows too, with its solver and its residual.
+
+`case show` says where each solve's newest run is, or, once it is over,
+where it got to: for that case in Elmer,
+`2 solver phases done, the last StatElecSolver: solve; at the set bias-2V`.
+A run stopped before its end, cancelled or past its time limit, names the
+solver phase it did not finish, where its engine reports one underway, as
+femkit's main loop does; Elmer's says the last one it finished. The NGSolve
+run above, cancelled by `job cancel` in its second set, reads
+`solver phase export not finished, 3 solver phases done; at the set bias-2V`,
+and `job status` counts its sets `1 of 2 sets done, 1 failed`: a set that
+had started when the run stopped reads failed, and a set it never reached,
+not run.
+
+Each time where the solve is moves while it runs, the monitor writes a
+`[STATUS]` line into the run's `monitor.log`:
+
+```text
+[2026-12-24T20:04:06+00:00] [STATUS] solver phase `export` underway, 3 solver phases done; at the set `bias-1V`; 0 of 2 sets done | cpu 100% mem 0.677 GB
+```
+
+It also writes where the solve is, whole, into the run's `progress.json`,
+which `job status` and `case show` read. Beside it, `reading.json` records
+how far it has read the run's log and, for NGSolve, its messages, so each
+look reads only what is new. As the run ends, the monitor's closing
+`[STATUS]` line says how the run's records stand, as
+`[STATUS] ended.json: exit 0; checked.json: passed`, and its last look at
+where the solve is goes into `progress.json` alone: so `progress.json`
+holds where the solve got to, which the last `[STATUS]` line of where it is
+may not, and a solve shorter than the monitor's 10 seconds leaves no such
+line, only the closing one.
+
+Inside a job sent to a cluster's scheduler, which holds the job to its
+time limit, the monitor also counts the time left: each `[STATUS]` line ends
+with it. It warns once, on a `[WALL]` line and in `progress.json`: for a
+loop, where the sets left need more time than is left, at the pace of the
+sets it timed; before it has timed a set, and for a solve with no loop,
+where the time left is less than the longest solver phase so far. The
+warning stops nothing. Sending a job to a scheduler is not built yet
+(above). Anywhere else, on a machine with no scheduler or in a job you
+start with `bash job.sh` inside an allocation a scheduler gave you, the
+monitor counts no time left: it shows progress alone, with no warning.
 
 ## When you change a part
 

@@ -86,7 +86,7 @@ name the person meets, in their terms.
 | **case** | one combination of values that changes the geometry or the mesh | — |
 | **set** | one entry of a case's loop | point, entry |
 | **phase** | geometry, mesh, solve, observables: the flowchart's four | conceptual step |
-| **solver phase** | a piece of a solve's work as its parser names it, which the monitor counts: Elmer's assembly and solve of each solver; the steps of femkit's main loop | a solve's phase |
+| **solver phase** | a piece of a solve's work as its parser names it, which the monitor counts: Elmer's assembly and solve of each solver; the pieces femkit's main loop names as it begins each | a solve's phase |
 | **stage** | one piece of a case's sequence, which runs one tool in one folder | step, block, building block |
 | **step** | a study's physics step, `[steps.<name>]` | — |
 | **route** | an engine's stages from the geometry to the solve | the engine's `plan` |
