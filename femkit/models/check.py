@@ -95,7 +95,8 @@ def seen(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue],
     § 8): a study whose cases `study prep` can make now offering its prep, the engine it asks for
     one of those that can solve the study (`study.solvers`; workflow.md § 7) — told here, the layer
     that reads a study's cases (``listed``, `studies`, where it is at hand), as is each loaded study
-    a part it uses has an error on (`cases.broken`, what refuses its prep too; models.md § 5.3) — and,
+    a part it uses, or an observables part reading it, has an error on, or that an observables part
+    that does not load stops (`cases.broken`, what refuses its prep too; models.md §§ 5.2, 5.3) — and,
     ``filtered``, none while an error stands anywhere in the project (`state.observe`)."""
     listed = studies(ctx, opened, c, found) if listed is None else listed
     kind = opened.layout.kind_of(study.KEY)

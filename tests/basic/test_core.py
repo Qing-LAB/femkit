@@ -415,8 +415,8 @@ def test_a_states_next_steps_declared_from_another_subject_are_that_subjects(tmp
     steps, those of the subject the binding hands by that name — observed by the same machine,
     down any number of such states — rather than its own actions, or a branch in code (core.md
     § 7, `[next_from.<state>]`: "a state whose next steps are another subject's. The binding hands
-    that subject by that name"; "They stand in place of the state's actions, never beside them"; "A
-    waiting stage's next steps are those of the stage it waits on")."""
+    that subject by that name"; "They stand in place of the state's actions, never beside them"; "a
+    waiting stage's those of the stage it waits on")."""
     m = relay(tmp_path)
     lit = RelayFacts(name="c")
     one, two = RelayFacts(name="b", source=lit), RelayFacts(name="a", source=RelayFacts(name="b", source=lit))

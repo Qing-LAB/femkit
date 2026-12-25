@@ -56,7 +56,7 @@ Other documents own these:
 | A study's **workflow graph** is derived for one engine, never stored, and drawn without a machine. Deriving it gives the stages, or why they cannot form. **An axis that changes what the geometry or the mesh is handed makes cases.** Every other axis is each case's **loop**, run inside its one solve | 2.1, 3 |
 | A stage's **record** holds what it is made from, and nothing else: its kind, the stages it takes from, the documents it is handed, the parts of its tool's declaration it reads, and the files it brings. It holds no environment, machine, process count, thread or GPU, no sentence of femkit's, and no code path or schema version of femkit's. Its SHA-256 is the **stage ID**. A geometry serves every engine. The stage folders no current case uses, and the job folders that hold no stage the study still makes, are listed, and left to the person | 4 |
 | How a stage runs — its folder, its job, where its tool runs, its runs and its state — is the run layer's ([`jobs.md`](jobs.md)) | 5 |
-| A finding of prep's **holds back** the stages it concerns, and only those. It is recorded at prep, and is never a refusal | 6 |
+| A stage is **held back** where the engine prep was asked for cannot take it: that stage alone, the stages that take from it reading `blocked`. It is recorded at prep, and is never a refusal. A mistake in the person's own files is never held back: it refuses prep | 6 |
 | **`study prep`** is the one step between a written study and its launches. It computes and validates the study's definitions, and makes its cases, every stage and their jobs. It plans all of it before anything is written. `--engine` chooses the engine that solves, `--machine` the machine it is prepared for. **`study flow`** shows the graph. The page's **Prepare** runs the same operation | 7 |
 | A save in the page's text editor shows its **impact** first: what it breaks, which promise it breaks, what it makes impossible, and which stages it makes anew. A closed table of comparisons finds these, and each comparison is its owner's | 10 |
 
@@ -1213,20 +1213,36 @@ stage's and a job's state (jobs.md § 5.5).
 
 ## 6. A stage held back
 
-A finding of prep's **holds back** the stages it concerns, and only those
-([ADR 0034](../decisions/0034-the-translation-is-a-map.md)). It is a
-warning, never a refusal: every other stage is written, those that take
-from a held-back stage among them, and prep exits 0 (§ 7).
+**Held back means one thing: the engine prep was asked for cannot take
+the stage.** The person's files are right, and another engine may take
+it. A finding of prep's **holds back** the stages it concerns, and only
+those. It is a warning, never a refusal: every other stage is written,
+those that take from a held-back stage among them, and prep exits 0 (§ 7).
+The person's words decide which is which
+([ADR 0034](../decisions/0034-the-translation-is-a-map.md)): "explicit
+warning/notes of what is done, or an error if that is related to an actual
+error/validation problem". So a mistake in the person's own files is never
+held back. A part with an error, an observables part that reads the study
+among them, refuses prep, and nothing is written (§ 7).
+
+Two findings hold a stage back:
 
 - A line of a case its engine cannot take, a row of the map whose outcome
   is `unsupported`, with no customization covering it, holds back that
   case's solve in that engine: `match-open` ([`models.md`](models.md) § 7;
   [`translation.md`](translation.md) § 5).
-- An error in an observables part that reads the study holds back its own
-  observe stages: `part-errors` ([`models.md`](models.md) § 5.2).
 - A standard form a part takes, which no chain of output translators
-  reaches, holds back that part's observe stages in that engine:
-  `form-unreached` (§ 2.4; not built yet: plan § 4, T, slice 3).
+  reaches from what that engine's solve gives, holds back that part's
+  observe stages in that engine: `form-unreached` (§ 2.4; not built yet:
+  plan § 4, T, slice 3, step 4).
+
+A stage that takes from a held-back stage, or from a blocked one, reads
+`blocked`. Prep writes it, and it never runs in that engine while that
+stage is held back: its job leaves it out, as it leaves out every stage
+that takes from a stage that has not finished, and its next steps are the
+held-back stage's
+([`jobs.md`](jobs.md) §§ 4.2, 5.5). Every other stage of the case's job
+runs: a held-back stage stops nothing that does not take from it.
 
 **Held back is a fact of the design layer, recorded at prep.** It rests on
 the match, and on the form each engine's read gives (§ 2.4). Every reader
@@ -1256,11 +1272,11 @@ result carry findings. A record that does not read is a warning,
 engine writes it anew, saying it found it unreadable. A stage whose ID is new since the
 record was written reads by its own facts until the next prep. Prep writes
 no folder for a held-back stage. Its job holds it all the same, so its
-job's state can read held back ([`jobs.md`](jobs.md) §§ 4.2, 5.5). Its
-state, `held_back`, and its next steps are the run layer's stage table's.
-The findings `part-errors` and `form-unreached` join the record with plan
-§ 4, T, slice 3: today an observables part with an error makes no stage
-of its own.
+job's state reads held back once every stage of it not finished is held
+back or blocked ([`jobs.md`](jobs.md) §§ 4.2, 5.5). Its state,
+`held_back`, and its next steps are the run layer's stage table's.
+The finding `form-unreached` joins the record with plan § 4, T, slice 3,
+step 4.
 
 ## 7. Commands — `femkit/jobs/study.py` and `femkit/workflow/operations.py`
 
@@ -1371,9 +1387,8 @@ written: stages are made for a chosen engine (§ 1).
 - **A finding that holds a stage back is a warning, never a refusal**
   (§ 6). Prep's plan and outcome carry one warning for each line its
   engine cannot take, `match-open`, whose subject is the line's origin
-  and which names the solves it holds back; one for each part with an
-  error, `part-errors`; and, once built, one for each form unreached,
-  `form-unreached` (plan § 4, T, slice 3).
+  and which names the solves it holds back; and, once built, one for each
+  form unreached, `form-unreached` (plan § 4, T, slice 3, step 4).
   Prep exits 0 with its warnings shown, and its outcome's `ok()` is true
   ([`api.md`](api.md) § 4.3; [`models.md`](models.md) § 7). Only a refusal
   exits otherwise, and every refusal writes nothing.
@@ -1467,9 +1482,10 @@ written: stages are made for a chosen engine (§ 1).
   operations. The machine a record describes is told by its identity, never
   its name ([`jobs.md`](jobs.md) § 9.3).
 
-  A job whose first stage waits on another job's is offered no launch yet.
-  Its next step is that job's. With no job left to launch, and every
-  observe stage of the study in the engine finished, the next step is
+  A job whose first open stage waits on another job's is offered no launch
+  yet ([`jobs.md`](jobs.md) § 5.5). Its next step is that job's. With no
+  job left to launch, and every observe stage of the study in the engine
+  finished, the next step is
   `result show STUDY --engine ENGINE --machine MACHINE`. Otherwise it is
   `study flow STUDY --engine ENGINE --machine MACHINE`. Each heading, and
   where and how a launch runs, is the run layer's `[next]` and `[closing]`,
@@ -1482,15 +1498,14 @@ written: stages are made for a chosen engine (§ 1).
 
 | refusal | kind · code | subject |
 |---|---|---|
-| a part the study uses has an error. Among them: a definition that does not compute or validate, at its key, with its file and line; the study's mesh with no input, `no-input` (§ 2.2) ([`models.md`](models.md) §§ 3, 5.3); and the study read by an observables part and stating no `[observe]`, an error that `project check` finds at the study ([`models.md`](models.md) § 5.1). An observables part that reads the study is none of them: its error holds back only its own observe stages (§ 6) | `Refused` · `has-findings` | the first; next: `project check` |
-| the study's own file does not load. A table every study states, `[solve]` or `[meshing]`, left out is among the causes, which `project check` finds at the file ([`models.md`](models.md) § 5.1) | `UsageError` · `unloadable` | the study; next: `project check` |
+| a part the study uses, or an observables part that reads it, has an error. Among them: a definition that does not compute or validate, at its key, with its file and line; the study's mesh with no input, `no-input` (§ 2.2) ([`models.md`](models.md) §§ 3, 5.2, 5.3); the study read by an observables part and stating no `[observe]`, an error that `project check` finds at the study ([`models.md`](models.md) § 5.1); and an observables part's script reading a group no component of the study promises (§ 6) | `Refused` · `has-findings` | the first; next: `project check` |
+| the study's own file, a part it uses, or any observables part, does not load: an observables part names the studies it reads in its own file, so femkit cannot tell which study one it cannot read would serve. A table every study states, `[solve]` or `[meshing]`, left out is among the causes, which `project check` finds at the file ([`models.md`](models.md) § 5.1) | `UsageError` · `unloadable` | the part whose file does not load; next: `project check` |
 | `--engine` naming an engine that no engine declares | `UsageError` · `no-such-engine` | the name given; next: prep with each engine that can solve the study |
 | `--engine` naming an engine with no route to the study's mesh (§ 2.2) | `Refused` · `has-findings`, carrying the error `no-input` at the study's `mesh` | the study's `mesh`; next: prep with each engine that can take it |
 | `model_prep` in a state that does not allow its use, for a project with a computed definition | `Refused` · `not-allowed` (or `Busy`, while a command holds it) | `model_prep`; next: that state's own steps ([`envs.md`](envs.md) § 2.2), `env install model_prep` where it is absent |
 | the cases cannot be made: the refusals of [`models.md`](models.md) § 5.3, passed through as they are, kind, code and subject. `study flow` passes them too | theirs | theirs |
 | prep or `study flow` naming no engine. Prep is the consolidation for an engine, and there is nothing to consolidate without one | `UsageError` · `engine-unchosen` | the study; next: the same command with `--engine E`, for each engine that can solve the study |
 | a line the engine cannot take, `unsupported`, with no customization covering it (§ 6). It is not refused: the solves it concerns are held back, every other stage is written, and prep exits 0 ([`models.md`](models.md) § 7) | `match-open` (a warning of prep's plan and outcome, one per such line) | the line's origin, naming its row's reason and each solve it holds back ([`models.md`](models.md) § 7); next: the held-back solve's next steps ([`jobs.md`](jobs.md) § 5.5) |
-| an observables part that reads the study has an error. It is not refused: its observe stages are held back, every other stage is written, and prep exits 0 | `part-errors` (a warning of prep's plan and outcome, one per part) | the part, naming the observe stages it holds back; next: the held-back stage's next steps ([`jobs.md`](jobs.md) § 5.5) |
 | a standard form that a part reading the study takes, which no chain of output translators reaches from the form the solve's read gives (§ 2.4). It is not refused: that part's observe stages in the engine are held back, and prep exits 0 | `form-unreached` (a warning of prep's plan and outcome, at the part's `takes.forms`; not built yet: plan § 4, T, slice 3) | the part's `takes.forms`, naming the engine and the observe stages it holds back; next: the held-back stage's next steps ([`jobs.md`](jobs.md) § 5.5) |
 | a stage `unreadable` (§ 4). It is not refused: its folder is left as it is, named in prep's plan, and every other stage is written | `unreadable` (a warning of prep's plan) | the file; next: `job status` of its folder |
 | a stage in a state where prep does nothing ([`jobs.md`](jobs.md) § 5.5) | `Refused` · `not-allowed` | its folder; next: what its state allows |
@@ -1575,7 +1590,7 @@ is no longer used, and the jobs going — each through the opened run folder
 | the file | the part's schema, through the projects domain ([`projects.md`](projects.md) § 6) | whether it loads; where not, its file, key and reason |
 | the project's findings | `project check` on both (§ 7; [`models.md`](models.md) § 11.2) | each finding new and each resolved, by its code, file and key. A broken promise is among them: a group the contract no longer promises, which a physics, a recipe, an observables part or an assignment names, or a script reads; or a definition a script reads that no longer exists, `no-such-definition` at the script's line ([`translation.md`](translation.md) § 9) |
 | a built geometry's promise | each finished geometry stage's `groups.json` ([`geometry.md`](geometry.md) § 5) | a group the contract now promises that a built geometry does not hold |
-| each study's cases | the cases rule that `study prep` follows ([`models.md`](models.md) § 5.3) | the cases no longer made, and the new ones |
+| each study's cases | the cases rule that `study prep` follows ([`models.md`](models.md) § 5.3) | the cases no longer made, and the new ones: made after the change and not before, and not written yet, so `study prep` writes them. A case it wrote before is kept, as when a fix lets the study make its cases again |
 | each study's workflow | the graph on both (§ 3), for each engine whose stages the study has, with no machine | the stages whose record changes: they are made anew, and their finished runs are no longer used. The stages made impossible: an input that no stage writes (§ 2.2). The stages no longer needed. Where the stages cannot form on either side, why, by the one reason deriving gives (§ 3), and no stage compared |
 | the jobs going | each job folder, read once by the one test of a job going: its newest start and that start's end record or cut-off record ([`jobs.md`](jobs.md) § 5.1) | a job still going that runs a stage the change makes anew. It runs on with what it was given, and its result serves no case of the changed study |
 

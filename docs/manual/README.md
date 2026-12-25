@@ -273,7 +273,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | solve entry | `solve.py`, the program such an engine's solve runs: it starts the main loop with the engine's own library and its module for each physics | 7 |
 | map | an engine's table: for each key of your files, the line of the engine's input it becomes | 7 |
 | outcome | what becomes of one value of your case in an engine's map: written, or `unsupported`, with the map's reason; said beside each solve by `case show` and `study flow`, and on the stage's card | 7 |
-| held back | a solve prep writes no folder for, since a line of its case is one its engine cannot take; every other stage is written, and prep offers the study in each other engine that takes every line | 7 |
+| held back | a solve prep writes no folder for, since a line of its case is one its engine cannot take; every other stage is written, those that take from it read `blocked`, *needs attention*, and prep offers the study in each other engine that takes every line. A mistake in your own files is never held back: prep refuses until you fix it | 7 |
 | SHA-256 | a 64-character fingerprint of a file's bytes; it changes when any byte does | 3, 6 |
 
 **What the commands do**

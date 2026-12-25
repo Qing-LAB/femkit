@@ -535,6 +535,10 @@ def laplace(tmp_path) -> Path:
     return copy_template(tmp_path / "projects", "laplace_square")
 
 
+#: The layered capacitor's two observables parts, by their addresses (projects.md § 5).
+ENERGIES, POTENTIALS = "observables:layer_energies", "observables:layer_potentials"
+
+
 @pytest.fixture
 def slab(tmp_path) -> Path:
     """A copy of the layered capacitor template, as the project `slab`, under a projects root of the test's
@@ -813,6 +817,13 @@ def elmer_alone(laplace: Path, definitions: Path) -> None:
     toml_changed(definitions / "engines" / "ngsolve" / "engine.toml", lambda held: held["route"]["mesh"].pop("given"))
     rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
             "[outputs]\nmesh = { order = 1 }\n\n[groups]")
+
+
+def iterative(laplace: Path) -> None:
+    """The Laplace study solved by an iterative solver, to a tolerance: lines NGSolve's map lacks, so
+    prep in NGSolve holds back each solve and Elmer can solve it (translation.md § 5)."""
+    rewrite(laplace / "studies" / "potential_distribution.toml", 'kind = "direct"',
+            'kind = "iterative"\ntolerance = 1e-10')
 
 
 def packages_listed(project: Path, entries: str) -> None:
@@ -1528,6 +1539,20 @@ def finished_run(folder: Path, given: dict[str, str] | None = None) -> Path:
                        names.record("checked"), "--outputs", names.record("outputs"), "--writes",
                        names.record("finished")])
     assert (run / names.record("finished")).is_file(), f"{run} did not finish"
+    return run
+
+
+def failed_run(folder: Path, given: dict[str, str] | None = None) -> Path:
+    """A stage's run that failed, its next run in its stage folder ``folder``: one written as
+    `finished_run` writes it, its end rewritten — exit 1, and no `finished.json` (jobs.md § 5.2, rule
+    2: "it ended otherwise")."""
+    from femkit.core import persist
+    from femkit.programs import documents
+    run = finished_run(folder, given)
+    names = files()
+    (run / names.record("finished")).unlink()
+    persist.write_json(run / names.name("ended"), {"schema": documents.schema(documents.ENDED), "status": 1,
+                                                    "time": "2026-01-01T00:00:00+00:00", "reason": None})
     return run
 
 

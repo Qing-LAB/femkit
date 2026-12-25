@@ -1064,7 +1064,7 @@ def test_study_prep_holds_every_folder_it_writes_carries_each_jobs_fit_and_offer
     steps are not both ways to run the geometry job alone — `job launch` of its folder by its full
     path, and `bash job.sh` in that folder — each case's job's first stage waiting on it (workflow.md
     § 7: "Its plan names what it holds while it runs: the project, and every folder it writes or
-    prepares"; "It shows every folder it would write, every job's fit"; "A job whose first stage
+    prepares"; "It shows every folder it would write, every job's fit"; "A job whose first open stage
     waits on another job's is offered no launch yet"; jobs.md §§ 1.2, 3)."""
     _, plan, _ = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     assert "fit" in {i.code for i in plan.issues}
@@ -1255,8 +1255,8 @@ def test_a_job_whose_first_stage_waits_on_another_jobs_is_offered_no_launch_its_
     """Fails if, the recipe changed while the job that holds the meshes' source — the geometry — is not
     launched yet, the new meshes read other than `waiting`, or prep offers the launch of the job they
     are in before that source is made, rather than the launch of the job that has it (workflow.md
-    § 7: "A job whose first stage waits on another job's is offered no launch yet. Its next step is
-    that job's"; jobs.md § 5.5: "a stage it takes from, in another job, has no finished newest run |
+    § 7: "A job whose first open stage waits on another job's is offered no launch yet"; "Its next
+    step is that job's"; jobs.md § 5.5: "a stage it takes from, in another job, has no finished newest run |
     `waiting`")."""
     first = prepped()
     kit.rewrite(laplace / "mesh" / "uniform.toml", *kit.GROWTH)
@@ -2217,6 +2217,18 @@ def test_a_saves_plan_shows_each_studys_cases_no_longer_made_and_new(laplace):
                                          ["engine"])]]                      # the study's own row: its prep still
 
 
+def test_a_save_that_lets_a_study_make_its_cases_again_names_no_case_prep_wrote_as_new(laplace, here):
+    """Fails if a save that fixes an error stopping a study's cases, typed after `study prep` wrote
+    them, names those cases new ones `study prep` writes, rather than none (workflow.md § 10: each
+    study's cases, "the new ones: made after the change and not before, and not written yet, so `study
+    prep` writes them. A case it wrote before is kept, as when a fix lets the study make its cases
+    again")."""
+    assert prepped().ok()
+    fixed = (laplace / PHYSICS_FILE).read_text()
+    (laplace / PHYSICS_FILE).write_text(fixed.replace('kind = "insulating"', 'kind = "grounded"'))   # their own editor
+    assert lines(saving(laplace, PHYSICS, PHYSICS_FILE, fixed)[1], "cases-new") == []
+
+
 #: The one step of a line about a stage the Laplace square's study keys by Elmer, for no machine:
 #: `study prep` in its engine, nothing to fill (workflow.md §§ 7, 10).
 PREP_IN_ELMER = [("study.prep", {"project": "laplace_square", "study": "potential_distribution", "engine": "elmer"}, [])]
@@ -2487,7 +2499,7 @@ def test_a_steps_kind_its_physics_meaning_and_the_numerics_stay_lines_of_the_cas
     its tolerance, each holding the value the study and the physics state, and the row of Elmer's map
     its choice names."""
     from femkit.programs.engines import form
-    _iterative(laplace)
+    kit.iterative(laplace)
     assert prepped().ok()
     solve = sorted((run_folder(laplace) / "solve").iterdir())[0]
     (given,) = made_of(solve)["record"]["documents"]["writer_input"]
@@ -2520,12 +2532,6 @@ def _faced(laplace: Path) -> None:
     component.write_text(component.read_text() + '\n[assign.left]\nmaterial = "vacuum"\n')
 
 
-def _iterative(laplace: Path) -> None:
-    """The Laplace study solved by an iterative solver, to a tolerance."""
-    kit.rewrite(laplace / "studies" / "potential_distribution.toml", 'kind = "direct"',
-                'kind = "iterative"\ntolerance = 1e-10')
-
-
 def _charged(laplace: Path) -> None:
     """The Laplace physics with the free charge its file holds commented out: a charge density
     spread through the square's body."""
@@ -2551,7 +2557,7 @@ UNSUPPORTED = [
     ("elmer", _cornered, {"component:square:assign.corner": ["elmergrid"]}),
     ("ngsolve", _cornered, {"component:square:assign.corner": ["netgen"]}),
     *((engine, _faced, {"component:square:assign.left": []}) for engine in ("elmer", "ngsolve")),
-    ("ngsolve", _iterative, {"study:potential_distribution:numerics.solver.kind": [],
+    ("ngsolve", kit.iterative, {"study:potential_distribution:numerics.solver.kind": [],
                              "study:potential_distribution:numerics.solver.tolerance": []}),
     *((engine, _two_charges, {f"physics:electrostatics:sources.{name}.value": [
         "physics:electrostatics:sources.charge.value", "physics:electrostatics:sources.more.value"]
@@ -2630,7 +2636,7 @@ ITERATIVE = ["study:potential_distribution:numerics.solver.kind", "study:potenti
 
 
 @pytest.mark.parametrize("change, engine, others, lines", [
-    (lambda laplace, _: _iterative(laplace), "ngsolve", ["elmer"], ITERATIVE),
+    (lambda laplace, _: kit.iterative(laplace), "ngsolve", ["elmer"], ITERATIVE),
     (_own_mesh, "elmer", [], ["component:square:assign.corner"])], ids=["another engine can", "none can"])
 def test_a_held_back_solve_reads_held_back_wherever_its_case_is_shown_and_offers_only_steps_that_exist(
         laplace, here, definitions, change, engine, others, lines):
@@ -2638,12 +2644,13 @@ def test_a_held_back_solve_reads_held_back_wherever_its_case_is_shown_and_offers
     `case show` once the study is prepped in another engine, says not the line and its reason there,
     shows a folder it has not, or offers any step but the study's prep, its engine asked among the
     other engines that can solve it — none where none can; or if a stage taking from it reads otherwise
-    than `waiting` on it, offering its steps (workflow.md § 6: "keeps every other entry"; "each held-back
+    than `blocked`, offering its steps (workflow.md § 6: "keeps every other entry"; "each held-back
     stage carries its findings, each with the stage's next steps"; jobs.md § 5.5, row 1: "It offers only
     steps that exist"; "An engine can solve it here where it is one of the study's `solvers` and its map
-    takes every line of the stage's case"; row 3: "a stage it takes from is held back"; core.md § 7:
-    "Where the names its facts give are none, there is nothing to choose, and the action offers no
-    step")."""
+    takes every line of the stage's case"; row 2: "a stage it takes from is held back or blocked"; "So a
+    read and an observe stage that take from a held-back solve read `blocked`, *needs attention*, and
+    offer the held-back solve's steps"; core.md § 7: "Where the names its facts give are none, there is nothing
+    to choose, and the action offers no step")."""
     change(laplace, definitions)
     outcome = prepped(engine=engine)
     for other in others:
@@ -2658,7 +2665,8 @@ def test_a_held_back_solve_reads_held_back_wherever_its_case_is_shown_and_offers
         found = [i for i in n.issues if i.code == "match-open"]
         assert sorted(i.subject for i in found) == sorted(lines) and all(_offered(i.next) == offered for i in found)
     after = [n for n in drawn if n.kind in ("read", "observe")]
-    assert after and all((n.state, _offered(n.actions)) == ("waiting", offered) for n in after)
+    assert after and all((n.state, n.shows, _offered(n.actions)) == ("blocked", "needs attention", offered)
+                         for n in after)
     warnings = [i for i in outcome.issues if i.code == "match-open"]
     assert warnings and all(_offered(i.next) == offered for i in warnings)
     for other in others:
@@ -2687,7 +2695,7 @@ def test_a_solves_card_names_each_line_its_engine_lacks_by_its_origin(laplace, h
     back by its iterative solver, its solver's line `unsupported` (translation.md § 5: "`case show`
     and the page read the outcomes there, and say them beside the stage: each line the engine
     lacks"; web.md § 7.6: "on a solve, each line its engine lacks")."""
-    _iterative(laplace)
+    kit.iterative(laplace)
     assert prepped(engine="ngsolve").ok()
     label = catalogue.stages(kit.ctx()).shown.outcomes
     nodes = flow(engine="ngsolve").graph.nodes
@@ -2701,14 +2709,21 @@ def test_a_solves_card_names_each_line_its_engine_lacks_by_its_origin(laplace, h
 def test_a_held_back_solve_in_a_job_going_reads_held_back_and_offers_its_own_steps(laplace, here):
     """Fails if a solve held back reads `in_job` while its case's job goes — prep leaving it to that job,
     its warning's next step that job's cancel — rather than `held_back`, prep holding it back and its
-    warning offering its own steps (jobs.md § 5.5, row 1: "It comes first: a held-back stage never
-    runs, so no job holds it")."""
-    _iterative(laplace)
+    warning offering its own steps; or if a read or an observe stage taking from it reads `in_job`
+    there, rather than `blocked` (jobs.md § 5.5, row 1: "It comes first: a held-back stage never runs,
+    so no job going runs it, though its job lists it"; row 2: "It never runs in this engine while so:
+    `job.sh` leaves out every stage that takes from a held-back one, directly or through another (§ 4.2), so
+    no job going runs it either")."""
+    kit.iterative(laplace)
     first = prepped(engine="ngsolve")
     kit.job_going(next(Path(j.job) for j in first.jobs if Path(j.job).name != "geometry"))
     outcome = prepped(engine="ngsolve")
     solves = [r for r in outcome.stages if r.stage.split("/")[-2] == "solve"]
     assert solves and all((r.state, r.does) == ("held_back", ["hold"]) for r in solves)
+    after = [r for r in outcome.stages if r.stage.split("/")[-2] in ("read", "observe")]
+    assert after and {r.state for r in after} == {"blocked"}
+    shown = [n for n in flow(engine="ngsolve").graph.nodes if n.kind in ("read", "observe")]
+    assert shown and {n.state for n in shown} == {"blocked"}
     offered = [("study.prep", {"project": "laplace_square", "study": "potential_distribution", "machine": "local"},
                 {"engine": ["elmer"]})]
     warnings = [i for i in outcome.issues if i.code == "match-open"]
@@ -3567,14 +3582,42 @@ def test_a_run_of_sets_says_where_it_is_while_it_goes_and_none_of_its_sets_runs_
         hold.unlink(missing_ok=True)
 
 
-def test_result_show_of_a_prepped_study_with_no_result_yet_shows_each_cases_state(laplace, here):
-    """Fails if `result show`, through its operation, of a study prepped whose jobs have not run, fails or
-    shows anything but each case with no value and its observe stage's state (models.md § 11.1: "a case
-    with no result yet shows its state")."""
-    kit.apply("study.prep", project="laplace_square", study="potential_distribution", engine="elmer")
-    shown = kit.run("result.show", project="laplace_square", study="potential_distribution", engine="elmer")
-    assert len({r.case for r in shown.rows}) == 3
-    assert all(r.value is None and r.state for r in shown.rows)
+@pytest.mark.parametrize("door", ["result show", "result compare"])
+def test_each_observe_stage_that_gave_no_values_is_a_row_of_its_own_naming_its_part(slab, here, door):
+    """Fails if `result show` or `result compare` gives an observe stage that gave no values — its run
+    failed, or its observables not reading — other than as a row of its own naming its case, its point
+    and its observables part, with its state or the finding `unreadable`, so two parts' stages read as
+    identical rows or one not at all (models.md § 11.1: "It has a row of its own, never one row for its
+    case alone"; "the row names the case, its point and the stage's observables part"; "it holds that
+    stage's state, or, where its observables do not read, the finding that says why, `unreadable`").
+    The layered capacitor prepped in Elmer, every stage of its one case finished but `layer_energies`'
+    observe stage, whose run failed, the run of `layer_potentials`' holding a file that is not the
+    store's; for `result compare`, prepped in NGSolve too and not run, so nothing is compared ("An
+    observe stage that gave no values in one engine is named as `result show` names it (above), with
+    that engine. Its part's observables are not compared for that case, and every other part's
+    are")."""
+    prepped("slab")
+    for n in (n for n in flow(project="slab").graph.nodes if n.family == "stage"):   # in the order derived
+        folder = kit.folder_of(n)
+        stored = [o for o in runs.request_of(kit.ctx(), folder).outputs if o.endswith(store.SUFFIX)]
+        failed = n.kind == "observe" and kit.ENERGIES in {r.address for r in n.record}
+        (kit.failed_run if failed else kit.finished_run)(folder, given={o: "not the store's format" for o in stored})
+    (case,) = [c.id for c in kit.run("case.list", project="slab").studies[0].written]
+    if door == "result show":
+        shown = kit.run("result.show", project="slab", study="potential_distribution", engine="elmer").rows
+        rows = [r for r in shown if not r.observable]
+        assert sorted((r.part, r.state, r.finding and r.finding.code) for r in rows) == [
+            (kit.ENERGIES, "failed", None), (kit.POTENTIALS, "", "unreadable")]
+        assert all((r.case, r.point) == (case, {}) for r in rows)
+        return
+    prepped("slab", engine="ngsolve")
+    compared = kit.run("result.compare", project="slab", study="potential_distribution", engine=["elmer", "ngsolve"])
+    named = [(n.case, n.engine, n.part, n.state, n.finding and n.finding.code) for n in compared.named]
+    assert len(named) == 4 and set(named) == {
+        (case, "elmer", kit.ENERGIES, "failed", None), (case, "elmer", kit.POTENTIALS, "", "unreadable"),
+        (case, "ngsolve", kit.ENERGIES, "not_run", None), (case, "ngsolve", kit.POTENTIALS, "not_run", None)}
+    assert all(n.point == {} for n in compared.named)
+    assert compared.values == []
 
 
 # ------------------------------------------------------------------ what one read reads (api.md § 2.4)

@@ -41,7 +41,7 @@ from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, count, say
 from femkit.models import cases, definitions, study
 from femkit.models.check import kept, seen
-from femkit.projects import checking, state
+from femkit.projects import checking, door, state
 from femkit.projects.addresses import Address
 from femkit.projects.door import Opened, ProjectPart, file, finding, line_of, with_texts
 from femkit.workflow import graph
@@ -170,9 +170,11 @@ def _computed_again(ctx: Context, before: Side, after: Side) -> list[Issue]:
 # ------------------------------------------------------------------ each study's cases
 
 def study_cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: ProjectPart) -> list[Issue]:
-    """A study's cases on both sides (models.md § 5.3): those no longer made and the new ones; or
-    that `study prep` can no longer make them, and why; and those that wait for computed values
-    `study prep` has not kept for them, whose cases are known once it computes them."""
+    """A study's cases on both sides (models.md § 5.3): those no longer made and the new ones — made
+    after and not before, and not written yet (`door.cases`), so `study prep` writes them, a case
+    it wrote before being kept; or that `study prep` can no longer make them, and why; and those that
+    wait for computed values `study prep` has not kept for them, whose cases are known once it
+    computes them."""
     name, project = now.address.name, after.opened.project.name
     held, made = before.cases(ctx, was), after.cases(ctx, now)
 
@@ -190,7 +192,8 @@ def study_cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: 
                                                 "their definitions", study=name, points=say(count(made[1], "point"))),
                         *after.prep(ctx, now)))
     gone = sorted(old - {m.id for m in made[0]}) if not made[1] else []
-    new = [m.id for m in made[0] if m.id not in old]
+    written = door.cases(before.opened).get(name, {})
+    new = [m.id for m in made[0] if m.id not in old and m.id not in written]
     if gone:
         out.append(line(CASES_GONE, "info", say("{count} of {study} no longer made, kept as written: {cases}",
                                                 count=say(count(len(gone), "case")), study=name,
@@ -228,7 +231,7 @@ def _derived(ctx: Context, side: Side, study_part: ProjectPart, engine: str) -> 
     if isinstance(made, Refusal):
         return made
     try:
-        return graph.derive(ctx, side.opened, side.c, study_part, made[0], engine, side.found)
+        return graph.derive(ctx, side.opened, side.c, study_part, made[0], engine)
     except Refusal as exc:
         return exc
 

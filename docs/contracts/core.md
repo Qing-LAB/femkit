@@ -896,10 +896,11 @@ it: its states with the rules that give them, what each allows and does,
 its tasks and its refusals. Each table's contract names it where it states
 its subject's rules; no document lists them again.
 
-A stage is past its newest run. A job is past its first stage that has not
-finished: its facts are its stages' states, and its own newest start and
-that start's end record. Only `study prep` acts on a
-stage, so a stage's `[does]` names the states of both tables.
+A stage is past its newest run. A job is past its first open stage, a
+stage it can still run ([`jobs.md`](jobs.md) § 5.5): its facts are its
+stages' states, and its own newest start and that start's end record. Only
+`study prep` acts on a stage, so a stage's `[does]` names the states of
+both tables.
 
 Three machines lie outside this folder, each for its reason:
 
@@ -925,7 +926,7 @@ these keys:
 | `[does]` | for a machine with `[tasks]`: each of its states, with the tasks its code does there, or an empty list where it does none. For a machine `past` another, each state of the tables down the `past` chain is listed too, but those of a table below that declares tasks of its own: their tasks are that table's, never listed again. Every other state is named, and a name that two tables of the chain share is refused. `Machine.does(state, facts)` gives a state's tasks, with each task's guard applied. Where the table lists no task, code does nothing and refuses, naming the state; `Machine.idle(state)` tells such a state. Each key and each task is checked at load |
 | `[shows]` | for a machine whose subject the page draws as a card (a part, a stage and its run, a job): each state's word, one of the vocabulary's closed list ([`web.md`](web.md) § 7.6) |
 | `[actions.<state>]` | each action the state allows, by its name. An empty table means none. An action's fields follow this table |
-| `[next_from.<state>]` | `subject = "<name>"`: a state whose next steps are another subject's. The binding hands that subject by that name (`Binding.subjects`). A waiting stage's next steps are those of the stage it waits on, `source`. They stand in place of the state's actions, never beside them. Where the binding hands no such subject, the state's own actions stand |
+| `[next_from.<state>]` | `subject = "<name>"`: a state whose next steps are another subject's. The binding hands that subject by that name (`Binding.subjects`). A blocked stage's next steps are those of the held-back stage it is blocked by, and a waiting stage's those of the stage it waits on, each `source`; a stage prepared and not run takes its job's first open stage before it, `ahead` ([`jobs.md`](jobs.md) § 5.5). They stand in place of the state's actions, never beside them. Where the binding hands no such subject, the state's own actions stand |
 | `[refuses.<state>]` | a state's own words for what it does not allow. Its fields follow this table |
 
 An action in `[actions.<state>]` has `describe`, and one of four forms:

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from tests import kit
-from tests.kit import laplace, this_machine  # noqa: F401 -- fixtures
+from tests.kit import laplace, slab, this_machine  # noqa: F401 -- fixtures
 from femkit.core.errors import Refused, UsageError
 from femkit.definitions import catalogue
 from femkit.models import cases
@@ -26,6 +26,12 @@ from femkit.projects import door
 AXIS = (f'[axes."mesh:uniform:size"]\n# {described(Axis.model_fields["values"])}\nvalues = [0.1, 0.05, 0.025]\n'
         f'# {described(Axis.model_fields["unit"])}\nunit = "m"\n')
 LEFT = 'value = {value = 0, unit = "V"}'             # the Laplace physics' left side's potential
+#: Chapter 4's misspelt group: `layer_energies`' script naming the group `lower`, which the slab's
+#: component promises not, so that part has an error and `layer_potentials` none.
+MISSPELT = ("observables/layer_energies/observe.py", "defs.groups.low.name", "defs.groups.lower.name")
+#: `layer_potentials`' list of the studies it reads, its bracket left open: a part that does not load.
+UNCLOSED = ("observables/layer_potentials/observables.toml", 'studies = ["potential_distribution"]',
+            'studies = ["potential_distribution"')
 
 
 def by_name(result) -> dict:
@@ -132,58 +138,73 @@ def test_a_number_written_two_ways_gives_one_case_and_an_observable_none(tmp_pat
     assert len(changed) == 3 and set(changed).isdisjoint(written(a))
 
 
-@pytest.mark.parametrize("file, old, new, code, subject", [
-    ("physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"', "has-findings",
+@pytest.mark.parametrize("project, file, old, new, code, subject", [
+    ("laplace", "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"', "has-findings",
      "physics:electrostatics"),
-    ("project.toml", 'studies = ["potential_distribution"]', "studies = []", "not-named",
+    ("laplace", "project.toml", 'studies = ["potential_distribution"]', "studies = []", "not-named",
      "study:potential_distribution"),
-    ("physics/electrostatics.toml", LEFT, LEFT.removesuffix('"}'), "unloadable", "physics:electrostatics"),
-    ("project.toml", "[definitions]\n", "[definitions\n", "unloadable", "project"),
-], ids=["a physics' finding", "the study not named", "a physics not loading", "the project file not loading"])
-def test_a_study_with_findings_or_not_named_is_refused_and_nothing_is_written(laplace, file, old, new, code,
-                                                                              subject, this_machine):
+    ("laplace", "physics/electrostatics.toml", LEFT, LEFT.removesuffix('"}'), "unloadable", "physics:electrostatics"),
+    ("laplace", "project.toml", "[definitions]\n", "[definitions\n", "unloadable", "project"),
+    ("slab", *MISSPELT, "has-findings", kit.ENERGIES),
+    ("slab", *UNCLOSED, "unloadable", kit.POTENTIALS),
+], ids=["a physics' finding", "the study not named", "a physics not loading", "the project file not loading",
+        "an observables part reading it with an error", "an observables part not loading"])
+def test_a_study_with_findings_or_not_named_is_refused_and_nothing_is_written(request, project, file, old, new,
+                                                                              code, subject, this_machine):
     """Fails if `study prep` writes cases, or fails otherwise than by a refusal naming the part,
-    while a part the study uses has an error, or the project file does not name the study; or if a
-    part that does not load, the project file among them, is refused otherwise than the one way the
-    door refuses one (models.md § 5.3: "Prep is refused, naming the part, while a part the study
-    uses does not load, or `project check` has an error on one"; projects.md § 3: "A component or
-    study that the project file does not name is a finding: it is inert, and never loaded into a
-    case"; models.md § 13: "`UsageError` · `unloadable`, the door's one refusal")."""
-    kit.rewrite(laplace / file, old, new)
+    while a part the study uses, or an observables part that reads it, has an error, or the project
+    file does not name the study; or if a part that does not load, the project file and an
+    observables part among them, is refused otherwise than the one way the door refuses one
+    (models.md § 5.3: "Prep is refused, naming the part, while a part the study uses does not load,
+    or `project check` has an error on one"; workflow.md § 7: "a part the study uses, or an
+    observables part that reads it, has an error"; models.md § 5.2: "An observables part whose file
+    does not load names no study it reads, since it names them in that file. So prep of every study
+    is refused while it does not load"; projects.md
+    § 3: "A component or study that the project file does not name is a finding: it is inert, and
+    never loaded into a case"; models.md § 13: "`UsageError` · `unloadable`, the door's one
+    refusal")."""
+    folder = request.getfixturevalue(project)
+    kit.rewrite(folder / file, old, new)
     with kit.refused(UsageError if code == "unloadable" else Refused, code, subject):
-        prepped()
-    assert not (laplace / "cases").exists()
+        prepped(folder.name)
+    assert not (folder / "cases").exists()
 
 
-@pytest.mark.parametrize("file, old, new, broken", [
-    ("physics/electrostatics.toml", LEFT, LEFT.removesuffix('"}'), "unloadable"),
-    ("physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"', "errors"),
-], ids=["a physics with an unclosed quote", "a physics with an error"])
-def test_a_study_using_a_part_with_a_problem_needs_attention_naming_it_until_it_is_fixed(laplace, file, old, new,
-                                                                                         broken):
-    """Fails if a study using a part that does not load or has an error does not read *needs
-    attention*, in a state of its own, while that part keeps its own state and its error; if `study
-    list` and `case list` say `study prep` can make its cases, or say nothing of why not; if the
-    study's card carries the part's error, or its state offers `study prep`; or if fixing the part
-    does not give the study its own state back, with its prep (models.md § 5.1: "A study that uses a
-    broken part reads *needs attention*, and offers no prep"; projects.md § 8: "The error stays on the
-    part that has it, on that part's own card, and the study carries no copy of it. Once the part is
-    fixed, the study is in its own state again")."""
-    study, part = "study:potential_distribution", "physics:electrostatics"
-    text = (laplace / file).read_text()
-    kit.rewrite(laplace / file, old, new)
+@pytest.mark.parametrize("project, file, old, new, part, broken", [
+    ("laplace", "physics/electrostatics.toml", LEFT, LEFT.removesuffix('"}'), "physics:electrostatics", "unloadable"),
+    ("laplace", "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"', "physics:electrostatics",
+     "errors"),
+    ("slab", *UNCLOSED, kit.POTENTIALS, "unloadable"),
+], ids=["a physics with an unclosed quote", "a physics with an error", "an observables part not loading"])
+def test_a_study_using_a_part_with_a_problem_needs_attention_naming_it_until_it_is_fixed(request, project, file,
+                                                                                         old, new, part, broken):
+    """Fails if a study using a part that does not load or has an error, or whose project holds an
+    observables part that does not load, does not read *needs attention*, in a state of its own, while
+    that part keeps its own state and its error; if `study list` and `case list` say `study prep` can
+    make its cases, or say nothing of why not; if the study's card carries the part's error, or its
+    state offers `study prep`; or if fixing the part does not give the study its own state back, with
+    its prep (models.md § 5.1: "A study that uses a broken part reads *needs attention*, and offers no
+    prep"; projects.md § 8: "`uses_errors`: it is a study, and a part it uses, or an observables part
+    that reads it, has an error on it"; models.md § 5.2: "Each such study reads *needs attention*
+    meanwhile"; "An observables part whose file does not load names no study it reads"; projects.md § 8: "The error
+    stays on the part that has it, on that part's own card, and the study carries no copy of it. Once
+    the part is fixed, the study is in its own state again")."""
+    folder = request.getfixturevalue(project)
+    name, study = folder.name, "study:potential_distribution"
+    text = (folder / file).read_text()
+    kit.rewrite(folder / file, old, new)
     for verb in ("study.list", "case.list"):
-        assert [(s.name, s.makes, bool(s.why)) for s in kit.run(verb, project="laplace_square").studies] == [
+        assert [(s.name, s.makes, bool(s.why)) for s in kit.run(verb, project=name).studies] == [
             ("potential_distribution", False, True)]
-    rows = {p.part: (p.state, p.shows) for p in kit.run("project.check", project="laplace_square").parts}
+    rows = {p.part: (p.state, p.shows) for p in kit.run("project.check", project=name).parts}
     assert (rows[part], rows[study]) == ((broken, "needs attention"), ("uses_errors", "needs attention"))
-    nodes = {n.address: n for n in kit.run("project.graph", project="laplace_square").graph.nodes}
+    nodes = {n.address: n for n in kit.run("project.graph", project=name).graph.nodes}
     assert len(nodes[study].facts) == 1
     assert nodes[study].issues == [] and nodes[study].actions == []
     assert any(i.severity == "error" for n in nodes.values() if n.address == part or n.part == part
                for i in n.issues)
-    (laplace / file).write_text(text)
-    checked = kit.run("project.check", project="laplace_square")
+    (folder / file).write_text(text)
+    checked = kit.run("project.check", project=name)
     assert {p.part: p.state for p in checked.parts}[study] == "complete"
     assert [a.call.request["study"] for a in checked.next] == ["potential_distribution"]
 

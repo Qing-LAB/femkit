@@ -1595,12 +1595,19 @@ forms = ["form/nodes"]
   alone. Two parts reading one study that share a name are a finding at the
   later part's observable, in the reading order
   ([`projects.md`](projects.md) § 4).
-- **An error in it holds back its own observe stages alone.** It is no
-  part a study uses (§ 5.3). So prep makes the study's cases, each engine's
-  solves and the other parts' observe stages while it has an error. Its own
-  observe stages read `held_back`. Prep's warning `part-errors` names the
-  part as what holds them back, and prep exits 0
-  ([`workflow.md`](workflow.md) §§ 6, 7).
+- **An error in it refuses the prep of each study it reads.** It is no
+  part a study uses (§ 5.3): changing it makes no case anew. But prep
+  writes its observe stages, so while it has an error, such as a script
+  reading a group no component of the study promises, prep of each study
+  it reads is refused, `has-findings`, naming the part, and nothing is
+  written; so are the commands that read its cases (§ 5.3). Each such
+  study reads *needs attention* meanwhile
+  ([`projects.md`](projects.md) § 8; [`workflow.md`](workflow.md) §§ 6,
+  7). An observables part whose file does not load names no study it
+  reads, since it names them in that file. So prep of every study is
+  refused while it does not load, and `project check` names it
+  `unloadable`. Any other part is named by the studies that use it, so one
+  that no study uses stops no prep.
 - **It changes nothing a solve is made from.** An observables part enters
   no case, no solve's record and no solve's preparation (§ 9.4;
   [`jobs.md`](jobs.md) § 3).
@@ -1608,11 +1615,12 @@ forms = ["form/nodes"]
   solve (§ 10.1).
 
 Built: the part, its file and its checks, its observe stage, the script's
-run and its results, and running it again by hand (§ 10.1). A form
-neither a read nor an output translator gives comes with plan § 4, T,
-slice 3, step 4. Not built yet (plan § 4, T, slice 3): a form judged
-unreached at prep, and a part's own observe stages reading `held_back` for
-its error.
+run and its results, running it again by hand (§ 10.1), and prep of each
+study it reads refused while it has an error, and of every study while it
+does not load. A form neither a
+read nor an output translator gives comes with plan § 4, T, slice 3, step 4.
+Not built yet (plan § 4, T, slice 3, step 4): a form judged unreached at
+prep.
 
 ### 5.3 Cases
 
@@ -1640,7 +1648,11 @@ its error.
   those its cases rest on: the project file and its definitions, the study,
   its component, the physics of its steps, its mesh recipe and the
   materials they assign. An observables part reading the study is never one
-  of them (§ 5.2).
+  of them, so it makes no case anew; its error, or its file not loading,
+  refuses prep all the same (§ 5.2). `study flow`, `result show` and
+  `result compare` read the study's cases as prep makes them, so each is
+  refused the same way, naming the same part ([`workflow.md`](workflow.md)
+  § 7).
 - **`case.json`** holds `schema`, `component`, `steps`, `mesh`, `numerics`,
   `options`, `point` and `loop`, each resolved:
   - `component`: its geometry script's SHA-256, the values its script
@@ -3242,9 +3254,7 @@ case's solve and read (§ 10.1).
     the finding that says why, `unreadable` (§ 13).
 
   So a case whose two parts gave no values reads two rows, each naming its
-  part. Naming the part is not built yet (plan § 4, T, slice 3): today
-  each such row names its case and its point alone, so two of its stages
-  in one state read as two identical rows.
+  part.
 - **What `result compare` does** (decision 13). Its request is a study, its
   first argument, two engines, `--engine A --engine B`, and, as
   `result show`'s, one case, `CASE`, or every case without it. It reads each
@@ -3471,8 +3481,8 @@ yet (plan § 4).
 | a package femkit's recipe declares or pins, in the project's `[packages]` (§ 2) | warning · `package-held` for its name alone; error with a version | the entry | the entry removed |
 | a zip module of the project's named as a module a run already holds: one of Python's standard library, `project` or `femkit` (§ 2) | error · `reserved-name` | the zip | another name |
 | a step naming a physics by a name a step's own entries take ([`translation.md`](translation.md) § 4); a definition bearing a name femkit gives under `defs`, such as `frame` or `mesh` ([`translation.md`](translation.md) §§ 4, 9) | error · `reserved-name` | the step's `physics`; the definition, `definitions.<name>` | another name for the physics; another name for the definition |
-| prepping a study while a part it uses has an error. The study meanwhile reads *needs attention*, naming the part, and offers no prep (§ 5.1) | `Refused` · `has-findings` | the part | the part's file, as its finding says |
-| prepping a study while a part it uses does not load. The study meanwhile reads *needs attention* too (§ 5.1) | `UsageError` · `unloadable`, the door's one refusal ([`projects.md`](projects.md) § 6) | the part | the part's file |
+| prepping a study while a part it uses, or an observables part that reads it, has an error. The study meanwhile reads *needs attention*, naming the part, and offers no prep (§§ 5.1, 5.2) | `Refused` · `has-findings` | the part | the part's file, as its finding says |
+| prepping a study while a part it uses, or any observables part, does not load: an observables part names the studies it reads in its own file, so femkit cannot tell which study one it cannot read would serve. The study meanwhile reads *needs attention* too (§§ 5.1, 5.2) | `UsageError` · `unloadable`, the door's one refusal ([`projects.md`](projects.md) § 6) | the part | the part's file |
 | a study an observables part reads that states no `[observe]` | error · `resource-unstated`, found by `project check` | the study, naming the part | `[observe.resources]`, stated (§ 5.1) |
 | a group a physics, a recipe or a study's table of an engine's own options names that the paired component does not promise; one a script reads, under any table, that the component of a study it reads does not promise | error · `not-promised` | the group; for a script, its line | the group promised, or another pairing |
 | a condition or a source on a group of a level its kind does not stand on, as its formulation declares (§§ 4.3, 5.1) | error · `wrong-level` | the physics' key naming the group, once, naming each study where it is wrong with its component, where the kind stands and what the group is | a group the component promises at a level the kind stands on |
@@ -3483,7 +3493,6 @@ yet (plan § 4).
 | an import a geometry script may not make ([`geometry.md`](geometry.md) § 2) | error · `bad-import` | the script's line | the module's package in the project's `[packages]`, or in the environment's definition |
 | a standard form an observable takes that neither a read nor an output translator gives | error · `no-such-form` (T) | `takes.forms` | a form a read or a translator gives |
 | a standard form an observable takes that no chain of output translators reaches from the form the solve's read gives. It is not refused: that part's observe stages in that engine are held back, `held_back`, and prep exits 0 | warning of prep's plan · `form-unreached` (T) | `takes.forms`, naming the engine and the stages it holds back | an output translator, or another engine |
-| an observables part with an error, at prep. It is not refused: its own observe stages are held back, `held_back` (T), and prep exits 0 (§ 5.2) | warning of prep's plan · `part-errors` | the part, naming the stages it holds back | the part's file, as `project check` says |
 | two chains of output translators reaching one standard form from one artifact type: the person's with femkit's, or the person's among themselves | error · `chain-twice` (T), found by `project check` | the later translator's `gives` | one chain |
 | an observable's function returning what is not a finite number of its declared type, or an array with a coordinate its declaration does not name; raising; or running past its time limit, when its observe stage runs | its run `failed`, its check's reason | the observable and the case; for a coordinate, its name and the function's line | the function |
 | a dimension two observables of one part name in two units: the later observable's `dims` gives it another unit than an earlier one gave it (§ 5.2) | error · `dimension-two-units`, found by `project check` | the part, at the later observable's `observables.<name>.dims.<dimension>`, naming the earlier observable and its unit | one unit for the dimension in the part: the earlier one's, the finding's right value |

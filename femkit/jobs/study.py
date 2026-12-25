@@ -183,7 +183,7 @@ def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
     step, a finished stage's outputs, and the folders the study no longer makes. Changes nothing
     but the record of an ended job."""
     opened, c, part, (derived,), waits = chosen.flowed(req, ctx, STUDY_FLOW)
-    issues = [*derived.issues, *([waits] if waits else [])]
+    issues = [waits] if waits else []
     try:
         t = prepare.machine(req, ctx, opened, part.address.name, STUDY_FLOW)
     except Refusal as exc:
@@ -540,7 +540,7 @@ def _step_stages(p: Prep, ctx: Context) -> None:
     `unsupported` held back, with the other engines that can solve its case (`graph.elsewhere`), and
     one warning, `match-open`, for each such line (`_holding`); and the note on the other solves where
     the engine runs whole on each of several ranks (`_notes`)."""
-    p.derived = graph.derive(ctx, p.opened, p.c, p.part, p.made, p.req.engine, p.found)
+    p.derived = graph.derive(ctx, p.opened, p.c, p.part, p.made, p.req.engine)
     for s in p.derived.stages.values():
         lines = list(dict.fromkeys(m.line.origin for one in s.matched or () for m in one.unsupported))
         if lines:
@@ -548,7 +548,7 @@ def _step_stages(p: Prep, ctx: Context) -> None:
     p.holding = _holding(p)
     rel = door.held_back_file(p.opened.layout, p.req.study)
     unread = held_back.unreadable(p.opened.project.path(rel), held_back.read(p.opened.project.path(rel)))
-    p.issues += [*p.derived.issues, *_notes(p, ctx), *([unread.model_copy(update={"sentence": say(
+    p.issues += [*_notes(p, ctx), *([unread.model_copy(update={"sentence": say(
         "{said}; this prep writes it anew", said=unread.sentence)})] if unread is not None else [])]
 
 
@@ -965,10 +965,9 @@ def following(ctx: Context, opened: door.Opened, t: prepare.ChosenMachine, plann
     """The next steps of a study's jobs on one machine, read from their states alone (workflow.md
     § 7; jobs.md §§ 1.2, 5.5): both ways to run each job whose state allows a launch (`ways`), its
     folder as the machine takes it — never a launch the machine cannot make (`prepare.launches`) —
-    each as the machine takes it (`flow.there`); a job whose first stage waits on another job's, that
-    job's next steps; with no job
-    left to launch and every job finished, the closing step, the run layer's `[closing]`; otherwise
-    `study flow`."""
+    each as the machine takes it (`flow.there`); a job whose first open stage waits on another job's,
+    as its state says, that job's next steps; with no job left to launch and every job finished, the
+    closing step, the run layer's `[closing]`; otherwise `study flow`."""
     now = ctx.fresh()                      # read as the folders are now, after what was written
     m, words = stages.job_machine(now), layout.read_once(ctx).next
     rf = folder.opened(now, opened, req.study, t.name, req.engine)
@@ -1005,7 +1004,7 @@ def _basis(req: PrepRequest, ctx: Context) -> dict:
     computed — no process started, no input writer called, nothing of femkit's own code or shipped
     definitions (ADR 0036) — each fact keyed by the file or folder it is about, so a stale apply names
     it: each file of the parts the study uses (`study.used`; models.md § 5.3) and of each observables
-    part reading it (`graph.readers`) — a part's own file and each its folder holds (`door.digests`),
+    part reading it (`study.readers`) — a part's own file and each its folder holds (`door.digests`),
     and each zip module its script imports — by its SHA-256 as the door read it, which covers what the
     kept values rest on (models.md § 3); the held-back record the plan reads, by its SHA-256
     (workflow.md § 6); and, for the machine prep chooses (`prepare.choose`) — none where none can be
@@ -1019,7 +1018,7 @@ def _basis(req: PrepRequest, ctx: Context) -> dict:
     stage as it lies apart from the stage prep places (`RunFolder.stage`)."""
     opened = opened_of(req, ctx)
     part = named_study(opened, req.study)
-    parts = [part, *(p for _, p in study.used(opened, part)), *graph.readers(opened, part)] \
+    parts = [part, *(p for _, p in study.used(opened, part)), *study.readers(opened, part)] \
         if part.data is not None else [part]
     basis: dict[str, Any] = {}
     for p in parts:

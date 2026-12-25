@@ -1717,14 +1717,14 @@ A function `observe.py` does not have:
 ```console
 $ femkit project check --project layers
 [project check] `layers`: 1 error; the first is the next step
-  section      part                          file                                           shows            state     engines that can solve it
+  section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
   Component    component:slab                components/slab/component.toml                 up to date       complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `observe.py` has no function `energy_lwo`; did you mean `energy_low`?
@@ -1755,14 +1755,14 @@ misspelled:
 ```console
 $ femkit project check --project layers
 [project check] `layers`: 1 error; the first is the next step
-  section      part                          file                                           shows            state     engines that can solve it
+  section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
   Component    component:slab                components/slab/component.toml                 up to date       complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
   x `defs.hieght` names no definition; did you mean `defs.height`?
@@ -1792,14 +1792,14 @@ An import of what `postprocess` does not hold, which no machine would have:
 ```console
 $ femkit project check --project layers
 [project check] `layers`: 1 error; the first is the next step
-  section      part                          file                                           shows            state     engines that can solve it
+  section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
   Component    component:slab                components/slab/component.toml                 up to date       complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
   x `observe.py` imports `skimage`, and may import only `import project.definitions as defs`, the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy`, `xarray`, `femkit.programs.store` and `femkit.programs.compare` and Python's standard library; to import it, add its package to `packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs, or `{ pip = "NAME", module = "skimage" }` for a package from pip
@@ -1877,14 +1877,14 @@ micrometres for the second's:
 ```console
 $ femkit project check --project layers
 [project check] `layers`: 1 error; the first is the next step
-  section      part                          file                                           shows            state     engines that can solve it
+  section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
   Component    component:slab                components/slab/component.toml                 up to date       complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `x` is in `um` here and in `nm` in `energy_low`; the part's observables share one file, where a dimension has one unit
@@ -1916,14 +1916,14 @@ over a dimension of that name:
 ```console
 $ femkit project check --project layers
 [project check] `layers`: 1 error; the first is the next step
-  section      part                          file                                           shows            state     engines that can solve it
+  section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
   Component    component:slab                components/slab/component.toml                 up to date       complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `bias` is a dimension of the loop of `potential_distribution`, which the file holds already: give it another name

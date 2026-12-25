@@ -24,7 +24,7 @@ layer ([`workflow.md`](workflow.md)) and changes nothing in it.
 | **Decided at prep.** `study prep` is the one command that prepares. It writes each stage's request and each job's request from the study's tables; a job's scheduler header is not built yet (plan § 4, M4). A launch sends what prep wrote, and may restate only the wall. Prep never writes again a job that is queued or running | 1.2, 3, 5 |
 | **Each run script opens its own run.** It makes `run-N`, writes its start record, opens its log, enters its environment, then runs femkit's **opener**. The opener links each file the stage takes from an earlier stage, from that stage's newest finished run, checked by SHA-256, and records what it read | 4, 4.1 |
 | **A run is one start.** Its start record is its address: femkit asks once whether its process or its scheduler job still goes, and writes the answer once. So a run started by hand never reads `running` forever | 4, 5.1 |
-| **"Finished" has one home**, `run.toml`, read by one standard-library reader that femkit and the opener share. A stage's state is its newest run's. A job's state comes from its stages' states and its own newest start. `job.sh` writes that start's end record as it ends, so a job that ended reads so on every host. A job launched again keeps its finished stages and runs the rest | 4.2, 5.1, 5.2, 5.3, 5.5 |
+| **"Finished" has one home**, `run.toml`, read by one standard-library reader that femkit and the opener share. A stage's state is its newest run's, past its own states: held back, blocked by a held-back stage, in a job, waiting, not prepared, not run, refreshed. A job's state comes from its stages' states and its own newest start, reading past its held-back stages and those they block, as `job.sh` runs past them. `job.sh` writes that start's end record as it ends, so a job that ended reads so on every host. A job launched again keeps its finished stages and runs the rest | 4.2, 5.1, 5.2, 5.3, 5.5 |
 | Process counts, threads and GPUs are the run's alone: prep fixes them, and they never enter a stage's record. Elmer's mesh is cut for its process count in the solve's own run | 2, 4 |
 | femkit's programs travel as **one zip**. A run never reads femkit's checkout | 1.1 |
 | What a scheduler is told comes from its **kind file** (not built yet: plan § 4, M4). A **machine record** holds what one machine offers, measured by `job probe` on it. A record is shown, never a veto | 7, 9 |
@@ -1055,7 +1055,8 @@ step 6). It is one script, the same with or without a scheduler (§ 4.4).
     **left out**, named with what it waits on;
   - a stage prep held back, which has no folder, is **held back**: named
     so, and not run ([`workflow.md`](workflow.md) § 6). The stages that
-    take from it are left out;
+    take from it are left out. The job's state reads past them as
+    `job.sh` runs past them (§ 5.5, a job's open stages);
   - every other stage **runs**: its run script runs in its stage folder,
     and makes its next run.
 
@@ -1386,7 +1387,7 @@ ended, the job's next line (§ 1.2).
 
 | refusal | kind · code | subject |
 |---|---|---|
-| a state whose table gives its launch no task, in its own words (§ 5.5): a job going; one with nothing to run, without `--cold`; one whose first stage not finished waits on another job, is held back, or is not prepared | `Refused` · `in-job`; `not-allowed`; `waiting`; `held-back`; `not-prepared` | the job, or the stage said; next: what its state allows |
+| a state whose table gives its launch no task, in its own words (§ 5.5): a job going; one with nothing to run, without `--cold`; one whose first open stage waits on another job, or is not prepared; one whose every stage not finished is held back or blocked | `Refused` · `in-job`; `not-allowed`; `waiting`; `not-prepared`; `held-back` | the job, or the stage said; next: what its state allows |
 | the machine has a scheduler (plan § 4, M4) | `Refused` · `not-built` | the machine |
 | this machine's identity is not the job's machine's | `Refused` · `not-this-machine` | the machine |
 | no job folder there, or a scheduler kind that does not exist | `UsageError` · `no-request`, `no-such-kind` | the folder or the kind |
@@ -1518,6 +1519,18 @@ The earlier tool's order of evidence is declared as data, in
 | 4 | the monitor's closing record | `failed`: *stopped before its end: no exit recorded*. It says *cancelled* where `cancel.json` is there |
 | 5 | started with a wall, and its newest own write older than that wall. Its own writes are its log, the monitor's log and its outputs, never a record femkit writes of it | `failed`: *nothing was written for longer than its time limit* |
 | 6 | otherwise: `started.json`, read or not | `running`, with the moment the run last wrote, never how long ago, so an answer the page holds stays true ([`api.md`](api.md) § 2.4); for a solve, where it is, from its monitor's record (§ 4.3). Read from another machine, it adds *ask on* that machine |
+
+A run is made once, by its own script, and ends once. Once `finished` or
+`failed`, it stays so: its job launched again makes a new run (§ 5.3).
+
+```mermaid
+stateDiagram-v2
+    [*] --> running: its run script makes it, rule 6
+    running --> finished: rule 1, it ended with status 0 and passed its check
+    running --> failed: rules 2 to 5, it ended otherwise, its check did not pass, its job is over, its monitor closed with no exit, or nothing was written past its wall
+    finished --> [*]
+    failed --> [*]
+```
 
 **"Finished" has one home**: rule 1 of `run.toml`. **One reader** of it,
 `programs/stages/finished.py`, says whether a run finished. It codes the
@@ -1719,12 +1732,13 @@ not written yet is gathered from the stage as the design layer derives it
 
 | # | when | state | allows — each its next step | `study prep` | its block shows |
 |---|---|---|---|---|---|
-| 1 | the study's held-back record names it; at prep, prep holds it back. It comes first: a held-back stage never runs, so no job going runs it, though its job lists it | `held_back` | its own (below): for a line its engine cannot take, the study's prep, its engine asked among the other engines that can solve it; `study match STUDY --engine ENGINE` and a customization once built; for a form no chain of output translators reaches, the same prep, among the engines whose solve gives a form from which the part's forms are reached; for an observables part with an error, no step; these two not built yet (below) | `hold` | *needs attention* |
-| 2 | a job still going holds it, its newest run did not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started its run: its job goes, by the one test of a job going (§ 5.1), or a scheduler holds its job queued. A finished stage is kept (§ 4.2), never held | `in_job` — *in a job going: it runs when the job reaches it* | `job cancel <job folder>` | `leave` | *waiting* |
-| 3 | a stage it takes from is held back, or, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
-| 4 | it has no folder, or no `prepared.json` that reads | `to_prep` | `study prep` | `write`, `prepare` | *needs update* |
-| 5 | prepared, with no run | `not_run` — *prepared, not run* | its job's: what the job's own state allows (`job.toml`), so a stage never offers a launch its job refuses | `prepare` | *needs update* |
-| 6 | its newest run finished, and its folder's `prepared.json` records another SHA-256 of femkit's zip, or of its run script, than that run's copy of it: prep refreshed its programs since (§ 3) | `refreshed` — *finished; femkit's newer programs run once its job is launched with `--cold`* | `job launch --cold <its job>` | `use`, `refresh` | *up to date* |
+| 1 | the study's held-back record names it; at prep, prep holds it back: the engine prep was asked for cannot take it ([`workflow.md`](workflow.md) § 6). It comes first: a held-back stage never runs, so no job going runs it, though its job lists it | `held_back` — *held back at prep: its engine cannot take it* | its own (below): for a line its engine cannot take, the study's prep, its engine asked among the other engines that can solve it; `study match STUDY --engine ENGINE` and a customization once built; for a form no chain of output translators reaches, the same prep, among the engines whose solve gives a form from which the part's forms are reached, not built yet (below) | `hold` | *needs attention* |
+| 2 | a stage it takes from is held back or blocked. It never runs in this engine while so: `job.sh` leaves out every stage that takes from a held-back one, directly or through another (§ 4.2), so no job going runs it either | `blocked` — *a stage it takes from is held back or blocked* | what the held-back stage it is blocked by allows (`[next_from.blocked]`) | `write`, `prepare` | *needs attention* |
+| 3 | a job still going holds it, its newest run did not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started its run: its job goes, by the one test of a job going (§ 5.1), or a scheduler holds its job queued. A finished stage is kept (§ 4.2), never held | `in_job` — *in a job going: it runs when the job reaches it* | `job cancel <job folder>` | `leave` | *waiting* |
+| 4 | a stage it takes from, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
+| 5 | it has no folder, or no `prepared.json` that reads | `to_prep` | `study prep` | `write`, `prepare` | *needs update* |
+| 6 | prepared, with no run | `not_run` — *prepared, not run* | its job's: what the job's own state allows (`job.toml`), so a stage never offers a launch its job refuses | `prepare` | *needs update* |
+| 7 | its newest run finished, and its folder's `prepared.json` records another SHA-256 of femkit's zip, or of its run script, than that run's copy of it: prep refreshed its programs since (§ 3) | `refreshed` — *finished; femkit's newer programs run once its job is launched with `--cold`* | `job launch --cold <its job>` | `use`, `refresh` | *up to date* |
 | — | otherwise | its newest run's (§ 5.2) | the run's | `finished`: `use`, `refresh`; `failed`: `prepare`; `running`: `leave` | the run's |
 
 What `study prep` does to a stage is the table's `[tasks]`, each with its
@@ -1741,15 +1755,18 @@ own sentence, which prep's plan and outcome say:
 - `leave`: a job going holds it;
 - `hold`: it records the finding that holds it back, as a warning of prep's
   plan and outcome, and writes no folder for it. Every other stage of the
-  study is written all the same, those that take from it among them.
+  study is written all the same, those that take from it among them, which
+  read `blocked`.
 
 Where the table gives prep no task, prep refuses in the state's words.
 
 A stage a killed job never reached reads its own state: `not_run` where it
-has no run, never *failed*. A waiting stage's next steps are those of the
-stage it waits on: one held back first, else the first of another job's not
-finished. So a read and an observe stage that take from a held-back solve
-read `waiting`, and offer the held-back solve's steps. A held-back stage's next steps are its row's
+has no run, never *failed*. A blocked stage's next steps are those of the
+held-back stage it is blocked by, through any blocked stage between them.
+A waiting stage's are those of the
+first stage of another job it takes from that has not finished. So a read
+and an observe stage that take from a held-back solve read `blocked`,
+*needs attention*, and offer the held-back solve's steps. A held-back stage's next steps are its row's
 actions in `stage.toml`, their one statement: prep's warning that holds it
 back, its record and every other text point here
 ([`workflow.md`](workflow.md) § 6; [`models.md`](models.md) § 7). It
@@ -1768,20 +1785,49 @@ with M8. The values in each action, such as `STUDY` and `ENGINE`, come from
 the stage itself, through the table's binding to femkit's code
 ([`core.md`](core.md) § 7). Each name is checked when the table loads.
 
-A stage the held-back record names for an observables part with an
-error, `part-errors`, or for a form no chain of output translators
-reaches, `form-unreached`, is held back too: an observe stage of that part
+An observe stage the held-back record names for a form no chain of output
+translators reaches in its engine, `form-unreached`, is held back too
 ([`workflow.md`](workflow.md) § 6). Its next step is the same one action,
-the study's prep in another engine, among the engines its binding gives:
+the study's prep in another engine: among the engines whose solve gives a
+form from which the part's forms are reached, which prep finds and keeps
+in the held-back record. Not built yet (plan § 4, T, slice 3, step 4).
 
-- for `form-unreached`, the engines whose solve gives a form from which
-  the part's forms are reached, which prep finds and keeps in the
-  held-back record;
-- for `part-errors`, none, so it offers no step. Its finding names the
-  part, which the person fixes in their own editor, as a part with an
-  error offers none ([`projects.md`](projects.md) § 8).
+A mistake in the person's own files is never held back. A part with an
+error refuses prep, `has-findings`, and no stage is written
+([`workflow.md`](workflow.md) § 7).
 
-Not built yet (plan § 4, T, slice 3, steps 3 and 4).
+The stage's states, and the events that move a stage between them. Each
+state is read anew from the facts at each read, by the first row that
+holds; an arrow is what changes those facts.
+
+```mermaid
+stateDiagram-v2
+    [*] --> held_back: prep, in an engine that cannot take it
+    [*] --> blocked: prep, where a stage it takes from is held back or blocked
+    [*] --> waiting: a stage it takes from, in another job, has not finished
+    [*] --> to_prep: the study makes it, a new case or a changed file
+    to_prep --> not_run: study prep writes and prepares it
+    waiting --> not_run: that stage finishes, prep having prepared it
+    waiting --> to_prep: that stage finishes, before any prep
+    not_run --> in_job: job launch
+    in_job --> running: the job reaches it, its run starts
+    in_job --> not_run: the job ends before reaching it
+    running --> finished: rule 1 of its run
+    running --> failed: rules 2 to 5 of its run
+    note right of running: running, finished and failed are its newest run's states, section 5.2
+    failed --> in_job: job launch again
+    finished --> refreshed: study prep with femkit's newer programs
+    finished --> in_job: its job launched cold
+    refreshed --> in_job: its job launched cold
+    held_back --> not_run: a prep in its engine no longer holds it back
+    blocked --> not_run: no stage it takes from is held back or blocked
+```
+
+No launch moves a held-back or a blocked stage: neither ever runs while
+it is so. Only a prep in its engine frees it, once that engine takes what
+held it back. Its next step, the study's prep in another engine, makes
+that engine's own stages and leaves this one as it is
+([`workflow.md`](workflow.md) § 4).
 
 **A job**, `states/job.toml`. **A job's state comes from its stages'
 states, as the opened run folder holds them, and whether it goes, by its
@@ -1792,13 +1838,22 @@ from them each time it is asked, once in an invocation. So `job status`
 typed again, or the page's Refresh, reads them all anew
 ([`api.md`](api.md) § 2.4).
 
+**A job's open stages** are those it can still run. Each is a stage of it
+that keeps row 4 below from holding, and is neither `held_back` nor
+`blocked`. A stage keeps row 4 from holding where it counts toward the
+job's end and has not finished, or does not count and has no run.
+`job.sh` runs past a held-back stage and every stage that takes from it
+(§ 4.2). The job's state reads past them the same way. So a held-back
+stage never stops a launch of the stages that do not take from it.
+
 | # | when | state | allows — each its next step | `job launch` | its block shows |
 |---|---|---|---|---|---|
 | 1 | a scheduler holds it, not started: its address names a job sent, the one test of a job going says it goes, and it has no start record of that launch. Not built yet (plan § 4, M4) | `queued` | `job status`, `job cancel <job folder>` | refused, `in-job` | *waiting* |
 | 2 | it goes, by the one test of a job going (§ 5.1): launched, its start record not written yet; or its newest start has no end record or cut-off record, and still goes, or, started on another host, may, its wall not passed | `running` | `job status`, `job cancel <job folder>` | refused, `in-job` | *running* |
 | 3 | every stage of it finished | `finished` | its next line (§ 1.2) | refused, `not-allowed`: nothing to run; `start` with `--cold` | *up to date* |
 | 4 | every stage of it that counts toward its end (§ 1.3, `job_end`) finished, and every stage that does not has a run that ended, one of them not finished. Not built yet (plan § 4, H) | `ended` — *every stage that counts finished; a validation's did not* | its next line (§ 1.2) | `start`, never offered as a next step ([`core.md`](core.md) § 7): it runs the stages that did not finish, every finished one kept; and `--cold` | *up to date* |
-| — | otherwise | the state of its first stage, in its order, that keeps row 4 from holding: one that counts toward its end and has not finished, or one that does not and has no run | that stage's | `start` where that state is `not_run` or `failed`; otherwise refused in its words: `waiting`, `held-back`, `not-prepared` | that stage's |
+| — | otherwise: it has an open stage | the state of its first open stage, in its order | that stage's | `start` where that state is `not_run` or `failed`; otherwise refused in its words: `waiting`, `not-prepared` | that stage's |
+| — | otherwise: every stage that keeps row 4 from holding is held back or blocked | the state of the first of them, in its order | that stage's | refused in its words: `held-back` | that stage's |
 
 A stage that does not count toward its job's end, a validation's, is not
 built yet (plan § 4, H). One that failed leaves its job `ended`: the job
@@ -1810,12 +1865,28 @@ runs it and keeps every finished stage.
 
 So a job no longer going is never *running* itself, on any host, and no process
 is asked for it. It is `finished` where row 3 holds, `ended` where row 4
-holds, and otherwise in the state of the first stage that keeps row 4
-from holding. A job is offered for launch
-only once what its first stage waits on has finished. `job status DIR`
-shows a job's state in its words,
+holds, and otherwise in the state of its first open stage, or, where it
+has none, of its first held-back or blocked stage. A job is offered for
+launch only once what its first open stage waits on has finished.
+`job status DIR` shows a job's state in its words,
 and each stage's beside it, with each run's and the files each run left;
 or, for a stage folder, the stage's.
+
+How a job's state is read, row by row:
+
+```mermaid
+flowchart TD
+    Q{"a scheduler holds it, not started?<br/>row 1, not built yet"} -- yes --> QUEUED["queued<br/>launch refused, in-job"]
+    Q -- no --> G{"does it go?<br/>row 2, the one test of a job going"}
+    G -- yes --> RUNNING["running<br/>launch refused, in-job"]
+    G -- no --> F{"every stage finished?<br/>row 3"}
+    F -- yes --> FINISHED["finished<br/>launch only with --cold"]
+    F -- no --> E{"every stage that counts finished,<br/>a validation's not?<br/>row 4, not built yet"}
+    E -- yes --> ENDED["ended<br/>launch runs what did not finish"]
+    E -- no --> O{"has it an open stage?<br/>not finished, neither held back nor blocked"}
+    O -- yes --> OPEN["the state of its first open stage<br/>not_run or failed: launch starts the job<br/>waiting or to_prep: launch refused in its words"]
+    O -- no --> HELD["the state of its first held-back or blocked stage<br/>launch refused, held-back"]
+```
 
 Each of these states has its block word ([`web.md`](web.md) § 7.6),
 declared in each table's `[shows]`: *waiting*, *needs update*, *running*,

@@ -219,7 +219,7 @@ coordinate = "the coordinate {name} of each point, in {unit}"
 compared = "{study} in {a} and {b}: {cases} compared"
 array = "{observable} of {case}, over {over}: its largest difference {largest}, at {at}"
 solves = "each engine's solve of each case compared"
-named = "each case not compared, and why"
+named = "each observe stage whose observables are not compared, and why"
 # an array whose coordinates differ in the two engines, in place of its difference: named, never compared
 differ = "its coordinates differ"
 # the help of a column named by data: an engine's values; an array's coordinate's; a group's in each

@@ -80,7 +80,7 @@ chain behind it, each step with its layer and its owner, is
 | 3 | `project demos`, to see the examples work first; `project new bowtie --from laplace_square`, a template, or `--from` a project of theirs | places the demos under `demos/`, an out-of-date one replaced, the person's own files moved aside; copies a template or project whole, never over an existing project; on a new root, seeds the global material library | built |
 | 4 | writes each part as text — in their own editor, or the page's when the project is remote — the manual beside them: a study, naming no engine, with a validation card where they want femkit to report what the tools made; an observables part — `observables.toml` and `observe.py` — naming the studies it reads; `material import` brings a refractiveindex.info file in as a new material | each key of a template carries its help as its schema states it, the file's head naming the manual's chapter once | built; the validation card, H |
 | 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first error is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
-| 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study or a part it uses | built |
+| 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study, a part it uses or an observables part that reads it, or while an observables part does not load | built |
 | 7 | `job launch` on what prep wrote, or `bash job.sh` in a job's folder, with no femkit installed; `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages — the geometry in the study's own job, each mesh in its case's — with `--engine`, the engine's own route for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it | built on a workstation, for Elmer and NGSolve, NGSolve's from a component's own mesh too; its review's fixes J; the page's workflow view, G |
 | 8 | `study match STUDY --engine E` | says for each element whether the chosen engine's map writes it, or why the engine lacks it. A line the engine lacks holds back only the solves it concerns, already at `study prep`; every written line is shown in the solve's preview | `study match`, T's slice 5; the hold at prep and each stage's outcomes in `case show` and on its card, built |
 | 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each row of the engine's map whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
@@ -163,7 +163,7 @@ what it waits for. Each item's design stands in its entry below.
 
 1. [ ] **15b**, the builder (§ 3's "one builder"): its acceptance, slice 3
    built by it, is under way.
-2. [ ] **16**, slice 3: step 3 next, then steps 4 and 5, in series (§ 4,
+2. [ ] **16**, slice 3: step 4 next, then step 5, in series (§ 4,
    T, "Slice 3"); then **18b**, H, and **17**, slice 4; then **18**, slice
    5; **18c**, the science checks; **18d**, axisymmetric electrostatics.
 3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
@@ -266,11 +266,7 @@ has not given yet; such an item is built only after it.
       for word: 143 of the 727 quoted, counted 2026-12-18, most reworded in
       the plain-English rewrites; each quote brought to its contract's
       words, or the test to the rule that replaced it (the person,
-      2026-12-19: no audit of its own, the quotes on this list). Among
-      them, `tests/basic/test_workflow.py`'s
-      `test_result_show_of_a_prepped_study_with_no_result_yet_shows_each_cases_state`
-      quotes "a case with no result yet shows its state" as `models.md`
-      § 11.1's, where it is `result show`'s help, which § 11.1 never held.
+      2026-12-19: no audit of its own, the quotes on this list).
     - From slice 2's step 4b: the stage programs reading their arguments
       two ways, `programs/stages/check_report.py` and `check_mesh.py` by
       `argparse`, the others by counting `sys.argv`.
@@ -586,8 +582,10 @@ with what an interface, a body's material and a reading part's own
 translators need. Its potential solves in both engines already; this slice
 adds the rest. The person agreed its five steps on 2026-12-24 ("go
 ahead"). They are built in series, each with its acceptance; the slice's
-acceptance is theirs. Steps 1 and 2 are built: the documents, and the demo
-computing its five values in both engines.
+acceptance is theirs. Steps 1 to 3 are built: the documents; the demo
+computing its five values in both engines; and a mistake in the person's
+files refusing prep, held back the engine's alone, the state `blocked`, a
+job's open stages and one row for each observe stage that gave no values.
 
 - *Materials and groups in the input*: each body's properties taken at the
   case under each engine's own map (`materials.md`
@@ -596,22 +594,6 @@ computing its five values in both engines.
   `materials.md` § 8 marks nothing unbuilt, and Elmer's map has its
   `interface` row. Step 5's runs confirm it in both engines.
 
-3. [ ] **An observables part with an error, and a case not shown**
-   (`workflow.md` § 6): an observables part with an error holding back its
-   own observe stages, `part-errors`, by the held-back record and state,
-   with its own next steps (`jobs.md` § 5.5): none, its binding giving no
-   engine and its finding naming the part. Of `states/stage.toml`, it
-   builds the `held_back` state's sentence, which today speaks only of a
-   line its engine cannot take. What `result show` and `result compare` say
-   of a case not shown: one row for each of its observe stages, each
-   naming its observables part (`models.md` § 11.1). Today a case whose
-   two parts each failed reads two identical rows in each engine (found
-   at slice 2's close, 2026-12-24).
-   *Acceptance:* an observables part with an error holding back its own
-   observe stages, `part-errors`, each such stage `held_back`; a case
-   whose observe stages failed read by `result show` and `result compare`
-   as one row for each stage, naming its observables part
-   (`models.md` § 11.1). M.
 4. [ ] **The translate stage, its runner and the person's translators**
    (`workflow.md` §§ 2.4, 6): the `translator` part kind the translate
    kind brings, run in `postprocess` with the project's packages; the
@@ -636,7 +618,12 @@ computing its five values in both engines.
    for the test alone; a chained translator running after the one it takes
    from in its case's job; a standard form no chain reaches holding back
    that part's observe stages at prep, `form-unreached`, a warning, prep
-   exiting 0. M.
+   exiting 0; its case's job, that held-back stage before another part's
+   observe stage prepared and not run, reading that stage's state and
+   launched, the other stage running (`jobs.md` § 5.5, a job's open
+   stages); behind a held-back solve, its read, a translate stage and the
+   observe stage after it each reading `blocked`, each offering the
+   solve's prep (§ 5.5, row 2, through any blocked stage between). M.
 5. [ ] **The slice's close**: both demos prepped and run in Elmer and in
    NGSolve through femkit, confirming the first bullet in both engines;
    the manual brought to what the slice built, its pieces in *Open*,

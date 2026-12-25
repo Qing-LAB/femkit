@@ -316,8 +316,9 @@ Beside each word, `study flow` prints the stage's own state, more exactly:
 | state | word | it means |
 |---|---|---|
 | `held_back` | *needs attention* | prep wrote no folder for it: a line of its case is one its engine cannot take (A line its engine cannot take, below) |
+| `blocked` | *needs attention* | a stage it takes from is held back, or blocked in turn: it does not run in this engine, and offers what the held-back stage offers |
 | `in_job` | *waiting* | a job going holds it and has not reached it yet |
-| `waiting` | *waiting* | a stage it takes from is held back, or, in another job, has not finished — a mesh waiting on the geometry job, say |
+| `waiting` | *waiting* | a stage it takes from, in another job, has not finished — a mesh waiting on the geometry job, say |
 | `to_prep` | *needs update* | not prepared for this machine yet: `study prep` writes it |
 | `not_run` | *needs update* | prepared, not run: its job's next step — its launch, or, while a stage before it in the job waits, that stage's |
 | `running` | *running* | its run goes now |
@@ -329,8 +330,10 @@ stands.
 
 A **job** — the geometry job, or a case's, each a job folder under
 `jobs/` (below) — has two states of its own, which `job status` and
-`job list` show; otherwise it is in the state of its first stage that has
-not finished, and that says whether its launch is offered:
+`job list` show; otherwise it is in the state of its first stage it can
+still run — not finished, and neither held back nor blocked — and that says
+whether its launch is offered. A job whose every stage not finished is held
+back or blocked reads as the first of them, and offers no launch:
 
 | state | word | it means |
 |---|---|---|
@@ -585,7 +588,10 @@ function returned as 1.5e-08 m shows as `15 nm`, and a coordinate along
 your study's loop shows in the unit its axis is written in. Axes you step
 together (`[together]`, chapter 5) each show as a column of their own, so
 each row says the values that gave it. Every case's results, as `result
-show` prints them:
+show` prints them, with a row of its own under them for each observe
+stage that gave no values — its case not solved yet, the stage held back
+or not run, or its observables not read — naming its observables part,
+with the stage's state, or why its file does not read:
 
 ```text
 [result show] `potential_distribution` in `elmer`: 3 cases with results
@@ -826,9 +832,11 @@ table of its own gives every point, with A, B and A − B at each. Without
 one, each case holding an array has a next step that compares it so.
 Where the two engines hold an array at different coordinates, its row
 says so, and nothing of it is compared: femkit never resamples one onto
-the other. A case one engine has not solved, or whose observe stage has
-not run there, is named with that stage's state, and every other case is
-compared. Where an engine's mesh report cannot be read, that engine's row
+the other. An observe stage that gave no values in one engine — its case
+not solved there, the stage held back or not run, or its observables not
+read — is a row of its own, naming its observables part, with that
+stage's state, or why its file does not read: that part's observables
+are not compared for that case, and every other part's are. Where an engine's mesh report cannot be read, that engine's row
 says why in place of its mesh. `result compare` judges nothing — no
 tolerance, no verdict: what agreement means is yours to say. It changes
 nothing.
@@ -859,8 +867,9 @@ warnings reads:
 Each such solve reads *needs attention*, held back, in `study flow`,
 `case show` and on the page, each with the warning prep gave — the line
 and its reason — and `case show` says its lines `unsupported`. The read
-and observe stages that take from it read *waiting* on it. Its case's job
-names it held back and runs it not, nor the stages that take from it. Its
+and observe stages that take from it read *needs attention* too,
+`blocked`, and offer what it offers. Its case's job names it held back and
+runs it not, nor the stages that take from it; it runs every other stage. Its
 one next step is the study's prep, asking for the engine — `ENGINE` above
 — among the others whose map takes every line of the case, here Elmer
 alone, the one choice the page offers; where none does, it offers no step,
@@ -1038,6 +1047,13 @@ solves already made:
 femkit study prep --project square potential_distribution --engine elmer
 femkit study flow --project square potential_distribution --engine elmer
 ```
+
+A mistake stops the study until you fix it. While a part the study uses,
+or an observables part that reads it, has an error, or any observables
+file cannot be read, `study prep` refuses and writes nothing, and so do
+`study flow`, `result show` and `result compare` of that study: each names
+the part to fix (chapter 4). What already ran stays where it is, and shows
+again once the part is fixed.
 
 ## A study's name
 

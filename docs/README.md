@@ -479,7 +479,9 @@ Written on each machine by `femkit schema docs`, and never kept in git
   observables come after the study, the person's script on each case's
   solve, in `postprocess`, every declared output kept as netCDF; amends
   0002, 0008, 0011, 0012, 0016, 0019, 0020, 0021 and 0022; amended by 0027,
-  0032, 0033, 0034, 0036 and 0037.
+  0032, 0033, 0034, 0036 and 0037, and by the person's decision
+  (2026-12-25): an error in an observables part refuses the prep of each
+  study it reads, and holds back no stage.
 - [`decisions/0027-the-translation.md`](decisions/0027-the-translation.md)
   — the translation: the person's files and the flowchart are the
   calculation's structure, engine-neutral, and its stages, folders and jobs
@@ -491,7 +493,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   and by the person's decision: a row writes its line or says why the
   engine lacks it, and no row is tied to a measured run; NGSolve takes
   lengths in your drawn unit, and the scaling goes to metres for every
-  engine.
+  engine; held back is only what the engine cannot take, and an error in
+  a part, a reading part's among them, refuses prep (2026-12-25).
 - [`decisions/0028-one-root-demos-no-test-switches.md`](decisions/0028-one-root-demos-no-test-switches.md)
   — one root for femkit's files, `FEMKIT_HOME`, every folder derived from it,
   only the projects root and the `femkit` link outside it; a test, a check

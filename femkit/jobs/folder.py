@@ -296,12 +296,11 @@ class RunFolder:
             at = door.stage_at(self.ctx, folder)
             entry = self.held_back().get(at[2]) if at is not None else None
             held, solvers = (tuple(entry.findings), tuple(entry.solvers)) if entry is not None else ((), ())
-        stopped = [s for s in (self.stage(x) for x in takes) if s.facts.held_back]   # held back first (§ 5.5)
-        waiting = [s for s in (self.stage(x) for x in sources) if not stages.finished(s) and s not in stopped]
+        blocked = tuple(s for s in (self.stage(x) for x in takes) if stages.stopped(s))      # § 5.5, row 2
+        waiting = tuple(s for s in (self.stage(x) for x in sources) if stages.is_open(s))     # row 4
         f = stages.StageFacts(project=self.project, study=self.study, machine=self.machine, folder=folder, there=there,
                        stage=placement.address if placement is not None else self.address(folder), job=job,
-                       prepared=prepared.reads, newest=newest,
-                       waits_on=(*stopped, *waiting),
+                       prepared=prepared.reads, newest=newest, blocked_by=blocked, waits_on=waiting,
                        ahead=self._ahead(folder, job) if there else None, in_job=self._in_job_of(job, newest),
                        refreshed=self._refreshed(prepared, newest),
                        engine=engine if engine is not None else self.engine, held_back=held, solvers=solvers,
@@ -317,24 +316,25 @@ class RunFolder:
 
     def _takes(self, folder: Path) -> tuple[Path, ...]:
         """Each stage the stage in ``folder`` takes from, in any job, by its folder: the stage folder that
-        made each file its request shares (jobs.md § 2) — what a stage held back holds it waiting on
-        (§ 5.5, row 3)."""
+        made each file its request shares (jobs.md § 2) — what a stage held back or blocked blocks it on
+        (§ 5.5, row 2)."""
         return tuple(dict.fromkeys(_key(folders.at(folder, share.folder)) for share in self.request(folder).shares))
 
     def _ahead(self, folder: Path, job: Path | None) -> states.Seen | None:
-        """The first stage of its job, before the stage in ``folder`` in its order, whose newest run has
-        not finished — whose next steps are the job's, where the stage is prepared and not run (jobs.md
-        § 5.5, row 5); none where every stage before it finished, or its job's request does not read."""
+        """Its job's first open stage before the stage in ``folder``, in its order (`stages.is_open`) —
+        whose next steps are the job's, where the stage is prepared and not run (jobs.md § 5.5, row 6);
+        none where it has none before it, or its job's request does not read."""
         me = _key(folder)
         for other in self.members(job) if job is not None and job.is_dir() else ():
             if other == me:
                 return None
-            if self.finished(other) is None:
-                return self.stage(other)
+            seen = self.stage(other)
+            if stages.is_open(seen):
+                return seen
         return None
 
     def _in_job_of(self, job: Path | None, newest: runs.RunSeen | None) -> bool:
-        """Whether a job going holds the stage and has not started its run (jobs.md § 5.5, row 2): the
+        """Whether a job going holds the stage and has not started its run (jobs.md § 5.5, row 3): the
         job goes — or was started on another host and may — its newest run did not finish, or the job
         was launched `--cold`, which runs it again, and that run, if there is one, started before the
         job's newest start: it names an earlier start of the job (`job_start`), or, a run that names
@@ -353,7 +353,7 @@ class RunFolder:
 
     def _refreshed(self, prepared: Read, newest: runs.RunSeen | None) -> bool:
         """Whether prep refreshed the stage's programs since its newest run finished (jobs.md §§ 3, 5.5,
-        row 6): its folder's `prepared.json` records another SHA-256 of femkit's zip, or of the run
+        row 7): its folder's `prepared.json` records another SHA-256 of femkit's zip, or of the run
         script that runs it, than that run's copy of it — the two a refresh writes together."""
         if newest is None or not newest.finished:
             return False
@@ -372,20 +372,20 @@ class RunFolder:
         for a job prep has not written yet, or whose request does not read, its stages as placed,
         ``placed``, and its name, ``name`` — no request, and going as the one test answers for its
         folder, which needs none: a job prep has not written has no start; one going is `running`;
-        any other is in the state of its first stage not finished, or of its last where each
-        finished."""
+        any other is in the state of its first open stage, else of its first held-back or blocked
+        stage (`stages.first`), or of its last where each finished."""
         return self._once("job", folder, lambda: self._job(folder, placed, name))
 
     def _job(self, folder: Path, placed: Sequence[Path], name: str | None) -> states.Seen:
         req = self.asked(folder)
         if req is not None:
             seen = tuple(self.stage(f) for f in self.members(folder))
-            first = next((s for s in seen if not stages.finished(s)), None)
             f = stages.JobFacts(folder=folder, name=req.name, request=req, going=going(self.ctx, folder), stages=seen,
-                         first=first)
+                         first=stages.first(seen))
         else:          # not written yet, or its request does not read: it goes by its start records (jobs.md § 5.1)
             seen = tuple(self.stage(p) for p in placed)
-            first = next((s for s in seen if not stages.finished(s)), seen[-1] if seen else None)
+            first = stages.first(seen)
+            first = first if first is not None or not seen else seen[-1]
             f = stages.JobFacts(folder=folder, name=name or folder.name, request=None, going=going(self.ctx, folder),
                          stages=seen, first=first)
         address = str(Job(self.study, self.machine, f.name)) if self.study and self.machine else str(folder)

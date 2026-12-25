@@ -1,14 +1,15 @@
 """A part's state (projects.md § 8): observed, never stored, by the rules
 `femkit/data/states/part.toml` declares over the facts gathered and named here — whether the
-part's file loads, the errors `project check` has on it, and, for a study, whether a part it uses
-has one, the parts a study uses told by a layer above the door, since only it reads a study; a
+part's file loads, the errors `project check` has on it, and, for a study, whether a part it uses,
+or one reading it, has one, or any part of a kind naming the studies it reads does not load — those
+parts told by a layer above the door, since only it reads a study; a
 warning or a note changes no state — and its next steps, the rows its state's table gives it: a
 study whose cases `study prep` can make, its prep, asking the engine of those that can solve it,
 which that layer says too, since only it reads a study's cases — none of them while an error stands
 anywhere in the project, the first error being the project's next step: the one filter every reader
 of the parts' steps reads through (`observe`). The errors on a part are one predicate, `errors`: its
-state reads it, a study's state reads it on each part the study uses, and so does what refuses the
-prep of a study that uses the part (models.md § 5.3) — the findings on it, by their subject (`on`).
+state reads it, a study's state reads it on each of those parts, and so does what refuses the
+study's prep (models.md §§ 5.2, 5.3) — the findings on it, by their subject (`on`).
 A project's state is a count over its parts, never a machine of its own.
 
 A project folder — the folder a project is, under the projects root — is another subject: what may
@@ -43,7 +44,8 @@ class PartFacts:
     loads: bool          # its file loads
     errors: int          # the errors on it
     project: str         # its project, by its name: what its steps name
-    uses_errors: bool             # for a study, a part it uses has an error on it; false for any other
+    uses_errors: bool             # for a study, a part it uses or that reads it has an error on it, or an
+                                  # observables part does not load (`cases.broken`); false for any other
     prepares: str | None = None   # for a study whose cases `study prep` can make, its name; none for any other
     engines: tuple[str, ...] | None = None   # for such a study, the engines that can solve it: what its prep's
                                              # engine may be; none where that cannot be told, or for any other
@@ -65,8 +67,8 @@ def on(opened: Opened, part: ProjectPart, issues: Iterable[Issue]) -> list[Issue
 
 def errors(opened: Opened, part: ProjectPart, issues: Iterable[Issue]) -> list[Issue]:
     """The errors among ``issues`` on ``part`` (`on`): what stops what it would stop — its state
-    `errors`, and the prep of a study that uses it (projects.md § 8; models.md § 5.3). A warning or
-    a note stops nothing."""
+    `errors`, and the prep of a study that uses it or that it reads (projects.md § 8; models.md §§ 5.2,
+    5.3). A warning or a note stops nothing."""
     return [i for i in on(opened, part, issues) if i.severity == "error"]
 
 
@@ -74,8 +76,9 @@ def facts(opened: Opened, part: ProjectPart, issues: Iterable[Issue], prepares: 
           broken: Iterable[str]) -> PartFacts:
     """The part's facts, from the project as opened, the findings on its parts, the studies whose
     cases `study prep` can make, by their addresses, each with the engines that can solve it — none
-    where that cannot be told — and the studies a part they use has an error on, ``broken``, by
-    their addresses: what the models domain, which reads a study, tells (models.md § 5.3)."""
+    where that cannot be told — and the studies a part they use, or one reading them, has an error
+    on, or that an observables part that does not load stops, ``broken``, by their addresses: what
+    the models domain, which reads a study, tells (`cases.broken`; models.md §§ 5.2, 5.3)."""
     mine = on(opened, part, issues)
     held = prepares.get(str(part.address))
     return PartFacts(loads=part.data is not None, errors=sum(i.severity == "error" for i in mine),
@@ -96,8 +99,8 @@ def observe(ctx: Context, opened: Opened, issues: Iterable[Issue], prepares: Map
     """Each part as the opened project shows it, by its address — its state, its word and its next
     steps, in the one shape every view gives (`states.Seen`; core.md § 7) — from the project's findings
     ``issues``, the studies whose cases `study prep` can make, ``prepares``, by their addresses,
-    each with the engines that can solve it, which its prep asks of, and the studies a part they use
-    has an error on, ``broken``, by their addresses — every part's next steps none while an error stands among ``issues``
+    each with the engines that can solve it, which its prep asks of, and the studies in `uses_errors`,
+    ``broken``, by their addresses (`facts`) — every part's next steps none while an error stands among ``issues``
     (`erred`): the one filter of `project check`, `project graph`, `study list` and `case list`
     (projects.md § 8). Not ``filtered``, each part's next steps are its own row's, whatever stands
     elsewhere: a change's impact, whose line about a study waits for that study's prep (workflow.md

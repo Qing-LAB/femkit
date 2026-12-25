@@ -574,8 +574,9 @@ def test_a_finished_stage_of_a_job_going_is_held_only_where_the_job_runs_it_agai
     """Fails if, while a stage's job goes again, its finished stage reads `in_job` — offering the job's
     cancel — rather than its newest run's `finished`, where the job keeps it; or reads otherwise than
     `in_job` where the job was launched `--cold`, which runs it again; a stage that has not finished
-    reading `in_job` either way (jobs.md § 5.5, row 1: "a job still going holds it, its newest run did
-    not finish, or the job was launched `--cold`, and it has not started its run"; § 4.2: "kept")."""
+    reading `in_job` either way (jobs.md § 5.5, row 3: "a job still going holds it, its newest run did
+    not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started
+    its run"; § 4.2: "kept")."""
     jobs = jobs_of(prepped())
     case = jobs["size-0.1m-elmer"]
     mesh, convert, *_ = stage_folders(case)
@@ -1033,11 +1034,7 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
     warning, naming its state")."""
     jobs = jobs_of(prepped())
     geometry = stage_folders(jobs["geometry"])[0]
-    made = kit.finished_run(geometry)                       # run-001, its end rewritten: it failed
-    (made / files().record("finished")).unlink()
-    (made / files().name("ended")).unlink()
-    persist.write_json(made / files().name("ended"), {"schema": documents.schema(documents.ENDED), "status": 1,
-                                                       "time": "2026-01-01T00:00:00+00:00", "reason": None})
+    made = kit.failed_run(geometry)                         # run-001, it failed
     kit.finished_run(geometry)                              # run-002, the newest, finished
     case = jobs["size-0.1m-elmer"]
     launched_ = apply("job.launch", job=str(case), run=str(made), foreground=True)
@@ -1054,6 +1051,7 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
     ("in-job", (Refused, "in-job")),
     ("not-allowed", (Refused, "not-allowed")),
     ("waiting", (Refused, "waiting")),
+    ("held-back", (Refused, "held-back")),
     ("not-this-machine", (Refused, "not-this-machine")),
     ("wall", (UsageError, None)),
     ("from-not-taken", (UsageError, "from-not-taken")),
@@ -1061,10 +1059,16 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
 def test_launch_refuses_what_its_table_names_and_opens_no_run(laplace, here, case, refusal):
     """Fails if a launch opens a run where § 5's table refuses it, each in its own words: no job
     folder there — a stage's folder among them; a job going; one every stage of which finished; one
-    whose first stage not finished waits on another job's; another machine's; a wall in a scheduler's
-    two-part spelling; `--from` naming no run of a stage the job takes from (jobs.md § 5's table)."""
-    jobs = jobs_of(prepped())
-    geometry, case_job = jobs["geometry"], jobs["size-0.1m-elmer"]
+    whose first open stage waits on another job's; one whose every stage not finished is held back or
+    blocked — prepped in NGSolve, its solve held back, every stage before it finished; another
+    machine's; a wall in a scheduler's two-part spelling; `--from` naming no run of a stage the job
+    takes from (jobs.md § 5's table; § 5.5: "otherwise: every stage that keeps row 4 from holding is
+    held back or blocked", "refused in its words: `held-back`")."""
+    if case == "held-back":
+        kit.iterative(laplace)
+    engine = "ngsolve" if case == "held-back" else ENGINE
+    jobs = jobs_of(prepped(engine=engine))
+    geometry, case_job = jobs["geometry"], jobs[f"size-0.1m-{engine}"]
     target, more = geometry, {}
     if case == "no-request":
         target = stage_folders(geometry)[0]
@@ -1073,6 +1077,11 @@ def test_launch_refuses_what_its_table_names_and_opens_no_run(laplace, here, cas
     elif case == "not-allowed":
         kit.finished_run(stage_folders(geometry)[0])
     elif case == "waiting":
+        target = case_job
+    elif case == "held-back":                            # every stage before its held-back solve finished
+        ordered = stage_folders(case_job)
+        for folder in (*stage_folders(geometry), *ordered[:[f.parent.name for f in ordered].index("solve")]):
+            kit.finished_run(folder)
         target = case_job
     elif case == "not-this-machine":
         kit.rewrite(geometry / files().name("machine"), f'identity = "{dirs.host()}"',
@@ -1095,7 +1104,7 @@ def test_a_stage_not_run_offers_what_its_job_offers_never_a_launch_its_job_refus
     """Fails if a stage prepared and not run, in a case's job whose mesh waits on the geometry,
     offers its own job's launch — which that job refuses, `waiting` — rather than what the job's own
     state allows, the geometry job's launch; or, once the geometry finished, anything but its job's
-    launch (jobs.md § 5.5, row 5: "its job's: what the job's own state allows (`job.toml`), so a
+    launch (jobs.md § 5.5, row 6: "its job's: what the job's own state allows (`job.toml`), so a
     stage never offers a launch its job refuses")."""
     jobs = jobs_of(prepped())
     case = jobs["size-0.1m-elmer"]

@@ -94,7 +94,7 @@ on the page shows, and beside it its **state**, which the word stands for:
 | *up to date* | `complete` | the file reads, and nothing is wrong with it; a warning or a note leaves a part up to date |
 | *needs attention* | `errors` | the file reads, and `project check` found an error in it |
 | *needs attention* | `unloadable` | the file cannot be read; its findings say why |
-| *needs attention* | `uses_errors` | a study whose own file is fine, but a part it uses cannot be read or has an error; the error stays on that part, and the study is `complete` again once that part is fixed |
+| *needs attention* | `uses_errors` | a study whose own file is fine, but a part it uses, or an observables part that reads it, cannot be read or has an error, or any observables part cannot be read; the error stays on that part, and the study is `complete` again once that part is fixed |
 
 For each study, the last column names the engines that can solve it
 (chapter 3). The study names none itself; you choose one when you prep it —
@@ -123,7 +123,7 @@ Each finding opens with its mark:
 
 | mark | kind | means |
 |---|---|---|
-| `x` | **error** | something is wrong: `study prep` refuses every study that uses this file until it is fixed |
+| `x` | **error** | something is wrong: `study prep` refuses every study that uses this file, or that this observables file reads, until it is fixed |
 | `!` | **warning** | probably not what you meant, though it stops no calculation but its own: a file femkit ignores, a study the project file does not name |
 | `-` | **note** | something to know: a value not computed yet, or what was left out |
 
@@ -216,15 +216,15 @@ and gives the closest name it found as `right:`. Fix it:
 ```console
 $ femkit project check
 [project check] `layers`: 1 error, 2 warnings; the first is the next step
-  section      part                          file                                           shows            state     engines that can solve it
+  section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
   Component    component:slab                components/slab/component.toml                 up to date       complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
-  Study        study:fine                    studies/fine.toml                              up to date       complete  elmer, ngsolve
-  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Study        study:fine                    studies/fine.toml                              up to date       complete     elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `defs.groups.lower.name` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
@@ -324,6 +324,11 @@ $ femkit project check
 
 Every other file is still read and checked: one broken file never hides the
 findings in the others.
+
+An observables file that does not read stops every study, not only those
+it reads: it names the studies it reads in its own file, so femkit cannot
+tell which study it serves until it reads again. Each study is
+`uses_errors` meanwhile, and `study prep` refuses it.
 
 ## The project as a graph — `project graph`
 

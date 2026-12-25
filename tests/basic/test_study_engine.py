@@ -5,8 +5,7 @@ its groups, a finding; a recipe's key a mesher's table could hold, one finding a
 that can solve a study shown as a fact, and alone offered as the engine its prep asks for; a part's
 file stating another shape not loading; a mesh recipe writing `mesher` not loading;
 the observables part — a folder, its file and its script read without running it, ranked after
-the studies it reads, the wire from each study to it; and an error in it holding back nothing a
-study makes. On copies of the templates."""
+the studies it reads, the wire from each study to it. On copies of the templates."""
 
 from __future__ import annotations
 
@@ -316,21 +315,6 @@ def test_the_wire_runs_from_each_study_into_the_observables_part_that_reads_it(l
     graph = kit.run("project.graph", project="laplace_square").graph
     wired = {(w.source, w.target, w.target_port) for w in graph.wires if w.target == "observables:midpoint_potential"}
     assert ("study:potential_distribution", "observables:midpoint_potential", "studies") in wired
-
-
-def test_an_error_in_an_observables_part_holds_back_no_study_it_reads(laplace, this_machine):
-    """Fails if an error in an observables part stops `study prep` making the cases of a study it
-    reads and every other stage — it is no part a study uses — or prep makes its observe stages, or
-    says no warning `part-errors` naming it as what holds them back (models.md §§ 5.2, 5.3;
-    workflow.md §§ 6, 7)."""
-    kit.rewrite(laplace / f"{PART}/observables.toml", 'unit = "V"', 'unit = "Volt"')
-    assert at(checked(), "bad-unit")
-    outcome = kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
-    assert len(outcome.added) == 3
-    kinds = {r.stage.split("/")[1] for r in outcome.stages}
-    assert {"geometry", "mesh", "solve", "read"} <= kinds and "observe" not in kinds
-    assert [(i.severity, i.subject) for i in outcome.issues if i.code == "part-errors"] == [
-        ("warning", "observables:midpoint_potential")]
 
 
 def test_a_finding_in_observe_py_is_its_parts(laplace):

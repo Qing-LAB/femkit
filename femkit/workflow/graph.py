@@ -65,12 +65,11 @@ from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, S
 from femkit.programs.engines import form, parsing
 from femkit.programs import documents
 from femkit.models import axes, cases, inputs, scripts
-from femkit.models.study import PhysicsStep, Study, cites, mesh_given, solvers
-from femkit.models.parts import called
+from femkit.models.study import PhysicsStep, Study, cites, mesh_given, readers, solvers
 from femkit.projects import state
 from femkit.projects.addresses import Address, Stage
 from femkit.projects.checking import Checking
-from femkit.projects.door import Opened, ProjectPart, case_file, finding
+from femkit.projects.door import Opened, ProjectPart, case_file
 from femkit.workflow import identity
 
 NO_INPUT = "no-input"   # the study's mesh the engine has no route to (workflow.md § 2.2)
@@ -164,16 +163,14 @@ class Made:
 @dataclass
 class Derived:
     """A study's stages for one engine: each by its address, in the order its cases need them — a
-    stage before every stage that takes from it; each case's stages; the study's findings; the
-    engines that can solve it; the cases they are made for; and, once its run facts are laid over
-    them, the machine (`on`)."""
+    stage before every stage that takes from it; each case's stages; the engines that can solve it;
+    and the cases they are made for."""
 
     opened: Opened
     study: ProjectPart
     engine: str
     stages: dict[str, Made]
     cases: list[tuple[str, list[str]]]
-    issues: list[Issue]
     engines: list[str] | None = None
     made: list[cases.MadeCase] = field(default_factory=list)
 
@@ -383,15 +380,15 @@ def _outputs(k: Context_, kind: StageKind, tool: Tool | None, writer_input: Any,
 
 
 def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_now: list[cases.MadeCase],
-           engine: str, found: list[Issue]) -> Derived:
+           engine: str) -> Derived:
     """The stages the cases ``study`` makes now need — written by `study prep` or not — for the
     engine ``engine`` alone, with no machine (workflow.md §§ 3, 4): for each case, `stages.toml`'s
     phases in order, each by the kinds that realise it for every engine or the stages the engine's
     route composes for it, each kind's stages as its `per` makes them, each slot from its
     declared source — no engine's input written, which prep alone writes (workflow.md § 4); refused,
-    the one reason why they cannot form, where a part of them cannot be made. A part reading the
-    study with an error among ``found``, every finding of the one check, brings no stage: its own
-    are held back, a warning `part-errors` each (`_held_back`; workflow.md § 6)."""
+    the one reason why they cannot form, where a part of them cannot be made. Every part reading the
+    study brings its stages: one with an error has refused the cases already (`cases.ready`;
+    workflow.md § 6)."""
     k = Context_(stages=catalogue.stages(ctx), engine=engine, definition=c.engines[engine],
                  artifacts=catalogue.artifacts(ctx), programs=catalogue.programs(ctx),
                  declared=lambda kind: catalogue.declared(ctx, kind))
@@ -408,8 +405,6 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                                check=tuple(state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
                                formulations=c.formulations, dimensions=c.dimensions, whole=c.whole)
     reading, read_after = readers(opened, study), _read_after(k, given)
-    held = [r for r in reading if state.errors(opened, r, found)]
-    reading = [r for r in reading if r not in held]
     origin = [*(str(p.address) for p in physics.values()), str(component.address)]   # what a solve's writer
     #   input is read from
     stages: dict[str, Made] = {}
@@ -471,22 +466,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                     chain.append(stage(m, chain, kind_name, kind, named, part))
         order.append((m.id, list(dict.fromkeys(s.address for s in chain))))
     return Derived(opened=opened, study=study, engine=engine, stages=stages, cases=order,
-                   issues=[_held_back(ctx, opened, r, study) for r in held], engines=solvers(c, study),
-                   made=list(made_now))
-
-
-#: The warning of a part that reads a study and has an error: its own stages of the study are held
-#: back, every other stage made (workflow.md §§ 6, 7; models.md § 5.2).
-PART_ERRORS = "part-errors"
-
-
-def _held_back(ctx: Context, opened: Opened, part: ProjectPart, study: ProjectPart) -> Issue:
-    """The warning `part-errors` of ``part``, which reads ``study`` and has an error: what holds its
-    stages of the study back, its next step `project check` (workflow.md § 7)."""
-    return finding(opened, part.address, code=PART_ERRORS, severity="warning",
-                        sentence=say("{part} has errors, so its stages of {study} are held back until they are fixed",
-                                     part=called(part.address), study=study.address.name),
-                        next=state.checking(ctx, opened.project.root, opened.layout, opened.project, opened))
+                   engines=solvers(c, study), made=list(made_now))
 
 
 def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[identity.Record, cases.Case], Any]:
@@ -586,7 +566,7 @@ def formed(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, found:
     refuse it, which every reader says the same way: prep and `study flow` refuse with it, a job's
     next steps are its next steps, a save's impact says it and compares no stage."""
     made, waits = cases.makes(ctx, c, study, found, source)
-    return [derive(ctx, opened, c, study, made, e, found) for e in engines], cases.waiting(c, study, waits)
+    return [derive(ctx, opened, c, study, made, e) for e in engines], cases.waiting(c, study, waits)
 
 
 def _leading(start: Made, target: Made) -> list[Made]:
@@ -612,21 +592,6 @@ def _physics(c: Checking, study: ProjectPart) -> dict[str, ProjectPart]:
     """Each physics the study's steps name, by its name: one for each step, as your study names it."""
     return {s.physics: cites(c.opened, "physics", s.physics, PhysicsStep)
             for s in study.data.steps.values()}
-
-
-def readers(opened: Opened, study: ProjectPart) -> list[ProjectPart]:
-    """Each part whose reading relation, as the layout declares it, names the study (workflow.md
-    § 2.1, `per = reader`), in the reading order: what brings the stages of a kind `per` reader, and
-    what prep's basis holds the files of beside the parts the study uses (workflow.md § 7)."""
-    out = []
-    for kind_name, kind in opened.layout.kinds.items():
-        if kind.reads is None:
-            continue
-        for part in opened.parts.values():
-            if part.address.kind == kind_name and part.data is not None \
-                    and study.address.name in getattr(part.data, kind.reads, ()):
-                out.append(part)
-    return out
 
 
 # ------------------------------------------------------------------ the graph document

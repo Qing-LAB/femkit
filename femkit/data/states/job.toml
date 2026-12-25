@@ -5,9 +5,10 @@
 # its wall not passed;
 # `all_finished`, every stage of it has a finished newest run. The first rule that holds gives the
 # state. Where none holds, as for a job that ended with a stage not finished, the job is in the
-# state of its first stage, in its order, that has not finished (`stage.toml`), with that table's
-# actions, words and refusals. No state of a job is stored: each read derives it anew from its start,
-# end and cut-off records, and its stages' runs.
+# state of its first open stage, in its order — not finished, neither held back nor blocked — or,
+# where it has none, of its first held-back or blocked stage, as `job.sh` runs past them (jobs.md
+# §§ 4.2, 5.5; `stage.toml`), with that table's actions, words and refusals. No state of a job is
+# stored: each read derives it anew from its start, end and cut-off records, and its stages' runs.
 past = "stage"
 
 [states]

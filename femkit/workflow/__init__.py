@@ -11,6 +11,8 @@ Its modules, each the one home of what it names:
                  to it (§§ 2.2, 3, 4)
 - `identity`   — a stage's record — `stage.json`, its model, written and read there alone — and
                  its ID (§ 4)
+- `held_back`  — the study's held-back record: each stage prep held back, with the findings that
+                 hold it back and its record (§ 6)
 - `chosen`     — what a command on one study's stages chooses first: the engine, and the study's
                  stages in it (§ 7)
 - `impact`     — a change's impact, the comparisons that read no run: one file's new text
@@ -29,6 +31,6 @@ geometry's promise, a finished run no longer used, a job still going — are the
 The stage kinds, artifacts, meshers, converters and each engine's route it reads are the shipped
 definitions (`femkit/definitions/stages.py`, `meshers.py`); the programs a stage runs, by their
 paths in `programs.toml`, under `femkit/programs/`. `project check` reads no stage: the models domain
-declares it (models.md § 11.1). Not built yet: the translate stages and the held-back stages (plan
-§ 4, T).
+declares it (models.md § 11.1). Not built yet: the translate stages, and a stage held back by a form
+no chain of output translators reaches (plan § 4, T, slice 3, step 4).
 """

@@ -11,8 +11,8 @@ converged. Only its report writes them, each number by the one writer of a numbe
 (`sentence.number_text`), each column named by data (`view.column`) its help one of the operation's
 own lines. The fields both commands' rows hold are
 each declared once, on a model the rows build on; the cases each shows are chosen by one selection,
-`_cases`, every case or the one `CASE` names; and the table of the cases with no result yet is
-written by one function, `_waiting`.
+`_cases`, every case or the one `CASE` names; and the table of the observe stages that gave no
+values is written by one function, `_waiting`.
 
 `result show`: for one case, a row for each observable, and an array as a table of its own, a column
 for each coordinate along each dimension — a dimension's own, or each axis of a group stepping
@@ -29,9 +29,11 @@ with its elements as the engine's mesh report its observe run took holds them, o
 does not read, the finding that says why. It judges nothing. Its stages are found by the study's
 workflow graph in each engine, through the workflow's one public way (`chosen.flowed`), the cases
 made once for every engine named, in the run folder of the machine chosen as prep chooses it
-(`--machine`, `jobs.prepare.machine`). A case the engine has not solved, or whose observe stage has
-not run, is named with its stage's state, never shown empty or compared; one whose observables do
-not read with the finding that says why, `unreadable`.
+(`--machine`, `jobs.prepare.machine`). Each observe stage that gave no values — one not finished,
+as when the engine has not solved its case — is a row of its own, naming its observables part, with
+its state, never shown empty or compared; one whose observables do not read, with the finding that
+says why, `unreadable`. In `result compare`, that part's observables are not compared for that
+case, and every other part's are.
 """
 
 from __future__ import annotations
@@ -123,11 +125,14 @@ class Unread(Model):
 
 
 class NoResult(Unread):
-    """A case with no result yet (models.md § 11.1): its observe stage's word and state."""
+    """An observe stage of a case that gave no values (models.md § 11.1): its observables part, and its
+    word and state."""
 
-    shows: str = Field(default="", description="for a case with no result yet, its observe stage's word, as its "
-                                               "card shows it", json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(default="", description="for a case with no result yet, its observe stage's state")
+    part: str = Field(default="", description="for an observe stage that gave no values, its observables part, by its "
+                                              "address", json_schema_extra={"doc": "projects.md § 5"})
+    shows: str = Field(default="", description="for an observe stage that gave no values, its word, as its card shows "
+                                               "it", json_schema_extra={"doc": "web.md § 7.6"})
+    state: str = Field(default="", description="for an observe stage that gave no values, its state")
 
 
 class AtCoordinates(Model):
@@ -155,7 +160,7 @@ class StudyResults(Result):
 # ------------------------------------------------------------------ result show (models.md § 11.1)
 
 class ResultRow(NoResult, OfSolve, OfObservable, AtPoint):
-    """One observable of one case, or a case with no result yet (models.md § 11.1)."""
+    """One observable of one case, or an observe stage of a case that gave no values (models.md § 11.1)."""
 
     value: Number | None = Field(default=None, description="its value, a number in its unit, a complex one "
                                  "`[real, imaginary]`; for an array, the dimensions it lies over",
@@ -177,8 +182,8 @@ class ResultArray(OfArray, OfCase):
 
 class ResultShow(StudyResults):
     engine: str = Field(description="the engine whose results are shown")
-    rows: list[ResultRow] = Field(default_factory=list, description="each observable of each case, or why a case has "
-                                                                    "none yet")
+    rows: list[ResultRow] = Field(default_factory=list, description="each observable of each case, and each observe "
+                                                                    "stage of a case that gave no values, and why")
     arrays: list[ResultArray] = Field(default_factory=list, description="for one case, each array observable whole, "
                                       "in a table of its own", json_schema_extra={"doc": "models.md § 11.1"})
 
@@ -186,9 +191,9 @@ class ResultShow(StudyResults):
     def report(self) -> view.Report:
         """For one case, a row for each of its observables; for every case, a row for each case,
         each observable a column named by it (models.md § 11.1); then each array whole, a column for
-        each coordinate and one for its value; then each case with no result yet, with its stage's
-        state, or the finding that says why its observables do not read — each number written by the
-        one writer of a number."""
+        each coordinate and one for its value; then each observe stage that gave no values, with its
+        observables part and its state, or the finding that says why its observables do not read —
+        each number written by the one writer of a number."""
         shown = [r for r in self.rows if r.observable]
         waiting = [r for r in self.rows if not r.observable]
         blocks: list[Any] = [view.Text(text=reports.line(RESULT_SHOW, "results", study=self.study, engine=self.engine,
@@ -250,16 +255,28 @@ def _value(r: ResultRow) -> Any:
 
 
 def _waiting(rows: list[Any], *more: str) -> view.Table:
-    """Each case with no result yet — not solved, its observe stage not run, or its observables not
-    reading — as `result show` and `result compare` both say it, one table (models.md § 11.1): its
-    ID, its point, ``more`` of its row's fields — `result compare`'s engine — its observe stage's word
-    and state, and, where one does not read, the finding that says why, a column of its own. Each
-    row a model holding a case at its point with no result (`AtPoint`, `NoResult`)."""
+    """Each observe stage that gave no values — not finished, as when its case is not solved, or its
+    observables not reading — a row of its own, as `result show` and `result compare` both say it,
+    one table (models.md § 11.1): its case's ID, its point, ``more`` of its row's fields — `result
+    compare`'s engine — its observables part, its word and state, and, where one does not read, the
+    finding that says why, a column of its own. Each row a model holding a case at its point with no
+    result (`AtPoint`, `NoResult`)."""
     found = any(r.finding for r in rows)
     return view.Table.of(type(rows[0]), [{"case": cases.short(r.case), "point": _point(r.point),
-                                          **{k: getattr(r, k) for k in more}, "shows": r.shows, "state": r.state,
-                                          **({"finding": _said(r)} if found else {})} for r in rows],
-                         "case", "point", *more, "shows", "state", *(["finding"] if found else []))
+                                          **{k: getattr(r, k) for k in more}, "part": r.part, "shows": r.shows,
+                                          "state": r.state, **({"finding": _said(r)} if found else {})} for r in rows],
+                         "case", "point", *more, "part", "shows", "state", *(["finding"] if found else []))
+
+
+def _gave_none(r: Reading) -> list[dict[str, Any]]:
+    """The fields of each row an observe stage gives where it gave no values (models.md § 11.1), the
+    one maker of them both commands' rows read (`NoResult`, `Unread`): its observables part, with its
+    word and state where it has not finished; or, for each of its files whose observables do not read,
+    the finding that says why. None where it gave values."""
+    observables = str(r.stage.part.address)
+    if r.run is None:
+        return [{"part": observables, "shows": r.now.word or "", "state": r.now.state.value}]
+    return [{"part": observables, "finding": h} for h in r.held if isinstance(h, Issue)]
 
 
 def _said(r: Unread) -> Any:
@@ -334,8 +351,8 @@ def _cases(req: ResultShowRequest | ResultCompareRequest, made: list[cases.MadeC
 @operation(RESULT_SHOW, result=ResultShow)
 def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
     """Show a study's observables in one engine. Every case's, or one's with its arrays whole, in
-    the study's display units, with whether it converged; a case with no result yet shows its
-    state. Changes nothing but the record of an ended job."""
+    the study's display units, with whether it converged; each observables part of a case with no
+    result yet shows its state. Changes nothing but the record of an ended job."""
     opened, c, part, (derived,), _ = chosen.flowed(req, ctx, RESULT_SHOW)
     t = prepare.machine(req, ctx, opened, req.study, RESULT_SHOW)
     _, _, seen = flow.on_machine(ctx, c, derived, t)
@@ -347,12 +364,9 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
     for r in readings(ctx, opened, c, derived, seen, named):
         m = r.case
         point = {k: _axis_value(v) for k, v in m.point.items()}
-        if r.run is None:
-            rows.append(ResultRow(case=m.id, point=point, shows=r.now.word or "", state=r.now.state.value))
-            continue
+        rows += [ResultRow(case=m.id, point=point, **f) for f in _gave_none(r)]
         for held in r.held:
             if isinstance(held, Issue):
-                rows.append(ResultRow(case=m.id, point=point, finding=held))
                 continue
             for name, variable in held.values_of().items():
                 _, _, unit = _shown_in(c, variable.attributes, display)
@@ -430,9 +444,9 @@ class ComparedSolve(Unread, OfSolve, OfEngine, OfCase):
 
 
 class NotCompared(NoResult, OfEngine, AtPoint):
-    """A case one engine has not solved, or whose observe stage has not run there, named with that
-    stage's state; or one whose observables do not read there, with the finding that says why
-    (models.md §§ 10.1, 11.1, 13)."""
+    """An observe stage of a case that gave no values in one engine — not finished there, as when the
+    engine has not solved the case — named with its observables part and its state; or one whose
+    observables do not read there, with the finding that says why (models.md §§ 10.1, 11.1, 13)."""
 
 
 class ResultCompare(StudyResults):
@@ -442,8 +456,9 @@ class ResultCompare(StudyResults):
                                         json_schema_extra={"doc": "models.md § 11.1"})
     solves: list[ComparedSolve] = Field(default_factory=list, description="each engine's solve of each case compared, "
                                         "A's then B's")
-    named: list[NotCompared] = Field(default_factory=list, description="each case not compared, with the engine it "
-                                     "has no result in and why", json_schema_extra={"doc": "models.md § 10.1"})
+    named: list[NotCompared] = Field(default_factory=list, description="each observe stage that gave no values, with "
+                                     "its engine, its observables part and why: its part's observables are not "
+                                     "compared for its case", json_schema_extra={"doc": "models.md § 11.1"})
 
     @property
     def report(self) -> view.Report:
@@ -453,9 +468,9 @@ class ResultCompare(StudyResults):
         its largest difference and its point, and, for one case, the whole array, a column for each
         coordinate, then A, B and A − B; then each engine's solve of each case, with whether it
         converged and each group's elements, a column named by the group, or the finding that says
-        why its mesh report does not read; then each case not compared, as `result show` says each
-        case with no result yet (`_waiting`), with its engine (models.md § 11.1) — each number
-        written by the one writer of a number."""
+        why its mesh report does not read; then each observe stage that gave no values, as `result show`
+        says each (`_waiting`), with its engine (models.md § 11.1) — each number written by the one
+        writer of a number."""
         a, b = self.engines
         compared = say(count(len({v.case for v in self.values}), "case"))
         blocks: list[Any] = [view.Text(text=reports.line(RESULT_COMPARE, "compared", study=self.study, a=a, b=b,
@@ -640,10 +655,8 @@ def result_compare(req: ResultCompareRequest, ctx: Context) -> ResultCompare:
         point = {k: _axis_value(v) for k, v in m.point.items()}
         compared: list[tuple[Reading, Reading]] = []
         for pair in both.cases[m.id]:
-            lacking = [NotCompared(case=m.id, point=point, engine=e, shows=r.now.word or "", state=r.now.state.value)
-                       for e, r in zip(engines, pair) if r.run is None]
-            lacking += [NotCompared(case=m.id, point=point, engine=e, finding=h)
-                        for e, r in zip(engines, pair) for h in r.held if isinstance(h, Issue)]
+            lacking = [NotCompared(case=m.id, point=point, engine=e, **f) for e, r in zip(engines, pair)
+                       for f in _gave_none(r)]
             if lacking:
                 named += lacking
                 continue

@@ -1113,12 +1113,17 @@ order, over the facts that `femkit/projects/state.py` gathers and names:
 - `errors`: there is an error on it. A warning or a note never stops what an
   error would stop, so it changes no part's state. This fact is one
   predicate with what refuses prep ([`models.md`](models.md) § 5.3).
-- `uses_errors`: it is a study, and a part it uses has an error on it. A
-  file that does not load has one too: the door's `unloadable` finding. The
-  parts a study uses are those of [`models.md`](models.md) § 5.3. Only the
-  models domain reads a study, so it tells `femkit/projects/state.py` which
-  studies these are, by one function, `cases.broken`. Prep's refusal reads
-  the same function ([`core.md`](core.md) § 7).
+- `uses_errors`: it is a study, and a part it uses, or an observables
+  part that reads it, has an error on it; or an observables part does not
+  load, since it names the studies it reads in its own file, so femkit
+  cannot tell which study it would read. A file that
+  does not load has an error: the door's `unloadable` finding. The parts a
+  study uses are those of [`models.md`](models.md) § 5.3, and an
+  observables part's errors refuse its studies' prep as theirs do
+  ([`models.md`](models.md) § 5.2). Only the models domain reads a study,
+  so it tells `femkit/projects/state.py` which studies these are, by one
+  function, `cases.broken`. Prep's refusal reads the same function
+  ([`core.md`](core.md) § 7).
 
 The findings on a part are its own, by their subject. A file of the part,
 `<kind>:<name>@<file>`, is among those subjects, so a finding in
@@ -1142,12 +1147,15 @@ person changed is not itself out of date: it is what they wrote. What is
 made from it is out of date, and the workflow diagram shows it so
 ([`jobs.md`](jobs.md) § 5.5).
 
-**A study that uses a broken part** is in `uses_errors`. It reads *needs
-attention*, though it has no error of its own. Its card shows one line, why
+**A study that uses a broken part**, or that a broken observables part
+reads, is in `uses_errors`. It reads *needs attention*, though it has no
+error of its own. Its card shows one line, why
 `study prep` cannot make its cases, and the line names the part by its
 kind and its name, as a card names a part ([`web.md`](web.md) § 7.6):
-"uses the physics `electrostatics`, which has a problem", or, where the
-part does not load, "the physics `electrostatics` does not load". The
+"uses the physics `electrostatics`, which has a problem"; for an
+observables part, "is read by the observables `layer_energies`, which has
+a problem"; or, where the part does not load, "the physics
+`electrostatics` does not load". The
 command line's refusal of `study prep` names it by its address, which a
 command takes back. It offers no `study prep` until
 that part is fixed. The error stays on the part that has it, on that part's

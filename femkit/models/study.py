@@ -385,6 +385,34 @@ def used(opened: door.Opened, study: door.ProjectPart) -> list[tuple[tuple[str, 
     return [(keys, p) for keys, p in found if p is not None]
 
 
+def readers(opened: door.Opened, study: door.ProjectPart) -> list[door.ProjectPart]:
+    """Each part whose reading relation, as the layout declares it, names ``study`` (workflow.md
+    § 2.1, `per = reader`), in the reading order — an observables part reading it among them, which
+    is no part it uses (`used`; models.md § 5.2): what brings the stages of a kind `per` reader, what
+    prep's basis holds the files of beside the parts the study uses (workflow.md § 7), and whose error
+    refuses its prep as a used part's does (`cases.broken`; projects.md § 8). Read from the opened
+    project alone; a part that does not load names no study, so none is among them."""
+    out = []
+    for kind_name, kind in opened.layout.kinds.items():
+        if kind.reads is None:
+            continue
+        for part in opened.parts.values():
+            if part.address.kind == kind_name and part.data is not None \
+                    and study.address.name in getattr(part.data, kind.reads, ()):
+                out.append(part)
+    return out
+
+
+def unloaded_readers(opened: door.Opened) -> list[door.ProjectPart]:
+    """Each part of a kind whose reading relation the layout declares (workflow.md § 2.1) whose file
+    does not load: it names the studies it reads in that file, so no study can tell it is not among
+    them (models.md § 5.2: "An observables part whose file does not load names no study it reads,
+    since it names them in that file. So prep of every study is refused while it does not load").
+    Read from the opened project alone."""
+    return [p for p in opened.parts.values()
+            if p.data is None and opened.layout.kinds[p.address.kind].reads is not None]
+
+
 def check(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
     """The study's own rules, then its pairing (models.md § 5.1, projects.md § 3)."""
     data: Study = part.data
