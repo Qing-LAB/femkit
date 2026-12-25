@@ -1719,7 +1719,7 @@ not written yet is gathered from the stage as the design layer derives it
 
 | # | when | state | allows — each its next step | `study prep` | its block shows |
 |---|---|---|---|---|---|
-| 1 | the study's held-back record names it; at prep, prep holds it back. It comes first: a held-back stage never runs, so no job going runs it, though its job lists it | `held_back` | its own (below): for a line its engine cannot take, the study's prep, its engine asked among the other engines that can solve it; `study match STUDY --engine ENGINE` and a customization once built (below) | `hold` | *needs attention* |
+| 1 | the study's held-back record names it; at prep, prep holds it back. It comes first: a held-back stage never runs, so no job going runs it, though its job lists it | `held_back` | its own (below): for a line its engine cannot take, the study's prep, its engine asked among the other engines that can solve it; `study match STUDY --engine ENGINE` and a customization once built; for a form no chain of output translators reaches, the same prep, among the engines whose solve gives a form from which the part's forms are reached; for an observables part with an error, no step; these two not built yet (below) | `hold` | *needs attention* |
 | 2 | a job still going holds it, its newest run did not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started its run: its job goes, by the one test of a job going (§ 5.1), or a scheduler holds its job queued. A finished stage is kept (§ 4.2), never held | `in_job` — *in a job going: it runs when the job reaches it* | `job cancel <job folder>` | `leave` | *waiting* |
 | 3 | a stage it takes from is held back, or, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
 | 4 | it has no folder, or no `prepared.json` that reads | `to_prep` | `study prep` | `write`, `prepare` | *needs update* |
@@ -1767,6 +1767,21 @@ which every reader reads.
 with M8. The values in each action, such as `STUDY` and `ENGINE`, come from
 the stage itself, through the table's binding to femkit's code
 ([`core.md`](core.md) § 7). Each name is checked when the table loads.
+
+A stage the held-back record names for an observables part with an
+error, `part-errors`, or for a form no chain of output translators
+reaches, `form-unreached`, is held back too: an observe stage of that part
+([`workflow.md`](workflow.md) § 6). Its next step is the same one action,
+the study's prep in another engine, among the engines its binding gives:
+
+- for `form-unreached`, the engines whose solve gives a form from which
+  the part's forms are reached, which prep finds and keeps in the
+  held-back record;
+- for `part-errors`, none, so it offers no step. Its finding names the
+  part, which the person fixes in their own editor, as a part with an
+  error offers none ([`projects.md`](projects.md) § 8).
+
+Not built yet (plan § 4, T, slice 3, steps 3 and 4).
 
 **A job**, `states/job.toml`. **A job's state comes from its stages'
 states, as the opened run folder holds them, and whether it goes, by its

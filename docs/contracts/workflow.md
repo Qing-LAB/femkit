@@ -274,7 +274,7 @@ each a fact the kind states:
   route and the parser it names ([`translation.md`](translation.md) § 6.4;
   [`models.md`](models.md) § 9.1);
 - **the chain of types names it**, for a translate stage: the output
-  translators, from what a solve's form says it writes to each standard
+  translators, from the standard form its read gives to each standard
   form that a part reading the study takes (§ 2.4);
 - **the kind is its own tool**, for the geometry and the observe kinds: the
   component's script under femkit's check, and femkit's observe program;
@@ -650,7 +650,7 @@ names them, and femkit's check holds it so ([`models.md`](models.md)
 
 - the graph knows them with no input written;
 - the solve's check records each in `outputs.json`;
-- an output translator binds to them (§ 2.4);
+- its parser's read binds to them (§ 2.4);
 - an observe stage takes them, each by its file and its SHA-256, from the
   solve run its form was read from (below), when its own run starts. It
   never takes the run's folder whole ([`jobs.md`](jobs.md) §§ 2, 4.1).
@@ -1229,10 +1229,10 @@ from a held-back stage among them, and prep exits 0 (§ 7).
   `form-unreached` (§ 2.4; not built yet: plan § 4, T, slice 3).
 
 **Held back is a fact of the design layer, recorded at prep.** It rests on
-the match, and on what each solve's form says it writes. Every reader that
-derives the study's graph runs the match (§ 3). Prep records which stages
-it held back all the same. So a stage's state says what the last prep did,
-until the next prep, as every other stage's state does
+the match, and on the form each engine's read gives (§ 2.4). Every reader
+that derives the study's graph runs the match (§ 3). Prep records which
+stages it held back all the same. So a stage's state says what the last
+prep did, until the next prep, as every other stage's state does
 ([`jobs.md`](jobs.md) § 5.5), and the readers read that record. It lies in
 `computed/<study>/held_back.json` ([`projects.md`](projects.md) § 2). The
 record holds each held-back stage by its ID, with:
@@ -1241,7 +1241,9 @@ record holds each held-back stage by its ID, with:
   message;
 - its record, what it is made from (§ 4), since no folder holds it. So
   `case show` joins it to its case as it joins every stage;
-- for a solve, the other engines that can solve its case
+- for a solve, the other engines that can solve its case, and for an
+  observe stage held back by `form-unreached`, the engines whose solve
+  gives a form from which the part's forms are reached
   ([`jobs.md`](jobs.md) § 5.5, row 1), which its next steps offer.
 
 Each `study prep` writes it for the stages it decided, in its engine, and
@@ -1319,7 +1321,7 @@ every refusal comes before anything is written:
 | 1 · definitions | the project's definitions, computed in `model_prep`. Every value is resolved and validated at every point of the study's cases and every set of their loops. An axis's computed values come first ([`models.md`](models.md) §§ 3, 5.1) | `computed/<study>/definitions.nc` |
 | 2 · cases | each case the study makes now, every value final ([`models.md`](models.md) § 5.3) | each case not written yet |
 | 3 · stages | With `--engine` alone (§ 1). It decides the study's stages of every kind the engine's route composes, with the geometry and the observables' stages that every engine shares. They are taken in `stages.toml`'s order, as many as each kind's `per` makes. The observe kind's stages are one for each observables part that reads the study. The validate kind's are as its `per` says; prep says in one line where the study's validation card is off, and where a validation it chooses looks at no stage of the engine's route (not built yet, plan § 4, H). A finding of § 6 holds back the stages it concerns, as a warning of the plan and the outcome | the held-back record, `computed/<study>/held_back.json` (§ 6) |
-| 4 · each solve's input | Each solve's input is made in this plan: the match applies the engine's rows to its case's values, the engine's `write` spells them as its form, and femkit renders the form ([`translation.md`](translation.md) §§ 2, 7). The check finds every line in it before anything is written ([`models.md`](models.md) § 9.1). Each standard form that a part reading the study takes is found reachable from what each solve's form says it writes (§ 2.4) | — (written with its stage's folder, at step 6) |
+| 4 · each solve's input | Each solve's input is made in this plan: the match applies the engine's rows to its case's values, the engine's `write` spells them as its form, and femkit renders the form ([`translation.md`](translation.md) §§ 2, 7). The check finds every line in it before anything is written ([`models.md`](models.md) § 9.1). Each standard form that a part reading the study takes is found reachable from the form its solve's read gives (§ 2.4) | — (written with its stage's folder, at step 6) |
 | 5 · machine | the machine and its run folder, chosen as [`jobs.md`](jobs.md) § 3, step 2 says. Its record loads, is not stale, states its activation, and names a manager kind femkit has. A run folder whose copy of the record has another identity than the record named here, as a project moved whole with its runs has, is refused, `machine-differs`, naming both ([`jobs.md`](jobs.md) § 1) | — |
 | 6 · jobs | Folder writing, the one step that needs the machine ([`jobs.md`](jobs.md) § 1.1). Each stage is in the state the run layer's stage table gives it, with what prep does in it ([`jobs.md`](jobs.md) § 5.5). Every one of them is written whether or not the stages it takes from have run. It decides the study's jobs in the engine ([`jobs.md`](jobs.md) § 1.2): the geometry job, `geometry`, and one for each case, named by its case's label ([`models.md`](models.md) § 5.3) and the engine, `size-0.05m-elmer`, or the engine alone, `elmer`, for a study with no axis that makes cases. Each job's request is written from the study's tables, and its header as [`jobs.md`](jobs.md) § 1.2 says | each stage folder not written yet, and each whose prepared files differ from what it would write now, prepared ([`jobs.md`](jobs.md) §§ 1.1, 3), a solve's input as the plan holds it; each job folder, prepared, written again whole, except a job that is queued or running, which prep names. A job folder that holds no stage the study still makes is listed, as the stage folders no current case uses are, and femkit removes none (§ 4; [`jobs.md`](jobs.md) § 1.2) |
 
@@ -1488,8 +1490,8 @@ written: stages are made for a chosen engine (§ 1).
 | the cases cannot be made: the refusals of [`models.md`](models.md) § 5.3, passed through as they are, kind, code and subject. `study flow` passes them too | theirs | theirs |
 | prep or `study flow` naming no engine. Prep is the consolidation for an engine, and there is nothing to consolidate without one | `UsageError` · `engine-unchosen` | the study; next: the same command with `--engine E`, for each engine that can solve the study |
 | a line the engine cannot take, `unsupported`, with no customization covering it (§ 6). It is not refused: the solves it concerns are held back, every other stage is written, and prep exits 0 ([`models.md`](models.md) § 7) | `match-open` (a warning of prep's plan and outcome, one per such line) | the line's origin, naming its row's reason and each solve it holds back ([`models.md`](models.md) § 7); next: the held-back solve's next steps ([`jobs.md`](jobs.md) § 5.5) |
-| an observables part that reads the study has an error. It is not refused: its observe stages are held back, every other stage is written, and prep exits 0 | `part-errors` (a warning of prep's plan and outcome, one per part) | the part, naming the observe stages it holds back; next: `project check` |
-| a standard form that a part reading the study takes, which no chain of output translators reaches from what a solve's form says it writes (§ 2.4). It is not refused: that part's observe stages in the engine are held back, and prep exits 0 | `form-unreached` (a warning of prep's plan and outcome, at the part's `takes.forms`; not built yet: plan § 4, T, slice 3) | the part's `takes.forms`, naming the engine and the observe stages it holds back; next: `project check` |
+| an observables part that reads the study has an error. It is not refused: its observe stages are held back, every other stage is written, and prep exits 0 | `part-errors` (a warning of prep's plan and outcome, one per part) | the part, naming the observe stages it holds back; next: the held-back stage's next steps ([`jobs.md`](jobs.md) § 5.5) |
+| a standard form that a part reading the study takes, which no chain of output translators reaches from the form the solve's read gives (§ 2.4). It is not refused: that part's observe stages in the engine are held back, and prep exits 0 | `form-unreached` (a warning of prep's plan and outcome, at the part's `takes.forms`; not built yet: plan § 4, T, slice 3) | the part's `takes.forms`, naming the engine and the observe stages it holds back; next: the held-back stage's next steps ([`jobs.md`](jobs.md) § 5.5) |
 | a stage `unreadable` (§ 4). It is not refused: its folder is left as it is, named in prep's plan, and every other stage is written | `unreadable` (a warning of prep's plan) | the file; next: `job status` of its folder |
 | a stage in a state where prep does nothing ([`jobs.md`](jobs.md) § 5.5) | `Refused` · `not-allowed` | its folder; next: what its state allows |
 | the refusals of a folder's preparation ([`jobs.md`](jobs.md) § 3), planned in memory | theirs | theirs; next: this command with what they name |

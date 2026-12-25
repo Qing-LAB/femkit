@@ -515,10 +515,11 @@ machine record and the stage programs' documents, a job's `end-NNN.json`
 and `gone-NNN.json` among them, state no shape.
 
 **A netCDF file of the one store** is read back by the same `read_record`.
-Such a file is a study's kept definitions, a case's observables, or what an
-output translator gives ([`models.md`](models.md) § 3). `read_record` is the
-one door for every file femkit writes in the control process, netCDF among
-them, and knows no file's form but JSON text.
+Such a file is a study's kept definitions, a case's observables, a read's
+standard form, or what an output translator gives
+([`models.md`](models.md) § 3). `read_record` is the one door for every
+file femkit writes in the control process, netCDF among them, and knows no
+file's form but JSON text.
 
 - A model whose file is no JSON text states how the file's bytes read,
   `READER`: a file of the one store's model states the store's one reader

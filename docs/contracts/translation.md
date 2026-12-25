@@ -747,7 +747,7 @@ import project.definitions as defs
 | `defs.frame.<name>` | each of your definitions whose unit is a length, in the component frame's unit, as a geometry script builds in it. `defs.frame` read whole holds every one of them |
 | `defs.constants.<name>` | the constants of the case's formulation |
 | `defs.materials.<material>.<property>` | each material's properties at the case, in SI, each as the match resolves it (§ 4). A material is named by its own name alone, without `GLOBAL/` or the folder that groups it |
-| `defs.groups.<group>.dimension`, `.material` | each group the component promises: its dimension, and the material that fills it |
+| `defs.groups.<group>.dimension`, `.material`, `.name` | each group the component promises: its dimension, the material that fills it, and its own name as text, as the component promises it. That name is the one a standard form's coordinate of the groups holds it by: `group` in `form/nodes` (`artifacts.toml`'s `groups`; [`workflow.md`](workflow.md) § 2.2). So a script picking a group's nodes out of a standard form names the group through `defs`. `.name` is not built yet (plan § 4, T, slice 3, step 2) |
 | `defs.conditions.<group>.kind`, `.<parameter>` | each condition of the physics, by its group |
 | `defs.sources.<name>.kind`, `.on`, `.<parameter>` | each source of the physics, by its name |
 | `defs.mesh.<setting>`, `defs.numerics.<table>.<setting>` | the mesh recipe's and the study's numerics at the case |

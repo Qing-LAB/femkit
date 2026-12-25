@@ -35,8 +35,8 @@ input rendered from femkit's conventions with each value's origin above its
 line, and checked; the read into a standard form; and the person's observe
 stage. These run as the study's jobs, the geometry job and one job for each
 case, each ending with the next.
-`laplace_square` solves to its exact field in both engines, and
-`layered_capacitor` in NGSolve
+`laplace_square` and `layered_capacitor` each solve to its exact field in
+both engines
 ([ADR 0027](../decisions/0027-the-translation.md),
 [ADR 0035](../decisions/0035-an-engine-script-is-a-library-and-tables.md)).
 One home holds femkit's files; the demos, managing projects, the person's
@@ -161,10 +161,11 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **15b**, the builder (§ 3's "one builder"), before slice 3.
-2. [ ] **16**, slice 3; then **18b**, H, and **17**, slice 4; then **18**,
-   slice 5; **18c**, the science checks; **18d**, axisymmetric
-   electrostatics.
+1. [ ] **15b**, the builder (§ 3's "one builder"): its acceptance, slice 3
+   built by it, is under way.
+2. [ ] **16**, slice 3: step 2 next, then steps 3 to 5, in series (§ 4,
+   T, "Slice 3"); then **18b**, H, and **17**, slice 4; then **18**, slice
+   5; **18c**, the science checks; **18d**, axisymmetric electrostatics.
 3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
 4. [ ] **22 M4**, M8, M9, R4, the bowtie.
@@ -265,7 +266,11 @@ has not given yet; such an item is built only after it.
       for word: 143 of the 727 quoted, counted 2026-12-18, most reworded in
       the plain-English rewrites; each quote brought to its contract's
       words, or the test to the rule that replaced it (the person,
-      2026-12-19: no audit of its own, the quotes on this list).
+      2026-12-19: no audit of its own, the quotes on this list). Among
+      them, `tests/basic/test_workflow.py`'s
+      `test_result_show_of_a_prepped_study_with_no_result_yet_shows_each_cases_state`
+      quotes "a case with no result yet shows its state" as `models.md`
+      § 11.1's, where it is `result show`'s help, which § 11.1 never held.
     - From slice 2's step 4b: the stage programs reading their arguments
       two ways, `programs/stages/check_report.py` and `check_mesh.py` by
       `argparse`, the others by counting `sys.argv`.
@@ -284,23 +289,24 @@ has not given yet; such an item is built only after it.
 
 **The translation, the rest (T)**
 
-15b. [ ] The builder, § 3's "one builder", before slice 3 (the person,
-    2026-12-21, asking that the writer "understand the api/framework
-    requirement with project specific information so the code quality can
-    be better"; 2026-12-24: "add it to the plan between step 10 and slice
-    3", its stress "do not reinvent the wheel", "framework level design
-    when it is the right way to do it and unified api practice", "handcraft
-    code should be checked to see if duplication, redundancy and obosolete
-    residue should be addressed at framework level"; the same day: "we need
-    to open flexibility when a api design or framework has not been
-    established yet, so the builder would have its power to follow best
-    practice and software engineering methods to properly create needed
-    framework and unify api", "the builder would also have the power to
-    bring counter argument if during development it finds inconsistency or
-    potential issues, or possible ways to optimize/simplify the design"):
-    the one helper that edits a step, a documents step or a code step,
-    built outside this repository; femkit's facts reach it from femkit's own
-    documents, never from its own text.
+15b. [ ] The builder, § 3's "one builder", whose acceptance, slice 3 built
+    by it, is under way (the person, 2026-12-21, asking that the writer
+    "understand the api/framework requirement with project specific
+    information so the code quality can be better"; 2026-12-24: "add it to
+    the plan between step 10 and slice 3", its stress "do not reinvent the
+    wheel", "framework level design when it is the right way to do it and
+    unified api practice", "handcraft code should be checked to see if
+    duplication, redundancy and obosolete residue should be addressed at
+    framework level"; the same day: "we need to open flexibility when a
+    api design or framework has not been established yet, so the builder
+    would have its power to follow best practice and software engineering
+    methods to properly create needed framework and unify api", "the
+    builder would also have the power to bring counter argument if during
+    development it finds inconsistency or potential issues, or possible
+    ways to optimize/simplify the design"): the one helper that edits a
+    step, a documents step or a code step, built outside this repository;
+    femkit's facts reach it from femkit's own documents, never from its
+    own text.
     - *The wheel first:* before writing a function, table, constant or
       message, it finds what already does that job, by what it does, not
       by a name: `framework.md` § 5's one way for the concern, the core,
@@ -347,8 +353,9 @@ has not given yet; such an item is built only after it.
       tree, with no house rule repeated.
 
     *Acceptance:* slice 3 built by it. S.
-16. [ ] Slice 3: the layered capacitor in both engines, built by 15b's
-    builder: its build is 15b's acceptance. M.
+16. [ ] Slice 3: the layered capacitor in both engines, in five steps
+    (§ 4, T, "Slice 3"), built by 15b's builder: its build is 15b's
+    acceptance. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
 18. [ ] Slice 5: the match and the proof. A proof is checked by kind, but a
@@ -574,42 +581,93 @@ the next starts, each with its own acceptance and the manual's chapters it
 reaches. `study match`, `case match` and the proof are slice 5's. Slices
 1 and 2 are built.
 
-**Slice 3 — `layered_capacitor`**: the layered capacitor, in both engines, with
-what an interface, a body's material and a reading part's own translators
-need. Its potential solves in NGSolve already; this slice adds the
-rest.
+**Slice 3 — `layered_capacitor`**: the layered capacitor, in both engines,
+with what an interface, a body's material and a reading part's own
+translators need. Its potential solves in both engines already; this slice
+adds the rest. The person agreed its five steps on 2026-12-24 ("go
+ahead"). They are built in series, each with its acceptance; the slice's
+acceptance is theirs. Step 1, the documents, is built.
 
 - *Materials and groups in the input*: each body's properties taken at the
   case under each engine's own map (`materials.md`
   § 8; ADR 0027 decision 25); a condition on an interface, written where
-  the group's dimension puts it in each engine's input.
-- *The person's translators and the held-back stages* (`workflow.md`
-  §§ 2.4, 6): the `translator` part kind the translate kind brings, run in
-  `postprocess` with the project's packages; two chains reaching one form
-  refused, femkit's when they load and the person's with femkit's by
-  `project check`; a chained translator running after the one it takes
-  from in its case's job; an observables part's `takes.forms` found reachable at prep
-  from each solve's form, `form-unreached` a warning holding back that
-  part's observe stages in that engine, and an observables part with an
-  error holding back its own, `part-errors`, each by the held-back record
-  and state, with its own next steps (`jobs.md` § 5.5).
-- *What `result show` and `result compare` say of a case not shown*: one
-  row for each of its observe stages, each naming its observables part.
-  Today a case whose two parts each failed, as the layered capacitor's
-  `layer_energies` and `layer_potentials` do until this slice computes
-  them, reads two identical rows in each engine (found at slice 2's
-  close, 2026-12-24).
+  the group's dimension puts it in each engine's input. Read as built:
+  `materials.md` § 8 marks nothing unbuilt, and Elmer's map has its
+  `interface` row. Step 5's runs confirm it in both engines.
 
-*Acceptance.* For `layered_capacitor` in Elmer and in NGSolve: slice 1's chain;
-the interface jump and the field's energy in each layer computed by its
-observables; a person's translator chain reaching a form one of
-femkit's reaches refused by `project check`; a chained translator running
-after the one it takes from in its case's job; a standard form no chain reaches holding
-back that part's observe stages at prep, `form-unreached`, a warning, prep
-exiting 0; an observables part with an error holding back its own observe
-stages, `part-errors`, each such stage `held_back`; a case whose observe
-stages failed read by `result show` and `result compare` as one row for
-each stage, naming its observables part (`models.md` § 11.1).
+2. [ ] **The demo computes its five values in both engines**: the three
+   potentials of `layer_potentials`, one on the interface, and the field's
+   energy in each layer, `layer_energies`'. Each part's `observe.py` is
+   one script serving both engines. It reads the standard form
+   `form/nodes`, which its file's `takes.forms` names (`models.md` § 5.2).
+   It takes each potential from the values at the nodes. It gets each
+   energy by integrating over triangles it builds from that layer's nodes,
+   with scipy, which `postprocess` already holds. That is exact here,
+   since φ is linear in each layer and each layer is a rectangle
+   (`science/electrostatics.md` § 9.1). Triangles built from a group's
+   nodes fill their convex outline, so it holds for a layer whose outline
+   is convex. femkit itself computes none of it (the person's option A,
+   2026-12-24). A script picking a layer's nodes out of the form names the
+   layer through `defs`: each group under `defs` gains its own name as
+   text, `defs.groups.<group>.name` (`translation.md` § 9; the person,
+   2026-12-24: "add the group's name to defs, your recommendation"). So
+   the one static reader finds the group, `project check` holds it to the
+   study's component (`not-promised`), and `result compare` shows its mesh
+   (`models.md` § 11.1). This step adds `.name` where the names under
+   `defs` have their one builder: a row of the layout's `[defs.names]`,
+   `"groups.*.name"` (`femkit/data/project/layout.toml`), which
+   `models/defs.py` reads (`_fixed`, today `engine`'s names alone). So the
+   check of each chain, `project defs`, the stubs and the values each
+   stage is handed hold it alike. *Acceptance:* in Elmer and in NGSolve,
+   through femkit, the interface jump and the field's energy in each layer
+   computed by its observables. M.
+3. [ ] **An observables part with an error, and a case not shown**
+   (`workflow.md` § 6): an observables part with an error holding back its
+   own observe stages, `part-errors`, by the held-back record and state,
+   with its own next steps (`jobs.md` § 5.5): none, its binding giving no
+   engine and its finding naming the part. Of `states/stage.toml`, it
+   builds the `held_back` state's sentence, which today speaks only of a
+   line its engine cannot take. What `result show` and `result compare` say
+   of a case not shown: one row for each of its observe stages, each
+   naming its observables part (`models.md` § 11.1). Today a case whose
+   two parts each failed, as the layered capacitor's `layer_energies` and
+   `layer_potentials` do until step 2 computes them, reads two identical
+   rows in each engine (found at slice 2's close, 2026-12-24).
+   *Acceptance:* an observables part with an error holding back its own
+   observe stages, `part-errors`, each such stage `held_back`; a case
+   whose observe stages failed read by `result show` and `result compare`
+   as one row for each stage, naming its observables part
+   (`models.md` § 11.1). M.
+4. [ ] **The translate stage, its runner and the person's translators**
+   (`workflow.md` §§ 2.4, 6): the `translator` part kind the translate
+   kind brings, run in `postprocess` with the project's packages; the
+   chain of translators found at prep; two chains reaching one form
+   refused by one check over the translators it is handed, femkit's alone
+   when they load and the person's with femkit's by `project check`
+   (`definitions.md` § 2.2); `takes.forms` naming a form neither a read
+   nor a translator gives, `no-such-form` (`models.md` § 13); a chained
+   translator running after the one it takes from in its case's job; an
+   observables part's `takes.forms` found reachable at prep from the
+   form each solve's read gives, `form-unreached` a warning holding back
+   that part's observe stages in that engine, by the held-back record and
+   state, with its own next steps (`jobs.md` § 5.5): the study's prep in
+   each engine whose solve gives a form from which the part's forms are
+   reached, kept in the held-back record (`workflow.md` § 6). Of
+   `states/stage.toml`, it builds the prep action's binding for them and
+   its words, which today speak only of a line. Proven on a small test
+   project; the demo needs no translator, and femkit ships none until a
+   written need asks for one.
+   *Acceptance:* on that project, two chains reaching one form refused by
+   that one check, by `project check`, proven with translators declared
+   for the test alone; a chained translator running after the one it takes
+   from in its case's job; a standard form no chain reaches holding back
+   that part's observe stages at prep, `form-unreached`, a warning, prep
+   exiting 0. M.
+5. [ ] **The slice's close**: both demos prepped and run in Elmer and in
+   NGSolve through femkit, confirming the first bullet in both engines;
+   the manual brought to what the slice built, its pieces in *Open*,
+   below; items 15b and 16 struck. *Acceptance:* for `layered_capacitor`
+   in Elmer and in NGSolve, slice 1's chain. S–M.
 
 **Slice 4 — the field-formula and field-data benchmarks**: the third
 template, `charged_square`, in both engines.
