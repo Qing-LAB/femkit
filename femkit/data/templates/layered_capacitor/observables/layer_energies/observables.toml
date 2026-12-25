@@ -1,7 +1,7 @@
 # The field's energy in each layer of the slab, per metre of depth (manual: 3 · Write each part),
-# each computed by its function in observe.py from the case's solve. These functions do not read
-# the solve yet, so no value is computed yet; the benchmark's reference values name them
-# (docs/science/electrostatics.md § 9.1).
+# each computed for each solved case by its function in observe.py, from the solve's values at the
+# mesh's nodes, which every engine gives. As the template ships, each is the benchmark's reference
+# value at any mesh, to the solver's round-off (docs/science/electrostatics.md § 9.1).
 
 # the version of this file's format: one of `3`
 schema = 3
@@ -27,9 +27,9 @@ unit = "J/m"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.energy_low.takes]
+[observables.energy_low.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]
 
 # the field's energy in the second layer, per metre of depth
 [observables.energy_high]
@@ -43,6 +43,6 @@ unit = "J/m"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.energy_high.takes]
+[observables.energy_high.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]

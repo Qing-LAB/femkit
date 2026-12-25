@@ -441,7 +441,7 @@ def _observe(s: Any, h: Handing) -> dict:
     made = s.made_case
     sets = [{"name": one.name, "defs": defs.chosen(defs.valued(
         one.case, {n: v for n, v in one.definitions.items() if n in taken}, one.exact, h.dimensions, units,
-        h.formulations), read)} for one in made.sets]
+        h.formulations, h.opened.layout.defs), read)} for one in made.sets]
     for one in sets:
         handed_whole(one["defs"], s, h.opened.layout, h.check)
     solve = solve_of(s)

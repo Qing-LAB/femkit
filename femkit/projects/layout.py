@@ -263,7 +263,7 @@ class Defs(Model):
     """What the scripts read under `defs` (translation.md §§ 9, 10): the names femkit gives, each a
     table; beside each script's file, where each name can be read — the one declaration the static
     reader's check and the names' list read; and what the list says of femkit's own names that no
-    declaration of a key states, each by its chain, `*` standing for a name of yours."""
+    declaration of a key states, each by its chain, `*` standing for a group's name."""
 
     tables: list[str] = Field(default_factory=list, description="the names femkit gives under `defs`, each a table: "
                                                                 "no definition is named as one")
@@ -274,7 +274,8 @@ class Defs(Model):
     given: dict[str, str] = Field(default_factory=dict, description="each table under `engine` holding each value as "
                                   "the engine was given it, one of femkit's, with the kind of value its lines hand")
     names: dict[str, Named] = Field(default_factory=dict, description="each of femkit's own names no other declaration "
-                                    "states — those under `engine` — by its chain, `*` a name of yours")
+                                    "states, under any of its tables, by its chain, its first step the table, `*` a "
+                                    "group's name")
     said: Said | None = Field(default=None, description="the words the list adds to a declaration's sentence")
 
 
@@ -379,6 +380,8 @@ class Layout(Model):
         problems += [(("defs", "scripts", f, "reads"), say("{table} is no table under {defs}", table=t, defs="defs"))
                      for f, r in self.defs.scripts.items() for t in r.reads
                      if t != DEFINITIONS and t not in self.defs.tables]
+        problems += [(("defs", "names", n), say("{table} is no table under {defs}", table=n.split(".")[0], defs="defs"))
+                     for n in self.defs.names if n.split(".")[0] not in self.defs.tables]
         held_modules = (info.context or {}).get("modules")
         problems += [(("defs", "scripts", f, "femkit", i), say("{module} is no module of femkit's table of its "
                                                                "programs", module=m))

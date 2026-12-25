@@ -40,9 +40,8 @@ def served(tmp_path):
     too — three scripts reading it — and a server started on a free port serving it: its port and its
     token."""
     project = copy_template(tmp_path / "projects", "layered_capacitor", "slab")
-    script = project / "observables" / "layer_energies" / "observe.py"
-    script.write_text(script.read_text().replace("    regions = defs.engine.groups.low.regions",
-                                                 "    regions = defs.engine.groups.low.regions, defs.interface"))
+    with open(project / "observables" / "layer_energies" / "observe.py", "a", encoding="utf-8") as f:
+        f.write("\n\ndef interface():\n    return defs.interface\n")
     return server_started()
 
 

@@ -30,8 +30,8 @@ flowchart LR
     PH["physics/electrostatics.toml<br/>conditions on left, right, sides, middle"]
     ME["mesh/uniform.toml"]
     S["studies/potential_distribution.toml<br/>no engine: chosen at prep"]
-    OP["observables/layer_potentials/<br/>observables.toml + observe.py<br/>reads definitions"]
-    OE["observables/layer_energies/<br/>observables.toml + observe.py<br/>reads the groups low, high"]
+    OP["observables/layer_potentials/<br/>observables.toml + observe.py<br/>reads definitions, the groups low, middle, high"]
+    OE["observables/layer_energies/<br/>observables.toml + observe.py<br/>reads the materials, the groups low, high"]
     P -->|"components, studies"| C
     P --> S
     C -->|"reads length, height, interface"| P
@@ -43,6 +43,7 @@ flowchart LR
     S -->|"studies"| OP
     S -->|"studies"| OE
     PH -.->|"names groups of"| C
+    OP -.->|"names groups of"| C
     OE -.->|"names groups of"| C
 ```
 
@@ -57,9 +58,10 @@ and its unit — `{value = 1, unit = "m"}`, `{value = 500, unit = "nm"}`,
 `{value = 9.03, unit = "eV"}` — or the name of one of your definitions
 (`"bias"`); a plain number with no unit is written as itself (`4`). A
 comment followed by a blank line is just prose. Every part's file holds
-`schema`, the version of its format: `schema = 3` for a study and a mesh
-recipe, `schema = 2` for an observables part, `schema = 1` for every other. A
-file stating another version is told, at its `schema`, the one femkit reads.
+`schema`, the version of its format: `schema = 3` for a study, a mesh
+recipe and an observables part, `schema = 2` for a component, `schema = 1`
+for every other. A file stating another version is told, at its `schema`,
+the one femkit reads.
 
 The full list of every key of every part, with its type and default, is the
 [parts' format page](../formats/parts.md); each section below names its table
@@ -1397,9 +1399,10 @@ stored in each layer:
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_potentials/observables.toml
 # The potential at three points of the slab, halfway up (manual: 3 · Write each part): halfway
-# through each layer, and on the interface between them, each computed by its function in
-# observe.py from the case's solve. These functions do not read the solve yet, so no value is
-# computed yet; the benchmark's reference values name them (docs/science/electrostatics.md § 9.1).
+# through each layer, and on the interface between them, each computed for each solved case by its
+# function in observe.py, from the solve's values at the mesh's nodes, which every engine gives.
+# As the template ships, each is the benchmark's reference value at any mesh, to the solver's
+# round-off (docs/science/electrostatics.md § 9.1).
 
 # the version of this file's format: one of `3`
 schema = 3
@@ -1425,9 +1428,9 @@ unit = "V"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.potential_low.takes]
+[observables.potential_low.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]
 
 # the potential on the interface
 [observables.potential_middle]
@@ -1441,9 +1444,9 @@ unit = "V"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.potential_middle.takes]
+[observables.potential_middle.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]
 
 # the potential halfway through the second layer
 [observables.potential_high]
@@ -1457,17 +1460,17 @@ unit = "V"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.potential_high.takes]
+[observables.potential_high.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]
 ```
 
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_energies/observables.toml
 # The field's energy in each layer of the slab, per metre of depth (manual: 3 · Write each part),
-# each computed by its function in observe.py from the case's solve. These functions do not read
-# the solve yet, so no value is computed yet; the benchmark's reference values name them
-# (docs/science/electrostatics.md § 9.1).
+# each computed for each solved case by its function in observe.py, from the solve's values at the
+# mesh's nodes, which every engine gives. As the template ships, each is the benchmark's reference
+# value at any mesh, to the solver's round-off (docs/science/electrostatics.md § 9.1).
 
 # the version of this file's format: one of `3`
 schema = 3
@@ -1493,9 +1496,9 @@ unit = "J/m"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.energy_low.takes]
+[observables.energy_low.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]
 
 # the field's energy in the second layer, per metre of depth
 [observables.energy_high]
@@ -1509,9 +1512,9 @@ unit = "J/m"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.energy_high.takes]
+[observables.energy_high.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]
 ```
 
 - `studies`: the studies it reads, by name — any whose components promise
@@ -1532,12 +1535,17 @@ unit = "J/m"
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_potentials/observe.py
 # The functions that compute this part's observables (manual: 3 · Write each part). Each takes
-# one argument, `case`: its solve's finished run, `case.run`, and `case.study`. It reads every other
-# value through `defs`: the project's definitions, `defs.<name>`, in SI units. It returns a number,
-# in SI units. femkit runs this file after each case's solve, through its observe program, in the
-# `postprocess` environment; your own editor completes `defs.` names with the folder `femkit project
-# stubs` writes, `.femkit/python`, on its path. Reading the potential from the solve is not written
-# yet, so each function says what it would read and computes nothing.
+# one argument, `case`: its solve's finished run, `case.run`; the solve's results its `takes`
+# names, `case.forms["<form>"]`, each a file; and `case.study`. It reads every other value through
+# `defs`: the project's definitions, `defs.<name>`, in SI units, and each group's own name,
+# `defs.groups.<name>.name`, which the solve's values at its nodes name the nodes' groups by. It
+# returns a number, in SI units. femkit runs this file after each case's solve, through its observe
+# program, in the `postprocess` environment. Your own editor completes `defs.` names with the folder
+# `femkit project stubs` writes, `.femkit/python`, on its path.
+
+import numpy
+import xarray
+from scipy.interpolate import griddata
 
 import project.definitions as defs
 
@@ -1545,45 +1553,87 @@ import project.definitions as defs
 def potential_low(case):
     """The potential halfway through the first layer, halfway up."""
     x, y = defs.interface / 2, defs.height / 2                    # in metres
-    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
+    with xarray.open_dataset(case.forms["form/nodes"]) as nodes:  # the solve's values at its nodes
+        return potential_in(nodes, defs.groups.low.name, x, y)    # in V, as declared
 
 
 def potential_middle(case):
     """The potential on the interface, halfway up."""
-    x, y = defs.interface, defs.height / 2                        # in metres
-    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
+    with xarray.open_dataset(case.forms["form/nodes"]) as nodes:  # the solve's values at its nodes
+        on = nodes["in_group"].sel(group=defs.groups.middle.name).values.astype(bool)
+        y, potential = nodes["y"].values[on], nodes["potential"].values[on]
+    # The interface runs up the slab at x = interface: linear interpolation between its own nodes,
+    # in the order they lie along it.
+    along = numpy.argsort(y)
+    return float(numpy.interp(defs.height / 2, y[along], potential[along]))  # in V, as declared
 
 
 def potential_high(case):
     """The potential halfway through the second layer, halfway up."""
     x, y = (defs.interface + defs.length) / 2, defs.height / 2   # in metres
-    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
+    with xarray.open_dataset(case.forms["form/nodes"]) as nodes:  # the solve's values at its nodes
+        return potential_in(nodes, defs.groups.high.name, x, y)   # in V, as declared
+
+
+def potential_in(nodes, group, x, y):
+    """The potential at (x, y), in V, by linear interpolation over the nodes of one layer alone,
+    `group`: exact, since the potential is linear in each layer. Over every node, the triangles
+    between them could cross the interface, where the field changes."""
+    inside = nodes["in_group"].sel(group=group).values.astype(bool)
+    points = numpy.column_stack([nodes["x"].values[inside], nodes["y"].values[inside]])
+    potential = nodes["potential"].values[inside]
+    return float(griddata(points, potential, [(x, y)], method="linear")[0])
 ```
 
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_energies/observe.py
 # The functions that compute this part's observables (manual: 3 · Write each part). Each takes
-# one argument, `case`: its solve's finished run, `case.run`, and `case.study`. It reads every other
-# value through `defs`: each group in the engine's mesh, `defs.engine.groups.<name>`, with its
-# regions there. It returns a number, in SI units. femkit runs this file after each case's solve,
-# through its observe program, in the `postprocess` environment; your own editor completes `defs.`
-# names with the folder `femkit project stubs` writes, `.femkit/python`, on its path. Reading each
-# layer's energy from the solve is not written yet, so each function says what it would read and
-# computes nothing.
+# one argument, `case`: its solve's finished run, `case.run`; the solve's results its `takes`
+# names, `case.forms["<form>"]`, each a file; and `case.study`. It reads every other value through
+# `defs`: the formulation's constants, `defs.constants.<name>`, in SI units; each group's own name,
+# `defs.groups.<name>.name`, which the solve's values at its nodes name the nodes' groups by, and
+# the material that fills it, `defs.groups.<name>.material`; and that material's properties,
+# `defs.materials[<material>].<property>`, in SI units, a table read by a key as by a name. It
+# returns a number, in SI units. femkit runs this file after each case's solve, through its observe
+# program, in the `postprocess` environment. Your own editor completes `defs.` names with the folder
+# `femkit project stubs` writes, `.femkit/python`, on its path.
+
+import numpy
+import xarray
+from scipy.spatial import Delaunay
 
 import project.definitions as defs
 
 
 def energy_low(case):
     """The field's energy in the first layer, per metre of depth."""
-    regions = defs.engine.groups.low.regions                      # the engine's own IDs of `low` in the case's mesh
-    raise NotImplementedError(f"the energy in the regions {regions} is read from the solve's output, which this function does not read yet")
+    material = defs.materials[defs.groups.low.material]           # the material that fills `low`
+    epsilon = defs.constants.vacuum_permittivity * material.relative_permittivity
+    with xarray.open_dataset(case.forms["form/nodes"]) as nodes:  # the solve's values at its nodes
+        return energy_in(nodes, defs.groups.low.name, epsilon)    # in J/m, as declared
 
 
 def energy_high(case):
     """The field's energy in the second layer, per metre of depth."""
-    regions = defs.engine.groups.high.regions                     # the engine's own IDs of `high` in the case's mesh
-    raise NotImplementedError(f"the energy in the regions {regions} is read from the solve's output, which this function does not read yet")
+    material = defs.materials[defs.groups.high.material]          # the material that fills `high`
+    epsilon = defs.constants.vacuum_permittivity * material.relative_permittivity
+    with xarray.open_dataset(case.forms["form/nodes"]) as nodes:  # the solve's values at its nodes
+        return energy_in(nodes, defs.groups.high.name, epsilon)   # in J/m, as declared
+
+
+def energy_in(nodes, group, epsilon):
+    """½ ε |∇φ|² summed over triangles built from the nodes of one layer, `group`, in J/m. Exact
+    here: the potential is linear in each layer, and the triangles fill the layer's outline, a
+    rectangle, since its nodes include those on its sides."""
+    inside = nodes["in_group"].sel(group=group).values.astype(bool)
+    points = numpy.column_stack([nodes["x"].values[inside], nodes["y"].values[inside]])
+    potential = nodes["potential"].values[inside]
+    corners = Delaunay(points).simplices                          # each triangle's three nodes
+    sides = points[corners[:, 1:]] - points[corners[:, :1]]       # its two sides from its first node
+    rises = potential[corners[:, 1:]] - potential[corners[:, :1]] # the potential's rise along each
+    field = numpy.linalg.solve(sides, rises[:, :, None])[:, :, 0] # ∇φ, constant in each triangle
+    area = numpy.abs(numpy.linalg.det(sides)) / 2
+    return float(numpy.sum(epsilon / 2 * numpy.sum(field ** 2, axis=1) * area))
 ```
 
 Each function takes one argument, `case`, which holds where the solution is:
@@ -1593,8 +1643,9 @@ Each function takes one argument, `case`, which holds where the solution is:
   as it likes — the files are the engine's, and femkit reads none of them;
 - `case.forms["form/nodes"]`: for a function whose `takes.forms` names it,
   the file of the solution at the mesh's nodes — each node's `x`, `y` (and
-  in 3-D `z`) in metres and the field by its physics' name, `potential` —
-  which xarray opens;
+  in 3-D `z`) in metres, the field by its physics' name, `potential`, and
+  `in_group`, whether each node lies in each group the solve's input names,
+  by the group's name in `group` — which xarray opens;
 - `case.study`: the study, by its name.
 
 Every other value it reads through `defs`, as `definitions.py` and the
@@ -1602,8 +1653,10 @@ geometry script do:
 
 - `defs.<name>`: each of the project's definitions, at the case's values,
   in SI units — a plain number of its type;
-- `defs.groups.<name>`: each group the component promises, its `dimension`
-  and its `material`;
+- `defs.groups.<name>`: each group the component promises, its `dimension`,
+  its `material` and its own `name`, which `group` in `form/nodes` names it
+  by, so `nodes["in_group"].sel(group=defs.groups.low.name)` picks the
+  nodes of `low`;
 - `defs.engine`: what the engine was given — its `name`; each group in the
   engine's mesh, `defs.engine.groups.<name>.regions`, the engine's own
   numbers for it in that case's mesh, a list; and each value of a condition
@@ -1628,9 +1681,11 @@ Its functions run after each case's solve, in a stage of their own
 solve's output its `takes` names: `form/nodes`, the solution at the mesh's
 nodes, which every engine's parser gives, so one `observe.py` serves every
 engine. The Laplace template's `potential_centre` reads the potential at
-the square's centre from it, interpolating between the nodes; this
-template's functions say, in one line, what they would read, computing
-nothing yet.
+the square's centre from it, interpolating between the nodes. This
+template's functions read the nodes of one group alone, a layer or the
+interface, picked by its name: each potential by interpolating between
+them, and each layer's energy by summing ½ ε |∇φ|² over triangles built
+from them, with SciPy.
 
 **femkit's store and its comparison.** `observe.py` and `definitions.py`
 may import two modules of femkit's, by their full names, written as you
@@ -1674,7 +1729,7 @@ $ femkit project check --project layers
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `observe.py` has no function `energy_lwo`; did you mean `energy_low`?
       observables/layer_energies/observables.toml, line 21: observables.energy_low.function
-      one of: `"energy_low"` or `"energy_high"`
+      one of: `"energy_low"`, `"energy_in"` or `"energy_high"`
 ```
 
 <!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
@@ -1691,10 +1746,10 @@ misspelled:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
- def potential_middle(case):
-     """The potential on the interface, halfway up."""
--    x, y = defs.interface, defs.height / 2                        # in metres
-+    x, y = defs.interface, defs.hieght / 2                        # in metres
+ def potential_low(case):
+     """The potential halfway through the first layer, halfway up."""
+-    x, y = defs.interface / 2, defs.height / 2                    # in metres
++    x, y = defs.interface / 2, defs.hieght / 2                    # in metres
 ```
 
 ```console
@@ -1711,7 +1766,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
   x `defs.hieght` names no definition; did you mean `defs.height`?
-      observables/layer_potentials/observe.py, line 20
+      observables/layer_potentials/observe.py, line 19
       one of: `height`, `interface`, `bias` or `length`
 ```
 
@@ -1720,10 +1775,10 @@ before anything runs:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
- def potential_middle(case):
-     """The potential on the interface, halfway up."""
--    x, y = defs.interface, defs.hieght / 2                        # in metres
-+    x, y = defs.interface, defs.height / 2                        # in metres
+ def potential_low(case):
+     """The potential halfway through the first layer, halfway up."""
+-    x, y = defs.interface / 2, defs.hieght / 2                    # in metres
++    x, y = defs.interface / 2, defs.height / 2                    # in metres
 ```
 
 An import of what `postprocess` does not hold, which no machine would have:
@@ -1748,7 +1803,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
   x `observe.py` imports `skimage`, and may import only `import project.definitions as defs`, the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy`, `xarray`, `femkit.programs.store` and `femkit.programs.compare` and Python's standard library; to import it, add its package to `packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs, or `{ pip = "NAME", module = "skimage" }` for a package from pip
-      observables/layer_potentials/observe.py, line 10
+      observables/layer_potentials/observe.py, line 15
 ```
 
 As the finding says, named in the project file — here by its conda name,
@@ -1806,7 +1861,7 @@ micrometres for the second's:
 +dims = { x = "nm" }
  
  # the solve's results its function reads
- # [observables.energy_low.takes]
+ [observables.energy_low.takes]
 ```
 
 <!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
@@ -1816,7 +1871,7 @@ micrometres for the second's:
 +dims = { x = "um" }
  
  # the solve's results its function reads
- # [observables.energy_high.takes]
+ [observables.energy_high.takes]
 ```
 
 ```console
@@ -1929,29 +1984,23 @@ is one number at each case. Where a case gives no one number for such a
 name, `study prep` refuses and writes nothing: `no-single-value`, naming the
 script and what it reads. Say both layers of `layers` are the second
 material, each with its own dataset — `low` a `measured` value you added
-to `materials/dielectric_2/material.toml`, `high` its `demo_value` — and
-`observe.py` reads that material's permittivity:
-
-```diff
-     x, y = defs.interface, defs.height / 2                        # in metres
-+    epsilon = defs.materials.dielectric_2.relative_permittivity
-```
-
-The material has two values in the case, so no one number stands for the
+to `materials/dielectric_2/material.toml`, `high` its `demo_value`.
+`layer_energies` reads each layer's material through `defs.materials`, and
+the material has two values in the case, so no one number stands for the
 name:
 
 ```text
 $ femkit study prep --project layers potential_distribution --engine elmer --dry-run
-[study prep] refused: `observe.py` of `layer_potentials` reads `defs.materials.dielectric_2.relative_permittivity`, which has no single value at a case of `potential_distribution`: the material `dielectric_2` has two values of `relative_permittivity` in this case, in two groups
+[study prep] refused: `observe.py` of `layer_energies` reads `defs.materials.dielectric_2.relative_permittivity`, which has no single value at a case of `potential_distribution`: the material `dielectric_2` has two values of `relative_permittivity` in this case, in two groups
 next -- instead:
     femkit project check --project layers   # check it
 ```
 
 Give each value a material of its own — the measured one a copy of
-`dielectric_2` under another name, filling `low` — and read each by its
-name. The same holds for two materials of a case that share their own
-name, such as your project's `vacuum` and your library's `GLOBAL/vacuum`,
-each filling a body.
+`dielectric_2` under another name, filling `low` — so each material has
+one value in the case. The same holds for two materials of a case that
+share their own name, such as your project's `vacuum` and your library's
+`GLOBAL/vacuum`, each filling a body.
 
 On the page, the text editor offers these names as you type `defs.` in a
 script, the names that script can read and no others, and shows each one's

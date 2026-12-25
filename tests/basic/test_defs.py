@@ -214,7 +214,7 @@ def test_a_zip_module_named_as_one_a_run_already_holds_is_a_finding_at_the_zip(l
 def test_femkits_names_under_defs_for_a_study_are_the_layouts_tables(laplace):
     """Fails if the names of femkit's tables under `defs` for a study, as the one builder gives them, are
     not the layout's `[defs] tables`, in its order, the names under `engine` the layout's `[defs] names`
-    and the tables of femkit's whose values the engine is given, `[defs] given`: one tree, which the
+    there and the tables of femkit's whose values the engine is given, `[defs] given`: one tree, which the
     check, the values and the list read (translation.md § 9; framework.md § 5)."""
     ctx = kit.ctx()
     opened = kit.opened(laplace)
@@ -223,7 +223,7 @@ def test_femkits_names_under_defs_for_a_study_are_the_layouts_tables(laplace):
     tree = defs.tables(c, study)
     assert list(tree) == list(opened.layout.defs.tables)
     declared = opened.layout.defs
-    own = list(dict.fromkeys(pattern.split(".")[1] for pattern in declared.names))
+    own = list(dict.fromkeys(steps[1] for steps in (p.split(".") for p in declared.names) if steps[0] == "engine"))
     assert list(tree["engine"]) == own + [t for t in declared.given if t in tree["engine"]]
     assert set(declared.given) <= set(tree)                             # each a table of femkit's own
 

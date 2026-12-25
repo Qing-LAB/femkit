@@ -1443,14 +1443,17 @@ forms = ["form/nodes"]
   The object holds nothing else. Every other value the function reads
   through `defs`, as every script reads it: the project's definitions, in
   SI, at the case's point and at the set of its loop it is called at, each
-  a plain number of its type; each group of the component
-  ([`translation.md`](translation.md) § 9); and what the engine was given,
-  `defs.engine`, each group's regions in the engine's mesh among it, the
-  one home of which is the engine's mesh report ([`mesh.md`](mesh.md)
-  § 3). femkit's observe program binds `defs` to each set's values before
-  it calls a function. What the script reads is read from its code: a read
-  of `defs` naming nothing in a study the part reads is a finding at its
-  line, before any solve ([`translation.md`](translation.md) § 9).
+  a plain number of its type; each group of the component, with the
+  material that fills it, and each material's properties, a table read by
+  a key as by a name, so `defs.materials[defs.groups.low.material]` is the
+  material that fills `low` ([`translation.md`](translation.md) § 9); and
+  what the engine was given, `defs.engine`, each group's regions in the
+  engine's mesh among it, the one home of which is the engine's mesh
+  report ([`mesh.md`](mesh.md) § 3). femkit's observe program binds `defs`
+  to each set's values before it calls a function. What the script reads
+  is read from its code: a read of `defs` naming nothing in a study the
+  part reads is a finding at its line, before any solve
+  ([`translation.md`](translation.md) § 9).
 
   The engine writes its own files in its run. Its parser's read turns them
   into the first standard form, `form/nodes`, and an output translator
@@ -1473,12 +1476,11 @@ forms = ["form/nodes"]
 
   def potential_middle(case):
       """The potential on the interface, halfway up."""
-      x, y = defs.interface, defs.height / 2                       # in SI, as definitions.py reads them
       with xarray.open_dataset(case.forms["form/nodes"]) as nodes: # the solve's values at its nodes
-          return float(potential_at(nodes, x, y))                   # a float, in V, as declared
+          return along(nodes, defs.groups.middle.name, defs.height / 2)  # in V, as declared
 
 
-  def potential_at(nodes, x, y): ...   # the person's own: the potential at (x, y) from the nodes' values
+  def along(nodes, group, y): ...   # the person's own: the potential at height y, between the group's nodes
   ```
 
   ```python
@@ -1490,18 +1492,15 @@ forms = ["form/nodes"]
 
   def energy_low(case):
       """The field's energy in the first layer, per metre of depth."""
-      epsilon = defs.constants.vacuum_permittivity * defs.materials.dielectric_1.relative_permittivity
+      material = defs.materials[defs.groups.low.material]          # the material that fills `low`
+      epsilon = defs.constants.vacuum_permittivity * material.relative_permittivity
       with xarray.open_dataset(case.forms["form/nodes"]) as nodes: # the solve's values at its nodes
-          return float(energy_in(nodes, defs.groups.low.name, epsilon))  # in J/m, as declared
+          return energy_in(nodes, defs.groups.low.name, epsilon)  # in J/m, as declared
 
 
   def energy_in(nodes, group, epsilon): ...   # the person's own: ½ ε |∇φ|² summed over triangles
                                               # it builds from the nodes that lie in the group
   ```
-
-  The template's parts take and compute them so with plan § 4, T, slice 3.
-  Today its files leave `takes` out, and each of its functions says what
-  it would read and computes nothing.
 
 - **What femkit checks is what a function returns.** It must return a
   typed value (§ 3): a plain number of its declared type, or an xarray
@@ -3386,10 +3385,11 @@ own.
     it, never from a list the person writes
     ([`translation.md`](translation.md) § 9): a wire runs from each
     definition and each group a script reads to the part whose script reads
-    it, a group from the component of each study an observables part reads.
-    Its pairing is its own, whatever study is in view. Its `in` port is that
-    part's, typed as the name read, `definition` or `group`, and its `key`
-    is the chain read, such as `frame.side`.
+    it, a group from the component of each study an observables part reads,
+    one wire for each group a script reads. Its pairing is its own,
+    whatever study is in view. Its `in` port is that part's, typed as the
+    name read, `definition` or `group`, and its `key` is a chain that reads
+    it, such as `frame.side`.
 - **Ports are typed by the schema.** A field that refers to another part
   or a group carries its target type as a schema annotation
   ([`core.md`](core.md) § 2): `group`, `material`, `definition`. It becomes

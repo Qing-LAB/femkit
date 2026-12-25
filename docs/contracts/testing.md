@@ -59,7 +59,7 @@ and the states it reports
     (`job launch --check`, plan § 4, M4).
 - **Engine** runs femkit's work inside the person's installed
   environments, which it only reads (§ 2.1). It spends the machine's cores,
-  and runs on the person's word. It holds six kinds of test:
+  and runs on the person's word. It holds seven kinds of test:
   - **One real calculation per engine**, made as chapter 7 of the manual
     makes it: `study prep`, each job through `job launch`, then
     `result show`. Every node's value the read wrote is held to the exact
@@ -79,6 +79,12 @@ and the states it reports
     round-off of φ = min(2x, 1) on both sides of the face between the
     layers (`tests/engine/test_calculations.py`;
     [`models.md`](models.md) § 9.1).
+  - **The layered capacitor's benchmark, in each engine**, made the same
+    way to `result show`: the template as it ships, its five observables
+    computed by its own scripts from `form/nodes`, each within the
+    benchmark's relative tolerance of its reference value
+    (`tests/engine/test_calculations.py`;
+    [`../science/electrostatics.md`](../science/electrostatics.md) § 9.1).
   - **A mesh curved in NGSolve**, made the same way to its read: the
     annulus of radii 1 and 2 mm, its inner circle at 0 V and its outer at
     1 V, at geometry orders 1 and 2. Each solve reports the order and the

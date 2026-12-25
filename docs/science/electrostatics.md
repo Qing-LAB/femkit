@@ -329,9 +329,10 @@ $\epsilon_0$ of § 1.
 
 **What it catches.** An input writer that ignores $\epsilon_r$ gives
 $\phi(a)=\tfrac12$ V; one that swaps the materials, $\tfrac15$ V; one that
-loses the interface's continuity, a jump there. One whose $\epsilon_0$
-differs from § 1's moves both energies by the same factor while leaving the
-potentials alone.
+loses the interface's continuity, a jump there. It does not catch an input
+writer's $\epsilon_0$: no charge drives this problem, so $\epsilon_0$ does
+not enter $\phi$, and the observables compute the energies from $\phi$ with
+$\epsilon_0$ as § 1 states it.
 
 **Tolerance.** The solution is piecewise linear, and a mesh with a node line
 on the interface — every mesh of this geometry, as the interface is a face —

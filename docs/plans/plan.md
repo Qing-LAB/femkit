@@ -163,7 +163,7 @@ what it waits for. Each item's design stands in its entry below.
 
 1. [ ] **15b**, the builder (§ 3's "one builder"): its acceptance, slice 3
    built by it, is under way.
-2. [ ] **16**, slice 3: step 2 next, then steps 3 to 5, in series (§ 4,
+2. [ ] **16**, slice 3: step 3 next, then steps 4 and 5, in series (§ 4,
    T, "Slice 3"); then **18b**, H, and **17**, slice 4; then **18**, slice
    5; **18c**, the science checks; **18d**, axisymmetric electrostatics.
 3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
@@ -586,7 +586,8 @@ with what an interface, a body's material and a reading part's own
 translators need. Its potential solves in both engines already; this slice
 adds the rest. The person agreed its five steps on 2026-12-24 ("go
 ahead"). They are built in series, each with its acceptance; the slice's
-acceptance is theirs. Step 1, the documents, is built.
+acceptance is theirs. Steps 1 and 2 are built: the documents, and the demo
+computing its five values in both engines.
 
 - *Materials and groups in the input*: each body's properties taken at the
   case under each engine's own map (`materials.md`
@@ -595,32 +596,6 @@ acceptance is theirs. Step 1, the documents, is built.
   `materials.md` § 8 marks nothing unbuilt, and Elmer's map has its
   `interface` row. Step 5's runs confirm it in both engines.
 
-2. [ ] **The demo computes its five values in both engines**: the three
-   potentials of `layer_potentials`, one on the interface, and the field's
-   energy in each layer, `layer_energies`'. Each part's `observe.py` is
-   one script serving both engines. It reads the standard form
-   `form/nodes`, which its file's `takes.forms` names (`models.md` § 5.2).
-   It takes each potential from the values at the nodes. It gets each
-   energy by integrating over triangles it builds from that layer's nodes,
-   with scipy, which `postprocess` already holds. That is exact here,
-   since φ is linear in each layer and each layer is a rectangle
-   (`science/electrostatics.md` § 9.1). Triangles built from a group's
-   nodes fill their convex outline, so it holds for a layer whose outline
-   is convex. femkit itself computes none of it (the person's option A,
-   2026-12-24). A script picking a layer's nodes out of the form names the
-   layer through `defs`: each group under `defs` gains its own name as
-   text, `defs.groups.<group>.name` (`translation.md` § 9; the person,
-   2026-12-24: "add the group's name to defs, your recommendation"). So
-   the one static reader finds the group, `project check` holds it to the
-   study's component (`not-promised`), and `result compare` shows its mesh
-   (`models.md` § 11.1). This step adds `.name` where the names under
-   `defs` have their one builder: a row of the layout's `[defs.names]`,
-   `"groups.*.name"` (`femkit/data/project/layout.toml`), which
-   `models/defs.py` reads (`_fixed`, today `engine`'s names alone). So the
-   check of each chain, `project defs`, the stubs and the values each
-   stage is handed hold it alike. *Acceptance:* in Elmer and in NGSolve,
-   through femkit, the interface jump and the field's energy in each layer
-   computed by its observables. M.
 3. [ ] **An observables part with an error, and a case not shown**
    (`workflow.md` § 6): an observables part with an error holding back its
    own observe stages, `part-errors`, by the held-back record and state,
@@ -630,9 +605,8 @@ acceptance is theirs. Step 1, the documents, is built.
    line its engine cannot take. What `result show` and `result compare` say
    of a case not shown: one row for each of its observe stages, each
    naming its observables part (`models.md` § 11.1). Today a case whose
-   two parts each failed, as the layered capacitor's `layer_energies` and
-   `layer_potentials` do until step 2 computes them, reads two identical
-   rows in each engine (found at slice 2's close, 2026-12-24).
+   two parts each failed reads two identical rows in each engine (found
+   at slice 2's close, 2026-12-24).
    *Acceptance:* an observables part with an error holding back its own
    observe stages, `part-errors`, each such stage `held_back`; a case
    whose observe stages failed read by `result show` and `result compare`
@@ -800,8 +774,8 @@ reaches read against its code by the review with nothing left differing.
 - **The manual**, brought along by each slice: chapter 7's translators
   your project brings, and `result compare`'s example printed by the
   layered capacitor's real comparison, with its mesh column, the groups
-  `low` and `high` its script reads, which no demo's script read with
-  results before (slice 3); a field's formula and data, and chapter
+  `low`, `middle` and `high` its scripts read, which no demo's script read
+  with results before (slice 3); a field's formula and data, and chapter
   2's templates with `charged_square` among them (slice 4); proving an
   engine on a fresh machine — `formulation verify`, the benchmark jobs
   launched, `formulation record` and its outcome, the benchmarks as

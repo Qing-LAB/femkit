@@ -77,7 +77,9 @@ def __value__(chain, held):
 
 def __read__(chain, names, name):
     """The value of ``name`` in the table ``names``, reached by ``chain``; `AttributeError`, its `name`
-    the chain read, where the table holds no such name, or it starts with two underscores."""
+    the chain read, where the table holds no such name, or it starts with two underscores. A key that
+    is not text, such as `None`, is held as text, as the document's names are: `materials.None`."""
+    name = name if isinstance(name, str) else str(name)
     read = f"{chain}.{name}" if chain else name
     if name.startswith("__") or name not in names:
         raise AttributeError(f"defs.{read} is not among the values your script was handed: it was handed only "

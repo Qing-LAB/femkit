@@ -9,10 +9,11 @@ each stage that runs a script is handed.
   check reads it — a material by its name alone (`material_name`), a condition or a source with its
   schema's fields and its kind's declared parameters, at its group's level; `groups`, each group its
   component promises, by the component's schema; `mesh`, each setting of the mesh recipe, by the
-  recipe's schema; `engine`, the same for every engine — the layout's `[defs] names` under it and
-  each table whose values it was given (`[defs] given`). A name whose declaration the check refuses
-  is none of them. The one builder of these names, which the list of them builds on (translation.md
-  § 10).
+  recipe's schema; `engine`, the same for every engine, each table whose values it was given (`[defs]
+  given`). Each table holds first femkit's own names that no other declaration states, which the
+  layout's `[defs] names` declares under any of its tables (`_fixed`). A name whose declaration the
+  check refuses is none of them. The one builder of these names, which the list of them builds on
+  (translation.md § 10).
 - **The list** (`listed`): every name under `defs` on that tree — the project's definitions, each
   length again under `frame` in each component's frame's unit, and a study's names — each with what
   it holds, its unit (`units.coherent`; each engine's for what an engine was given, as the match gives
@@ -24,8 +25,8 @@ each stage that runs a script is handed.
   own faults, the check of a component's `geometry.py` — registered for the component's schema — and
   of `observe.py`, which the observables part's check runs. A zip module named as a module a run
   already holds, `reserved-name` at the zip (`scripts.reserved`), registered for the project file.
-- **The values** (`valued`, `engine`, `chosen`): a case's values at one set, by the same names, the
-  layout's under `engine` among them — each
+- **The values** (`valued`, `engine`, `chosen`): a case's values at one set, by the same names, femkit's
+  own names the layout's `[defs] names` declares among them, each from the one reading of it — each
   definition by its declared type, in SI, a complex one `{"complex": [real, imaginary]}`; a length in
   the frame's unit, the nearest double to its exact value (`Units.nearest`); a material's property as the match
   resolves it (`inputs.valued`); each value of a case a number in SI, a word as itself — and what its
@@ -51,6 +52,7 @@ from femkit.core.issues import Issue
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Units
 from femkit.programs.engines import form
+from femkit.programs.engines.program.tables import laid
 from femkit.programs.documents import ENGINE, FRAME
 from femkit.definitions import engines
 from femkit.geometry import component
@@ -68,9 +70,10 @@ from femkit.projects.schemas import PartFile, registered
 #: and the word for each JSON schema type, the first the table gives it.
 INT, FLOAT, COMPLEX, WORD, LIST, TABLE = HOLDS
 BY_JSON = {json: word for word, (json, _) in reversed(list(HOLDS.items()))}
-#: The table of the groups under `defs`, its names — each group's dimension and the material filling it —
-#: and the component's fields that declare them (translation.md § 9).
-GROUPS, DIMENSION, MATERIAL, ASSIGN = "groups", "dimension", "material", "assign"
+#: The table of the groups under `defs`, its names — each group's dimension and the material filling it,
+#: which the component's fields declare, and the names the layout's `[defs] names` declares, which
+#: `valued` builds — and those fields (translation.md § 9).
+GROUPS, DIMENSION, MATERIAL, NAME, ASSIGN = "groups", "dimension", "material", "name", "assign"
 #: The table of the mesh recipe's settings under `defs` (translation.md § 9).
 MESH = "mesh"
 #: A plain number's unit, as the unit table writes it (core.md § 11).
@@ -135,10 +138,11 @@ def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
     femkit's keys declare (the layout's `[defs] keys`), read as the load check reads `keys.toml`
     (`_declared_table`); `groups`, each group the component promises, its dimension and its material,
     by the component's schema; `mesh`, each setting of the mesh recipe, a keyed one by each key the
-    study's recipe gives it, by the recipe's schema; `engine`, femkit's own names under it (the
-    layout's `[defs] names`), and each table whose values the engine is given (`[defs] given`), a copy
-    of femkit's own, its values alone. A name whose declaration the check refuses — a kind its formulation lacks, a parameter it
-    does not list, a group the component does not promise — is none of them: the check says why."""
+    study's recipe gives it, by the recipe's schema; `engine`, each table whose values the engine is
+    given (`[defs] given`), a copy of femkit's own, its values alone. Each holds first femkit's own
+    names that no other declaration states, those the layout's `[defs] names` declares under it
+    (`_fixed`). A name whose declaration the check refuses — a kind its formulation lacks, a parameter
+    it does not list, a group the component does not promise — is none of them: the check says why."""
     layout = c.opened.layout
     st = studied(c, study)
     k = st.k
@@ -160,10 +164,10 @@ def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
                           if _keyed(Recipe.model_fields[name].annotation) else _schema_leaf(Recipe, (name,))
                           for name in settings(Recipe)}
     if ENGINE in layout.defs.tables:
-        own = _fixed(layout, promised)
-        given = {table: held for table in layout.defs.given if (held := _given_only(out.get(table, {})))}
-        out[ENGINE] = {**own, **given}
-    return {table: out[table] for table in layout.defs.tables if table in out}
+        out[ENGINE] = {table: held for table in layout.defs.given if (held := _given_only(out.get(table, {})))}
+    own = _fixed(layout.defs, promised)
+    return {table: laid(own.get(table, {}), out.get(table, {})) for table in layout.defs.tables
+            if table in out or table in own}
 
 
 def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mapping[str, Any]) -> dict[str, Any]:
@@ -254,15 +258,27 @@ def _schema_leaf(model: type, path: tuple[str, ...]) -> Leaf:
     return Leaf(BY_JSON.get(held, FLOAT), schema.described(field))
 
 
-def _fixed(layout: Any, promised: Mapping[str, Any]) -> dict[str, Any]:
-    """femkit's own names under `engine`, as the layout declares them (`[defs] names`), each `*` a group
-    the component promises."""
+def _fixed(declared: Any, promised: Mapping[str, Any]) -> dict[str, Any]:
+    """femkit's own names under its tables, as the layout declares them, ``declared`` (`[defs] names`),
+    each under the table its chain's first step names, each `*` a group of ``promised``: the one reading
+    of them, the tree's, the values' and the engine's values'."""
     out: dict[str, Any] = {}
-    for pattern, named in layout.defs.names.items():
-        steps = pattern.split(".")[1:]
-        for path in _expanded(steps, promised):
+    for pattern, named in declared.names.items():
+        for path in _expanded(pattern.split("."), promised):
             _put(out, path, Leaf(named.type, named.sentence))
     return out
+
+
+def _built_for(table: str, names: Iterable[str], built: Iterable[str]) -> list[str]:
+    """Of femkit's own names the layout declares in ``table`` (`[defs] names`, `_fixed`), ``names``, in its
+    order: each one a value is built for, ``built``. A name it declares that no value is built for is
+    femkit's defect: the one check of it, for every table holding such names."""
+    names, built = list(names), set(built)
+    lacking = [n for n in names if n not in built]
+    if lacking:
+        raise inputs.Defect(f"the layout declares {lacking} under {table}, which no value is built for — "
+                            "femkit's defect")
+    return names
 
 
 def _expanded(steps: list[str], promised: Mapping[str, Any]) -> list[tuple[str, ...]]:
@@ -625,10 +641,11 @@ def _materials(case: cases.Case, of: Mapping[str, Mapping[str, Any]]) -> dict[st
 
 
 def valued(case: cases.Case, definitions: Mapping[str, Any], exact: Mapping[str, Any], dimensions: Mapping[str, Any],
-           units: Units, formulations: Mapping[str, Any]) -> dict[str, Any]:
+           units: Units, formulations: Mapping[str, Any], declared: Any) -> dict[str, Any]:
     """A case's values at one set by their names under `defs` (module docstring): ``definitions``, each
     definition's value there as a function reads it, by its declared type in SI, ``exact`` each one's
-    exact quantity; ``dimensions``, each definition's unit's dimension; femkit's tables but `engine`."""
+    exact quantity; ``dimensions``, each definition's unit's dimension; femkit's tables but `engine`,
+    each group's own names those the layout declares, ``declared`` (`[defs] names`, `_fixed`)."""
     out: dict[str, Any] = {n: plain(v) if isinstance(v, (int, float, complex)) and not isinstance(v, bool) else
                            NoSingleValue(say("{name} is no whole, real or complex number at this case", name=n))
                            for n, v in definitions.items()}
@@ -639,10 +656,13 @@ def valued(case: cases.Case, definitions: Mapping[str, Any], exact: Mapping[str,
                         if f in formulations for n, k in formulations[f].constants.items()}
     out["materials"] = _materials(case, {g: {p: _property(ds, g, p) for p, ds in a.properties.items()}
                                          for g, a in case.component.assign.items() if a.properties})
-    out["groups"] = {g: {"dimension": int(Fraction(d)),
-                         "material": material_name(case.component.assign[g].material)
-                         if g in case.component.assign else None}
-                     for g, d in case.component.groups.items()}
+    own = _fixed(declared, case.component.groups).get(GROUPS, {})
+    out[GROUPS] = {}
+    for g, d in case.component.groups.items():
+        built = {NAME: g}
+        out[GROUPS][g] = {**{n: built[n] for n in _built_for(GROUPS, own.get(g, {}), built)},
+                          DIMENSION: int(Fraction(d)), MATERIAL: material_name(case.component.assign[g].material)
+                          if g in case.component.assign else None}
     out["conditions"], out["sources"] = {}, {}
     for step in case.steps.values():
         for g, cond in step.physics.conditions.items():
@@ -686,10 +706,8 @@ def engine(name: str, units: Mapping[str, str], writer_input: form.WriterInput |
                            "section": heading(made, [v.handle for v in line.spelled]), "keyword": line.row.keyword,
                            "value": signed(line.values[0].value, line.row.sign) if len(line.values) == 1 else
                            [signed(v.value, line.row.sign) for v in line.values]} for line in writer_input.lines]
-    own = list(dict.fromkeys(pattern.split(".")[1] for pattern in declared.names))
-    lacking = [n for n in own if n not in ("name", "units", "groups", "lines")]
-    if lacking:
-        raise inputs.Defect(f"the layout declares {lacking} under engine, which no value is built for — femkit's defect")
+    own = _built_for(ENGINE, _fixed(declared, case.component.groups).get(ENGINE, {}),
+                     ("name", "units", "groups", "lines"))
     out = {n: built[n] for n in own if n in built}
     if writer_input is None:
         return out

@@ -253,8 +253,10 @@ next -- instead:
 
 Three positions of the interface, each at two mesh sizes: six cases. When the interface moves, everything that uses
 it moves with it: the geometry script reads `defs.frame.interface` at each
-case's value, and the observable `potential_middle` of `layer_potentials`,
-whose function reads `defs.interface`, reads the potential on the interface
+case's value, and `potential_low` and `potential_high` of
+`layer_potentials` read it too, as `defs.interface`. Its
+`potential_middle` picks the interface's own nodes by their group,
+`defs.groups.middle.name`, and so reads the potential on the interface
 wherever it lies.
 
 ## An axis the solve alone takes — the loop

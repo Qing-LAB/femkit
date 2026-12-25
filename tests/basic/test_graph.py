@@ -132,8 +132,8 @@ def test_every_part_carries_one_word_and_one_with_an_error_needs_attention(slab)
     """Fails if a part's node carries no word of the vocabulary's closed list, or its word is not
     its state's as `part.toml` declares it — a part with an error *needs attention*, one checked
     whole *up to date* — or an object carries one (projects.md § 8; web.md § 7.6)."""
-    kit.rewrite(slab / "observables" / "layer_energies" / "observe.py", "defs.engine.groups.high.regions",
-                "defs.engine.groups.higher.regions")
+    with open(slab / "observables" / "layer_energies" / "observe.py", "a", encoding="utf-8") as f:
+        f.write("\n\ndef higher():\n    return defs.groups.higher.name\n")
     nodes = {n.address: n for n in kit.run("project.graph", project="slab").graph.nodes}
     words = set(get_args(view.Shows))
     assert all(nodes[a].shows in words for a in READING)
@@ -311,17 +311,22 @@ def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_
 
 def test_each_group_a_script_reads_is_wired_from_the_component_of_the_studies_it_reads(slab):
     """Fails if, with no study in view, each group an observables part's script reads under `defs` is
-    not wired from the group's port on the component of the studies its part reads to a port of the
-    part of its own, named by the group, its key the chain read: the part names its studies, so its
-    pairing is its own (models.md § 11.2: "a wire runs from each definition and each group a script
-    reads to the part whose script reads it, a group from the component of each study an observables
-    part reads"; web.md § 7.6; the person's page, 2026-11-27: the layered capacitor's `energy_low` and
+    not wired, once, from the group's port on the component of the studies its part reads to a port of
+    the part of its own, named by the group, its key a chain that reads it: the part names its studies,
+    so its pairing is its own (models.md § 11.2: "a wire runs from each definition and each group a
+    script reads to the part whose script reads it, a group from the component of each study an
+    observables part reads, one wire for each group a script reads"; "its `key` is a chain that reads
+    it"; web.md § 7.6; the person's page, 2026-11-27: the layered capacitor's `energy_low` and
     `energy_high`)."""
     graph = kit.run("project.graph", project="slab").graph
     wired = [(w.source_port, w.target, w.target_port, w.key) for w in graph.wires
              if w.source == "component:slab" and w.target.startswith("observables:")]
-    assert sorted(wired) == [("high", "observables:layer_energies", "high", "engine.groups.high.regions"),
-                             ("low", "observables:layer_energies", "low", "engine.groups.low.regions")]
+    energies, potentials = "observables:layer_energies", "observables:layer_potentials"
+    read = {energies: {g: {f"groups.{g}.name", f"groups.{g}.material"} for g in ("low", "high")},
+            potentials: {g: {f"groups.{g}.name"} for g in ("low", "middle", "high")}}
+    assert sorted((port, part, at) for port, part, at, _ in wired) == sorted(
+        (g, part, g) for part, groups in read.items() for g in groups)   # one wire for each group read
+    assert all(key in read[part][port] for port, part, _, key in wired)   # its key a chain naming it
 
 
 def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
@@ -337,12 +342,13 @@ def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
     graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
     wired = {(w.source_port, w.target, w.target_port, w.address) for w in graph.wires
              if w.source == "component:slab" and w.source_port is not None}
-    conditions, energies = "physics:electrostatics:conditions", "observables:layer_energies"
+    conditions = "physics:electrostatics:conditions"
+    energies, potentials = "observables:layer_energies", "observables:layer_potentials"
     assert wired == {
         *((g, f"{conditions}.{g}", g, f"{conditions}.{g}") for g in ("left", "right", "sides", "middle")),
         ("middle", "mesh:uniform:sizes.middle", "middle", "mesh:uniform:sizes.middle"),
-        ("low", energies, "low", f"{energies}@observe.py"),
-        ("high", energies, "high", f"{energies}@observe.py")}
+        *((g, energies, g, f"{energies}@observe.py") for g in ("low", "high")),
+        *((g, potentials, g, f"{potentials}@observe.py") for g in ("low", "middle", "high"))}
 
 
 # ------------------------------------------------------------------ a node's keys (web.md §§ 7.3, 8.3)

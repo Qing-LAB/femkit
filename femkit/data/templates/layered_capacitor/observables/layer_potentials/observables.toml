@@ -1,7 +1,8 @@
 # The potential at three points of the slab, halfway up (manual: 3 · Write each part): halfway
-# through each layer, and on the interface between them, each computed by its function in
-# observe.py from the case's solve. These functions do not read the solve yet, so no value is
-# computed yet; the benchmark's reference values name them (docs/science/electrostatics.md § 9.1).
+# through each layer, and on the interface between them, each computed for each solved case by its
+# function in observe.py, from the solve's values at the mesh's nodes, which every engine gives.
+# As the template ships, each is the benchmark's reference value at any mesh, to the solver's
+# round-off (docs/science/electrostatics.md § 9.1).
 
 # the version of this file's format: one of `3`
 schema = 3
@@ -27,9 +28,9 @@ unit = "V"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.potential_low.takes]
+[observables.potential_low.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]
 
 # the potential on the interface
 [observables.potential_middle]
@@ -43,9 +44,9 @@ unit = "V"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.potential_middle.takes]
+[observables.potential_middle.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]
 
 # the potential halfway through the second layer
 [observables.potential_high]
@@ -59,6 +60,6 @@ unit = "V"
 # dims = { x = "m" }
 
 # the solve's results its function reads
-# [observables.potential_high.takes]
+[observables.potential_high.takes]
 # the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
-# forms = ["form/nodes"]
+forms = ["form/nodes"]

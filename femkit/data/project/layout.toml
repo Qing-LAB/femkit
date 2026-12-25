@@ -149,9 +149,10 @@ sources = "source"
 materials = "material"
 constants = "constant"
 
-# femkit's own names that no other declaration states, those under `engine`: each by its chain, `*` a
-# group's name, with what it holds and its sentence.
+# femkit's own names that no other declaration states, under any of femkit's tables: each by its
+# chain, its first step the table, `*` a group's name, with what it holds and its sentence.
 [defs.names]
+"groups.*.name" = { type = "word", sentence = "the group's own name, as the component promises it and `form/nodes` names it" }
 "engine.name" = { type = "word", sentence = "the engine whose solve the script reads" }
 "engine.units" = { type = "table", sentence = "the unit the engine's input writes each base dimension in" }
 "engine.lines" = { type = "list", sentence = "each line of the engine's input: its origin, group, section, keyword and value" }

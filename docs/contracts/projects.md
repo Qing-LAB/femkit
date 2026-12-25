@@ -328,9 +328,10 @@ keeps its rules and draws no second copy of it.
   and functions, `scripts`; each table whose names femkit's keys declare,
   with the table of keys that declares them, `keys`; each table under
   `engine` holding what the engine was given, with the kind of value its
-  lines hand, `given`; femkit's own names no other declaration states, those
-  under `engine`, each with what it holds and its sentence, `names`; and the
-  words the list adds to a declaration's sentence, `said`
+  lines hand, `given`; femkit's own names that no other declaration states,
+  under any of femkit's tables, each with what it holds and its sentence,
+  `names`, listed there alone; and the words the list adds to a
+  declaration's sentence, `said`
   ([`translation.md`](translation.md) §§ 9, 10). The static reader, the
   check of what a script reads and the list of names offered while the
   person edits read it there, and no code holds a second copy.

@@ -518,8 +518,8 @@ def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tm
     component = project / "components" / "slab" / "component.toml"
     text = component.read_text()
     component.write_text(text[:text.index("[assign.high]")])
-    for part in ("layer_energies", "layer_potentials"):    # their functions read no solve yet: they raise
-        shutil.rmtree(project / "observables" / part)
+    for part in ("layer_energies", "layer_potentials"):    # neither is this test's subject, and the energies'
+        shutil.rmtree(project / "observables" / part)      # read the material of `high`, which, held, has none
     kit.apply("config.init", no_preamble=True, command="conda activate")
     kit.apply("job.probe", write=True)
     step = kit.apply("study.prep", project="held", study=STUDY, engine=engine)
@@ -535,6 +535,35 @@ def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tm
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["low"] and checked["high"], checked
     assert checked["error"] < ROUND_OFF, checked
+
+
+# The benchmark's relative tolerance, 1e-9, has the linear solver's round-off as its basis
+# (science/electrostatics.md § 9.1). Measured 2026-12-24 on the slab's mesh of 0.25 m, the worst
+# relative deviation of the five: 7.1e-16 in Elmer 26.2 (31 nodes), 4.1e-15 in NGSolve 6.2.2606 on
+# Netgen's mesh (23 nodes), each layer's nodes those on its sides too, so the triangles built from
+# them fill it.
+@pytest.mark.parametrize("engine", ["elmer", "ngsolve"])
+def test_the_layered_capacitor_as_it_ships_gives_its_five_observables_within_the_benchmarks_tolerance(tmp_path, engine):
+    """Fails if the layered capacitor, copied as it ships and run in Elmer or in NGSolve through chapter
+    7's chain, does not give its five observables — the three potentials of `layer_potentials`, the
+    interface's among them, and each layer's energy of `layer_energies`, computed by its own scripts
+    from `form/nodes` — within the benchmark's relative tolerance of § 9.1's values
+    (docs/science/electrostatics.md § 9.1; models.md §§ 4.3, 5.2)."""
+    benchmark = catalogue.formulations(kit.ctx())["electrostatics"].benchmarks["layered_capacitor"]
+    kit.copy_template(tmp_path / "projects", "layered_capacitor", "layers")
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    step = kit.apply("study.prep", project="layers", study=STUDY, engine=engine)
+    assert step.ok(), step.issues
+    for job in ("geometry", engine):                     # one case: its job named by its engine alone
+        step = launched(step, job)
+    shown = kit.run("result.show", **next_call(step, "result.show"))
+    assert sorted(r.observable for r in shown.rows) == sorted(benchmark.reference), shown.rows
+    for row in shown.rows:
+        reference = benchmark.reference[row.observable]
+        exact = float(reference.value)
+        assert row.unit == reference.unit, row
+        assert abs(row.value - exact) <= float(benchmark.tolerance) * abs(exact), row
 
 
 # ------------------------------------------------------------------ two statements on a shared piece (geometry.md § 5.1)

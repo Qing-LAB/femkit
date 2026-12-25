@@ -139,8 +139,9 @@ them.
   written, and the person is told why.
 - Every reported observable declares what it reads and what it gives, with
   its unit; how it reduces the solver's output is the person's own function,
-  which reads the engine's files as the engine wrote them; femkit runs it,
-  records it and checks what it returns.
+  which reads the standard forms its `takes` names, or the engine's own
+  files ([`contracts/models.md`](contracts/models.md) § 5.2); femkit runs
+  it, records it and checks what it returns.
 - Process success, the solver's own convergence, accuracy against an exact
   answer, mesh convergence and physical validity are different statements: a
   run says the first two, femkit proves the third on easy benchmarks, and

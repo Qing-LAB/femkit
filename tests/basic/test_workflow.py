@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import threading
@@ -2887,27 +2888,57 @@ def test_an_observables_definitions_are_handed_each_by_its_declared_type(laplace
         assert held["defs"] == defs
 
 
+def test_a_groups_name_under_defs_is_handed_as_the_component_promises_it(slab, here):
+    """Fails if a group an observables script names through `defs.groups.<group>.name` reaches its
+    observe stage's values document as other than its own name as the component promises it, so the
+    script picks none of that layer's nodes out of `form/nodes` (translation.md § 9). The layered
+    capacitor as it ships, its two parts reading the groups' names, prepped in Elmer: `valued` is the
+    same for every engine (translation.md § 9's table: `defs.groups.<group>.name`, "its own name as
+    text, as the component promises it")."""
+    assert prepped("slab").ok()
+    read = set()
+    for folder in (run_folder(slab) / "observe").iterdir():
+        (handed,) = documents.read(str(folder / "values.json"), documents.DEFS)["sets"]
+        groups = handed["defs"]["groups"]
+        assert {g: held.get("name") for g, held in groups.items()} == {g: g for g in groups}
+        read |= set(groups)
+    assert {"low", "high"} <= read
+
+
 def test_a_script_reads_only_its_values_document_and_a_read_not_found_fails_at_once_naming_it(laplace, here):
     """Fails if `project.definitions`, run by hand in a stage's folder as `project stubs` writes it,
     hands a value its values document does not hold — a definition the project holds but the script
-    does not read, or a length in metres — rather than failing at once, `AttributeError` naming the chain read up to
-    the first name not held; or hands what it does hold other than as written (translation.md § 9:
-    "A read the static reader did not find is not in the document, so it fails at once"; "The
-    module never reads a value that the stage's record does not hold"; ADR 0034 decision 12)."""
+    does not read, a length in metres, or `defs.materials` read by the material of a group no material
+    fills, `None`, a key read as a name — rather than failing at once, `AttributeError` naming the chain
+    read up to the first name not held; or hands what it does hold other than as written (translation.md
+    § 9: "A read the static reader did not find is not in the document, so it fails at once"; "a table
+    is read by a key as by a name"; "The module never reads a value that the stage's record does not
+    hold"; ADR 0034 decision 12)."""
     import sys
+    script = laplace / "observables" / "midpoint_potential" / "observe.py"
+    with open(script, "a", encoding="utf-8") as f:                # `left`, a group no material fills
+        f.write("\n\ndef permittivity_left(case):\n"
+                "    return defs.materials[defs.groups.left.material].relative_permittivity\n")
     prepped()
     (geometry,) = (run_folder(laplace) / "geometry").iterdir()
     assert kit.apply("project.stubs", project="laplace_square").ok()
-    read = ("import json\nimport project.definitions as defs\n\n\n"
-            "def get(read):\n"
-            "    try:\n        return eval(read)\n"
-            "    except AttributeError as exc:\n        return ['AttributeError', exc.name]\n\n\n"
-            "print(json.dumps([get(r) for r in ('defs.frame.side', 'defs.bias', 'defs.side', 'defs.frame.gap')]))\n")
-    ran = subprocess.run([sys.executable, "-c", read], cwd=geometry, capture_output=True, text=True, timeout=60,
-                         env={**os.environ, "PYTHONPATH": str(laplace / ".femkit" / "python")})
-    assert ran.returncode == 0, ran.stderr
-    assert json.loads(ran.stdout) == [1.0, ["AttributeError", "bias"], ["AttributeError", "side"],
-                                      ["AttributeError", "frame.gap"]]
+
+    def by_hand(folder: Path, reads: tuple[str, ...]) -> list:
+        """Each of ``reads`` evaluated by hand in ``folder``: its value, or `AttributeError` and its name."""
+        read = ("import json\nimport project.definitions as defs\n\n\n"
+                "def get(read):\n"
+                "    try:\n        return eval(read)\n"
+                "    except AttributeError as exc:\n        return ['AttributeError', exc.name]\n\n\n"
+                f"print(json.dumps([get(r) for r in {reads!r}]))\n")
+        ran = subprocess.run([sys.executable, "-c", read], cwd=folder, capture_output=True, text=True, timeout=60,
+                             env={**os.environ, "PYTHONPATH": str(laplace / ".femkit" / "python")})
+        assert ran.returncode == 0, ran.stderr
+        return json.loads(ran.stdout)
+
+    assert by_hand(geometry, ("defs.frame.side", "defs.bias", "defs.side", "defs.frame.gap")) == [
+        1.0, ["AttributeError", "bias"], ["AttributeError", "side"], ["AttributeError", "frame.gap"]]
+    observe = sorted((run_folder(laplace) / "observe").iterdir())[0]
+    assert by_hand(observe, ("defs.materials[defs.groups.left.material]",)) == [["AttributeError", "materials.None"]]
 
 
 def test_project_stubs_writes_the_module_and_its_stub_where_a_script_run_by_hand_finds_them(laplace, here):
@@ -3013,7 +3044,7 @@ def test_defs_engine_holds_each_value_as_the_engine_was_given_it_beside_femkits_
                 " * len(defs.engine)")
     assert prepped().ok()
     declared = kit.opened(laplace).layout.defs
-    named = list(dict.fromkeys(pattern.split(".")[1] for pattern in declared.names))
+    named = list(dict.fromkeys(steps[1] for steps in (p.split(".") for p in declared.names) if steps[0] == "engine"))
     for folder in (run_folder(laplace) / "observe").iterdir():
         (handed,) = documents.read(str(folder / "values.json"), documents.DEFS)["sets"]
         defs = handed["defs"]
@@ -3166,7 +3197,6 @@ def test_a_material_in_a_grouping_folder_is_read_by_its_own_name(laplace, here):
         assert handed["defs"]["materials"] == {"vacuum": {"relative_permittivity": 1.0}}
 
 
-SLAB_OBSERVE = "observables/layer_potentials/observe.py"
 SLAB_COMPONENT = "components/slab/component.toml"
 #: The slab's assignments of its two bodies, as its template writes them.
 LOW, HIGH = (f'[assign.{body}]\n# the material, by name: the project\'s, else your global library\'s; `GLOBAL/<name>` '
@@ -3198,26 +3228,33 @@ def two_names(slab: Path) -> str:
     return "glass"
 
 
-@pytest.mark.parametrize("made", [two_values, two_names],
-                         ids=["one material with two values", "two materials of one name"])
-def test_a_value_no_single_number_stands_for_at_a_case_is_refused_where_a_script_reads_it(slab, here, made):
-    """Fails if a material's property a script reads under `defs.materials` that no single number stands
-    for at a case — one material with two values in two groups, two materials sharing their own name —
-    is handed as either value, rather than prep refusing that read, `no-single-value`, its subject the
-    script, naming the chain (translation.md § 9: "A value no single number stands for at a case is
-    refused at prep, where a script reads it, `no-single-value`, naming the chain, its subject the script";
-    models.md § 13)."""
+@pytest.mark.parametrize("made, written", [(two_values, False), (two_names, True)],
+                         ids=["one material with two values, read through its group as the template ships",
+                              "two materials of one name, read by a chain written out"])
+def test_a_value_no_single_number_stands_for_at_a_case_is_refused_where_a_script_reads_it(slab, here, made, written):
+    """Fails if a material's property no single number stands for at a case — one material with two values
+    in two groups, two materials sharing their own name — is handed as either value to a script reading
+    it, within `defs.materials` handed whole as the template's `layer_energies` reads each layer's
+    material through its group, or by a chain written out, rather than prep refusing that read,
+    `no-single-value`, its subject the script, naming the chain (translation.md § 9; models.md § 13).
+    The written chain is read by the potentials, the energies taken out, since they would be refused too
+    (translation.md § 9: "A value no single number stands for at a case is refused at prep, where a
+    script reads it, `no-single-value`, naming the chain, its subject the script")."""
     material = made(slab)
     chain = f"defs.materials.{material}.relative_permittivity"
-    kit.rewrite(slab / SLAB_OBSERVE, "    x, y = defs.interface / 2, defs.height / 2",
-                f"    x, y = defs.interface / 2, defs.height / 2 + 0 * {chain}")
+    part = "layer_potentials" if written else "layer_energies"
+    script = f"observables/{part}/observe.py"
+    if written:
+        shutil.rmtree(slab / "observables" / "layer_energies")
+        with open(slab / script, "a", encoding="utf-8") as f:
+            f.write(f"\n\ndef permittivity():\n    return {chain}\n")
     assert [i.code for i in kit.run("project.check", project="slab").issues
-            if i.file == SLAB_OBSERVE or i.severity == "error"] == []
+            if i.file == script or i.severity == "error"] == []
     with pytest.raises(Refused) as preparing:
         prepped("slab")
     refused = preparing.value
     assert (refused.code, refused.subject, kit.apart(refused.sentence, "read")) == (
-        "no-single-value", "observables:layer_potentials@observe.py", [chain])
+        "no-single-value", f"observables:{part}@observe.py", [chain])
 
 
 def test_prep_notes_a_solve_running_whole_on_each_rank_and_writes_it_all_the_same(laplace, here):

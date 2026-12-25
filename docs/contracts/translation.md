@@ -747,7 +747,7 @@ import project.definitions as defs
 | `defs.frame.<name>` | each of your definitions whose unit is a length, in the component frame's unit, as a geometry script builds in it. `defs.frame` read whole holds every one of them |
 | `defs.constants.<name>` | the constants of the case's formulation |
 | `defs.materials.<material>.<property>` | each material's properties at the case, in SI, each as the match resolves it (§ 4). A material is named by its own name alone, without `GLOBAL/` or the folder that groups it |
-| `defs.groups.<group>.dimension`, `.material`, `.name` | each group the component promises: its dimension, the material that fills it, and its own name as text, as the component promises it. That name is the one a standard form's coordinate of the groups holds it by: `group` in `form/nodes` (`artifacts.toml`'s `groups`; [`workflow.md`](workflow.md) § 2.2). So a script picking a group's nodes out of a standard form names the group through `defs`. `.name` is not built yet (plan § 4, T, slice 3, step 2) |
+| `defs.groups.<group>.dimension`, `.material`, `.name` | each group the component promises: its dimension, the material that fills it, and its own name as text, as the component promises it. That name is the one a standard form's coordinate of the groups holds it by: `group` in `form/nodes` (`artifacts.toml`'s `groups`; [`workflow.md`](workflow.md) § 2.2). So a script picking a group's nodes out of a standard form names the group through `defs` |
 | `defs.conditions.<group>.kind`, `.<parameter>` | each condition of the physics, by its group |
 | `defs.sources.<name>.kind`, `.on`, `.<parameter>` | each source of the physics, by its name |
 | `defs.mesh.<setting>`, `defs.numerics.<table>.<setting>` | the mesh recipe's and the study's numerics at the case |
@@ -818,10 +818,14 @@ of your scripts ([`framework.md`](framework.md) § 5) finds each read of
   `modules/<name>.zip`, naming the module's path inside it and its line.
 - `defs` is imported as `import project.definitions as defs`, and read only
   as a chain of names written out, such as `defs.frame.gap` or
-  `defs.materials.oxide.relative_permittivity`. Any other use of it is an
-  error of `project check` at its line, `defs-not-a-chain`:
-  `getattr(defs, name)`, `vars(defs)`, `defs` handed to a function, another
-  name for the module, or `from project.definitions import gap`. It is
+  `defs.materials.oxide.relative_permittivity`. A chain may end at a
+  table, which the script is then handed whole, and a table is read by a
+  key as by a name: `defs.materials[defs.groups.low.material]` is the
+  material that fills `low`, its chains `defs.materials`, handed whole,
+  and `defs.groups.low.material`. Any other use of it is an error of
+  `project check` at its line, `defs-not-a-chain`: `getattr(defs, name)`,
+  `vars(defs)`, `defs` handed to a function, another name for the module,
+  or `from project.definitions import gap`. It is
   femkit's module only in a file that imports it so: in a file that does
   not, or where a function takes or sets its own `defs`, the name is
   yours.
@@ -935,7 +939,8 @@ T).
 ## 10. Names offered while you edit
 
 femkit builds one list of every name under `defs`, from the keys, the mesh
-recipe's settings, your `[definitions]` and every engine's map. Each name carries its type,
+recipe's settings, your `[definitions]`, every engine's map and femkit's own
+names the layout declares. Each name carries its type,
 its unit, the scripts that can read it (§ 9), and its one sentence. Its
 unit is its SI unit, spelt by the one rule of [`core.md`](core.md) § 11,
 `coherent`; a value an engine is given is in the unit the match gives it

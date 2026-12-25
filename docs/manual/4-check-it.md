@@ -165,8 +165,8 @@ An observable reading a group the slab does not promise:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_energies/observe.py -->
 ```diff
--    regions = defs.engine.groups.low.regions                      # the engine's own IDs of `low` in the case's mesh
-+    regions = defs.engine.groups.lower.regions                    # the engine's own IDs of `low` in the case's mesh
+-        return energy_in(nodes, defs.groups.low.name, epsilon)    # in J/m, as declared
++        return energy_in(nodes, defs.groups.lower.name, epsilon)  # in J/m, as declared
 ```
 
 And a file of notes in the project's folder:
@@ -193,8 +193,8 @@ $ femkit project check
   x no material `dielectric2` in the project's `materials/` or the global library `~/femkit-projects/materials`; did you mean `dielectric_2`?
       components/slab/component.toml, line 63: assign.high.material
       right: `"dielectric_2"`
-  x `defs.engine.groups.lower.regions` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
-      observables/layer_energies/observe.py, line 15
+  x `defs.groups.lower.name` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
+      observables/layer_energies/observe.py, line 24
       one of: `low`, `left`, `middle`, `right`, `sides` or `high`
   ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
@@ -227,8 +227,8 @@ $ femkit project check
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x `defs.engine.groups.lower.regions` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
-      observables/layer_energies/observe.py, line 15
+  x `defs.groups.lower.name` names the group `lower`, which no component of the study `potential_distribution` promises; did you mean `low`?
+      observables/layer_energies/observe.py, line 24
       one of: `low`, `left`, `middle`, `right`, `sides` or `high`
   ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
@@ -238,7 +238,7 @@ $ femkit project check
 ```
 
 Now the first is the observable's group: its function reads
-`defs.engine.groups.lower`, and no study the part reads pairs a component
+`defs.groups.lower`, and no study the part reads pairs a component
 that promises `lower` — femkit finds what a script reads in its code, and
 says it at its line. The warning after it says the new study is not named in the
 project file, so it would never be used — never turned into calculations,
@@ -248,8 +248,8 @@ a project is made of, and your own files go in `custom/`. Fix all three:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_energies/observe.py -->
 ```diff
--    regions = defs.engine.groups.lower.regions                    # the engine's own IDs of `low` in the case's mesh
-+    regions = defs.engine.groups.low.regions                      # the engine's own IDs of `low` in the case's mesh
+-        return energy_in(nodes, defs.groups.lower.name, epsilon)  # in J/m, as declared
++        return energy_in(nodes, defs.groups.low.name, epsilon)    # in J/m, as declared
 ```
 
 <!-- edit ~/femkit-projects/layers/project.toml -->

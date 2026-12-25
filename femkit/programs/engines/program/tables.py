@@ -170,14 +170,14 @@ def at_set(case: dict, name: str) -> dict:
     """The tables ``case`` at the set ``name`` of a loop the engine runs, one `[case] sets` names
     (translation.md §§ 12.1, 12.2): the set's own table laid over the tables as read, table by table,
     each of its values in the place of the one it differs from; the sets' table left out."""
-    return _laid({k: v for k, v in case.items() if k != SETS}, _at(case, (SETS, name)) or {})
+    return laid({k: v for k, v in case.items() if k != SETS}, _at(case, (SETS, name)) or {})
 
 
-def _laid(under: dict, over: dict) -> dict:
+def laid(under: dict, over: dict) -> dict:
     """``over`` laid over ``under``, table by table: each value of ``over`` in its place."""
     out = dict(under)
     for key, value in over.items():
-        out[key] = _laid(out[key], value) if isinstance(value, dict) and isinstance(out.get(key), dict) else value
+        out[key] = laid(out[key], value) if isinstance(value, dict) and isinstance(out.get(key), dict) else value
     return out
 
 
