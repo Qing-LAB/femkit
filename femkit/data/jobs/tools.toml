@@ -40,6 +40,14 @@ resources = "solve.resources"
 one_process = true
 wall = false
 
+# femkit's runner of an output translator, which runs each translator's translate.py where
+# observe.py runs, with the packages the project lists (workflow.md § 2.4), asking the table its
+# observe stages ask.
+[kinds.translate]
+runs = "postprocess"
+resources = "observe.resources"
+one_process = true
+
 # femkit's observe program, which runs each observables part's observe.py with the packages the
 # project lists (models.md §§ 2, 5.2).
 [kinds.observe]

@@ -246,9 +246,10 @@ def test_project_defs_gives_each_name_with_its_type_its_unit_and_the_scripts_tha
     defined(laplace, small='type = "float"\nvalue = 1\nunit = "mV"')
     names, issues = _listed()
     side, frame, bias = names["side"], names["frame.side"], names["bias"]
-    assert (side.type, side.unit, side.scripts) == ("float", "m", ["definitions.py", "observe.py"])
-    assert (frame.type, frame.units, frame.scripts) == ("float", {"square": "cm"}, ["geometry.py", "observe.py"])
-    assert (bias.type, bias.unit, bias.scripts) == ("float", "V", ["definitions.py", "observe.py"])
+    assert (side.type, side.unit, side.scripts) == ("float", "m", ["definitions.py", "observe.py", "translate.py"])
+    assert (frame.type, frame.units, frame.scripts) == ("float", {"square": "cm"},
+                                                        ["geometry.py", "observe.py", "translate.py"])
+    assert (bias.type, bias.unit, bias.scripts) == ("float", "V", ["definitions.py", "observe.py", "translate.py"])
     assert names["small"].unit == "V"              # its declared unit, its prefix dropped: coherent (core.md § 11)
     assert set(names) == {"side", "bias", "small", "frame.side"}         # nothing a study adds
     assert all(n.sentence for n in names.values())
@@ -260,7 +261,7 @@ def test_project_defs_gives_each_name_with_its_type_its_unit_and_the_scripts_tha
     names, issues = _listed(study="potential_distribution")
     assert not [i for i in issues if i.code == "study-unchosen"]
     right = names["conditions.right.value"]
-    assert (right.type, right.unit, right.scripts) == ("float", "V", ["observe.py"])
+    assert (right.type, right.unit, right.scripts) == ("float", "V", ["observe.py", "translate.py"])
     assert {"mesh.size", "numerics.element.family", "materials.vacuum.relative_permittivity", "groups.left.dimension",
             "engine.name", "engine.groups.left.regions"} <= set(names)
     given = names["engine.conditions.right.value"]

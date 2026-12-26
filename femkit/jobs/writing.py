@@ -33,8 +33,9 @@ Each document a stage is handed is the one its record holds, built by identity's
 (`identity.built`) from the listed context alone; a solve's `parameters`, derived from its writer
 input through its engine's write, is written beside them and is no part of its record; so is a
 stage's values document, what its script reads under `defs`, derived from its record and those of the
-stages it takes from — a geometry's from its `inputs`, an observe stage's from its sets and what its
-solve's engine was given (`values_of`; workflow.md § 4; translation.md § 9).
+stages it takes from — a geometry's from its `inputs`, a translate stage's from its sets, an observe
+stage's from its sets and what its solve's engine was given (`values_of`; workflow.md § 4; translation.md
+§ 9).
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ from femkit.core.schema import render, render_arguments
 from femkit.core.sentence import count, parsed, say
 from femkit.core.schema import path_fields
 from femkit.definitions import catalogue
-from femkit.definitions.stages import ENGINE, PARSER, PART_SCRIPT, RANKS, ZIP
+from femkit.definitions.stages import ENGINE, PARSER, PART_SCRIPT, RANKS, ZIP, Artifact
 from femkit.programs.engines.form import ROW, Form, rows
 from femkit.programs import documents
 from femkit.programs.stages import finished
@@ -179,11 +180,13 @@ class SolveInput:
 
 
 def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Resources, engine: str,
-              given: list[SolveInput] | None = None, solves: Mapping[str, list[SolveInput]] | None = None,
+              artifacts: Mapping[str, Artifact], given: list[SolveInput] | None = None,
+              solves: Mapping[str, list[SolveInput]] | None = None,
               opened: Opened | None = None) -> tuple[JobRequest, dict[str, bytes]]:
     """The stage folder of the stage ``placed`` places, its kind asking the study's resource table
     ``table``, in a study prepared for ``engine`` (jobs.md § 1.1), each stage it takes from placed as
-    ``on`` places it: its request, and every file beside it, by its name there. A solve of a case
+    ``on`` places it, each file named by its type's row among ``artifacts``, the study's as it was
+    derived (`graph.Derived`): its request, and every file beside it, by its name there. A solve of a case
     with a loop holds one input for each set, with its own parameters and what its groups check holds
     to the geometry, that set's alone, in `sets/<name>/`, and names its sets — or, where its engine
     runs the loop itself, its one input and what its groups check holds, every set's, once, each set's
@@ -192,10 +195,10 @@ def folder_of(ctx: Context, placed: Placed, on: Mapping[str, Placed], table: Res
     gives each set's outputs in the set's folder of its run (jobs.md § 5.6; models.md § 9.1). Each document derived from its record is built by its kind's builder (`DERIVED`):
     its values document (`values_of`), an observe stage's with what its solve's engine was given, its
     input among ``solves`` — none for one held back — as its script in the project ``opened`` reads it;
-    what a solve's groups check holds to the built geometry (`on_groups_of`); and a read's or an
-    observe stage's attributes document (`identity.attributes_of`)."""
+    what a solve's groups check holds to the built geometry (`on_groups_of`); and a read's, a translate
+    stage's or an observe stage's attributes document (`identity.attributes_of`)."""
     s = placed.stage
-    kind, artifacts = s.declared, catalogue.artifacts(ctx)
+    kind = s.declared
     programs, files_ = catalogue.programs(ctx), layout.read_once(ctx)
     docs = dict(kind.documents)
     built = {d: persist.json_text(s.documents[d]).encode("utf-8") for d in docs if d in s.documents}
@@ -381,12 +384,15 @@ def values_of(ctx: Context, s: Made, engine: str, solves: Mapping[str, list[Solv
               opened: Opened | None) -> dict:
     """A stage's values document (translation.md § 9; workflow.md § 4): what its script reads under
     `defs`, at each set of its case's loop, derived from its record — a geometry's from its `inputs`;
-    an observe stage's from its sets, each with what its solve's engine was given at that set, as its
+    a translate stage's from its sets, a translator reading nothing its engine was given (workflow.md
+    § 2.4); an observe stage's from its sets, each with what its solve's engine was given at that set, as its
     script reads it, from the solve's writer input and the input its engine's write made of it — the
     one input, at every set, of a loop the engine runs — each group's `regions` its run's to add
     (`defs.engine`) — none where its solve is held back, which no input was written for."""
     if documents.INPUTS in s.documents:
         return drawn(s.documents[documents.INPUTS])
+    if documents.TRANSLATE in s.documents:
+        return documents.make(documents.DEFS, sets=s.documents[documents.TRANSLATE]["sets"])
     held = s.documents[documents.OBSERVE]
     solve = identity.solve_of(s)
     given = solves.get(solve.address)

@@ -47,7 +47,7 @@ from femkit.programs.engines import form
 from femkit.programs import store
 from femkit.programs import documents
 from femkit.geometry import steps
-from femkit.models import cases, defs, scripts
+from femkit.models import cases, defs, scripts, translators
 from femkit.models.observables import OBSERVABLE, OBSERVED
 from femkit.models.typed import ONE
 from femkit.projects import door
@@ -418,11 +418,8 @@ def handed_whole(values: Mapping[str, Any], s: Any, layout: Any, check: tuple[ac
 def _observe(s: Any, h: Handing) -> dict:
     """An observe stage's (models.md § 10.1): what its part declares (workflow.md § 4) — each
     observable with its function, its declared type and unit, and the unit each of its `dims` is
-    declared in; each set of the case's loop — one, unnamed, where it has none — with the values there
-    its script reads under `defs` but those its engine was given, which its values document derives
-    from its solve's (translation.md § 9; workflow.md § 4) — the definitions its chains read by the one
-    answer (`scripts.definitions_read`), each by its declared type, refused at prep where one cannot
-    be handed (`handed_whole`); the loop's dimensions, each coordinate with its values in SI and the
+    declared in; each set of the case's loop with the values there its script reads under `defs`
+    (`_sets`); the loop's dimensions, each coordinate with its values in SI and the
     unit its axis is written in (`_loop`); the solve's folder, and the file's provenance — the study,
     the case's point and the engine, held once (workflow.md § 4), and the part. Never the one store's
     spelling of them — a unit's SI spelling, a description, an attribute's name — femkit's code,
@@ -432,41 +429,68 @@ def _observe(s: Any, h: Handing) -> dict:
     program's time limit, which femkit's zip hands its run, nor the name of its run's record of what
     it took, a run fact its program is handed as a placeholder, `{shared}` (workflow.md §§ 2.1, 4;
     framework.md § 7.1)."""
-    part, units = s.part, h.units
+    part = s.part
     observables = {name: {"function": o.function, "type": o.type, "unit": o.unit, "dims": dict(o.dims), "line": None}
                    for name, o in part.data.observables.items()}
-    read = [c for c in scripts.chains(h.opened, part) if c.split(".")[0] != documents.ENGINE]
-    taken = scripts.definitions_read(read, h.opened.layout.defs.tables,
-                                     [n for n, d in h.dimensions.items() if d == LENGTH])
-    made = s.made_case
-    sets = [{"name": one.name, "defs": defs.chosen(defs.valued(
-        one.case, {n: v for n, v in one.definitions.items() if n in taken}, one.exact, h.dimensions, units,
-        h.formulations, h.opened.layout.defs), read)} for one in made.sets]
-    for one in sets:
-        handed_whole(one["defs"], s, h.opened.layout, h.check)
     solve = solve_of(s)
-    return documents.make(documents.OBSERVE, observables=observables, sets=sets, loop=_loop(made, h),
+    return documents.make(documents.OBSERVE, observables=observables, sets=_sets(s, h), loop=_loop(s.made_case, h),
                           solve=f"{solve.kind}/{solve.id}",
                           attributes={**_provenance(s, h), "part": str(part.address)})
 
 
+def _sets(s: Any, h: Handing) -> list[dict]:
+    """Each set of a stage's case's loop — one, unnamed, where it has none — with the values there its
+    part's script reads under `defs` but those its engine was given, which its values document derives
+    from its solve's (translation.md § 9; workflow.md § 4): the definitions its chains read by the one
+    answer (`scripts.definitions_read`), each by its declared type, refused at prep where one cannot be
+    handed (`handed_whole`). An observe stage's and a translate stage's alike."""
+    part, units = s.part, h.units
+    read = [c for c in scripts.chains(h.opened, part) if c.split(".")[0] != documents.ENGINE]
+    taken = scripts.definitions_read(read, h.opened.layout.defs.tables,
+                                     [n for n, d in h.dimensions.items() if d == LENGTH])
+    sets = [{"name": one.name, "defs": defs.chosen(defs.valued(
+        one.case, {n: v for n, v in one.definitions.items() if n in taken}, one.exact, h.dimensions, units,
+        h.formulations, h.opened.layout.defs), read)} for one in s.made_case.sets]
+    for one in sets:
+        handed_whole(one["defs"], s, h.opened.layout, h.check)
+    return sets
+
+
+def _translate(s: Any, h: Handing) -> dict:
+    """A translate stage's (workflow.md §§ 2.4, 4): its script's one function, by its name; the form
+    the stage gives, as the study's artifact types hold its translator's row (``h.artifacts``), its
+    row's `form`, and that row's file, which its run writes; each set of its case's loop with the values
+    there its script reads under `defs` (`_sets`) — a translator reads no name under `defs.engine`; and
+    the file's provenance — the study, the case's point and the engine, held once — and the translator.
+    Never its script, which the stage holds once, in `brings`, nor its program's time limit, which
+    femkit's zip hands its run."""
+    (type_,) = s.gives.values()
+    row = h.artifacts[type_]
+    return documents.make(documents.TRANSLATE, function=translators.FUNCTION, form=row.form.model_dump(mode="json"),
+                          file=row.file, sets=_sets(s, h),
+                          attributes={**_provenance(s, h), "part": str(s.part.address)})
+
+
 def attributes_of(s: Any, opened: door.Opened, units: Units) -> dict:
-    """A read's or an observe stage's attributes document (workflow.md § 4; models.md § 3), derived
-    when prep writes its folder from its documents, which its record holds, its case's point and, for
-    an observe stage, its part's file, which its record holds by its SHA-256: the attributes the one
-    store writes on the file — the study, the case's point as its study writes it, each value in its
-    file's form (`sentence.file_number`), and the engine; an observe stage's its shape and its part —
+    """A read's, a translate stage's or an observe stage's attributes document (workflow.md § 4;
+    models.md § 3), derived when prep writes its folder from its documents, which its record holds, its
+    case's point and, for an observe stage, its part's file, which its record holds by its SHA-256: the
+    attributes the one store writes on the file — the study, the case's point as its study writes it,
+    each value in its file's form (`sentence.file_number`), and the engine; a translate stage's its
+    translator; an observe stage's its shape and its part —
     on each observable — its `units`, its SI unit spelt by `coherent`, its `declared_unit`, and its
     `long_name`, the comment above its table, else its name — and on each coordinate, of its `dims`
     and of the loop's, its `units` and its `declared_unit`, each table by the store's names
     (`values`). So a change to how femkit spells them makes no stage anew."""
     observe = s.documents.get(documents.OBSERVE)
-    given = (observe or s.documents[documents.READ])["attributes"]
+    given = next(s.documents[k] for k in (documents.OBSERVE, documents.TRANSLATE, documents.READ)
+                 if k in s.documents)["attributes"]
     point = cases.at_point({k: v if isinstance(v, str) else file_number(v.value, v.unit) if isinstance(v, Measure)
                             else file_number(v) for k, v in s.made_case.point.items()})
     file = {"study": given["study"], "point": point, "engine": given["engine"]}
     if observe is None:
-        return documents.make(documents.ATTRIBUTES, file=file, variables={}, coordinates={})
+        return documents.make(documents.ATTRIBUTES, file={**file, **({"part": given["part"]} if "part" in given else {})},
+                              variables={}, coordinates={})
     table = opened.layout.objects[OBSERVABLE].keys
 
     def unit_of(declared: str) -> dict[str, str]:
@@ -522,7 +546,7 @@ NO_SINGLE_VALUE = "no-single-value"
 #: derived from its writer input, so its record holds neither (workflow.md § 4).
 BUILDERS: dict[str, Callable[[Any, Handing], dict]] = {
     documents.INPUTS: _inputs, documents.CONTRACT: _contract, documents.RECIPE: _recipe, documents.HANDED: _handed,
-    documents.READ: _read, documents.OBSERVE: _observe}
+    documents.READ: _read, documents.TRANSLATE: _translate, documents.OBSERVE: _observe}
 
 #: The documents a case's geometry and its mesh are handed, by their names (workflow.md § 4): the
 #: component's inputs and the mesh recipe. An axis that makes cases changes one of them

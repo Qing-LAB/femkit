@@ -11,32 +11,50 @@ from typing import get_args
 import pytest
 
 from tests import kit
-from tests.kit import laplace, slab, this_machine  # noqa: F401 -- fixtures
+from tests.kit import laplace, slab, this_machine, translated  # noqa: F401 -- fixtures
 from femkit.core import persist, schema, text, view
 from femkit.models import definitions
 from femkit.projects import layout
 
 
-def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(laplace):
+def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(translated):
     """Fails if a part or an object the layout declares has no node — of its family, `part` or
     `object`, with its kind within it, the files it opens as — an object its part's, by
     `part` — and, for a part, its state —
     or a reference a schema's `ref` annotation or a quantity's definition makes is no wire, typed as
     the annotation types it, from what is named to the port of what names it — a definition a part's
     script reads under `defs`, as the static reader finds it, among them, to that part, its port and
-    its key the chain read (models.md § 11.2: "a wire runs from each definition and each group a
-    script reads to the part whose script reads it";
+    its key the chain read, a group a translator's script reads from the component of each study it
+    serves among them — or a form a translator of the project's gives is no wire from that translator
+    to each key taking it, typed by the form, a file flowing, so no reference's address or key
+    (models.md § 11.2: "a wire runs from each definition and each group a script reads to the part
+    whose script reads it"; "the wire of a form a translator of the project's gives runs from that
+    translator to the node holding the key that takes it"; `Wire.address`: "none for a file flowing";
     "Ports are typed by the schema"; "The loader reads the same annotation, so the graph and the
     check cannot disagree"; web.md § 7.6: a wire "in one direction everywhere: from what gives or is
     named to what takes or names it" — a study into the observables part reading it; "A port is named
     by its group", a condition's on the condition the key that names it makes; web.md § 2.2)."""
+    laplace = translated
+    kit.rewrite(laplace / "translators" / "line" / "translate.py", "    side = defs.side\n",
+                "    side = defs.side\n    left = defs.groups.left.name\n")
     before = {p: p.read_bytes() for p in laplace.rglob("*") if p.is_file()}
     result = kit.run("project.graph", project="laplace_square")
     nodes = {n.address: n for n in result.graph.nodes}
     assert {a: (n.family, n.kind, n.state) for a, n in nodes.items() if n.part is None} == {
         a: ("part", a.split(":")[0], "complete")
         for a in ("project", "material:vacuum", "component:square", "physics:electrostatics", "mesh:uniform",
-                  "observables:midpoint_potential", "study:potential_distribution")}
+                  "observables:midpoint_potential", "study:potential_distribution", "translator:line",
+                  "translator:field", "translator:spare", "observables:line_field")}
+    assert [f.address for f in nodes["translator:line"].files] == ["translator:line", "translator:line@translate.py"]
+    forms = {(w.source, w.target, w.target_port, w.type, w.address, w.key) for w in result.graph.wires
+             if w.type.startswith("form/")}
+    assert forms == {("translator:line", "translator:field", "takes", "form/along_line", None, None),
+                     ("translator:field", "observables:line_field:observables.field_centre", "takes.forms",
+                      "form/field_along_line", None, None)}
+    assert ("component:square", "left", "translator:line", "left", "groups.left.name") in {
+        (w.source, w.source_port, w.target, w.target_port, w.key) for w in result.graph.wires}
+    assert ("project:definitions.side", "translator:line", "side", "definition", "side") in {
+        (w.source, w.target, w.target_port, w.type, w.key) for w in result.graph.wires}
     left = nodes["physics:electrostatics:conditions.left"]
     assert (left.family, left.kind, left.type, left.part) == ("object", "condition", "potential",
                                                              "physics:electrostatics")
@@ -315,9 +333,9 @@ def test_each_group_a_script_reads_is_wired_from_the_component_of_the_studies_it
     the part of its own, named by the group, its key a chain that reads it: the part names its studies,
     so its pairing is its own (models.md § 11.2: "a wire runs from each definition and each group a
     script reads to the part whose script reads it, a group from the component of each study an
-    observables part reads, one wire for each group a script reads"; "its `key` is a chain that reads
-    it"; web.md § 7.6; the person's page, 2026-11-27: the layered capacitor's `energy_low` and
-    `energy_high`)."""
+    observables part reads, or a translator serves, one wire for each group a script reads"; "its `key`
+    is a chain that reads it"; web.md § 7.6; the person's page, 2026-11-27: the layered capacitor's
+    `energy_low` and `energy_high`)."""
     graph = kit.run("project.graph", project="slab").graph
     wired = [(w.source_port, w.target, w.target_port, w.key) for w in graph.wires
              if w.source == "component:slab" and w.target.startswith("observables:")]

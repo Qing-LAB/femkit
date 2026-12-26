@@ -15,10 +15,12 @@ along each dimension two of them lie over (models.md § 5.2): xarray, left to it
 fills the gaps with NaN.
 
 **The check of a standard form** (`formed`) holds a dataset a parser's read or a translator returns
-to the form's declaration in `artifacts.toml` (workflow.md § 2.4): its dimension, its coordinates
-with their units — an optional one where present — the coordinate of the groups' names, the
-membership over the dimension and the groups, and each other variable over the dimension with its
-`units`, every value finite.
+to the `form` of its form's row (workflow.md §§ 2.2, 2.4) — in `artifacts.toml`, or under the
+translator's `gives`: its dimension, its coordinates with their units — an optional one where
+present — each variable its `form` states, over the dimension in its unit; where its values lie in
+groups, the coordinate of the groups' names and the membership over the dimension and the groups;
+each other variable over the dimension with its `units`, at least one where its `form` states no
+variable; every value finite.
 
 **The vocabulary** (models.md § 3, "One vocabulary"): the names the store writes its attributes
 under — `UNITS`, `DECLARED_UNIT`, `LONG_NAME`, `DECLARED_TYPE`, `COORDINATES`, `SCHEMA` — have their
@@ -27,14 +29,15 @@ them. Beside them, the one rule of which variables are coordinates (`coordinates
 coordinates along each dimension of a variable (`along`), by the CF conventions; and the one walk of
 an array as the reader gives it, nested lists, point by point with its coordinates there (`points`).
 
-**The writer** (`write`, and `write_dataset` for a standard form) keeps every declared output
+**The writer** (`write`, and `write_dataset` for a standard form, under its set's folder by
+`write_form`) keeps every declared output
 femkit keeps as netCDF, through xarray, inside the environment that computed it (models.md § 3,
 "One store"): each variable over its named dimensions with the attributes it is handed, a table by
 the vocabulary's names, and its `declared_type`; each coordinate with its own; each variable's
 `coordinates` written by itself, in the order it is handed them — xarray, left to choose, writes them
 in alphabetical order; the file its `schema` and its provenance as global attributes, as the caller
-hands them. It writes to a name beside the file and renames it in, whole. It runs in a process of its
-own with one thread, so it holds no lock.
+hands them. It writes to a name beside the file and renames it in, whole, leaving nothing where it
+cannot write. It runs in a process of its own with one thread, so it holds no lock.
 
 **The reader** (`read`) is handed a file's bytes, which `persist` read — only `persist` opens a file
 in the control process (framework.md § 1, rule 1) — and gives its contents as plain data, through
@@ -267,40 +270,62 @@ def formed(dataset: Any, form: Mapping[str, Any]) -> Sentence | None:
     if not isinstance(dataset, xarray.Dataset):
         return say("returned {value}, of type {type}: an xarray Dataset", value=returned(dataset),
                    type=type(dataset).__name__)
-    over, groups, member = form["over"], form["groups"], form["membership"]
+    over, groups, member = form["over"], form.get("groups"), form.get("membership")
+    variables = form.get("variables") or {}
     for name, unit in {**form["coordinates"], **{k: v for k, v in form.get("optional", {}).items()
                                                   if k in dataset.variables}}.items():
         if name not in dataset.variables:
             return say("it holds no coordinate {name}", name=name)
         if dataset[name].dims != (over,) or dataset[name].attrs.get(UNITS) != unit:
             return say("{name} is not over {over} in {unit}", name=name, over=over, unit=unit)
-    if groups not in dataset.variables or dataset[groups].dims != (groups,):
+    for name, unit in variables.items():
+        if name not in dataset.data_vars:
+            return say("it holds no variable {name}", name=name)
+        if dataset[name].dims != (over,) or dataset[name].attrs.get(UNITS) != unit:
+            return say("{name} is not over {over} in {unit}", name=name, over=over, unit=unit)
+    if groups is not None and (groups not in dataset.variables or dataset[groups].dims != (groups,)):
         return say("it holds no coordinate {groups} of the groups' names", groups=groups)
-    if member not in dataset.variables or set(dataset[member].dims) != {over, groups}:
+    if groups is not None and (member not in dataset.variables or set(dataset[member].dims) != {over, groups}):
         return say("it holds no {member} over {over} and {groups}", member=member, over=over, groups=groups)
-    known = {*form["coordinates"], *form.get("optional", {}), groups, member}
+    known = {*form["coordinates"], *form.get("optional", {}), *variables, groups, member}
     fields = [v for v in dataset.data_vars if v not in known]
-    if not fields:
+    if not fields and not variables:
         return say("it holds no field")
     for name in fields:
         held = dataset[name]
         if held.dims != (over,) or UNITS not in held.attrs:
             return say("the field {name} is not over {over} with its units", name=str(name), over=over)
-        if not numpy.all(numpy.isfinite(numpy.asarray(held.values))):
+    for name in [*variables, *fields]:
+        if not numpy.all(numpy.isfinite(numpy.asarray(dataset[name].values))):
             return say("the field {name} holds a value that is no finite number", name=str(name))
     return None
 
 
 def write_dataset(path: str, dataset: Any, attributes: Mapping[str, Any]) -> None:
     """A standard form's file of the one store, written whole, through xarray: ``dataset`` with
-    ``attributes``, its provenance, as the file's own."""
+    ``attributes``, its provenance, as the file's own; nothing left where it cannot be written."""
     held = dataset.copy()
     held.attrs = {**held.attrs, **dict(attributes)}
     part = path + ".part"
-    held.to_netcdf(part, engine="netcdf4", encoding={name: {"_FillValue": None}
-                                                     for name in [*held.data_vars, *held.coords]
-                                                     if held[name].dtype.kind != "O"})
+    try:
+        held.to_netcdf(part, engine="netcdf4", encoding={name: {"_FillValue": None}
+                                                         for name in [*held.data_vars, *held.coords]
+                                                         if held[name].dtype.kind != "O"})
+    except BaseException:
+        if os.path.exists(part):
+            os.remove(part)
+        raise
     os.replace(part, path)
+
+
+def write_form(set_name: str | None, file: str, dataset: Any, attributes: Mapping[str, Any]) -> str:
+    """One set's standard form, ``dataset`` written as ``file`` with ``attributes`` (`write_dataset`),
+    under its set's folder, ``set_name``, where the case has a loop (jobs.md § 5.6): the file written,
+    by its path. What the read and a translate stage write alike (workflow.md § 2.4)."""
+    written = os.path.join(set_name, file) if set_name else file
+    os.makedirs(os.path.dirname(written) or ".", exist_ok=True)
+    write_dataset(written, dataset, attributes)
+    return written
 
 
 def read(data: bytes, name: str = "") -> dict[str, Any]:

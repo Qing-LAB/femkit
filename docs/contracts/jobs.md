@@ -196,8 +196,8 @@ runs, so a run folder copied anywhere prints lines that work there
   | mesh | the geometry stage's outputs its mesher reads, the recipe resolved, and the mesher's declaration |
   | convert | the outputs of the stage before it on the route that its converter reads, taken, and the converter's declaration. It reads the groups the conversion keeps, as the `handed` document, which its check holds the report to ([`mesh.md`](mesh.md) § 3). It takes the geometry's groups from the run its mesh was made from, which its check holds to its converter's `keeps_shared`, carried in `handed` ([`geometry.md`](geometry.md) § 5.1) |
   | solve | the engine's mesh and its report, taken from the stage of the route that makes them, and the geometry's groups, taken from the run its mesh was made from. Where the route gives them, as Netgen does, the geometry's shapes too, taken from the run its mesh was made from, as the groups are. Which run they are taken from is the opener's, at the run's start, never prep's. It reads what prep's plan holds for the case: the `on_groups` document, derived from the writer input, which the groups check reads ([`geometry.md`](geometry.md) § 5.1 says what it holds); the writer input ([`workflow.md`](workflow.md) § 4), with the `parameters` derived from it, which the check reads; every file of the input as femkit rendered it from its engine's form; the form's command; the files it says the solve writes. Where the engine's route runs the loop `femkit`, there is one input for each set of the case's loop. Where it runs it `engine`, there is one input holding every set ([`models.md`](models.md) § 9.1). Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc` (not built yet: plan § 4, T, slice 4) |
-  | translate | the output of the stage it takes from, taken; and the output translator's declaration and script, copied, as what the person brings is (not built yet: plan § 4, T, slice 3) |
-  | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read stage, or a translate stage once built (plan § 4, T, slice 3). Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1) |
+  | translate | the part's files it brings, `translator.toml` and `translate.py`. It takes each standard form its translator takes, from the read stage or the translate stage that gives it. It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and its function is called at each of its sets ([`workflow.md`](workflow.md) § 2.4) |
+  | observe | the part's files it brings, `observables.toml` and `observe.py`. It takes each standard form its part takes, from the read stage, or a translate stage. Through the run that form is taken from, it takes each file its solve's form says the solve writes, of the solve run that run read; through that solve run, the engine's mesh report it read (§ 2). It reads the values its script reads, as its values document (below), each zip module of the project's its script imports, and each module of femkit's it imports ([`translation.md`](translation.md) § 9), named in the request's `imports`. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1) |
   | validate | the files its tool reads, taken from the stage it looks at, or along what that stage took ([`workflow.md`](workflow.md) § 2.1); its `validated` document; and its tool's declaration ([`validation.md`](validation.md) § 3; not built yet, plan § 4, H) |
   | every kind | the stage's kind, the environment its job uses of its tool's family (§ 1.3), the machine's record (§ 3), and the study's resource table its kind asks (§ 1.2) |
 
@@ -263,8 +263,7 @@ runs, so a run folder copied anywhere prints lines that work there
     program may import `gmsh` whatever its own file is named. The person's
     own files that a stage brings keep their names, `observe.py` and
     `translate.py`, and femkit's runners of them are named apart:
-    `observing.py`, and, once built, `translating.py` (plan § 4, T,
-    slice 3).
+    `observing.py` and `translating.py`.
   - **The modules every such program has are declared once there**, each
     marked `beside`: `programs/documents.py`, `core/process.py`,
     `core/clock.py` and `core/sentence.py`.
@@ -1732,7 +1731,7 @@ not written yet is gathered from the stage as the design layer derives it
 
 | # | when | state | allows — each its next step | `study prep` | its block shows |
 |---|---|---|---|---|---|
-| 1 | the study's held-back record names it; at prep, prep holds it back: the engine prep was asked for cannot take it ([`workflow.md`](workflow.md) § 6). It comes first: a held-back stage never runs, so no job going runs it, though its job lists it | `held_back` — *held back at prep: its engine cannot take it* | its own (below): for a line its engine cannot take, the study's prep, its engine asked among the other engines that can solve it; `study match STUDY --engine ENGINE` and a customization once built; for a form no chain of output translators reaches, the same prep, among the engines whose solve gives a form from which the part's forms are reached, not built yet (below) | `hold` | *needs attention* |
+| 1 | the study's held-back record names it; at prep, prep holds it back: the engine prep was asked for cannot take it ([`workflow.md`](workflow.md) § 6). It comes first: a held-back stage never runs, so no job going runs it, though its job lists it | `held_back` — *held back at prep: its engine cannot take it* | its own (below): for a line its engine cannot take, the study's prep, its engine asked among the other engines that can solve it; `study match STUDY --engine ENGINE` and a customization once built | `hold` | *needs attention* |
 | 2 | a stage it takes from is held back or blocked. It never runs in this engine while so: `job.sh` leaves out every stage that takes from a held-back one, directly or through another (§ 4.2), so no job going runs it either | `blocked` — *a stage it takes from is held back or blocked* | what the held-back stage it is blocked by allows (`[next_from.blocked]`) | `write`, `prepare` | *needs attention* |
 | 3 | a job still going holds it, its newest run did not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started its run: its job goes, by the one test of a job going (§ 5.1), or a scheduler holds its job queued. A finished stage is kept (§ 4.2), never held | `in_job` — *in a job going: it runs when the job reaches it* | `job cancel <job folder>` | `leave` | *waiting* |
 | 4 | a stage it takes from, in another job, has no finished newest run | `waiting` | what that stage allows (`[next_from.waiting]`) | `write`, `prepare` | *waiting* |
@@ -1785,16 +1784,11 @@ with M8. The values in each action, such as `STUDY` and `ENGINE`, come from
 the stage itself, through the table's binding to femkit's code
 ([`core.md`](core.md) § 7). Each name is checked when the table loads.
 
-An observe stage the held-back record names for a form no chain of output
-translators reaches in its engine, `form-unreached`, is held back too
-([`workflow.md`](workflow.md) § 6). Its next step is the same one action,
-the study's prep in another engine: among the engines whose solve gives a
-form from which the part's forms are reached, which prep finds and keeps
-in the held-back record. Not built yet (plan § 4, T, slice 3, step 4).
-
 A mistake in the person's own files is never held back. A part with an
 error refuses prep, `has-findings`, and no stage is written
-([`workflow.md`](workflow.md) § 7).
+([`workflow.md`](workflow.md) § 7). A standard form that no chain of
+translators reaches is such a mistake, the same in every engine
+([`workflow.md`](workflow.md) § 2.4).
 
 The stage's states, and the events that move a stage between them. Each
 state is read anew from the facts at each read, by the first row that

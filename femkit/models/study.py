@@ -276,7 +276,8 @@ class Observe(Model):
     """What each observe and translate stage of the study asks, in each engine (models.md § 5.1;
     jobs.md § 1.2): its resources alone."""
 
-    resources: Resources = Field(description="what each observe stage asks, for one set of the case's loop",
+    resources: Resources = Field(description="what each observe and translate stage asks, for one set of the "
+                                 "case's loop",
                                  json_schema_extra={"doc": "jobs.md § 1.2"})
 
 
@@ -312,8 +313,8 @@ class Study(PartFile, ToolOptions):
                          json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
     meshing: Meshing = Field(description="the geometry, mesh and conversion stages: what each asks",
                              json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
-    observe: Observe | None = Field(default=None, description="the observe stages: what each asks; needed where an "
-                                    "observables part reads the study",
+    observe: Observe | None = Field(default=None, description="the observe and translate stages: what each asks; "
+                                    "needed where an observables part reads the study",
                                     json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
 
 

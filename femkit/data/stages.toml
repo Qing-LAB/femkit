@@ -55,7 +55,7 @@ route = true
 route = true
 
 [phases.observables]
-kinds = ["read", "observe"]
+kinds = ["read", "translate", "observe"]
 
 # The component's script builds the geometry (geometry.md § 2), run by femkit's program for it, which
 # binds `project.definitions` to the stage's values document, derived from its `inputs`, the script
@@ -133,6 +133,23 @@ per = ["case", "engine"]
 inputs = { outputs = { source = "solve" }, report = { type = "mesh/report", takes_from = "outputs" } }
 outputs = { nodes = "form/nodes" }
 program = ["{python}", "{zip}", "{parser}", "read", "{read}", "{attributes}", "{nodes}", "{returned}"]
+by_role = true
+check = ["{python}", "{zip}", "programs/stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
+
+# Each output translator of the project's turns one standard form into another, by its script, which
+# femkit's runner of it runs where the run layer's table runs it (workflow.md § 2.4): one for each
+# translator the chain from `form/nodes` holds to a form a part reading the study takes, after the
+# read, or after the translator it takes from. The forms it takes and the one it gives are its part's.
+[kinds.translate]
+description = "your translate.py turns one standard form of the case's results into another"
+section = "Results"
+documents = { translate = "translate.json", attributes = "attributes.json", defs = "values.json" }
+brings = "translator"
+per = ["case", "engine", "translator"]
+inputs = { forms = { source = "brings" } }
+outputs = { source = "brings" }
+program = ["{python}", "{zip}", "programs/runners/translating.py", "{part_script}", "{translate}", "{attributes}",
+           "{defs}", "{returned}"]
 by_role = true
 check = ["{python}", "{zip}", "programs/stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
 

@@ -43,12 +43,12 @@ from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
 from femkit.definitions.engines import Engine
 from femkit.envs.state import DeclaredPackages
-from femkit.definitions.stages import ENGINE, StageKind
+from femkit.definitions.stages import ENGINE, STANDARD, StageKind, category
 from femkit.definitions.properties import Property
 from femkit.projects import schemas
 from femkit.projects.addresses import Address
 from femkit.projects.door import Held, Opened, ProjectPart, finding
-from femkit.core.python import Fault
+from femkit.core.python import Fault, Function
 
 DEFINITION = "definition"   # the object type the project file holds its definitions as (projects.md § 4)
 NO_SUCH_TOOL = "no-such-tool"   # a table of a tool's own options named after no tool that takes them here
@@ -128,7 +128,7 @@ class Defined:
     complex: frozenset[str] = frozenset()
     whole: frozenset[str] = frozenset()          # each declared an `int`: a whole number, handed as one
     issues: tuple[Issue, ...] = ()
-    functions: Mapping[str, bool] = field(default_factory=dict)   # each function of definitions.py: takes arguments?
+    functions: Mapping[str, Function] = field(default_factory=dict)   # each function of definitions.py, as read
     reads: Mapping[str, tuple[str, ...]] = field(default_factory=dict)   # each computed one: every one it reads
     axes: Mapping[str, tuple] = field(default_factory=dict)    # each axis function's values, as it returned them
     axis_failures: Mapping[str, tuple] = field(default_factory=dict)   # each that failed: its line and why
@@ -218,8 +218,8 @@ class Checking:
     issues: tuple[Issue, ...]            # what resolving them found
     whole: frozenset[str] = frozenset()  # each declared an `int`: a whole number, handed to a script as one
     known: bool = True                   # whether the definitions are known: the project file loads
-    functions: Mapping[str, bool] = field(default_factory=dict)   # each function of definitions.py, by its name:
-                                         # whether it takes arguments (models.md § 3)
+    functions: Mapping[str, Function] = field(default_factory=dict)   # each function of definitions.py, by its
+                                         # name, as the one static reader found it (models.md § 3)
     reads: Mapping[str, tuple[str, ...]] = field(default_factory=dict)   # each computed definition: every
                                          # definition it reads, through every function it calls
     axes: Mapping[str, tuple] = field(default_factory=dict)   # each function an axis names that ran here, by its
@@ -227,6 +227,8 @@ class Checking:
     axis_failures: Mapping[str, tuple] = field(default_factory=dict)   # each that failed: its line and why
     keys: Mapping[str, Any] = field(default_factory=dict)   # femkit's keys, `keys.toml`, each table by its name
                                          # (translation.md § 4): what the names under `defs` are read from
+    declared_forms: frozenset[str] = frozenset()  # each standard form femkit declares, `artifacts.toml`'s, which a
+                                         # read gives: where every chain of translators starts (workflow.md §§ 2.2, 2.4)
 
     @classmethod
     def of(cls, opened: Opened, ctx: Context, defined: Defined) -> "Checking":
@@ -251,7 +253,8 @@ class Checking:
                    whole=frozenset(defined.whole),
                    issues=tuple(defined.issues), known=project is not None and project.data is not None,
                    functions=dict(defined.functions), reads=dict(defined.reads), axes=dict(defined.axes),
-                   axis_failures=dict(defined.axis_failures), keys=catalogue.keys(ctx))
+                   axis_failures=dict(defined.axis_failures), keys=catalogue.keys(ctx),
+                   declared_forms=frozenset(n for n in catalogue.artifacts(ctx) if category(n) == STANDARD))
 
     def measure(self, part: ProjectPart, keys: tuple[str, ...], value: Any, dimension: Dimension | None = None,
                 what: str = "", *, definitions: bool = True, unit: str | None = None

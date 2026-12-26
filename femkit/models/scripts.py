@@ -1,7 +1,8 @@
 """A script of the person's, read without running it (translation.md § 9; models.md §§ 2, 3, 5.2;
-geometry.md § 2): `definitions.py` at the project's top, a component's `geometry.py`, an observables
-part's `observe.py` — each the file the layout declares beside its part kind (`Layout.script`), with
-what it reads under `defs` (`layout.defs.scripts`).
+geometry.md § 2; workflow.md § 2.4): `definitions.py` at the project's top, a component's
+`geometry.py`, an observables part's `observe.py`, a translator's `translate.py` — each the file the
+layout declares beside its part kind (`Layout.script`), with what it reads under `defs`
+(`layout.defs.scripts`).
 
 - **The project's own modules** (`own`): each module of each zip module in the project's folder of
   them (`Layout.modules`), read by the one reader of a zip (`persist.zip_members`), by the name a script
@@ -45,7 +46,7 @@ from typing import Any, Callable, Iterable, Iterator, Mapping
 from femkit.core import persist
 from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, closest, meant
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, count, say
 from femkit.core import python
 from femkit.definitions.programs import PACKAGE, path_of
 from femkit.programs.documents import ENGINE, FRAME, MODULES
@@ -178,6 +179,41 @@ def groups_read(opened: Opened, part: ProjectPart) -> list[str]:
     (`chains`, `group_of`; translation.md § 9): the groups whose mesh `result compare` shows beside
     each engine's values (models.md § 11.1)."""
     return list(dict.fromkeys(g for chain in chains(opened, part) if (g := group_of(chain)) is not None))
+
+
+@dataclass(frozen=True)
+class Miscalled:
+    """What is wrong with a function femkit calls (`called`): its code and its sentence; the function's
+    line, where the script holds it; and, where it holds none, the script's functions, the closest
+    first, the finding's choices."""
+
+    code: str
+    sentence: Sentence
+    line: int | None = None
+    choices: tuple[str, ...] = ()
+
+
+def called(functions: Mapping[str, python.Function], script: str, name: str, arguments: int, rule: Sentence,
+           faults: Iterable[python.Fault] = ()) -> Miscalled | None:
+    """What is wrong with the function ``name`` of the script ``script``, its ``functions`` as the one
+    static reader found them, that femkit calls with ``arguments`` arguments — a computed definition's
+    or an axis's with none (models.md § 3), an observable's with `case`, a translator's with `source`
+    (models.md § 5.2; workflow.md § 2.4): `no-such-function`, the script holds none, unless its file is
+    no Python, which its own fault among ``faults`` says; `takes-arguments`, it takes other than
+    ``arguments``, ``rule`` saying how many. None where it is right. The one check of a function femkit
+    calls, its finding each caller's to place at its own key."""
+    f = functions.get(name)
+    if f is None:
+        if any(x.code == "not-python" for x in faults):
+            return None
+        return Miscalled("no-such-function", say("{script} has no function {function}{meant}", script=script,
+                                                 function=name, meant=meant(name, sorted(functions))),
+                         choices=tuple(closest(name, sorted(functions))))
+    if f.arguments != arguments:
+        took = say("other arguments") if f.arguments is None else say(count(f.arguments, "argument"))
+        return Miscalled("takes-arguments", say("{function} takes {took}; {rule}", function=name, took=took,
+                                                rule=rule), f.line)
+    return None
 
 
 def zips(opened: Opened, part: ProjectPart) -> list[str]:

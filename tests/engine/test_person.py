@@ -6,6 +6,7 @@ in `postprocess`; and `project check` computing a project's definitions through 
 from __future__ import annotations
 
 import json
+import tomllib
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
@@ -17,6 +18,8 @@ from femkit.core.sentence import Sentence
 from femkit.core.units import Quantity
 from femkit.programs.runners import definitions as program
 from femkit.models import definitions
+from femkit.models.translators import FUNCTION, TranslatorPart
+from femkit.programs import documents
 from femkit.projects import checking
 from tests import kit
 
@@ -227,7 +230,6 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
     dimension (models.md § 5.2: "two observables returned with different coordinates along one
     dimension are refused. The refusal is recorded in the run's `returned`, naming both observables
     and the dimension ... The writer is never handed such arrays")."""
-    from femkit.programs import documents
     started = kit.staged("programs/runners/observing.py", tmp_path)
     (tmp_path / "observe.py").write_text(TWO_SETS)
     held = {"a": {"function": "a", "type": "float", "unit": "V", "dims": {"x": "nm"}, "line": None},
@@ -251,3 +253,59 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
     assert sorted(p.text for k in ("observable", "other") for p in named[k]) == ["a", "b"]
     assert [p.text for p in named["dimension"]] == ["x"]
     assert not (tmp_path / "values.nc").exists()
+
+
+#: The unit square's four corners as `form/nodes` holds them, the potential `x` volts, each corner in the
+#: groups `left` or `right` — written inside `postprocess`, which holds xarray (workflow.md § 2.2).
+CORNERS = """import numpy, xarray
+x, y = numpy.array([0.0, 1.0, 0.0, 1.0]), numpy.array([0.0, 0.0, 1.0, 1.0])
+xarray.Dataset({"potential": ("node", x.copy(), {"units": "V"}),
+                "in_group": (("node", "group"), numpy.array([[x0 == 0.0, x0 == 1.0] for x0 in x]))},
+               coords={"x": ("node", x, {"units": "m"}), "y": ("node", y, {"units": "m"}),
+                       "group": ("group", ["left", "right"])}).to_netcdf("nodes.nc")
+"""
+#: The small test project's `line` (`kit.translators`), its result each way not of its form: a variable
+#: missing, the potential in mV, a value that is not finite, a variable of text, a complex variable.
+NOT_ITS_FORM = [('{"potential": ("point"', '{"phi": ("point"'),
+                ('potential, {"units": "V"}', 'potential, {"units": "mV"}'),
+                ("    return xarray.Dataset(", "    potential[0] = numpy.nan\n    return xarray.Dataset("),
+                ('potential, {"units": "V"}', 'potential.astype(str), {"units": "V"}'),
+                ('potential, {"units": "V"}', 'potential * (1 + 0j), {"units": "V"}')]
+
+
+@pytest.mark.parametrize("old, new", NOT_ITS_FORM, ids=["a variable missing", "its units mV", "a NaN",
+                                                        "a variable of text", "a complex variable"])
+def test_a_translators_result_not_holding_to_its_declared_form_fails_its_run_naming_the_translator_and_the_case(
+        tmp_path, old, new):
+    """Fails if femkit's translator runner writes a result that does not hold to the `form` its `gives` row
+    declares, or ends without its `returned` on one its check cannot read, rather than refusing it in its
+    run's `returned` naming the translator and the case — the translator once, as what is refused, as the
+    observe program names the observable (workflow.md § 2.4: "What does not match, what the check or the
+    store cannot read or write, an exception, or a call past the time limit fails its run, naming the
+    translator and the case. Every set's form is written, or none")."""
+    started = kit.staged("programs/runners/translating.py", tmp_path)
+    takes, gives, file, format_, says, variable, unit, script = kit.TRANSLATORS["line"]
+    row = TranslatorPart.model_validate(tomllib.loads(f'schema = 1\ntakes = ["{takes}"]\n' + kit.FORM_ROW.format(
+        type=gives, file=file, format=format_, says=says, variable=variable, unit=unit))).gives[gives]
+    (tmp_path / "translate.py").write_text(script)
+    kit.rewrite(tmp_path / "translate.py", old, new)
+    (tmp_path / "corners.py").write_text(CORNERS)
+    assert kit.inside("postprocess", ["python", "corners.py"], tmp_path).ok
+    sets = [{"name": None, "defs": {"side": 1.0}}]
+    provenance = {"study": "potential_distribution", "engine": "elmer", "part": "translator:line"}
+    for name, kind, fields in (
+            ("translate.json", documents.TRANSLATE, dict(function=FUNCTION, form=row.form.model_dump(mode="json"),
+                                                         file=row.file, sets=sets,
+                                                         attributes={**provenance, "point": {}})),
+            ("attributes.json", documents.ATTRIBUTES, dict(file={**provenance, "point": "size-0.1m"}, variables={},
+                                                           coordinates={})),
+            ("values.json", documents.DEFS, dict(sets=sets))):
+        persist.write_json(tmp_path / name, documents.make(kind, **fields))
+    ran = kit.inside("postprocess", ["python", *started, "translate.py", "translate.json", "attributes.json",
+                                     "values.json", "returned.json", "forms.form/nodes=nodes.nc"], tmp_path)
+    assert ran.ok, ran.stdout
+    (refused,) = documents.read(str(tmp_path / "returned.json"), documents.RETURNED)["refused"]
+    named = Sentence.of(refused["why"]).values
+    assert refused["what"] == "translator:line"
+    assert [[p.text for p in named[k]] for k in ("study", "point")] == [["potential_distribution"], ["size-0.1m"]]
+    assert not (tmp_path / row.file).exists()

@@ -114,8 +114,10 @@ def test_a_build_of_postprocess_takes_every_package_the_projects_declare(laplace
     list in its one create, or, built from its saved lock, does not deliver them after it; or if an
     environment the run layer's table runs no script of the person's in takes them — `model_prep`
     among them; or if, once the table moves `observe.py` to `engine`, each engine's environment does
-    not take the list in its create — `elmer`'s — or `postprocess` still does (models.md § 2: "Where
-    the table names `engine` for a script, each engine's environment takes it"; envs.md §§ 3.6, 4.1)."""
+    not take the list in its create — `elmer`'s — or `postprocess`, where the table still runs
+    `translate.py`, no longer does (models.md § 2: "to every environment of each family the run
+    layer's table runs a script of the person's in"; "Where the table names `engine` for a script,
+    those are each engine's family"; envs.md §§ 3.6, 4.1)."""
     registry.operations()
     kit.packages_listed(laplace, '[{ conda = "scikit-image>=0.24", module = "skimage" }]')
     steps = _steps()
@@ -129,7 +131,7 @@ def test_a_build_of_postprocess_takes_every_package_the_projects_declare(laplace
     assert list(steps)[:3] == ["create", "deliver", "lock"] and "scikit-image>=0.24" in steps["deliver"]
     kit.toml_changed(definitions / "jobs" / "tools.toml", lambda d: d["kinds"]["observe"].update(runs="engine"))
     assert _steps("elmer")["create"].count("scikit-image>=0.24") == 1
-    assert not [w for s in _steps().values() if s for w in s if w == "scikit-image>=0.24"]
+    assert _steps() == steps
     assert not [w for s in _steps("model_prep").values() if s for w in s if w == "scikit-image>=0.24"]
 
 

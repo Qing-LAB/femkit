@@ -163,9 +163,10 @@ what it waits for. Each item's design stands in its entry below.
 
 1. [ ] **15b**, the builder (§ 3's "one builder"): its acceptance, slice 3
    built by it, is under way.
-2. [ ] **16**, slice 3: step 4 next, then step 5, in series (§ 4,
-   T, "Slice 3"); then **18b**, H, and **17**, slice 4; then **18**, slice
-   5; **18c**, the science checks; **18d**, axisymmetric electrostatics.
+2. [ ] **16**, slice 3: step 5, the slice's close, next (§ 4, T,
+   "Slice 3"); then **18b**, H,
+   and **17**, slice 4; then **18**, slice 5; **18c**, the science checks;
+   **18d**, axisymmetric electrostatics.
 3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
 4. [ ] **22 M4**, M8, M9, R4, the bowtie.
@@ -582,10 +583,11 @@ with what an interface, a body's material and a reading part's own
 translators need. Its potential solves in both engines already; this slice
 adds the rest. The person agreed its five steps on 2026-12-24 ("go
 ahead"). They are built in series, each with its acceptance; the slice's
-acceptance is theirs. Steps 1 to 3 are built: the documents; the demo
-computing its five values in both engines; and a mistake in the person's
+acceptance is theirs. Steps 1 to 4 are built: the documents; the demo
+computing its five values in both engines; a mistake in the person's
 files refusing prep, held back the engine's alone, the state `blocked`, a
-job's open stages and one row for each observe stage that gave no values.
+job's open stages and one row for each observe stage that gave no values;
+and the translate stage, its runner and the person's translators.
 
 - *Materials and groups in the input*: each body's properties taken at the
   case under each engine's own map (`materials.md`
@@ -594,36 +596,6 @@ job's open stages and one row for each observe stage that gave no values.
   `materials.md` § 8 marks nothing unbuilt, and Elmer's map has its
   `interface` row. Step 5's runs confirm it in both engines.
 
-4. [ ] **The translate stage, its runner and the person's translators**
-   (`workflow.md` §§ 2.4, 6): the `translator` part kind the translate
-   kind brings, run in `postprocess` with the project's packages; the
-   chain of translators found at prep; two chains reaching one form
-   refused by one check over the translators it is handed, femkit's alone
-   when they load and the person's with femkit's by `project check`
-   (`definitions.md` § 2.2); `takes.forms` naming a form neither a read
-   nor a translator gives, `no-such-form` (`models.md` § 13); a chained
-   translator running after the one it takes from in its case's job; an
-   observables part's `takes.forms` found reachable at prep from the
-   form each solve's read gives, `form-unreached` a warning holding back
-   that part's observe stages in that engine, by the held-back record and
-   state, with its own next steps (`jobs.md` § 5.5): the study's prep in
-   each engine whose solve gives a form from which the part's forms are
-   reached, kept in the held-back record (`workflow.md` § 6). Of
-   `states/stage.toml`, it builds the prep action's binding for them and
-   its words, which today speak only of a line. Proven on a small test
-   project; the demo needs no translator, and femkit ships none until a
-   written need asks for one.
-   *Acceptance:* on that project, two chains reaching one form refused by
-   that one check, by `project check`, proven with translators declared
-   for the test alone; a chained translator running after the one it takes
-   from in its case's job; a standard form no chain reaches holding back
-   that part's observe stages at prep, `form-unreached`, a warning, prep
-   exiting 0; its case's job, that held-back stage before another part's
-   observe stage prepared and not run, reading that stage's state and
-   launched, the other stage running (`jobs.md` § 5.5, a job's open
-   stages); behind a held-back solve, its read, a translate stage and the
-   observe stage after it each reading `blocked`, each offering the
-   solve's prep (§ 5.5, row 2, through any blocked stage between). M.
 5. [ ] **The slice's close**: both demos prepped and run in Elmer and in
    NGSolve through femkit, confirming the first bullet in both engines;
    the manual brought to what the slice built, its pieces in *Open*,
@@ -733,10 +705,17 @@ reaches read against its code by the review with nothing left differing.
   Elmer's `DataToFieldSolver` run, its
   interpolation, and Elmer's own tables over one coordinate; how the array
   reaches NGSolve's tables.
+- **femkit's own output translators**, in `femkit/data/translators/`,
+  their check when they load and their forms served as file types
+  (`workflow.md` §§ 2.2, 2.4; `definitions.md` § 2.2; `web.md` § 8.1),
+  come with the first one femkit ships, when a written need asks for one.
 - **Marked not built in the contracts, held here**: the store's
   provenance naming the environment and the run that computed a study's
   kept values (`models.md` § 3); a complex field's formula or array, where
-  its field allows a complex value (`models.md` § 3).
+  its field allows a complex value (`models.md` § 3); the flowchart's
+  detail inside a translator, the form it gives with what its declaration
+  says that form holds, an object type of the layout's with its page words
+  and icon (`models.md` § 11.2).
 - **The geometry and mesh folders, left**: each stage program's argument
   order held to the roles its stage kind, mesher or converter declares,
   which it unpacks by position today; `mesh/view`, each mesh's copy
@@ -758,9 +737,10 @@ reaches read against its code by the review with nothing left differing.
   dated quotes of the person moved to the ADRs that record them (docs/README
   D4); the "newest finished run" of ADRs 0022 and 0025's status lines brought
   to the one wording, the newest run, which must be finished.
-- **The manual**, brought along by each slice: chapter 7's translators
-  your project brings, and `result compare`'s example printed by the
-  layered capacitor's real comparison, with its mesh column, the groups
+- **The manual**, brought along by each slice: chapter 3's translators
+  your project brings; and `result compare`'s
+  example printed by the layered capacitor's real comparison, with its
+  mesh column, the groups
   `low`, `middle` and `high` its scripts read, which no demo's script read
   with results before (slice 3); a field's formula and data, and chapter
   2's templates with `charged_square` among them (slice 4); proving an

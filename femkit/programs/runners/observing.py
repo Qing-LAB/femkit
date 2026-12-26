@@ -27,8 +27,9 @@ builds `case` for each set — `case.run`, the solve's run, from the run's `shar
 folder in it where the case has a loop; `case.study`; `case.forms["<form>"]`, each standard form's
 file — puts each zip module of the project's the stage carries on Python's path (models.md § 2),
 imports the part's script once and calls each observable's function with `case` at each set,
-`project.definitions` bound to that set's values by the one binding function (`binding.bind`), each
-call within the time limit its entry in `programs.toml` states, which femkit's zip hands it, held by
+`project.definitions` bound to that set's values by the one binding function, each call within the
+time limit its entry in `programs.toml` states, which femkit's zip hands it — each by the one way
+femkit's runners run the person's Python (`binding`: `bound`, `loaded`, `within`) — held by
 the one check of a typed value (`store.checked`); then each observable over the loop's dimensions,
 then its own (models.md § 10.1), held to one set of coordinates along each dimension two of them lie
 over (`store.one_set`; models.md § 5.2). With none refused it writes VALUES through the one store's
@@ -43,15 +44,13 @@ message renderer, `sentence.py`, travelling with it (framework.md § 1): the sta
 `postprocess` provides, and those.
 """
 
-import importlib.util
 import os
 import pathlib
-import signal
 import sys
 import traceback
 import types
 
-from femkit.core.sentence import Sentence, number_text, say
+from femkit.core.sentence import say
 from femkit.programs import documents, store
 from femkit.programs.runners import binding
 
@@ -60,14 +59,6 @@ from femkit.programs.runners import binding
 #: with it as `TIME_LIMIT` (jobs.md § 1.1) — never by a document of its stage's, so an edit to it
 #: makes no observe stage anew (workflow.md § 4).
 LIMIT = globals().get("TIME_LIMIT")
-
-
-class TooLong(Exception):
-    pass
-
-
-def _alarm(signum, frame):
-    raise TooLong()
 
 
 def case_of(doc: dict, took: str, shared: dict[str, str], one: dict) -> types.SimpleNamespace:
@@ -80,7 +71,7 @@ def case_of(doc: dict, took: str, shared: dict[str, str], one: dict) -> types.Si
     return types.SimpleNamespace(
         run=pathlib.Path(solve_run).resolve() if solve_run is not None else None,
         study=doc["attributes"]["study"],
-        forms={role.partition(".")[2]: pathlib.Path(path) for role, path in shared.items() if role.startswith("forms.")})
+        forms=binding.forms(shared))
 
 
 def regions(held: dict, shared: dict[str, str]) -> dict:
@@ -124,12 +115,6 @@ def coordinates_of(doc: dict, o: dict, attributes: dict) -> dict:
     return {name: attributes["coordinates"][name] for name in names}
 
 
-def _raised(exc: Exception) -> dict:
-    """What a call into the person's script raised, as Python says it, set apart nowhere: a
-    sentence's data."""
-    return Sentence.plain("".join(traceback.format_exception_only(exc)).strip()).data()
-
-
 def main(argv: list[str]) -> int:
     if len(argv) < 7:
         return documents.stop(say("usage: {usage}", usage="python observing.py SCRIPT OBSERVE ATTRIBUTES DEFS VALUES "
@@ -150,35 +135,27 @@ def main(argv: list[str]) -> int:
             regions(one["defs"], files[one["name"]])
         documents.write(defs_file, documents.DEFS, handed)
         cases = [case_of(doc, took, files[one["name"]], one) for one in handed["sets"]]
-        binding.bind(handed["sets"][0]["defs"] if handed["sets"] else {})
-        binding.put_on_path(os.getcwd())
-        spec = importlib.util.spec_from_file_location("observe", script_file)
-        script = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(script)
+        binding.bound(handed["sets"], os.getcwd())
+        script = binding.loaded(script_file, "observe")
     except Exception as exc:
         traceback.print_exc()
-        refused.append({"what": script_file, "why": _raised(exc)})
+        refused.append({"what": script_file, "why": documents.ended(exc).data()})
     else:
-        signal.signal(signal.SIGALRM, _alarm)
         for name, o in doc["observables"].items():
             for one, case in zip(handed["sets"], cases):
                 what = f"{name} at {one['name']}" if one["name"] else name
                 binding.bind(one["defs"])
-                signal.alarm(int(LIMIT or 0))
                 try:
-                    value = getattr(script, o["function"])(case)
+                    value = binding.within(LIMIT, getattr(script, o["function"]), case)
                     held.setdefault(name, []).append(store.checked(o["type"], value, o.get("line"),
                                                                     o.get("dims") or None))
-                except TooLong:
-                    refused.append({"what": what, "why": say("its function ran past its time limit, {limit}",
-                                                             limit=number_text(LIMIT, "s")).data()})
+                except binding.TooLong as exc:
+                    refused.append({"what": what, "why": exc.why.data()})
                 except store.Failed as exc:
                     refused.append({"what": what, "why": exc.reason.data()})
                 except Exception as exc:
                     traceback.print_exc()
-                    refused.append({"what": what, "why": _raised(exc)})
-                finally:
-                    signal.alarm(0)
+                    refused.append({"what": what, "why": documents.ended(exc).data()})
     if not refused:
         arrays = {name: over_loop(held[name], doc["loop"], o["type"]) if doc["loop"] else held[name][0]
                   for name, o in doc["observables"].items()}

@@ -16,7 +16,7 @@ person's theme, the fields of an outcome naming a file it downloads, the page's 
 sentences — those the canvas says of a wire among them; a port's words are its node's — its token
 gate, its addresses and its API's routes, what the server's door says, the
 action machine every action runs by, the keys it answers. Served at `GET /api/page`, with each
-severity's word and each file type's colour and words beside it; what the bundle needs before any
+severity's word and each file type's words beside it; what the bundle needs before any
 token is generated beside it (`bundle`), the grammar the page speaks to the server and the digest of
 the declaration and the schemas among it, so a page newer than its server says so (`digest`), with
 the line the server answers that restarts it (`restart`); the page keeps no list of its own.
@@ -638,7 +638,8 @@ class Page(PageFile):
     table, `groups.toml` (api.md § 6), the family each address names, each severity's word, the one
     the command line says it by — and what is served as the server runs, from the declarations of the
     files the stages take and give, so adding an engine changes no page file and needs no rebuild:
-    each file type's colour and words, and the sheet binding each to its colour (`RUN_TIME`)."""
+    each file type's words (`RUN_TIME`), its colour its category's, which `tokens.css` binds to every
+    type of the category (`bindings`)."""
 
     severities: dict[Severity, SeverityLook] = Field(description="each severity a finding may have, with its word, "
                                                                  "its icon and its colour",
@@ -650,17 +651,15 @@ class Page(PageFile):
                                          "form names, by the form's first word — each part kind's a part's, a made "
                                          "form's its own — derived when the declaration loads, never written "
                                          "(web.md § 8.1, `families`; projects.md § 5)")
-    file_types: dict[str, Carried] = Field(description="each file type a stage takes or gives, by its artifact type: "
-                                           "the colour of its category (`files`) and its words, `artifacts.toml`'s",
-                                           json_schema_extra={"doc": "web.md § 8.1"})
-    sheet: str = Field(description="each file type bound to its colour, as `tokens.css` binds each word of the "
-                                   "declaration: the rules the page applies when it loads, after its tokens",
-                       json_schema_extra={"doc": "web.md §§ 8.1, 10.1"})
+    file_types: dict[str, str] = Field(description="each file type a stage takes or gives, by its artifact type, "
+                                       "with its words, `artifacts.toml`'s: its colour is its category's (`files`), "
+                                       "bound to every type of the category",
+                                       json_schema_extra={"doc": "web.md § 8.1"})
 
 
 #: What the declaration is served with that the server's files give as it runs, never the bundle's: the
 #: page reads them from the server, so the digest a page built from the declaration carries holds none.
-RUN_TIME = frozenset({"file_types", "sheet"})
+RUN_TIME = frozenset({"file_types"})
 
 
 def path(root: Path) -> Path:
@@ -706,8 +705,8 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
     first one a file of the checkout, each editor language once, reading some file. It is served with
     the groups in the order their table lists them, and with the family each address's first word names,
     derived from the layout and the address grammar (`addressed`), each severity's word, the command
-    line's too, and each file type's colour — its category's — and words, as the server's files give
-    them (`RUN_TIME`)."""
+    line's too, and each file type's words, as the server's files give them (`RUN_TIME`), its colour its
+    category's, bound in the tokens (`bindings`)."""
     p = load_toml(path(root), PageFile)
     defined = defined if defined is not None else catalogue.loaded(root)   # every type loaded once (definitions.md § 2.2)
     groups = defined.type("groups").groups        # refused, the table's own refusal, when it does not load
@@ -918,9 +917,8 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
         raise DefinitionError(path(root), problems)
     words = commandline.load(root).severities                  # the word each severity is said by, on both surfaces
     severities = {s: {**mark.model_dump(), "label": getattr(words, s)} for s, mark in p.severities.items()}
-    files = {name: Carried(colour=p.files[category(name)], says=a.says) for name, a in artifacts.items()}
     return Page.model_validate({**p.model_dump(by_alias=True), "severities": severities, "groups": groups,
-                                "addressed": addressed, "file_types": files, "sheet": _css(_bound(files))})
+                                "addressed": addressed, "file_types": {name: a.says for name, a in artifacts.items()}})
 
 
 def _colours(seen: list[tuple[tuple, str]], design: theme.Theme, root: Path) -> list[tuple[str, Sentence]]:
@@ -1064,6 +1062,11 @@ class ColourBinding(Model):
     attribute: str = Field(description="the data attribute, after `data-`, and the custom property it sets")
     value: str = Field(description="the word the attribute holds")
     token: str = Field(description="the colour token it is bound to — an opacity of the theme among them, `opacity-<name>`")
+    prefix: bool = Field(default=False, description="whether it binds every word that begins with `value`: a file "
+                                                    "category's, `<category>/`, so each file type of it takes its "
+                                                    "colour, one an engine adds and a form a translator of the "
+                                                    "project's gives among them",
+                         json_schema_extra={"doc": "web.md § 8.1"})
 
 
 #: The first line of the page's `tokens.css`: what writes it, from what.
@@ -1074,32 +1077,25 @@ def bindings(p: Page) -> list[ColourBinding]:
     """The declaration's words bound to their tokens (web.md § 10.1): a block by the word it shows
     (`shows`), a group of operations by its name (`group`), a finding by its severity (`severity`), a
     step by its word (`outcome`), a block by its section (`section`) — a stage's the section it is made
-    from — a wire and its ports by what it carries (`wire`), and a box's tag by its place in the graph
-    (`tag`)."""
+    from — a wire and its ports by what it carries (`wire`): a part kind or an object type by its name,
+    and every file type of a category by the category's colour, once for the category, by its name and
+    its `/`, so a file type an engine adds, served as the server runs, and a form a translator of the
+    project's gives, which no declaration of femkit's knows, take it with no rebuild (web.md § 8.1) — and
+    a box's tag by its place in the graph (`tag`)."""
     bound = [("shows", p.shows), ("group", {g: group.accent for g, group in p.groups.items()}),
              ("severity", {s: look.color for s, look in p.severities.items()}), ("outcome", p.outcomes),
              ("section", {s: c.colour for s, c in p.sections.items()}),
              ("wire", {k: c.colour for k, c in p.wires.items()}),
              ("tag", {str(i): token for i, token in enumerate(p.tags)})]
-    return [ColourBinding(attribute=a, value=str(k), token=v) for a, words in bound for k, v in words.items()]
-
-
-def _bound(files: Mapping[str, Carried]) -> list[ColourBinding]:
-    """Each file type of ``files`` bound to its colour, as a wire carrying it reads it (`wire`)."""
-    return [ColourBinding(attribute="wire", value=name, token=c.colour) for name, c in files.items()]
-
-
-def file_bindings(p: Page) -> list[ColourBinding]:
-    """Each file type the declaration is served with bound to its colour token (web.md § 8.1): what its
-    `sheet` writes, bound when the page loads, so a file type an engine adds needs no rebuild."""
-    return _bound(p.file_types)
+    return [*(ColourBinding(attribute=a, value=str(k), token=v) for a, words in bound for k, v in words.items()),
+            *(ColourBinding(attribute="wire", value=f"{c}/", token=v, prefix=True) for c, v in p.files.items())]
 
 
 def _css(bound: list[ColourBinding]) -> str:
-    """``bound`` as rules of a sheet: an element carrying each word in its `data-<attribute>` reads its
-    token as `--<attribute>` — the one writer of a binding, for `tokens.css` and the served sheet alike."""
-    return "".join(f'[data-{b.attribute}="{b.value}"] {{ --{b.attribute}: var(--color-{b.token}); }}\n'
-                   for b in bound)
+    """``bound`` as rules of a sheet: an element carrying each word in its `data-<attribute>`, or a word
+    beginning with it for a prefix, reads its token as `--<attribute>` — the one writer of a binding."""
+    return "".join(f'[data-{b.attribute}{"^" if b.prefix else ""}="{b.value}"] '
+                   f'{{ --{b.attribute}: var(--color-{b.token}); }}\n' for b in bound)
 
 
 def tokens(design: theme.Theme, p: Page) -> str:

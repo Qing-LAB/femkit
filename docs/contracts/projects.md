@@ -117,6 +117,7 @@ What each place holds is decided by the contract that owns it:
 | `physics/<p>.toml` | One physics, on named groups | [`models.md`](models.md) § 3 |
 | `mesh/<r>.toml` | One mesh recipe, on named groups | [`mesh.md`](mesh.md) § 1 |
 | `studies/<s>.toml` | One study: the parts it pairs, what varies, its jobs' resources | [`models.md`](models.md) § 5 |
+| `translators/<t>/` | One output translator: `translator.toml`, the standard forms it takes and the one it gives, and `translate.py`, its function `translate` | [`workflow.md`](workflow.md) § 2.4 |
 | `observables/<o>/` | One observables part: `observables.toml`, the studies it reads and each observable, and `observe.py`, a function for each observable | [`models.md`](models.md) § 5.2 |
 | `modules/` | Zip modules of the project's own, each `<name>.zip`, holding a Python module or package its scripts may import beyond their environment. Every script of the project may import one | [`models.md`](models.md) § 2; [ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision 3 |
 | `custom/` | Customization files | [`models.md`](models.md) § 8 |
@@ -127,10 +128,10 @@ What each place holds is decided by the contract that owns it:
 | `replaced/` | In a demo alone: what each replacement moved aside, as it stood | § 7 |
 | `.femkit/` | femkit's own: in a demo, its record of the template it was placed from; in every project, `python/`, which `project stubs` writes: `project/`, the module every script imports and its stub, and `femkit/`, the modules of femkit's a script may import ([`translation.md`](translation.md) §§ 9, 10). It holds no project data, and it stays local | § 7 |
 
-Three places are not built yet. Analyses, `analyses/<a>.toml`, come with
-plan § 4, M9, and until then `results/` holds nothing. The person's own
-output translators, `translators/<t>/` (§ 3), and the netCDF files of data
-a field varying in space takes, `data/`, come with plan § 4, T.
+Two places are not built yet. Analyses, `analyses/<a>.toml`, come with
+plan § 4, M9, and until then `results/` holds nothing. The netCDF files of
+data a field varying in space takes, `data/`, come with plan § 4, T,
+slice 4.
 
 - **Only data, facts and design are the project's protected data.** Where
   the page draws a node is not. A position says nothing of what connects to
@@ -168,21 +169,25 @@ What a script reads is read from its code, never listed in a part's file
 reads from what femkit's static reader finds there
 ([`models.md`](models.md) § 11.2).
 
-With T, the person's own output translators join as a part kind,
-`translator`: `translators/<t>/translator.toml`, beside its `translate.py`.
+The person's own output translators are a part kind, `translator`:
+`translators/<t>/translator.toml`, beside its `translate.py`.
 
-- It cites nothing but the artifact types it takes and gives.
+- It cites the standard forms it takes, by their types. It declares the
+  form it gives under `gives`, by the one row an artifact type is
+  declared by, with what the form holds, as femkit's own translators do.
+  The row is keyed by the form's type, `form/<name>`,
+  which an observables part's `takes.forms` reads it by
+  ([`workflow.md`](workflow.md) § 2.2).
 - It ranks after the studies and before the observables parts that read
   what it gives, in the Results section.
 - It names no environment, since a part names no environment. Its script
   runs where `observe.py` runs, with the project's packages, as
   `observe.py` does ([`models.md`](models.md) § 2).
-- `project check` refuses two chains of translators that reach one standard
-  form from one artifact type, the project's own with femkit's. It refuses
-  them at the later translator's `gives`
-  ([`workflow.md`](workflow.md) § 2.4;
-  [ADR 0027](../decisions/0027-the-translation.md) decision 15; plan § 4,
-  T).
+- `project check` holds it to [`workflow.md`](workflow.md) § 2.4's rules:
+  each form it takes reached from `form/nodes`, no other translator
+  giving its form, and no form femkit declares given. An error on it
+  refuses the prep of each study it serves, as that section says
+  ([ADR 0027](../decisions/0027-the-translation.md) decision 15).
 
 More rules:
 
@@ -230,18 +235,22 @@ that holds no part. For each, it declares:
 - Its folder.
 - Its rank in the chain's order. What a part is made from comes before it:
   definitions, materials and components; then physics and mesh recipes;
-  then studies; then observables parts, each after the studies it reads
-  ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md));
-  then analyses.
+  then studies; then output translators and observables parts, each after
+  the studies it reads or serves
+  ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md);
+  [`workflow.md`](workflow.md) § 2.4); then analyses.
 - Its **section**, where a person finds it. The sections run from what is
   shared to what is computed: Definitions (the project's definitions,
-  materials), Component, Physics, Mesh, Study, Results (observables parts,
-  analyses). The sections and their order are declared once, in the same
-  file ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)).
+  materials), Component, Physics, Mesh, Study, Results (output translators,
+  observables parts, analyses). The sections and their order are declared
+  once, in the same file
+  ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)).
 - Whether a part is one file (`<name>.toml`), or a folder that holds its own
-  file (`component.toml`, `material.toml`, `observables.toml`).
+  file (`component.toml`, `material.toml`, `observables.toml`,
+  `translator.toml`).
 - The other files that every part of its kind holds by a fixed name: a
-  component's `geometry.py`, an observables part's `observe.py`. For a kind
+  component's `geometry.py`, an observables part's `observe.py`, a
+  translator's `translate.py`. For a kind
   that holds the person's Python, that one file is its script. Its check,
   and the stage that brings it, read it through the layout's one reader
   (`Layout.script`), never by a name of their own: the geometry stage's
@@ -1113,14 +1122,17 @@ order, over the facts that `femkit/projects/state.py` gathers and names:
 - `errors`: there is an error on it. A warning or a note never stops what an
   error would stop, so it changes no part's state. This fact is one
   predicate with what refuses prep ([`models.md`](models.md) § 5.3).
-- `uses_errors`: it is a study, and a part it uses, or an observables
-  part that reads it, has an error on it; or an observables part does not
-  load, since it names the studies it reads in its own file, so femkit
-  cannot tell which study it would read. A file that
+- `uses_errors`: it is a study, and a part it uses, an observables part
+  that reads it, or a translator of the project's that serves it, has an
+  error on it; or an observables part does not load, since it names the
+  studies it reads in its own file, so femkit cannot tell which study it
+  would read. A file that
   does not load has an error: the door's `unloadable` finding. The parts a
-  study uses are those of [`models.md`](models.md) § 5.3, and an
-  observables part's errors refuse its studies' prep as theirs do
-  ([`models.md`](models.md) § 5.2). Only the models domain reads a study,
+  study uses are those of [`models.md`](models.md) § 5.3. An observables
+  part's errors refuse its studies' prep as theirs do
+  ([`models.md`](models.md) § 5.2), and so do a translator's, for each
+  study it serves ([`workflow.md`](workflow.md) § 2.4). Only the models
+  domain reads a study,
   so it tells `femkit/projects/state.py` which studies these are, by one
   function, `cases.broken`. Prep's refusal reads the same function
   ([`core.md`](core.md) § 7).
@@ -1147,15 +1159,16 @@ person changed is not itself out of date: it is what they wrote. What is
 made from it is out of date, and the workflow diagram shows it so
 ([`jobs.md`](jobs.md) § 5.5).
 
-**A study that uses a broken part**, or that a broken observables part
-reads, is in `uses_errors`. It reads *needs attention*, though it has no
-error of its own. Its card shows one line, why
-`study prep` cannot make its cases, and the line names the part by its
-kind and its name, as a card names a part ([`web.md`](web.md) § 7.6):
+**A study that uses a broken part**, that a broken observables part
+reads, or that a broken translator serves, is in `uses_errors`. It reads
+*needs attention*, though it has no error of its own. Its card shows one
+line, why `study prep` cannot make its cases, and the line names the part
+by its kind and its name, as a card names a part ([`web.md`](web.md) § 7.6):
 "uses the physics `electrostatics`, which has a problem"; for an
 observables part, "is read by the observables `layer_energies`, which has
-a problem"; or, where the part does not load, "the physics
-`electrostatics` does not load". The
+a problem"; for a translator, "is read through the translator
+`along_line`, which has a problem"; or, where the part does not load, "the
+physics `electrostatics` does not load". The
 command line's refusal of `study prep` names it by its address, which a
 command takes back. It offers no `study prep` until
 that part is fixed. The error stays on the part that has it, on that part's

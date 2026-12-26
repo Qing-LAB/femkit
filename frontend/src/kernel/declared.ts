@@ -54,15 +54,18 @@ export function sentence(templates: string[],
 
 /** What a wire of ``type`` carries, as the declaration colours it (web.md § 8.1): the declared key the
  *  type is — a part kind or an object type (`wires`), or a file type the declaration is served with
- *  (`file_types`) — never a key it only begins with (`mesher` is no `mesh`); or none, drawn in the plain
- *  wire's. */
-export function carried(page: Page, type: string): string | undefined {
-  return type in page.wires || type in page.file_types ? type : undefined;
+ *  (`file_types`) — or a form a translator of the project's gives, whose words the graph carries
+ *  (``forms``, `Graph.forms`, web.md § 7.6); never a key it only begins with (`mesher` is no `mesh`);
+ *  or none, drawn in the plain wire's. */
+export function carried(page: Page, type: string, forms: { [type: string]: string } = {}): string | undefined {
+  return type in page.wires || type in page.file_types || type in forms ? type : undefined;
 }
 
-/** The colour and the words of what a wire carries, by the key `carried` gives. */
-export function carrying(page: Page, key: string): Carried {
-  return page.wires[key] ?? page.file_types[key];
+/** The colour and the words of what a wire carries, by the key `carried` gives: a part kind's or an
+ *  object type's, declared together; a file type's colour its category's, the name before its `/`, and
+ *  its words those it is served with, or, for a project's form, those its graph carries (``forms``). */
+export function carrying(page: Page, key: string, forms: { [type: string]: string } = {}): Carried {
+  return page.wires[key] ?? { colour: page.files[key.split("/")[0]], says: page.file_types[key] ?? forms[key] };
 }
 
 /** A node's icon: its kind's, under its family — the one home of a node's icon (web.md § 8.1). */

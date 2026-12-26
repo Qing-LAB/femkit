@@ -567,7 +567,9 @@ checklist item 21, G): today a result is shown as a form under
 Operations. For the engine chosen, Runs draws the stages its route
 composes: Elmer's geometry, meshing, conversion, solve, read and observe
 stages; NGSolve's geometry, Netgen's meshing, solve, read and observe
-stages. It draws none before an engine is chosen. Each job's launch is
+stages; and, in either, a translate stage for each translator of the
+project's that a part reading the study needs, between the read and the
+observe stage. It draws none before an engine is chosen. Each job's launch is
 offered by its stages' states, once the job before it finished.
 
 ### 2.3 The document viewer
@@ -1423,8 +1425,8 @@ nodes' table.
 
 ### 7.6 Graph
 
-`Graph {nodes, wires, boxes, heads}` is every diagram the page draws, in
-one shape
+`Graph {nodes, wires, boxes, heads, forms}` is every diagram the page
+draws, in one shape
 ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)).
 It is a block of a report (§ 7.7). The operation that derives it builds it,
 and the one graph element draws it. `heads` is the node that heads it,
@@ -1432,7 +1434,12 @@ where one does. In `project graph` it is the project's own part, of the
 layout's project kind ([`projects.md`](projects.md) § 4). The workflow has
 none. That node is listed and never drawn: no card, and no wire's end. The
 page's banner and its master list open with it (§ 2.2), and the command
-line heads its tables with its facts (§ 7.5):
+line heads its tables with its facts (§ 7.5). `forms` holds the words of
+each form a translator of the project's gives that a wire of the graph
+carries, by its type: its row's `says`, from that translator's
+declaration. Such a form is no file type of femkit's declaration, which
+knows no project, so the graph that draws its wire brings its words, and
+the page colours the wire by its category, `form`'s (§ 8.1):
 
 - `GraphNode {address, family, kind, type, part, label, note, section,
   state, shows, ports, issues, files, keys, facts, run, opens, record,
@@ -1548,8 +1555,8 @@ line heads its tables with its facts (§ 7.5):
     words, no row and no connector of its own: every file its stage takes
     meets at one connector of its card, and every file it gives at another
     (§ 2.2). A click on the wire says what flows, the file's type in the
-    words `artifacts.toml` gives it. Where the wire carries one type, its
-    colour and the legend say it too.
+    words its type's row gives it (§ 8.1). Where the wire carries one
+    type, its colour and the legend say it too.
   - **It repeats no wire.** Its words never name the node at a wire's
     other end. The wire shows that, and a click on the wire says it
     (§ 8.1).
@@ -1567,17 +1574,19 @@ line heads its tables with its facts (§ 7.5):
   condition on it, or from a stage's output to the stage that takes it.
   `address`, for a reference, is the address of the value that names it.
   `key` is that value's key within the naming part's file, as a finding
-  names it. A component's groups are its `out` ports. Every field naming a
-  group of the component a study pairs is an `in` port, typed `group`, as
-  the component's are: a condition, a source, a recipe's size, a group a
-  script reads. A definition or a group a script reads is wired to the part
+  names it. An artifact flowing, a stage's output or a form a translator
+  gives, has neither. A component's groups are its `out` ports. Every
+  field naming a group of the component a study pairs is an `in` port,
+  typed `group`, as the component's are: a condition, a source, a recipe's
+  size, a group a script reads. A definition or a group a script reads is wired to the part
   whose script reads it, from what femkit's static reader finds in the
   script ([`models.md`](models.md) § 11.2). A group an observables part's
   script reads is wired from the component of each study its part reads.
-  The part names its studies. Its pairing is its own, whatever study is in
-  view. A group a physics or a recipe names is wired through the study's
-  pairing (`project graph --study S`, the page's study context). Without a
-  study, it is drawn unwired.
+  The part names its studies. A group a translator's script reads is wired
+  from the component of each study it serves. Each pairing is its part's
+  own, whatever study is in view. A group a physics or a recipe names is
+  wired through the study's pairing (`project graph --study S`, the page's
+  study context). Without a study, it is drawn unwired.
 - `Box {address, label, kind, members, state, shows, actions}` is a grouping folder, a
   case's stages or the study's geometries
   ([`workflow.md`](workflow.md) §§ 3, 5). It is called "box" because
@@ -1855,15 +1864,24 @@ derived is never written in the file (`page.Page`: the file's model
   kind's (above). **What a wire carries** (`wires`): each part kind and
   object type a wire may carry has its colour token and its words, keyed by
   its kind. **A file type**, an artifact a stage takes or gives, has its
-  short name declared with the file type, in `artifacts.toml` beside its
-  file ([`workflow.md`](workflow.md) § 2.2). Its colour is its category's,
-  the name before its `/`: each category of files has its colour, one of
-  the theme's named colours, in page.toml (`files`). Each file type's
-  colour and words are served at run time with the declaration, and the
-  page binds them when it loads, as it lays the person's theme (§ 10.3).
+  short name declared in its row, beside its file: in `artifacts.toml`,
+  or, for the form one of femkit's translators gives, under that
+  translator's `gives` ([`workflow.md`](workflow.md) § 2.2; the latter
+  not built yet: plan § 4, T, *Open*). Its colour is its
+  category's, the name before its `/`: each category of files has its
+  colour, one of the theme's named colours, in page.toml (`files`). The
+  page's tokens bind each category's colour once, to every type that
+  begins with its name and `/` (§ 10.1), and each file type's words are
+  served at run time with the declaration.
   So **adding an engine changes no page file and needs no rebuild**: its
   file types bring their own words and take their category's colour, and
-  each stage's node gives its own section. A wire takes the colour of the
+  each stage's node gives its own section. A form a translator of the
+  project's gives is no file type of femkit's, and the declaration is
+  femkit's own and knows no project: its words, its row's `says`, come
+  with the graph that draws its wire, `project graph` or `study flow`, in
+  its `forms` (§ 7.6), from that translator's declaration, their one home,
+  and it takes its category's colour, `form`'s, as every file type does
+  ([`workflow.md`](workflow.md) § 2.2). A wire takes the colour of the
   part kind its type is, or of its file type, and never of a part kind its
   type only begins with. **The tags**
   (`tags`) are the colours a grouping folder's tag takes in turn; a job's
@@ -2131,9 +2149,9 @@ holds this ([`testing.md`](testing.md) § 3).
   - The server's digest is the answer's `ETag`. The server computes it when
     it starts, from the declaration it loaded and the schemas its own code
     writes (`page.digest`, the function `schema docs` writes the bundle's
-    digest with). Each file type's colour and words, which the page reads
-    from the server as it runs (§ 8.1), are left out of it, so a file type
-    an engine adds makes no page newer than its server.
+    digest with). Each file type's words, which the page reads from the
+    server as it runs (§ 8.1), are left out of it, so a file type an engine
+    adds makes no page newer than its server.
   - The line is the answer's `Femkit-Restart`, the server's own. The server
     writes it when it starts, by the command line's own mapping
     (`actions.command`, `page.restart`), from the declared `restart` and the
@@ -2267,7 +2285,7 @@ The context's choosers are elements (`Context`), imported downward.
 | layer | owns |
 |---|---|
 | `femkit/data/web/theme.toml` | Every design value, declared once under schema. The schema is `Theme`, in `femkit/definitions/theme.py`, below every domain that reads it, with its one writer of the tokens as custom properties. `page.py` keeps only the bindings page.toml declares. `schema check` loads it. Under `color` it holds a palette scale; `[color.named]`, each named colour with its light and its dark; the opacities; and the pairs held to a contrast. Each named colour has its help, one sentence saying what it colours, in the comment directly above it, and a colour without one is refused. A contrast pair is a text on its surface, at 4.5:1, or a graphic, at 3:1; a pair below its minimum is refused at load. `space` is on the 4px grid, and a value off it is refused. It also holds `size` and `type`. `motion` holds the durations, the easings, and which timings reduced motion leaves. `layer` holds each layer's z-order and its shadow. `layout` holds the content's minimums. It holds the group, card-word and severity tokens the declaration names, and a name it lacks is refused. It is the one place a value changes |
-| `frontend/src/generated/tokens.css` | Generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated inputs (§ 3). Each value is a custom property, `--color-*`, `--space-*`, …, in both schemes. It holds each word of the declaration bound to its colour token (`page.bindings`): an element carrying the word in its `data-<attribute>` reads the token as `--<attribute>`. The seven attributes are a card's word (`shows`), a group of operations (`group`), a finding's severity (`severity`), a step's outcome (`outcome`), a section (`section`), what a wire carries (`wire`; a file type's, bound when the page loads, § 8.1) and a box's tag (`tag`). So no page code names a colour. It holds nothing else. It is never written by hand, and never kept in git: `schema docs` writes it again before every build (§ 3). The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
+| `frontend/src/generated/tokens.css` | Generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated inputs (§ 3). Each value is a custom property, `--color-*`, `--space-*`, …, in both schemes. It holds each word of the declaration bound to its colour token (`page.bindings`): an element carrying the word in its `data-<attribute>` reads the token as `--<attribute>`. The seven attributes are a card's word (`shows`), a group of operations (`group`), a finding's severity (`severity`), a step's outcome (`outcome`), a section (`section`), what a wire carries (`wire`; a file type's by its category, once, for every type that begins with the category's name and `/`, § 8.1) and a box's tag (`tag`). So no page code names a colour. It holds nothing else. It is never written by hand, and never kept in git: `schema docs` writes it again before every build (§ 3). The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
 | `styles/shell.css` | the page: body, the banner's place, the workspace bar, `main` |
 | `elements/<element>.css` | one element each, its classes prefixed with its name |
 | a view's sheet | arrangement only |

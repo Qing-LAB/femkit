@@ -63,6 +63,7 @@ PARTS: tuple[str, ...] = (
     "femkit.materials.assign",
     "femkit.models.physics",
     "femkit.geometry.recipe",
+    "femkit.models.translators",
     "femkit.models.observables",
     "femkit.models.study",
     "femkit.models.defs",

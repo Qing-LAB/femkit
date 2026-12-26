@@ -2,10 +2,14 @@
 kinds a case's stages are instances of, the phases of the flowchart they realise, and the typed
 artifacts that flow between stages.
 
-An artifact type is named `<what>/<form>` — `geometry/xao`, `mesh/elmer` — and declares its file's
-path in a run, its format in words, whether that file is a folder (`folder`), how femkit opens it,
-the tool and the command, and, for a standard form, what the one check of a standard form holds it
-to (`form`). Where that tool runs is the run layer's one table's (jobs.md § 1.3).
+An artifact type is named `<what>/<name>` — `geometry/xao`, `mesh/elmer`, `form/along_line` — and
+declares its file's path in a run, its format in words, whether that file is a folder (`folder`),
+how femkit opens it, the tool and the command, and, for a standard form, of the category `form`,
+what the one check of a standard form holds it to (`form`), required of it, with no folder and no
+opening: the one rule of a row read by itself (`row_problems`). Where that tool runs is the run
+layer's one table's (jobs.md § 1.3).
+The one model of a row, `Artifact`, reads `artifacts.toml`'s and the form a translator declares
+under its `gives` alike (workflow.md § 2.2).
 
 A stage runs one **tool**, declared once: what it reads, what it writes, its program and its check
 (definitions.md § 1). A stage kind states how its tool is found (`tool`): the engine chosen, `engine`;
@@ -105,9 +109,17 @@ def _typed(shape: Any, name: str) -> Any:
     raise TypeError(f"{shape!r} is no shape of the stage programs' documents")
 
 
-#: An artifact type's name: what it is, its category, then its form (workflow.md § 2.2).
-TYPE = re.compile(r"([a-z]+)/[a-z0-9][a-z0-9.-]*")
+#: An artifact type's own name, after its category's `/`: lower-case letters, digits, dots, hyphens
+#: and underscores, the first a letter or a digit (workflow.md § 2.2).
+OWN = r"[a-z0-9][a-z0-9._-]*"
+#: An artifact type's name: what it is, its category, then its own name (workflow.md § 2.2).
+TYPE = re.compile(rf"([a-z]+)/{OWN}")
 ArtifactType = Annotated[str, Field(pattern=whole(TYPE.pattern))]
+#: The category of a standard form, the one store's file a read or an output translator gives
+#: (workflow.md §§ 2.2, 2.4).
+STANDARD = "form"
+#: A standard form's type, `form/<name>`: what a translator `takes` and `gives` (workflow.md § 2.2).
+FormType = Annotated[str, Field(pattern=whole(rf"{STANDARD}/{OWN}"))]
 
 
 def category(name: str) -> str:
@@ -167,15 +179,31 @@ class ArtifactView(Model):
 
 
 class StandardForm(Model):
-    """What the one check of a standard form holds a dataset to (workflow.md § 2.4)."""
+    """What the one check of a standard form holds a dataset to (workflow.md §§ 2.2, 2.4): the
+    dimension its values lie over; its coordinates, and those it holds only where the solve's frame has
+    them; its variables; and, where its values lie in groups, the coordinate of the groups' names and
+    the membership, both or neither."""
 
-    over: str = Field(description="the dimension each field lies over")
+    over: str = Field(description="the dimension its values lie over")
     coordinates: dict[str, str] = Field(description="each coordinate it always holds, with its unit")
     optional: dict[str, str] = Field(default_factory=dict, description="each coordinate it holds where the solve's "
                                                                        "frame has it, with its unit")
-    groups: str = Field(description="the coordinate of the groups' names")
-    membership: str = Field(description="the variable over the dimension and the groups saying whether each lies in "
-                                        "each group")
+    variables: dict[str, str] = Field(default_factory=dict, description="each variable it holds, with its unit; none "
+                                      "where its variables are the fields the solve wrote, each named by its "
+                                      "formulation's declared name, as `form/nodes`' are")
+    groups: str | None = Field(default=None, description="where its values lie in groups: the coordinate of the "
+                                                         "groups' names")
+    membership: str | None = Field(default=None, description="where its values lie in groups: the variable over the "
+                                                             "dimension and the groups saying whether each value lies "
+                                                             "in each group")
+
+    @model_validator(mode="after")
+    def _grouped(self) -> "StandardForm":
+        if (self.groups is None) != (self.membership is None):
+            refuse("StandardForm", [((), say("a form whose values lie in groups states {groups} and {membership}, "
+                                             "both; one that does not states neither", groups="groups",
+                                             membership="membership"))])
+        return self
 
 
 class Artifact(Model):
@@ -193,26 +221,43 @@ class Artifact(Model):
     form: StandardForm | None = Field(default=None, description="for a standard form, what its check holds it to", json_schema_extra={"doc": "workflow.md § 2.4"})
 
 
+def row_problems(name: str, artifact: Artifact) -> list[tuple[tuple, Sentence]]:
+    """What is wrong with the row of ``name`` read by itself, each at its key below the type
+    (workflow.md § 2.2), the one rule of a row wherever it is declared — `artifacts.toml`, or a
+    translator's `gives`: its `file` is a path in a run; the command it is opened with names no
+    placeholder but `{file}`; and, a standard form's, its `form` is required, it is one file of the
+    one store, so no `folder`, and a document femkit reads itself, so no `opened`."""
+    problems: list[tuple[tuple, Sentence]] = []
+    if not PATH.fullmatch(artifact.file):
+        problems.append(((name, "file"), say("{file} is no path in a run: steps of letters, digits, {marks}, "
+                                             "none hidden", file=artifact.file, marks=_marks())))
+    if artifact.opened is not None:
+        try:
+            check_arguments(artifact.opened.command, frozenset({"file"}))
+        except ValueError as exc:
+            problems.append(((name, "opened", "command"), exc.args[0]))
+    if category(name) != STANDARD:
+        return problems
+    if artifact.form is None:
+        problems.append(((name,), say("a standard form states its {form}: what a dataset of it holds", form="form")))
+    if artifact.folder:
+        problems.append(((name, "folder"), say("a standard form is one file of the one store, never a folder")))
+    if artifact.opened is not None:
+        problems.append(((name, "opened"), say("a standard form is a document femkit reads itself: it states no "
+                                               "{opened}", opened="opened")))
+    return problems
+
+
 class ArtifactList(RootModel[dict[ArtifactType, Artifact]]):
-    """`artifacts.toml`: each artifact type by its name, `<what>/<form>`. The tool each is opened with
-    is a check between files, `opened`, which its validation context may give: its `tools`, the
-    meshers' names."""
+    """`artifacts.toml`: each artifact type by its name, `<what>/<name>`, each row held to its own
+    rule (`row_problems`). The tool each is opened with is a check between files, `opened`, which its
+    validation context may give: its `tools`, the meshers' names."""
 
     model_config = ConfigDict(frozen=True)
 
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "ArtifactList":
-        problems: list[tuple[tuple, Sentence]] = []
-        for name, artifact in self.root.items():
-            if not PATH.fullmatch(artifact.file):
-                problems.append(((name, "file"), say("{file} is no path in a run: steps of letters, digits, {marks}, "
-                                                     "none hidden", file=artifact.file, marks=_marks())))
-            if artifact.opened is None:
-                continue
-            try:
-                check_arguments(artifact.opened.command, frozenset({"file"}))
-            except ValueError as exc:
-                problems.append(((name, "opened", "command"), exc.args[0]))
+        problems = [p for name, artifact in self.root.items() for p in row_problems(name, artifact)]
         tools = (info.context or {}).get("tools")
         refuse("ArtifactList", problems + (opened(self.root, tools) if tools is not None else []))
         return self

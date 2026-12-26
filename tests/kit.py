@@ -535,6 +535,109 @@ def laplace(tmp_path) -> Path:
     return copy_template(tmp_path / "projects", "laplace_square")
 
 
+# ------------------------------------------------------------------ the small test project's translators
+#
+# Output translators of the project's, written for the tests alone (workflow.md § 2.4), on the Laplace
+# square: `line` takes `form/nodes` and gives the potential at three points along the square's middle,
+# `form/along_line`; `field` takes that and gives the field there, `form/field_along_line`; `spare`
+# takes `form/nodes` and gives `form/spare`, which no part takes; and the observables part
+# `line_field` reads the field at the middle point. Their names sort against the chain — `field`
+# before `line` — and `spare` after `line`, the later one where two give one form.
+
+FORM_ROW = """
+[gives."{type}"]
+file = "{file}"
+format = "{format}"
+says = "{says}"
+form = {{ over = "point", coordinates = {{ x = "m" }}, variables = {{ {variable} = "{unit}" }} }}
+"""
+
+TRANSLATORS = {
+    "line": ("form/nodes", "form/along_line", "along_line.nc", "the potential at three points along the square's "
+             "middle", "the potential along a line", "potential", "V", """\
+import numpy
+import xarray
+from scipy.interpolate import griddata
+
+import project.definitions as defs
+
+
+def translate(source):
+    side = defs.side
+    x = numpy.array([side / 4, side / 2, 3 * side / 4])
+    with xarray.open_dataset(source.forms["form/nodes"]) as nodes:
+        points = numpy.column_stack([nodes["x"].values, nodes["y"].values])
+        potential = griddata(points, nodes["potential"].values, [(v, side / 2) for v in x], method="linear")
+    return xarray.Dataset({"potential": ("point", potential, {"units": "V"})},
+                          coords={"x": ("point", x, {"units": "m"})})
+"""),
+    "field": ("form/along_line", "form/field_along_line", "field_along_line.nc", "the field at those points",
+              "the field along a line", "field", "V/m", """\
+import numpy
+import xarray
+
+
+def translate(source):
+    with xarray.open_dataset(source.forms["form/along_line"]) as line:
+        x = line["x"].values
+        field = -numpy.gradient(line["potential"].values, x)
+    return xarray.Dataset({"field": ("point", field, {"units": "V/m"})}, coords={"x": ("point", x, {"units": "m"})})
+"""),
+    "spare": ("form/nodes", "form/spare", "spare.nc", "a form no part takes", "a spare form", "potential", "V", """\
+import xarray
+
+
+def translate(source):
+    with xarray.open_dataset(source.forms["form/nodes"]) as nodes:
+        return nodes.load()
+"""),
+}
+
+LINE_FIELD = """schema = 3
+studies = ["potential_distribution"]
+
+# the field at the square's middle point: minus the bias over the side
+[observables.field_centre]
+function = "field_centre"
+type = "float"
+unit = "V/m"
+
+[observables.field_centre.takes]
+forms = ["form/field_along_line"]
+"""
+
+LINE_FIELD_PY = """\
+import xarray
+
+
+def field_centre(case):
+    with xarray.open_dataset(case.forms["form/field_along_line"]) as line:
+        return float(line["field"].values[1])
+"""
+
+
+def translators(project: Path) -> Path:
+    """``project``, a copy of the Laplace template, with the small test project's translators and the
+    observables part reading what the last of its chain gives (above)."""
+    for name, (takes, gives, file, format_, says, variable, unit, script) in TRANSLATORS.items():
+        folder = project / "translators" / name
+        folder.mkdir(parents=True)
+        (folder / "translator.toml").write_text(f'schema = 1\ntakes = ["{takes}"]\n' + FORM_ROW.format(
+            type=gives, file=file, format=format_, says=says, variable=variable, unit=unit))
+        (folder / "translate.py").write_text(script)
+    folder = project / "observables" / "line_field"
+    folder.mkdir(parents=True)
+    (folder / "observables.toml").write_text(LINE_FIELD)
+    (folder / "observe.py").write_text(LINE_FIELD_PY)
+    return project
+
+
+@pytest.fixture
+def translated(laplace) -> Path:
+    """A copy of the Laplace template with the small test project's translators (`translators`)."""
+    return translators(laplace)
+
+
 #: The layered capacitor's two observables parts, by their addresses (projects.md § 5).
 ENERGIES, POTENTIALS = "observables:layer_energies", "observables:layer_potentials"
 

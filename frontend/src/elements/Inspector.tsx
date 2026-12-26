@@ -93,7 +93,10 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
             {node.ports.map((p) => (
               <li key={`${p.side}:${p.name}`} className={`inspector__port inspector__port--${p.side}`}>
                 <span className="inspector__port-name">
-                  {p.label || p.accepts.map((t) => { const k = carried(page, t); return k ? carrying(page, k).says : t; })
+                  {p.label || p.accepts.map((t) => {
+                    const k = carried(page, t, graph.forms);
+                    return k ? carrying(page, k, graph.forms).says : t;
+                  })
                     .join(says.either)}
                 </span>
                 {p.names.length > 0 && <span className="inspector__port-names">{p.names.join(says.and)}</span>}

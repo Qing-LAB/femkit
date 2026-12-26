@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 
 from tests import kit
-from tests.kit import ctx, files, laplace, sleeper, slab, workstation  # noqa: F401 -- fixtures
+from tests.kit import ctx, files, laplace, sleeper, slab, translated, workstation  # noqa: F401 -- fixtures
 from femkit import registry
 from femkit.config import settings
 from femkit.core import actions, dirs, persist, reading, text, view
@@ -645,9 +645,10 @@ def test_an_edit_to_the_observe_programs_entry_makes_no_stage_anew(laplace, here
     """Fails if changing the time limit of femkit's observe program — its entry in `programs.toml`, the
     time limit's one home — changes any stage's ID; or if the program, started
     from femkit's zip as a run starts it, does not refuse a function that runs past that limit,
-    naming the observable (workflow.md § 4: the read's and the observe stage's documents hold "no
-    time limit … the observe program's time limit, its `programs.toml` entry's `timeout`, is handed
-    with the run. So an edit to femkit's time limit makes no observe stage anew"; models.md § 5.2:
+    naming the observable (workflow.md § 4: the read's, a translate stage's and the observe stage's
+    documents hold no time limit, "the observe and translate programs' time limit, each its
+    `programs.toml` entry's `timeout`, is handed with the run. So an edit to femkit's time limit makes
+    no observe or translate stage anew"; models.md § 5.2:
     "a call past the time limit. Its observe stage's run then fails, naming the observable")."""
     import subprocess
     import sys
@@ -871,16 +872,34 @@ def test_a_study_whose_component_meshes_itself_is_refused_in_ngsolve_where_no_ro
     assert not (laplace / "runs").exists() and not (laplace / "cases").exists()
 
 
-def test_while_an_error_stands_no_reader_offers_a_parts_next_step(laplace):
+def _other_physics(project: Path) -> None:
+    """A physics no study uses, whose file does not load: an error on a part the study does not use."""
+    (project / "physics" / "other.toml").write_text("kind = \n")
+
+
+def _spare_takes_two(project: Path) -> None:
+    """The small test project's `spare`, which serves no study, its function taking two arguments: an
+    error on a translator no part needs (`kit.translators`)."""
+    kit.rewrite(project / "translators" / "spare" / "translate.py", "def translate(source):",
+                "def translate(source, extra):")
+
+
+@pytest.mark.parametrize("project, broken, subject", [
+    ("laplace", _other_physics, "physics:other"),
+    ("translated", _spare_takes_two, "translator:spare@translate.py"),
+], ids=["a physics no study uses", "a translator serving no study"])
+def test_while_an_error_stands_no_reader_offers_a_parts_next_step(request, project, broken, subject):
     """Fails if `project check`, `project graph`, `study list` or `case list` offers a part's next
     step — a study's prep — while an error stands anywhere in the project, here on a part the study
-    does not use, so prep could still make its cases: the findings, in the chain's order, come
-    first, the first error is the next step, and one filter keeps the parts' steps out of every
-    reader; without an error, each offers them, `study prep` of each study whose cases prep can
-    make, from the part table's rows (projects.md § 8: "A study that is `complete` offers `study
-    prep` when prep can make its cases"; "`project check`, `study list`, `case list` and the
-    project's graph fill their `next` from those rows"; "While any part has an error, no part's
-    next step is offered"; models.md § 11.2)."""
+    does not use, or on a translator serving no study, so prep could still make its cases: the
+    findings, in the chain's order, come first, the first error is the next step, and one filter keeps
+    the parts' steps out of every reader; without an error, each offers them, `study prep` of each
+    study whose cases prep can make, from the part table's rows (projects.md § 8: "A study that is
+    `complete` offers `study prep` when prep can make its cases"; "`project check`, `study list`,
+    `case list` and the project's graph fill their `next` from those rows"; "While any part has an
+    error, no part's next step is offered"; models.md § 11.2; workflow.md § 2.4: "One that serves no
+    study stops no prep")."""
+    folder = request.getfixturevalue(project)
     readers = ("project.check", "study.list", "case.list", "project.graph")
 
     def offered() -> dict[str, list[tuple[str, dict]]]:
@@ -891,9 +910,9 @@ def test_while_an_error_stands_no_reader_offers_a_parts_next_step(laplace):
 
     assert offered() == dict.fromkeys(readers, [
         ("study.prep", {"project": "laplace_square", "study": "potential_distribution"})])
-    (laplace / "physics" / "other.toml").write_text("kind = \n")          # an error on a part no study uses
+    broken(folder)
     checked = kit.run("project.check", project="laplace_square")
-    assert (checked.issues[0].severity, checked.issues[0].subject) == ("error", "physics:other")
+    assert (checked.issues[0].severity, checked.issues[0].subject) == ("error", subject)
     assert [(s.name, s.makes) for s in kit.run("study.list", project="laplace_square").studies] == [
         ("potential_distribution", True)]
     assert offered() == dict.fromkeys(readers, [])
@@ -2428,23 +2447,35 @@ def test_a_cases_job_runs_each_family_in_one_environment_the_gpu_one_where_a_sta
          for n in flow().graph.nodes]
 
 
-def test_an_observe_stage_reads_its_solves_files_through_the_run_its_form_was_read_from(laplace, here):
+@pytest.mark.parametrize("project, forms", [
+    ("laplace", None),
+    ("translated", '["form/nodes", "form/field_along_line"]'),
+], ids=["its form the read's", "its forms the read's and a translator's"])
+def test_an_observe_stage_reads_its_solves_files_through_the_run_its_form_was_read_from(request, project, forms,
+                                                                                        here):
     """Fails if an observe stage's request takes its solve's files or the engine's mesh report from
     their own stages' newest runs, or through any run but the one its standard form was read in — so
-    the form and the files it hands the person's functions could be of two runs of the solve; or if it
-    takes anything of the geometry, which its program never reads (ADR 0027 decision 9: "what an
-    observe stage hands of the mesh is the mesh its solve read"; workflow.md § 2.1, `takes_from`, the
-    observe kind's `inputs`: its forms, its solve's `outputs` and the `report`)."""
+    the form and the files it hands the person's functions could be of two runs of the solve — an
+    observe stage taking forms from the read and a translator through the read's; or if it takes
+    anything of the geometry, which its program never reads (ADR 0027 decision 9: "what an observe
+    stage hands of the mesh is the mesh its solve read"; workflow.md § 2.1, `takes_from`, the observe
+    kind's `inputs`: its forms, its solve's `outputs` and the `report`; § 2.2: "It never comes from a
+    newer run of a stage before it")."""
+    folder = request.getfixturevalue(project)
+    if forms is not None:
+        kit.rewrite(folder / "observables" / "line_field" / "observables.toml", 'forms = ["form/field_along_line"]',
+                    f"forms = {forms}")
     prepped()
-    observes = sorted((laplace / "runs" / "potential_distribution" / "local" / "observe").iterdir())
+    observes = sorted((folder / "runs" / "potential_distribution" / "local" / "observe").iterdir())
     assert observes
-    for folder in observes:
-        assert "geometry" not in {t["kind"] for t in made_of(folder)["record"]["takes_from"].values()}
-        shares = tomllib.loads((folder / "job.toml").read_text())["shares"]
-        (form,) = [s for s in shares if s["file"] == "nodes.nc"]
-        assert not form.get("takes_from")
-        others = [s for s in shares if s is not form]
-        assert others and all(s.get("takes_from", [])[:1] == [form["folder"]] for s in others), others
+    for observe in observes:
+        assert "geometry" not in {t["kind"] for t in made_of(observe)["record"]["takes_from"].values()}
+        shares = tomllib.loads((observe / "job.toml").read_text())["shares"]
+        held = [s for s in shares if Path(s["folder"]).parent.name in ("read", "translate")]   # its forms' stages
+        (read,) = {s["folder"] for s in held if Path(s["folder"]).parent.name == "read"}
+        assert held and not any(s.get("takes_from") for s in held)
+        others = [s for s in shares if s not in held]
+        assert others and all(s.get("takes_from", [])[:1] == [read] for s in others), others
 
 
 def _right_normal_flux(laplace: Path) -> None:
@@ -2649,8 +2680,10 @@ def test_a_held_back_solve_reads_held_back_wherever_its_case_is_shown_and_offers
     steps that exist"; "An engine can solve it here where it is one of the study's `solvers` and its map
     takes every line of the stage's case"; row 2: "a stage it takes from is held back or blocked"; "So a
     read and an observe stage that take from a held-back solve read `blocked`, *needs attention*, and
-    offer the held-back solve's steps"; core.md § 7: "Where the names its facts give are none, there is nothing
-    to choose, and the action offers no step")."""
+    offer the held-back solve's steps"; a translate stage among them, the second of a chain blocked only
+    through the first and the read, "through any blocked stage between them"; core.md § 7: "Where the
+    names its facts give are none, there is nothing to choose, and the action offers no step")."""
+    kit.translators(laplace)
     change(laplace, definitions)
     outcome = prepped(engine=engine)
     for other in others:
@@ -2664,7 +2697,8 @@ def test_a_held_back_solve_reads_held_back_wherever_its_case_is_shown_and_offers
     for n in nodes:                                   # the line and its reason, beside it, with its steps
         found = [i for i in n.issues if i.code == "match-open"]
         assert sorted(i.subject for i in found) == sorted(lines) and all(_offered(i.next) == offered for i in found)
-    after = [n for n in drawn if n.kind in ("read", "observe")]
+    after = [n for n in drawn if n.kind in ("read", "translate", "observe")]
+    assert any(n.kind == "translate" for n in after)
     assert after and all((n.state, n.shows, _offered(n.actions)) == ("blocked", "needs attention", offered)
                          for n in after)
     warnings = [i for i in outcome.issues if i.code == "match-open"]
@@ -3940,3 +3974,37 @@ def test_a_stages_next_step_carries_its_run_folders_machine_and_its_engine(lapla
     assert all(r in preps(shown.next) for r in in_flow)
     assert preps(kit.run("job.status", dir=str(solve)).next) == in_flow
     assert [(r["machine"], r["engine"]) for r in preps(nodes[geometry].actions)] == [("cluster-a", "elmer")]
+
+
+def test_each_case_has_a_translate_stage_for_each_translator_its_parts_need_each_after_the_one_it_takes_from(
+        translated, here):
+    """Fails if `study prep` does not write one translate stage for each case and each translator a part reading
+    the study needs, none for one no part needs, each after the stage it takes from and before the observe stage
+    in its case's job (workflow.md § 2.4)."""
+    outcome = prepped()
+    assert outcome.ok()
+    graph = flow().graph
+    nodes = {n.address: n for n in graph.nodes}
+
+    def brought(node) -> set[str]:
+        return {r.address for r in node.record}
+
+    wires = {(w.source, w.target, w.type) for w in graph.wires}
+    cases = [b for b in graph.boxes if b.kind == "case"]
+    assert cases
+    for box in cases:
+        members = [nodes[a] for a in box.members]
+        translate = {t: [n.address for n in members if n.kind == "translate" and f"translator:{t}" in brought(n)]
+                     for t in ("line", "field", "spare")}
+        (read,) = [n.address for n in members if n.kind == "read"]
+        (line,), (field,), spare = translate["line"], translate["field"], translate["spare"]
+        (observed,) = [n.address for n in members if n.kind == "observe" and "observables:line_field" in brought(n)]
+        (midpoint,) = [n.address for n in members
+                       if n.kind == "observe" and "observables:midpoint_potential" in brought(n)]
+        assert spare == []
+        assert {(read, line, "form/nodes"), (line, field, "form/along_line"),
+                (field, observed, "form/field_along_line"), (read, midpoint, "form/nodes")} <= wires
+        orders = [[(Path(j) / s).resolve() for s in runs.request_of(ctx(), Path(j)).stages] for j in sequences(outcome)]
+        (order,) = [o for o in orders if kit.folder_of(nodes[read]).resolve() in o]
+        at = {a: order.index(kit.folder_of(nodes[a]).resolve()) for a in (read, line, field, observed)}
+        assert at[read] < at[line] < at[field] < at[observed]

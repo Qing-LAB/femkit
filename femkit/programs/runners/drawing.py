@@ -5,8 +5,9 @@ geometry stage's program, run in its run, in the environment the run layer's tab
 
 VALUES is the stage's values document, `values.json`, which prep derived from its record: the values
 the script reads under `defs`, a length under `frame` in the frame's unit. It binds
-`project.definitions` to its one set by the one binding function (`binding.bind`), puts each zip
-module of the project's the stage carries on Python's path (models.md § 2), and runs SCRIPT as Python
+`project.definitions` to its one set and puts each zip module of the project's the stage carries on
+Python's path (models.md § 2), as every runner of the person's Python does (`binding.bound`), and
+runs SCRIPT as Python
 runs a file, as `__main__`, its arguments OUTPUT and MESH as given: what it raises, or the status it
 exits with, is the run's, in its log. No time limit of its own: the job's wall bounds a geometry
 (jobs.md § 1.1); a malformed call exits 2.
@@ -32,8 +33,7 @@ def main(argv: list[str]) -> int:
         held = documents.read(values, documents.DEFS)
     except documents.Malformed as exc:
         return documents.stop(documents.said(exc), 2)
-    binding.bind(held["sets"][0]["defs"] if held["sets"] else {})
-    binding.put_on_path(os.getcwd())
+    binding.bound(held["sets"], os.getcwd())
     sys.argv = [script, *given]
     sys.path.insert(0, os.path.dirname(os.path.abspath(script)))
     runpy.run_path(script, run_name="__main__")

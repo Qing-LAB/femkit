@@ -143,7 +143,7 @@ def outputs(ctx: Context, derived: graph.Derived, t: ChosenMachine, seen: Mappin
     role (workflow.md § 8): its file, opened as its artifact type says, in the plain environment of
     the family its tool runs in (jobs.md § 1.3; workflow.md § 2.2); where the record cannot enter that
     environment, the file alone, and why as a finding, once."""
-    artifacts = catalogue.artifacts(ctx)
+    artifacts = derived.artifacts
     out: dict[tuple[str, str], StageOutput] = {}
     said: dict[tuple, Issue] = {}
     for s in derived.stages.values():

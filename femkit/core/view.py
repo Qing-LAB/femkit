@@ -413,6 +413,11 @@ class Graph(Model):
     heads: str | None = pydantic.Field(default=None, description="the node that heads it, by its address: listed and never "
                                                            "drawn, its facts heading what is drawn; none for a workflow",
                                  json_schema_extra={"doc": "web.md § 7.6"})
+    forms: dict[str, str] = pydantic.Field(default_factory=dict, description="each form a translator of the "
+                                           "project's gives that a wire of it carries, by its type, with its words, "
+                                           "its row's `says`: no file type of femkit's declaration, which knows no "
+                                           "project; its colour its category's, `form`'s",
+                                           json_schema_extra={"doc": "web.md § 7.6"})
 
 
 # ------------------------------------------------------------------ the routes' answers (web.md § 1)

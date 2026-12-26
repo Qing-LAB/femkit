@@ -1,8 +1,9 @@
 # The states of a part of a project (projects.md § 8), observed from the facts
 # femkit/projects/state.py gathers and names: `loads`, its file loads; `errors`, an error on it —
 # a warning or a note changes no state, one predicate with what refuses prep; `uses_errors`, for a
-# study, an error on a part it uses or on an observables part that reads it, or an observables part
-# that does not load — the same predicate, on that part. The first rule that holds gives the state.
+# study, an error on a part it uses, on an observables part that reads it or on a translator that
+# serves it, or an observables part that does not load — the same predicate, on that part. The first
+# rule that holds gives the state.
 
 # The heading the next steps the parts' states allow stand under: each a study's prep.
 heading = "prep a study"
@@ -10,7 +11,7 @@ heading = "prep a study"
 [states]
 unloadable = "its file does not load"
 errors = "`project check` finds an error in it"
-uses_errors = "it is a study, and a part it uses or that reads it has an error, or an observables part does not load"
+uses_errors = "it is a study, and a part it uses, that reads it or that serves it has an error, or an observables part does not load"
 complete = "checked, with no error"
 
 [[rules]]

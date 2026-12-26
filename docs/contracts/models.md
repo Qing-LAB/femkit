@@ -323,7 +323,9 @@ def half_gap():
   door ([`framework.md`](framework.md) § 5).
   - **One home, `femkit/programs/store.py`** ([`framework.md`](framework.md)
     § 1.1): its vocabulary, its rule of coordinates, the one check of a
-    typed value, its one writer and its one reader. It lies in the programs
+    typed value, the one check of a standard form, which holds a dataset
+    to its form's declaration ([`workflow.md`](workflow.md) § 2.2), its one
+    writer and its one reader. It lies in the programs
     layer's first level, beside the documents, so a run, femkit's own
     process and a script of the person's import it by one name
     ([`translation.md`](translation.md) § 9). When it loads, it imports only the
@@ -1163,7 +1165,7 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
 | `together` | Groups of axes that step together, each by its name. A group's `axes` are two or more addresses of the study's axes, with as many values each ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)) |
 | `solve` | What belongs to the solve, whatever engine solves. `resources` is what each of its solves and their reads asks for one set of the case's loop ([`jobs.md`](jobs.md) §§ 1.2, 2). It is stated, never derived. It is required, as `[meshing]` is, because every prep names an engine and writes the study's solves. So a study stating no `[solve]` does not load, and `project check` says so at the study's file: "`solve` is missing". Where its solves run, and which environment of the engine's family these resources choose, is the run layer's ([`jobs.md`](jobs.md) § 1.3). Its customizations (§ 8) and its truncation of each radiation boundary are only one engine's, and go under that engine's name, `[solve.<engine>]`, applying only when that engine solves. A truncation is an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`mesh.md`](mesh.md) § 3). Each may be limited by axis values where it says so, to the cases, or the sets of a case's loop, whose values it names. These are not built yet, and this is said here once. Customizations join with M8, and truncations with M9. Until then `[solve]` holds `resources` alone |
 | `meshing` | `resources` alone: what its geometries, the engine's meshing and conversion stages, and its validations' stages (not built yet, plan § 4, H), ask in each engine ([ADR 0022](../decisions/0022-one-prep-step.md) decision 10, as [ADR 0032](../decisions/0032-one-job-per-case.md) decision 9 amends it; [`jobs.md`](jobs.md) § 1.2). It is stated, never derived. It holds nothing of an engine's |
-| `observe` | `resources` alone: what its observe stages ask in each engine, and its translate stages once built (plan § 4, T, slice 3), for one set of the case's loop ([`jobs.md`](jobs.md) § 1.2). It is stated where an observables part reads the study, and it is never derived or defaulted. A study that an observables part reads, and that states none, is an error of `project check` at the study, `resource-unstated`, naming the part. So prep, which refuses it (`has-findings`), never refuses it without `project check` saying where ([`workflow.md`](workflow.md) § 7; [ADR 0027](../decisions/0027-the-translation.md) decision 6) |
+| `observe` | `resources` alone: what its observe stages and its translate stages ask in each engine, for one set of the case's loop ([`jobs.md`](jobs.md) § 1.2). It is stated where an observables part reads the study, and it is never derived or defaulted. A study that an observables part reads, and that states none, is an error of `project check` at the study, `resource-unstated`, naming the part. So prep, which refuses it (`has-findings`), never refuses it without `project check` saying where ([`workflow.md`](workflow.md) § 7; [ADR 0027](../decisions/0027-the-translation.md) decision 6) |
 | `display` | A list of units, the study's display units (`["nm"]` for a nanogap). Which values show in them, and in which unit a value shows where none measures its dimension, is § 3's ("Shown to a person") |
 | `<engine>` | That engine's own options, by the engine's own names, in the place they go: `[elmer.solver]`, `[ngsolve.inverse]` (below) |
 | `validation` | The validation card, where the person adds it: `on`, and the validations to run beside the stages they look at, each reporting notices for information alone. It decides which validation stages prep makes, and is in no case's identity and no stage's record ([`validation.md`](validation.md) § 1). Not built yet (plan § 4, H) |
@@ -1393,7 +1395,7 @@ table runs femkit's observe program, which the part does not name
 |---|---|
 | `schema` | The shape of the file, `3` (§ 2) |
 | `studies` | The studies it reads, by name: any whose components promise the groups its script reads (below) |
-| `observables.<name>` | Each observable, by its name, its help the comment above its table. `function` is the name of its function in `observe.py`. `takes.forms` are the standard forms of the solve's output it reads, each by its artifact type: the read stage's, or, once built, one an output translator gives ([`workflow.md`](workflow.md) § 2.4; plan § 4, T, slice 3). What it gives is a typed value: `type` and `unit`, and, for an array over the case's own dimensions, `dims`. `dims` names each dimension with its coordinate's unit (`dims = { x = "nm" }`, a profile along a line) (§ 3; [ADR 0021](../decisions/0021-definitions.md)). That value is what its function returns at one set of its case's loop. femkit adds the loop's dimensions (§ 10.1), so a spectrum is an observable |
+| `observables.<name>` | Each observable, by its name, its help the comment above its table. `function` is the name of its function in `observe.py`. `takes.forms` are the standard forms of the solve's output it reads, each by its artifact type: the read stage's, `form/nodes`, or one an output translator gives, by the type its translator declares it under ([`workflow.md`](workflow.md) §§ 2.2, 2.4). What it gives is a typed value: `type` and `unit`, and, for an array over the case's own dimensions, `dims`. `dims` names each dimension with its coordinate's unit (`dims = { x = "nm" }`, a profile along a line) (§ 3; [ADR 0021](../decisions/0021-definitions.md)). That value is what its function returns at one set of its case's loop. femkit adds the loop's dimensions (§ 10.1), so a spectrum is an observable |
 
 Two parts of the layered capacitor's template, each reading its one study,
 in short:
@@ -1438,7 +1440,7 @@ forms = ["form/nodes"]
   |---|---|
   | `case.run` | The solve run it reads: its folder, a `pathlib.Path`. It is the solve run its forms were read from, or, for a part that takes no form, the solve's newest finished run when its observe stage's run opened ([`workflow.md`](workflow.md) § 2.1), or the run `--from` named. Its run recorded it. For a case with a loop, it is the folder of the set it is called at. The files its form says the solve writes lie there, each checked by its SHA-256 before the script runs ([`jobs.md`](jobs.md) § 2) |
   | `case.study` | The study, by its name, as text |
-  | `case.forms["<form>"]` | Each standard form its `takes.forms` names, by that declared name: `case.forms["form/nodes"]`. It is a mapping, since a form's name holds a `/`, which no attribute takes. Each form is the file of the set it is called at, a `pathlib.Path` in its run, that its read stage wrote, or, once built, a translate stage. Each is checked by its SHA-256 ([`workflow.md`](workflow.md) §§ 2.2, 2.4). Each field in it is named by the formulation's declared name, such as `potential`, electrostatics' `unknown`, never by an engine's. So one script reads every engine's solves |
+  | `case.forms["<form>"]` | Each standard form its `takes.forms` names, by that declared name: `case.forms["form/nodes"]`. It is a mapping, since a form's name holds a `/`, which no attribute takes. Each form is the file of the set it is called at, a `pathlib.Path` in its run, that its read stage wrote, or a translate stage. Each is checked by its SHA-256 ([`workflow.md`](workflow.md) §§ 2.2, 2.4). Each field in it is named by the formulation's declared name, such as `potential`, electrostatics' `unknown`, never by an engine's. So one script reads every engine's solves |
 
   The object holds nothing else. Every other value the function reads
   through `defs`, as every script reads it: the project's definitions, in
@@ -1572,7 +1574,10 @@ forms = ["form/nodes"]
     definition the project lacks, a group a component of the studies it
     reads does not promise (§ 5.1), any other name naming nothing
     ([`translation.md`](translation.md) § 9);
-  - a form neither a read nor an output translator gives;
+  - a form that no chain of translators reaches from `form/nodes`, which
+    every engine's read gives: no read and no translator gives it, or the
+    translator that gives it takes a form that is not reached in turn,
+    `no-such-form` ([`workflow.md`](workflow.md) § 2.4);
   - a `type` or `unit` a typed value could not have (§ 3);
   - a dimension two of its observables name in two units,
     `dimension-two-units`, at the later observable's
@@ -1583,13 +1588,6 @@ forms = ["form/nodes"]
     reads, `dimension-of-loop`, at `observables.<name>.dims.<dimension>`,
     naming each such study;
   - an import outside what it may import (above).
-
-  Whether each form it takes is reached from what a solve writes is judged
-  at prep, from each solve's form, since what a solve writes is its form's
-  to say. An unreached form is a warning of prep's, `form-unreached`, at
-  `takes.forms`, naming the engine. It holds back that part's observe
-  stages in that engine, `held_back`, before any solve runs
-  ([`workflow.md`](workflow.md) §§ 2.4, 6; with T).
 - **Names are unique across the parts that read one study.** So a
   benchmark's reference and an analysis name an observable by its name
   alone. Two parts reading one study that share a name are a finding at the
@@ -1617,10 +1615,7 @@ forms = ["form/nodes"]
 Built: the part, its file and its checks, its observe stage, the script's
 run and its results, running it again by hand (§ 10.1), and prep of each
 study it reads refused while it has an error, and of every study while it
-does not load. A form neither a
-read nor an output translator gives comes with plan § 4, T, slice 3, step 4.
-Not built yet (plan § 4, T, slice 3, step 4): a form judged unreached at
-prep.
+does not load, and a form no chain of translators reaches, `no-such-form`.
 
 ### 5.3 Cases
 
@@ -1649,7 +1644,9 @@ prep.
   its component, the physics of its steps, its mesh recipe and the
   materials they assign. An observables part reading the study is never one
   of them, so it makes no case anew; its error, or its file not loading,
-  refuses prep all the same (§ 5.2). `study flow`, `result show` and
+  refuses prep all the same (§ 5.2), and so does an error on a translator
+  of the project's that serves the study ([`workflow.md`](workflow.md)
+  § 2.4). `study flow`, `result show` and
   `result compare` read the study's cases as prep makes them, so each is
   refused the same way, naming the same part ([`workflow.md`](workflow.md)
   § 7).
@@ -2191,9 +2188,9 @@ are found by parsing it, not by importing it. There are four exceptions:
    environment, in one process of their own, with a time limit. Its hash is recorded. It is read for its functions without
    running it (§§ 5.2, 10.1;
    [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
-4. With T, an output translator. It runs as `observe.py` is run, in its
-   translate stage. The person's own runs where `observe.py` runs
-   ([`workflow.md`](workflow.md) § 2.4).
+4. An output translator's `translate.py`. It runs as `observe.py` is run,
+   in its translate stage, where `observe.py` runs. It is read for its
+   function without running it ([`workflow.md`](workflow.md) § 2.4).
 
 ### 8.5 Developing post-processing
 
@@ -2991,8 +2988,8 @@ proofs it records (`env-<name>`), since it writes into the prefix.
     check recorded, never the folder whole ([`jobs.md`](jobs.md); decision
     9). It takes the engine's mesh report, and the geometry's `groups.json`,
     that the solve run read, through its record. It takes the standard forms
-    its part's `takes.forms` names, which its read stage wrote, or, once
-    built, its translate stages. Its
+    its part's `takes.forms` names, which its read stage wrote, or its
+    translate stages. Its
     values document holds what its script reads under `defs`, at each set
     of the case's loop; its run adds each group's regions in the engine's
     mesh, from the report ([`translation.md`](translation.md) § 9). Each
@@ -3363,6 +3360,9 @@ own.
   - each study, as written, with its validation card beside it where it
     has one: a card of its own, saying on or off, and its validations
     ([`validation.md`](validation.md) § 6; not built yet, plan § 4, H);
+  - each translator of the project's, after the studies and before the
+    observables parts that read what it gives ([`projects.md`](projects.md)
+    § 3);
   - each observables part, after the studies it reads;
   - each analysis.
 
@@ -3378,7 +3378,9 @@ own.
 
   Wires are the references between parts, each from what is named to what
   names it. So the wire between a study and an observables part that reads
-  it runs from the study to the part, by the data itself. A global
+  it runs from the study to the part, by the data itself, and the wire of
+  a form a translator of the project's gives runs from that translator to
+  the node holding the key that takes it. A global
   library's material that the project names is a node too,
   `material:GLOBAL/<name>`, grouped as the library's. An assignment's wire
   reaches the material its name finds ([`materials.md`](materials.md)
@@ -3391,15 +3393,18 @@ own.
     definition, the recipe's value), and its groups that step together.
   - Inside an observables part: each observable, the standard forms it
     takes, and what it gives, its type and unit.
+  - Inside a translator: the forms it takes, each a wire into its `takes`,
+    and the form it gives, with what its declaration says that form holds
+    (the form it gives not built yet: plan § 4, T, *Open*).
   - What a script reads is wired from what femkit's static reader finds in
     it, never from a list the person writes
     ([`translation.md`](translation.md) § 9): a wire runs from each
     definition and each group a script reads to the part whose script reads
     it, a group from the component of each study an observables part reads,
-    one wire for each group a script reads. Its pairing is its own,
-    whatever study is in view. Its `in` port is that part's, typed as the
-    name read, `definition` or `group`, and its `key` is a chain that reads
-    it, such as `frame.side`.
+    or a translator serves, one wire for each group a script reads. Its
+    pairing is its own, whatever study is in view. Its `in` port is that
+    part's, typed as the name read, `definition` or `group`, and its `key`
+    is a chain that reads it, such as `frame.side`.
 - **Ports are typed by the schema.** A field that refers to another part
   or a group carries its target type as a schema annotation
   ([`core.md`](core.md) § 2): `group`, `material`, `definition`. It becomes
@@ -3438,8 +3443,8 @@ each; each directory's owner is [`framework.md`](framework.md) § 1's map.
 | part | home |
 |---|---|
 | physics, study, observables part and case schemas; making a study's cases, and case IDs; a value varying in space, checked; matching and the match report; customization resolution; the input writer's form rendered as text by femkit's one renderer, and the check of the text against femkit's list of what it rendered; a solve's preparation record; the proof record's schema; the graph | `femkit/models/` ([`framework.md`](framework.md) § 1) |
-| output translators: femkit's standard ones, and the person's own, a part kind of the project, run where `observe.py` runs; each run by the one runner of the person's Python | `femkit/data/translators/`; the project's own; `femkit/programs/runners/` ([`workflow.md`](workflow.md) § 2.4). Not built yet (plan § 4, T, slice 3) |
-| the observe stage: its kind declared with the others, its program femkit's, an entry of `programs.toml` | `femkit/data/stages.toml`, `femkit/data/programs.toml`; `femkit/programs/runners/` ([`workflow.md`](workflow.md) § 2.1; [`framework.md`](framework.md) § 1) |
+| output translators: the person's own, a part kind of the project, run where `observe.py` runs, each declaring the form it gives in its `translator.toml`: its schema, its check and the chain from `form/nodes`; its script's check; its runner, by the one way femkit's runners run the person's Python; and femkit's standard ones | the project's own, `translators/<t>/`; `femkit/models/translators.py`; `femkit/models/defs.py`; `femkit/programs/runners/translating.py` ([`workflow.md`](workflow.md) §§ 2.2, 2.4). femkit's own, `femkit/data/translators/`, not built yet (plan § 4, T, *Open*) |
+| the observe and translate stages: their kinds declared with the others, their programs femkit's, each an entry of `programs.toml` | `femkit/data/stages.toml`, `femkit/data/programs.toml`; `femkit/programs/runners/` ([`workflow.md`](workflow.md) § 2.1; [`framework.md`](framework.md) § 1) |
 | `formulation verify`, `result show`, `result compare`, analyses | `femkit/results/`, a domain after `models`, since it reads runs |
 | formulations, the property list, dispersion models, the meshers and converters, the project layout | `femkit/data/`, under schema ([`definitions.md`](definitions.md) § 1) |
 | units: the grammar, exact values, the unit table | `femkit/core/units.py`, `femkit/data/units.toml` ([`core.md`](core.md) § 11) |
@@ -3480,8 +3485,8 @@ yet (plan § 4).
 | a step taking from one that is not another of the study's; a quantity its formulation does not derive; steps taking from each other in a circle (§ 4.5) | error · `no-such-step`; error · `no-such-quantity`; error · `step-circle` | `steps.<s>.takes_from` | another of the study's steps; a quantity the formulation derives; no circle |
 | a package femkit's recipe declares or pins, in the project's `[packages]` (§ 2) | warning · `package-held` for its name alone; error with a version | the entry | the entry removed |
 | a zip module of the project's named as a module a run already holds: one of Python's standard library, `project` or `femkit` (§ 2) | error · `reserved-name` | the zip | another name |
-| a step naming a physics by a name a step's own entries take ([`translation.md`](translation.md) § 4); a definition bearing a name femkit gives under `defs`, such as `frame` or `mesh` ([`translation.md`](translation.md) §§ 4, 9) | error · `reserved-name` | the step's `physics`; the definition, `definitions.<name>` | another name for the physics; another name for the definition |
-| prepping a study while a part it uses, or an observables part that reads it, has an error. The study meanwhile reads *needs attention*, naming the part, and offers no prep (§§ 5.1, 5.2) | `Refused` · `has-findings` | the part | the part's file, as its finding says |
+| a step naming a physics by a name a step's own entries take ([`translation.md`](translation.md) § 4); a definition bearing a name femkit gives under `defs`, such as `frame` or `mesh` ([`translation.md`](translation.md) §§ 4, 9); a translator of the project's giving a form of a type femkit declares, such as `form/nodes` ([`workflow.md`](workflow.md) § 2.4) | error · `reserved-name` | the step's `physics`; the definition, `definitions.<name>`; the translator's `gives` | another name for the physics; another name for the definition; another type for the form |
+| prepping a study while a part it uses, an observables part that reads it, or a translator of the project's that serves it, has an error. The study meanwhile reads *needs attention*, naming the part, and offers no prep (§§ 5.1, 5.2; [`workflow.md`](workflow.md) § 2.4) | `Refused` · `has-findings` | the part | the part's file, as its finding says |
 | prepping a study while a part it uses, or any observables part, does not load: an observables part names the studies it reads in its own file, so femkit cannot tell which study one it cannot read would serve. The study meanwhile reads *needs attention* too (§§ 5.1, 5.2) | `UsageError` · `unloadable`, the door's one refusal ([`projects.md`](projects.md) § 6) | the part | the part's file |
 | a study an observables part reads that states no `[observe]` | error · `resource-unstated`, found by `project check` | the study, naming the part | `[observe.resources]`, stated (§ 5.1) |
 | a group a physics, a recipe or a study's table of an engine's own options names that the paired component does not promise; one a script reads, under any table, that the component of a study it reads does not promise | error · `not-promised` | the group; for a script, its line | the group promised, or another pairing |
@@ -3491,9 +3496,10 @@ yet (plan § 4).
 | a read of `defs`, in any script, that names nothing: none of the project's definitions, as `defs.<name>` or `defs.frame.<name>`; or another name that names nothing in a study the script reads, such as a material no case of it records, or a condition or a source its physics does not hold; each naming every such study ([`translation.md`](translation.md) § 9) | error · `no-such-definition`, `no-such-name` | the script's line | the definition; a name the table holds |
 | a name a script reads where it cannot read it, such as a length read as `defs.<name>` or `defs.engine` read in a geometry script; a use of `defs` that is no chain of names written out, such as `getattr(defs, name)` or another name for the module ([`translation.md`](translation.md) § 9) | error · `read-not-here`, `defs-not-a-chain` | the script's line | the script where the name can be read, and for a length `defs.frame.<name>`; a chain of names written out |
 | an import a geometry script may not make ([`geometry.md`](geometry.md) § 2) | error · `bad-import` | the script's line | the module's package in the project's `[packages]`, or in the environment's definition |
-| a standard form an observable takes that neither a read nor an output translator gives | error · `no-such-form` (T) | `takes.forms` | a form a read or a translator gives |
-| a standard form an observable takes that no chain of output translators reaches from the form the solve's read gives. It is not refused: that part's observe stages in that engine are held back, `held_back`, and prep exits 0 | warning of prep's plan · `form-unreached` (T) | `takes.forms`, naming the engine and the stages it holds back | an output translator, or another engine |
-| two chains of output translators reaching one standard form from one artifact type: the person's with femkit's, or the person's among themselves | error · `chain-twice` (T), found by `project check` | the later translator's `gives` | one chain |
+| a standard form an observable or a translator of the project's takes that no chain of translators reaches from `form/nodes`, which every engine's read gives: no read and no translator gives it, or the translator that gives it takes a form not reached in turn ([`workflow.md`](workflow.md) § 2.4) | error · `no-such-form`, found by `project check`, one for each key naming every such form there | the observable's `takes.forms`; the translator's `takes` | for a misspelt form, the key's list with each put right where each has a reached form near it, else the reached forms; for a form a translator gives, nothing: its chain is cut above it; nor for any while a translator of the project's does not load, which may give it |
+| a translator's `translate.py` holding no function `translate`, or one taking other than one argument, `source` ([`workflow.md`](workflow.md) § 2.4) | error · `no-such-function`, `takes-arguments`, found by `project check` | the script, at the function's line | a function `translate(source)` |
+| two translators of the project's giving one standard form: every chain starts at `form/nodes`, so they are two chains to it ([`workflow.md`](workflow.md) § 2.4) | error · `chain-twice`, found by `project check` | the later translator's `gives` | one translator giving the form |
+| a translator's `translate` returning what its form's declaration does not hold, or a value that is not finite, or what the form's check or the store cannot read or write; raising; or running past its time limit, when its translate stage runs ([`workflow.md`](workflow.md) § 2.4) | its run `failed`, its check's reason; no set's form written | the translator and the case | the function, or the form's declaration |
 | an observable's function returning what is not a finite number of its declared type, or an array with a coordinate its declaration does not name; raising; or running past its time limit, when its observe stage runs | its run `failed`, its check's reason | the observable and the case; for a coordinate, its name and the function's line | the function |
 | a dimension two observables of one part name in two units: the later observable's `dims` gives it another unit than an earlier one gave it (§ 5.2) | error · `dimension-two-units`, found by `project check` | the part, at the later observable's `observables.<name>.dims.<dimension>`, naming the earlier observable and its unit | one unit for the dimension in the part: the earlier one's, the finding's right value |
 | an observable's `dims` naming a dimension of the loop of a study its part reads (§ 5.2) | error · `dimension-of-loop`, found by `project check` | the part, at `observables.<name>.dims.<dimension>`, naming each such study | another name for the dimension |

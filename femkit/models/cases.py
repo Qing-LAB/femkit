@@ -7,7 +7,7 @@ cases are its own, in its own folder,
 JSON, by which `study prep` of the same study knows a case it wrote already; nothing is shared or
 compared between studies. `study prep` writes one for each point it lacks; it is refused while a
 part the study uses, or an observables part, does not load, or `project check` has an error on one
-the study uses or on one reading it (`stopping`).
+the study uses, on one reading it or on a translator serving it (`stopping`).
 
 `case.json` is a typed model, `Case`: its component, steps, mesh, numerics, point and loop each a
 model of its own, and each engine's own options as written, which its writer (`build`) and every
@@ -58,7 +58,7 @@ from femkit.geometry.component import Frame
 from femkit.geometry.recipe import Recipe
 from femkit.materials.assign import PROPERTY
 from femkit.materials.material import FORMS
-from femkit.models import axes, definitions, scripts
+from femkit.models import axes, definitions, scripts, translators
 from femkit.models.parts import (Contract, Parameterized, called, contract, datasets, material, quantities,
                                  table)
 from femkit.models.physics import Physics
@@ -517,8 +517,8 @@ def readable(ctx: Context, c: Checking, study: door.ProjectPart) -> door.Project
                                                             c.opened.project, c.opened))
 
 
-#: The code of the refusal of a study while an error stands on it, on a part it uses or on one reading it
-#: (projects.md § 8).
+#: The code of the refusal of a study while an error stands on it, on a part it uses, on one reading it or
+#: on a translator serving it (projects.md § 8).
 HAS_FINDINGS = "has-findings"
 
 
@@ -526,13 +526,16 @@ def _findings(c: Checking, study: door.ProjectPart, errors: list[Issue], again: 
     """Refused, `has-findings`, naming the part the first of ``errors`` counts for, while any stands —
     every finding it rests on carried, shown before its sentence (core.md § 9). Its sentence is the
     one line a study's card shows of why `study prep` cannot make its cases: where that part is one
-    the study uses, or one reading it (`readers`), it names that part, whose own card holds the error
-    (projects.md § 8)."""
+    the study uses, one reading it (`readers`), or a translator serving it (`translators.serving`), it
+    names that part, whose own card holds the error (projects.md § 8)."""
     if errors:
         first = c.opened.owner(errors[0].subject)
+        how = _how(c.opened, first, study)
         said = (say("{study} has errors to fix", study=called(study.address)) if first is study
                 else say("{study} is read by {part}, which has a problem", study=called(study.address),
-                         part=called(first.address)) if _reads(c.opened, first, study)
+                         part=called(first.address)) if how == READS
+                else say("{study} is read through {part}, which has a problem", study=called(study.address),
+                         part=called(first.address)) if how == SERVES
                 else say("{study} uses {part}, which has a problem", study=called(study.address),
                          part=called(first.address)))
         raise Refused(said, again, code=HAS_FINDINGS, subject=str(first.address), issues=errors)
@@ -540,11 +543,13 @@ def _findings(c: Checking, study: door.ProjectPart, errors: list[Issue], again: 
 
 def on_its_card(c: Checking, study: door.ProjectPart, refused: Refusal) -> Sentence:
     """Why `study prep` cannot make ``study``'s cases, as its card says it in one line (projects.md
-    § 8): a part it uses, or one reading it (`readers`), that has an error, or a part that does not
-    load, named by its kind and its name, as a card names a part — `uses the physics `electrostatics`,
-    which has a problem`, `is read by the observables `layer_energies`, which has a problem`, `the
-    physics `electrostatics` does not load` — the command line's refusal naming it by its address,
-    which a command takes back; its own error said of it; any other reason as its refusal says it."""
+    § 8): a part it uses, one reading it (`readers`) or a translator serving it (`translators.serving`)
+    that has an error, or a part that does not load, named by its kind and its name, as a card names a
+    part — `uses the physics `electrostatics`, which has a problem`, `is read by the observables
+    `layer_energies`, which has a problem`, `is read through the translator `along_line`, which has a
+    problem`, `the physics `electrostatics` does not load` — the command line's refusal naming it by its
+    address, which a command takes back; its own error said of it; any other reason as its refusal
+    says it."""
     part = c.opened.parts.get(refused.subject or "")
     if part is study and refused.code == HAS_FINDINGS:
         return say("it has errors to fix")
@@ -552,31 +557,45 @@ def on_its_card(c: Checking, study: door.ProjectPart, refused: Refusal) -> Sente
         return refused.sentence
     if part.data is None:
         return say("the {kind} {name} does not load", kind=spoken(part.address.kind), name=part.address.name)
-    if _reads(c.opened, part, study):
+    how = _how(c.opened, part, study)
+    if how == READS:
         return say("is read by the {kind} {name}, which has a problem", kind=spoken(part.address.kind),
+                   name=part.address.name)
+    if how == SERVES:
+        return say("is read through the {kind} {name}, which has a problem", kind=spoken(part.address.kind),
                    name=part.address.name)
     return say("uses the {kind} {name}, which has a problem", kind=spoken(part.address.kind), name=part.address.name)
 
 
-def _reads(opened: door.Opened, part: door.ProjectPart, study: door.ProjectPart) -> bool:
-    """Whether ``part`` reads ``study`` (`readers`), so a sentence names it as read by it."""
-    return any(r.address == part.address for r in readers(opened, study))
+#: How a part stops a study (`stopping`): the study uses it; it reads the study; it is a translator
+#: serving the study; it reads studies and its file does not load.
+USES, READS, SERVES, UNLOADED = "uses", "reads", "serves", "unloaded"
 
 
-def stopping(opened: door.Opened, study: door.ProjectPart) -> list[door.ProjectPart]:
+def stopping(opened: door.Opened, study: door.ProjectPart) -> list[tuple[str, door.ProjectPart]]:
     """The parts whose error, or file not loading, stops ``study`` (models.md §§ 5.2, 5.3; projects.md
-    § 8), in this order: those it uses (`used`), each observables part reading it (`readers`), and
-    each that does not load, whose studies cannot be told (`unloaded_readers`). Any other part is
-    named by the studies that use it, so one that does not load stops those studies alone. The one
-    list `broken` and `ready` both read."""
-    return [*(p for _, p in used(opened, study)), *readers(opened, study), *unloaded_readers(opened)]
+    § 8; workflow.md § 2.4), each with how it does (`USES`, …), in this order: those it uses (`used`),
+    each observables part reading it (`readers`), each translator of the project's serving it
+    (`translators.serving`), and each part reading studies that does not load, whose studies cannot be
+    told (`unloaded_readers`). Any other part is named by the studies that use it, so one that does
+    not load stops those studies alone; a translator that does not load gives no form, so the part
+    taking what it would give has an error of its own. The one list `broken`, `ready`, the words a
+    refusal says a part in and prep's basis all read."""
+    return [*((USES, p) for _, p in used(opened, study)), *((READS, p) for p in readers(opened, study)),
+            *((SERVES, t) for t in translators.serving(opened, study)),
+            *((UNLOADED, p) for p in unloaded_readers(opened))]
+
+
+def _how(opened: door.Opened, part: door.ProjectPart, study: door.ProjectPart) -> str | None:
+    """How ``part`` stops ``study``, as `stopping` finds it, so a sentence names the part by it."""
+    return next((how for how, p in stopping(opened, study) if p.address == part.address), None)
 
 
 def broken(c: Checking, study: door.ProjectPart, issues: list[Issue]) -> list[Issue]:
     """The errors on the parts that stop ``study`` (`stopping`), each part's by the one predicate
     (`projects.state.errors`) — a file that does not load has one, the door's finding — each once:
     what puts the study in its state `uses_errors` and refuses its prep (projects.md § 8)."""
-    found = {id(i): i for p in stopping(c.opened, study) for i in state.errors(c.opened, p, issues)}
+    found = {id(i): i for _, p in stopping(c.opened, study) for i in state.errors(c.opened, p, issues)}
     return list(found.values())
 
 
@@ -587,7 +606,7 @@ def ready(ctx: Context, c: Checking, study: door.ProjectPart, issues: list[Issue
     name the study or its component: inert, never made into a case (models.md §§ 5.2, 5.3; projects.md
     §§ 3, 8)."""
     again = tuple(state.checking(ctx, c.opened.project.root, c.opened.layout, c.opened.project, c.opened))
-    for p in stopping(c.opened, study):
+    for _, p in stopping(c.opened, study):
         door.loaded(c.opened, p, again)
     counted = {id(i) for i in (*state.errors(c.opened, study, issues), *broken(c, study, issues))}
     _findings(c, study, [i for i in issues if id(i) in counted], again)

@@ -99,10 +99,10 @@ memory = "1G"
 # the quality of service, where the machine has one
 # qos = "normal"
 
-# the observe stages: what each asks; needed where an observables part reads the study
+# the observe and translate stages: what each asks; needed where an observables part reads the study
 [observe]
 
-# what each observe stage asks, for one set of the case's loop
+# what each observe and translate stage asks, for one set of the case's loop
 [observe.resources]
 # MPI ranks
 ranks = 1

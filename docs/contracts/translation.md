@@ -847,8 +847,9 @@ of your scripts ([`framework.md`](framework.md) § 5) finds each read of
   lists the standard forms it takes, `takes.forms`
   ([`models.md`](models.md) § 5.2).
 
-**Two of femkit's modules a script may import.** `definitions.py` and
-`observe.py` may import two modules of femkit's beside `defs`:
+**Two of femkit's modules a script may import.** `definitions.py`,
+`observe.py` and `translate.py` may import two modules of femkit's beside
+`defs`:
 `femkit.programs.store`, the one store, which reads one of its files as
 plain data, writes one, and checks a typed value
 ([`models.md`](models.md) § 3); and `femkit.programs.compare`, which
@@ -865,9 +866,9 @@ to add: no project lists femkit. Each is the module
 femkit's own process imports, by the same name
 ([`framework.md`](framework.md) § 1.1, rule 4):
 
-- **In a run**, an observe stage's zip carries each of them its script
-  imports, itself or through a module of your own, with every module its
-  chain reaches, beside the programs its command names
+- **In a run**, an observe or a translate stage's zip carries each of them
+  its script imports, itself or through a module of your own, with every
+  module its chain reaches, beside the programs its command names
   ([`jobs.md`](jobs.md) § 1.1). A stage whose script imports neither
   carries only what its programs need.
 - **At prep**, `definitions.py` runs in femkit's own program, which
@@ -932,9 +933,6 @@ The values document's form is defined once, in the stages' documents
 module, `femkit/programs/documents.py`, beside every other document
 that crosses into an environment ([`framework.md`](framework.md) § 5). Its
 owner is `femkit/programs/runners/`, which runs every script of yours.
-
-Not built yet: a translator's `translate.py`, with its part kind (plan § 4,
-T).
 
 ## 10. Names offered while you edit
 

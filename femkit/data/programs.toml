@@ -213,7 +213,7 @@ modules = ["programs/engines/form.py", "programs/engines/parsing.py"]
 describe = "project.definitions, the values a script of the person's reads through defs: those its stage was handed, or, run by hand, the values document where it runs (translation.md § 9)"
 
 ["programs/runners/binding.py"]
-describe = "the one function that binds project.definitions to the values a script of the person's is handed, and the project's zip modules on Python's path (translation.md § 9; models.md § 2)"
+describe = "the one way femkit's runners run the person's Python, each using what it needs: project.definitions bound to the values a script is handed, the project's zip modules on Python's path, the script loaded, the standard forms handed by type, each call within its time limit (framework.md § 6; translation.md § 9; models.md § 2)"
 modules = ["programs/runners/project/definitions.py"]
 
 ["programs/runners/drawing.py"]
@@ -227,6 +227,13 @@ describe = "runs an observables part's observe.py on a case's finished solve (mo
 modules = ["programs/store.py", "programs/runners/binding.py"]
 # One call of a function of the person's on a small case's files: the limit femkit has kept for it,
 # not measured — a function past it fails its observe stage's run, naming the observable.
+timeout = 600
+
+["programs/runners/translating.py"]
+describe = "runs an output translator's translate.py on the standard forms it takes, its result held to the form it gives (workflow.md § 2.4)"
+modules = ["programs/store.py", "programs/runners/binding.py"]
+# One call of a function of the person's, as an observable's is: the same limit, not measured — a
+# function past it fails its translate stage's run, naming the translator.
 timeout = 600
 
 ["programs/stages/carry.py"]

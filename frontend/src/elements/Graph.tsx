@@ -510,7 +510,8 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: sch
   }, []);
 
   const s = useMemo(() => scene(graph, reading(page)), [graph, page]);
-  const carriedBy = (type: string) => carried(page, type);
+  const forms = graph.forms;
+  const carriedBy = (type: string) => carried(page, type, forms);
   // A node whose family's card has no rows: every wire of a side meets at one connector (web.md § 2.2).
   const sided = (n?: schemas.GraphNode) => !!n && page.families[n.family as keyof schemas.Page["families"]]?.ports === "sides";
   const drawn = useMemo(() => lines(s, graph.wires, (c) => folded.has(c) || sided(s.byAddress.get(c)), carriedBy),
@@ -592,17 +593,18 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: sch
 
   // A wire in words: the first of the declaration's sentences it fills — its source the node named or
   // giving, its target the part that names, or the node that takes; a file it carries by the words its
-  // file type is declared with (web.md § 8.1), a part kind or an object type by its own name.
+  // file type is declared with (web.md § 8.1), a form a translator of the project's gives by the words
+  // the graph's `forms` hold (web.md § 7.6), a part kind or an object type by its own name.
   const label = (address: string) => s.byAddress.get(address)?.label ?? address;
   const say = (w: schemas.Wire) => sentence(page.sentences.wire, {
     ...texts(w, page.says.and), source: label(w.source), target: label(s.cardOf(w.target) ?? w.target),
-    type: w.type in page.file_types ? page.file_types[w.type].says : w.type,
+    type: page.file_types[w.type] ?? forms[w.type] ?? w.type,
   });
 
   // A port whose names are no node of the graph: none of its types is a kind of node the declaration knows,
   // nor anything a wire carries; no wire ever reaches it.
   const nodeless = (p: schemas.GraphPort) => p.accepts.length > 0 && p.accepts.every((type) =>
-    !Object.values(page.kinds).some((kinds) => type in kinds) && carried(page, type) === undefined);
+    !Object.values(page.kinds).some((kinds) => type in kinds) && carried(page, type, forms) === undefined);
 
   const card = (n: schemas.GraphNode, id = n.address): Node<CardData> => {
     const mine = used.get(n.address) ?? new Map<string, string | undefined>();
@@ -614,7 +616,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: sch
     // slot is read in the inspector, its findings counted on the card's title. A port's slot stands on
     // its own side.
     const portSlots = (p: schemas.GraphPort, id: (side: Side) => string): Slot[] =>
-      [slot(id(p.side as Side), p.side as Side, carried(page, p.accepts[0] ?? ""))];
+      [slot(id(p.side as Side), p.side as Side, carried(page, p.accepts[0] ?? "", forms))];
     // A port of the card's own: its label, and the names its field holds where they say more than it.
     const named = (p: schemas.GraphPort) => p.names.filter((x) => x !== p.label).join(page.says.and) || undefined;
     // Its own ports: rows, each with its words; or, where its family's card has none, no slot of their
@@ -826,8 +828,9 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: sch
   }
   const kinds = new Map<string, { carries: string; says: string }>();
   for (const k of new Set(drawn.map((l) => l.carries).filter((k): k is string => !!k))) {
-    const says = carrying(page, k).says;
-    if (![...kinds.values()].some((e) => e.says === says && carrying(page, e.carries).colour === carrying(page, k).colour)) {
+    const says = carrying(page, k, forms).says;
+    if (![...kinds.values()].some((e) => e.says === says
+                                         && carrying(page, e.carries, forms).colour === carrying(page, k, forms).colour)) {
       kinds.set(k, { carries: k, says });
     }
   }

@@ -91,8 +91,9 @@ OUTPUTS, REPORT = "outputs", "report"
 
 def role_of(type_: str) -> str:
     """The role an output a solve writes takes, by its artifact type — each its form says it writes,
-    and the run-status record its check writes (`stages.toml`'s `status`): its form's part, each
-    `-` or `.` an `_` — `solve/elmer-vtu`, `elmer_vtu` (workflow.md § 2.1)."""
+    and the run-status record its check writes (`stages.toml`'s `status`), and the form a translator
+    gives: its name, after its `/`, each `-` or `.` an `_` — `solve/elmer-vtu`, `elmer_vtu` (workflow.md
+    § 2.1)."""
     return type_.split("/", 1)[1].replace("-", "_").replace(".", "_")
 
 
@@ -477,9 +478,7 @@ def _read(parser, argv: list[str]) -> int:
             if wrong:
                 refused.append({"what": f"{what}: the standard form", "why": wrong.data()})
             else:
-                written = os.path.join(name, nodes) if name else nodes
-                os.makedirs(os.path.dirname(written) or ".", exist_ok=True)
-                store.write_dataset(written, dataset, stored["file"])
+                store.write_form(name, nodes, dataset, stored["file"])
         except Exception as exc:                  # the parser's own failure, said with where it came from
             refused.append({"what": what, "why": documents.ended(exc).data()})
             traceback.print_exc()

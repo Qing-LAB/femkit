@@ -695,3 +695,40 @@ def test_netgen_meshes_a_recipe_with_sizes_and_growth_and_the_study_finishes(tmp
     assert ran.ok, ran.stdout
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked
+
+
+@pytest.mark.parametrize("axes, expected", [
+    (ONE_MESH, None),
+    (ONE_MESH + "\n" + BIASES, [-1.0, -2.0]),
+], ids=["one case, one set", "a loop over the bias"])
+def test_a_chain_of_two_translators_hands_the_field_along_the_middle_to_its_observable(tmp_path, axes, expected):
+    """Fails if a chain of two translators of the project's, run through femkit's chain, does not hand its
+    last form to the observable that takes it, giving the field at the centre as −bias/side within
+    round-off (workflow.md § 2.4); or if, on a case whose solve runs a loop over the bias, the field at
+    the centre is not −bias/side at each set, −1 and −2 V/m, each set's form translated by itself
+    (workflow.md § 2.1: "Its read and translate stages read each set's output"; models.md § 5.2:
+    "femkit calls the function once for each set of its case's loop")."""
+    root = tmp_path / "projects"
+    project = kit.translators(kit.copy_template(root, "laplace_square", "square"))
+    study = project / "studies" / f"{STUDY}.toml"
+    text = study.read_text()
+    start = text.index('[axes."mesh:uniform:size"]')
+    study.write_text(text[:start] + axes + text[text.index("\n\n", start):])
+    kit.apply("config.init", no_preamble=True, command="conda activate")
+    kit.apply("job.probe", write=True)
+    step = kit.apply("study.prep", project="square", study=STUDY, engine=ENGINE)
+    assert step.ok(), step.issues
+    for job in ("geometry", f"size-0.1m-{ENGINE}"):
+        step = launched(step, job)
+    if expected is None:
+        shown = kit.run("result.show", **next_call(step, "result.show"))
+        (field,) = [r.value for r in shown.rows if r.observable == "field_centre"]
+        assert abs(field - (-1.0)) < ROUND_OFF, field
+        return
+    every = kit.run("result.show", **next_call(step, "result.show"))
+    (case,) = {r.case for r in every.rows}
+    shown = kit.run("result.show", **{**next_call(step, "result.show"), "case": case})
+    (field,) = [a for a in shown.arrays if a.observable == "field_centre"]
+    assert [p.coordinates["bias"] for p in field.points] == [1000, 2000], field
+    got = [p.value for p in field.points]
+    assert all(abs(g - e) < ROUND_OFF for g, e in zip(got, expected)), got

@@ -725,7 +725,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
         if _writes(does):
             req, files = writing.folder_of(ctx, p.placed[s.address], p.placed,
                                            writing.table(ctx, p.opened, p.part, s.kind), p.req.engine,
-                                           p.inputs.get(s.address), p.inputs, p.opened)
+                                           derived.artifacts, p.inputs.get(s.address), p.inputs, p.opened)
             input_files = files if not now.facts.there else _disk(stage_folder, req.inputs)
             w, issues = prepare.stage(ctx, p.machine, kind, stage_folder, s.address, req, input_files, holder[s.address].folder)
             does = stages.tasks(ctx, now, changed=not now.facts.there or prepare.changed(ctx, w))
@@ -1003,8 +1003,9 @@ def _basis(req: PrepRequest, ctx: Context) -> dict:
     """What `study prep`'s plan rests on, its basis (workflow.md § 7; api.md § 3), read and never
     computed — no process started, no input writer called, nothing of femkit's own code or shipped
     definitions (ADR 0036) — each fact keyed by the file or folder it is about, so a stale apply names
-    it: each file of the parts the study uses (`study.used`; models.md § 5.3) and of each observables
-    part reading it (`study.readers`) — a part's own file and each its folder holds (`door.digests`),
+    it: each file of the parts that stop the study (`cases.stopping`): those it uses (models.md § 5.3),
+    each observables part reading it, each translator serving it (workflow.md § 2.4) and each part
+    reading studies that does not load — a part's own file and each its folder holds (`door.digests`),
     and each zip module its script imports — by its SHA-256 as the door read it, which covers what the
     kept values rest on (models.md § 3); the held-back record the plan reads, by its SHA-256
     (workflow.md § 6); and, for the machine prep chooses (`prepare.choose`) — none where none can be
@@ -1018,8 +1019,7 @@ def _basis(req: PrepRequest, ctx: Context) -> dict:
     stage as it lies apart from the stage prep places (`RunFolder.stage`)."""
     opened = opened_of(req, ctx)
     part = named_study(opened, req.study)
-    parts = [part, *(p for _, p in study.used(opened, part)), *study.readers(opened, part)] \
-        if part.data is not None else [part]
+    parts = [part, *(p for _, p in cases.stopping(opened, part))] if part.data is not None else [part]
     basis: dict[str, Any] = {}
     for p in parts:
         basis |= door.digests(opened, p)

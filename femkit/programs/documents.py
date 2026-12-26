@@ -200,11 +200,11 @@ NUMBER = float
 #: process name a document by these. What a stage is handed: the geometry's inputs and its contract,
 #: a meshing's recipe — with its own tool's options, as the recipe writes them, by the tool's own
 #: names (mesh.md § 1) — the groups a conversion hands its engine, a solve's group names and its
-#: parameters, a read's and an observe stage's own (workflow.md § 4). What a stage's programs leave:
-#: the groups a built geometry holds, a mesher's region map, an engine's mesh report, a solve's
-#: run-status record.
-INPUTS, CONTRACT, RECIPE, HANDED, PARAMETERS, READ, OBSERVE = (
-    "inputs", "contract", "recipe", "handed", "parameters", "read", "observe")
+#: parameters, a read's, a translate stage's and an observe stage's own (workflow.md § 4). What a
+#: stage's programs leave: the groups a built geometry holds, a mesher's region map, an engine's mesh
+#: report, a solve's run-status record.
+INPUTS, CONTRACT, RECIPE, HANDED, PARAMETERS, READ, TRANSLATE, OBSERVE = (
+    "inputs", "contract", "recipe", "handed", "parameters", "read", "translate", "observe")
 #: What the solve's groups check holds to the built geometry: derived from the solve's writer input as
 #: prep writes the folder, no part of its record (geometry.md § 5.1, item 4; workflow.md § 4).
 ON_GROUPS = "on_groups"
@@ -279,8 +279,19 @@ STORED = Each(str)
 #: address, with its value as the case holds it — a quantity exact in its dimension's canonical units,
 #: or a dataset's name or a plain number's exact text as itself (models.md § 5.3).
 POINT = Each(({"value": str, "dimension": Each(int)}, str))
-#: What a read's or an observe stage's file says it applies to, as its record holds it (workflow.md § 4).
+#: What a read's, a translate stage's or an observe stage's file says it applies to, as its record
+#: holds it (workflow.md § 4).
 PROVENANCE = {"study": str, "point": POINT, "engine": str}
+#: The same, of a stage that brings a part, a translator or an observables part, with that part, by its
+#: address (workflow.md § 4).
+BROUGHT = {**PROVENANCE, "part": str}
+#: A standard form's declaration, its row's `form`, as a stage's record holds it (workflow.md § 2.2):
+#: each field a name, a table of names with their units, or none — the groups of a form whose values
+#: lie in none.
+FORM = Each((str, Each(str), None))
+#: What a script of the person's reads under `defs` at each set of its case's loop — one, unnamed,
+#: where it has none (translation.md § 9).
+VALUE_SETS = [{"name": (str, None), "defs": NAMED}]
 
 #: An iteration, as the reading pass gives the last one: its solve, none where the engine has not
 #: named it yet — the run-status record's each name theirs (models.md § 9.1).
@@ -291,7 +302,7 @@ WHERE = {"phase": (str, None), "phases_done": int, "last_done": (str, None), "it
 #: Each document's shape, by its name.
 SHAPES = {
     INPUTS: {"defs": NAMED},
-    DEFS: {"sets": [{"name": (str, None), "defs": NAMED}]},
+    DEFS: {"sets": VALUE_SETS},
     CONTRACT: {"dimension": int, "groups": DIMENSIONS, "mesh": (int, None)},
     GROUPS: {"dimension": int, "groups": Each({"dimension": int, "pieces": [(PIECE, BODY_PIECE)]}),
              "unpromised": [{"name": str, "dimension": int, "pieces": [(PIECE, BODY_PIECE)]}]},
@@ -308,13 +319,13 @@ SHAPES = {
              "steps": [{"name": str, "time": (NUMBER, None)}],
              "iterations": [{**ITERATION, "solve": str}],
              "converged": Each((bool, None)), "used": Each(str), "norm": Each(NUMBER)},
-    READ: {"field": str, "unit": str, "dimension": int, "form": Each((str, Each(str))), "status": str,
-           "attributes": PROVENANCE},
+    READ: {"field": str, "unit": str, "dimension": int, "form": FORM, "status": str, "attributes": PROVENANCE},
+    TRANSLATE: {"function": str, "form": FORM, "file": str, "sets": VALUE_SETS, "attributes": BROUGHT},
     OBSERVE: {"observables": Each({"function": str, "type": str, "unit": str, "dims": Each(str), "line": (int, None)}),
-              "sets": [{"name": (str, None), "defs": NAMED}],
+              "sets": VALUE_SETS,
               "loop": [{"dimension": str, "coordinates": [{"name": str, "values": [(NUMBER, str)], "unit": str}]}],
               "solve": str,
-              "attributes": {**PROVENANCE, "part": str}},
+              "attributes": BROUGHT},
     ATTRIBUTES: {"file": Each((str, int)), "variables": Each(STORED), "coordinates": Each(STORED)},
     RETURNED: {"refused": [{"what": str, "why": SENTENCE}]},
     SHARED: {"shares": [{"folder": str, "file": str, "run": str, "sha256": str, "named": bool,

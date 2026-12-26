@@ -56,7 +56,6 @@ every moment, and a value in its sentences as femkit says one — nothing else o
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import sys
@@ -116,10 +115,8 @@ def where(exc: BaseException, file: str, line: int | None) -> int | None:
 def imported(file: str, held: dict) -> types.ModuleType:
     """The person's file, imported once, `project.definitions` bound to ``held``."""
     binding.bind(held)
-    spec = importlib.util.spec_from_file_location("definitions", file)
-    module = importlib.util.module_from_spec(spec)
     try:
-        spec.loader.exec_module(module)
+        module = binding.loaded(file, "definitions")
     except Exception as exc:
         raise store.Failed(where(exc, file, None), say("importing it raised {error}: {why}", error=type(exc).__name__,
                                                  why=Sentence.plain(str(exc)))) from None

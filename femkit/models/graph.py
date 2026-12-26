@@ -21,20 +21,24 @@ component, each group its contract promises, `out`, typed `group`. No port names
 wire's other end: the wire says it (web.md § 7.6). The graph names the node heading it, the
 project's own part (`heads`).
 
-Every wire runs one way, from what is named to what names it (web.md § 7.6): each name a field
-cites, to the port of that field; each definition a quantity names; each definition a part's script
-reads under `defs`, as femkit's static reader finds it (`scripts.chains`), to that part, its port
-and its key the chain read (models.md § 11.2); each axis of a study from what it varies — the node
-its address lies in — and each axis to each group of axes that step together naming it. A group is
-no node: a part that names the studies it reads — an observables part — has each group it or its
-script names wired from the component of each study it reads; with a study in view, each
-group a part the study pairs names is wired from the component's port of that group to the port
-naming it, at the value that names it; with none, the groups a physics or a recipe names stay
-unwired. The person's grouping folders are boxes around their parts. A global library's material
-the project names is a node too, its address `material:GLOBAL/<name>` and its box `GLOBAL`: the
-library's, said so; an assignment's wire comes from the material its name finds (materials.md
-§ 4). A surface draws it all from this document and changes nothing; the command line writes it as
-its tables, or as Mermaid text, by the one renderer (`core/text.py`).
+Every wire runs one way, from what is named to what names it (web.md § 7.6): each name a field cites, to
+the port of that field; each definition a quantity names; each definition a part's script reads under
+`defs`, as femkit's static reader finds it (`scripts.chains`), to that part, its port and its key the
+chain read (models.md § 11.2); each axis of a study from what it varies — the node its address lies in —
+and each axis to each group of axes that step together naming it. A group is no node: a part that names
+the studies it reads — an observables part — has each group it or its script names wired from the
+component of each study it reads, and a translator each group its script names from the component of
+each study it serves; with a study in view, each group a part the study pairs names is wired
+from the component's port of that group to the port naming it, at the value that names it; with none,
+the groups a physics or a recipe names stay unwired. Each form a part takes that a translator of the
+project's gives is wired from that translator to the node holding the key that names it, typed by the
+form, as a file flows, naming no address and no key; its words the translator's row's, in the graph's
+`forms` (web.md § 7.6). The person's
+grouping folders are boxes around their parts. A global library's material the project names is a node
+too, its address `material:GLOBAL/<name>` and its box `GLOBAL`: the library's, said so; an assignment's
+wire comes from the material its name finds (materials.md § 4). A surface draws it all from this
+document and changes nothing; the command line writes it as its tables, or as Mermaid text, by the one
+renderer (`core/text.py`).
 """
 
 from __future__ import annotations
@@ -49,7 +53,7 @@ from femkit.core.states import Seen
 from femkit.core.view import FOLDER, IN, OBJECT, OUT, PART, Box, Fact, NodeFile, Graph, GraphNode, GraphPort, Wire
 from femkit.materials.assign import GROUP
 from femkit.geometry import component
-from femkit.models import axes, defs, scripts, study
+from femkit.models import axes, defs, scripts, study, translators
 from femkit.models.requests import DEFS_SECTION
 from femkit.models.parts import contract, quantities
 from femkit.projects import checking, names
@@ -213,13 +217,17 @@ def _paired(c: checking.Checking, study_part: ProjectPart | None, naming: dict[t
             ports: dict[str, dict[tuple[str, str], GraphPort]]) -> list[Wire]:
     """Each group a part names wired from the component that promises it (web.md § 7.6; models.md
     § 11.2): a part naming the studies it reads — an observables part — through each study it reads,
-    its pairing its own, whatever study is in view; and, with ``study_part`` in view, each group a part it
-    pairs names — its physics, its recipe."""
+    and a translator through each study it serves (`translators.served`), its pairing its own, whatever
+    study is in view; and, with ``study_part`` in view, each group a part it pairs names — its physics,
+    its recipe."""
     kind = c.opened.layout.kind_of(study.KEY)
     reads: dict[str, set[str]] = {}
     for at, cited in references(c.opened):
         if cited.kind == kind and at.kind != kind:
             reads.setdefault(str(cited), set()).add(str(at.part))
+    for t in translators.translators(c.opened):
+        for s in translators.served(c.opened, t):
+            reads.setdefault(str(s.address), set()).add(str(t.address))
     wires: dict[tuple[str, str, str], Wire] = {}
     for address, readers in reads.items():
         read = c.opened.parts.get(address)
@@ -301,6 +309,7 @@ def build(c: checking.Checking, issues: list[Issue], states: dict[str, Seen], fa
                                                                      address=written,
                                                                      key=_key(str(part.address), written)))
     _read(c, parts, naming, ports, wires, by_address)
+    _formed(c, parts, addresses, ports, wires, by_address)
     paired = _paired(c, study_part, naming, ports)
     held_issues: dict[str, list[Issue]] = {}
     loose: list[Issue] = []
@@ -310,7 +319,33 @@ def build(c: checking.Checking, issues: list[Issue], states: dict[str, Seen], fa
     nodes = [n.model_copy(update={"issues": held_issues.get(n.address, []),
                                   "ports": list(ports.get(n.address, {}).values())}) for n in nodes]
     return Graph(nodes=nodes, wires=[*wires.values(), *paired], boxes=_boxes(opened, parts),
-                 heads=heads(opened)), loose
+                 heads=heads(opened), forms=translators.said(opened, c.declared_forms, (w.type for w in wires.values()))), loose
+
+
+def _formed(c: checking.Checking, parts: list[ProjectPart], addresses: list[str],
+            ports: dict[str, dict[tuple[str, str], GraphPort]], wires: dict, by_address: Mapping[str, object]) -> None:
+    """Each form a translator of the project's gives, wired from that translator to the port of each
+    key taking it — another translator's `takes`, an observable's `takes.forms` — on the node holding
+    that key, typed by the form's type (models.md § 11.2; web.md § 7.6). A form flows as a file, so its
+    wire names no reference, neither an address nor a key (`Wire.address`). A form femkit declares,
+    `form/nodes`, is no part's, so no wire reaches it."""
+    given = translators.givers(c.opened, c.declared_forms)
+    for part in parts:
+        taken = getattr(part.data, "taken", None)
+        for keys, forms in taken() if taken is not None else ():
+            written = str(Address(part.address.kind, part.address.name, keys))
+            node = _owner(addresses, written) or str(part.address)
+            port_name = written[len(node):].lstrip(":.") or keys[-1]
+            for form in forms:
+                source = str(given[form].address) if form in given else None
+                if source not in by_address or source == node:
+                    continue
+                port = ports.setdefault(node, {}).setdefault((port_name, IN), GraphPort(
+                    name=port_name, label=port_name.split(".")[-1], side=IN, accepts=[]))
+                port.accepts.append(form)
+                port.names.append(form)
+                wires.setdefault((source, node, f"{written}|{form}"), Wire(source=source, target=node,
+                                                                          target_port=port_name, type=form))
 
 
 def _read(c: checking.Checking, parts: list[ProjectPart], naming: dict, ports: dict[str, dict[tuple[str, str], GraphPort]],

@@ -59,7 +59,7 @@ and the states it reports
     (`job launch --check`, plan § 4, M4).
 - **Engine** runs femkit's work inside the person's installed
   environments, which it only reads (§ 2.1). It spends the machine's cores,
-  and runs on the person's word. It holds seven kinds of test:
+  and runs on the person's word. It holds eight kinds of test:
   - **One real calculation per engine**, made as chapter 7 of the manual
     makes it: `study prep`, each job through `job launch`, then
     `result show`. Every node's value the read wrote is held to the exact
@@ -85,6 +85,12 @@ and the states it reports
     benchmark's relative tolerance of its reference value
     (`tests/engine/test_calculations.py`;
     [`../science/electrostatics.md`](../science/electrostatics.md) § 9.1).
+  - **A chain of two output translators of the project's**, made the same
+    way to `result show`: the Laplace square's field along its middle
+    handed through both to an observable, its value at the centre −bias/side
+    within round-off, on one case and on a case whose solve loops over the
+    bias, at each set (`tests/engine/test_calculations.py`;
+    [`workflow.md`](workflow.md) § 2.4).
   - **A mesh curved in NGSolve**, made the same way to its read: the
     annulus of radii 1 and 2 mm, its inner circle at 0 V and its outer at
     1 V, at geometry orders 1 and 2. Each solve reports the order and the
@@ -107,7 +113,11 @@ and the states it reports
     - the programs for the person's Python: the one store's writer in
       `model_prep`, the check of an array a function returns in
       `postprocess`, and a project's computed definitions as `project check`
-      and `study prep` run them ([`models.md`](models.md) § 3).
+      and `study prep` run them ([`models.md`](models.md) § 3); and the
+      translators' runner, a result its form's check refuses, or cannot
+      read, failing its run, naming the translator and the case, no set's
+      form written (`tests/engine/test_person.py`;
+      [`workflow.md`](workflow.md) § 2.4).
   - **Each engine's parser**, in the environment its stage runs it in: its
     read on the read fixtures it declares; and NGSolve's write, status and
     read around its main loop ([`models.md`](models.md) § 9.1).

@@ -10,6 +10,7 @@ import shutil
 import pytest
 
 from tests import kit
+from tests.kit import laplace, translated  # noqa: F401 -- fixtures
 from femkit.core.schema import described
 from femkit.models.study import Axis
 
@@ -21,11 +22,19 @@ LEFT = 'value = {value = 0, unit = "V"}'             # the Laplace physics' left
 STEP = 'kind = "stationary"\n'                        # the Laplace study's one step's last key
 
 
+#: The template id of the Laplace square with the small test project's translators (`kit.translators`).
+TRANSLATED = "translated"
+
+
 def check(tmp_path, template: str, file: str, old: str, new: str):
-    """``template`` copied, ``file`` of it changed, and checked."""
-    folder = kit.copy_template(tmp_path / "projects", template)
+    """``template`` copied — `translated`, the Laplace square with the small test project's
+    translators — ``file`` of it changed, and checked."""
+    name = "laplace_square" if template == TRANSLATED else template
+    folder = kit.copy_template(tmp_path / "projects", name)
+    if template == TRANSLATED:
+        kit.translators(folder)
     kit.rewrite(folder / file, old, new)
-    return kit.run("project.check", project=template).issues
+    return kit.run("project.check", project=name).issues
 
 
 def found(issues) -> list[tuple]:
@@ -135,8 +144,11 @@ def test_a_quantity_is_written_in_the_one_form_and_a_text_is_a_finding_saying_th
      'axes."mesh:uniform:size".values[0]', None, ()),
     ("layered_capacitor", "materials/dielectric_2/material.toml", "value = 4", "value = [4]",
      "properties.relative_permittivity.demo_value.value", None, ()),
+    (TRANSLATED, "translators/line/translator.toml", 'file = "along_line.nc"', 'file = "along line.nc"',
+     'gives."form/along_line".file', None, ()),
 ], ids=["a misspelled key", "a misspelled value", "the one value that is right", "a value outside its list",
-        "a missing key", "an observable's key", "a table's key", "a quoted key, no member fitting", "a material's value"])
+        "a missing key", "an observable's key", "a table's key", "a quoted key, no member fitting", "a material's value",
+        "a translator's form file no path in its run"])
 def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(tmp_path, template, file, old, new, key, right,
                                                                        choices):
     """Fails if a part that does not load is not one finding at the key the person wrote wrong,
@@ -144,9 +156,10 @@ def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(tmp_path,
     it; a key TOML quotes, quoted; the members of a union that each refuse a value one finding —
     with what would be right: a misspelled key at itself, not also a missing one, with the keys its
     table may still take, the closest first; a value outside its list with those values, the
-    closest first, or the one that is right; a missing key at its table (projects.md § 6: "A part
-    that does not load gives one finding for each problem, at its key. Each says plainly what would
-    be right there"; core.md §§ 2, 10)."""
+    closest first, or the one that is right; a missing key at its table; a translator's form row held
+    to an artifact row's own rules (projects.md § 6: "A part that does not load gives one finding for
+    each problem, at its key. Each says plainly what would be right there"; core.md §§ 2, 10;
+    workflow.md § 2.2: "An artifact's `file` is its path in the run")."""
     issues = [i for i in check(tmp_path, template, file, old, new) if i.code == "unloadable"]
     assert [(i.file, i.key, i.right) for i in issues] == [(file, key, right)]
     assert issues[0].choices[:len(choices)] == choices
@@ -408,3 +421,46 @@ def test_a_step_kind_or_an_element_its_formulation_cannot_take_is_a_finding_what
     assert "component" in [i.key for i in issues if i.code == "no-such-part"]
     code, key, choices = finding
     assert [(i.file, i.key, i.choices) for i in issues if i.code == code] == [(STUDY, key, choices)]
+
+
+#: The small test project's files a translator's case rewrites (`kit.translators`).
+LINE_FIELD, FIELD, SPARE = ("observables/line_field/observables.toml", "translators/field/translator.toml",
+                            "translators/spare/translator.toml")
+#: `line_field`'s one key naming forms, and the forms its chains reach, as a finding's choices write them.
+TAKES_FORMS = ("no-such-form", "error", "observables:line_field:observables.field_centre.takes.forms", LINE_FIELD,
+               "observables.field_centre.takes.forms")
+REACHED = {'"form/nodes"', '"form/along_line"', '"form/field_along_line"', '"form/spare"'}
+
+
+@pytest.mark.parametrize("file, old, new, expected", [
+    (LINE_FIELD, 'forms = ["form/field_along_line"]', 'forms = ["form/field_along-line"]',
+     [(*TAKES_FORMS, '["form/field_along_line"]', set())]),
+    (FIELD, 'takes = ["form/along_line"]', 'takes = ["form/along-line"]',
+     [("no-such-form", "error", "translator:field:takes", FIELD, "takes", '["form/along_line"]', set()),
+      (*TAKES_FORMS, None, set())]),
+    (LINE_FIELD, 'forms = ["form/field_along_line"]', 'forms = ["form/field_along-line", "form/charge"]',
+     [(*TAKES_FORMS, None, REACHED)]),
+    (FIELD, 'file = "field_along_line.nc"', 'file = "field along line.nc"',
+     [("unloadable", "error", "translator:field", FIELD,
+       'gives."form/field_along_line".file', None, set()), (*TAKES_FORMS, None, set())]),
+    (SPARE, '"form/spare"', '"form/along_line"',
+     [("chain-twice", "error", 'translator:spare:gives."form/along_line"', SPARE, 'gives."form/along_line"', None,
+       set())]),
+    (SPARE, '"form/spare"', '"form/nodes"',
+     [("reserved-name", "error", 'translator:spare:gives."form/nodes"', SPARE, 'gives."form/nodes"', None, set())]),
+], ids=["a part's form misspelt", "a chain broken one link up", "several forms at one key",
+        "a translator that does not load", "two translators giving one form", "a form femkit declares"])
+def test_a_translator_or_a_part_taking_a_form_breaking_its_chain_is_an_error_at_its_key(translated, file, old, new,
+                                                                                         expected):
+    """Fails if a form no chain of translators reaches from `form/nodes`, a form two translators give, or a form
+    femkit declares given by a translator of the project's is not one error of `project check` at the key naming
+    it — every unreached form at one key in one finding, its right value the list with each misspelt form put
+    right where each has one near form reached, none for a form a translator gives whose chain is cut above it,
+    nor for any while a translator does not load, which may give it, else the reached forms its choices (projects.md § 3; workflow.md § 2.4; core.md § 10: "Where one value would
+    be right, it is `right`"; "A check says it once per key and code, however many values at that key show
+    it")."""
+    assert [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"] == []
+    kit.rewrite(translated / file, old, new)
+    issues = kit.run("project.check", project="laplace_square").issues
+    assert [(i.code, i.severity, i.subject, i.file, i.key, i.right, set(i.choices)) for i in issues
+            if i.severity == "error"] == expected

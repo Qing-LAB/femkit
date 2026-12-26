@@ -11,7 +11,9 @@ the kinds it names for every engine, or by the stages the engine's route compose
 to the case's mesh, from the geometry or from the mesh the component's script writes, and the kind
 its solve names (`engines.composed`). Each kind's stages are as many as its `per` makes (`case`;
 `engine`; `reader`, one for each part of the kind it brings whose reading relation, as the layout
-declares it, names the study). A kind's tool is found as the kind states (`Context_.tool`): the engine
+declares it, names the study; `translator`, one for each translator of the project's the chain holds
+from `form/nodes` to a form one of those parts takes, each after the one it takes from —
+`translators.needed`). A kind's tool is found as the kind states (`Context_.tool`): the engine
 the request names, its declaration its `engine.toml`, from the engine the catalogue's `engines` gives
 by its name; one the stage of the engine's route names, among the declarations of the type the kind
 names; or none, the kind its own tool. Each slot is filled from its declared source, each by one
@@ -23,7 +25,9 @@ role's name, where that stage writes a file of the role or its tool `gives` one,
 engine's — the files its engine's map declares a solve of its formulation writes, and the
 run-status record its check writes, never its parser's write, which prep alone runs
 (workflow.md § 4); `solve`, the files the solve it takes from gives; `brings`, the standard forms
-the part it brings declares it takes (`forms`). An input that `takes_from` another takes from the
+the part it brings declares it takes (`forms`), and the form a translator it brings gives. Each
+artifact type's row is femkit's, or, for a form a translator of the project's gives, that
+translator's (`translators.artifacts`). An input that `takes_from` another takes from the
 runs that input's stage took from, back to the stage that writes its type.
 
 Each stage's record is the one rule's (`identity.made`; ADR 0036, as ADR 0037 decision 1 amends
@@ -64,7 +68,7 @@ from femkit.definitions.engines import Engine, Loop, Route, composed, mesh_route
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, Phase, StageKind, Stages, is_placeholder
 from femkit.programs.engines import form, parsing
 from femkit.programs import documents
-from femkit.models import axes, cases, inputs, scripts
+from femkit.models import axes, cases, inputs, scripts, translators
 from femkit.models.study import PhysicsStep, Study, cites, mesh_given, readers, solvers
 from femkit.projects import state
 from femkit.projects.addresses import Address, Stage
@@ -164,7 +168,9 @@ class Made:
 class Derived:
     """A study's stages for one engine: each by its address, in the order its cases need them — a
     stage before every stage that takes from it; each case's stages; the engines that can solve it;
-    and the cases they are made for."""
+    the cases they are made for; and each artifact type its stages may take or give, with its row,
+    femkit's and each form a translator of the project's gives (`translators.artifacts`; workflow.md
+    § 2.2)."""
 
     opened: Opened
     study: ProjectPart
@@ -173,6 +179,7 @@ class Derived:
     cases: list[tuple[str, list[str]]]
     engines: list[str] | None = None
     made: list[cases.MadeCase] = field(default_factory=list)
+    artifacts: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -281,10 +288,15 @@ def _read_after(k: Context_, given: bool) -> set[str]:
 
 def _brought(c: Checking, study: ProjectPart, kind: StageKind, readers: list[ProjectPart]) -> list[ProjectPart | None]:
     """The part each stage of ``kind`` brings (workflow.md § 2.1): one for each part whose reading
-    relation names the study, for a kind `per` reader; else the part of the kind it brings the
-    study cites, by the study's field that refers to that kind; none for a kind that brings none."""
+    relation names the study, for a kind `per` reader; one for each translator of the project's the
+    chain holds from `form/nodes` to a form one of those parts takes, each after the one it takes from,
+    for a kind `per` translator (`translators.needed`; workflow.md § 2.4); else the part of the kind it
+    brings the study cites, by the study's field that refers to that kind; none for a kind that brings
+    none."""
     if "reader" in kind.per:
         return readers
+    if "translator" in kind.per:
+        return translators.needed(c.opened, c.declared_forms, [f for p in readers for f in p.data.forms])
     if kind.brings is None:
         return [None]
     citing = next(n for n, f in Study.model_fields.items() if field_extras(f).get("ref") == kind.brings)
@@ -301,8 +313,9 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
     taken as it took it, from the run its own run took it from (jobs.md § 2), and no input otherwise;
     `solve`, each file the solve it takes from gives;
     `brings`, each standard form the part it brings declares it takes (`forms`), where a stage
-    before it gives it — or by its type, from the latest stage before it that gives it, taking from
-    the run of the stage another of its inputs comes from where the role says so (`takes_from`)."""
+    before it gives it, the first of those stages in its case's order the one the others take from —
+    or by its type, from the latest stage before it that gives it, taking from the run of the stage
+    another of its inputs comes from where the role says so (`takes_from`)."""
     def find(type_: str) -> tuple[Made, str] | None:
         for s in reversed(chain):
             for role, ty in s.gives.items():
@@ -351,8 +364,8 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
                 if found is not None:
                     out[f"{role}.{form_}"] = Input(type=form_, source=found[0], role=found[1])
                     feeding.add(found[0].address)
-            if len(feeding) == 1:               # one stage gives every form it takes: what the others take from
-                fed[role] = next(i.source for r, i in out.items() if r.startswith(f"{role}."))
+            if feeding:     # what the others take from: the first stage giving a form it takes, in its case's order
+                fed[role] = next(s for s in chain if s.address in feeding)
         elif (found := find(inp.type)) is not None:
             via = _leading(fed[inp.takes_from], found[0]) if inp.takes_from in fed else []
             out[role] = Input(type=inp.type, source=found[0], role=found[1], takes_from=via)
@@ -365,13 +378,16 @@ def _outputs(k: Context_, kind: StageKind, tool: Tool | None, writer_input: Any,
     (workflow.md § 2.1): its tool's, what its declaration writes; its form's — each artifact
     type its engine's definition declares a solve of its formulation writes, as it is handed them,
     and the run-status record its check writes (`stages.toml`'s `status`, models.md § 9.1), no
-    input written; or the kind's own, and each it gives when asked that the part it brings declares
-    under `[outputs]` by its role, or that a stage after it reads."""
+    input written; the part's it brings, the form a translator gives, by the role its type names; or
+    the kind's own, and each it gives when asked that the part it brings declares under `[outputs]` by
+    its role, or that a stage after it reads."""
     source = kind.sourced("outputs")
     if source == "tool":
         return dict(_from_tool(tool, "outputs")), {}
     if source == "form":
         return {parsing.role_of(t): t for t in (*writer_input.writes, k.stages.status)}, {}
+    if source == "brings":
+        return {parsing.role_of(t): t for t in part.data.gives}, {}
     declared = getattr(part.data, "outputs", None) if part is not None else None
     fields_ = type(declared).model_fields if declared is not None else {}
     asks = {role: getattr(declared, role) is not None if role in fields_ else ty in read_after
@@ -390,7 +406,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     study brings its stages: one with an error has refused the cases already (`cases.ready`;
     workflow.md § 6)."""
     k = Context_(stages=catalogue.stages(ctx), engine=engine, definition=c.engines[engine],
-                 artifacts=catalogue.artifacts(ctx), programs=catalogue.programs(ctx),
+                 artifacts=translators.artifacts(opened, catalogue.artifacts(ctx)), programs=catalogue.programs(ctx),
                  declared=lambda kind: catalogue.declared(ctx, kind))
     units = catalogue.units(ctx)
     component = cites(c.opened, "component", study.data.component)
@@ -466,7 +482,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                     chain.append(stage(m, chain, kind_name, kind, named, part))
         order.append((m.id, list(dict.fromkeys(s.address for s in chain))))
     return Derived(opened=opened, study=study, engine=engine, stages=stages, cases=order,
-                   engines=solvers(c, study), made=list(made_now))
+                   engines=solvers(c, study), made=list(made_now), artifacts=k.artifacts)
 
 
 def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[identity.Record, cases.Case], Any]:
@@ -637,9 +653,9 @@ def _boxes(c: Checking, derived: Derived) -> list[Box]:
 def _called(c: Checking, derived: Derived, boxes: list[Box]) -> dict[str, str]:
     """What a person calls each stage, by its address (web.md § 7.6): its kind; where its box holds
     several of its kind, with what its record tells it apart by, as its kind's `per` makes several —
-    the part it brings, one for each part reading the study; the tool it runs, one for each
-    translator; else the axis values that reach it, as a case's label writes them — `observe
-    midpoint_potential`, `geometry side-1m`."""
+    the part it brings, one for each part reading the study or each translator; else the axis values
+    that reach it, as a case's label writes them — `observe midpoint_potential`, `translate line`,
+    `geometry side-1m`."""
     out = {a: s.kind for a, s in derived.stages.items()}
     for box in boxes:
         kinds = [derived.stages[a].kind for a in box.members]
@@ -647,10 +663,8 @@ def _called(c: Checking, derived: Derived, boxes: list[Box]) -> dict[str, str]:
             s = derived.stages[a]
             if kinds.count(s.kind) < 2:
                 continue
-            if "reader" in s.declared.per and s.part is not None:
+            if {"reader", "translator"} & set(s.declared.per) and s.part is not None:
                 apart = s.part.address.name
-            elif "translator" in s.declared.per and s.tool is not None:
-                apart = s.tool
             else:
                 point = s.made_case.point if s.made_case is not None else {}
                 apart = axes.label(c, derived.study, {k: v for k, v in point.items()
@@ -721,7 +735,8 @@ def graph(ctx: Context, c: Checking, derived: Derived) -> Graph:
     machine — each node called by what a person calls it (`_called`), its design part, its ports, which
     say no word — a wire's colour, the legend and the wire itself say what flows — its design facts
     (`_facts`), what it is made from, each by what a person calls it, and its wires, and the boxes
-    (`_boxes`). A machine's run facts are laid over it by the run layer (`jobs.flow`), which reads it and
+    (`_boxes`); and the words of each form a translator of the project's gives that a wire carries
+    (`translators.said`). A machine's run facts are laid over it by the run layer (`jobs.flow`), which reads it and
     changes nothing of it."""
     declared = catalogue.stages(ctx)
     shown = declared.shown
@@ -749,5 +764,6 @@ def graph(ctx: Context, c: Checking, derived: Derived) -> Graph:
                                section=declared.kinds[s.kind].section,   # its card wears it (web.md § 7.6)
                                ports=ports, facts=facts.get(s.address, []),
                                record=[made_from(a) for a in s.parts], engine=s.engine))
-    return Graph(nodes=nodes, wires=wires, boxes=boxes)
+    return Graph(nodes=nodes, wires=wires, boxes=boxes,
+                 forms=translators.said(derived.opened, c.declared_forms, (w.type for w in wires)))
 

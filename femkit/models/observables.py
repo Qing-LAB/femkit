@@ -15,6 +15,8 @@ under `defs` is held to the studies it reads (`models/defs.py`).
 Its findings, each at its key, once per key and code however many values or studies show it
 (core.md § 10), the observables' table the layout's declaration (`observable`):
 - `no-such-part` (error), at `studies`: a study the project lacks (`parts.cited`);
+- `no-such-form` (error), at `observables.<n>.takes.forms`: the forms there no chain of translators
+  reaches from `form/nodes`, in one finding (`translators.unreached`; workflow.md § 2.4);
 - at `observables.<n>.function`: `no-such-function` (error), a function `observe.py` lacks — its
   functions the choices; `takes-arguments` (error), one that does not take one argument;
 - at `observables.<n>.unit`, or `observables.<n>.dims.<d>`: `bad-unit` (error), a unit that does
@@ -34,7 +36,8 @@ Its findings, each at its key, once per key and code however many values or stud
   `read-not-here`, `no-such-definition`, `not-promised` or `no-such-name` (`defs.check`) — its
   subject the file's address, so the part's state counts it (`checking.at_line`), or the zip module
   holding the module of the project's own that reads it, naming the module's path and its line.
-An error on it holds back its own observe stages alone: it is no part a study uses (§ 5.3).
+It is no part a study uses (§ 5.3), and an error on it refuses the prep of each study it reads all
+the same (`cases.stopping`; § 5.2).
 """
 
 from __future__ import annotations
@@ -44,25 +47,24 @@ from typing import Annotated, Generator, Iterator, Literal
 from pydantic import Field
 
 from femkit.core.issues import Issue
-from femkit.core.schema import field_extras, Model, as_quantity, as_reference, closest, meant, whole
+from femkit.core.schema import field_extras, Model, as_quantity, as_reference, whole
 from femkit.core.units import UnitError
-from femkit.core.sentence import count, lines, say
+from femkit.core.sentence import lines, say
 from femkit.core import python
-from femkit.models import axes, defs
+from femkit.models import axes, defs, scripts, translators
 from femkit.models.parts import cited
 from femkit.models.study import cites
 from femkit.models.typed import Typed, unit_said
 from femkit.projects.checking import Checking, Registration
 from femkit.projects.door import ProjectPart
 from femkit.projects.names import STEP
-from femkit.projects.schemas import VERSION, PartFile
+from femkit.projects.schemas import VERSION
 
 KEY = "models.observables"   # the key the layout names this schema by (projects.md § 4)
 OBSERVABLE = "observable"    # its object type, whose table the layout's declaration names (projects.md § 4)
 #: The shape of a case's observables' file, `observables.nc`, its `schema` attribute (models.md §§ 2,
 #: 10.1): written by the observe stage from its document, held on read by the results domain.
 OBSERVED = 3
-ARGUMENTS = 1                # an observable's function takes one argument, `case` (models.md § 5.2)
 
 Name = Annotated[str, Field(pattern=whole(STEP))]   # an observable's name: one step of the name rule
 
@@ -94,7 +96,7 @@ class Observable(Typed):
                                         "none for one number", "unit", default_factory=dict)
 
 
-class ObservablesPart(PartFile):
+class ObservablesPart(translators.Taking):
     """`observables/<o>/observables.toml`: the studies it reads, and each observable, computed by its
     function in `observe.py` beside it (models.md § 5.2)."""
 
@@ -106,11 +108,9 @@ class ObservablesPart(PartFile):
                                                 "is used once per study",
                                                 json_schema_extra={"doc": "models.md § 5.2"})
 
-    @property
-    def forms(self) -> list[str]:
-        """The standard forms its observables take, each once, in order: what a stage bringing it
-        takes beside its solve (workflow.md § 2.1, `brings`)."""
-        return list(dict.fromkeys(f for o in self.observables.values() for f in o.takes.forms))
+    def taken(self) -> list[tuple[tuple[str, ...], list[str]]]:
+        """Each key naming forms it takes, with those forms: each observable's `takes.forms`."""
+        return [(("observables", name, "takes", "forms"), list(o.takes.forms)) for name, o in self.observables.items()]
 
 
 def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
@@ -119,6 +119,7 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     data: ObservablesPart = part.data
     table = c.opened.layout.objects[OBSERVABLE].keys
     yield from cited(c, part)
+    yield from translators.unreached(c, part)
     written = yield from _script(c, part, data, table)
     for study_name in data.studies:                # each study it reads states `[observe]` (models.md § 5.1)
         kind = field_extras(ObservablesPart.model_fields["studies"]).get("ref")
@@ -175,26 +176,18 @@ def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[
             ) -> Generator[Issue, None, python.Written | None]:
     """`observe.py`, read and checked as every script of the person's is (`defs.script`): each fault at
     its line, what it reads under `defs` held to the studies the part reads (models.md § 5.2) — then
-    each observable's function there, taking one argument. It gives the file as read, none where it is
-    not there."""
+    each observable's function there, taking one argument (`scripts.called`). It gives the file as read,
+    none where it is not there."""
     found = yield from defs.script(c, part, reads(c, part))
     if found is None:
         return None                                           # the door says it is missing
     written = found.written
-    script = found.held.name
-    there = sorted(written.functions)
     for name, o in data.observables.items():
-        f = written.functions.get(o.function)
-        if f is None and not any(x.code == "not-python" for x in written.faults):
-            yield c.issue(part, *table, name, "function", code="no-such-function", label=o.function,
-                          choices=closest(o.function, there),
-                          sentence=say("{script} has no function {function}{meant}", script=script,
-                                       function=o.function, meant=meant(o.function, there)))
-        elif f is not None and f.arguments != ARGUMENTS:
-            took = say("other arguments") if f.arguments is None else say(count(f.arguments, "argument"))
-            yield c.issue(part, *table, name, "function", code="takes-arguments", label=o.function,
-                          sentence=say("{function} takes {took}; an observable's function takes one, {case}",
-                                       function=o.function, took=took, case="case"))
+        wrong = scripts.called(written.functions, found.held.name, o.function, 1,
+                               say("an observable's function takes one, {case}", case="case"), written.faults)
+        if wrong is not None:
+            yield c.issue(part, *table, name, "function", code=wrong.code, label=o.function, sentence=wrong.sentence,
+                          choices=wrong.choices)
     return written
 
 

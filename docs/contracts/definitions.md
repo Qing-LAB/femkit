@@ -239,10 +239,15 @@ fails when a reference names nothing or two disagree:
     its kind;
   - it has a stage whose inputs neither the geometry nor a stage before it
     gives, by type;
-- two chains of femkit's output translators reach one standard form from
-  one artifact type. The person's own translators are parts of a project,
-  and `project check` holds them to the same rule with femkit's
-  ([`workflow.md`](workflow.md) § 2.4). Translators come with plan § 4, T.
+- two of femkit's output translators give one type, or one gives a type
+  `artifacts.toml` declares, such as `form/nodes`, which every read
+  gives. Every chain starts at `form/nodes`, so either is two chains to
+  one form. The person's own translators are parts of a project, and
+  `project check` holds them to the same rule among themselves, and
+  refuses one giving a form femkit declares, in `artifacts.toml` or
+  under one of its translators' `gives` ([`workflow.md`](workflow.md)
+  § 2.4). femkit ships no translator, and the check of its own when they
+  load is not built yet (plan § 4, T, *Open*).
 
 Loading reads only definition files, and the science documents that a
 formulation names ([`models.md`](models.md) § 4.3). It probes nothing, starts no process

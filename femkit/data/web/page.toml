@@ -173,6 +173,7 @@ material = "layers"
 component = "shapes"
 physics = "atom"
 mesh = "grid-3x3"
+translator = "languages"
 observables = "gauge"
 study = "flask-conical"
 
@@ -199,6 +200,7 @@ mesh = "grid-2x2"
 convert = "arrow-left-right"
 solve = "calculator"
 read = "scan-line"
+translate = "replace"
 observe = "eye"
 
 # How a node of each family is drawn (web.md § 8.1): what the legend groups its cards by — its
@@ -350,15 +352,18 @@ material = { colour = "wire-material", says = "a material" }
 component = { colour = "wire-component", says = "a component" }
 physics = { colour = "wire-physics", says = "a physics" }
 mesh = { colour = "wire-mesh", says = "a mesh recipe" }
+translator = { colour = "wire-form", says = "a translator" }
 observables = { colour = "wire-observables", says = "an observables part" }
 study = { colour = "wire-study", says = "a study" }
 definition = { colour = "wire-definition", says = "a definition" }
 group = { colour = "wire-group", says = "a group" }
 
 # What a wire carrying a file a stage takes or gives is drawn in, by the file's category — the name
-# before its artifact type's `/` (web.md § 8.1). Each file type's words are its own, in
-# artifacts.toml; both are served as the server runs, so a file type an engine adds in a category
-# here changes no page file and needs no rebuild.
+# before its artifact type's `/` (web.md § 8.1): the page's tokens bind each category's colour once,
+# to every type that begins with its name and `/`. Each file type's words are its own, in
+# artifacts.toml, served as the server runs; a form a translator of the project's gives has its
+# words in that translator's file, served with the graph that draws its wire (web.md § 7.6). So a
+# file type an engine adds in a category here changes no page file and needs no rebuild.
 [files]
 geometry = "wire-geometry"
 mesh = "wire-mesh-file"

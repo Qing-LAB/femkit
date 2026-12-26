@@ -259,16 +259,11 @@ def _computed(c: Checking, study: ProjectPart, key: str, function: str, found: V
     numbers, or ran past the time limit — `function-failed`, its file and line said. Its values,
     once at hand, are checked in their key's place, in the SI unit of what it varies."""
     at = (*c.opened.layout.objects[AXIS].keys, key, "function")
-    written = c.functions
-    if function not in written:
-        yield c.issue(study, *at, code="no-such-function", choices=closest(function, sorted(written)),
-                      sentence=say("{file} holds no function {function}{meant}", file=c.opened.layout.script(c.opened.layout.project_kind),
-                                   function=function, meant=meant(function, written)))
-        return
-    if written[function]:
-        yield c.issue(study, *at, code="takes-arguments",
-                      sentence=say("{function}, which computes the axis {key}, takes no arguments: it reads "
-                                   "definitions as {read}", function=function, key=key, read="defs.<name>"))
+    wrong = scripts.called(c.functions, c.opened.layout.script(c.opened.layout.project_kind), function, 0,
+                           say("a function computing an axis takes none: it reads definitions as {read}",
+                               read=f"{scripts.ALIAS}.<name>"))
+    if wrong is not None:
+        yield c.issue(study, *at, code=wrong.code, sentence=wrong.sentence, choices=wrong.choices)
         return
     failed = c.axis_failures.get(function)
     if failed is not None:

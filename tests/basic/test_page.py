@@ -228,28 +228,25 @@ def test_the_bundle_carries_the_grammar_the_server_speaks_each_from_its_home():
 
 
 def test_a_file_types_colour_is_its_categorys_and_its_words_its_own_served_as_the_server_runs(definitions):
-    """Fails if a file type a stage takes or gives is not served with its category's colour — the name
-    before its `/` — and its own words, those `artifacts.toml` declares beside it; or a file type an
-    engine adds needs a page file or a rebuild: another digest, a page newer than its server (web.md
-    § 8.1: "adding an engine changes no page file and needs no rebuild"; framework.md § 6: "Its
-    category … gives its colour on the page")."""
+    """Fails if a file type a stage takes or gives does not take its category's colour — the name before
+    its `/` — by the one binding of that category, or is not served with its own words, those
+    `artifacts.toml` declares beside it; or a file type an engine adds needs a page file or a rebuild:
+    another digest, a page newer than its server (web.md § 8.1: "adding an engine changes no page file
+    and needs no rebuild"; "The page's tokens bind each category's colour once, to every type that
+    begins with its name and `/`"; framework.md § 6: "Its category … gives its colour on the page")."""
     from femkit import reference
     from femkit.definitions import catalogue
     root = kit.ctx().definitions
     declared, artifacts = page.load(registry.operations(), root), catalogue.artifacts(kit.ctx())
-    assert set(declared.file_types) == set(artifacts)
-    for name, artifact in artifacts.items():
-        assert declared.file_types[name].colour == declared.files[name.split("/")[0]]
-        assert declared.file_types[name].says == artifact.says
-    assert {(b.attribute, b.value): b.token for b in page.file_bindings(declared)} == {
-        ("wire", name): carried.colour for name, carried in declared.file_types.items()}
+    assert declared.file_types == {name: artifact.says for name, artifact in artifacts.items()}
+    bound = {(b.value, b.token) for b in page.bindings(declared) if b.attribute == "wire" and b.prefix}
+    assert {(f"{name.split('/')[0]}/", declared.files[name.split("/")[0]]) for name in artifacts} <= bound
     schemas = reference.page_schemas()
     rewrite(definitions / "artifacts.toml", '["mesh/report"]',
             '["mesh/other"]\nfile = "other.msh"\nformat = "another mesher\'s own"\nsays = "another mesh"\n\n'
             '["mesh/report"]')
     added = page.load(registry.operations(), kit.ctx().definitions)
-    assert (added.file_types["mesh/other"].colour, added.file_types["mesh/other"].says) == (
-        declared.files["mesh"], "another mesh")
+    assert added.file_types["mesh/other"] == "another mesh" and ("mesh/", declared.files["mesh"]) in bound
     assert page.digest(added, schemas) == page.digest(declared, schemas)
 
 

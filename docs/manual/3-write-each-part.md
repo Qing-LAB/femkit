@@ -1188,10 +1188,10 @@ memory = "1G"
 # the quality of service, where the machine has one
 # qos = "normal"
 
-# the observe stages: what each asks; needed where an observables part reads the study
+# the observe and translate stages: what each asks; needed where an observables part reads the study
 [observe]
 
-# what each observe stage asks, for one set of the case's loop
+# what each observe and translate stage asks, for one set of the case's loop
 [observe.resources]
 # MPI ranks
 ranks = 1
@@ -1250,9 +1250,10 @@ memory = "1G"
   stage asks, each one process — so it asks for one core and far less time
   than a solve.
 - `[observe]`: `resources` alone, what each observe stage asks — each
-  observables part's functions, run on each solve, one process each. A
-  study an observables part reads must state it: one that does not is an
-  error, at the study, naming the part.
+  observables part's functions, run on each solve, one process each — and
+  each translate stage, which runs a translator of yours. A study an
+  observables part reads must state it: one that does not is an error, at
+  the study, naming the part.
 - `[elmer.<section>]`, `[ngsolve.<call>]`: any option of that engine's
   own, by the engine's own name, handed to that engine alone as you write
   it, after femkit's own lines, so yours win. For Elmer the table names a
@@ -1965,10 +1966,10 @@ its unit, the scripts that can read it, and what it is:
 ```console
 $ femkit project defs --project square
 [project defs] `square`: 3 names your scripts read; a study adds more
-  name        holds  unit        read by                     what it is
-  side        float  m           definitions.py, observe.py  the square's side; its script reads it
-  bias        float  V           definitions.py, observe.py  the potential the right side is held at
-  frame.side  float  m (square)  geometry.py, observe.py     the square's side; its script reads it, in the component frame's unit, as its geometry script builds in it
+  name        holds  unit        read by                                   what it is
+  side        float  m           definitions.py, observe.py, translate.py  the square's side; its script reads it
+  bias        float  V           definitions.py, observe.py, translate.py  the potential the right side is held at
+  frame.side  float  m (square)  geometry.py, observe.py, translate.py     the square's side; its script reads it, in the component frame's unit, as its geometry script builds in it
   - a study adds the names of its physics, its materials, its groups, its mesh, its numerics and its engine: name one with `--study`
       femkit project defs --project square --study STUDY
 ```

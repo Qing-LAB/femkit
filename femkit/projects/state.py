@@ -1,7 +1,8 @@
 """A part's state (projects.md § 8): observed, never stored, by the rules
 `femkit/data/states/part.toml` declares over the facts gathered and named here — whether the
 part's file loads, the errors `project check` has on it, and, for a study, whether a part it uses,
-or one reading it, has one, or any part of a kind naming the studies it reads does not load — those
+one reading it or one serving it has one, or any part of a kind naming the studies it reads does not
+load — those
 parts told by a layer above the door, since only it reads a study; a
 warning or a note changes no state — and its next steps, the rows its state's table gives it: a
 study whose cases `study prep` can make, its prep, asking the engine of those that can solve it,
@@ -44,8 +45,9 @@ class PartFacts:
     loads: bool          # its file loads
     errors: int          # the errors on it
     project: str         # its project, by its name: what its steps name
-    uses_errors: bool             # for a study, a part it uses or that reads it has an error on it, or an
-                                  # observables part does not load (`cases.broken`); false for any other
+    uses_errors: bool             # for a study, a part it uses, that reads it or that serves it has an error
+                                  # on it, or an observables part does not load (`cases.broken`); false for
+                                  # any other
     prepares: str | None = None   # for a study whose cases `study prep` can make, its name; none for any other
     engines: tuple[str, ...] | None = None   # for such a study, the engines that can solve it: what its prep's
                                              # engine may be; none where that cannot be told, or for any other
@@ -67,8 +69,8 @@ def on(opened: Opened, part: ProjectPart, issues: Iterable[Issue]) -> list[Issue
 
 def errors(opened: Opened, part: ProjectPart, issues: Iterable[Issue]) -> list[Issue]:
     """The errors among ``issues`` on ``part`` (`on`): what stops what it would stop — its state
-    `errors`, and the prep of a study that uses it or that it reads (projects.md § 8; models.md §§ 5.2,
-    5.3). A warning or a note stops nothing."""
+    `errors`, and the prep of a study that uses it, that it reads, or that it serves as a translator
+    (projects.md § 8; models.md §§ 5.2, 5.3; workflow.md § 2.4). A warning or a note stops nothing."""
     return [i for i in on(opened, part, issues) if i.severity == "error"]
 
 
@@ -76,9 +78,10 @@ def facts(opened: Opened, part: ProjectPart, issues: Iterable[Issue], prepares: 
           broken: Iterable[str]) -> PartFacts:
     """The part's facts, from the project as opened, the findings on its parts, the studies whose
     cases `study prep` can make, by their addresses, each with the engines that can solve it — none
-    where that cannot be told — and the studies a part they use, or one reading them, has an error
-    on, or that an observables part that does not load stops, ``broken``, by their addresses: what
-    the models domain, which reads a study, tells (`cases.broken`; models.md §§ 5.2, 5.3)."""
+    where that cannot be told — and the studies a part they use, one reading them or a translator
+    serving them has an error on, or that an observables part that does not load stops, ``broken``,
+    by their addresses: what the models domain, which reads a study, tells (`cases.broken`; models.md
+    §§ 5.2, 5.3)."""
     mine = on(opened, part, issues)
     held = prepares.get(str(part.address))
     return PartFacts(loads=part.data is not None, errors=sum(i.severity == "error" for i in mine),

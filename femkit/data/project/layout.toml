@@ -84,6 +84,19 @@ rank = 4
 section = "Study"
 manual = "3-write-each-part.md"
 
+# An output translator of the person's turns one standard form into another (workflow.md § 2.4): its
+# own file, which declares the form it gives, and the script whose function computes it. It ranks
+# after the studies and before the observables parts that read what it gives (projects.md § 3).
+[kinds.translator]
+folder = "translators"
+shape = "folder"
+file = "translator.toml"
+files = ["translate.py"]
+schema = "models.translator"
+rank = 5
+section = "Results"
+manual = "3-write-each-part.md"
+
 # An observables part reads studies after they solve, so it ranks after them (ADR 0025): its own
 # file and the script whose functions compute its observables.
 [kinds.observables]
@@ -127,6 +140,12 @@ stdlib = true
 [defs.scripts."observe.py"]
 reads = ["definitions", "frame", "constants", "materials", "groups", "conditions", "sources", "mesh", "numerics",
          "engine"]
+stdlib = true
+femkit = ["femkit.programs.store", "femkit.programs.compare"]
+functions = true
+
+[defs.scripts."translate.py"]
+reads = ["definitions", "frame", "constants", "materials", "groups", "conditions", "sources", "mesh", "numerics"]
 stdlib = true
 femkit = ["femkit.programs.store", "femkit.programs.compare"]
 functions = true

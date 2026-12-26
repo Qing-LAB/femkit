@@ -81,7 +81,7 @@ from femkit.core import dirs, persist
 from femkit.core.errors import Refusal, Refused
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import Model, closest, meant, read_record
+from femkit.core.schema import Model, read_record
 from femkit.core.sentence import Complex, Sentence, count, in_file, lines, number_text, numeral, say, stored, toml_line
 from femkit.core.units import Dimension, Quantity, Units
 from femkit.definitions import catalogue
@@ -272,15 +272,13 @@ def _declared(opened: door.Opened, ctx: Context) -> Declared:
             continue
         if not runs:
             broken.add(name)
-        if d.function not in functions:
-            finding(name, "function", code="no-such-function", choices=closest(d.function, sorted(functions)),
-                    sentence=say("{file} holds no function {function}{meant}", file=held_file.name if held_file
-                                 else opened.layout.script(opened.layout.project_kind), function=d.function, meant=meant(d.function, functions)))
-        elif functions[d.function].takes:
-            found.append(checking.at_line(opened, held_file, Fault(functions[d.function].line, "takes-arguments",
-                                                          say("{function}, which computes {name}, takes no arguments: "
-                                                              "it reads definitions as {read}", function=d.function,
-                                                              name=name, read=f"{scripts.ALIAS}.<name>"))))
+        wrong = scripts.called(functions, held_file.name if held_file else opened.layout.script(opened.layout.project_kind),
+                               d.function, 0, say("a function computing a definition takes none: it reads definitions "
+                                                  "as {read}", read=f"{scripts.ALIAS}.<name>"))
+        if wrong is not None and wrong.line is None:      # it holds none: at the definition's key
+            finding(name, "function", code=wrong.code, choices=wrong.choices, sentence=wrong.sentence)
+        elif wrong is not None:                           # it takes arguments: at its line
+            found.append(checking.at_line(opened, held_file, Fault(wrong.line, wrong.code, wrong.sentence)))
             broken.add(name)
     if read is not None:                    # each chain held to its row of `[defs.scripts]`, as every script's
         found += list(scripts.held_to(opened, read, defined=table, dimensions=dimensions,
@@ -391,10 +389,9 @@ def defined(opened: door.Opened, ctx: Context, *, compute: bool) -> checking.Def
             found_axes = {f: tuple(v) for f, v in ran.axes.items()}
             failed_axes = {f["axis"]: (f["line"], Sentence.of(f["reason"])) for f in ran.failures if f.get("axis")}
     real = {n for n, t in d.table.items() if t.type != "complex"}
-    functions = {name: f.takes for name, f in d.written.functions.items()} if d.written is not None else {}
     return checking.Defined(values=values, dimensions=dict(d.dimensions), unresolved=frozenset(real - set(values)),
                    complex=frozenset(set(d.table) - real), whole=d.whole,
-                   issues=tuple(issues), functions=functions,
+                   issues=tuple(issues), functions=dict(d.written.functions) if d.written is not None else {},
                    reads=dict(d.reads), axes=found_axes, axis_failures=failed_axes)
 
 

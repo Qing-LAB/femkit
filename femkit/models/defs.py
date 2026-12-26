@@ -22,8 +22,11 @@ each stage that runs a script is handed.
   Python stub (`stub`), and a script's file carries as its keys on the page (`keys_of`).
 - **The check** (`check`, `script`): each chain of names a script reads (`scripts.chains`), held to
   where each name can be read and to each study's names (`scripts.held_to`): with the static reader's
-  own faults, the check of a component's `geometry.py` — registered for the component's schema — and
-  of `observe.py`, which the observables part's check runs. A zip module named as a module a run
+  own faults, the check of a component's `geometry.py` — registered for the component's schema — of
+  `observe.py`, which the observables part's check runs, and of a translator's `translate.py`, held
+  to the studies it serves, with its one function, `translate`, taking one argument (`translator`;
+  workflow.md § 2.4) — registered for the translator's schema; a function femkit calls, an
+  observable's or a translator's, held to that by one check (`called`). A zip module named as a module a run
   already holds, `reserved-name` at the zip (`scripts.reserved`), registered for the project file.
 - **The values** (`valued`, `engine`, `chosen`): a case's values at one set, by the same names, femkit's
   own names the layout's `[defs] names` declares among them, each from the one reading of it — each
@@ -47,7 +50,7 @@ from typing import Any, Iterable, Iterator, Literal, Mapping, get_args, get_orig
 
 from pydantic import BaseModel, Field
 
-from femkit.core import schema, view
+from femkit.core import python, schema, view
 from femkit.core.issues import Issue
 from femkit.core.sentence import Sentence, say
 from femkit.core.units import Units
@@ -57,10 +60,10 @@ from femkit.programs.documents import ENGINE, FRAME
 from femkit.definitions import engines
 from femkit.geometry import component
 from femkit.geometry.recipe import Recipe
-from femkit.models import cases, inputs, physics, project, scripts
+from femkit.models import cases, inputs, physics, project, scripts, translators
 from femkit.models.parts import contract
 from femkit.models.study import cites, formulation, mesh_given, reads
-from femkit.projects.checking import DEFINITION, Checking, Registration
+from femkit.projects.checking import DEFINITION, Checking, Registration, at_line
 from femkit.projects.door import ProjectPart, comment
 from femkit.projects.layout import DEFINITIONS, HOLDS
 from femkit.projects.names import bare, last
@@ -552,12 +555,13 @@ def check(c: Checking, found: scripts.Script, read: list[ProjectPart]) -> Iterat
 
 
 def script(c: Checking, part: ProjectPart, read: list[ProjectPart]):
-    """A part's script — a component's `geometry.py`, an observables part's `observe.py` (geometry.md
-    § 2; models.md § 5.2; translation.md § 9) — read by the one static reader, allowed what its
-    environment provides, its project's packages and own modules, and, where the layout lets it, the
-    standard library and the modules of femkit's its row names: each of its faults, and each chain it
-    reads held to where each name can be read and to the studies ``read``; it gives the script as
-    read, none where it is not there. A generator: its findings, then the script."""
+    """A part's script — a component's `geometry.py`, an observables part's `observe.py`, a translator's
+    `translate.py` (geometry.md § 2; models.md § 5.2; workflow.md § 2.4; translation.md § 9) — read by
+    the one static reader, allowed what its environment provides, its project's packages and own
+    modules, and, where the layout lets it, the standard library and the modules of femkit's its row
+    names: each of its faults, and each chain it reads held to where each name can be read and to the
+    studies ``read``; it gives the script as read, none where it is not there. A generator: its
+    findings, then the script."""
     project_part = c.opened.parts.get(c.opened.layout.project_kind)
     running = c.running.get(part.address.kind)
     packages = project.modules(project_part.data) if running is not None and project_part is not None \
@@ -574,6 +578,20 @@ def script(c: Checking, part: ProjectPart, read: list[ProjectPart]):
 def _component(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """A component's `geometry.py`: its script's check (`script`), reading no study."""
     yield from script(c, part, [])
+
+
+def translator(c: Checking, part: ProjectPart) -> Iterator[Issue]:
+    """A translator's `translate.py` (workflow.md § 2.4): its script's check (`script`), what it reads
+    held to the studies it serves (`translators.served`); then its one function, `translate`, there,
+    taking one argument, `source` (`scripts.called`) — at the script and the function's line, as the static
+    reader's faults are."""
+    found = yield from script(c, part, translators.served(c.opened, part))
+    if found is None:
+        return                                                # the door says it is missing
+    wrong = scripts.called(found.written.functions, found.held.name, translators.FUNCTION, 1,
+                           say("a translator's function takes one, {source}", source="source"), found.written.faults)
+    if wrong is not None:
+        yield at_line(c.opened, found.held, python.Fault(wrong.line, wrong.code, wrong.sentence))
 
 
 def _reserved(c: Checking, part: ProjectPart) -> Iterator[Issue]:
@@ -783,4 +801,4 @@ def no_single_value(values: Mapping[str, Any], at: str = "") -> list[tuple[str, 
     return out
 
 
-REGISTERS = Registration(checks={component.KEY: _component, project.KEY: _reserved})
+REGISTERS = Registration(checks={component.KEY: _component, project.KEY: _reserved, translators.KEY: translator})
