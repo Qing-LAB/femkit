@@ -492,9 +492,9 @@ each stage enter its own, so one of its jobs may enter both.
 
 - In a case's job whose `[solve.resources]` asks for GPUs, NGSolve's solve
   asks for them. So Netgen's meshing, `readgmsh` and the solve all run in
-  `ngsolve-cuda`, and the read and observe stages run in `postprocess`, as
-  in any job. Of NGSolve's family, that machine needs `ngsolve-cuda`
-  alone.
+  `ngsolve-cuda`, and the read, translate and observe stages run in
+  `toolbox`, as in any job. Of NGSolve's family, that machine needs
+  `ngsolve-cuda` alone.
 - A stage of a kind that runs one process asks for no GPU (§ 1.2). So the
   geometry job, and each family of a case's job other than its engine's,
   runs in its plain environment.

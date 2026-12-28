@@ -7,7 +7,7 @@ It takes the export the engine's library wrote at the main loop's end, `nodes.np
 `form/nodes` from it by `parsing.nodes`: each node's coordinates and the formulation's field, by
 its declared name, and each handed group's nodes from the export's `in_<region>` arrays, each
 group's regions as the engine's mesh report names them. NumPy, which the environment its read runs
-in provides (`postprocess`), is imported in it.
+in provides, is imported in it.
 
 Standard library only at import: in a run it travels with the parser that names it, with
 `parsing.py` (framework.md § 1).

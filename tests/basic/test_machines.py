@@ -235,9 +235,9 @@ def test_job_machines_says_beside_an_environment_that_it_is_otherwise_here_now(m
     validated("gmsh")
     validated("elmer", failing=True)
     installed("ngsolve")
-    installed("postprocess", fingerprint="0" * 64)
+    installed("toolbox", fingerprint="0" * 64)
     made("model_prep")
-    states = {"gmsh": "ready", "elmer": "failing", "ngsolve": "unchecked", "postprocess": "outdated",
+    states = {"gmsh": "ready", "elmer": "failing", "ngsolve": "unchecked", "toolbox": "outdated",
               "model_prep": "incomplete", "web": "absent"}          # envs.md § 2.1
     apply("job.probe", write=True)
     result = run("job.machines", name="local")

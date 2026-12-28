@@ -392,7 +392,9 @@ Written on each machine by `femkit schema docs`, and never kept in git
   — one model, translated per engine through declared abilities, with every
   limitation shown, decided or customized; amended by 0033: only what an
   engine cannot take holds a solve back, with T, and decisions are
-  withdrawn; by 0034: an engine's abilities are its map.
+  withdrawn; by 0034: an engine's abilities are its map; the environment
+  it names `postprocess` is `toolbox` since the person's decision of
+  2026-12-26.
 - [`decisions/0009-web-front-end.md`](decisions/0009-web-front-end.md)
   — the web front end is a React application with React Flow; amended:
   built from its source where it is served, never kept in
@@ -477,7 +479,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   — a study names no engine: one engine solves a run, chosen when the study
   is solved, `study prep --engine`, and no study is built on another; the
   observables come after the study, the person's script on each case's
-  solve, in `postprocess`, every declared output kept as netCDF; amends
+  solve, in `postprocess` (`toolbox` since the person's decision of
+  2026-12-26), every declared output kept as netCDF; amends
   0002, 0008, 0011, 0012, 0016, 0019, 0020, 0021 and 0022; amended by 0027,
   0032, 0033, 0034, 0036 and 0037, and by the person's decisions
   (2026-12-25): an error in an observables part refuses the prep of each
@@ -498,7 +501,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   engine; held back is only what the engine cannot take, and an error in
   a part, a reading part's among them, refuses prep; a translator of the
   project's declares the form it gives, and a form no chain of translators
-  reaches is an error (2026-12-25).
+  reaches is an error (2026-12-25); the environment it names `postprocess`
+  is `toolbox` since the person's decision of 2026-12-26.
 - [`decisions/0028-one-root-demos-no-test-switches.md`](decisions/0028-one-root-demos-no-test-switches.md)
   — one root for femkit's files, `FEMKIT_HOME`, every folder derived from it,
   only the projects root and the `femkit` link outside it; a test, a check

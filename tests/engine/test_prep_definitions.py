@@ -3,7 +3,7 @@
 study's kept values through the one store's writer, by xarray, which only `model_prep` holds — so
 these run in the engine tier, on the person's word, in the person's own named environments. Each
 test keeps its own six directories, and a record of this machine of its own listing the environments
-the study's stages run in — `gmsh`, the engine's, `postprocess` — each with a fingerprint of the
+the study's stages run in — `gmsh`, the engine's, `toolbox` — each with a fingerprint of the
 test's, as a probe writes it; no stage runs. A run of the program is told by femkit's cache, where each run's values
 are kept by the SHA-256 of what they rest on (models.md § 3): a file there not written again is a
 run not made again."""
@@ -28,7 +28,7 @@ FINGERPRINT = "f" * 64
 #: The engine these tests prepare the study for: prep and `study flow` take one (models.md § 11.1).
 ENGINE = "elmer"
 #: The environments the study's stages run in for it, as the machine record lists them.
-STAGED = ("gmsh", ENGINE, "postprocess")
+STAGED = ("gmsh", ENGINE, "toolbox")
 HALF = ('\n[definitions.half]\ntype = "float"\nfunction = "half"\nunit = "m"\n',
         "\n\ndef half():\n    return defs.side / 2\n")
 SIDE_AXIS = '[axes."project:definitions.side"]\nvalues = [1, 2, 3]\nunit = "m"\n'

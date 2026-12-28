@@ -39,7 +39,7 @@ flowchart LR
     S["bash scripts/install-env.sh &lt;verb&gt;<br/>(first time, or repair)"] -->|"finds the manager § 8.1<br/>keeps femkit current § 8.2"| C["control environment femkit"]
     A["femkit env &lt;verb&gt;<br/>(every day, any shell)"] --> F
     C -->|"python -I .../femkit/__main__.py env &lt;verb&gt;"| F["femkit: env, doctor, bootstrap § 7"]
-    F -->|"observe § 2: the prefix the manager names"| E["femkit-ngsolve, femkit-elmer, femkit-gmsh,<br/>femkit-model_prep, femkit-postprocess, femkit-web"]
+    F -->|"observe § 2: the prefix the manager names"| E["femkit-ngsolve, femkit-elmer, femkit-gmsh,<br/>femkit-model_prep, femkit-toolbox, femkit-web"]
     F -->|"install § 4 · validate § 6<br/>started clean, entered by name § 5"| E
     F -->|"events and step logs"| L["&lt;state&gt;/operations/env-&lt;name&gt;/&lt;time&gt;/"]
     F -->|"exact package lists"| K["&lt;locks&gt;/&lt;name&gt;/&lt;fingerprint&gt;.txt"]
@@ -344,7 +344,7 @@ holds them all.
 | `ngsolve-cuda`, `elmer-cuda` | the same file's `[cuda]` part, under the name that part gives (§ 3.5) | The same engine with CUDA. On request |
 | `gmsh` | `environments/gmsh.toml`, a tool environment (§ 3.6) | Gmsh with its Python module, and the packages the projects list: what a geometry script and Gmsh's meshing need. A default |
 | `model_prep` | `environments/model_prep.toml` | numpy, scipy, the netCDF4 library and xarray: what a project's `definitions.py` needs ([`models.md`](models.md) § 3). A default |
-| `postprocess` | `environments/postprocess.toml` | numpy, scipy, matplotlib, the netCDF4 library, xarray and meshio, and the packages the projects list: what `observe.py` needs ([`models.md`](models.md) §§ 5.2, 10.1). A default |
+| `toolbox` | `environments/toolbox.toml` | numpy, scipy, matplotlib, the netCDF4 library, xarray and meshio, and the packages the projects list: what each engine's read, a project's `translate.py` and its `observe.py` need ([`workflow.md`](workflow.md) § 2.4; [`models.md`](models.md) §§ 5.2, 10.1). A default |
 | `web` | `environments/web.toml` | The control environment's packages, by reference, with flask and Node.js ([`web.md`](web.md)). Its opt-in test tooling (§ 3.7). On request, or with `bootstrap --with-dev-tools` |
 
 **Its name.** Each is an ordinary named environment of the package manager.
@@ -379,6 +379,10 @@ step only happens to be the name: an environment made by its path elsewhere
 is no femkit environment. Two prefixes the manager names so are refused,
 naming both. No command sets `PATH` or a library path by hand, or derives a
 prefix from a binary's location.
+
+`toolbox` is named for what it is, the tools the scripts after the solve
+run with (the person, 2026-12-26: "i feel results focus on "results"
+instead of "toolbox""; "yes, toolbox, write the contract first").
 
 ### 3.2 An environment's definition
 
@@ -863,10 +867,11 @@ What has been measured:
 
 - conda: each form, on conda 26.7.1, read in its source or run as the key's
   comment in the kind file says. Its delivery was measured by a dry run into
-  `femkit-postprocess` (2026-11-28): the new package installed, nothing
-  updated or downgraded. Its plain `env list` was run on 2026-12-08: `#`
-  heads each comment line, and each environment is a row of its name, a mark
-  where it is active or frozen, and its prefix.
+  `femkit-toolbox`, then named `femkit-postprocess` (2026-11-28): the new
+  package installed, nothing updated or downgraded. Its plain `env list`
+  was run on 2026-12-08: `#` heads each comment line, and each environment
+  is a row of its name, a mark where it is active or frozen, and its
+  prefix.
 - mamba 1.x and 2.x: every form measured on 1.5.9 and 2.9.0, by prefix. By
   name, the `environments` and `envs_dirs` queries, its shell hook and
   channels by their full addresses are not measured yet (plan § 4, J). Its

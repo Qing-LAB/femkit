@@ -38,7 +38,7 @@ ROUND_OFF = 1e-12
 #: no part of it (mesh.md § 3). Ten is chosen, not measured.
 CURVED_GAIN = 10
 
-#: The check of one read's form, run inside `postprocess`, which holds xarray: its nodes, and the
+#: The check of one read's form, run inside `toolbox`, which holds xarray: its nodes, and the
 #: largest distance of their potential from φ = x, with the units the form gives x and φ.
 FIELD = """\
 import json, sys
@@ -100,7 +100,7 @@ def test_the_laplace_square_solved_in_elmer_is_phi_equal_to_x_at_every_node(tmp_
     (work / "field.py").write_text(FIELD)
     checked = []
     for form in forms:
-        ran = kit.inside("postprocess", ["python", "field.py", form], work)
+        ran = kit.inside("toolbox", ["python", "field.py", form], work)
         assert ran.ok, ran.stdout
         checked.append(json.loads(ran.stdout.strip().splitlines()[-1]))
     assert all(c["units"] == ["m", "V"] and c["error"] < ROUND_OFF for c in checked), checked
@@ -250,7 +250,7 @@ def test_a_loop_over_the_bias_runs_in_one_solve_on_one_mesh(tmp_path, engine):
     (work / "field.py").write_text(FIELD_AT)
     for bias, form in ((1, "bias-1000mV"), (2, "bias-2000mV")):
         (nodes,) = (runs / "read").glob(f"*/run-001/{form}/nodes.nc")
-        ran = kit.inside("postprocess", ["python", "field.py", nodes, str(bias)], work)
+        ran = kit.inside("toolbox", ["python", "field.py", nodes, str(bias)], work)
         assert ran.ok, ran.stdout
         checked = json.loads(ran.stdout.strip().splitlines()[-1])
         assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, (form, checked)
@@ -297,7 +297,7 @@ def test_the_laplace_square_drawn_in_centimetres_and_meshed_by_its_script_is_phi
     work = tmp_path / "field"
     work.mkdir()
     (work / "field.py").write_text(FIELD)
-    ran = kit.inside("postprocess", ["python", "field.py", form], work)
+    ran = kit.inside("toolbox", ["python", "field.py", form], work)
     assert ran.ok, ran.stdout
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked
@@ -353,7 +353,7 @@ ANNULUS_PHYSICS = ('schema = 1\nformulation = "electrostatics"\n\n[meaning]\n2 =
 #: The study's two cases: the recipe's geometry order 1 and 2.
 ORDERS = '[axes."mesh:uniform:order"]\nvalues = [1, 2]\n'
 
-#: The check of a read form of the annulus, run inside `postprocess`: the largest distance of the
+#: The check of a read form of the annulus, run inside `toolbox`: the largest distance of the
 #: potential at its nodes from φ = ln(r/a)/ln(b/a), r in metres as the form gives x and y, with the
 #: units the form gives x and φ.
 ANNULUS_FIELD = """\
@@ -412,7 +412,7 @@ def solved_at_each_order(root: Path, work: Path) -> dict[int, tuple[dict, dict]]
         shown = {s.stage.split()[0]: Path(s.folder) for s in kit.run("case.show", project="annulus", case=case).stages}
         order = documents.read(str(shown["mesh"] / handed), documents.RECIPE)["order"]
         used = documents.read(str(shown["solve"] / "run-001" / "status.json"), "status")["used"]
-        ran = kit.inside("postprocess", ["python", "field.py", shown["read"] / "run-001" / "nodes.nc"], work)
+        ran = kit.inside("toolbox", ["python", "field.py", shown["read"] / "run-001" / "nodes.nc"], work)
         assert ran.ok, ran.stdout
         out[order] = used, json.loads(ran.stdout.strip().splitlines()[-1])
     return out
@@ -481,7 +481,7 @@ def test_the_square_meshing_itself_solved_in_elmer_and_in_ngsolve_reads_one_msh_
     assert len(elmer) == 1 and elmer == ngsolve, (elmer, ngsolve)
 
 
-#: The check of the held slab's read form, run inside `postprocess`: its nodes on each side of the
+#: The check of the held slab's read form, run inside `toolbox`: its nodes on each side of the
 #: face x = 0.5 m, and the largest distance of their potential from φ = min(2x, 1), with the units the
 #: form gives x and φ.
 HELD_FIELD = """\
@@ -530,7 +530,7 @@ def test_a_body_held_at_a_potential_gives_phi_equal_to_min_2x_1_at_every_node(tm
     work = tmp_path / "field"
     work.mkdir()
     (work / "field.py").write_text(HELD_FIELD)
-    ran = kit.inside("postprocess", ["python", "field.py", form], work)
+    ran = kit.inside("toolbox", ["python", "field.py", form], work)
     assert ran.ok, ran.stdout
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["low"] and checked["high"], checked
@@ -617,7 +617,7 @@ SHARED = {
     "coefficient": (["ngsolve"], True, "vacuum", CHARGES, 1, "3 * x"),
 }
 
-#: The check of a read form against an exact field, run inside `postprocess`: the largest distance of the
+#: The check of a read form against an exact field, run inside `toolbox`: the largest distance of the
 #: potential at its nodes from φ(x), its second argument, with the units the form gives x and φ.
 SHARED_FIELD = """\
 import json, sys
@@ -657,7 +657,7 @@ def test_two_statements_on_one_shared_piece_each_hold_as_written(tmp_path, case,
     work = tmp_path / "field"
     work.mkdir()
     (work / "field.py").write_text(SHARED_FIELD)
-    ran = kit.inside("postprocess", ["python", "field.py", form, exact], work)
+    ran = kit.inside("toolbox", ["python", "field.py", form, exact], work)
     assert ran.ok, ran.stdout
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["nodes"], checked
@@ -691,7 +691,7 @@ def test_netgen_meshes_a_recipe_with_sizes_and_growth_and_the_study_finishes(tmp
     work = tmp_path / "field"
     work.mkdir()
     (work / "field.py").write_text(FIELD)
-    ran = kit.inside("postprocess", ["python", "field.py", form], work)
+    ran = kit.inside("toolbox", ["python", "field.py", form], work)
     assert ran.ok, ran.stdout
     checked = json.loads(ran.stdout.strip().splitlines()[-1])
     assert checked["units"] == ["m", "V"] and checked["error"] < ROUND_OFF, checked

@@ -38,7 +38,7 @@ formats, by the one API of `femkit/programs/engines/parsing.py`.
   raised tenfold while not above the number of bodies) — the section's mesh numbers as the
   run-status record says Elmer used them (`target bodies`, `target boundaries`), and each group's
   regions in the engine's mesh report. meshio and NumPy, which the environment its read runs in
-  provides (`postprocess`), are imported in it.
+  provides, are imported in it.
 
 Standard library only at import.
 """

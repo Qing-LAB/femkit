@@ -3,7 +3,7 @@ electrostatics module (translation.md § 12), inside the person's `ngsolve` envi
 holds them: started from femkit's zip with every module its chain reaches, on case tables written as
 the layout places them and a mesh Netgen saved. NGSolve's parser around them: its write's tables
 solved, the status of femkit's program package run as the solve's check runs it, and its read as the
-read stage runs it, in `postprocess`.
+read stage runs it, in `toolbox`.
 
 The Laplace square: 0 V on its left side, 1 V on its right, its top and bottom insulated, drawn in
 centimetres, solved as drawn, its nodes' coordinates exported in metres. Its potential is
@@ -179,7 +179,7 @@ LINES = {
               {"key": "conditions.insulating", "origin": "sides", "group": "sides", "level": "boundary", **PHYSICS}],
 }
 
-#: The standard form read inside `postprocess`: its nodes, the largest distance of their potential
+#: The standard form read inside `toolbox`: its nodes, the largest distance of their potential
 #: from φ = x / s, s the scaling its second argument, and the coordinates of the nodes of each group.
 FORMED = """\
 import json, sys
@@ -201,7 +201,7 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     or leave a value the tables hold unreported, or report it other than as the tables spell it; if
     its status, run as the solve's check runs it on the run's messages, does not pass the run, give
     it as finished, or report each parameter used as it was asked; or if its read, run as the read
-    stage runs it in `postprocess`, refuses, or gives a standard form whose potential lies farther
+    stage runs it in `toolbox`, refuses, or gives a standard form whose potential lies farther
     than round-off from φ = x / (1 cm), or whose `left` and `right` hold other nodes than those at
     x = 0 and x = 1 cm (translation.md § 12.5: write, status and read; § 12.4: `values`, "the values the engine
     used, each with its section and its key in the tables"; models.md § 9.1)."""
@@ -257,14 +257,14 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
         attributes={"study": "s", "point": {}, "engine": "ngsolve"}))
     documents.write(str(work / "attributes.json"), documents.ATTRIBUTES, documents.make(
         documents.ATTRIBUTES, file={"engine": "ngsolve"}, variables={}, coordinates={}))
-    read = inside("postprocess", ["python", zip_, parser, "read", "read.json", "attributes.json", "nodes.nc",
-                                  "returned.json",
-                                  f"{parsing.shared(p.NODES)}=nodes.npz", f"{status}=status.json",
-                                  f"{parsing.REPORT}=report.json"], work)
+    read = inside("toolbox", ["python", zip_, parser, "read", "read.json", "attributes.json", "nodes.nc",
+                              "returned.json",
+                              f"{parsing.shared(p.NODES)}=nodes.npz", f"{status}=status.json",
+                              f"{parsing.REPORT}=report.json"], work)
     assert read.ok, read.stdout
     assert json.loads((work / "returned.json").read_text())["refused"] == []
     (work / "formed.py").write_text(FORMED)
-    looked = inside("postprocess", ["python", "formed.py", "nodes.nc", str(SCALING)], work)
+    looked = inside("toolbox", ["python", "formed.py", "nodes.nc", str(SCALING)], work)
     assert looked.ok, looked.stdout
     formed = json.loads(looked.stdout.splitlines()[-1])
     assert formed["nodes"] > 100 and formed["units"] == "V" and formed["error"] < ROUND_OFF, formed

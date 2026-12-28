@@ -1,7 +1,7 @@
 """femkit's programs for the person's Python inside the environments that hold xarray (models.md § 3;
 framework.md § 5; testing.md § 1): the one store's writer, through xarray in `model_prep`, its file
 read back by the one reader in the control process; the one check of an array a function returns,
-in `postprocess`; and `project check` computing a project's definitions through them."""
+in `toolbox`; and `project check` computing a project's definitions through them."""
 
 from __future__ import annotations
 
@@ -123,7 +123,7 @@ def test_an_array_returned_is_held_to_its_declared_dimensions_each_with_a_coordi
     number is (models.md § 3: "One check holds what a function returns to its declaration: its type,
     its dimensions by name, a coordinate for each and no other, and every value finite. A coordinate
     the declaration does not name is refused at the function's line, naming it")."""
-    result = kit.inside("postprocess", ["python", "-P", "-c", ARRAY], tmp_path, checkout=True)
+    result = kit.inside("toolbox", ["python", "-P", "-c", ARRAY], tmp_path, checkout=True)
     assert result.ok, result.stdout
     said = json.loads(result.stdout.strip().splitlines()[-1])
     assert said["kept"] == "kept"
@@ -223,7 +223,7 @@ def b(case):
 
 def test_two_observables_with_different_coordinates_along_one_dimension_are_refused_before_anything_is_written(
         tmp_path):
-    """Fails if femkit's observe program, started from femkit's zip in `postprocess` as a run starts
+    """Fails if femkit's observe program, started from femkit's zip in `toolbox` as a run starts
     it, writes a part's observables when two of them lie over one dimension with different
     coordinates along it — as xarray, left to itself, joins them and fills the gaps with NaN — or
     records the refusal otherwise than in its run's `returned`, naming both observables and the
@@ -245,8 +245,8 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
             ("values.json", documents.DEFS, dict(sets=[{"name": None, "defs": {}}])),
             ("shared.json", documents.SHARED, dict(shares=[]))):
         persist.write_json(tmp_path / file, documents.make(kind, **fields))
-    ran = kit.inside("postprocess", ["python", *started, "observe.py", "observe.json", "attributes.json", "values.json",
-                                     "values.nc", "returned.json", "shared.json"], tmp_path)
+    ran = kit.inside("toolbox", ["python", *started, "observe.py", "observe.json", "attributes.json", "values.json",
+                                 "values.nc", "returned.json", "shared.json"], tmp_path)
     assert ran.ok, ran.stdout
     (refused,) = documents.read(str(tmp_path / "returned.json"), documents.RETURNED)["refused"]
     named = Sentence.of(refused["why"]).values
@@ -256,7 +256,7 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
 
 
 #: The unit square's four corners as `form/nodes` holds them, the potential `x` volts, each corner in the
-#: groups `left` or `right` — written inside `postprocess`, which holds xarray (workflow.md § 2.2).
+#: groups `left` or `right` — written inside `toolbox`, which holds xarray (workflow.md § 2.2).
 CORNERS = """import numpy, xarray
 x, y = numpy.array([0.0, 1.0, 0.0, 1.0]), numpy.array([0.0, 0.0, 1.0, 1.0])
 xarray.Dataset({"potential": ("node", x.copy(), {"units": "V"}),
@@ -290,7 +290,7 @@ def test_a_translators_result_not_holding_to_its_declared_form_fails_its_run_nam
     (tmp_path / "translate.py").write_text(script)
     kit.rewrite(tmp_path / "translate.py", old, new)
     (tmp_path / "corners.py").write_text(CORNERS)
-    assert kit.inside("postprocess", ["python", "corners.py"], tmp_path).ok
+    assert kit.inside("toolbox", ["python", "corners.py"], tmp_path).ok
     sets = [{"name": None, "defs": {"side": 1.0}}]
     provenance = {"study": "potential_distribution", "engine": "elmer", "part": "translator:line"}
     for name, kind, fields in (
@@ -301,8 +301,8 @@ def test_a_translators_result_not_holding_to_its_declared_form_fails_its_run_nam
                                                            coordinates={})),
             ("values.json", documents.DEFS, dict(sets=sets))):
         persist.write_json(tmp_path / name, documents.make(kind, **fields))
-    ran = kit.inside("postprocess", ["python", *started, "translate.py", "translate.json", "attributes.json",
-                                     "values.json", "returned.json", "forms.form/nodes=nodes.nc"], tmp_path)
+    ran = kit.inside("toolbox", ["python", *started, "translate.py", "translate.json", "attributes.json",
+                                 "values.json", "returned.json", "forms.form/nodes=nodes.nc"], tmp_path)
     assert ran.ok, ran.stdout
     (refused,) = documents.read(str(tmp_path / "returned.json"), documents.RETURNED)["refused"]
     named = Sentence.of(refused["why"]).values

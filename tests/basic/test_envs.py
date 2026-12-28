@@ -593,21 +593,21 @@ def test_a_setting_nothing_sets_aside_refuses_an_install_before_any_create(manag
 
 def test_a_project_package_femkits_recipe_holds_is_never_delivered_and_said_at_its_entry(manager, laplace):
     """Fails if a project's entry naming a package femkit's recipe declares or pins for an environment
-    that takes the list — numpy, with or without a version, which `gmsh` and `postprocess` both hold —
+    that takes the list — numpy, with or without a version, which `gmsh` and `toolbox` both hold —
     is delivered there, so a project could change femkit's environment; or if it is not said at that
     entry of the project file, an error for a version, which the recipe decides; or if an entry one
-    environment's recipe holds — netCDF4, `postprocess`'s — is held back from another that takes the
+    environment's recipe holds — netCDF4, `toolbox`'s — is held back from another that takes the
     list, `gmsh` (models.md § 2: "Such an entry is never delivered where a recipe holds it … It is
     still delivered to each other environment that takes the list"; envs.md §§ 3.6, 5)."""
     kit.packages_listed(laplace, '["numpy<2", "python", "scikit-image", "netcdf4"]')
-    installed("postprocess", outcomes=[])
+    installed("toolbox", outcomes=[])
     installed("gmsh", outcomes=[])
     found = {(i.key, i.label): i.severity for i in run("project.check", project=laplace.name).issues
              if i.code == "package-held" and i.file.endswith("project.toml")}
     assert found == {("packages", "numpy<2"): "error", ("packages", "python"): "warning",
                      ("packages", "netcdf4"): "warning"}
-    steps = {s.id: s.argv for s in planned("env.install", names=["postprocess", "gmsh"])[1].steps}
-    assert [w for w in steps["postprocess/deliver"] if w in ("numpy<2", "python", "scikit-image", "netcdf4")] \
+    steps = {s.id: s.argv for s in planned("env.install", names=["toolbox", "gmsh"])[1].steps}
+    assert [w for w in steps["toolbox/deliver"] if w in ("numpy<2", "python", "scikit-image", "netcdf4")] \
         == ["scikit-image"]
     assert [w for w in steps["gmsh/deliver"] if w in ("numpy<2", "python", "netcdf4", "scikit-image")] \
         == ["netcdf4", "scikit-image"]
@@ -618,13 +618,13 @@ def test_env_list_and_doctor_say_what_a_project_added_is_to_be_delivered(manager
     environment reads ready though a project's script would not find its module — or name another
     step than `env install` of that environment, from the one answer of what it lacks (envs.md § 4.1,
     6.1)."""
-    installed("postprocess", outcomes=[])
-    assert {r.name: r.deliver for r in run("env.list").rows}["postprocess"] == []
+    installed("toolbox", outcomes=[])
+    assert {r.name: r.deliver for r in run("env.list").rows}["toolbox"] == []
     kit.packages_listed(laplace, '["scikit-image"]')
     listed = run("env.list")
-    assert {r.name: (r.state, r.deliver) for r in listed.rows}["postprocess"] == ("ready", ["scikit-image"])
+    assert {r.name: (r.state, r.deliver) for r in listed.rows}["toolbox"] == ("ready", ["scikit-image"])
     (said,) = [i for i in listed.issues if i.code == "packages-to-deliver"]
-    assert [n.call.request for n in said.next] == [{"names": ["postprocess"]}]
-    row = next(r for r in run("doctor").rows if r.subject == "postprocess")
+    assert [n.call.request for n in said.next] == [{"names": ["toolbox"]}]
+    row = next(r for r in run("doctor").rows if r.subject == "toolbox")
     assert not row.ready
-    assert [(n.call.operation, n.call.request) for n in row.next] == [("env.install", {"names": ["postprocess"]})]
+    assert [(n.call.operation, n.call.request) for n in row.next] == [("env.install", {"names": ["toolbox"]})]

@@ -313,13 +313,13 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date  complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
-  ! `numpy` is in `gmsh` and `postprocess` already, so this entry is ignored there
+  ! `numpy` is in `gmsh` and `toolbox` already, so this entry is ignored there
       project.toml, line 26: packages
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
-Take it out again: `gmsh` and `postprocess` hold numpy, and your scripts
+Take it out again: `gmsh` and `toolbox` hold numpy, and your scripts
 import it as they are.
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
@@ -1541,7 +1541,7 @@ $ cat ~/femkit-projects/layers/observables/layer_potentials/observe.py
 # `defs`: the project's definitions, `defs.<name>`, in SI units, and each group's own name,
 # `defs.groups.<name>.name`, which the solve's values at its nodes name the nodes' groups by. It
 # returns a number, in SI units. femkit runs this file after each case's solve, through its observe
-# program, in the `postprocess` environment. Your own editor completes `defs.` names with the folder
+# program, in the `toolbox` environment. Your own editor completes `defs.` names with the folder
 # `femkit project stubs` writes, `.femkit/python`, on its path.
 
 import numpy
@@ -1596,7 +1596,7 @@ $ cat ~/femkit-projects/layers/observables/layer_energies/observe.py
 # the material that fills it, `defs.groups.<name>.material`; and that material's properties,
 # `defs.materials[<material>].<property>`, in SI units, a table read by a key as by a name. It
 # returns a number, in SI units. femkit runs this file after each case's solve, through its observe
-# program, in the `postprocess` environment. Your own editor completes `defs.` names with the folder
+# program, in the `toolbox` environment. Your own editor completes `defs.` names with the folder
 # `femkit project stubs` writes, `.femkit/python`, on its path.
 
 import numpy
@@ -1673,7 +1673,7 @@ component promises — is an error at its line, said before anything runs.
 It returns a number of its type in SI units, or an xarray DataArray over its
 `dims`; femkit checks what it returns against what `observables.toml`
 declares. `observe.py` may hold only imports and functions, and may import what
-`postprocess` holds — numpy, scipy, matplotlib, netCDF4, xarray and meshio —
+`toolbox` holds — numpy, scipy, matplotlib, netCDF4, xarray and meshio —
 the packages its project lists in `packages` (above), any module of
 Python's standard library, and femkit's store and its comparison (below).
 `project check` reads it without running it.
@@ -1782,7 +1782,7 @@ before anything runs:
 +    x, y = defs.interface / 2, defs.height / 2                    # in metres
 ```
 
-An import of what `postprocess` does not hold, which no machine would have:
+An import of what `toolbox` does not hold, which no machine would have:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
@@ -1809,7 +1809,7 @@ $ femkit project check --project layers
 
 As the finding says, named in the project file — here by its conda name,
 `scikit-image`, with the name it is imported by — it is one the project
-brings, and each machine installs it into `postprocess` (chapter 1):
+brings, and each machine installs it into `toolbox` (chapter 1):
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff

@@ -392,7 +392,8 @@ def half_gap():
     is handed them: a group stepping together's axes in the order
     `[together]` lists them (§ 5.1). xarray, left to choose, writes them in
     alphabetical order (measured with xarray 2026.12.0, the version
-    `postprocess` held on 2026-12-17; xarray is not pinned).
+    `toolbox`, then named `postprocess`, held on 2026-12-17; xarray is not
+    pinned).
   - The file carries its `schema`, which the reader checks.
   - The file carries its provenance as global attributes. They say what it
     applies to: the study, and, for a case's results, the case's point and
@@ -1531,8 +1532,8 @@ forms = ["form/nodes"]
     in the run's `returned`, naming both observables and the dimension,
     and the observe stage's run fails. The writer is never handed such
     arrays. xarray, left to itself, joins them and fills the gaps with NaN
-    (measured with xarray 2026.12.0, the version `postprocess` held on
-    2026-12-17).
+    (measured with xarray 2026.12.0, the version `toolbox`, then named
+    `postprocess`, held on 2026-12-17).
 - **What `observe.py` may import** is:
   - what the environment it runs in declares it provides
     ([`envs.md`](envs.md) § 3.2).
@@ -1989,7 +1990,7 @@ A proof is keyed to everything it rests on:
   mesher and converter they used;
 - the engine's route, by its SHA-256;
 - the observables part's file and script, by their SHA-256;
-- femkit's own `postprocess` set: the packages its definition declares,
+- femkit's own `toolbox` set: the packages its definition declares,
   and the versions its lock solved them to, never a package a project adds
   (§ 2);
 - each output translator its observables read through, by its
@@ -2418,8 +2419,9 @@ against them ([`translation.md`](translation.md) § 6.2).
   ([`translation.md`](translation.md) § 12.1).
 - **The read of its export** takes `nodes.npz`, the file the main loop
   exported, and gives the standard form from it, where NumPy loads it
-  (measured 2026-12-09, in `postprocess`). It is femkit's program
-  package's, shared ([`translation.md`](translation.md) § 12.5).
+  (measured 2026-12-09, in `toolbox`, then named `postprocess`). It is
+  femkit's program package's, shared ([`translation.md`](translation.md)
+  § 12.5).
 
 **Each program**: the parser, the solve entry, the main loop and the
 modules they run with are entries of `programs.toml`
@@ -2655,9 +2657,9 @@ branch of the framework.
     - or a cell carries the section's own `Geometry Id`, where the section
       states one.
 
-    Without it, the VTU carries no cell data. meshio 5.3.5 in
-    `postprocess` reads the one-rank `.vtu`: its `potential` at each node,
-    its cells and their `GeometryIds`. It does not read the `.pvtu`: it
+    Without it, the VTU carries no cell data. meshio 5.3.5, in
+    `toolbox`, then named `postprocess`, reads the one-rank `.vtu`: its
+    `potential` at each node, its cells and their `GeometryIds`. It does not read the `.pvtu`: it
     reads each piece of it alone.
   - **The coordinates' scaling.** `Coordinate Scaling = 0.001` in its
     Simulation section multiplies the mesh's coordinates as it reads them

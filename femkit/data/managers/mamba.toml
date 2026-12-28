@@ -51,9 +51,9 @@ channel = ["-c", "https://conda.anaconda.org/{channel}"]
 # control environment from control.txt (envs.md § 8.2).
 from_file = ["--file", "{file}"]
 create_from_lock = ["{exe}", "create", "-y", "-n", "{name}", "--file", "{file}"]
-# A package a project adds is delivered into `postprocess` as it stands (envs.md § 4.1): installed
-# from the declared channels alone, the person's set aside as a create sets them aside. Not measured
-# yet on this kind.
+# A package a project adds is delivered into each environment that takes the projects' packages, as
+# it stands (envs.md §§ 3.6, 4.1): installed from the declared channels alone, the person's set
+# aside as a create sets them aside. Not measured yet on this kind.
 install = ["{exe}", "install", "-y", "-n", "{name}", "--override-channels", "--freeze-installed"]
 export_lock = ["{exe}", "list", "--explicit", "--md5", "-n", "{name}"]
 remove = ["{exe}", "env", "remove", "-y", "-n", "{name}"]

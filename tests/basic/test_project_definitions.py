@@ -176,11 +176,11 @@ def test_a_computed_definition_checked_where_model_prep_is_not_installed_names_i
     program runs in is not installed, does not say so in a finding naming its install, as the
     environment's table gives an absent one's next steps — or tries to run it; or if that environment
     is any but the one the run layer's table gives prep's definitions program, `model_prep`, or
-    `postprocess` once its row names it (models.md § 3; envs.md § 2.2: "One check,
+    `toolbox` once its row names it (models.md § 3; envs.md § 2.2: "One check,
     `envs.state.usable`, refuses any other state with that state's own next steps"; definitions.md
     § 1: "An operation's program runs where that table says its tool runs"; jobs.md § 1.3)."""
     define(laplace, *COMPUTED)
-    for environment in ("model_prep", "postprocess"):
+    for environment in ("model_prep", "toolbox"):
         kit.toml_changed(definitions / "jobs" / "tools.toml",
                          lambda d: d["programs"].update(definitions=environment))
         (found,) = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "not-allowed"]

@@ -69,7 +69,7 @@ def here(tmp_path):
 
 #: The environments a study's stages in Elmer run in, each listed with the one fingerprint: the
 #: geometry's and Gmsh's meshing's, the conversion's and the solve's, the read's and the observe's.
-SOLVED = {"gmsh": FINGERPRINT, "elmer": FINGERPRINT, "postprocess": FINGERPRINT}
+SOLVED = {"gmsh": FINGERPRINT, "elmer": FINGERPRINT, "toolbox": FINGERPRINT}
 
 
 def write_record(name: str, identity: str | None = None, root: str = "/x", absent: tuple[str, ...] = (),
@@ -437,8 +437,8 @@ def test_a_stages_run_part_stands_apart_from_its_cards_words_and_only_on_a_machi
     from femkit.definitions import catalogue
     _solve_table(laplace, "gpus = 0", f"gpus = {gpus}")
     shown = catalogue.stages(ctx()).shown
-    runs_in = {"geometry": "gmsh", "mesh": "gmsh", "convert": elmer, "solve": elmer, "read": "postprocess",
-               "observe": "postprocess"}
+    runs_in = {"geometry": "gmsh", "mesh": "gmsh", "convert": elmer, "solve": elmer, "read": "toolbox",
+               "observe": "toolbox"}
     run_part = {shown.environment, shown.converged, shown.read, shown.sets}
     nodes = flow().graph.nodes
     record.path("local").unlink()
@@ -608,7 +608,7 @@ def test_how_an_environment_is_installed_makes_no_stage_anew(laplace, here):
     assert ids() == first
     write_record("local", **{**SOLVED, "gmsh": None})
     assert ids() == first
-    write_record("local", postprocess=FINGERPRINT, absent=("gmsh",))
+    write_record("local", toolbox=FINGERPRINT, absent=("gmsh",))
     assert ids() == first
 
 
@@ -705,7 +705,7 @@ def test_renaming_a_runs_record_of_what_it_took_changes_no_stage(laplace, here, 
 
 
 def test_moving_a_tool_is_one_name_in_the_table_and_changes_no_stage(laplace, here, definitions):
-    """Fails if moving a tool — the read, from `postprocess` to `engine` in the run layer's table —
+    """Fails if moving a tool — the read, from `toolbox` to `engine` in the run layer's table —
     changes any stage, its record or its ID, in either engine; or if `engine` is not the family of
     the engine the study is prepared for, the read's request naming `elmer` in Elmer and `ngsolve` in
     NGSolve; or if any other stage's request leaves the environment the table gives its tool; or if a
@@ -725,9 +725,9 @@ def test_moving_a_tool_is_one_name_in_the_table_and_changes_no_stage(laplace, he
     assert written == {a.split("/", 1)[1] for found in first.values() for a in found}
     assert stage_environments(laplace) == {
         ("geometry", None): {"gmsh"}, ("mesh", "elmer"): {"gmsh"}, ("convert", "elmer"): {"elmer"},
-        ("solve", "elmer"): {"elmer"}, ("read", "elmer"): {"elmer"}, ("observe", "elmer"): {"postprocess"},
+        ("solve", "elmer"): {"elmer"}, ("read", "elmer"): {"elmer"}, ("observe", "elmer"): {"toolbox"},
         ("mesh", "ngsolve"): {"ngsolve"}, ("solve", "ngsolve"): {"ngsolve"}, ("read", "ngsolve"): {"ngsolve"},
-        ("observe", "ngsolve"): {"postprocess"}}
+        ("observe", "ngsolve"): {"toolbox"}}
     assert not [f for f in run_folder(laplace).glob(f"*/*/{stage_file()}") if "environment" in made_of(f.parent)["record"]]
 
 
@@ -1676,8 +1676,8 @@ def test_a_conversion_runs_in_its_converters_environment_and_its_missing_install
     § 1.3: "ElmerGrid's conversion runs in `elmer`"; workflow.md § 7: "A record that lacks the
     install of an environment a stage's tool runs in refuses nothing … Its preparation says it is
     not installed there, with the steps that install it"; jobs.md § 3, step 4). The record lists
-    `gmsh` and `postprocess` alone."""
-    write_record("local", gmsh=FINGERPRINT, postprocess=FINGERPRINT)
+    `gmsh` and `toolbox` alone."""
+    write_record("local", gmsh=FINGERPRINT, toolbox=FINGERPRINT)
     assert flow().graph.nodes
     outcome = prepped()
     assert outcome.ok() and outcome.stages
@@ -2428,9 +2428,9 @@ def test_a_cases_job_runs_each_family_in_one_environment_the_gpu_one_where_a_sta
     takes its answer, and none chooses again"; § 1: "One gatherer of a stage's facts … takes them
     from the run folder itself")."""
     expected = {("geometry", None): {"gmsh"}, ("mesh", "elmer"): {"gmsh"}, ("convert", "elmer"): {elmer},
-                ("solve", "elmer"): {elmer}, ("read", "elmer"): {"postprocess"}, ("observe", "elmer"): {"postprocess"}}
+                ("solve", "elmer"): {elmer}, ("read", "elmer"): {"toolbox"}, ("observe", "elmer"): {"toolbox"}}
     kit.apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
-    write_record("local", **{env: FINGERPRINT for env in ("gmsh", elmer, "postprocess")})
+    write_record("local", **{env: FINGERPRINT for env in ("gmsh", elmer, "toolbox")})
     first = ids()
     edit(laplace, "gpus = 0", "gpus = 1")
     assert ids() == first

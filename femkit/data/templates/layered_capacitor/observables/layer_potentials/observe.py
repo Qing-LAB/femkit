@@ -4,7 +4,7 @@
 # `defs`: the project's definitions, `defs.<name>`, in SI units, and each group's own name,
 # `defs.groups.<name>.name`, which the solve's values at its nodes name the nodes' groups by. It
 # returns a number, in SI units. femkit runs this file after each case's solve, through its observe
-# program, in the `postprocess` environment. Your own editor completes `defs.` names with the folder
+# program, in the `toolbox` environment. Your own editor completes `defs.` names with the folder
 # `femkit project stubs` writes, `.femkit/python`, on its path.
 
 import numpy

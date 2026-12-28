@@ -6,8 +6,8 @@ gives, its type, its unit and, for an array over the case's own dimensions, `dim
 its function in `observe.py`, which takes one argument, `case`, and reads every other value through
 `defs` (translation.md § 9). The function runs with its observe stage; before anything runs,
 `observe.py` is read without running it, by the one static reader of a script of the person's
-(`models/scripts.py`), told this signature and what it may import: what the environment the observe
-stage kind declares provides — `postprocess` (workflow.md § 2.1) — the packages and the zip modules
+(`models/scripts.py`), told this signature and what it may import: what the environment the run
+layer's table runs the observe stage in provides (jobs.md § 1.3), the packages and the zip modules
 the project declares, any module of Python's standard library (models.md § 2), and the modules of
 femkit's its row of the layout names (translation.md § 9); what it reads
 under `defs` is held to the studies it reads (`models/defs.py`).

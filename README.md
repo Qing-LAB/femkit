@@ -23,8 +23,8 @@ says which document governs what
   tolerances, on that machine.
 - **Keeps CPU and GPU builds apart.** `ngsolve`, `elmer`, `gmsh` — where
   geometry scripts run — `model_prep` — where your `definitions.py` runs — and
-  `postprocess` — where your observables scripts run — are the defaults;
-  `ngsolve-cuda` and `elmer-cuda` are built only when asked for.
+  `toolbox` — where your translators and observables scripts run — are the
+  defaults; `ngsolve-cuda` and `elmer-cuda` are built only when asked for.
 - **Knows the machine it is on.** A probe records the workstation or cluster —
   scheduler, partitions, limits, GPUs — once, and jobs are prepared against that
   record.

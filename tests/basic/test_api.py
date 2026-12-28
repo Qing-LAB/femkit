@@ -1227,12 +1227,12 @@ def test_a_value_a_declaration_holds_is_named_in_its_help_and_its_refusal_as_dec
     shutil.copy(definitions / "importers" / "refractiveindex_info.toml", definitions / "importers" / "another.toml")
     kit.rewrite(definitions / "properties.toml", 'refractiveindex_info = "nk"',
                 'refractiveindex_info = "nk", another = "nk"')                # the new source's name for n and k
-    shutil.copy(definitions / "environments" / "web.toml", definitions / "environments" / "tools.toml")
+    shutil.copy(definitions / "environments" / "web.toml", definitions / "environments" / "another.toml")
     asked = {request.__name__: choices(request.model_fields[field], handed.fresh())
              for request, field in ((ImportRequest, "source"), (InstallRequest, "names"), (NewRequest, "source"))}
     assert asked == {"ImportRequest": ("importers", ["another", "refractiveindex_info"]),
-                     "InstallRequest": ("environments", ["elmer", "elmer-cuda", "gmsh", "model_prep", "ngsolve",
-                                                         "ngsolve-cuda", "postprocess", "tools", "web"]),
+                     "InstallRequest": ("environments", ["another", "elmer", "elmer-cuda", "gmsh", "model_prep",
+                                                         "ngsolve", "ngsolve-cuda", "toolbox", "web"]),
                      "NewRequest": ("templates", ["laplace_square", "layered_capacitor", "square_too"])}
 
 
@@ -1343,7 +1343,7 @@ STATED = {"cuda_architectures": ["80"], "no_preamble": True,
 #: The study every plan below that takes one prepares: the Laplace square's, solved by Elmer, and the
 #: environments its stages run in.
 STUDY = {"project": "first", "study": "potential_distribution", "engine": "elmer"}
-SOLVING = ("gmsh", "elmer", "postprocess")
+SOLVING = ("gmsh", "elmer", "toolbox")
 
 
 def _worked_on(root: Path) -> dict:

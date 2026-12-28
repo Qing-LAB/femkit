@@ -112,7 +112,7 @@ and the states it reports
       [`models.md`](models.md) § 9.1);
     - the programs for the person's Python: the one store's writer in
       `model_prep`, the check of an array a function returns in
-      `postprocess`, and a project's computed definitions as `project check`
+      `toolbox`, and a project's computed definitions as `project check`
       and `study prep` run them ([`models.md`](models.md) § 3); and the
       translators' runner, a result its form's check refuses, or cannot
       read, failing its run, naming the translator and the case, no set's

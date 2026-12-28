@@ -35,7 +35,7 @@ resources = "solve.resources"
 # the solve's table, whose wall covers one set's solve and its read together: a read adds no wall
 # of its own (jobs.md § 1.2).
 [kinds.read]
-runs = "postprocess"
+runs = "toolbox"
 resources = "solve.resources"
 one_process = true
 wall = false
@@ -44,14 +44,14 @@ wall = false
 # observe.py runs, with the packages the project lists (workflow.md § 2.4), asking the table its
 # observe stages ask.
 [kinds.translate]
-runs = "postprocess"
+runs = "toolbox"
 resources = "observe.resources"
 one_process = true
 
 # femkit's observe program, which runs each observables part's observe.py with the packages the
 # project lists (models.md §§ 2, 5.2).
 [kinds.observe]
-runs = "postprocess"
+runs = "toolbox"
 resources = "observe.resources"
 one_process = true
 

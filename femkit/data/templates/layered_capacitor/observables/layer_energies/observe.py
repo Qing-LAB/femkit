@@ -6,7 +6,7 @@
 # the material that fills it, `defs.groups.<name>.material`; and that material's properties,
 # `defs.materials[<material>].<property>`, in SI units, a table read by a key as by a name. It
 # returns a number, in SI units. femkit runs this file after each case's solve, through its observe
-# program, in the `postprocess` environment. Your own editor completes `defs.` names with the folder
+# program, in the `toolbox` environment. Your own editor completes `defs.` names with the folder
 # `femkit project stubs` writes, `.femkit/python`, on its path.
 
 import numpy

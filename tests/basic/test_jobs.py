@@ -44,13 +44,13 @@ from femkit.jobs import addresses, folders, layout, prepare, record, runs
 
 SOLVER = '#!/bin/sh\n. "./$1"\n'   # the stand-in solver: runs its input file, in the run directory
 STUDY, ENGINE = "potential_distribution", "elmer"
-ENVIRONMENTS = ("gmsh", "elmer", "postprocess")
+ENVIRONMENTS = ("gmsh", "elmer", "toolbox")
 
 
 @pytest.fixture
 def here(tmp_path, tripwire_dir) -> Path:
     """This machine as config.toml and its record state it (`kit.stand_in_machine`): stand-in
-    `gmsh`, `elmer` and `postprocess` environments, `elmer`'s `ElmerSolver` running its input file.
+    `gmsh`, `elmer` and `toolbox` environments, `elmer`'s `ElmerSolver` running its input file.
     Returns the manager's root."""
     root = kit.stand_in_machine(tmp_path, tripwire_dir, {env: {"ElmerSolver": SOLVER} if env == "elmer" else {}
                                                          for env in ENVIRONMENTS})
@@ -513,25 +513,43 @@ def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_i
     assert kit.prepared_of(newest(stage))["files"][zip_] == kit.prepared_of(stage)["files"][zip_]
 
 
-def test_prep_leaves_a_finished_stage_whose_request_names_a_program_femkit_holds_no_more(laplace, here):
-    """Fails if prep, meeting a finished stage whose request names a program femkit holds no more — every
-    stage an older femkit prepared, once femkit's programs move — refuses, fails, or writes into it,
-    rather than leaving it as it is, zip and run script together (jobs.md § 3). The older femkit's
-    request names the geometry's runner by the key it had, `person/drawing.py`, in its programs and its
-    command, and its `prepared.json` holds that request."""
-    (stage,) = stage_folders(jobs_of(prepped())["geometry"])
-    now, moved = runs.request_of(ctx(), stage), "programs/runners/drawing.py"
-    older = now.model_copy(update={key: ["person/drawing.py" if w == moved else w for w in getattr(now, key)]
-                                   for key in ("programs", "command")})
-    assert moved not in older.programs + older.command and moved in now.programs and moved in now.command
+@pytest.mark.parametrize("gone", ["a program femkit holds no more", "an environment femkit defines no more"])
+def test_prep_leaves_a_finished_stage_whose_run_script_can_no_longer_be_written_from_its_request(laplace, here, gone):
+    """Fails if prep, meeting a finished stage whose run script can no longer be written from its
+    request — its request naming a program femkit holds no more, or an environment it defines no more,
+    as an older femkit's observe stage names `postprocess` — refuses, fails or writes into it, rather
+    than leaving it as it is, zip and run script together (jobs.md § 3: "A stage whose request names a
+    program or a module femkit holds no more, or whose run script can no longer be written from its
+    request, is left as it is, zip and run script together"). The older femkit's request names the
+    geometry's runner by the key it had, `person/drawing.py`, in its programs and its command; or a
+    case's observe stage, behind its finished stages, enters the environment by the name it had. Its
+    `prepared.json` holds that request, and that environment."""
+    jobs = jobs_of(prepped())
+    if gone == "a program femkit holds no more":
+        job = "geometry"
+        (stage,) = stage_folders(jobs[job])
+        now, moved = runs.request_of(ctx(), stage), "programs/runners/drawing.py"
+        older = now.model_copy(update={key: ["person/drawing.py" if w == moved else w for w in getattr(now, key)]
+                                       for key in ("programs", "command")})
+        assert moved not in older.programs + older.command and moved in now.programs and moved in now.command
+    else:
+        job = "size-0.1m-elmer"
+        kit.finished_run(stage_folders(jobs["geometry"])[0])
+        *before, stage = stage_folders(jobs[job])
+        for folder in before:
+            kit.finished_run(folder)
+        now = runs.request_of(ctx(), stage)
+        older = now.model_copy(update={"environment": "postprocess"})
+        assert "programs/runners/observing.py" in now.programs and older.environment not in catalogue.environments(ctx())
+    ahead = stage_folders(jobs[job])
     text = folders.request_text(ctx(), older)
     (stage / files().name("request")).write_text(text)
     held = kit.prepared_of(stage)
-    held["request"] = persist.digest(text)
+    held["request"], held["environment"] = persist.digest(text), older.environment
     persist.write_json(stage / files().name("prepared"), held)
     kit.finished_run(stage)
     kept = {n: (stage / n).read_bytes() for n in (files().name(one) for one in ("zip", "script", "prepared"))}
-    assert stage_folders(jobs_of(prepped())["geometry"]) == [stage]      # prep done, the same stage, its one folder
+    assert stage_folders(jobs_of(prepped())[job]) == ahead      # prep done, the same stages, each its one folder
     assert {n: (stage / n).read_bytes() for n in kept} == kept
     assert state_of(stage) == "finished"
 
@@ -708,7 +726,7 @@ def test_ngsolves_solve_of_a_components_own_mesh_links_the_very_mesh_its_convers
     conversion read (jobs.md § 2: "So … NGSolve's solve of a component's own mesh reads the very mesh
     its conversion read"; workflow.md § 2.3: "A stage that takes it takes it from the run the
     conversion's run took it from")."""
-    root = kit.stand_in_machine(tmp_path, tripwire_dir, {env: {} for env in ("gmsh", "ngsolve", "postprocess")})
+    root = kit.stand_in_machine(tmp_path, tripwire_dir, {env: {} for env in ("gmsh", "ngsolve", "toolbox")})
     machine("local", root)
     kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
                 "[outputs]\nmesh = { order = 1 }\n\n[groups]")

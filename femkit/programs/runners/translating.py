@@ -1,5 +1,6 @@
 """femkit's runner of an output translator (workflow.md § 2.4): a translator's `translate.py` run on
-the standard forms of one case it takes, in `postprocess`, as the translate stage's program:
+the standard forms of one case it takes, in the environment its stage runs in (jobs.md § 1.3), as
+the translate stage's program:
 
     python translating.py SCRIPT TRANSLATE ATTRIBUTES DEFS RETURNED ROLE=PATH ...
 
@@ -33,7 +34,7 @@ malformed call exits 2.
 
 A program run in the stage's job with `documents.py`, `store.py`, the binding function and the
 message renderer, `sentence.py`, travelling with it (framework.md § 1): the standard library, what
-`postprocess` provides, and those.
+that environment provides, and those.
 """
 
 import os

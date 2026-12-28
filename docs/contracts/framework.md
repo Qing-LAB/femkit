@@ -1052,7 +1052,7 @@ RUN LAYER, the workstation's run folder
 
   jobs             geometry                         the one geometry stage, in gmsh
                    size-0.1m-elmer  … ×3            mesh (gmsh) → convert (elmer) → solve (elmer)
-                                                    → read (postprocess) → observe (postprocess)
+                                                    → read (toolbox) → observe (toolbox)
                    size-0.1m-ngsolve … ×3           mesh (ngsolve) → solve (ngsolve) → read → observe
   each job         run by bash job.sh, here or copied anywhere, or by femkit job launch: the same records
 

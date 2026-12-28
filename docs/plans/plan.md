@@ -86,7 +86,7 @@ chain behind it, each step with its layer and its owner, is
 | 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each row of the engine's map whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
 | 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the geometry job, then of each case's job, each offered by its stages' states once what it reads has finished, every job ending with that next step ([ADR 0032](../decisions/0032-one-job-per-case.md)) | with each case's meshing, each case's solve stage in that engine, running its loop — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, each in its case's job | built for Elmer and NGSolve, one job per case; the jobs layer under them, J |
 | 11 | `job launch\|status\|cancel` through SLURM | submits, watches, cancels what prep wrote | M4; built on a workstation (line 7) |
-| 12 | `job launch` of each case's job (line 10); `result show S --engine E`, `result compare S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `postprocess` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words; where the study's validation card is on, each validation's notices, for information alone | `result show`, `case show` and `result compare` built; the jobs layer, J; the notices, H |
+| 12 | `job launch` of each case's job (line 10); `result show S --engine E`, `result compare S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `toolbox` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words; where the study's validation card is on, each validation's notices, for information alone | `result show`, `case show` and `result compare` built; the jobs layer, J; the notices, H |
 | 13 | looks at a case's fields: their own figures, drawn by `observe.py`; a quick look in the page | the figures kept as declared outputs and shown with the case; the field as a surface the engine's parser's read makes, drawn by vtk.js — coloured, turned, cut by a plane; ParaView for the rest | V |
 | 14 | analyses | the cross-engine check — an analysis of two engines' solves of one study's cases — a spectrum's resonance and linewidth, the spectrum an observable over a case's loop; fields to ParaView; a convergence study the person's own, mesh sizes on a study's axis computed in their script | M9 |
 | 15 | the bowtie | the mesh, padding and layer ladder converged and cross-checked; then wavelength, gap, water or air; then tunneling | after M9 |
@@ -282,6 +282,16 @@ has not given yet; such an item is built only after it.
       and its files' keys, the run's messages' `step(name)`
       (translation.md § 12.4) and the run-status record's `steps`, where
       the glossary keeps "step" for a study's physics step.
+    - From the environment's rename to `toolbox`: the environments a
+      Laplace study in Elmer runs in, written four times in the tests
+      (`SOLVING` in `test_api.py`, `ENVIRONMENTS` in `test_jobs.py`,
+      `SOLVED` in `test_workflow.py`, `STAGED` in
+      `test_prep_definitions.py`), where `testing.md` § 3 keeps each
+      fixture more than one file uses in `tests/kit.py`; and the engine
+      tests that run a read, translate or observe stage's program naming
+      its environment (`test_ngsolve_solve.py`'s NGSolve read,
+      `test_person.py`'s observe and translate runners), where
+      `test_elmer.py` takes it from the run layer's table.
     S.
 
 **The translation, the rest (T)**
@@ -1071,7 +1081,7 @@ the whole page against `conventions.md` § 2.1.
 **Purpose.** The person sees a case's solution without leaving femkit for
 the first look (the person's decision, 2026-11-28; § 6): (a) **their own
 figures** — their `observe.py` draws them with matplotlib, in
-`postprocess`, each a declared output of their observables part, kept in
+`toolbox`, each a declared output of their observables part, kept in
 the observe stage's run beside `observables.nc` and shown on the page with
 the case; and (b) **a quick look in the page** — vtk.js draws a surface
 that the engine's parser's read makes from its result file (the VTU
@@ -1093,13 +1103,13 @@ page.
 
 **Measured** (2026-11-28): no femkit environment holds VTK — no `vtk`,
 `vtk-base` or `pyvista` in `femkit`, `femkit-elmer`, `femkit-gmsh`,
-`femkit-model_prep`, `femkit-ngsolve`, `femkit-postprocess` or
-`femkit-web`; meshio 5.3.5 is in `femkit-elmer`, `femkit-ngsolve` and
-`femkit-postprocess`, and reads and writes VTU in plain Python; vtk.js is
-not in `frontend/package.json` — Kitware's separate JavaScript library,
-running in the browser alone, using no installed VTK. Not measured: that
-vtk.js draws a surface given as VTP polydata and does not read a VTU
-volume — the step measures it first.
+`femkit-model_prep`, `femkit-ngsolve`, `femkit-toolbox` (then named
+`femkit-postprocess`) or `femkit-web`; meshio 5.3.5 is in `femkit-elmer`,
+`femkit-ngsolve` and `femkit-toolbox`, and reads and writes VTU in plain
+Python; vtk.js is not in `frontend/package.json` — Kitware's separate
+JavaScript library, running in the browser alone, using no installed
+VTK. Not measured: that vtk.js draws a surface given as VTP polydata and
+does not read a VTU volume — the step measures it first.
 
 **Builds**: a figure as a declared output of an observables part — its
 function in `observe.py`, its file and format, its check that the file was
@@ -1113,7 +1123,7 @@ vtk.js added to `frontend/` once the person approves the dependency.
 **Open** — settled when the step starts, not in T: the surface translator's
 way — meshio, already installed, a 2-D mesh being a surface already and a
 3-D one's outer faces extracted; or VTK's Python geometry filter, a new
-package in `postprocess`, an environment change the person approves; and
+package in `toolbox`, an environment change the person approves; and
 the surface's file format, by what vtk.js is measured to draw.
 
 **Acceptance.** A case of `laplace_square` in each engine showing on the
@@ -1367,7 +1377,7 @@ These are waiting, each the person's, each to be written into the contract
 named with it:
 
 - **Seeing a case's fields** (the person, 2026-11-28): the person's own
-  figures, drawn by their `observe.py` with matplotlib in `postprocess`,
+  figures, drawn by their `observe.py` with matplotlib in `toolbox`,
   declared outputs shown on the page with the case; and a quick look in the
   page, vtk.js drawing a surface the engine's parser's read makes from the
   engine's result file — coloured by a quantity, turned, cut by a plane —

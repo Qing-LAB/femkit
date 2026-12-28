@@ -1,5 +1,6 @@
 """femkit's observe program (models.md §§ 5.2, 10.1): an observables part's `observe.py` run on one
-case's finished solve, in `postprocess`, as the observe stage's program:
+case's finished solve, in the environment its stage runs in (jobs.md § 1.3), as the observe
+stage's program:
 
     python observing.py SCRIPT OBSERVE ATTRIBUTES DEFS VALUES RETURNED SHARED ROLE=PATH ...
 
@@ -41,7 +42,7 @@ It exits 0 when it ran through, whatever its functions did; a malformed call exi
 
 A program run in the stage's job with `documents.py`, `store.py`, the binding function and the
 message renderer, `sentence.py`, travelling with it (framework.md § 1): the standard library, what
-`postprocess` provides, and those.
+that environment provides, and those.
 """
 
 import os

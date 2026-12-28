@@ -14,7 +14,7 @@ where your projects live — and where femkit keeps its own files.
 flowchart LR
     G["git clone<br/>~/femkit"] --> B["bash scripts/install-env.sh bootstrap"]
     B --> C["control environment femkit<br/>(femkit's own Python)"]
-    B --> E["conda environments<br/>femkit-elmer, femkit-ngsolve, femkit-gmsh,<br/>femkit-model_prep, femkit-postprocess"]
+    B --> E["conda environments<br/>femkit-elmer, femkit-ngsolve, femkit-gmsh,<br/>femkit-model_prep, femkit-toolbox"]
     B --> L["~/.local/bin/femkit:<br/>femkit in every shell with ~/.local/bin on its path"]
     B --> H["~/.local/share/femkit:<br/>femkit's home, its own files"]
     B --> R["this machine's record"]
@@ -63,7 +63,7 @@ femkit names each `femkit-…`:
   the same way on a small geometry of known size, with the packages your
   projects add for those scripts (below);
 - the `model_prep` environment, where the functions of your
-  `definitions.py` run (chapter 3), and the `postprocess` environment, where
+  `definitions.py` run (chapter 3), and the `toolbox` environment, where
   your observables scripts run — numpy, scipy, matplotlib, netCDF4, xarray
   and meshio, and the packages your projects add (below);
 - **this machine's record**: what femkit measured about the machine — its
@@ -160,7 +160,7 @@ femkit-elmer             /home/you/miniforge3/envs/femkit-elmer
 femkit-gmsh              /home/you/miniforge3/envs/femkit-gmsh
 femkit-model_prep        /home/you/miniforge3/envs/femkit-model_prep
 femkit-ngsolve           /home/you/miniforge3/envs/femkit-ngsolve
-femkit-postprocess       /home/you/miniforge3/envs/femkit-postprocess
+femkit-toolbox           /home/you/miniforge3/envs/femkit-toolbox
 ```
 
 ## Every day
@@ -569,7 +569,7 @@ Each step of a calculation runs in an environment of its own: a project's
 definitions in `model_prep`, and each of a case's stages where chapter 7
 says, by the route of the engine you choose when you prep the study.
 `bootstrap` installs and checks the five default environments, `elmer`,
-`ngsolve`, `gmsh`, `model_prep` and `postprocess`. These commands look after
+`ngsolve`, `gmsh`, `model_prep` and `toolbox`. These commands look after
 them afterwards:
 
 ```bash
@@ -680,19 +680,19 @@ Your scripts run in femkit's environments:
 - your geometry scripts (chapter 3, `geometry.py`) run in `gmsh`, which
   holds Gmsh and numpy;
 - the scripts that compute your observables (chapter 3, `observe.py`) run
-  in `postprocess`, which holds numpy, scipy, matplotlib, netCDF4, xarray
+  in `toolbox`, which holds numpy, scipy, matplotlib, netCDF4, xarray
   and meshio.
 
 A project whose scripts need more lists them once in its project file, in
 `packages` (chapter 3): a conda package by its name, or a small table naming
 a conda or a pip package with the name a script imports it by. The list
 names no environment: every environment your scripts run in takes it, `gmsh`
-and `postprocess`, and never `model_prep`, where `definitions.py` runs on
+and `toolbox`, and never `model_prep`, where `definitions.py` runs on
 what femkit ships. A copy of the project carries them. Each machine
 installs them:
 
 ```bash
-femkit env install gmsh postprocess
+femkit env install gmsh toolbox
 ```
 
 This installs each environment's own set, and every conda package any

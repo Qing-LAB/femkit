@@ -55,10 +55,11 @@ channel = ["-c", "https://conda.anaconda.org/{channel}"]
 # control environment from control.txt (envs.md § 8.2).
 from_file = ["--file", "{file}"]
 create_from_lock = ["{exe}", "create", "-y", "-n", "{name}", "--file", "{file}", "--no-default-packages", "--override-channels"]
-# A package a project adds is delivered into `postprocess` as it stands (envs.md § 4.1): installed
-# from the declared channels alone, the person's set aside as a create sets them aside, every
-# package already there frozen, so a project's package only adds. Measured on conda 26.7.1 by a dry
-# run into femkit-postprocess (2026-11-28): scikit-image installed new, nothing updated or downgraded.
+# A package a project adds is delivered into each environment that takes the projects' packages, as
+# it stands (envs.md §§ 3.6, 4.1): installed from the declared channels alone, the person's set
+# aside as a create sets them aside, every package already there frozen, so a project's package only
+# adds. Measured on conda 26.7.1 by a dry run into femkit-toolbox, then named femkit-postprocess
+# (2026-11-28): scikit-image installed new, nothing updated or downgraded.
 install = ["{exe}", "install", "-y", "-n", "{name}", "--override-channels", "--no-pin", "--freeze-installed"]
 export_lock = ["{exe}", "list", "--explicit", "--md5", "-n", "{name}"]
 remove = ["{exe}", "remove", "--all", "-y", "-n", "{name}", "--override-channels"]
