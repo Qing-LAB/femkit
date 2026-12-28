@@ -64,8 +64,9 @@ femkit names each `femkit-…`:
   projects add for those scripts (below);
 - the `model_prep` environment, where the functions of your
   `definitions.py` run (chapter 3), and the `toolbox` environment, where
-  your observables scripts run — numpy, scipy, matplotlib, netCDF4, xarray
-  and meshio, and the packages your projects add (below);
+  your translators' and observables' scripts run — numpy, scipy,
+  matplotlib, netCDF4, xarray and meshio, and the packages your projects
+  add (below);
 - **this machine's record**: what femkit measured about the machine — its
   cores, memory, GPUs, and on a cluster its scheduler and queues;
 - the **format pages**, in the checkout's `docs/formats/`: every key of
@@ -679,9 +680,9 @@ Your scripts run in femkit's environments:
 
 - your geometry scripts (chapter 3, `geometry.py`) run in `gmsh`, which
   holds Gmsh and numpy;
-- the scripts that compute your observables (chapter 3, `observe.py`) run
-  in `toolbox`, which holds numpy, scipy, matplotlib, netCDF4, xarray
-  and meshio.
+- the scripts that translate your results and compute your observables
+  (chapter 3, `translate.py` and `observe.py`) run in `toolbox`, which
+  holds numpy, scipy, matplotlib, netCDF4, xarray and meshio.
 
 A project whose scripts need more lists them once in its project file, in
 `packages` (chapter 3): a conda package by its name, or a small table naming
@@ -699,10 +700,8 @@ This installs each environment's own set, and every conda package any
 project under your projects root lists, in one solve; then each pip package,
 by the environment's own pip.
 
-`project check` checks what `observe.py` imports before anything runs. What a
-geometry script imports is not checked before it runs yet: a package
-missing from `packages` stops the script with Python's own message, in its
-run's log.
+`project check` checks what each of your scripts imports — `geometry.py`,
+`translate.py` and `observe.py` — before anything runs.
 
 Adding a package to a project later leaves the environment as it is.
 `femkit env list` says it lacks a package your projects add, and `femkit

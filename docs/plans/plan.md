@@ -16,8 +16,9 @@ consistency shown, before any physical study (§ 4, the bowtie; its data,
 § 8).
 
 **The person's model.** The person writes every part of a project — its
-definitions, geometry script, materials, physics, mesh recipe, studies, and
-observables with their script — in their own editor, and femkit changes none
+definitions, geometry script, materials, physics, mesh recipe, studies,
+the translators that turn one standard form into another, and observables
+with their script — in their own editor, and femkit changes none
 of it. femkit starts
 them from one set of project templates, checks what they wrote, and says
 exactly what is wrong and what would be right. Then it turns the project into calculations:
@@ -32,9 +33,10 @@ A study is prepped, for Elmer or for NGSolve, into every stage folder its
 cases need: the shared geometry; the engine's meshing, Gmsh's then
 ElmerGrid's conversion for Elmer, Netgen's for NGSolve; the solve, its
 input rendered from femkit's conventions with each value's origin above its
-line, and checked; the read into a standard form; and the person's observe
-stage. These run as the study's jobs, the geometry job and one job for each
-case, each ending with the next.
+line, and checked; the read into a standard form; the person's output
+translators, each turning one standard form into another; and the
+person's observe stage. These run as the study's jobs, the geometry job
+and one job for each case, each ending with the next.
 `laplace_square` and `layered_capacitor` each solve to its exact field in
 both engines
 ([ADR 0027](../decisions/0027-the-translation.md),
@@ -80,11 +82,11 @@ chain behind it, each step with its layer and its owner, is
 | 3 | `project demos`, to see the examples work first; `project new bowtie --from laplace_square`, a template, or `--from` a project of theirs | places the demos under `demos/`, an out-of-date one replaced, the person's own files moved aside; copies a template or project whole, never over an existing project; on a new root, seeds the global material library | built |
 | 4 | writes each part as text — in their own editor, or the page's when the project is remote — the manual beside them: a study, naming no engine, with a validation card where they want femkit to report what the tools made; an observables part — `observables.toml` and `observe.py` — naming the studies it reads; `material import` brings a refractiveindex.info file in as a new material | each key of a template carries its help as its schema states it, the file's head naming the manual's chapter once | built; the validation card, H |
 | 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first error is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
-| 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study, a part it uses or an observables part that reads it, or while an observables part does not load | built |
+| 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study, a part it uses, an observables part that reads it or a translator of the project's that serves it, or while an observables part does not load | built |
 | 7 | `job launch` on what prep wrote, or `bash job.sh` in a job's folder, with no femkit installed; `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages — the geometry in the study's own job, each mesh in its case's — with `--engine`, the engine's own route for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it | built on a workstation, for Elmer and NGSolve, NGSolve's from a component's own mesh too; its review's fixes J; the page's workflow view, G |
 | 8 | `study match STUDY --engine E` | says for each element whether the chosen engine's map writes it, or why the engine lacks it. A line the engine lacks holds back only the solves it concerns, already at `study prep`; every written line is shown in the solve's preview | `study match`, T's slice 5; the hold at prep and each stage's outcomes in `case show` and on its card, built |
 | 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each row of the engine's map whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
-| 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the geometry job, then of each case's job, each offered by its stages' states once what it reads has finished, every job ending with that next step ([ADR 0032](../decisions/0032-one-job-per-case.md)) | with each case's meshing, each case's solve stage in that engine, running its loop — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, each in its case's job | built for Elmer and NGSolve, one job per case; the jobs layer under them, J |
+| 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the geometry job, then of each case's job, each offered by its stages' states once what it reads has finished, every job ending with that next step ([ADR 0032](../decisions/0032-one-job-per-case.md)) | with each case's meshing, each case's solve stage in that engine, running its loop — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — the read of its results, a translate stage for each translator of the project's that the parts reading the study need, and an observe stage for each case and each observables part that reads the study, each in its case's job | built for Elmer and NGSolve, one job per case; the jobs layer under them, J |
 | 11 | `job launch\|status\|cancel` through SLURM | submits, watches, cancels what prep wrote | M4; built on a workstation (line 7) |
 | 12 | `job launch` of each case's job (line 10); `result show S --engine E`, `result compare S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `toolbox` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words; where the study's validation card is on, each validation's notices, for information alone | `result show`, `case show` and `result compare` built; the jobs layer, J; the notices, H |
 | 13 | looks at a case's fields: their own figures, drawn by `observe.py`; a quick look in the page | the figures kept as declared outputs and shown with the case; the field as a surface the engine's parser's read makes, drawn by vtk.js — coloured, turned, cut by a plane; ParaView for the rest | V |
@@ -126,10 +128,10 @@ checklist.
 
 ## 4. The road
 
-T, the translation, is under way on the bowtie's path: its slices 1 and 2
-are built. H, validation, follows T's slice 3; J, the jobs that run what T
-makes, follows T; G runs beside them, and V, seeing a case's fields,
-follows T and G. The checklist below orders every open item.
+T, the translation, is under way on the bowtie's path: its slices 1 to 3
+are built. H, validation, comes next; J, the jobs that run what T makes,
+follows T; G runs beside them, and V, seeing a case's fields, follows T
+and G. The checklist below orders every open item.
 The translation comes first (the person, 2026-11-28): how a study's
 stage folders group into jobs can only be defined once those folders are
 complete for each engine and proven, so the jobs layer's parked fixes are
@@ -161,15 +163,11 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **15b**, the builder (§ 3's "one builder"): its acceptance, slice 3
-   built by it, is under way.
-2. [ ] **16**, slice 3: step 5, the slice's close, next (§ 4, T,
-   "Slice 3"); then **18b**, H,
-   and **17**, slice 4; then **18**, slice 5; **18c**, the science checks;
-   **18d**, axisymmetric electrostatics.
-3. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
+1. [ ] **18b**, H, and **17**, slice 4; then **18**, slice 5; **18c**, the
+   science checks; **18d**, axisymmetric electrostatics.
+2. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
-4. [ ] **22 M4**, M8, M9, R4, the bowtie.
+3. [ ] **22 M4**, M8, M9, R4, the bowtie.
 
 ### The checklist (the person, 2026-11-29: "a reasonable itemized checklist to finish in the logical priority and complexity and dependency")
 
@@ -296,75 +294,7 @@ has not given yet; such an item is built only after it.
 
 **The translation, the rest (T)**
 
-15b. [ ] The builder, § 3's "one builder", whose acceptance, slice 3 built
-    by it, is under way (the person, 2026-12-21, asking that the writer
-    "understand the api/framework requirement with project specific
-    information so the code quality can be better"; 2026-12-24: "add it to
-    the plan between step 10 and slice 3", its stress "do not reinvent the
-    wheel", "framework level design when it is the right way to do it and
-    unified api practice", "handcraft code should be checked to see if
-    duplication, redundancy and obosolete residue should be addressed at
-    framework level"; the same day: "we need to open flexibility when a
-    api design or framework has not been established yet, so the builder
-    would have its power to follow best practice and software engineering
-    methods to properly create needed framework and unify api", "the
-    builder would also have the power to bring counter argument if during
-    development it finds inconsistency or potential issues, or possible
-    ways to optimize/simplify the design"): the one helper that edits a
-    step, a documents step or a code step, built outside this repository;
-    femkit's facts reach it from femkit's own documents, never from its
-    own text.
-    - *The wheel first:* before writing a function, table, constant or
-      message, it finds what already does that job, by what it does, not
-      by a name: `framework.md` § 5's one way for the concern, the core,
-      the declared tables and the schema, the earlier tool's way, the
-      tool's own command; it extends that to serve every caller, never a
-      second beside it.
-    - *The framework level where that is the right way:* where the piece is
-      one case of a general need (several callers, one decision at several
-      sites, a branch on a name, a slot the framework already has), a
-      declaration, a typed value or one function every caller uses, never
-      a patch at the site.
-    - *Where nothing is established yet:* where no contract states a
-      framework or an API for the concern, so each site that needs it does
-      it by hand, it creates the one the need calls for by good engineering
-      practice — the need whole, the lowest owner, the interface first,
-      data rather than branches, every copy in reach unified onto it — its
-      rule written into the owning contract and its row into `framework.md`
-      § 5 in the same change, reported as created and read by the person
-      before it lands (`conventions.md` § 1). A change to what a contract
-      already states, built or not, is the person's: it brings it back.
-    - *One API shape:* new code takes its neighbours' shape; two shapes for
-      one job become one.
-    - *Handcrafted code checked:* each file it writes or touches read whole
-      for a rule spelled twice, two ways of one job and residue nobody
-      reads; fixed at the framework level within the step's reach, the rest
-      written where the plan keeps it, with where and why: drift on 14m's
-      list, a framework debt in § 7 (§ 7's head).
-    - *Its counter-arguments:* an inconsistency, a problem the design will
-      meet in the person's use, or a simpler design, argued in its report
-      with its evidence; it never acts on its own argument, and builds the
-      agreed design meanwhile, unless the problem makes a piece wrong.
-    - It follows, in this order, the person's — what they keep for themselves
-      (`conventions.md` § 6: environment changes, cluster submissions, history
-      and authorship) and their decisions — then femkit's documents, then its
-      procedure; where its brief and a contract disagree beyond what the agreed
-      design changes, it stops that piece and brings it back. It reads the
-      step's contract sections whole, makes each edit by `conventions.md` § 1's
-      order, changes only the answers its brief lists, writes only the tests
-      the step's test design lists, and reports each piece with what it found
-      and extended, and what it created, removed or left for 14m's list or
-      § 7. Its brief follows one template: the step and its kind, the
-      person's words, the premise, the agreed design, what changes for the
-      person, the acceptance, what is out of reach, the test design and the
-      tree, with no house rule repeated.
-
-    *Acceptance:* slice 3 built by it. S.
-16. [ ] Slice 3: the layered capacitor in both engines, in five steps
-    (§ 4, T, "Slice 3"), built by 15b's builder: its build is 15b's
-    acceptance. M.
-17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
-    16. L.
+17. [ ] Slice 4: a field as a formula and as data, `charged_square`. L.
 18. [ ] Slice 5: the match and the proof. A proof is checked by kind, but a
     map's rows are per level and choice: so a benchmark's `exercises` names
     a kind's level, or its choice, where the kind has rows at more than
@@ -374,7 +304,7 @@ has not given yet; such an item is built only after it.
 18b. [ ] H: the validation card, a study's `[validation]`, whose
     validations run beside the stages they look at and report notices, for
     information alone (`contracts/validation.md`, ADR 0038; the person,
-    2026-12-22). The first: `mesh-sizes`. After 16. M.
+    2026-12-22). The first: `mesh-sizes`. M.
 18c. [ ] The science checks, last: each engine's accuracy on exact answers,
     and Elmer against NGSolve. Every accuracy assertion and tolerance of
     14b, 14e, the slices and the engine tier is this item's; each keeps its
@@ -586,31 +516,7 @@ builder and one review (§ 3).
 **Built in five slices, in order**, each a chain that runs end to end before
 the next starts, each with its own acceptance and the manual's chapters it
 reaches. `study match`, `case match` and the proof are slice 5's. Slices
-1 and 2 are built.
-
-**Slice 3 — `layered_capacitor`**: the layered capacitor, in both engines,
-with what an interface, a body's material and a reading part's own
-translators need. Its potential solves in both engines already; this slice
-adds the rest. The person agreed its five steps on 2026-12-24 ("go
-ahead"). They are built in series, each with its acceptance; the slice's
-acceptance is theirs. Steps 1 to 4 are built: the documents; the demo
-computing its five values in both engines; a mistake in the person's
-files refusing prep, held back the engine's alone, the state `blocked`, a
-job's open stages and one row for each observe stage that gave no values;
-and the translate stage, its runner and the person's translators.
-
-- *Materials and groups in the input*: each body's properties taken at the
-  case under each engine's own map (`materials.md`
-  § 8; ADR 0027 decision 25); a condition on an interface, written where
-  the group's dimension puts it in each engine's input. Read as built:
-  `materials.md` § 8 marks nothing unbuilt, and Elmer's map has its
-  `interface` row. Step 5's runs confirm it in both engines.
-
-5. [ ] **The slice's close**: both demos prepped and run in Elmer and in
-   NGSolve through femkit, confirming the first bullet in both engines;
-   the manual brought to what the slice built, its pieces in *Open*,
-   below; items 15b and 16 struck. *Acceptance:* for `layered_capacitor`
-   in Elmer and in NGSolve, slice 1's chain. S–M.
+1 to 3 are built.
 
 **Slice 4 — the field-formula and field-data benchmarks**: the third
 template, `charged_square`, in both engines.
@@ -719,6 +625,13 @@ reaches read against its code by the review with nothing left differing.
   their check when they load and their forms served as file types
   (`workflow.md` §§ 2.2, 2.4; `definitions.md` § 2.2; `web.md` § 8.1),
   come with the first one femkit ships, when a written need asks for one.
+- **A translator's keys' place in the manual**: chapter 3's section on
+  the translators a project brings explains `takes` and `gives` beyond
+  their sentences, so each states that section in its `manual`, as the
+  fields the manual explains of every other part kind do (`core.md` § 2),
+  the section chosen with the person; and an observable's `takes.forms`
+  help names a form a translator gives beside `form/nodes`, as a
+  translator's `takes` help does.
 - **Marked not built in the contracts, held here**: the store's
   provenance naming the environment and the run that computed a study's
   kept values (`models.md` § 3); a complex field's formula or array, where
@@ -747,20 +660,16 @@ reaches read against its code by the review with nothing left differing.
   dated quotes of the person moved to the ADRs that record them (docs/README
   D4); the "newest finished run" of ADRs 0022 and 0025's status lines brought
   to the one wording, the newest run, which must be finished.
-- **The manual**, brought along by each slice: chapter 3's translators
-  your project brings; and `result compare`'s
-  example printed by the layered capacitor's real comparison, with its
-  mesh column, the groups
-  `low`, `middle` and `high` its scripts read, which no demo's script read
-  with results before (slice 3); a field's formula and data, and chapter
-  2's templates with `charged_square` among them (slice 4); proving an
-  engine on a fresh machine — `formulation verify`, the benchmark jobs
-  launched, `formulation record` and its outcome, the benchmarks as
-  accuracy on easy exact problems — and `study match` (slice 5); a
-  geometry chapter, with worked examples of a geometry script, a meshing
-  script's pass-through among them, each run by the basic or engine tier
-  so none goes stale (`geometry.md` § 2); per-command manual chapters, once
-  `api.md` § 4 says so; `schema docs` and `web build` run again with each.
+- **The manual**, brought along by each slice: a field's formula and data,
+  and chapter 2's templates with `charged_square` among them (slice 4);
+  proving an engine on a fresh machine — `formulation verify`, the
+  benchmark jobs launched, `formulation record` and its outcome, the
+  benchmarks as accuracy on easy exact problems — and `study match`
+  (slice 5); a geometry chapter, with worked examples of a geometry
+  script, a meshing script's pass-through among them, each run by the
+  basic or engine tier so none goes stale (`geometry.md` § 2);
+  per-command manual chapters, once `api.md` § 4 says so; `schema docs`
+  and `web build` run again with each.
 - **Left by R1** (2026-12-02): Elmer's `full` and `Axi Symmetric` measured
   — which coordinate Elmer takes as the radius, for axes `x` and `y`; what
   Elmer writes on several ranks measured, and whether the outputs check
@@ -814,8 +723,7 @@ with its tools; its stage taking from the stage it looks at, which nothing
 takes from; notices with no grade, shown in `case show`, on its stage's
 card, and once for each stage on the page's one stack of notifications.
 
-**Needs** T's slice 2, the mesh layer's stages as they stand now. It is
-built after slice 3 (checklist 16), in the plan's order.
+**Needs** T's slice 2, the mesh layer's stages as they stand now.
 
 **Carries:**
 - the card in the study's schema; its object type in the project layout,

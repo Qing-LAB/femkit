@@ -135,8 +135,9 @@ page. Each names the chapter that explains it in full.
    demos, the templates, a copy of one of your own projects; renaming a
    project, the trash, a project as one zip, and a file sent from the page.
 3. [Write each part](3-write-each-part.md) — the project file, a material,
-   a component, the physics, a mesh recipe, a study, and observables, each
-   with a whole example and a mistake.
+   a component, the physics, a mesh recipe, a study, the translators your
+   project brings, and observables, each with a whole example and a
+   mistake.
 4. [Check it](4-check-it.md) — reading `project check`: errors, warnings
    and notes, the file and key of each, what would be right; the project as
    a graph; editing a file on the page.
@@ -240,7 +241,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | demo | a template placed in your projects root, under `demos/`, to open, check and run | 2 |
 | trash | the projects root's `.trash/`, where `project remove` moves a project | 2 |
 | project | a folder of small files that describe your calculations; its project file is `project.toml` | 2, 3 |
-| part | one file of a project, or one folder of files: the project file, a material, a component, a physics, a mesh recipe, a study, an observables part | 3 |
+| part | one file of a project, or one folder of files: the project file, a material, a component, a physics, a mesh recipe, a study, a translator, an observables part | 3 |
 | key | one setting in a file, `name = value`; `assign.high.material` is `material` under `[assign.high]` | 3 |
 | definition | a named number with its unit, in the project file: written as a value, or computed by a function in `definitions.py` | 3 |
 | component | one geometry: its script, `geometry.py`, and `component.toml`, which says what the script reads and the groups it promises | 3 |
@@ -254,12 +255,13 @@ of the files it gives you — uses these words, each for one thing alone.
 | case | one calculation on its own geometry and mesh: your study's settings at one point of the axes your geometry script or mesh recipe is handed, with its loop | 5 |
 | loop | a case's axes that only its solve is handed — a voltage, a material's dataset: each set of their values is solved in turn, inside the case's one solve, on its one mesh | 5, 7 |
 | set | one combination of the loop's values, named by them, `bias-2V`; your observables are kept over the loop | 5, 7 |
+| translator | your `translate.py`, and the file naming the standard forms it takes and the one it gives, `translator.toml`: it turns one standard form into another your observables read, such as the potential along a line; femkit ships none yet | 3 |
 | observables part | your `observe.py`, and the file naming what it computes from each solved case | 3 |
 | observable | a number or an array your function computes from each solved case | 3, 7 |
 | result | a case's observables, as `result show` shows them | 7 |
 | finding | something `project check` says about your files: an error (`x`), a warning (`!`) or a note (`-`) | 4 |
 | port | a connector on a card on the page, a dot a wire plugs into: a key of your file that names another part or a group, named by its group, or by its key; a stage's card has one dot each side, where every file it takes or gives meets | 1 |
-| stage | one piece of a case's sequence — its geometry, mesh, solve, the engine's read of it, or your observables — that runs one tool in a folder of its own, its stage folder | 7 |
+| stage | one piece of a case's sequence — its geometry, mesh, solve, the engine's read of it, a translator of yours, or your observables — that runs one tool in a folder of its own, its stage folder | 7 |
 | route | an engine's stages, from the geometry to the solve: Elmer meshes with Gmsh, converts the mesh with ElmerGrid, then solves; NGSolve meshes with Netgen, then solves | 3, 7 |
 | job | what one script runs, from the job's own folder: the geometry job, or one case's stages after its geometry, in order — its mesh, its solve running its loop, its observables — named by the case's values and the engine, `size-0.05m-elmer` | 7 |
 | geometry job | the job that makes a study's geometries, shared by every case and engine: `runs/<study>/<machine>/jobs/geometry/`, launched first | 7 |
@@ -267,7 +269,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | run | one go of a stage or a job, kept in a folder of its own with its logs | 7 |
 | solver phase | a piece of a solve's work as its engine reports it — Elmer's assembly and solve of each solver, a piece femkit's main loop names — which `job status` and `case show` count while a solve runs | 7 |
 | run script | `run.sh`, one stage's script, which `study prep` writes in the stage folder and each run of the stage executes; a job's script is `job.sh` | 7 |
-| standard form | what every engine's read of a solve gives, the same whatever engine solved it: `form/nodes`, the solution at the mesh's nodes, which your `observe.py` reads | 3, 7 |
+| standard form | a solve's results in one file, the same whatever engine solved it, known by its type, `form/` and its name: `form/nodes`, the solution at the mesh's nodes, which every engine's read gives, or one a translator of yours gives; your `observe.py` reads each by its type | 3, 7 |
 | tables | `tables.toml`, your case as femkit writes it for an engine that solves by femkit's own program, today NGSolve: each value under the section that says how it applies, with where it comes from above it | 7 |
 | main loop | `main.py`, femkit's own program that solves a case from its tables, the same for every case and for every engine that solves by it, today NGSolve | 7 |
 | solve entry | `solve.py`, the program such an engine's solve runs: it starts the main loop with the engine's own library and its module for each physics | 7 |

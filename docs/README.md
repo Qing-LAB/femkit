@@ -225,7 +225,8 @@ Moving or merging a document is a review, not a file move:
   restoring, a project as one zip, and a file uploaded from the page.
 - [`manual/3-write-each-part.md`](manual/3-write-each-part.md) — each part of
   a project, a whole example and a mistake for each: the project file, a
-  material, a component, the physics, a mesh recipe, observables, a study.
+  material, a component, the physics, a mesh recipe, the translators a
+  project brings, observables, a study.
 - [`manual/4-check-it.md`](manual/4-check-it.md) — reading `project check`:
   states and their words, errors, warnings and notes, `right:` and the choices; the project
   as a graph; a file edited on the page, what the change does shown before
@@ -240,9 +241,9 @@ Moving or merging a document is a review, not a file move:
   refractiveindex.info.
 - [`manual/7-run-a-study.md`](manual/7-run-a-study.md) —
   running a study: what a case is apart from how it runs, the stages each
-  case needs in the engine chosen — its geometry, mesh, solve and
-  observables — `study prep` and `study flow`, each solve's input with
-  where each value comes from, the geometry job and each case's job, by
+  case needs in the engine chosen — its geometry, mesh, solve, the read,
+  your translators and observables — `study prep` and `study flow`, each
+  solve's input with where each value comes from, the geometry job and each case's job, by
   `job launch` or `bash job.sh`, a second machine, a solve that failed or
   did not converge, where a solve is while it runs, `result show`,
   `result compare` and `case show`.

@@ -94,7 +94,7 @@ on the page shows, and beside it its **state**, which the word stands for:
 | *up to date* | `complete` | the file reads, and nothing is wrong with it; a warning or a note leaves a part up to date |
 | *needs attention* | `errors` | the file reads, and `project check` found an error in it |
 | *needs attention* | `unloadable` | the file cannot be read; its findings say why |
-| *needs attention* | `uses_errors` | a study whose own file is fine, but a part it uses, or an observables part that reads it, cannot be read or has an error, or any observables part cannot be read; the error stays on that part, and the study is `complete` again once that part is fixed |
+| *needs attention* | `uses_errors` | a study whose own file is fine, but a part it uses, or an observables part that reads it, cannot be read or has an error, a translator of yours that serves it has an error, or any observables part cannot be read; the error stays on that part, and the study is `complete` again once that part is fixed |
 
 For each study, the last column names the engines that can solve it
 (chapter 3). The study names none itself; you choose one when you prep it —
@@ -123,7 +123,7 @@ Each finding opens with its mark:
 
 | mark | kind | means |
 |---|---|---|
-| `x` | **error** | something is wrong: `study prep` refuses every study that uses this file, or that this observables file reads, until it is fixed |
+| `x` | **error** | something is wrong: `study prep` refuses every study that uses this file, that this observables file reads, or that this translator serves, until it is fixed |
 | `!` | **warning** | probably not what you meant, though it stops no calculation but its own: a file femkit ignores, a study the project file does not name |
 | `-` | **note** | something to know: a value not computed yet, or what was left out |
 

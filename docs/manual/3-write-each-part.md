@@ -6,9 +6,10 @@
 tests run each example and hold it to what femkit prints
 
 A project is made of **parts**: each is one file you write in your own
-editor — or, for a geometry and for observables, a folder of a file and a
-script — and each says one thing: the shared definitions, a material, a
-geometry, the physics, a mesh recipe, a study that puts them together, and
+editor — or, for a geometry, a translator and observables, a folder of a
+file and a script — and each says one thing: the shared definitions, a
+material, a geometry, the physics, a mesh recipe, a study that puts them
+together, a translator that turns a solve's results into another form, and
 the observables computed from each solved case. No file names a solver: you
 choose the one that solves a study when you prep it (chapter 5). This
 chapter goes through each kind, using the two templates of chapter 2, and
@@ -222,9 +223,9 @@ unit = "V"
   used, and `project check` says so.
 - `packages`, shown commented out: the packages your scripts need beyond
   what femkit's environments hold — your geometry scripts beyond Gmsh and
-  numpy, your observables scripts beyond numpy, scipy, matplotlib, netCDF4,
-  xarray and meshio. One list, naming no environment: every environment
-  your scripts run in takes it.
+  numpy, your translators' and observables' scripts beyond numpy, scipy,
+  matplotlib, netCDF4, xarray and meshio. One list, naming no
+  environment: every environment your scripts run in takes it.
 
   Each conda package is written by its name: `packages = ["pint"]`. A
   package a script imports by another name is written as a small table:
@@ -240,7 +241,7 @@ unit = "V"
   otherwise than one every run already holds — a module of Python's
   standard library, `project`, or femkit's own — or `project check` says
   so at the zip, `reserved-name`. Any module of Python's standard library
-  is there for your geometry and observables scripts too.
+  is there for your geometry, translator and observables scripts too.
 - `[definitions]`: the project's shared values, each by its name a small
   table — `type`, the number's kind (`int`, `float` or `complex`); `unit`,
   any unit femkit reads or a product of them (`nm`, `F/m`), `1` for a plain
@@ -1243,9 +1244,9 @@ memory = "1G"
   engine's own stages run there with its solve — Netgen's meshing for
   NGSolve, and the conversion of a Gmsh mesh for either engine — so a GPU
   machine needs only that one of the engine's two. Its geometry, Gmsh's
-  meshing, the read and the observe stages run where they always do. In Elmer, the solve's own
-  run cuts the mesh for its `ranks`, so a changed `ranks` makes no stage
-  anew.
+  meshing, the read, the translate and the observe stages run where they
+  always do. In Elmer, the solve's own run cuts the mesh for its `ranks`,
+  so a changed `ranks` makes no stage anew.
 - `[meshing]`: `resources` alone, what each geometry, mesh and conversion
   stage asks, each one process — so it asks for one core and far less time
   than a solve.
@@ -1384,6 +1385,277 @@ key a study may hold — its steps, numerics, axes, the axes that step
 together, the resources of its solve, its meshing and its observables, and
 each engine's own options — is listed with its help in the [parts' format
 page](../formats/parts.md).
+
+## Translators your project brings — `translators/<name>/`
+
+Your observables — the values your `observe.py` computes from each solved
+case (Observables, below) — read the solve's results in a **standard
+form**: one file, the same whatever engine solved the case. Every engine's
+read gives the first, `form/nodes`, the solution at the mesh's nodes. Where
+your observables need the solution in another form, such as the potential
+along a line or on a grid, a **translator** of yours makes it. A translator
+takes one or more standard forms and gives another, which your observables
+then read as they read `form/nodes`. Every chain of translators starts at
+`form/nodes`, so it is the same in every engine, and one translator serves
+them all. femkit ships no translator of its own yet: each is your project's.
+
+```mermaid
+flowchart LR
+    R["each engine's read"] -->|"form/nodes"| T["translators/along_line/<br/>translator.toml + translate.py"]
+    T -->|"form/along_line"| O["observables/layer_fields/<br/>observables.toml + observe.py"]
+    R -->|"form/nodes"| P["observables/layer_potentials/<br/>and layer_energies/"]
+```
+
+A translator is a folder of two files: `translator.toml`, which names the
+forms it takes and declares the one it gives, and `translate.py`, its
+function. This one, `along_line`, gives the potential at 100 points along
+the slab, halfway up, from its left side to its right:
+
+<!-- write ~/femkit-projects/layers/translators/along_line/translator.toml -->
+```toml
+schema = 1
+takes = ["form/nodes"]
+
+[gives."form/along_line"]
+file = "along_line.nc"
+format = "the potential at 100 points along the slab, halfway up, from x = 0 to x = length"
+says = "the potential along a line"
+
+[gives."form/along_line".form]
+over = "point"
+coordinates = { s = "m" }
+variables = { potential = "V" }
+```
+
+- `takes`: the standard forms its function reads, each by its **type**:
+  `form/nodes`, or the type of a form another translator of yours gives.
+- `[gives."form/<name>"]`: the one form it gives, by its type, `form/`
+  then a name of yours: here `form/along_line`. Your observables, and your
+  other translators, take it by that type. It holds:
+  - `file`: the name of the file the translator's stage writes;
+  - `format`: what the file holds, in your words;
+  - `says`: what the page says of a wire carrying the form;
+  - `form`: what femkit holds the file to. `over` is the dimension its
+    values lie along, here `point`. `coordinates` names each coordinate
+    along it, with its unit: here `s`, the distance along the line, in
+    metres. `variables` names each value, with its unit: here `potential`,
+    in volts. Each unit is the SI unit the file holds its values in. A form
+    whose values lie in groups, as `form/nodes`' do, also names `groups`,
+    the coordinate of the groups' names, and `membership`, the value that
+    says whether each one lies in each group: both, or neither.
+
+<!-- write ~/femkit-projects/layers/translators/along_line/translate.py -->
+```python
+import numpy
+import xarray
+from scipy.interpolate import griddata
+
+import project.definitions as defs
+
+
+def translate(source):
+    """The potential at 100 points along the slab, halfway up, from its left side to its right."""
+    s = numpy.linspace(0, defs.length, 100)                        # in metres, along the line
+    with xarray.open_dataset(source.forms["form/nodes"]) as nodes:  # the solve's values at its nodes
+        potential = numpy.where(s < defs.interface,
+                                along(nodes, defs.groups.low.name, s),
+                                along(nodes, defs.groups.high.name, s))
+    return xarray.Dataset({"potential": ("point", potential, {"units": "V"})},
+                          coords={"s": ("point", s, {"units": "m"})})
+
+
+def along(nodes, group, s):
+    """The potential at each point of the line, by linear interpolation over the nodes of one layer,
+    `group`, alone: the triangles between every node could cross the interface, where the field
+    changes."""
+    inside = nodes["in_group"].sel(group=group).values.astype(bool)
+    points = numpy.column_stack([nodes["x"].values[inside], nodes["y"].values[inside]])
+    line = numpy.column_stack([s, numpy.full_like(s, defs.height / 2)])
+    return griddata(points, nodes["potential"].values[inside], line, method="linear")
+```
+
+- `translate(source)`: its one function, which femkit calls for each set
+  of the case's loop. `source.forms["form/nodes"]` is the file of a form
+  its `takes` names, which xarray opens. It returns an xarray Dataset in
+  the form it gives, in SI units, each coordinate and value with its
+  `units` as `form` states it.
+- It reads every other value through `defs`, as `observe.py` does
+  (Observables, below), except what the engine was given, `defs.engine`:
+  a translator is the same in every engine. This one reads the slab's
+  lengths and each layer's own name, so it interpolates over the nodes of
+  one layer at a time, never across the interface.
+- The file may hold only imports and functions. It may import what
+  `observe.py` may: what `toolbox` holds, the packages its project lists
+  in `packages`, any module of Python's standard library, and femkit's
+  store and its comparison. `project check` reads it without running it.
+
+An observables part takes the form by its type, in `takes.forms`, as the
+layered capacitor's parts take `form/nodes`; Observables, below, explains
+each of its keys. This one gives the field in the first layer, from the
+potential's slope along the line there:
+
+<!-- write ~/femkit-projects/layers/observables/layer_fields/observables.toml -->
+```toml
+schema = 3
+studies = ["potential_distribution"]
+
+# the field in the first layer, from the potential along the line
+[observables.field_low]
+function = "field_low"
+type = "float"
+unit = "V/m"
+
+[observables.field_low.takes]
+forms = ["form/along_line"]
+```
+
+<!-- write ~/femkit-projects/layers/observables/layer_fields/observe.py -->
+```python
+import xarray
+
+
+def field_low(case):
+    """The field in the first layer, from the potential's slope along the line there."""
+    with xarray.open_dataset(case.forms["form/along_line"]) as line:  # what `along_line` gives
+        s, potential = line["s"].values, line["potential"].values
+    return float(-(potential[1] - potential[0]) / (s[1] - s[0]))     # in V/m, as declared
+```
+
+```console
+$ femkit project check --project layers
+[project check] `layers`: every part loads and checks
+  section      part                          file                                           shows       state     engines that can solve it
+  Definitions  project                       project.toml                                   up to date  complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date  complete
+  Component    component:slab                components/slab/component.toml                 up to date  complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date  complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date  complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            up to date  complete  elmer, ngsolve
+  Results      translator:along_line         translators/along_line/translator.toml         up to date  complete
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
+  Results      observables:layer_fields      observables/layer_fields/observables.toml      up to date  complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
+```
+
+`project check` lists the translator under Results, before the
+observables parts that read what it gives.
+
+**Its stage.** For each case, `study prep` writes a **translate stage** for
+each translator that the observables reading the study need: here one,
+for `layer_fields`. It comes after the case's read, or after the
+translator it takes from, and before the observe stage that reads it, in
+the case's job (chapter 7). It runs in `toolbox`, with your project's
+packages, as `observe.py` does, and asks what the study's `[observe]`
+asks (A study, above). femkit holds what `translate` returns to the `form`
+its `translator.toml` declares before it writes the file. A Dataset that
+lacks a coordinate or a value the form names, holds one in another unit,
+or holds a value that is no finite number fails the stage's run, as an
+error in your function does. Its reason names the translator, the study
+and the case's point — `no axis` here, since the study varies nothing —
+and no file is written, for any set of the loop. The observe stage that
+reads it then does not run. With `potential`'s `units`
+returned as `mV`, `job status` of the translate stage says beside its run:
+
+```text
+exit 0; its check did not hold: `translator:along_line`: for `potential_distribution` at `no axis`: `potential` is not over `point` in `V`
+```
+
+**A form no chain reaches.** Each form your observables or your
+translators take must be given: by every engine's read, `form/nodes`, or
+by a translator whose own forms are given in turn. One that is not —
+misspelled, say — is an error, `no-such-form`:
+
+<!-- edit ~/femkit-projects/layers/observables/layer_fields/observables.toml -->
+```diff
+ [observables.field_low.takes]
+-forms = ["form/along_line"]
++forms = ["form/along_lien"]
+```
+
+```console
+$ femkit project check --project layers
+[project check] `layers`: 1 error; the first is the next step
+  section      part                          file                                           shows            state        engines that can solve it
+  Definitions  project                       project.toml                                   up to date       complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
+  Component    component:slab                components/slab/component.toml                 up to date       complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
+  Results      translator:along_line         translators/along_line/translator.toml         up to date       complete
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
+  Results      observables:layer_fields      observables/layer_fields/observables.toml      needs attention  errors
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
+  x no read and no translator gives `form/along_lien`; did you mean `form/along_line`?
+      observables/layer_fields/observables.toml, line 11: observables.field_low.takes.forms
+      right: `["form/along_line"]`
+```
+
+`right:` gives the key put right. One finding names every form at the key
+that no chain reaches. Put it back:
+
+<!-- edit ~/femkit-projects/layers/observables/layer_fields/observables.toml -->
+```diff
+ [observables.field_low.takes]
+-forms = ["form/along_lien"]
++forms = ["form/along_line"]
+```
+
+**One translator for each form.** Two translators giving one form would be
+two chains to it. A copy of `along_line`, made to try another line before
+its form is renamed:
+
+```console
+$ cp -r ~/femkit-projects/layers/translators/along_line ~/femkit-projects/layers/translators/along_side
+$ femkit project check --project layers
+[project check] `layers`: 1 error; the first is the next step
+  section      part                          file                                           shows            state        engines that can solve it
+  Definitions  project                       project.toml                                   up to date       complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
+  Component    component:slab                components/slab/component.toml                 up to date       complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
+  Results      translator:along_line         translators/along_line/translator.toml         up to date       complete
+  Results      translator:along_side         translators/along_side/translator.toml         needs attention  errors
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
+  Results      observables:layer_fields      observables/layer_fields/observables.toml      up to date       complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
+  x `form/along_line` is given by `translator:along_line` too: one translator gives each form
+      translators/along_side/translator.toml, line 4: gives."form/along_line"
+```
+
+The later of the two by name has the error, `chain-twice`, at its `gives`.
+Give it a form of its own, such as `form/along_side`, or remove it:
+
+```console
+$ rm -r ~/femkit-projects/layers/translators/along_side
+```
+
+A translator giving a form femkit gives itself, such as `form/nodes`, is an
+error at its `gives` too, `reserved-name`: give the form another name.
+
+**An error stops the studies it serves.** While a translator has an error,
+`study prep` refuses each study whose observables read what it gives,
+directly or through other translators, and writes nothing, as for an
+observables part's error; so do `study flow`, `result show` and `result
+compare` of that study (chapter 7). `project check` shows the study
+`uses_errors`, as above. A translator whose form no observables part
+reads, directly or through other translators, stops nothing.
+
+This chapter's project goes on without them:
+
+```console
+$ rm -r ~/femkit-projects/layers/translators ~/femkit-projects/layers/observables/layer_fields
+```
+
+Its keys: the `TranslatorPart`, `Artifact` and `StandardForm` tables of
+the [parts' format page](../formats/parts.md).
 
 ## Observables — `observables/<name>/`
 
@@ -1530,8 +1802,9 @@ forms = ["form/nodes"]
     coordinate — `dims = { x = "m" }`, a profile along a line;
   - `[observables.<name>.takes]`: `forms`, the forms of the solve's
     output its function reads, `form/nodes` — the solution at the mesh's
-    nodes, the same whatever engine solved it. Every other value it reads
-    through `defs` (below).
+    nodes, the same whatever engine solved it — or one a translator of
+    yours gives (above). Every other value it reads through `defs`
+    (below).
 
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_potentials/observe.py
@@ -1681,18 +1954,20 @@ Its functions run after each case's solve, in a stage of their own
 (chapter 7), and read what `defs` holds and the standard forms of the
 solve's output its `takes` names: `form/nodes`, the solution at the mesh's
 nodes, which every engine's parser gives, so one `observe.py` serves every
-engine. The Laplace template's `potential_centre` reads the potential at
-the square's centre from it, interpolating between the nodes. This
-template's functions read the nodes of one group alone, a layer or the
-interface, picked by its name: each potential by interpolating between
-them, and each layer's energy by summing ½ ε |∇φ|² over triangles built
-from them, with SciPy.
+engine, or a form your translators give from it (above). The Laplace
+template's `potential_centre` reads the potential at the square's centre
+from `form/nodes`, interpolating between the nodes. This template's
+functions read the nodes of one group alone, a layer or the interface,
+picked by its name: each potential by interpolating between them, and
+each layer's energy by summing ½ ε |∇φ|² over triangles built from them,
+with SciPy.
 
-**femkit's store and its comparison.** `observe.py` and `definitions.py`
-may import two modules of femkit's, by their full names, written as you
-like: `femkit.programs.store`, whose `read` takes the bytes of one of
-femkit's netCDF files — a study's kept definitions, a case's observables —
-and gives what it holds as plain Python data, and `femkit.programs.compare`,
+**femkit's store and its comparison.** `observe.py`, `translate.py` and
+`definitions.py` may import two modules of femkit's, by their full names,
+written as you like: `femkit.programs.store`, whose `read` takes the bytes
+of one of femkit's netCDF files — a study's kept definitions, a case's
+observables — and gives what it holds as plain Python data, and
+`femkit.programs.compare`,
 whose `compare` takes two files as `read` gives them and compares them value
 by value, as `result compare` does:
 
@@ -2033,8 +2308,9 @@ enters it — `bash run.sh --dry-run` there prints how — with
 `python geometry.py geometry.xao`. It reads the values that folder's
 `values.json` holds, as femkit's own run does (chapter 7 shows where a
 stage's folder is), and a read of a name the folder does not hold stops at
-once, naming it. `observe.py` or `definitions.py`, importing femkit's store
-or its comparison, finds them in `.femkit/python` too, by the same names.
+once, naming it. `observe.py`, `translate.py` or `definitions.py`,
+importing femkit's store or its comparison, finds them in `.femkit/python`
+too, by the same names.
 To run a stage again, `bash run.sh` stays the one way.
 
 ## Your own files — `custom/`

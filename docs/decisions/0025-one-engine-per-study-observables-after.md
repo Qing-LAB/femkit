@@ -11,8 +11,8 @@ study names no engine, the engine is chosen when the study is solved, and
 no study is built on another. Built: a study naming no engine, `study prep
 --engine`, the observables part and the order, and the solve and observe
 stages in Elmer (plan § 4, T, slice 1) and in NGSolve (checklist item
-14g). Not built yet: the translate stages (plan § 4, T); studies feeding
-studies (after M9).
+14g), and the translate stages, which run a project's own translators (T's
+slice 3). Not built yet: studies feeding studies (after M9).
 
 It amends:
 

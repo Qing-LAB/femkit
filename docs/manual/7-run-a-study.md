@@ -10,17 +10,18 @@ needs, in the engine you choose: its **geometry**, built by your
 component's script; its **mesh**, made from that geometry the way the
 engine's **route** says; its **solve**; the engine's **read** of what the
 solve wrote, into the one standard form every engine gives; and its
-**observables**, computed by your `observe.py` from that form. Each of these
-is a **stage**: one piece of a case's sequence, which runs one tool in a
-folder of its own, its **stage folder**, under the project's
-`runs/<study>/<machine>/`, kept with everything it made. Each runs in the
-environment one table femkit ships says its tool runs in
-(`femkit/data/jobs/tools.toml`): in Elmer, the geometry and Gmsh's mesh in `gmsh`,
-ElmerGrid's conversion and the solve in `elmer`, the read and the
-observables in `toolbox`; NGSolve's are below. The geometry is built
-once for every engine; everything after it is the engine's own, so solving
-in a second engine never touches the first one's stages, and nothing one
-study changes ever reaches another.
+**observables**, computed by your `observe.py` from that form, or from the
+form a translator of yours gives from it, in a **translate** stage between
+them (chapter 3). Each of these is a **stage**: one piece of a case's
+sequence, which runs one tool in a folder of its own, its **stage folder**,
+under the project's `runs/<study>/<machine>/`, kept with everything it
+made. Each runs in the environment one table femkit ships says its tool
+runs in (`femkit/data/jobs/tools.toml`): in Elmer, the geometry and Gmsh's
+mesh in `gmsh`, ElmerGrid's conversion and the solve in `elmer`, the read,
+your translators and the observables in `toolbox`; NGSolve's are below.
+The geometry is built once for every engine; everything after it is the
+engine's own, so solving in a second engine never touches the first one's
+stages, and nothing one study changes ever reaches another.
 
 ```mermaid
 flowchart LR
@@ -824,6 +825,33 @@ Each engine meshed the square its own way here, Gmsh for Elmer and Netgen
 for NGSolve, so the last digits differ. A component whose script writes its
 own mesh (chapter 3) gives both engines the very same mesh.
 
+The layered capacitor's scripts read three groups, its two layers `low`
+and `high` and the interface between them, `middle` (chapter 3). Its
+demo, run in both engines, has one case, at `no axis`, since its study
+varies nothing, and its comparison has a column for each group:
+
+```text
+[result compare] `potential_distribution` in `elmer` and `ngsolve`: 1 case compared
+  case          point    observable        elmer                      ngsolve                     difference    relative size
+  c305c38dbda3  no axis  energy_high       1.416670051008001e-12 J/m  1.4166700510080059e-12 J/m  -4.9e-27 J/m  3.4588152664860062e-15
+  c305c38dbda3  no axis  energy_low        5.666680204032e-12 J/m     5.6666802040319945e-12 J/m  5.5e-27 J/m   9.705859166159753e-16
+  c305c38dbda3  no axis  potential_high    0.8999999999999999 V       0.8999999999999997 V        2e-16 V       2.2222222222222224e-16
+  c305c38dbda3  no axis  potential_low     0.3999999999999999 V       0.3999999999999997 V        2e-16 V       5.000000000000001e-16
+  c305c38dbda3  no axis  potential_middle  0.8 V                      0.7999999999999996 V        4e-16 V       5e-16
+each engine's solve of each case compared
+  case          engine   converged     low  high  middle
+  c305c38dbda3  elmer    yes           22   22    4
+  c305c38dbda3  ngsolve  not reported  14   14    4
+```
+
+Each engine meshed the slab its own way, Gmsh for Elmer and Netgen for
+NGSolve, so their counts differ: each layer holds 22 elements in Elmer's
+mesh and 14 in NGSolve's. The interface holds 4 in both, the segments of
+each mesh along it. The five values differ only in the last digits of a
+double: the exact potential is linear in each layer, so first-order
+elements reproduce it on any mesh
+([its benchmark](../science/electrostatics.md), § 9.1).
+
 An array is compared point by point where both engines hold it at the same
 coordinates: its row gives its largest difference, and a line under the
 rows says where it lies. As with `result show`, the first digits of a
@@ -866,11 +894,12 @@ warnings reads:
 
 Each such solve reads *needs attention*, held back, in `study flow`,
 `case show` and on the page, each with the warning prep gave — the line
-and its reason — and `case show` says its lines `unsupported`. The read
-and observe stages that take from it read *needs attention* too,
-`blocked`, and offer what it offers. Its case's job names it held back and
-runs it not, nor the stages that take from it; it runs every other stage. Its
-one next step is the study's prep, asking for the engine — `ENGINE` above
+and its reason — and `case show` says its lines `unsupported`. The
+stages that take from it, directly or through another — its read,
+translate and observe stages — read *needs attention* too, `blocked`, and
+offer what it offers. Its case's job names it held back and runs it not,
+nor the stages that take from it, directly or through another; it runs
+every other stage. Its one next step is the study's prep, asking for the engine — `ENGINE` above
 — among the others whose map takes every line of the case, here Elmer
 alone, the one choice the page offers; where none does, it offers no step,
 and the line is yours to change. A material on a face is such a line in
@@ -1049,11 +1078,12 @@ femkit study flow --project square potential_distribution --engine elmer
 ```
 
 A mistake stops the study until you fix it. While a part the study uses,
-or an observables part that reads it, has an error, or any observables
-file cannot be read, `study prep` refuses and writes nothing, and so do
-`study flow`, `result show` and `result compare` of that study: each names
-the part to fix (chapter 4). What already ran stays where it is, and shows
-again once the part is fixed.
+an observables part that reads it, or a translator of yours that serves it
+(chapter 3) has an error, or any observables file cannot be read, `study
+prep` refuses and writes nothing, and so do `study flow`, `result show`
+and `result compare` of that study: each names the part to fix
+(chapter 4). What already ran stays where it is, and shows again once the
+part is fixed.
 
 ## A study's name
 
