@@ -299,7 +299,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   | `either` | the field, or the list of fields, of which, with this one, a request takes exactly one, as `env install` takes `NAMES...` or `--all`. Two of them given clash, as `contradicts` says, and none given is refused by the same check ([`api.md`](api.md) § 4.1) |
   | `for` | the one type of its object a field belongs to, when the other types never hold it |
   | `stated` | a field a file may leave out while it is being written. `project check` asks for it, and `study prep` requires it. What a material's dataset rests on is one ([`materials.md`](materials.md) § 3) |
-  | `choices` | the declaration whose names a field takes: `importers`, `environments`, `templates`, `meshers` or `engines`. It is read when a help or a refusal is built (`provide` and `choices` above; [`api.md`](api.md) § 6) |
+  | `choices` | the declaration whose names a field takes. The registry provides what gives each declaration's names ([`api.md`](api.md) § 6). They are read when a help or a refusal is built (`provide` and `choices` above) |
   | `upload` | a request field whose value arrives as a streamed body. At plan it holds the file's description. At apply it holds the same, with the stream beside it ([`api.md`](api.md) § 2.3) |
 
   A verb whose request names, by `contradicts` or `either`, a field it has
