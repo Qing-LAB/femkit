@@ -150,8 +150,9 @@ def section(file, anchor) -> str | None                 # that chapter's heading
                                                         # the chapter has no such section
 def provide(declaration, names) -> None                 # what gives a declaration's names now, for a field's
                                                         # `choices`: `names(ctx)`, asked under the context
-def choices(field, ctx) -> tuple[str, list[str]] | None # those names under `ctx`'s definitions, which the field's
-                                                        # help and refusal name (definitions.md § 2.2). Asking
+def choices(field, ctx) -> tuple[str, list[str]] | None # those names under `ctx`'s definitions (definitions.md
+                                                        # § 2.2), asked by the field's help, its refusal and the
+                                                        # page's list of operations (api.md § 6). Asking
                                                         # without a context is a defect
 def help_findings(text, model, declared=lambda path: None, manual=None) -> list[HelpFinding]
                                                         # where a template of a file `model` reads breaks the rule:
@@ -299,7 +300,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   | `either` | the field, or the list of fields, of which, with this one, a request takes exactly one, as `env install` takes `NAMES...` or `--all`. Two of them given clash, as `contradicts` says, and none given is refused by the same check ([`api.md`](api.md) § 4.1) |
   | `for` | the one type of its object a field belongs to, when the other types never hold it |
   | `stated` | a field a file may leave out while it is being written. `project check` asks for it, and `study prep` requires it. What a material's dataset rests on is one ([`materials.md`](materials.md) § 3) |
-  | `choices` | the declaration whose names a field takes. The registry provides what gives each declaration's names ([`api.md`](api.md) § 6). They are read when a help or a refusal is built (`provide` and `choices` above) |
+  | `choices` | the declaration whose names a field takes. The registry provides what gives each declaration's names ([`api.md`](api.md) § 6). The names are read when asked, never at import (`provide` and `choices` above) |
   | `upload` | a request field whose value arrives as a streamed body. At plan it holds the file's description. At apply it holds the same, with the stream beside it ([`api.md`](api.md) § 2.3) |
 
   A verb whose request names, by `contradicts` or `either`, a field it has
@@ -431,11 +432,11 @@ carries reads a sentence's template by it too.
 ## 3. Directories — `core/dirs.py`
 
 ```python
-def rule() -> HomeRule      # the home's rule, `homerule.FILE` in femkit/data/: the variable, its default, and
-                            # each folder's place, which the install script reads through its data (config.md
-                            # § 2; envs.md § 8). Loaded by its model through the one TOML reader
-                            # (`homerule.load`, `schema.load_toml`), from the checkout when first asked, never
-                            # at import
+def rule() -> HomeRule      # the home's rule (config.md § 2), `homerule.FILE` in femkit/data/: the variable,
+                            # its default, and each folder's place, which the install script reads through its
+                            # data (definitions.md § 2.2; envs.md § 8). Loaded by its model through the one
+                            # TOML reader (`homerule.load`, `schema.load_toml`), from the checkout when first
+                            # asked, never at import
 def home() -> Path          # FEMKIT_HOME (an empty value counts as unset), else the default under the home
                             # folder, ~/.local/share/femkit: the one root
 def folders() -> dict[str, Path]   # each folder of the home by its name, as home.toml declares it

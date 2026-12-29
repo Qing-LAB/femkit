@@ -299,13 +299,15 @@ has not given yet; such an item is built only after it.
     and E1, one document at a time. Among them is `design.md`'s execution
     row, which names the earlier tool as an origin. Where a rewrite takes
     out the person's words, a decision whose reason no ADR records gets it
-    in an ADR. Three are known:
+    in an ADR. Four are known:
     - an error in a reading part or in a project's translator refusing
       prep, with a form no chain of translators reaches being an error
       (`workflow.md` §§ 2.4, 6);
     - the name `toolbox` (`envs.md` § 3.1);
     - the generated pages named and marked as generated, so that they do not
-      mislead (`definitions.md` § 2.3).
+      mislead (`definitions.md` § 2.3);
+    - `config.toml` holding femkit's own behaviours alone, never a value a
+      project, a study or a job needs (`config.md` § 3.1).
 
     Each ADR's list of what it amends and its status agree with the other
     ADRs' statuses, both ways.

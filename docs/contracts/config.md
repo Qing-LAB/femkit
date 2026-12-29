@@ -2,9 +2,14 @@
 
 **Role:** contract
 **Status:** current; what is not built yet is marked so
-**Authority:** femkit's one root, `FEMKIT_HOME`, and the rule that places
-each folder in it; what femkit writes outside it, and which contract owns
-each; the user configuration, and the page's theme the person chooses
+**Authority:** this contract decides:
+
+- the five homes of what femkit keeps, and who writes each;
+- femkit's one root, `FEMKIT_HOME`, and the rule that places each folder in
+  it;
+- what femkit writes outside its home, and which contract owns each;
+- the user configuration, `config.toml`;
+- the page's theme the person chooses.
 
 ## The short version
 
@@ -27,8 +32,8 @@ each; the user configuration, and the page's theme the person chooses
 
 | home | holds | lives in | written by |
 |---|---|---|---|
-| shipped definitions | femkit's declarations, each listed once in [`definitions.md`](definitions.md) § 2.2 | the repository, `femkit/data/` | a femkit change, reviewed ([`definitions.md`](definitions.md)) |
-| user configuration | The person's choices for this machine. The page's theme the person chose. The three files of femkit's defaults that the person copies from, which femkit never reads | `<config>/config.toml`, `<config>/theme.toml` and `<config>/*.toml.default` | `config.toml`: the person, through `config init` or `config set`. `theme.toml`: the person alone, by hand (§ 3.3). The `.default` files: `config init` (§ 3.2) |
+| shipped definitions | femkit's declarations, each listed once in [`definitions.md`](definitions.md) § 2.1 | the repository, `femkit/data/` | a femkit change, reviewed ([`definitions.md`](definitions.md)) |
+| user configuration | The person's choices for this machine. The page's theme the person chose. The three files of femkit's defaults that the person copies from (§ 3.2) | `<config>/config.toml`, `<config>/theme.toml` and `<config>/*.toml.default` | `config.toml`: the person, through `config init` or `config set`. `theme.toml`: the person alone, by hand (§ 3.3). The `.default` files: `config init` (§ 3.2) |
 | machine records | measured facts of a machine, each named by the machine's name, which `--machine` takes | this machine's record, `<config>/machine.toml`; every other machine's record, `<config>/machines/<name>.toml` | `job probe`, run on that machine ([`jobs.md`](jobs.md)) |
 | install records | what was installed, and what its checks showed | inside each prefix, plus package locks under `<locks>` | the installer and the validator ([`envs.md`](envs.md) § 4) |
 | run files | the stages' and jobs' requests, scripts and runs | the study's run folder for one machine, in the project ([`projects.md`](projects.md) § 2) | their writers, as the jobs domain's catalogue declares them ([`jobs.md`](jobs.md)) |
@@ -45,36 +50,54 @@ credential.
 **One root.** Everything femkit writes on its own account lies in one folder,
 **femkit's home**, `<home>`. It is the folder `FEMKIT_HOME` names, else
 `~/.local/share/femkit`. No other variable chooses a place, and femkit
-consults no XDG variable. This is the person's decision
+consults no XDG variable
 ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md)
 decision 1).
+
+The home, and what femkit writes outside it, each with the contract that
+owns it:
+
+```mermaid
+flowchart LR
+    subgraph HOME["femkit's home: FEMKIT_HOME, else ~/.local/share/femkit"]
+        HF["every folder femkit uses,<br/>as femkit/data/home.toml declares it"]
+    end
+    subgraph OUT["outside the home"]
+        PR["the projects root, paths.projects:<br/>the projects and the demos, with their runs<br/>(projects.md)"]
+        subgraph PM["where the package manager keeps environments (envs.md)"]
+            EP["each environment's prefix,<br/>with femkit's install records in .femkit/<br/>and an opt-in step's hook"]
+            FP["femkit's own prefix: the launcher, bin/femkit,<br/>and in .femkit/ the link's record and the stamp"]
+        end
+        LN["the femkit link, &lt;bin&gt;/femkit<br/>(envs.md)"]
+        CK["the files femkit generates in its checkout<br/>(framework.md)"]
+    end
+    LN -->|"links to"| FP
+```
 
 **One declaration.** The home's rule is data, in `femkit/data/home.toml`. It
 states the variable, the default, each folder of the home with what it
 holds, and the folders whose every file `config path` lists. Its model is
 `HomeRule` (`core/homerule.py`), whose fields its format page shows
 ([`../formats/definitions.md`](../formats/definitions.md)), and
-`schema check` holds the file to it.
+`schema check` holds the file to it. Its readers are listed once, in
+[`definitions.md`](definitions.md) § 2.2.
 
 - Every folder femkit uses under the home is declared there, a folder inside
   one of the home's folders included. Code takes each folder from the
-  declaration, never by a name of its own (`dirs.folder`). `schema docs`
-  renders each folder, with its place and what it holds, into
-  [`../formats/home.md`](../formats/home.md).
+  declaration, never by a name of its own (`dirs.folder`).
+- `schema docs` renders each folder, with its place and what it holds, into
+  [`../formats/home.md`](../formats/home.md). This contract draws no second
+  tree of them.
 - Other documents write a folder of the home by its name in angle brackets:
   `<config>`, `<locks>`, `<cache>`, `<state>`, and `<runtime>` for this
   host's own folder under `run`, `<home>/run/<host>/`.
 - What each file in a folder holds, and who writes it, is its owning
-  contract's. This section points to it and draws no second tree.
-- The file's readers are listed once, in [`definitions.md`](definitions.md) § 2.2.
-  The install script needs the home before Python runs, for the control
-  environment's lock. It reads the home from its data, whose contents
-  [`envs.md`](envs.md) § 8 lists.
+  contract's.
 
 Two rules place what the folders hold:
 
 - **A log is not a cache.** `<cache>` holds what femkit can make or fetch
-  again, and may be emptied at any time; emptying it loses nothing else. So
+  again, and may be emptied at any time. Emptying it loses nothing else. So
   the logs live apart from it, in `<state>`, and are kept until the person
   deletes them.
 - **A running server's files are keyed by the host**, in `<runtime>`,
@@ -89,10 +112,12 @@ Two rules place what the folders hold:
   place. The one exception is the person's theme, a declared overlay over
   femkit's shipped theme (§ 3.3;
   [ADR 0029](../decisions/0029-the-persons-theme.md)).
-- **`FEMKIT_HOME` crosses every clean start.** So every program femkit starts
-  writes into the home it was started with: the web server's supervisor and
-  child, a check, a run script, and what the run script starts
-  (`process.toml`, [`envs.md`](envs.md) § 5).
+- **`FEMKIT_HOME` crosses every clean start** (`process.toml`,
+  [`envs.md`](envs.md) § 5). So every program femkit starts writes into the
+  home it was started with:
+  - the web server's supervisor and its child;
+  - a check;
+  - a run script, and what the run script starts.
 - **One logic for every run.** A test and a check by hand each give femkit a
   home of its own by setting `FEMKIT_HOME`. The manual's tool gives each
   session a home folder of its own, `HOME`, with `FEMKIT_HOME` unset, so
@@ -115,27 +140,25 @@ Two rules place what the folders hold:
 owned by the contract named:
 
 - **The projects root**, `paths.projects` in `config.toml` (§ 3;
-  [`projects.md`](projects.md) § 1). It holds the person's research data,
-  femkit's demos and every stage folder, job folder and run of a project
-  among them, in each study's run folder for a machine, wherever the person
-  keeps it ([`projects.md`](projects.md) § 2).
+  [`projects.md`](projects.md) § 1). It holds the person's research data and
+  femkit's demos, wherever the person keeps it. Every stage folder, job
+  folder and run of a project lies in that project, in its study's run
+  folder for the machine it is prepared for ([`projects.md`](projects.md) § 2).
 - **The environments.** Each lies where the package manager keeps it, never
   in a folder of femkit's ([`envs.md`](envs.md) § 3.1). Inside a prefix,
   femkit writes its install records under `.femkit/`
-  ([`envs.md`](envs.md) § 4.3), and an opt-in step's hook where the
-  manager runs one on entering the environment
+  ([`envs.md`](envs.md) § 4.3). It also writes an opt-in step's hook where
+  the manager runs one on entering the environment
   ([`envs.md`](envs.md) § 3.7).
 - **The `femkit` command.** Its launcher lies in femkit's own environment,
   `<prefix of femkit>/bin/femkit`. Beside it, in that prefix's `.femkit/`,
   lie the record of where the link lies and the stamp of the control
-  environment's lists ([`envs.md`](envs.md) §§ 2.4, 8.3). The launcher and
-  the link's record are carried across a rebuild of that environment
-  ([`envs.md`](envs.md) § 8.3).
+  environment's lists ([`envs.md`](envs.md) §§ 2.4, 8.3).
 - **The `femkit` link**, `<bin>/femkit`, which puts the command on the
   account's shell path. Only `env bootstrap` writes it.
   [`envs.md`](envs.md) § 8.3 states where it lies and its default.
 - **The files femkit generates in its checkout:** the install script's data,
-  the format pages, the page's generated inputs and the built page, each
+  the format pages, the page's generated inputs and the built page. Each is
   written from its one source by its own command. Git keeps only the
   install script's data ([`framework.md`](framework.md) § 5).
 
@@ -151,13 +174,18 @@ file and none of the package manager's settings
 ### 3.1 What it holds
 
 **What may be a key.** A key sets how femkit itself behaves on this machine,
-and nothing else: where it keeps the projects, how it builds and starts
-programs, and how its page takes uploads. A value that a project, a study or
-a job needs is the person's, in that project's files. It is never a key
-here, and never a command's flag ([`api.md`](api.md) § 4; the person,
-2026-12-02: "this should be femkit specific rather than project/task
-specific config"). A new key states which of femkit's own behaviours it
-sets.
+and nothing else:
+
+- where it keeps the projects;
+- how it builds and starts programs;
+- how its page takes uploads.
+
+A value that a project, a study or a job needs is the person's, in that
+project's files. It is never a key here, and never a command's flag
+([`api.md`](api.md) § 4). Where an environment lies is no key either: the
+package manager keeps femkit's environments where it keeps every other
+([`envs.md`](envs.md) §§ 3.1, 5.3). A new key states which of femkit's own
+behaviours it sets.
 
 **Where each fact lives.** Each key has a field of `UserConfig`
 (`femkit/config/settings.py`). These facts of the key are declared once, on
@@ -169,6 +197,8 @@ that field ([`core.md`](core.md) § 2):
 - for a key `config init` asks for, its question: its `ask` annotation;
 - what is measured here and shown beside its question (`beside`);
 - what `config init` proposes it from (`propose`, § 3.2);
+- for a list that a flag states empty, that flag and what an empty list
+  says (`empty`, § 3.2);
 - a value that would do (its `examples`). Every step that states the key
   shows it with the key's help;
 - its option's spelling, where the option is not spelled as the key's name
@@ -180,25 +210,40 @@ that field ([`core.md`](core.md) § 2):
   second copy of that text.
 
 The measurements a `beside` or a `propose` names are code, each written
-once. These read the facts on the field, and nothing restates them: the
-template's comments (§ 3.2), `config init`'s questions, `config show`, the
-command line's help, every step that states a key, and
-[`../formats/config.md`](../formats/config.md). The schema model is the
-authority for types and allowed values too. `activation.command` is held as
-written; which forms it may take, and where a form the manager lacks is
-refused, is [`envs.md`](envs.md) § 3.8. The table names what reads each key,
-not its help. How each key's value travels to what reads it is one link of
-the chain [`framework.md`](framework.md) § 7 tells whole.
+once. Each of these reads the facts on the field, and none restates them:
+
+- the template's comments (§ 3.2);
+- `config init`'s questions;
+- `config show`;
+- the command line's help;
+- every step that states a key;
+- [`../formats/config.md`](../formats/config.md).
+
+The schema model is the authority for types and allowed values too.
+`activation.command` is held as written. Which forms it may take, and where
+a form the manager lacks is refused, is [`envs.md`](envs.md) § 3.8.
+
+The table names what reads each key, not its help. How each key's value
+travels to what reads it is one link of the chain
+[`framework.md`](framework.md) § 7 tells whole.
 
 | key | what reads it |
 |---|---|
-| `paths.projects` | every project operation, which finds the projects root by it ([`projects.md`](projects.md) § 1). It is the person's decision ([ADR 0011](../decisions/0011-project-structure.md)) |
-| `build.cuda_architectures` | `env install`, for a build compiled for CUDA: only a GPU environment has one, and a plain environment never reads it ([`envs.md`](envs.md) § 3.5) |
+| `paths.projects` | every project operation, which finds the projects root by it ([`projects.md`](projects.md) § 1; [ADR 0011](../decisions/0011-project-structure.md) decision 1) |
+| `build.cuda_architectures` | `env install`, for a build compiled for CUDA. Only a GPU environment has one, and a plain environment never reads it ([`envs.md`](envs.md) § 3.5) |
 | `build.jobs` | `env install`, for every build's compile ([`envs.md`](envs.md) § 4) |
-| `activation.preamble` | `job probe --write`, which copies it into the machine record's `settings`; from there it reaches each folder's run script, by the path [`framework.md`](framework.md) § 7.2 tells |
+| `activation.preamble` | `job probe --write`, which copies it into the machine record's `settings`. From there it reaches each folder's run script, by the path [`framework.md`](framework.md) § 7.2 tells |
 | `activation.command` | The same path. A run script enters an environment by it, after the preamble ([`envs.md`](envs.md) § 5.4) |
 | both activation keys | Also read from `config.toml` by `env bootstrap`, for the lines it ends with where `femkit` is not on the shell's path ([`envs.md`](envs.md) § 7.3), and by `serve`, which starts the web server's child by them ([`web.md`](web.md) § 4) |
-| `web.upload_max_mb` | `project upload`. The key is the largest file one upload may send, in MB. It has one meaning: a file's size limit. While it is unset, every upload is refused, naming the key ([`projects.md`](projects.md) § 7). Its MB is the core's one megabyte, the binary `MiB` that `units.toml` counts memory in, and it is turned into bytes through the core's units ([`core.md`](core.md) § 11). One function, `settings.upload_limit`, reads it, in bytes, as each upload comes. Both the operation's refusal and the web adapter's cap on an upload's body use it ([`web.md`](web.md) § 5) |
+| `web.upload_max_mb` | `project upload`, and the web adapter's cap on an upload's body (below) |
+
+**`web.upload_max_mb`** is the largest file one upload may send, in MB. It
+has one meaning: a file's size limit. Its MB is the core's one megabyte, and
+it becomes bytes through the core's units ([`core.md`](core.md) § 11). One
+function, `settings.upload_limit`, reads it, in bytes, as each upload comes.
+Both the operation's refusal and the web adapter's cap on an upload's body
+use it ([`web.md`](web.md) § 5). While it is unset, every upload is refused,
+naming the key ([`projects.md`](projects.md) § 7).
 
 The web server's other keys are [`web.md`](web.md) § 5's: `[web.auth]`,
 `web.tls`, `web.trust_proxy` and `web.public_name`. They are not built yet
@@ -207,101 +252,98 @@ The web server's other keys are [`web.md`](web.md) § 5's: `[web.auth]`,
 Every key is optional in the file, and its absence has the one consequence
 its field states. Unknown keys are refused at load.
 
-`activation.preamble` and `activation.command` have no default, because
-nothing on the machine can reveal them. A login shell may have the manager
-on `PATH` through a module that a batch job does not load. A manager that
-answers here does not show that a batch job's shell can use it. So femkit
-proposes neither. The earlier tool proposed the manager's own hook as the
-preamble; femkit departs from it for this reason. Unset and `[]` are different answers for the preamble: unset
-means nobody has said, and `[]` means someone said nothing is needed. Which
-form works on a machine is [`envs.md`](envs.md) § 5.4.
+**The activation.** `activation.preamble` and `activation.command` have no
+default, because nothing on the machine can reveal them. A login shell may
+have the manager on `PATH` through a module that a batch job does not load.
+A manager that answers here does not show that a batch job's shell can use
+it. So femkit proposes neither. Unset and `[]` are different answers for the
+preamble: unset means nobody has said, and `[]` means someone said nothing
+is needed. Which form works on a machine is [`envs.md`](envs.md) § 5.4.
 
 ### 3.2 How it is made
 
-- `config init` writes the file from `femkit/data/templates/config.toml`,
-  the settings file's template, under [`projects.md`](projects.md) § 7's
-  rule:
-  - its first comment names the settings file's chapter of the manual,
-    `1-install.md`, once;
-  - the comment directly above each key is its help, as its field states it
-    (§ 3.1);
-  - every key the template leaves unset is shown commented out under its
-    help. A test holds this.
+`config init` makes the file and adds the keys it lacks. `config set`
+changes one key. `env bootstrap` runs `config init` first
+([`envs.md`](envs.md) § 7.3).
 
-  Like every changing command, it first shows its plan
-  ([`api.md`](api.md) § 3). The plan shows each key it will add, and where
-  the value came from. A value is either given or proposed:
+```mermaid
+sequenceDiagram
+    actor P as the person
+    participant I as config init
+    participant F as config.toml
+    participant D as the .default files
+    P->>I: config init, or env bootstrap, which runs it first
+    I->>F: read the keys the file holds
+    Note over I: each key the file lacks: given as an option,<br/>proposed from what is measured here,<br/>asked for, or left unset. Each value is checked by its field
+    I->>P: on a terminal, the question of each key it asks for
+    P->>I: an answer, or an empty one, which leaves the key unset
+    I->>P: the plan: each key it adds, where its value came from, and each file it writes to copy
+    P->>I: consent
+    I->>F: each key added, under its help
+    I->>D: each of the three, where it is absent or differs
+    I->>P: each key added, kept or unset, and each file created, kept or rewritten
+```
+
+- **From the template.** `config init` writes the file from
+  `femkit/data/templates/config.toml`, the settings file's template. The
+  template is written as every template is ([`projects.md`](projects.md) § 7): its head
+  names its chapter of the manual, `1-install.md`, once, and each key stands
+  under its help (§ 3.1), commented out where the template leaves it unset.
+- **The plan.** Like every changing command, `config init` first shows its
+  plan ([`api.md`](api.md) § 3). The plan shows each key it will add, and
+  where the value came from. A value is either given or proposed:
   - Given as an option: one option for each key, by its name or its `cli`
     spelling. A key whose field declares the flag that states it empty may
     be given by that flag (`InitRequest`, `config/requests.py`).
   - Proposed from what is found here, as the key's field says (§ 3.1). The
     GPU architectures the driver reports are measured.
 
+  The plan also warns of each key `config init` asks for that stays unset.
+  The warning says what that blocks and names the options, one step for
+  each form of the command.
+
   The person consents to the plan, and `--yes` is that consent. Or the
   person runs it again with an option to change a value. `config init`
-  reads this shell, its loaded modules and its GPUs, so where it is offered
-  is [`api.md`](api.md) § 2's.
+  reads this shell, its loaded modules and its GPUs, so it is offered on the
+  command line alone ([`api.md`](api.md) § 2.2).
 - **A default is never written.** A default applies while its key is unset.
   So an unattended run never fixes a value measured on one machine into the
   file for good. For example, `build.jobs` is the CPUs this process may use.
   On a cluster that is a login node's count, and inside an allocation it is
   the allocation's. A proposal is no default: while its key is unset,
   nothing applies. A proposal is written only when the person consents to
-  the plan that shows it. Where an environment lies is not a setting: the
-  package manager keeps femkit's environments where it keeps every other
-  ([`envs.md`](envs.md) §§ 3.1, 5.3).
-- `paths.projects` has no default: it is the person's decision
-  ([ADR 0011](../decisions/0011-project-structure.md)). While it is unset,
-  `config init` asks for it on a terminal. The question says what its
-  absence blocks: no project can be listed, made or opened. An empty answer
-  leaves it unset. `--projects` states it without the question. The folder
-  need not exist: `project demos` or the first `project new` makes it
-  ([`projects.md`](projects.md) § 1).
-- `activation.preamble` and `activation.command` are never proposed.
-  - While the preamble is unset, `config init` asks for its lines on a
-    terminal. Beside the question it shows the loaded modules, when the
-    shell lists them.
+  the plan that shows it.
+- **Questions.** Every question is asked as [`api.md`](api.md) § 3.1
+  states: never under `--yes` or `--dry-run`, and never without a terminal.
+  A key is asked for when its field declares its question (§ 3.1). Beside
+  the question stand the key's help, what is measured here for it, and what
+  its absence means. An empty answer leaves the key unset.
+- **`paths.projects`** has no default: where the person keeps their
+  projects is theirs to state, once, in `config.toml`
+  ([ADR 0011](../decisions/0011-project-structure.md) decision 1). While it
+  is unset, `config init` asks for it, saying what its absence blocks: no
+  project can be listed, made or opened. `--projects` states it without the
+  question. The folder need not exist: `project demos` or the first
+  `project new` makes it ([`projects.md`](projects.md) § 1).
+- **`activation.preamble` and `activation.command`** are never proposed
+  (§ 3.1).
+  - While the preamble is unset, `config init` asks for its lines. Beside
+    the question it shows the loaded modules, when the shell lists them.
   - While the command is unset, `config init` asks for it. Its help says it
     is one of the forms the manager's kind declares (§ 3.1), with examples.
-  - The preamble's question also takes `none`: it sets the list empty, as
-    `--no-preamble` does. The question says so. Any key whose field
-    declares the flag that states it empty is asked so ([`api.md`](api.md)
-    § 3.1).
-  - An empty answer leaves the key unset.
+  - The preamble's question also takes `none`, which sets the list empty,
+    as `--no-preamble` does. The question says so
+    ([`api.md`](api.md) § 3.1).
   - `--preamble LINE` (repeatable) or `--no-preamble`, and
     `--activation COMMAND`, state them without the questions.
   - `--preamble` and `--no-preamble` given together are two options that
-    clash. The refusal names both options and offers no next step
-    ([`api.md`](api.md) § 4.1).
-  - For a key left unset, the report says what that blocks and names the
-    options, one step for each form of the command.
-- **A setting's next step is built in one place**, `config/settings.py`,
-  by its one builder, `settings.steps`. Where a command needs a key that is
-  unset (§ 3.1 names what reads each key), the next step is one of these:
-  - For a key the person states, it is `config init`, which asks for the key
-    in words (`settings.asking`).
-  - For a key `config init` proposes but cannot propose here, it is
-    `config set`, one step for each form of it (`settings.setting`).
-    An example is `build.cuda_architectures`.
-
-  `config init`'s own report names each form of its options
-  (`settings.options`). Each form is read from the field's declaration. The
-  flag that states a list empty is declared on its field (`empty`), and is
-  never spelled from the field's name. It is the one flag that `config init`
-  and `config set` both take.
-
-  The refusal is built in the same place: `settings.unset_refusal`, which
-  every step that needs a key raises. It is `Unstated` · `setting-unset`,
-  about the first key that is unset: one key, never several joined. Its next
-  steps are the steps above.
-- Every question is asked as [`api.md`](api.md) § 3.1 states: never under
-  `--yes` or `--dry-run`, and never without a terminal. A key is asked for
-  when its field declares its question (§ 3.1). Beside the question stand
-  the key's help, what is measured here for it (the loaded modules), and
-  what its absence means.
-- Running `config init` again adds only the keys the file lacks. It reports
-  each key `added`, `kept` or `unset`. A key still unset is reported with
-  what its absence means. It never replaces a value.
+    clash, refused as [`api.md`](api.md) § 4.1 says.
+- **Running `config init` again** adds only the keys the file lacks. It
+  never replaces a value. It reports each key `added`, `kept` or `unset`.
+  A key still unset is reported with what its absence means.
+- **Where an added key goes.** A key that `config init` or `config set` adds
+  goes directly under the line that shows it commented out, so it stands
+  under its help. Where no line shows it, the key goes at its table's end.
 - **Every `config init` also writes three files for the person to copy.**
   femkit never reads them
   ([ADR 0029](../decisions/0029-the-persons-theme.md)):
@@ -313,18 +355,33 @@ form works on a machine is [`envs.md`](envs.md) § 5.4.
   Each is written only where it is absent or differs from what the checkout
   gives. Each is reported `created`, `kept` or `rewritten`. So a
   `config init` with nothing to change has an empty plan
-  ([`api.md`](api.md) § 3). `env bootstrap` runs `config init` first
-  ([`envs.md`](envs.md) § 7.3). So every bootstrap after femkit is updated
-  brings the three files to the checkout's declarations. `config init` never
-  writes `theme.toml`, and changes `config.toml` only as this section says.
-  `config.toml.default`, copied over `config.toml`, restores every setting
-  to its "when unset" rule. `paths.projects` and the activation keys are
-  among them, and the person then states them again with `config init` or
-  `config set`.
-- A key that `config init` or `config set` adds goes directly under the line
-  that shows it commented out, so it stands under its help. Where no line
-  shows it, the key goes at its table's end.
-- `config set KEY VALUE...` validates and writes one key, and keeps the
+  ([`api.md`](api.md) § 3). And since `env bootstrap` runs `config init`
+  first, every bootstrap after femkit is updated brings the three files to
+  the checkout's declarations. `config init`
+  changes `config.toml` only as this section says. `config.toml.default`,
+  copied over `config.toml`, restores every setting to its "when unset"
+  rule. `paths.projects` and the activation keys are among them, and the
+  person then states them again with `config init` or `config set`.
+- **A setting's next step is built in one place**, `config/settings.py`,
+  by its one builder, `settings.steps`. Where a command needs a key that is
+  unset (§ 3.1 names what reads each key), the next step is one of these:
+  - For a key the person states, it is `config init`, which asks for the key
+    in words (`settings.asking`).
+  - For a key `config init` proposes but cannot propose here, it is
+    `config set`, one step for each form of it (`settings.setting`).
+    An example is `build.cuda_architectures`.
+
+  `config init`'s own report names each form of its options
+  (`settings.options`). Each form is read from the field's declaration
+  (§ 3.1). The flag that states a list empty is never spelled from the
+  field's name. It is the one flag that `config init` and `config set` both
+  take.
+
+  The refusal is built in the same place: `settings.unset_refusal`, which
+  every step that needs a key raises. It is `Unstated` · `setting-unset`,
+  about the first key that is unset: one key, never several joined. Its next
+  steps are the steps above.
+- **`config set KEY VALUE...`** validates and writes one key, and keeps the
   file's comments and layout. It takes the value as `config init` takes its
   options: plain words, typed by the key's field (§ 3.1).
   - A key of one value takes one word:
@@ -343,15 +400,13 @@ form works on a machine is [`envs.md`](envs.md) § 5.4.
     another key. Each is refused about the key (`invalid-value`). Its next
     steps are each form of the command for that key (`settings.setting`).
   - Words beside the flag, `config set KEY WORDS --no-preamble`. These are
-    two options that clash. The refusal names both options and offers no
-    next step ([`api.md`](api.md) § 4.1).
+    two options that clash, refused as [`api.md`](api.md) § 4.1 says.
   - Words that the key's field does not take. They are refused at the key,
     as a file's value is. Where the refusal names values that would do, its
     next steps are the command with each of them, closest first. Otherwise
     its next steps are each form of the command for the key.
-
-  `config show` prints every key with its value and where it came from: the
-  file, or the "when unset" rule.
+- **`config show`** prints every key with its value and where it came from:
+  the file, or the "when unset" rule.
 
 ### 3.3 The page's theme — `theme.toml`, and its two templates
 
@@ -359,17 +414,18 @@ The person chooses the page's theme: its colours, sizes and type, all of it
 ([ADR 0029](../decisions/0029-the-persons-theme.md)). femkit's own theme is
 the shipped `femkit/data/web/theme.toml` ([`web.md`](web.md) § 10.1). The
 person's theme is a file in exactly that format, laid over it and read by
-the one theme model. It is never a second declaration or schema.
+the one theme model, never a second declaration or schema.
+[`web.md`](web.md) § 10.3 holds the file's rules: how it is merged, what is
+checked, and how the page takes it.
 
 | file | holds | written by | read by |
 |---|---|---|---|
-| `<config>/theme.toml` | What the person changes of femkit's theme, in the shipped theme's own format. It may set any colour, size, space, type or other value the shipped theme holds. Each key it sets overrides femkit's, and every other key is kept. It is optional: where it is absent, the page draws femkit's theme | the person, by hand; never femkit | `config theme`. The page asks it each time it loads, and the command line prints it ([`web.md`](web.md) § 10.3) |
+| `<config>/theme.toml` | What the person changes of femkit's theme, in the shipped theme's own format: any colour, size, space, type or other value the shipped theme holds. It is optional: where it is absent, the page draws femkit's theme | the person, by hand; never femkit | `config theme`. The page asks it each time it loads, and the command line prints it ([`web.md`](web.md) § 10.3) |
 | `<config>/theme.toml.default` | femkit's whole theme. Every entry is commented out under its help, as a template shows a key it leaves unset ([`projects.md`](projects.md) § 7). So it sets nothing, as `config.toml.default` sets none | `config init`, where it is absent or differs (§ 3.2) | nothing of femkit's. The person copies it to `theme.toml` to start from femkit's theme, or to go back to it |
-| `<config>/theme-colorblind.toml.default` | A preset that sets only the colours it changes, each under its help. They are the colours that carry meaning by their colour alone, held apart for a person with protanopia or deuteranopia ([`web.md`](web.md) § 10.3) | `config init`, where it is absent or differs (§ 3.2), from the shipped preset `femkit/data/web/colorblind.toml` | nothing of femkit's. The person copies it to `theme.toml` |
+| `<config>/theme-colorblind.toml.default` | A preset that sets only the colours it changes, each under its help: the colours that carry meaning by their colour alone, held apart for a person with protanopia or deuteranopia ([`web.md`](web.md) § 10.3) | `config init`, where it is absent or differs (§ 3.2), from the shipped preset `femkit/data/web/colorblind.toml` | nothing of femkit's. The person copies it to `theme.toml` |
 
-[`web.md`](web.md) § 10.3 holds the file's rules: how it is merged, what is
-checked, and how the page takes it. A `.default` file is never read, so
-changing one changes nothing. The person's theme is `theme.toml` alone.
+The person's theme is `theme.toml` alone, so changing a `.default` file
+changes nothing.
 
 ## 4. Install records and run files
 

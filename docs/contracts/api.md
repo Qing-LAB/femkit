@@ -77,7 +77,7 @@ says when a domain has a second one). `schema check|docs` live in
     ([`web.md`](web.md) § 3).
 
   `env bootstrap` is declared in `jobs/setup.py`, so that module imports
-  the operations of `config init` and `env install`. It is the one
+  the operations of `config init` and `env install`. That import is the one
   exception to the rule above: no other domain imports another's operations
   module. `schema docs` lies in `reference.py`, above every domain, so the
   registry hands it to the modules that run it (§ 6).
@@ -850,7 +850,8 @@ stdout, indented:
 
 - the result: for a changing operation, its outcome, even when there was
   nothing to do;
-- for `--dry-run`, the plan;
+- for `--dry-run`, the plan, as `PlanAnswer`, the shape the page's `/plan`
+  answers in;
 - for a refusal, `{"refused": …, "code": …, "subject": …, "message": …,
   "sentence": {…}, "next": […], "issues": […]}`, its `sentence` the template
   and the values as [`core.md`](core.md) § 12 holds them;
@@ -872,9 +873,12 @@ the folder the command runs in, with `~` expanded.
 - The file is written whole or not at all, and a file that appears there
   meanwhile is never written over (`persist.write_stream(…, replace=False)`).
 
-**Consent.** With a non-empty plan and no `--yes`, the CLI first asks the
-plan's questions (§ 3.1). Then it prints the plan and asks on a terminal.
-Without a terminal it refuses (`ConsentDeclined`).
+**Consent.** Without `--yes`, the CLI first asks the plan's questions
+(§ 3.1). Then, for a non-empty plan, it prints the plan and asks for
+consent on a terminal. Without a terminal it refuses (`ConsentDeclined`).
+With `--yes`, it prints the plan's steps alone first, on stderr. The plan's
+findings come with the outcome. The runner carries them there, once, for
+every operation, and no apply copies them.
 
 ### 4.3 Exit codes
 
@@ -894,6 +898,10 @@ written by [`../README.md`](../README.md) § 3.2.
 - **Values are shown as typed**, never as Python or JSON: a path as a path,
   a command line as a command line (`module load mamba`), a list joined by
   spaces, and `unset` and `none` in words (`text.show`).
+- **Paths under the home directory are written from `~`**, in every
+  message, finding, table and setting's value a person reads. `--json`
+  keeps the full path. So does a command offered as a next step, since the
+  shell never expands a quoted `~`.
 - **A state is said by its word.** On the page, a card, a chooser and the
   master list say the word a person reads (`needs update`)
   ([`web.md`](web.md) § 7.6). The state's own name (`not_run`) stands in the
@@ -906,6 +914,8 @@ written by [`../README.md`](../README.md) § 3.2.
   problem's, is a template with named values. The message renderer forms
   each value by its type, in every layer that writes one
   ([`core.md`](core.md) § 12).
+- **A count names its noun** in English's plural (`1 study`, `2 studies`),
+  by the one helper, `sentence.count`.
 - **Rows are aligned columns.** A note about a row follows it, after `#`.
   Each cell is printed as its report wrote it ([`web.md`](web.md) § 7.5),
   never as `str()` of a value.
@@ -953,16 +963,6 @@ written by [`../README.md`](../README.md) § 3.2.
     has run, and its log's last line, cut to the terminal's width. The line
     is erased before anything else is printed, and when the step ends, so
     it takes no room. Output that is not a terminal never gets it.
-  - Paths under the home directory are written from `~`, in every message,
-    finding, table and setting's value a person reads. `--json` keeps the
-    full path. So does a command offered as a next step, since the shell
-    never expands a quoted `~`.
-  - A count names its noun in English's plural (`1 study`, `2 studies`), by
-    the one helper, `sentence.count`.
-  - With `--yes`, the plan is printed first, its steps only. Its findings
-    come with the outcome. The runner carries them there, once, for every
-    operation, and no apply copies them. `--dry-run --json` and the page's
-    `/plan` answer in one shape, `PlanAnswer`.
 
 ## 5. The web application
 
@@ -1047,9 +1047,11 @@ above it:
   with two models, and a check of a schema no name registered.
 - **The choices.** For each declaration a request field may name its values
   from, it registers what gives its names now (`schema.provide`). The names
-  are read only when a help or a refusal is built (`schema.choices`). Each
-  giver takes the context it is asked under, so its names are that
-  context's definitions' ([`definitions.md`](definitions.md) § 2.2). The
+  are read when asked, never at import (`schema.choices`): a field's help,
+  its refusal and the page's list of operations ([`web.md`](web.md) § 1)
+  each ask for them. Each giver takes the context it is asked under, so its
+  names are that context's definitions'
+  ([`definitions.md`](definitions.md) § 2.2). The
   givers are the `importers`, the `environments`, the `templates` and the
   `engines`, each by the catalogue's loader.
 - **The packages.** It hands the envs domain what gives the packages the

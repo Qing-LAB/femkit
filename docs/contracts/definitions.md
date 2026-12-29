@@ -198,14 +198,17 @@ Every command loads the shipped definitions once, through its context
 `schema check` adds the checks only the registry can make, last (§ 2.3). A
 definition loads completely or fails, naming the file, the key path and the
 reason. A command is refused at the first type it reads that fails, with
-every problem of that type, each file once. Two types are refused, saying
-so, when a type they read did not load: an engine whose maps did not load,
-and an environment that takes the control environment's packages when they
-did not load. A type that reads its quantities by the unit table, such as
-a formulation, loads with its units unchecked when the table did not load.
-The table's own failure is said where the table is read. A command that
-reads the whole catalogue, as `schema check` does, names every file's
-problems together.
+every problem of that type, each file once. Two types are refused whole,
+saying so, when a type they read did not load:
+
+- the engines, when any engine's map did not load;
+- the environments, when one of them takes the control environment's
+  packages and those did not load.
+
+A type that reads its quantities by the unit table, such as a formulation,
+loads with its units unchecked when the table did not load. The table's own
+failure is said where the table is read. A command that reads the whole
+catalogue, as `schema check` does, names every file's problems together.
 
 A file fails on its own when:
 
@@ -446,6 +449,10 @@ the registry can:
 
 - each state table's operations, by their names and their requests'
   fields;
+- the command groups, one to one with the operations
+  ([`api.md`](api.md) § 6);
+- the report lines, against the operations and their results
+  ([`web.md`](web.md) §§ 7.5, 7.7);
 - the layout, by its own rules ([`projects.md`](projects.md) § 4), and
   that each module of femkit's it lets a script import is an entry of
   femkit's table of its programs ([`translation.md`](translation.md) § 9);
@@ -461,6 +468,9 @@ the registry can:
   [`jobs.md`](jobs.md) § 1.2) is a registered operation whose request
   takes its values;
 - that each template is a project named by one step of the name rule;
+- each formulation's benchmarks: their templates, by `project check`, and
+  their references, against the observables they name
+  ([`models.md`](models.md) § 4.3);
 - the page's declaration ([`web.md`](web.md) § 8.1);
 - the theme, and the colour-blind preset by the same theme model: that each
   key is a colour the theme holds;
@@ -472,13 +482,18 @@ the registry can:
   map's formulation's unknown. It has no row: the families' one list takes
   its choices out ([`models.md`](models.md) § 6.4; `keys.toml`'s `space`).
 
-Four of them lie here, and not in loading, because what they check
-against lies above the catalogue:
+A type the catalogue loads is checked here, and not in loading, where what
+it is checked against lies above the catalogue:
 
+- the state tables' operations, the command groups and the report lines,
+  against the registry's operations;
+- the formulations' benchmarks, against their templates, by the projects
+  domain's `project check`;
 - the stage kinds, against the layout, whose model and reader are the
   projects domain's;
-- the `resources` and the `closing`, against the study's schema and the
-  registry;
+- the resource table the run layer's table names for each stage kind,
+  against the study's schema;
+- the templates, against the projects domain's name rule;
 - the maps' numerics rows, against the study's schema, which is the models
   domain's.
 
