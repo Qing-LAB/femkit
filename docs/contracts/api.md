@@ -354,11 +354,11 @@ class Context:
   3; [`testing.md`](testing.md) § 2.1). A context's `fresh()` keeps its
   folder. Every operation reads its definitions under `ctx.definitions`
   alone, through the one loader ([`definitions.md`](definitions.md) § 2.2).
-- **Two tables of femkit's own words are read with no context.** Each is
-  read from femkit's own folder once, by one loader of its own: the command
-  line's, `commandline.toml` (§ 4), and each result's own report lines,
-  `reports.toml` ([`web.md`](web.md) § 7.7), since a report is built from
-  its result's fields alone (§ 2.3). `schema check` loads both.
+- **Three shipped files are read with no context**, each from femkit's own
+  folder once ([`definitions.md`](definitions.md) § 2.2):
+  - the command line's words, `commandline.toml` (§ 4);
+  - each result's report lines, `reports.toml`;
+  - femkit's home rule, `home.toml`.
 - `ctx.env` is the process environment, read once, for what an operation
   reads or passes on itself: the manager variable, a check's environment.
 - Domain data is loaded through `ctx.cached`, by the domain's own loader:

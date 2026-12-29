@@ -299,11 +299,16 @@ has not given yet; such an item is built only after it.
     and E1, one document at a time. Among them is `design.md`'s execution
     row, which names the earlier tool as an origin. Where a rewrite takes
     out the person's words, a decision whose reason no ADR records gets it
-    in an ADR. Two are known: an error in a reading part or in a project's
-    translator refusing prep, with a form no chain of translators reaches
-    being an error (`workflow.md` §§ 2.4, 6); and the name `toolbox`
-    (`envs.md` § 3.1). Each ADR's list of what it amends and its status
-    agree with the other ADRs' statuses, both ways.
+    in an ADR. Three are known:
+    - an error in a reading part or in a project's translator refusing
+      prep, with a form no chain of translators reaches being an error
+      (`workflow.md` §§ 2.4, 6);
+    - the name `toolbox` (`envs.md` § 3.1);
+    - the generated pages named and marked as generated, so that they do not
+      mislead (`definitions.md` § 2.3).
+
+    Each ADR's list of what it amends and its status agree with the other
+    ADRs' statuses, both ways.
 
     With it, every note in code that states a tool's behaviour without the
     tool's version is held to `conventions.md` § 3. Among them:
