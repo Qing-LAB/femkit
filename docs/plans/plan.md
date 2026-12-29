@@ -708,46 +708,121 @@ review of T's contracts against their code with nothing left differing.
 
 ### H — Validation: information beside your workflow, when you ask for it
 
-**Purpose.** The person's words are in
+**Purpose.** As
 [ADR 0038](../decisions/0038-validation-is-information-you-ask-for.md)
-(2026-12-22), after their 2026-12-02 words in
-[ADR 0033](../decisions/0033-a-finding-is-a-fact.md): what the mesh and
+decides, after [ADR 0033](../decisions/0033-a-finding-is-a-fact.md): what
+the mesh and
 translation layers' clean-up took out comes back as validations the person
 adds to a study, which report what the tools made, for information alone,
 and never stop a run.
 
 **The design** is [`contracts/validation.md`](../contracts/validation.md),
-decided by ADR 0038: a study's `[validation]` card, on, off (the
-workflow bypassing it) or not added; each validation declared as data,
+decided by ADR 0038: a study's `[validation]` card, on or off by its
+key `enabled` (off, the workflow bypassing it),
+or not added; each validation declared as data,
 with its tools; its stage taking from the stage it looks at, which nothing
 takes from; notices with no grade, shown in `case show`, on its stage's
 card, and once for each stage on the page's one stack of notifications.
 
-**Needs** T's slice 2, the mesh layer's stages as they stand now.
+**Needs** nothing unbuilt: the mesh layer's stages (T, slice 2), the
+translate stage (T, slice 3), and a job's open stages with the state
+`blocked` (jobs.md § 5.5) are built.
 
-**Carries:**
-- the card in the study's schema; its object type in the project layout,
-  drawn as a card of its own; and its one finding, the warning
-  `no-such-validation`;
-- the `validate` stage kind in `stages.toml`, with the `per` value
-  `validation` and its input source, the stage it looks at; its row in
-  the run layer's table, with `job_end`, rendered into `job.sh`'s end by
-  prep, and read by the job's state table and `job launch --foreground`;
-  and `[validations]`, each tool's family;
-- the job's state `ended` in `states/job.toml` (jobs.md § 5.5, row 4),
-  with prep's next steps offering a launch only where a job's state offers
-  one, and the first stage a job and a waiting stage name following row
-  —'s rule; the solve's route source kept the route's last mesh stage,
-  never a validation's stage placed after it;
-- the first validation, `mesh-sizes`, and its two tools' programs in
-  `femkit/programs/validations/`;
+**Carries**, each as the contract named says:
+- the card: `[validation]` in the study's schema, `enabled` and
+  `validations` (validation.md § 1; models.md § 5.1): `enabled` a strict
+  yes or no, as the schema's `Number` is strict, so `enabled = "yes"` is
+  the error validation.md § 1 says; `validations` unset where not
+  written, which prep reads as every validation, so the card shows it
+  only where written; its object type
+  `validation` in the project layout, its `says` `validations`, drawn as
+  a card of its own by `canvas.cards`; the card's *on* or *off*, as prep
+  reads `enabled`, a fact `project graph` builds in `[shown]`'s words
+  (projects.md § 4; web.md §§ 7.6, 8.1); and its one finding, the
+  warning `no-such-validation` (models.md § 13);
+- the two study templates, `laplace_square`'s and `layered_capacitor`'s,
+  showing the card commented out, `# [validation]` with
+  `# enabled = true` and `validations`, each under its help, as other
+  unused tables are shown (projects.md § 7); no demo ships it enabled,
+  and both demos read out of date once, until refreshed from their
+  templates;
+- the validations' catalogue, `femkit/data/validations/`, loaded with
+  femkit's other declarations, each tool declared as every tool is, and
+  its load checks: a tool's program held by `programs.toml`, `looks_at`
+  naming a kind declared before `validate`, and each tool's row in the run
+  layer's table, which the check of meshers' and converters' rows gains
+  (definitions.md §§ 1, 2.2);
+- the `validate` kind, declared last in `stages.toml`: the `per` value
+  `validation`, its input source, the stage it looks at, and its document
+  `validated`; each of its stages placed as workflow.md § 2.1 says; the
+  kinds a route composes leave it out, and the solve's route source keeps
+  the route's last mesh stage, never a validation's stage placed after it
+  (workflow.md §§ 2.1, 3, 4, 7);
+- the run layer's table: the kind's row, `[meshing]`, one process and its
+  wall, and `job_end`, `false` for it and `true` for every other kind;
+  and `[validations.<name>]`, each tool's family (jobs.md § 1.3);
+- a job's end: which stages count, rendered into `job.sh`'s end by prep
+  (jobs.md § 4.2) and read by `job launch --foreground` (§ 5); the job's
+  state `ended`, row 4 of `states/job.toml`; one test of a stage that
+  keeps row 4 from holding (jobs.md § 5.5), read alike by row 4, by
+  `jobs/stages.py`'s `is_open`, for a job's state, a stage not run and a
+  waiting stage, and by `first`'s fallback there, which takes the first
+  such stage where it took the first stage not finished; row 3's fact,
+  `all_finished`, then read on its own as every stage finished, where it
+  is `first` found none, so row 3 never holds where row 4 should; every
+  reader of a job's end reading `ended` as it reads `finished`:
+  `job.sh`'s exit, `jobs/launch.py`'s `waited`, `jobs/study.py`'s
+  `following`, and `jobs/writing.py`'s `job_steps`, which gives a job's
+  closing line; and prep's next steps offering a launch only where a
+  job's state offers one (jobs.md §§ 4.2, 5, 5.5);
 - `validated` and the notices' shape in `programs/documents.py`, their one
-  reader, and the artifact type `validation/notices`;
-- on the page: the kind's icon, the category's colour, the notices in a
-  stage's run part, and the stack's tone `info`, fed once for each
-  stage; the page's key `notices` renamed `notifications`, and
-  `kernel/notify.ts`'s words with it;
-- the manual's chapters on the study file and on running a study.
+  reader, and the artifact type `validation/notices` with its `says`
+  (workflow.md § 2.2; validation.md § 5);
+- `mesh-sizes`: its declaration, its two tools, and their programs in
+  `femkit/programs/validations/`, each reading as validation.md § 7 says,
+  neither reading `mesh/regions`. Its pieces:
+  - their one way to measure: a module of the programs layer's first
+    level, on the standard library alone, which both programs import. It
+    finds a set of elements' edges, each counted once, and their three
+    lengths, the median by `statistics.median`; framework.md § 5 holds its
+    row;
+  - the Netgen tool's elements of a group, through
+    `programs/netgen_regions.py`, which today picks a group's elements by
+    its regions only to count them, so it gains the elements themselves;
+  - the pieces two sized groups share, through `programs/mesh_report.py`'s
+    `sharing`, handed the sized groups' names;
+  - the Gmsh tool's elements of a group, through the one reader § 7's debt
+    "The script's own mesh is checked twice" asks for, built here as the
+    step that first needs it, `check_geometry.py`, `pass_mesh.py` and
+    `gmsh_mesh.py` reading it too;
+  - once the two folders exist, their rows in framework.md § 1's map and
+    their places in § 1.1's order, with the measuring module's and the
+    Gmsh reader's places in its first level;
+- what the commands say: the validation stages among prep's, prep's line
+  where the card is off and where a chosen validation looks at no stage,
+  and the notices in `case show` (workflow.md § 7; validation.md § 6);
+- on the page: the kind's icon, and the colour of the files' category
+  `validation` (web.md § 8.1); the notices in a stage's run part, beside
+  its validation's `limits` (§ 7.6); the stack's entry for a validation's
+  stage newly finished, of the tone `info`, keyed by the stage's address
+  and staying as § 9.2 says, which `kernel/notify.ts` takes on; and the
+  page's key `notices` renamed `notifications`, with `kernel/notify.ts`'s
+  words;
+- every copy of the open-stage wording, brought to jobs.md § 5.5's:
+  design.md's glossary; the notes of `states/job.toml` and of
+  `states/stage.toml`'s `[next_from.not_run]`; the notes of
+  `jobs/stages.py` and of `jobs/folder.py`'s `job`; the docstring of
+  `tests/basic/test_jobs.py`'s
+  `test_launch_refuses_what_its_table_names_and_opens_no_run`; and the
+  manual's chapter 7, where a job "has two states of its own";
+- the manual: the card, in chapter 3's study section, with what its
+  `validations` left unwritten means: when femkit ships a new validation,
+  the study gains its stage at its next prep, and each of its finished
+  jobs offers a launch that runs that validation alone, every finished
+  stage kept (validation.md § 1); the warning `no-such-validation`, in
+  chapter 4; a validation's stage in a case's job, its notices in
+  `case show` and on the page, prep's lines and a job reading `ended`, in
+  chapter 7; and each new word the person meets, in the word list.
 
 **Later validations**, each by its own file, once the person asks for it
 and once it rests on something observed. Those that look at no single
@@ -769,17 +844,24 @@ stage, such as an axis crossing, need a design first:
   which the opener links only from a run's recorded outputs
   ([`jobs.md`](../contracts/jobs.md) § 4.1).
 
-**Acceptance.** A small project built to show `mesh-sizes`' notices in
-both engines, with what was measured and what it cannot tell; the same
-project with the card off and with no card: every other stage's ID and
-state the same, and the job's end the same. A validation's stage made to
-fail leaves the job ended, with its closing step offered, and `job launch
+**Acceptance**, at a small scale: each run easy on the computer, and just
+large enough to prove each rule of the design. A small project, run
+through femkit in both engines, shows each notice `mesh-sizes` gives: a
+sized group's edges, the whole mesh's, a piece two sized groups share with
+different sizes, and a group asking a size larger than the card's `size`,
+each with what was measured and what it cannot tell. The same project with
+the card off and with no card: every other stage's ID and state the same,
+and the job's end the same; prep says in one line that the card is off. A
+name in `validations` that names no validation is the warning
+`no-such-validation`, and prep goes on. A validation's stage made to fail
+leaves the job `ended`, with its closing step offered, and `job launch
 --foreground` exits 0; a plain `job launch` then runs that validation
-alone; the card turned on after a job finished makes its job offer a launch, which
-runs the validation alone. A component whose script writes its own mesh
-gets no validation stage. The
-page shows the card and its notices, apart from the findings, checked in
-Chrome. The step review passes. M.
+alone; the card turned on after a job finished makes its job offer a
+launch, which runs the validation alone. A component whose script writes
+its own mesh gets no validation stage, and prep says so in one line. The
+page shows the card and its notices, apart from the findings, and the
+stack's one entry for each stage, checked in Chrome. The step review
+passes. M.
 
 ### J — Jobs: running the folders
 
@@ -1369,7 +1451,8 @@ or a name with no user, is drift, and goes on 14m's list (§ 4).
   check finds each promised group in it, and the mesh check finds them again
   after the pass-through copies it unchanged; a group's elements are counted
   in three programs (`check_geometry.py`, `pass_mesh.py`, `gmsh_mesh.py`).
-  One owner, one count.
+  One owner, one count. H's Gmsh tool is the step that first needs it
+  (§ 4, H), and builds the one reader.
 - **Two keys named like the translation's words** (ADR 0034's review):
   a formulation's and a dispersion file's `section`, which points to the
   science document's section, becomes `science`, so `section` means an

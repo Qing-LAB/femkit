@@ -557,7 +557,10 @@ itself: there it reads no property ([`materials.md`](materials.md) § 6).
     store, above): with `dims = { x = "nm" }`, a coordinate the store holds as
     `5e-09 m` shows as `5 nm`;
   - a definition's value, in the unit it was declared in;
-  - an axis's value, as its study writes it, in its axis's unit.
+  - an axis's value, as its study writes it, in its axis's unit;
+  - a validation's notice: its lengths, measured and asked alike, in its
+    frame's unit ([`validation.md`](validation.md) § 7; not built yet,
+    plan § 4, H).
 
   Where no display unit measures a value's dimension, it shows in its
   canonical unit, spelt as `coherent` spells it from the unit it was
@@ -1169,7 +1172,7 @@ Elmer's mesh is cut for it in the solve's own run, never in the conversion
 | `observe` | `resources` alone: what its observe stages and its translate stages ask in each engine, for one set of the case's loop ([`jobs.md`](jobs.md) § 1.2). It is stated where an observables part reads the study, and it is never derived or defaulted. A study that an observables part reads, and that states none, is an error of `project check` at the study, `resource-unstated`, naming the part. So prep, which refuses it (`has-findings`), never refuses it without `project check` saying where ([`workflow.md`](workflow.md) § 7; [ADR 0027](../decisions/0027-the-translation.md) decision 6) |
 | `display` | A list of units, the study's display units (`["nm"]` for a nanogap). Which values show in them, and in which unit a value shows where none measures its dimension, is § 3's ("Shown to a person") |
 | `<engine>` | That engine's own options, by the engine's own names, in the place they go: `[elmer.solver]`, `[ngsolve.inverse]` (below) |
-| `validation` | The validation card, where the person adds it: `on`, and the validations to run beside the stages they look at, each reporting notices for information alone. It decides which validation stages prep makes, and is in no case's identity and no stage's record ([`validation.md`](validation.md) § 1). Not built yet (plan § 4, H) |
+| `validation` | The validation card, where the person adds it: `enabled`, which turns it on or off, and the validations to run beside the stages they look at, each reporting notices for information alone. It decides which validation stages prep makes, and is in no case's identity and no stage's record ([`validation.md`](validation.md) § 1). Not built yet (plan § 4, H) |
 
 - **No key names an engine.** The engine is chosen when the study is
   solved, `femkit study prep STUDY --engine ENGINE`. A study's file that
@@ -3360,8 +3363,8 @@ own.
   - each component, its promised groups as typed ports;
   - the physics and mesh recipes;
   - each study, as written, with its validation card beside it where it
-    has one: a card of its own, saying on or off, and its validations
-    ([`validation.md`](validation.md) § 6; not built yet, plan § 4, H);
+    has one: a card of its own ([`validation.md`](validation.md) § 6;
+    [`web.md`](web.md) § 7.6; not built yet, plan § 4, H);
   - each translator of the project's, after the studies and before the
     observables parts that read what it gives ([`projects.md`](projects.md)
     § 3);

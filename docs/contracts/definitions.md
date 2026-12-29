@@ -224,6 +224,10 @@ fails when a reference names nothing or two disagree:
   environments one definition makes ([`envs.md`](envs.md) § 3.5); or it
   gives an engine no family, so its map is one no environment uses
   ([`translation.md`](translation.md) § 8);
+- the run layer's table leaves a stage kind without its row, or a tool a
+  stage may run without its place: a mesher or a converter an engine's
+  route names, or a validation's tool (not built yet, plan § 4, H;
+  [`jobs.md`](jobs.md) § 1.3);
 - `stages.toml`'s `status`, or any artifact type a file names, is one
   `artifacts.toml` does not declare;
 - an engine's parser or solve entry, `[parser] path` or `solve`, is no

@@ -323,11 +323,11 @@ Moving or merging a document is a review, not a file move:
   job's states read from them; the monitor; and how femkit uses a
   scheduler.
 - [`contracts/validation.md`](contracts/validation.md) — validation on one
-  page: a study's validation card, on, off or not added; each validation
-  declared as data with its tools, its stage beside the stage it looks at,
-  which nothing takes from; its notices, information alone, saying what
-  was measured, what was asked and what it cannot tell. Decided by ADR
-  0038; not built yet (plan § 4, H).
+  page: a study's validation card, on or off by its key `enabled`, or not
+  added; each validation declared as data with its tools, its stage beside
+  the stage it looks at, which nothing takes from; its notices,
+  information alone, saying what was measured, what was asked and what it
+  cannot tell. Decided by ADR 0038; not built yet (plan § 4, H).
 - [`contracts/testing.md`](contracts/testing.md) — test tiers, isolation, what
   earns a test, and the runner: the one way the suite runs, and every run's
   log kept.
@@ -623,7 +623,8 @@ Written on each machine by `femkit schema docs`, and never kept in git
   beside the stage it looks at, which nothing takes from, so it never stops
   a run or remakes a stage; its notices facts for an experienced
   scientist, never a finding, a grade or advice; the first, `mesh-sizes`,
-  what the mesh layer's clean-up took out; amends 0033 and 0034.
+  what the mesh layer's clean-up took out; amends 0033 and 0034. The
+  card's switch is its key `enabled`, and an off card says *off*.
 
 ### Plan
 

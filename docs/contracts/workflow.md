@@ -232,7 +232,8 @@ own words on a card:
   placeholder (below).
 - `[shown]`: femkit's own words on a card, their one home. They are the
   label of each fact a card shows, a stage's or a part's; the loop's
-  words; and what a geometry says of the cases that share it. The domain
+  words; what a geometry says of the cases that share it; and the
+  validation card's *on* and *off* (not built yet, plan § 4, H). The domain
   that builds a card reads them here, as a state's words are read from its
   table, and both surfaces print them as given ([`web.md`](web.md) § 7.6).
   They lie here, with the stage kinds, since every domain that builds a
@@ -516,12 +517,13 @@ In summary, each kind:
 **The validate kind**, a validation's stage, is not built yet (plan § 4,
 H; [`validation.md`](validation.md)). It realises no phase, so deriving a
 case's stages places each of its stages by the stage it looks at: right
-after the last stage of the phase that holds that stage. A validation of
-the mesh comes after the mesh and its conversion, and before the solve,
-and a case's job runs it there. It is declared after every kind it may
-look at, which the load check of the kinds' order holds: a validation
-looks at a kind declared before `validate`, and loading refuses one that
-looks at another. Its fields:
+after the last stage of the phase that holds that stage, and before every
+stage of the next phase. A validation of the mesh comes after the mesh and
+its conversion, and before the solve, the read, the translate and the
+observe stages, and a case's job runs it there. It is declared last in
+`stages.toml`, after every kind it may look at, which the load check of
+the kinds' order holds: a validation looks at a kind declared before
+`validate`, and loading refuses one that looks at another. Its fields:
 
 - `tool`: `validations`, the type of shipped definition whose
   declarations hold its tools; the study's card names the validation
@@ -536,7 +538,33 @@ looks at another. Its fields:
 - `documents`: `validated`, what it compares (§ 4);
 - `section`: `Study`, the part whose card the validation card is.
 
-No stage takes from it.
+No stage takes from it. In a case's job in Elmer whose study's card
+chooses `mesh-sizes`, and where a part reading the study needs a
+translator, the stages run in this order. An arrow is what a stage takes
+from; the other inputs of the convert, the solve, the read and the
+observe are left out:
+
+```mermaid
+flowchart LR
+    subgraph GJ["the geometry job"]
+        G["geometry"]
+    end
+    subgraph CJ["a case's job in Elmer, in the order it runs"]
+        M["1 · mesh, Gmsh"]
+        C["2 · convert, ElmerGrid"]
+        V["3 · validate, mesh-sizes"]
+        S["4 · solve"]
+        R["5 · read"]
+        T["6 · translate"]
+        O["7 · observe"]
+    end
+    G --> M --> C --> S --> R --> T --> O
+    M -->|"its mesh, as Gmsh wrote it"| V
+    G -.->|"its groups, from the run<br/>the mesh was made from"| V
+```
+
+In NGSolve, the case's job runs Netgen's meshing, then the validation,
+then the solve. No arrow leaves a validation's stage.
 
 **What a stage's commands may name** by a placeholder is one closed list,
 `stages.toml`'s `placeholders`. The load check of `stages.toml` and folder
@@ -617,6 +645,7 @@ femkit's program package, among them:
 | `solve/status` | `status.json` | the run-status record that its engine's parser's status writes ([`models.md`](models.md) § 9.1) | — |
 | `solve/elmer-vtu` | `results`, a folder | what Elmer writes there, whatever the process count: `case_t0001.vtu` on one rank; on N ranks `case_t0001.pvtu` and one piece for each rank, `case_<N>np<k>_t0001.vtu` (measured 2026-12-11, Elmer 26.2). Each holds with its `potential` at each node and each cell's `GeometryIds` (measured, [`models.md`](models.md) § 9.1). Elmer's map declares that a solve of `electrostatics` may write it | ParaView |
 | `observe/values` | `observables.nc` | the case's observables, a file of the one store ([`models.md`](models.md) §§ 3, 10.1) | any netCDF reader |
+| `validation/notices` | `notices.json` | a validation's notices, which every validation's tool writes, in their one shape, `femkit/programs/documents.py`'s ([`validation.md`](validation.md) § 5). Not built yet (plan § 4, H) | — |
 
 Each type also says what a person calls it, `says`: the words the page's
 legend says of a wire carrying it. Its colour is its category's, the name
@@ -958,7 +987,9 @@ these:
   have no record yet. One finding, `not-kept`, says that they wait for
   `study prep` ([`models.md`](models.md) § 3);
 - the engine chosen to solve (§ 7), and its route;
-- the declared stage kinds, meshers, converters and output translators.
+- the declared stage kinds, meshers, converters and output translators,
+  and the validations the study's validation card chooses (not built yet,
+  plan § 4, H).
 
 **It is drawn without a machine.** No stage is made from where it runs
 (§§ 1, 4), so the graph needs no machine, no environment's install and no
@@ -1000,9 +1031,9 @@ engine's route composes them:
   from. The engine's mesh report and its geometry's groups are wired to it
   through the solve;
 - **one validate node** for each validation the study's validation card
-  chooses and each stage it looks at, after that stage, wired from what it
-  takes and to nothing ([`validation.md`](validation.md) § 3; not built
-  yet, plan § 4, H).
+  chooses and each stage it looks at, after the last stage of the phase
+  that holds that stage (§ 2.1), wired from what it takes and to nothing
+  ([`validation.md`](validation.md) § 3; not built yet, plan § 4, H).
 
 How many nodes of each kind a case has, and what each is one of, is the
 kind's `per` (§ 2.1). It is read the same way for every kind. A kind is
@@ -1356,9 +1387,9 @@ result carry findings. A record that does not read is a warning,
 (§ 4); its stages then read by their own facts, and the next prep in an
 engine writes it anew, saying it found it unreadable. A stage whose ID is new since the
 record was written reads by its own facts until the next prep. Prep writes
-no folder for a held-back stage. Its job holds it all the same, so its
-job's state reads held back once every stage of it not finished is held
-back or blocked ([`jobs.md`](jobs.md) §§ 4.2, 5.5). Its state,
+no folder for a held-back stage. Its job holds it all the same. How
+`job.sh` runs past it is [`jobs.md`](jobs.md) § 4.2's, and how the job's
+state reads past it is § 5.5's. Its state,
 `held_back`, and its next steps are the run layer's stage table's.
 
 ## 7. Commands — `femkit/jobs/study.py` and `femkit/workflow/operations.py`
@@ -1419,7 +1450,7 @@ every refusal comes before anything is written:
 |---|---|---|
 | 1 · definitions | the project's definitions, computed in `model_prep`. Every value is resolved and validated at every point of the study's cases and every set of their loops. An axis's computed values come first ([`models.md`](models.md) §§ 3, 5.1) | `computed/<study>/definitions.nc` |
 | 2 · cases | each case the study makes now, every value final ([`models.md`](models.md) § 5.3) | each case not written yet |
-| 3 · stages | With `--engine` alone (§ 1). It decides the study's stages of every kind the engine's route composes, with the geometry and the observables' stages that every engine shares. They are taken in `stages.toml`'s order, as many as each kind's `per` makes. The translate kind's stages are one for each translator of the project's that a part reading the study needs (§ 2.4); the observe kind's, one for each observables part that reads the study. The validate kind's are as its `per` says; prep says in one line where the study's validation card is off, and where a validation it chooses looks at no stage of the engine's route (not built yet, plan § 4, H). A finding of § 6 holds back the stages it concerns, as a warning of the plan and the outcome | the held-back record, `computed/<study>/held_back.json` (§ 6) |
+| 3 · stages | With `--engine` alone (§ 1). It decides the study's stages of every kind the engine's route composes, with the geometry and the observables' stages that every engine shares. They are taken in `stages.toml`'s order, as many as each kind's `per` makes. The translate kind's stages are one for each translator of the project's that a part reading the study needs (§ 2.4); the observe kind's, one for each observables part that reads the study. The validate kind's are as its `per` says, each placed after the last stage of the phase that holds the stage it looks at (§ 2.1); prep says in one line where the study's validation card is off, and where a validation it chooses looks at no stage of the engine's route (not built yet, plan § 4, H). A finding of § 6 holds back the stages it concerns, as a warning of the plan and the outcome | the held-back record, `computed/<study>/held_back.json` (§ 6) |
 | 4 · each solve's input | Each solve's input is made in this plan: the match applies the engine's rows to its case's values, the engine's `write` spells them as its form, and femkit renders the form ([`translation.md`](translation.md) §§ 2, 7). The check finds every line in it before anything is written ([`models.md`](models.md) § 9.1) | — (written with its stage's folder, at step 6) |
 | 5 · machine | the machine and its run folder, chosen as [`jobs.md`](jobs.md) § 3, step 2 says. Its record loads, is not stale, states its activation, and names a manager kind femkit has. A run folder whose copy of the record has another identity than the record named here, as a project moved whole with its runs has, is refused, `machine-differs`, naming both ([`jobs.md`](jobs.md) § 1) | — |
 | 6 · jobs | Folder writing, the one step that needs the machine ([`jobs.md`](jobs.md) § 1.1). Each stage is in the state the run layer's stage table gives it, with what prep does in it ([`jobs.md`](jobs.md) § 5.5). Every one of them is written whether or not the stages it takes from have run. It decides the study's jobs in the engine ([`jobs.md`](jobs.md) § 1.2): the geometry job, `geometry`, and one for each case, named by its case's label ([`models.md`](models.md) § 5.3) and the engine, `size-0.05m-elmer`, or the engine alone, `elmer`, for a study with no axis that makes cases. Each job's request is written from the study's tables, and its header as [`jobs.md`](jobs.md) § 1.2 says | each stage folder not written yet, and each whose prepared files differ from what it would write now, prepared ([`jobs.md`](jobs.md) §§ 1.1, 3), a solve's input as the plan holds it; each job folder, prepared, written again whole, except a job that is queued or running, which prep names. A job folder that holds no stage the study still makes is listed, as the stage folders no current case uses are, and femkit removes none (§ 4; [`jobs.md`](jobs.md) § 1.2) |

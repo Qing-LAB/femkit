@@ -497,8 +497,9 @@ it is not.
 | whether a mesh holds what its component promises | `programs/stages/check_mesh.py`, every mesher's | [`mesh.md`](mesh.md) § 2 |
 | a study's validation card, and each validation | the study's `[validation]` table, which decides which validation stages prep makes; each validation's one declaration in `femkit/data/validations/`, loaded with femkit's other declarations, its tools placed by the run layer's table | [`validation.md`](validation.md) §§ 1, 2 |
 | a stage beside the stage it looks at, which nothing takes from | the validate kind: its `per`, `validation`, and its input source, the stage it looks at | [`workflow.md`](workflow.md) § 2.1; [`validation.md`](validation.md) § 3 |
-| a stage that counts for no job's end | its kind's row in the run layer's table, `job_end`, rendered into `job.sh`'s end by prep, and read by the job's state table and `job launch --foreground` | [`jobs.md`](jobs.md) §§ 1.3, 4.2, 5.5 |
+| a stage that counts for no job's end | its kind's row in the run layer's table, `job_end`, rendered into `job.sh`'s end by prep, and read by `job launch --foreground` and by one test of a stage that keeps a job's row 4 from holding, which the job's state table, `jobs/stages.py`'s `is_open` and its `first`'s fallback read alike, row 3's `all_finished` reading every stage finished on its own | [`jobs.md`](jobs.md) §§ 1.3, 4.2, 5.5 |
 | a validation's notices, written and read | their one shape in `programs/documents.py`, written by its tool's program, read by one reader for `case show` and the page | [`validation.md`](validation.md) § 5 |
+| a mesh's element edges and their lengths, measured | one module of the programs layer's first level, on the standard library alone, which each validation's tool that reads a mesh imports: each edge once, by the two corner nodes it joins; the shortest, the longest, and the median by `statistics.median` | [`validation.md`](validation.md) § 7 |
 | a validation's stage newly finished while the page was open | the one stack, `Notifications`, fed when a document read again or checked anew holds that stage `finished`, where it was not: one row for each stage | [`web.md`](web.md) § 9.2; [`validation.md`](validation.md) § 6 |
 | a tool's own failure that it neither raises nor exits with | its own words in the run's log, `{log}`, read by its stage's check, the run's one verdict and the one writer of its reason: Elmer's `ERROR::` lines and `ALL DONE` by its parser's status. femkit judges no mesh and no solve | [`models.md`](models.md) § 9.1 |
 | the levels a conversion keeps, and whether its report holds them | the converter's declared levels, applied by `geometry.steps.handed`; `programs/mesh_report.py`'s `held` | [`mesh.md`](mesh.md) §§ 2, 3; [`models.md`](models.md) § 9.1 |
@@ -585,7 +586,7 @@ it is not.
 | what the bundle carries before any token | `frontend/src/generated/bundle.json`, written by `schema docs` | [`web.md`](web.md) § 8.1 |
 | something the page shows | the element of its vocabulary model | [`web.md`](web.md) § 9.2 |
 | a sentence the page says of a wire or a help it draws | the declaration's `sentences`, picked by `kernel/declared.ts`'s `sentence` | [`web.md`](web.md) § 8.1 |
-| what a card says | its node's words, built by the operation that draws the graph from the two views, femkit's own labels from `stages.toml`'s `[shown]`; the page draws them and adds nothing | [`web.md`](web.md) § 7.6; [`workflow.md`](workflow.md) § 2.1 |
+| what a card says | its node's words, built by the operation that draws the graph from the two views, femkit's own words from `stages.toml`'s `[shown]`; the page draws them and adds nothing | [`web.md`](web.md) § 7.6; [`workflow.md`](workflow.md) § 2.1 |
 | a design value: colour, space, type, motion | `femkit/data/web/theme.toml`, through the one theme model and its one writer | [`web.md`](web.md) §§ 10.1, 10.3 |
 | the page's theme the person chooses | their `<config>/theme.toml`, laid over the shipped one key by key; `config theme`; `kernel/theme.ts`'s `wear` | [`web.md`](web.md) § 10.3; [`config.md`](config.md) § 3.3 |
 | femkit's defaults, written for the person to copy | `config init`, by the one writer of such a file, `persist.commented_text` | [`config.md`](config.md) §§ 3.2, 3.3 |
@@ -1140,4 +1141,8 @@ which names its plan item:
 - `formulation verify`, `formulation record` and the proofs
   ([`models.md`](models.md) § 6.3);
 - analyses ([`models.md`](models.md) § 10.2), and studies feeding studies
-  (plan § 4, after M9).
+  (plan § 4, after M9);
+- a validation's stage: its tool's program, a stage's program, run as
+  step 10 runs every stage, in its case's job, placed as
+  [`workflow.md`](workflow.md) § 2.1 says, writing its notices
+  ([`validation.md`](validation.md) § 3).

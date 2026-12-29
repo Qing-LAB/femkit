@@ -5,8 +5,8 @@
 built yet (plan § 4, H)
 **Authority:** this contract decides:
 
-- the validation card, `[validation]` in a study: on; off, which is the
-  workflow bypassing it; or not added at all;
+- the validation card, `[validation]` in a study: on or off by its key
+  `enabled`, off being the workflow bypassing it; or not added at all;
 - what a validation is: what it looks at, what it compares, its tools, and
   what it may claim;
 - what a notice holds;
@@ -37,37 +37,31 @@ Other documents decide these, and this contract uses them as they stand:
 **What it is for.** femkit is a design tool. You build one engine-neutral
 description of a calculation, and femkit translates it to the engine you
 choose and runs it. It does not take over the solution. It gives you one
-place where every necessary setting is set and seen (the person,
-2026-12-22: "we are not overtaking the solution, but providing the correct
-facility to unify and expose necessary setup/parameters"). Validation is
-part of that facility: you may ask femkit to report what the tools made
-from your settings, so you can see potential issues. You are an
-experienced scientist, and the one who inspects and judges the design. A
-notice is information and nothing else (the person, 2026-12-22: "we treat
-user as experienced scientist, and the results are only for information";
-"user is the ultimate inspector and reviewer of the design").
+place where every necessary setting is set and seen. Validation is part of
+that place: you may ask femkit to report what the tools made from your
+settings, so you can see potential issues. You are the one who inspects
+and judges the design, and a notice is information and nothing else
+([ADR 0038](../decisions/0038-validation-is-information-you-ask-for.md)).
 
 **The card** is one table of your study.
 
 | your study | what happens |
 |---|---|
-| `[validation]` with `on = true` | each validation chosen runs beside the stages it looks at, and its notices are shown |
-| `[validation]` with `on = false` | bypassed: the workflow runs straight past the card, and nothing of it runs. The card says *off*, and your choice is kept (the person, 2026-12-22: "off = bypass") |
+| `[validation]` with `enabled = true`, or `enabled` not written | each validation chosen runs beside the stages it looks at, and its notices are shown |
+| `[validation]` with `enabled = false` | bypassed: the workflow runs straight past the card, and nothing of it runs. The card stays on the flowchart, saying *off* ([`web.md`](web.md) § 7.6), and your choice is kept |
 | no `[validation]` table | you did not add the card: there is none in the workflow, and nothing of it is made, run or drawn |
 
 ```toml
 # studies/bowtie.toml
 [validation]
-on = true
+enabled = true
 validations = ["mesh-sizes"]
 ```
 
 **It never stops anything.** No stage waits for what a validation finds,
 takes anything from it, or is held back by it. Your geometry, mesh, solve,
-read and observe run as they would without the card, with the same IDs,
-and your job ends as it would without it (the person, 2026-12-22:
-"inserted into the workflow which does not stop the run but only give user
-valid information as notifications").
+read, translate and observe stages run as they would without the card,
+with the same IDs, and your job ends as it would without it.
 
 **Out: notices.** Each says what was looked at, what was measured, what
 you asked for there and where you wrote it, and what was read. What the
@@ -92,8 +86,15 @@ look at, never an engine or a tool, as the mesh card names no mesher.
 
 | key | holds | default |
 |---|---|---|
-| `on` | whether the validations run: `true`; or `false`, the bypass | `true` |
+| `enabled` | whether the validations run: `true`; or `false`, the bypass | `true` |
 | `validations` | the validations to run, by name (§ 2) | every validation femkit declares |
+
+Where your card leaves `validations` unwritten, it runs every validation
+femkit declares. So when femkit ships a new validation, your study gains
+its stage at its next prep, and each of its finished jobs offers a launch
+that runs that validation alone, every finished stage kept
+([`jobs.md`](jobs.md) § 5.5). A card that lists its validations gains
+none.
 
 A name in `validations` that names no validation is a warning at its key,
 `no-such-validation`, naming those there are ([`models.md`](models.md)
@@ -101,24 +102,35 @@ A name in `validations` that names no validation is a warning at its key,
 ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md) decision 2). It holds
 nothing back: the name makes no stage, and prep goes on. It is said
 whether the card is on or off. A value of the wrong form, such as
-`on = "yes"`, is an error at its key, as it is anywhere in your study file
-([`core.md`](core.md) § 2).
+`enabled = "yes"`, is an error at its key, as it is anywhere in your study
+file ([`core.md`](core.md) § 2).
 
 The card holds no limit, tolerance or threshold. A validation reports what
 it measured beside what you asked, and never says whether that is good
 enough. A validation takes no setting of its own. One that would need one
 adds it here, under its name, when it is built.
 
-You turn the card on or off by its one key, in your study's file, in your
-editor or the page's text editor ([`web.md`](web.md) § 2.2). femkit never
-edits it for you.
+You turn the card on or off by its one key, `enabled`, in your study's
+file, in your editor or the page's text editor ([`web.md`](web.md) § 2.2).
+femkit never edits it for you.
 
-When you prepare the study for an engine, `study prep` makes one stage for
-each validation chosen and each stage it looks at on that engine's route
-(§ 3). A chosen validation that looks at no stage there makes none, and
-prep says so ([`workflow.md`](workflow.md) § 7). The card decides which
-validation stages prep makes, and nothing else: it is in no stage's record
-and in no case's identity.
+When you prepare the study for an engine, `study prep` reads the card as
+below. Which stages a validation looks at is § 3's, and what prep says,
+[`workflow.md`](workflow.md) § 7's.
+
+```mermaid
+flowchart TD
+    T{"does the study have a [validation] table?"} -- no --> NONE["no card: nothing of it<br/>is made, run or drawn"]
+    T -- yes --> ON{"enabled?"}
+    ON -->|"false"| OFF["bypassed: no validation stage;<br/>study prep says in one line that the card is off"]
+    ON -->|"true, or not written"| EACH["each validation the card chooses"]
+    EACH --> L{"does it look at a stage<br/>of the engine's route? (§ 3)"}
+    L -- no --> SAID["no stage of it;<br/>study prep says so in one line"]
+    L -- yes --> MADE["one validation stage<br/>for each stage it looks at"]
+```
+
+The card decides which validation stages prep makes, and nothing else: it
+is in no stage's record and in no case's identity.
 
 ## 2. A validation — declared as data
 
@@ -159,8 +171,10 @@ A validation declares:
   value with where it was read from.
 
 Where each of its tools runs is a row of the run layer's one table, under
-`[validations.<name>]`: the family whose library reads that tool's files
-([`jobs.md`](jobs.md) § 1.3).
+`[validations.<name>]`: the family whose library reads that tool's files.
+Its stage runs in the environment of that family its job uses, as every
+stage does: in a case's job whose solve asks for GPUs, the tool reading
+Netgen's mesh runs in `ngsolve-cuda` ([`jobs.md`](jobs.md) § 1.3).
 
 ## 3. Its stage — beside the stage it looks at
 
@@ -177,21 +191,22 @@ and what it asks. In short:
   one.
 - **What it takes.** Each file its tool reads comes from the stage it
   looks at, or, for a type that stage does not write, from the run that
-  wrote it, found back along what that stage's run took. So it runs only once
-  the stage it looks at has finished, and it reads the files that stage's
-  run made and those of the runs it took from.
+  wrote it, found back along what that stage's run took. So it runs only
+  once the stage it looks at has finished, and it reads the files that
+  stage's run made and those of the runs it took from.
 - **Its record.** By the one rule: its kind, the stages it takes from, its
   tool with the formats that tool reads and writes, its engine, and its
   one document, `validated`: each value it compares, with its unit and
   where you wrote it. Never femkit's words or programs. So it is made anew
   when a stage it takes from is, or when what it compares or its tool's
   formats change.
-- **Its job.** It lies in its case's job, with the stage it looks at. It
-  runs after the mesh and its conversion, and before the solve. So its
-  notices are there while the solve runs, and you may stop the job
-  yourself (`job cancel`, [`jobs.md`](jobs.md) § 5.4). The solve waits
-  only for the time the validation takes to run, never for what it
-  finds.
+- **Its job.** It lies in its case's job, with the stage it looks at,
+  right after the last stage of the phase that holds that stage
+  ([`workflow.md`](workflow.md) § 2.1 draws it). `mesh-sizes`' stage runs
+  after the mesh and its conversion, and before the solve. So its notices
+  are there while the solve runs, and you may stop the job yourself
+  (`job cancel`, [`jobs.md`](jobs.md) § 5.4). The solve waits only for the
+  time the validation takes to run, never for what it finds.
 
 ## 4. Nothing depends on it
 
@@ -202,14 +217,21 @@ No stage takes anything from a validation's stage. So:
 - a validation's stage that fails, or does not run, leaves no other stage
   out and holds nothing back;
 - it counts for no job's end, since its notices are information alone
-  (the run layer's table, [`jobs.md`](jobs.md) § 1.3, `job_end`): where
-  it fails, its job still ends with its closing step, and the job's next
-  launch runs that validation alone; where it has not run yet, as when you
-  turn the card on after the job finished, the job offers that launch
+  (the run layer's table, [`jobs.md`](jobs.md) § 1.3, `job_end`). Where
+  every other stage of its job finished and it failed, the job still ends
+  with its closing step, and its next launch runs that validation alone;
+  where it has not run yet, as when you turn the card on after the job
+  finished and prepare the study again, the job offers that launch
   ([`jobs.md`](jobs.md) § 5.5);
 - its time is counted: a validation's stage adds its table's wall to its
   job's, so it never shortens the time the solve has
   ([`jobs.md`](jobs.md) § 1.2).
+
+It does take from the stage it looks at. So where that stage is held back,
+or blocked, a validation's stage reads `blocked`, as every stage that
+takes from such a stage does, and does not run in that engine
+([`workflow.md`](workflow.md) § 6; [`jobs.md`](jobs.md) § 5.5). It is
+never held back itself: held back is the engine's alone.
 
 When you turn the card off after its stages ran, their folders are listed
 with every stage folder no current case uses, and stay, as those do
@@ -241,15 +263,17 @@ notice each time it runs, so you know it ran and what it looked at.
 - **`case show`** lists a validation's stage as it lists every stage, with
   every notice of its newest run, or its state where it has none
   ([`workflow.md`](workflow.md) § 7).
-- **The page.** The workflow graph draws a validation's stage as a card
-  beside the stage it looks at, as every stage is drawn, with its kind's
-  icon ([`web.md`](web.md) § 7.6). Its card holds every notice of its
-  newest run, each drawn whole and none dropped, beside the validation's
-  `limits`. When the page, reading a study's runs again, finds a
-  validation's stage newly finished, its one stack of notifications says
-  so, once for that stage, and its entry opens its card ([`web.md`](web.md) § 9.2). The flowchart draws the card
-  as a small card of its own beside its study, saying on or off, and its
-  validations ([`web.md`](web.md) § 7.6).
+- **The page.** The workflow graph draws a validation's stage as every
+  stage is drawn, with its kind's icon: after the stage it looks at, a
+  wire from each stage it takes from, and none leaving it
+  ([`workflow.md`](workflow.md) § 3; [`web.md`](web.md) § 7.6). Its card
+  holds every notice of its newest run, each drawn whole and none
+  dropped, beside the validation's `limits`. When the page, reading a
+  study's runs again, finds a validation's stage newly finished, its one
+  stack of notifications says so, once for that stage, and its entry
+  opens its card ([`web.md`](web.md) § 9.2). The flowchart draws the card
+  as a small card of its own beside its study, saying *on* or *off*, and
+  its `validations` where you wrote them ([`web.md`](web.md) § 7.6).
 - **`study prep`** lists the validations' stages with every stage it
   makes. It says in one line where the card is off, and where a chosen
   validation looks at no stage of the engine's route
@@ -260,21 +284,49 @@ what a command exits with.
 
 ## 7. The first validation — `mesh-sizes`
 
-It reports what the mesh layer's clean-up took out, now as a report you
-ask for ([ADR 0038](../decisions/0038-validation-is-information-you-ask-for.md)).
+It reports what the mesh made beside the sizes you asked, and where two
+sizes meet
+([ADR 0038](../decisions/0038-validation-is-information-you-ask-for.md)
+decision 6).
 
 - **It looks at** the mesh stage, along the route to a mesh from the
   geometry. **It compares** the card's `size` and `sizes`.
-- **It reads** the mesh as its mesher wrote it; its region map,
-  `mesh/regions`; and the built geometry's groups, `geometry/groups`, each
-  group's pieces. It has two tools: one reads Gmsh's `mesh/msh-2.2`, in
-  `gmsh`; the other reads Netgen's `mesh/netgen-vol`, in `ngsolve`.
+- **It reads** the mesh as its mesher wrote it, and the built geometry's
+  groups, `geometry/groups`: each group's dimension and its pieces. It has
+  two tools. One reads Gmsh's `mesh/msh-2.2` and `geometry/groups`, in
+  `gmsh`. The other reads Netgen's `mesh/netgen-vol`, its report,
+  `mesh/report`, the one home of each group's regions in it
+  ([`workflow.md`](workflow.md) § 2.2), and `geometry/groups`, in
+  `ngsolve`. Neither reads the region map, `mesh/regions`: a group's
+  dimension is the geometry's, and its elements are the mesh's.
+- **What it measures**, the same in both tools:
+  - an element's **edges** are the sides of its shape, each the straight
+    line between two of its corner nodes: a segment has one, a triangle
+    three, a quadrilateral four, a tetrahedron six, a pyramid eight, a
+    prism nine and a hexahedron twelve. A node that a second-order element
+    adds is no corner. An edge is counted once, by the two nodes it joins,
+    however many of the measured elements share it;
+  - a group's elements are those of its dimension
+    ([`geometry.md`](geometry.md) § 3) that the mesh holds for it: under
+    its name in Gmsh's mesh, and in each of its regions in Netgen's, where
+    a piece two groups share is a region of its own ([`mesh.md`](mesh.md)
+    §§ 2, 3). They are volume elements at dimension 3, surface elements
+    at 2 and segments at 1. A point group, at 0, is measured by the edges
+    that meet at its nodes. So in a 2-D frame a body's triangles are
+    measured, and a face's segments; in 3-D, a body's tetrahedra, a face's
+    triangles and an edge's segments;
+  - the whole mesh is every element its file holds;
+  - of a set of edges it says three lengths: the shortest, the longest,
+    and the length half of them stay below, their median: the middle one,
+    or, of an even count, the mean of the two in the middle;
+  - each length is in the frame's unit: the unit the mesh is in, since
+    nothing rescales it ([`mesh.md`](mesh.md)), and the unit its mesh
+    stage is handed the card's sizes in (`recipe`,
+    `femkit/programs/documents.py`). How they show is
+    [`models.md`](models.md) § 3's ("Shown to a person").
 - **It says:**
-  - for each group with a size: the shortest and the longest edge of its
-    elements, and the length half of them stay below, beside the size
-    asked there. A body's volume elements are measured, a face's surface
-    elements, an edge's segments, and at a point group the edges that
-    meet there;
+  - for each group with a size: its edges' three lengths, beside the size
+    asked there;
   - for the whole mesh: the same three lengths, beside the card's `size`;
   - for each piece two sized groups share with different sizes: the
     groups and their sizes, and that by the card's rule the smaller is
@@ -284,8 +336,8 @@ ask for ([ADR 0038](../decisions/0038-validation-is-information-you-ask-for.md))
     not apply.
 - **It cannot tell** the elements' shape, the mesh NGSolve bends from
   Netgen's at order 2 and above, the mesh ElmerGrid converts to, or what a
-  solve on it gives. It measures straight edges between corner nodes,
-  before any conversion and before the engine reads the mesh.
+  solve on it gives: it measures the mesh as its mesher wrote it, by its
+  straight edges, before any conversion and before the engine reads it.
 
 ## 8. What validation never does
 
@@ -304,14 +356,15 @@ The validations still to come are plan § 4, H's.
 | piece | where |
 |---|---|
 | the card's schema | the study's model, `[validation]` ([`models.md`](models.md) § 5.1) |
-| the card on the flowchart | the layout's object type `validation` ([`projects.md`](projects.md) § 4), drawn as a card of its own (`canvas.cards`, [`web.md`](web.md) § 8.1) |
+| the card on the flowchart | the layout's object type `validation` ([`projects.md`](projects.md) § 4), drawn as a card of its own (`canvas.cards`, [`web.md`](web.md) § 8.1); its words *on* and *off*, `stages.toml`'s `[shown]` ([`web.md`](web.md) § 7.6) |
 | each validation's declaration | `femkit/data/validations/<name>.toml` |
 | the `validate` kind | `femkit/data/stages.toml` ([`workflow.md`](workflow.md) § 2.1) |
 | where each tool runs; the kind's resources, its wall, and that it counts for no job's end | `femkit/data/jobs/tools.toml` ([`jobs.md`](jobs.md) § 1.3) |
 | the tools' programs | `femkit/programs/validations/`, each an entry of `programs.toml` |
 | the shape of `validated` and of the notices, and their one reader | `femkit/programs/documents.py` |
-| the notices' artifact type | `femkit/data/artifacts.toml`: `validation/notices`, `notices.json` |
-| the kind's icon, the category's colour and the stack's tone | `femkit/data/web/page.toml` ([`web.md`](web.md) §§ 8.1, 9.2) |
+| the notices' artifact type | `femkit/data/artifacts.toml`: `validation/notices`, `notices.json` ([`workflow.md`](workflow.md) § 2.2) |
+| the kind's icon, and the colour of the files' category `validation` | `femkit/data/web/page.toml` ([`web.md`](web.md) § 8.1) |
+| the entry for a validation's stage, of the tone `info` | the page's one stack, `Notifications` ([`web.md`](web.md) § 9.2) |
 
 The new folders get their rows in [`framework.md`](framework.md) § 1's map
 when they are built, since the map names only what is there.

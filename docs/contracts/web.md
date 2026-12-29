@@ -1494,10 +1494,16 @@ the page colours the wire by its category, `form`'s (§ 8.1):
     - an object's value: an axis's values, the material an assignment
       names, a condition's or a source's kind and value, each name as its
       file writes it and each number by the one writer of a number
-      ([`api.md`](api.md) § 2.3); and the validation card's, on or off,
-      and its validations. That card is the study's object `validation`,
-      drawn on the flowchart as a card of its own (`canvas.cards`, § 8.1;
-      [`validation.md`](validation.md) § 6; not built yet, plan § 4, H).
+      ([`api.md`](api.md) § 2.3);
+    - the validation card's: *on* or *off*, under the label `enabled`, the
+      key it reads, as prep reads it: *on* where `enabled` is `true` or not
+      written. It is a fact `project graph` builds, in `stages.toml`'s
+      `[shown]` words, as it builds the cases a study's prep makes (above).
+      Its `validations`, where written, is its object type's `says`, shown
+      as every object's value is. That card is the study's object
+      `validation`, drawn on the flowchart as a card of its own
+      (`canvas.cards`, § 8.1; [`validation.md`](validation.md) § 6; not
+      built yet, plan § 4, H).
 
     A stage's `facts` are its design facts: what it is made from, the same
     on every machine ([`workflow.md`](workflow.md) §§ 2.1, 3). They are:
@@ -1521,11 +1527,12 @@ the page colours the wire by its category, `form`'s (§ 8.1):
     for the machine as every line for another machine is (`Action.on`,
     § 7.2). The folder's path is never a fact's text.
 
-    Each fact stands under its label. A label, the loop's words and what a
-    geometry says of the cases that share it are femkit's own words of a
-    card. Their one home is `stages.toml`'s `[shown]`
-    ([`workflow.md`](workflow.md) § 2.1). The domain that builds the card
-    reads them there, and both surfaces print them as given.
+    Each fact stands under its label. A label, the loop's words, what a
+    geometry says of the cases that share it and the validation card's
+    *on* and *off* are femkit's own words of a card. Their one home is
+    `stages.toml`'s `[shown]` ([`workflow.md`](workflow.md) § 2.1). The
+    domain that builds the card reads them there, and both surfaces print
+    them as given.
   - `record`, for a stage, is the parts and the stages its record names,
     what it is made from. Each is given by its address, which the page
     follows (§ 2.4), and by what a person calls it: a part by its kind and
@@ -1921,8 +1928,7 @@ derived is never written in the file (`page.Page`: the file's model
 - **The action machine** (`action`): its states, what each shows and
   offers, and each event's move (§ 9.1).
 - **The notifications** (`notices`, a key renamed `notifications` with
-  plan § 4, H): how many stay in the stack, and the templates the page
-  writes its own words with (`line`, `copies`, `labelled`).
+  plan § 4, H): how many the stack shows at once, the newest (§ 9.2).
 - **The lists of sentences** (`sentences`). They say a wire clicked and a
   help's place in the manual (§ 7.1). Each is a list of templates over the
   fields of `Wire` or `Chapter`. A port says no sentence of the page's: its
@@ -1937,8 +1943,11 @@ derived is never written in the file (`page.Page`: the file's model
   surfaces.
 - **The controls and the page's sentences** (`controls`, `says`): every word
   the page says of its own, such as a button, a label, an empty list, a
-  note's pencil and the banner's fold. A node's fact's label is no word of
-  the page's: its node gives it (§ 7.6). So no sentence is written in the
+  note's pencil and the banner's fold. Three of them are templates the
+  page fills with a value, `line`, `copies` and `labelled`, each
+  placeholder in the core's grammar ([`core.md`](core.md) § 2.1), checked
+  when the declaration loads. A node's fact's label is no word of the
+  page's: its node gives it (§ 7.6). So no sentence is written in the
   page's code (§ 11).
 - **A workspace's first step** (`first`): what the hero offers before there
   is anything to show (§ 10.2).

@@ -1386,7 +1386,7 @@ ended, the job's next line (§ 1.2).
 
 | refusal | kind · code | subject |
 |---|---|---|
-| a state whose table gives its launch no task, in its own words (§ 5.5): a job going; one with nothing to run, without `--cold`; one whose first open stage waits on another job, or is not prepared; one whose every stage not finished is held back or blocked | `Refused` · `in-job`; `not-allowed`; `waiting`; `not-prepared`; `held-back` | the job, or the stage said; next: what its state allows |
+| a state whose table gives its launch no task, in its own words (§ 5.5): a job going; one with nothing to run, without `--cold`; one whose first open stage waits on another job, or is not prepared; one with no open stage, whose every stage that keeps § 5.5's row 4 from holding is held back or blocked | `Refused` · `in-job`; `not-allowed`; `waiting`; `not-prepared`; `held-back` | the job, or the stage said; next: what its state allows |
 | the machine has a scheduler (plan § 4, M4) | `Refused` · `not-built` | the machine |
 | this machine's identity is not the job's machine's | `Refused` · `not-this-machine` | the machine |
 | no job folder there, or a scheduler kind that does not exist | `UsageError` · `no-request`, `no-such-kind` | the folder or the kind |
@@ -1799,7 +1799,7 @@ stateDiagram-v2
     [*] --> held_back: prep, in an engine that cannot take it
     [*] --> blocked: prep, where a stage it takes from is held back or blocked
     [*] --> waiting: a stage it takes from, in another job, has not finished
-    [*] --> to_prep: the study makes it, a new case or a changed file
+    [*] --> to_prep: the study makes it, a new case, a changed file or the validation card turned on
     to_prep --> not_run: study prep writes and prepares it
     waiting --> not_run: that stage finishes, prep having prepared it
     waiting --> to_prep: that stage finishes, before any prep
@@ -1850,12 +1850,13 @@ stage never stops a launch of the stages that do not take from it.
 | — | otherwise: every stage that keeps row 4 from holding is held back or blocked | the state of the first of them, in its order | that stage's | refused in its words: `held-back` | that stage's |
 
 A stage that does not count toward its job's end, a validation's, is not
-built yet (plan § 4, H). One that failed leaves its job `ended`: the job
-ends with its next line, as a finished job does, and its failure is shown
-on its own card, whose next step, its job's launch, the job takes, running
-that stage alone. One that has no run, as when the study's validation card
-is turned on after the job finished, makes its job offer its launch, which
-runs it and keeps every finished stage.
+built yet (plan § 4, H). Where every stage that counts finished, one that
+failed leaves its job `ended`: the job ends with its next line, as a
+finished job does, and its failure is shown on its own card, whose next
+step, its job's launch, the job takes, running that stage alone. One that
+has no run, as when the study's validation card is turned on after the
+job finished and the study is prepared again, makes its job offer its
+launch, which runs it and keeps every finished stage.
 
 So a job no longer going is never *running* itself, on any host, and no process
 is asked for it. It is `finished` where row 3 holds, `ended` where row 4
@@ -1875,11 +1876,44 @@ flowchart TD
     G -- yes --> RUNNING["running<br/>launch refused, in-job"]
     G -- no --> F{"every stage finished?<br/>row 3"}
     F -- yes --> FINISHED["finished<br/>launch only with --cold"]
-    F -- no --> E{"every stage that counts finished,<br/>a validation's not?<br/>row 4, not built yet"}
+    F -- no --> E{"every stage that counts finished,<br/>every one that does not has a run that ended,<br/>one of them not finished?<br/>row 4, not built yet"}
     E -- yes --> ENDED["ended<br/>launch runs what did not finish"]
-    E -- no --> O{"has it an open stage?<br/>not finished, neither held back nor blocked"}
+    E -- no --> O{"has it an open stage?<br/>one that keeps row 4 from holding,<br/>neither held back nor blocked"}
     O -- yes --> OPEN["the state of its first open stage<br/>not_run or failed: launch starts the job<br/>waiting or to_prep: launch refused in its words"]
     O -- no --> HELD["the state of its first held-back or blocked stage<br/>launch refused, held-back"]
+```
+
+The job's states, and the events that move a job between them. As a
+stage's, each is read anew from the facts at each read, by the table
+above; an arrow is what changes those facts. `to_prep`, `waiting`,
+`not_run` and `failed` are its first open stage's state, and `held_back`
+its first held-back or blocked stage's, as the table's last two rows say.
+Every prep writes the job again whole (§ 1.2): a job not going then reads
+what its stages now give, `to_prep`, `not_run`, `waiting` or `held_back`,
+or `finished` where nothing of it changed. The arrows below drawn from a
+prep are the moves a person meets most:
+
+```mermaid
+stateDiagram-v2
+    [*] --> to_prep: the study makes its stages
+    [*] --> waiting: its first open stage takes from another job's stage, not finished
+    to_prep --> not_run: study prep writes and prepares its stages
+    waiting --> not_run: that stage finishes, prep having prepared this job
+    not_run --> queued: job launch under a scheduler, not built yet
+    queued --> running: the scheduler starts it
+    waiting --> to_prep: that stage finishes, before any prep of this job
+    not_run --> running: job launch, or bash job.sh
+    running --> finished: every stage finished
+    running --> ended: every stage that counts finished, a validation's failed, not built yet
+    running --> failed: a stage that counts failed
+    running --> held_back: every stage it can run that counts finished, the rest held back or blocked
+    running --> not_run: cancelled before its first open stage started
+    failed --> running: job launch again, its finished stages kept
+    ended --> running: job launch, offered by its validation's card and not by the job, running what did not finish
+    finished --> running: job launched cold
+    finished --> not_run: study prep adds a stage to it, a changed file, a new observables part, the validation card turned on or a validation new
+    finished --> held_back: study prep holds back a stage of it, every stage it can run finished
+    held_back --> not_run: a prep in its engine no longer holds it back
 ```
 
 Each of these states has its block word ([`web.md`](web.md) § 7.6),
