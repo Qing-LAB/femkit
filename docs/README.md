@@ -47,10 +47,15 @@ femkit's own source on every machine
 - **D3 — One plan.** Every open item lives in [`plans/plan.md`](plans/plan.md)
   and nowhere else. A contract states its rule and points to the plan for
   status. The plan shrinks as work lands and keeps no record of it.
-- **D4 — No history in the repository.** A review finding is fixed in the
-  contract and the code; what the next step needs goes into the plan. No dated
-  review, handover, evidence or changelog document is added. Superseded text
-  is deleted, not archived; version control keeps it.
+- **D4 — No history in the repository.** A document says what holds now,
+  never how it came to be. Outside the ADRs, no document holds the date a
+  thing was decided, written or measured, a quote of the person, or an
+  account of what changed. The person's words belong to the commit message,
+  and a decision's reason to its ADR. A measurement names the tool and the
+  version it was measured with. A review finding is fixed in the contract and
+  the code; what the next step needs goes into the plan. No review, handover,
+  evidence or changelog document is added. Superseded text is deleted, not
+  archived; version control keeps it.
 - **D5 — One home per fact.** A document links the authority and may summarize
   it in one sentence; it never carries a second field list, state table,
   formula, default or validation rule that could drift
@@ -78,10 +83,12 @@ femkit's own source on every machine
 
 ## 3. How documents are written
 
-- **E1 — Structure first, never append.** Before a document is changed, map
-  its sections and its siblings', and put the new content where it belongs. A
-  merge rewrites the combined content into one structure; it is never a
-  concatenation.
+- **E1 — Every edit rewrites its section.** Before a document is changed,
+  map its sections and its siblings', and put the new content where it
+  belongs. Then read the section it lands in whole, and rewrite it so it reads
+  as written once, deleting what the change replaces. A clause, a parenthesis
+  or a pointer is never added on top of the old text. A merge rewrites the
+  combined content into one structure; it is never a concatenation.
 - **E2 — Diagrams where they explain.** Ownership, data flow, state machines
   and sequences get a Mermaid diagram (GitHub renders it). A diagram never
   carries a field list a schema or table owns.
@@ -92,8 +99,7 @@ femkit's own source on every machine
 - **E3a — Correct, complete sentences.** Each sentence has a subject and
   a verb and says one thing. A list of items is a bulleted list, not a
   chain of phrases joined by dashes, commas and semicolons; a long rule is
-  several short sentences (the person, 2026-12-02: "why the fuck you now
-  cannot even speak correct english?").
+  several short sentences.
 - **E4 — Scientific claims carry their basis.** An equation defines every
   symbol and unit convention near its first use. A default, threshold or
   tolerance states where it comes from: a derivation, a citation or a
