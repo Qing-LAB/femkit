@@ -530,7 +530,7 @@ where it is not.
 | a folder of femkit's | `core/dirs.py`'s `home()`, `folders()` and `folder(name)`, from `femkit/data/home.toml` | [`config.md`](config.md) § 2; [`envs.md`](envs.md) § 8 |
 | a run apart from the person's: a test, a check by hand, the manual's tool | a home of its own, `FEMKIT_HOME`, never a variable or a branch for a test | [`config.md`](config.md) § 2; [`testing.md`](testing.md) § 2.1 |
 | the definitions an operation reads | `Context.definitions`, filled by `Context.from_process`, each type loaded once in the catalogue's order | [`api.md`](api.md) § 2.4; [`definitions.md`](definitions.md) § 2.2; [`testing.md`](testing.md) § 2.1 |
-| the time now, as femkit writes it | `core/clock.py`, which travels beside every program a run carries (§ 1) | [`core.md`](core.md) § 1 |
+| the time now, as femkit writes it | `core/clock.py`, which travels beside every program a run carries (§ 1) | [`core.md`](core.md) § 6 |
 | a subject held | `locks.subject_lock` | [`core.md`](core.md) § 5 |
 | a request refused | `Operation.request_from`, one refusal for both surfaces, with the fields' declared `contradicts` and `either` checked by `operations.paired` | [`api.md`](api.md) § 4; [`core.md`](core.md) § 9 |
 | an operation | a `Verb` in `<domain>/requests.py`, and `@operation` with `observe`, `plan` and `apply`. A domain's operations module serves the surfaces alone | [`api.md`](api.md) §§ 2–3 |
