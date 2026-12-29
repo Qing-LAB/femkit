@@ -1,5 +1,5 @@
-// The document viewer's address (web.md § 2.3): one grammar — a document by its path, at a section —
-// written and read here alone, for the client, the viewer and every link a rendered document holds.
+// The document viewer's address: one grammar — a document by its path, at a section — written and
+// read here alone, for the client, the viewer and every link a rendered document holds.
 
 import bundle from "../generated/bundle.json";
 
@@ -14,7 +14,7 @@ export function fragment(place: Place, more: Record<string, string> = {}): strin
 }
 
 /** The viewer's address for a document and its section, opened from the page: its token handed over
- *  in the fragment, as the page's own was (web.md § 5). */
+ *  in the fragment, as the page's own was. */
 export function viewer(token: string, place: Place = {}): string {
   return bundle.addresses.documents + fragment(place, { [bundle.grammar.token]: token });
 }

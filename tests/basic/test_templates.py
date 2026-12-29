@@ -1,6 +1,6 @@
-"""femkit's templates (projects.md § 7; ADR 0015): each project template a whole, working project
-that `project check` passes, as a copy `project new` makes of it does; and every chapter a help
-names one the manual has (core.md § 2)."""
+"""femkit's templates: each project template a whole, working project that `project check`
+passes, as a copy `project new` makes of it does; and every chapter a help names one the
+manual has."""
 
 from __future__ import annotations
 
@@ -23,8 +23,7 @@ TEMPLATES = ("laplace_square", "layered_capacitor")
 def test_each_template_and_its_copy_pass_project_check(tmp_path, template):
     """Fails if a template, or the copy `project new` makes of it, has a finding of `project
     check` — an error, a warning or a note, none about a geometry not yet built among them — or a
-    part other than complete, or the two are checked otherwise (projects.md § 7: "A test holds
-    each to pass `project check`"; ADR 0033: "Every demo's study reads `complete`")."""
+    part other than complete, or the two are checked otherwise."""
     templates = catalogue.templates(kit.ctx())[template].parent
     kit.set_root(templates)                                                     # the templates, as they ship
     shipped = kit.run("project.check", project=template)
@@ -38,8 +37,7 @@ def test_every_chapter_a_help_names_is_one_the_manual_has():
     """Fails if a chapter of the manual a help or a template names — each part kind's the person
     writes, the settings file's, each command group's, each command's — is not declared, names no file of
     `docs/manual/`, or is shown by any title but that file's first heading; or a layout naming as a
-    chapter what no chapter could be — a path, a file that is no Markdown — loads (core.md § 2: "A
-    test holds every such chapter to one the manual has"; projects.md § 4; api.md §§ 2, 6)."""
+    chapter what no chapter could be — a path, a file that is no Markdown — loads."""
     from femkit import registry
     from femkit.definitions import catalogue
     shipped = layout.read(kit.ctx().definitions)

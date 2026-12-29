@@ -1,16 +1,15 @@
-"""`web build`: the web page, built from its source with the Node.js of the `web` environment (web.md § 3).
+"""`web build`: the web page, built from its source with the Node.js of the `web` environment.
 
 Where `schema docs`' plan has steps, its first step holds that plan and applies it, so the page's
 generated inputs are what femkit's definitions give now: the registry hands this domain that
-operation, by the one slot beside its verb, since `reference.py` lies above it (api.md §§ 2, 3, 6).
-npm, as `programs.toml` declares it — the variables it is set beyond the clean start — runs inside
-the environment the run layer's table gives it (jobs.md § 1.3) through the one door into it (envs.md
-§ 5), where its state allows its use (§ 2.2), in a work folder under femkit's cache, with its cache
-and configuration there too: nothing reaches the person's home or the checkout but the generated
-inputs and the page it builds. Git keeps neither: `serve start`, `foreground` and `restart`, and `web
-test`, bring the page up to date first, in a step of their own that holds `web build`'s plan where
-the page is missing or older than its sources, or `schema docs`' where only a generated file differs
-(`ahead`, `bring`).
+operation, by the one slot beside its verb, since `reference.py` lies above it. npm, as
+`programs.toml` declares it — the variables it is set beyond the clean start — runs inside the
+environment the run layer's table gives it through the one door into it, where its state allows its
+use, in a work folder under femkit's cache, with its cache and configuration there too: nothing
+reaches the person's home or the checkout but the generated inputs and the page it builds. Git keeps
+neither: `serve start`, `foreground` and `restart`, and `web test`, bring the page up to date first,
+in a step of their own that holds `web build`'s plan where the page is missing or older than its
+sources, or `schema docs`' where only a generated file differs (`ahead`, `bring`).
 """
 
 from __future__ import annotations
@@ -34,16 +33,16 @@ from femkit.server.state import BUILD, GENERATE, said
 from femkit.server.requests import BuildRequest
 from femkit.server.requests import WEB_BUILD
 
-NPM = "npm"     # the program that builds the page, by its name in programs.toml (envs.md § 5)
-BUILT = "build.json"   # what the page was built from, written last beside it (web.md § 3)
+NPM = "npm"     # the program that builds the page, by its name in programs.toml
+BUILT = "build.json"   # what the page was built from, written last beside it
 #: The step of `web build`'s plan that holds `schema docs`' plan, and the key of its plan's holds that
-#: plan lies under (api.md § 3).
+#: plan lies under.
 GENERATED = "generated"
 
 
 def source_dir() -> Path:
-    """The page's source, `frontend/` in the checkout (PROJECT_CONTRACT.md § 2): the one place it is
-    named, which `web build` builds from and `schema docs` writes the page's generated inputs into."""
+    """The page's source, `frontend/` in the checkout: the one place it is named, which `web build`
+    builds from and `schema docs` writes the page's generated inputs into."""
     return paths.checkout() / "frontend"
 
 
@@ -75,12 +74,11 @@ def declared_sources(root: Path) -> list[Path]:
 
 def sources_digest(root: Path, written: dict[str, str | None] | None = None) -> str:
     """The digest of the declared sources under ``root``: the core's one digest of a value
-    (`persist.canonical_sha256`) of each file's SHA-256 by its path from ``root`` (core.md § 4). With
-    ``written``, what `schema docs`' plan leaves of each file it changes, by its path from the
-    checkout — the SHA-256 of what it writes, or none where it removes the file: each such file among
-    the declared sources is taken as the plan leaves it, written whether it is there or not yet, and
-    left out where it is removed (web.md § 3: "the generated inputs taken as `schema docs` gives them
-    now")."""
+    (`persist.canonical_sha256`) of each file's SHA-256 by its path from ``root``. With ``written``,
+    what `schema docs`' plan leaves of each file it changes, by its path from the checkout — the
+    SHA-256 of what it writes, or none where it removes the file: each such file among the declared
+    sources is taken as the plan leaves it, written whether it is there or not yet, and left out
+    where it is removed."""
     files = {str(p): persist.sha256(root / p) for p in declared_sources(root)}
     patterns = [Path(p) for p in _patterns(root)]
     for name, sha in (written or {}).items():
@@ -99,7 +97,7 @@ def sources_digest(root: Path, written: dict[str, str | None] | None = None) -> 
 
 class Built(schema.Model):
     """`femkit/web/static/build.json`, written last by `web build`: the digest of the declared sources
-    the page was built from, and the Node.js and npm that built it (web.md § 3)."""
+    the page was built from, and the Node.js and npm that built it."""
 
     schema_: Literal[1] = Field(1, alias="schema", description="this file's shape; raised when it changes")
     sources: str = Field(description="the digest of the declared sources the page was built from, each file's "
@@ -110,8 +108,8 @@ class Built(schema.Model):
 
 def built() -> str | None:
     """The digest of the sources the page was built from, as its `build.json` holds it, read by the
-    one reader of a file femkit writes (core.md § 4); none where the page is missing — no
-    `build.json` — or its `build.json` does not read, so what it was built from is not known."""
+    one reader of a file femkit writes; none where the page is missing — no `build.json` — or
+    its `build.json` does not read, so what it was built from is not known."""
     held = schema.read_record(static_dir() / BUILT, Built).value
     return held.sources if held is not None else None
 
@@ -246,13 +244,12 @@ def _ship(work: Path, builds: inside.Inside, ctx: Context, written: list[str], s
 def ahead(ctx: Context, tasks: Iterable[str] = (BUILD, GENERATE)) -> tuple[dict, tuple[Step, ...]]:
     """The one step that brings the page up to date, and what it holds, for a plan that does so first
     — `serve start`'s, `foreground`'s and `restart`'s, of ``tasks``, the tasks the server's state
-    lists, and `web test`'s (web.md § 3): where the page is missing or older than its sources — no
-    `build.json` that reads, or the digest it holds other than the declared sources' now, the generated
-    inputs taken as `schema docs` gives them now — a step of the server's task `build` holding `web
-    build`'s plan; otherwise, where `schema docs`' plan has steps, a step of its task `generate` holding
-    that plan; otherwise none. Each step's sentence is the server table's, naming no server's value
-    (web.md § 4); the plan it holds lies in the plan's holds under the step's ID (api.md § 3). Computed
-    without Node.js."""
+    lists, and `web test`'s: where the page is missing or older than its sources — no `build.json` that
+    reads, or the digest it holds other than the declared sources' now, the generated inputs taken as
+    `schema docs` gives them now — a step of the server's task `build` holding `web build`'s plan;
+    otherwise, where `schema docs`' plan has steps, a step of its task `generate` holding that plan;
+    otherwise none. Each step's sentence is the server table's, naming no server's value; the plan it
+    holds lies in the plan's holds under the step's ID. Computed without Node.js."""
     tasks = set(tasks)
     if not tasks & {BUILD, GENERATE}:
         return {}, ()
@@ -274,7 +271,7 @@ def brings(step: Step) -> bool:
 def bring(step: Step, plan: Plan, ctx: Context, observer, brought: list[Outcome]) -> tuple[str, Path | None]:
     """The step that brings the page up to date (`ahead`), run as a step of ``plan`` by `run_steps`
     (`within`), its outcome kept in ``brought``: the step done where that outcome is, or else failed,
-    which stops the plan as any step does (web.md § 3); its log that run's (api.md § 3)."""
+    which stops the plan as any step does; its log that run's."""
     out = within(step, plan, ctx, observer)
     brought.append(out)
     return ("done" if out.ok() else "failed"), Path(out.log) if out.log else None
@@ -283,7 +280,7 @@ def bring(step: Step, plan: Plan, ctx: Context, observer, brought: list[Outcome]
 def within(step: Step, plan: Plan, ctx: Context, observer) -> Outcome:
     """The plan ``step`` holds in ``plan``, under its ID — `web build`'s or `schema docs`', the plan
     naming its operation — applied by that operation's own apply, sharing ``observer``, the outer's
-    recording, so its steps are shown under ``step`` (api.md §§ 3, 4.4). It holds what that operation
-    holds, for this step's run alone (web.md § 4: "the supervisor is never handed `schema-docs`")."""
+    recording, so its steps are shown under ``step``. It holds what that operation holds, for this
+    step's run alone: the supervisor is never handed `schema-docs`."""
     held = Plan.model_validate(plan.holds[step.id])
     return {op.name: op for op in (WebBuild, schema_docs())}[held.operation].apply(held, ctx, observer)

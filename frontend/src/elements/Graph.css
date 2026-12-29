@@ -171,8 +171,8 @@
 .graph .graph__slot.target.react-flow__handle-left { clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .graph .graph__slot.target.react-flow__handle-right { clip-path: polygon(100% 0, 0 50%, 100% 100%); }
 .graph .graph__slot--lit { box-shadow: 0 0 0 var(--size-rule) var(--color-ring); }
-/* A card whose family's card has no rows — a stage's (web.md § 2.2): its words fill it, their wash to its
-   foot, kept clear of its one connector each side, which stands at the middle of its edge. */
+/* A card whose family's card has no rows — a stage's: its words fill it, their wash to its foot, kept
+   clear of its one connector each side, which stands at the middle of its edge. */
 .graph__card--alone .graph__title {
   flex: 1; border-bottom: none; border-bottom-left-radius: inherit; border-bottom-right-radius: inherit;
   padding-inline: calc(var(--size-handle) + var(--space-3));

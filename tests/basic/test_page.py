@@ -1,4 +1,4 @@
-"""The page declaration (web.md § 8.1)."""
+"""The page declaration."""
 
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ from femkit.core.sentence import say
 def test_every_model_the_page_reads_has_a_name_no_other_has():
     """Fails if two models the page reads — the vocabulary, every registered operation's result, the
     page declaration — share a name: the page names each generated type by its model's name, so
-    `schema docs` could not write the page's schemas, and the format pages could not be written
-    (api.md § 2: "A type has one name across femkit"; web.md § 8.7)."""
+    `schema docs` could not write the page's schemas, and the format pages could not
+    be written."""
     import json
     from femkit import reference
     registry.operations()                # femkit's start: what the schemas read of the registry, handed
@@ -31,7 +31,7 @@ def test_every_model_the_page_reads_has_a_name_no_other_has():
     assert not [name for name in defined if "__" in name]      # a name two models share is written prefixed
 
 
-# ------------------------------------------------------------------ the theme (web.md § 10)
+# ------------------------------------------------------------------ the theme
 
 #: The light ground made white, so a pair on it is held at a contrast ratio known for white.
 WHITE = ('canvas = { light = "slate-50"', 'canvas = { light = "#ffffff"')
@@ -55,9 +55,7 @@ def test_a_theme_pair_under_wcag_aa_is_refused_at_its_key_and_one_meeting_it_loa
     """Fails if a pair of a colour and its surface just under WCAG 2.2 AA loads, or one just meeting it
     is refused — 4.5:1 for text (1.4.3), 3:1 for a graphic (1.4.11), held at the greys whose ratio on
     white is known on either side of each — so the theme's contrast would be computed or compared
-    otherwise than WCAG's (web.md § 10.2: "Every pair of a text and its surface, and every card's
-    word's colour on its card, meets WCAG AA contrast in both"; § 12: "each contrast pair, computed
-    from `theme.toml`")."""
+    otherwise than WCAG's."""
     theme = definitions / "web" / "theme.toml"
     for old, new in (WHITE, pair, (colour, written)):
         rewrite(theme, old, new)
@@ -69,7 +67,7 @@ def test_a_theme_pair_under_wcag_aa_is_refused_at_its_key_and_one_meeting_it_loa
     assert where in [p for p, _ in refused.value.problems]
 
 
-# ------------------------------------------------------------------ the declaration, refused at load (web.md § 12)
+# ------------------------------------------------------------------ the declaration, refused at load
 
 #: The engine's context as the declaration writes it: its choices the list the study's chosen row holds.
 WITHIN = 'within = "study"\nrows = "engines"\ndepends = ["study"]'
@@ -157,9 +155,7 @@ def test_a_theme_or_declaration_whose_values_do_not_hold_is_refused(definitions,
     reaches, or one from which no run can end; a family two workspaces draw, or none, so an address
     of it would open no workspace; a stage kind of no section; a first document that is no file; a
     language twice; a route missing a part; an operation's field taking a context undeclared. The page
-    would draw what no token, word or choice defines (web.md § 12: "the theme and the declaration,
-    refused at load where a value or a name is missing"; § 8.1: "Each is checked at load"; § 9.1:
-    "every state must be reachable from the start, and every run must be able to end")."""
+    would draw what no token, word or choice defines."""
     written = definitions / "web" / file
     if old is not None:
         rewrite(written, old, new)
@@ -173,9 +169,7 @@ def test_a_demo_not_placed_yet_opens_nothing_and_each_card_says_a_demos_state(la
     """Fails if `project list` gives a demo not placed yet as a row the page may open — its card's press
     and every chooser of the project would open a project that is not there — or gives no word saying
     which rows are demos and in what state, or if the declaration names not the keys that say both: the
-    page would branch on a kind of project, or name a field of its own (web.md § 8.6: "A demo not placed
-    yet has no folder to open, and its row's `there` is false. So its card offers its actions alone, and
-    no chooser offers it"; § 8.1)."""
+    page would branch on a kind of project, or name a field of its own."""
     declared = page.load(registry.operations(), kit.ctx().definitions)
     (project,) = [c for c in declared.context if c.key == "project"]
     tag = declared.workspaces[0].landing.tag
@@ -187,16 +181,16 @@ def test_a_demo_not_placed_yet_opens_nothing_and_each_card_says_a_demos_state(la
                for r in demos)
 
 
-# ------------------------------------------------------------------ what the page is served (plan § 4, R2)
+# ------------------------------------------------------------------ what the page is served
 
-#: The commands that read the person's shell — its path, its modules, its package manager (api.md § 2).
+#: The commands that read the person's shell — its path, its modules, its package manager.
 SHELL_READERS = ("env.bootstrap", "env.install", "env.validate", "config.init", "job.probe")
 
 
 def test_the_commands_that_read_the_persons_shell_are_offered_on_the_command_line_alone():
     """Fails if the page is offered a command that reads the shell it is typed in — the page's server is
     a child started clean, which sees none of that shell, so run from the page it would measure another
-    machine than the person's — or the command line is not (api.md § 2, `surfaces`; envs.md § 7.1)."""
+    machine than the person's — or the command line is not."""
     ops = registry.operations()
     assert not set(SHELL_READERS) & set(registry.offered(ops, "page"))
     assert set(SHELL_READERS) <= set(registry.offered(ops, "cli"))
@@ -206,8 +200,7 @@ def test_the_bundle_carries_the_grammar_the_server_speaks_each_from_its_home():
     """Fails if what the bundle tells the page of the server's grammar is not what the server itself
     writes and reads: the token's key in the address `serve start` prints, the fields of an apply's
     body, the key each line of a streamed answer is told by, and what ends an address's form — the page
-    would form them itself, and a change on one side would go unseen by the other (web.md § 8.1: "The
-    page receives the server's grammar as data, and forms none of it")."""
+    would form them itself, and a change on one side would go unseen by the other."""
     from urllib.parse import parse_qs, urlsplit
     from femkit import reference
     from femkit.core.errors import Refused
@@ -231,9 +224,7 @@ def test_a_file_types_colour_is_its_categorys_and_its_words_its_own_served_as_th
     """Fails if a file type a stage takes or gives does not take its category's colour — the name before
     its `/` — by the one binding of that category, or is not served with its own words, those
     `artifacts.toml` declares beside it; or a file type an engine adds needs a page file or a rebuild:
-    another digest, a page newer than its server (web.md § 8.1: "adding an engine changes no page file
-    and needs no rebuild"; "The page's tokens bind each category's colour once, to every type that
-    begins with its name and `/`"; framework.md § 6: "Its category … gives its colour on the page")."""
+    another digest, a page newer than its server."""
     from femkit import reference
     from femkit.definitions import catalogue
     root = kit.ctx().definitions
@@ -253,8 +244,7 @@ def test_a_file_types_colour_is_its_categorys_and_its_words_its_own_served_as_th
 def test_a_fields_label_is_its_declared_title_else_its_key_in_words_in_its_fill_and_in_its_fragment():
     """Fails if a request field's label is formed otherwise than a table's column's — its declared title,
     else its key with spaces for underscores — or a record's key inside a fill's schema comes without
-    its label, so the page would form one from the key itself (web.md § 9.2: "a field's label comes with
-    its `Fill` or its `Field`, its declared title where it has one"; § 7.5)."""
+    its label, so the page would form one from the key itself."""
 
     class Inner(Model):
         made_from: int = Field(description="what it is made from")

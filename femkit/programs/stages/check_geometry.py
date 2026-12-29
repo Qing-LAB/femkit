@@ -1,11 +1,10 @@
-"""The geometry stage's check (geometry.md §§ 3, 5; mesh.md § 3), run after the person's script, in the
-`gmsh` environment:
+"""The geometry stage's check, run after the person's script, in the `gmsh` environment:
 
     python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]
 
 A program run in the stage's job with `documents.py`, `mesh_report.py` and the message renderer,
-`sentence.py`, travelling with it (framework.md § 1): it imports the standard library, Gmsh's Python module
-and those alone.
+`sentence.py`, travelling with it: it imports the standard library, Gmsh's Python module and
+those alone.
 
 CONTRACT is a `contract` document — the frame's dimension, the groups the component's contract
 promises and the order of the mesh it declares the script writes too; MESH, given exactly when the
@@ -15,21 +14,20 @@ renamed in whole. GROUPS, written once GEOMETRY opens, is a `groups` document: w
 holds, observed — each promised group's dimension and pieces, each piece with its centre and its
 measure as Gmsh's OpenCASCADE kernel reads them, for the carry of the groups onto Netgen's shapes,
 and each body piece with its faces, those on its surface (Gmsh's boundary of it) and those embedded
-in it, each by its tag (geometry.md §§ 5, 5.1; mesh.md § 3; `documents.py` defines each). Each group the
-script made that the contract does not promise — a name at another dimension than its promised one
-among them — is listed as `unpromised`: reported, never used downstream; an unnamed one is named
-`unnamed <dimension>-D group <tag>`. Its log says each pair of promised groups that share a piece,
-by the one reading of it (`mesh_report.sharing`, geometry.md § 5.1, item 1).
+in it, each by its tag (`documents.py` defines each). Each group the script made that the contract does
+not promise — a name at another dimension than its promised one among them — is listed as `unpromised`:
+reported, never used downstream; an unnamed one is named `unnamed <dimension>-D group <tag>`. Its log
+says each pair of promised groups that share a piece, by the one reading of it (`mesh_report.sharing`).
 
 It passes when every promised group is in the geometry at its dimension and holds a piece, and the
-geometry holds nothing of a dimension above its frame's (geometry.md § 3); and, for a declared
-mesh, when every promised group is a named group of it at its dimension holding elements. It
-writes its two records (`documents.judged`): its verdict, CHECKED, and, when it passed, OUTPUTS,
-the SHA-256 of GEOMETRY, GROUPS, BREP, and MESH where given (jobs.md § 2). It exits 0 when it passed,
-otherwise 1, its last line the reason, naming each group that does not hold — its code `not-held`,
-or `above-frame`, `not-written`, `unreadable` or `command-exited` (`documents.py`); a CONTRACT not
-of its shape, or files given otherwise than it says, fail it with that reason, `malformed`, exit 2;
-and a call naming no CHECKED exits 2, writing nothing.
+geometry holds nothing of a dimension above its frame's; and, for a declared mesh, when every
+promised group is a named group of it at its dimension holding elements. It writes its two records
+(`documents.judged`): its verdict, CHECKED, and, when it passed, OUTPUTS, the SHA-256 of GEOMETRY,
+GROUPS, BREP, and MESH where given. It exits 0 when it passed, otherwise 1, its last line the
+reason, naming each group that does not hold — its code `not-held`, or `above-frame`, `not-written`,
+`unreadable` or `command-exited` (`documents.py`); a CONTRACT not of its shape, or files given
+otherwise than it says, fail it with that reason, `malformed`, exit 2; and a call naming no CHECKED
+exits 2, writing nothing.
 """
 
 import os
@@ -114,18 +112,18 @@ def main(argv: list[str]) -> int:
 
 
 def write_brep(brep: str) -> None:
-    """The open geometry's shapes written as BREP, for a mesher that reads them (mesh.md § 3):
-    by Gmsh, whose format it is, to a name beside BREP carrying its extension, renamed in whole."""
+    """The open geometry's shapes written as BREP, for a mesher that reads them: by Gmsh, whose
+    format it is, to a name beside BREP carrying its extension, renamed in whole."""
     part = os.path.join(os.path.dirname(os.path.abspath(brep)), ".geometry.part.brep")
     gmsh.write(part)
     os.replace(part, brep)
 
 
 def in_mesh(mesh: str, promised: dict) -> list[Sentence]:
-    """What does not hold of the mesh the script wrote (geometry.md § 3): every promised group a
-    named group of it at its promised dimension, holding elements — each that does not, named, by
-    the one rule of a mesh's groups (`mesh_report.held`) over the mesh's region map, each name's group at
-    its promised dimension where it has one."""
+    """What does not hold of the mesh the script wrote: every promised group a named group of it at its
+    promised dimension, holding elements — each that does not, named, by the one rule of a mesh's
+    groups (`mesh_report.held`) over the mesh's region map, each name's group at its promised dimension
+    where it has one."""
     if not os.path.isfile(mesh):
         return [say("the script wrote no {file}, which its contract declares", file=os.path.basename(mesh))]
     gmsh.clear()   # the geometry, observed, leaves; the mesh is read alone
@@ -169,12 +167,11 @@ def observe(dimension: int) -> tuple[dict[tuple[str, int], list[dict]], list[int
 
 def piece(d: int, tag: int, frame: int) -> dict:
     """One piece of the open geometry: its dimension and tag, its centre and its measure — its
-    length, area or volume — as the OpenCASCADE kernel computes them (geometry.md § 5). A point's
-    centre is where it lies and its measure 0: the kernel gives a point neither (measured
-    2026-12-09, Gmsh 4.15.2: the origin, and 0). A piece of the frame's dimension, a body, with its
-    faces, each by its tag, in order: those on its surface, Gmsh's boundary of it, and those embedded
-    in it — a face Gmsh's fragment made inside a body is embedded in it, not on its boundary
-    (measured 2026-12-18, Gmsh 4.15.2; geometry.md § 5.1)."""
+    length, area or volume — as the OpenCASCADE kernel computes them. A point's centre is where it
+    lies and its measure 0: the kernel gives a point neither (measured with Gmsh 4.15.2: the origin,
+    and 0). A piece of the frame's dimension, a body, with its faces, each by its tag, in order:
+    those on its surface, Gmsh's boundary of it, and those embedded in it — a face Gmsh's fragment
+    made inside a body is embedded in it, not on its boundary (measured with Gmsh 4.15.2)."""
     if d == 0:
         centre, measure = [float(x) for x in gmsh.model.getValue(0, tag, [])], 0.0
     else:

@@ -1,5 +1,5 @@
-"""The opener (jobs.md § 4.1): femkit's program that opens a run's inputs, run by the run script in
-its run's folder, on the environment's own python, once the environment is entered (§ 4, block 8).
+"""The opener: femkit's program that opens a run's inputs, run by the run script in its run's
+folder, on the environment's own python, once the environment is entered.
 
     python <stage>/femkit.zip programs/stages/opener.py --stage DIR --request REQUEST --prepared PREPARED
         --machine MACHINE --zip ZIP --script SCRIPT --outputs OUTPUTS --shared SHARED
@@ -14,9 +14,9 @@ For its run it:
    against the SHA-256 `prepared.json` holds: a file changed since prep refuses the run,
    `prepared-changed`, naming it;
 2. finds each file the stage takes: in the newest finished run of the stage that made it, by the one
-   reader of "finished" (§ 5.2); in the run `--from` names, where that run is one of the stage the
-   file is taken from — one not finished is a warning naming it, and is read as named; or, for a
-   file taken from the run another run took from, in the run that run's `shared.json` names;
+   reader of "finished"; in the run `--from` names, where that run is one of the stage the file is
+   taken from — one not finished is a warning naming it, and is read as named; or, for a file
+   taken from the run another run took from, in the run that run's `shared.json` names;
 3. checks its SHA-256 against that run's `outputs.json`: a file changed since that run finished
    refuses the run, `shares-changed`, naming the stage and the file;
 4. links it into the run, relative, under the name prep wrote into the request — a folder a stage
@@ -36,9 +36,9 @@ writes nothing. Each refusal is said on its standard error, and its code and its
 on its standard output, one JSON line, which the run script records in `ended.json`. It exits 0 when
 the run is open, 1 otherwise.
 
-A program run in a job (framework.md § 1): the standard library, `documents`, the message renderer
-and the one reader of "finished" only; every name it reads or writes is given by the run
-script, which the catalogue of a run's files names them for (jobs.md § 1.1).
+A program run in a job: the standard library, `documents`, the message renderer and the one reader
+of "finished" only; every name it reads or writes is given by the run script, which the catalogue
+of a run's files names them for.
 """
 
 import argparse
@@ -54,8 +54,8 @@ from femkit.core.sentence import Sentence, say
 from femkit.programs import documents
 from femkit.programs.stages.finished import finished
 
-#: The codes of the opener's refusals (jobs.md § 4.1): a prepared file changed since prep; a file it
-#: takes changed since the run that made it finished; a file it takes with no finished run.
+#: The codes of the opener's refusals: a prepared file changed since prep; a file it takes changed
+#: since the run that made it finished; a file it takes with no finished run.
 PREPARED_CHANGED, SHARES_CHANGED, SHARES_UNFINISHED = "prepared-changed", "shares-changed", "shares-unfinished"
 
 
@@ -138,7 +138,7 @@ class Opener:
 
     def found(self, share: dict) -> tuple[str, str | None, bool]:
         """The run a share is taken from, the run whose record led to it, and whether `--from` named
-        it (jobs.md § 2)."""
+        it."""
         chain = share.get("takes_from") or []
         first = os.path.realpath(os.path.join(self.stage, documents.first_taken(share["folder"], chain)))
         named = self.frm is not None and os.path.dirname(self.frm) == first
@@ -183,7 +183,7 @@ class Opener:
             if documents.sha256(path) != recorded[f]:
                 raise Refusal(SHARES_CHANGED, say("{file} in {stage}'s {run} changed since that run finished",
                                                   file=f, stage=stage, run=os.path.basename(run)))
-        stands = documents.in_run(file, share.get("linked"))    # the name it stands under in the run (jobs.md § 2)
+        stands = documents.in_run(file, share.get("linked"))    # the name it stands under in the run
         links = {stands + f[len(file):]: f for f in under}
         for name, f in links.items():
             link = os.path.join(self.run, name)
@@ -201,10 +201,10 @@ class Opener:
     # ------------------------------------------------------------------ 6: the install it entered
 
     def install(self) -> dict:
-        """The install of the environment the run entered, as its prefix's manifest holds it (envs.md
-        § 4.3): each key of it the install document names (`documents.INSTALL_KEYS`), a text each, and
-        nothing else of it; where the manifest is not there, does not read, or holds one of them as
-        no text, none of them, with why. Never a refusal (jobs.md § 4.1)."""
+        """The install of the environment the run entered, as its prefix's manifest holds it: each key
+        of it the install document names (`documents.INSTALL_KEYS`), a text each, and nothing else of
+        it; where the manifest is not there, does not read, or holds one of them as no text, none of
+        them, with why. Never a refusal."""
         path = self.args.manifest
         held, why = json_object(path)
         if held is not None:
@@ -251,7 +251,7 @@ def documents_json(path: str) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    p = argparse.ArgumentParser(prog="opener.py", description="open a run's inputs (jobs.md § 4.1)")
+    p = argparse.ArgumentParser(prog="opener.py", description="open a run's inputs")
     for name in ("--stage", "--request", "--prepared", "--machine", "--zip", "--script", "--outputs", "--shared",
                  "--ended", "--checked", "--manifest"):
         p.add_argument(name, required=True)

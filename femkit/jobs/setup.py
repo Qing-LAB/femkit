@@ -1,13 +1,12 @@
-"""This machine's setup: `doctor` and `env bootstrap` (envs.md §§ 7.2, 7.3).
+"""This machine's setup: `doctor` and `env bootstrap`.
 
-They live in `jobs`, the top domain, because both read or write this machine's record
-(jobs.md § 9) besides the configuration and the environments below it. `env bootstrap`
-does configuration first, then the `femkit` command and its link, every default environment
-installed one after another — a failed one does not stop the next — this machine's
-record, the files femkit generates from its definitions, by `schema docs`' plan, which the
-registry hands down by the one slot beside its verb since `reference.py` lies above this domain
-(api.md § 6), then `doctor`, the entry line, and one verdict. `doctor` asks the same plan whether
-those files are what femkit's definitions give now.
+They live in `jobs`, the top domain, because both read or write this machine's record besides
+the configuration and the environments below it. `env bootstrap` does configuration first, then
+the `femkit` command and its link, every default environment installed one after another — a
+failed one does not stop the next — this machine's record, the files femkit generates from its
+definitions, by `schema docs`' plan, which the registry hands down by the one slot beside its
+verb since `reference.py` lies above this domain, then `doctor`, the entry line, and one
+verdict. `doctor` asks the same plan whether those files are what femkit's definitions give now.
 """
 
 from __future__ import annotations
@@ -50,20 +49,18 @@ class DoctorRow(Model):
     ready: bool = Field(description="whether it is ready")
     next: list[actions.Action] = Field(default_factory=list, description="what makes it ready")
     counted: bool = Field(default=True, description="whether this machine needs it to be ready; developer tools, "
-                          "and an environment installed only when you ask, never count",
-                          json_schema_extra={"doc": "envs.md § 7.2"})
+                          "and an environment installed only when you ask, never count")
 
 
 class DoctorResult(Result):
-    rows: list[DoctorRow] = Field(description="each item doctor checks, with its state and what makes it ready",
-                                  json_schema_extra={"doc": "envs.md § 7.2"})
+    rows: list[DoctorRow] = Field(description="each item doctor checks, with its state and what makes it ready")
 
     def ok(self) -> bool:
         return all(r.ready for r in self.rows if r.counted) and super().ok()
 
     @property
     def report(self) -> view.Report:
-        marks = commandline.declared().marks           # a row's mark, a finding's: `commandline.toml`'s (api.md § 4.4)
+        marks = commandline.declared().marks           # a row's mark, a finding's: `commandline.toml`'s
         return view.Report(blocks=[
             view.Text(text=reports.line(DOCTOR, "ready" if self.ok() else "not_ready")),
             view.Table.of(DoctorRow, [{"ready": marks.info if r.ready or not r.counted else marks.warning,
@@ -74,15 +71,14 @@ class DoctorResult(Result):
               for r in self.rows if not r.ready and r.next)])
 
 
-UNKNOWN = "unknown"             # a row that cannot be observed: its detail says why (envs.md § 7.2)
+UNKNOWN = "unknown"             # a row that cannot be observed: its detail says why
 
 
 def _control_row(ctx: Context) -> DoctorRow:
     """The control environment, observed by the rules `femkit/data/states/control.toml` declares
-    (envs.md § 2.4) in the prefix the manager lists under its name, ready when current, with the
-    command its state allows (§ 8.2): its detail the state's own sentence in that table, then where
-    the link lies, as its record names it (§ 7.2); `unknown` while no manager is named to ask where
-    it is."""
+    in the prefix the manager lists under its name, ready when current, with the command its
+    state allows: its detail the state's own sentence in that table, then where the link lies, as
+    its record names it; `unknown` while no manager is named to ask where it is."""
     m = control.machine(ctx)
     try:
         facts, observed = control.observe(ctx)
@@ -96,7 +92,7 @@ def _control_row(ctx: Context) -> DoctorRow:
 
 def _config_row(loaded: settings.Loaded) -> DoctorRow:
     """config.toml: there, and stating how this machine enters an environment; while a key of it is
-    unset, `config init`, which asks for it in words (workflow.md § 7; config.md § 3.2)."""
+    unset, `config init`, which asks for it in words."""
     unset = settings.unstated(loaded.config, settings.ACTIVATION)
     return DoctorRow(
         subject=settings.FILE_NAME, state="found" if loaded.file else "absent",
@@ -106,9 +102,9 @@ def _config_row(loaded: settings.Loaded) -> DoctorRow:
 
 
 def _record_row(ctx: Context, config: settings.UserConfig) -> DoctorRow:
-    """This machine's record: present, loads, and not stale (jobs.md § 9.3); while it is not, what
-    writes it, from the one source every reader of it says it from — `config init` first while a
-    key a person states is unset, since the probe is refused until then (`prepare.record_steps`)."""
+    """This machine's record: present, loads, and not stale; while it is not, what writes it, from
+    the one source every reader of it says it from — `config init` first while a key a person states
+    is unset, since the probe is refused until then (`prepare.record_steps`)."""
     m = record.machine(ctx)
     record_state, detail, _ = record.status(ctx, record.path(LOCAL), config)
     ready = record_state is m.states.current
@@ -118,7 +114,7 @@ def _record_row(ctx: Context, config: settings.UserConfig) -> DoctorRow:
 
 #: Bootstrap's fifth part, by its name in its outcome and its plan's step, and doctor's row of the same
 #: files: the format pages, the page's generated inputs and the install script's data, written by
-#: `schema docs`' plan (envs.md §§ 7.2, 7.3).
+#: `schema docs`' plan.
 GENERATED, WRITE = "the generated files", "generated"
 
 
@@ -131,12 +127,12 @@ def _differing(n: int) -> str:
 def _generated_row(ctx: Context) -> DoctorRow:
     """The generated files: ready where `schema docs`' plan has no steps — every file it writes what
     femkit's definitions give now, and none left that it no longer writes; otherwise how many differ,
-    and `schema docs` (envs.md § 7.2). `unknown` where the plan cannot be made, saying why: a
-    definition that does not load."""
+    and `schema docs`. `unknown` where the plan cannot be made, saying why: a definition that
+    does not load."""
     try:
         docs = schema_docs()
         steps = docs.plan(docs.request(), ctx).steps
-    except DefinitionError as exc:     # said as the row's state: doctor always reports (envs.md § 7.2)
+    except DefinitionError as exc:     # said as the row's state: doctor always reports
         return DoctorRow(subject=GENERATED, state=UNKNOWN, detail=f"{text.path(Path(exc.file))}: {exc.summary()}",
                          ready=False)
     except Refusal as exc:
@@ -148,7 +144,7 @@ def _generated_row(ctx: Context) -> DoctorRow:
 
 def named(ctx: Context) -> tuple[str, str]:
     """What doctor's rows call this machine's record — the item bootstrap writes last — and every
-    environment, while none can be observed: each its table's `label` (envs.md § 7.2; core.md § 7)."""
+    environment, while none can be observed: each its table's `label`."""
     return record.machine(ctx).label, state.machine(ctx).label
 
 
@@ -160,7 +156,7 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
     record_, environments = named(ctx)
     try:
         loaded = settings.load(ctx)
-    except DefinitionError as exc:  # said as the row's state: doctor always reports (envs.md § 7.2)
+    except DefinitionError as exc:  # said as the row's state: doctor always reports
         unloaded = f"{settings.FILE_NAME} does not load"
         return DoctorResult(rows=[*rows, DoctorRow(subject=settings.FILE_NAME, state="does not load", detail=str(exc.summary()),
                                                    ready=False),
@@ -180,7 +176,7 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
             rows.append(DoctorRow(subject=name, state=observed.value, detail="installed only when you ask", ready=False,
                                   counted=False, next=list(state.step(ctx, name, observed, state.INSTALL))))
             continue
-        deliver = state.delivering(ctx, f, observed)   # what the projects add that it lacks (envs.md § 7.2)
+        deliver = state.delivering(ctx, f, observed)   # what the projects add that it lacks
         ready = observed is m.states.ready and not deliver
         detail = f"to add: {', '.join(deliver)}" if deliver else \
             f"a folder in the way: {text.path(f.orphan)}" if f.orphan else ""
@@ -191,15 +187,15 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
     return DoctorResult(rows=rows)
 
 
-OPT_IN = "opt-in"   # the row beside an environment's own for its opt-in test tooling (envs.md § 7.2)
+OPT_IN = "opt-in"   # the row beside an environment's own for its opt-in test tooling
 
 
 def _opt_in_row(ctx: Context, f: state.EnvFacts) -> list[DoctorRow]:
-    """The `<name> opt-in` row beside an installed environment whose definition declares opt-in records
-    (envs.md § 7.2): what its prefix lacks of its items — its packages, and its steps' results — in the
-    one sentence `env list` says it in too (`EnvFacts.opt_in_lacking`), and the step their table's row
-    gives (`tools_steps`; api.md § 2.3) — never counted against the machine's readiness. None for an
-    environment declaring none, or not installed, which its own row says."""
+    """The `<name> opt-in` row beside an installed environment whose definition declares opt-in
+    records: what its prefix lacks of its items — its packages, and its steps' results — in the one
+    sentence `env list` says it in too (`EnvFacts.opt_in_lacking`), and the step their table's row
+    gives (`tools_steps`) — never counted against the machine's readiness. None for an environment
+    declaring none, or not installed, which its own row says."""
     if not f.opt_in_present or f.prefix_kind != "environment":
         return []
     lacking = f.opt_in_lacking
@@ -224,7 +220,7 @@ class BootstrapOutcome(Outcome):
     entry: list[actions.Action] = Field(default_factory=list, description="the lines that enter femkit's environment "
                                         "in a shell here, where `femkit` is not on its path")
     next: list[actions.Action] = Field(default_factory=list, description="what to do next: set your projects root if "
-                                       "unset, then place femkit's demos in it", json_schema_extra={"doc": "envs.md § 7.3"})
+                                       "unset, then place femkit's demos in it")
 
     def ok(self) -> bool:
         return super().ok() and self.doctor is not None and self.doctor.ok()
@@ -265,7 +261,7 @@ def _login_node(ctx: Context, req: BootstrapRequest) -> list[Issue]:
     """Where large builds belong in an interactive allocation — a machine with a scheduler, outside
     any job: most likely a login node, whose limits kill large builds — bootstrap's warning, in the
     words its place's row of `where.toml` gives, where the scheduler kind declares its `interactive`
-    command (envs.md § 7.3)."""
+    command."""
     here = place(catalogue.schedulers(ctx), ctx.env)
     words = catalogue.where(ctx)[here.where].allocation
     if words is None or here.kind is None or not here.kind.interactive:
@@ -277,10 +273,9 @@ def _login_node(ctx: Context, req: BootstrapRequest) -> list[Issue]:
 
 
 def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
-    """Refused before anything runs: no manager named, which every environment is found and made by
-    (envs.md §§ 3.1, 8.1); an `activation.command` the named manager's kind has no form of, since the
-    entry lines bootstrap ends with, and every run script here, enter an environment by it
-    (config.md § 3.1; envs.md § 7.3)."""
+    """Refused before anything runs: no manager named, which every environment is found and made by;
+    an `activation.command` the named manager's kind has no form of, since the entry lines bootstrap
+    ends with, and every run script here, enter an environment by it."""
     given = req.model_dump(exclude_defaults=True)
     again = (lambda f: actions.command(ENV_BOOTSTRAP, **{**given, "command": f})) if "command" in given else None
     resolve(ctx).entry(ctx, dirs.CONTROL, (), command, retry=again)   # given on its line: that line again
@@ -288,28 +283,28 @@ def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
 
 def entry_lines(ctx: Context, config: settings.UserConfig) -> list[actions.Action]:
     """The lines that enter femkit's control environment as a person enters any of the manager's,
-    which bootstrap ends with only where `femkit` is not on this shell's path (envs.md § 7.3): the
-    preamble, then the activation the person stated of the control environment, by its name — which
-    puts `femkit` on the path too — both taken by the one way every place takes them
-    (`Manager.entry`); while an activation key is unset, `config init`, which asks for it
-    (`settings.steps`); then `femkit doctor`. The lines are written with the manager's kind: refused
-    while the invocation names none, or while its kind has no form of the command, which
-    bootstrap's plan refuses first."""
+    which bootstrap ends with only where `femkit` is not on this shell's path: the preamble, then
+    the activation the person stated of the control environment, by its name — which puts `femkit`
+    on the path too — both taken by the one way every place takes them (`Manager.entry`); while an
+    activation key is unset, `config init`, which asks for it (`settings.steps`); then
+    `femkit doctor`. The lines are written with the manager's kind: refused while the invocation
+    names none, or while its kind has no form of the command, which bootstrap's plan
+    refuses first."""
     entered = resolve(ctx).entry(ctx, dirs.CONTROL, config.activation.preamble or (), config.activation.command)
     return [*(actions.shell(line) for line in entered.lines),
             *settings.steps(settings.unstated(config, settings.ACTIVATION)), actions.command(DOCTOR)]
 
 
 def bootstrapped(ctx: Context, dev_tools: bool) -> list[str]:
-    """The environments `env bootstrap` installs (envs.md § 7.3): every default one — and, asked
-    ``dev_tools``, every one whose definition declares opt-in records, `web` among them, which it
-    otherwise never installs — in order."""
+    """The environments `env bootstrap` installs: every default one — and, asked ``dev_tools``,
+    every one whose definition declares opt-in records, `web` among them, which it otherwise
+    never installs — in order."""
     envs = catalogue.environments(ctx)
     return sorted(set(state.default_environments(ctx)) | ({n for n, e in envs.items() if e.opted_in} if dev_tools else set()))
 
 
 @operation(ENV_BOOTSTRAP, result=BootstrapOutcome, subject=lambda req: ["bootstrap"],
-           surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
+           surfaces=CLI_ALONE)   # it reads the shell it is typed in (`surfaces`)
 class EnvBootstrap:
     """Set up this machine. Runs config init, writes the femkit command and links it, installs every default
     environment (one failing does not stop the next), writes this machine's record and the files femkit generates
@@ -323,7 +318,7 @@ class EnvBootstrap:
         _enters(ctx, req, settings.load(planned).config.activation.command)
         steps, issues = [], [_as_bootstrap(i) for i in config_plan.issues]
         installs, refused = {}, {}
-        left: dict[str, str] = {}   # each part the plan leaves alone, with why: its outcome's row (envs.md § 7.3)
+        left: dict[str, str] = {}   # each part the plan leaves alone, with why: its outcome's row
         if config_plan.steps:   # config init's steps, its keys without their whys, and the files it writes to copy
             added = [s.id.removeprefix("add:") for s in config_plan.steps if s.id.startswith("add:")]
             said = [*([f"{settings.FILE_NAME}: add " + "; ".join(f"{k} = {text.show(values[k])}" for k in added)] if added else []),
@@ -363,7 +358,7 @@ class EnvBootstrap:
                                     sentence=say("{name} is ready; left alone", name=name)))
                 continue
             installs[name] = sub.model_dump(mode="json")
-            f, observed = state.observe(planned, name)   # what it does there, its install's row (envs.md § 2.2)
+            f, observed = state.observe(planned, name)   # what it does there, its install's row
             does = "; ".join(state.sentences(planned, name, sub.holds.get("does", {}).get(name, [])))
             steps.append(Step(id=f"install:{name}", describe=f"{name}, {observed.value}: {does} "
                                                              f"({count(len(sub.steps), 'step')}, as "
@@ -374,9 +369,8 @@ class EnvBootstrap:
         file = record.path(LOCAL)
         m = record.machine(ctx)
         record_state, _, f = record.status(ctx, file, will_be)
-        # What bootstrap does to the record is what its table gives the record's state (jobs.md § 9.3;
-        # core.md § 7): a current one is measured again only where environments are installed,
-        # which it would list as they were.
+        # What bootstrap does to the record is what its table gives the record's state: a current one
+        # is measured again only where environments are installed, which it would list as they were.
         why = [m.tasks[t] for t in m.does(record_state, replace(f, installs=bool(installs)))]
         probe: Plan | None = None
         unset = settings.unstated(will_be, settings.ACTIVATION)
@@ -422,7 +416,7 @@ class EnvBootstrap:
         config_plan = Plan.model_validate(plan.holds["config_plan"])
         rows = [BootstrapRow(part=name, status="refused", detail=why) for name, why in plan.holds["refused"].items()]
         rows += [BootstrapRow(part=part, status="left alone", detail=why) for part, why in plan.holds["left"].items()]
-        issues: list[Issue] = []   # the plan's findings come with the outcome, carried by the runner (api.md § 4.4)
+        issues: list[Issue] = []   # the plan's findings come with the outcome, carried by the runner
 
         def again() -> Context:
             return ctx.fresh()  # a new invocation's view: reads config.toml as written

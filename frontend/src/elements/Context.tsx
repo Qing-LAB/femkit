@@ -5,12 +5,12 @@ import { useDeclared } from "../kernel/declared";
 import { go, usePage } from "../kernel/state";
 import "./Context.css";
 
-// A context's chooser, and the bar of them (web.md §§ 2.2, 8.1, 9.4): a chooser for each context the workspace in view
-// needs, or its document's request takes — each its label and help, its choices the operation the
-// declaration names; a context waits until what it depends on is chosen. A context the person need
-// not choose is not asked: one with a single choice is chosen; one the request holds a default for
-// shows that default (`unset`) until another is chosen; one with no choice to offer says why, in the
-// declaration's words (`empty`) — the engine's, where no engine can solve the study chosen.
+// A context's chooser, and the bar of them: a chooser for each context the workspace in view needs, or its document's
+// request takes — each its label and help, its choices the operation the declaration names; a context waits until
+// what it depends on is chosen. A context the person need not choose is not asked: one with a single choice is
+// chosen; one the request holds a default for shows that default (`unset`) until another is chosen; one with no
+// choice to offer says why, in the declaration's words (`empty`) — the engine's, where no engine can solve the
+// study chosen.
 
 export function Chooser({ part, hero }: { part: ContextPart; hero?: boolean }) {
   const { page } = useDeclared();

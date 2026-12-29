@@ -1,10 +1,9 @@
 # Gmsh with its Python module: where the run layer's table runs the person's geometry scripts and
-# Gmsh's meshing (geometry.md § 4; ADR 0016; jobs.md § 1.3). Conda-forge packages alone, nothing
-# built, no engine (envs.md § 3.6). It takes the packages a project lists in its project file's one
-# `packages` list (models.md § 2). What a geometry script may import is what this file lists under
-# `modules`, with the modules its own project's packages declare (geometry.md § 2). Every project's
-# geometries run here, so it is installed by default. Its package list is the one home of Gmsh's
-# pins: a recipe that holds Gmsh too names it, `includes = ["gmsh"]` (envs.md § 3.2).
+# Gmsh's meshing. Conda-forge packages alone, nothing built, no engine. It takes the packages a
+# project lists in its project file's one `packages` list. What a geometry script may import is
+# what this file lists under `modules`, with the modules its own project's packages declare. Every
+# project's geometries run here, so it is installed by default. Its package list is the one home of
+# Gmsh's pins: a recipe that holds Gmsh too names it, `includes = ["gmsh"]`.
 description = "Gmsh with its Python module: geometry scripts and the mesh step"
 version = "4.15.2"
 version_command = ["gmsh", "--version"]
@@ -17,10 +16,10 @@ conda = ["python", "gmsh=4.15.2", "python-gmsh=4.15.2", "numpy"]
 executables = ["python", "gmsh"]
 modules = ["gmsh", "numpy"]
 
-# ---- its check (envs.md §§ 6.2, 6.3): Gmsh's own tools proven — a unit square built with Gmsh's
-# Python module, four groups named on it, meshed in two dimensions, and the groups that hold elements
-# counted (its program, `programs/stages/environment_check.py` in programs.toml). Four regions: `domain`,
-# `left`, `right` and `sides`, each meshed.
+# ---- its check: Gmsh's own tools proven — a unit square built with Gmsh's Python module, four
+# groups named on it, meshed in two dimensions, and the groups that hold elements counted (its
+# program, `programs/stages/environment_check.py` in programs.toml). Four regions: `domain`, `left`,
+# `right` and `sides`, each meshed.
 
 [[checks]]
 id = "square"

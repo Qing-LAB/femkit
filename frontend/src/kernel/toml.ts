@@ -1,7 +1,7 @@
-// TOML on the page: a value as the person gave it (web.md § 7.3) — a number held as its text, never
-// as a binary float — sent as JSON, as a request takes it (§ 7.2), or written as its TOML text where the
-// page shows a value as a file writes it (a key's allowed values, § 8.3); and the key a place of a
-// file's text stands at, which the text editor's help and suggestions are found by (web.md § 9.2).
+// TOML on the page: a value as the person gave it — a number held as its text, never as a binary
+// float — sent as JSON, as a request takes it, or written as its TOML text where the page shows a
+// value as a file writes it (a key's allowed values); and the key a place of a file's text stands at,
+// which the text editor's help and suggestions are found by.
 
 export class Num {
   constructor(public readonly text: string) {}
@@ -22,8 +22,8 @@ export function write(value: Value): string {
   return pairs.length ? "{ " + pairs.join(", ") + " }" : "{}";
 }
 
-/** ``value`` as JSON for a request field that takes it whole (web.md § 7.3): a number as the number
- *  its text writes; a list and a record each part so. */
+/** ``value`` as JSON for a request field that takes it whole: a number as the number its text
+ *  writes; a list and a record each part so. */
 export function json(value: Value): unknown {
   if (value instanceof Num) return Number(value.text);
   if (Array.isArray(value)) return value.map(json);
@@ -33,11 +33,11 @@ export function json(value: Value): unknown {
 
 // ------------------------------------------------------------------ the key at a place of a text
 
-/** Where a place of a TOML text stands (web.md § 9.2: each key's help on hover, its allowed values
- *  and the keys the file may hold offered as the person types): the path of the key it is in — from
- *  the file's top, its table's header first, as a finding names a key (`Issue.key`) — whether it is
- *  on the key, its value or a table's header, and the range of the word there. Read line by line: a
- *  value written over several lines is read on its first. */
+/** Where a place of a TOML text stands (each key's help on hover, its allowed values and the keys
+ *  the file may hold offered as the person types): the path of the key it is in — from the file's
+ *  top, its table's header first, as a finding names a key (`Issue.key`) — whether it is on the
+ *  key, its value or a table's header, and the range of the word there. Read line by line: a value
+ *  written over several lines is read on its first. */
 export interface KeyPlace {
   path: string[];
   side: "key" | "value" | "table";

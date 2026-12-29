@@ -1,13 +1,12 @@
-# Where the run layer's table runs a project's definitions.py (models.md § 3; ADR 0021; jobs.md
-# § 1.3), taking no project's packages: numpy, scipy, the netCDF4
-# library and xarray, through which the one store writes (ADR 0025 decision 6), and femkit's program
-# that builds `project.definitions`, calls the person's functions and writes their values
-# (femkit/programs/runners/definitions.py), declared with its time limit in femkit/data/programs.toml
-# — a tool environment (envs.md § 3.6). Conda-forge packages alone, nothing built, no engine.
-# What definitions.py may import, beside `project.definitions`, `math`, `cmath` and the modules of
-# femkit's the project layout names for it (translation.md § 9), is what this file lists under
-# `modules`. A default: the person's Python runs here in every project that
-# computes a definition.
+# Where the run layer's table runs a project's definitions.py, taking no project's packages:
+# numpy, scipy, the netCDF4
+# library and xarray, through which the one store writes, and femkit's program that builds
+# `project.definitions`, calls the person's functions and writes their values
+# (femkit/programs/runners/definitions.py), declared with its time limit in
+# femkit/data/programs.toml — a tool environment. Conda-forge packages alone, nothing built, no
+# engine. What definitions.py may import, beside `project.definitions`, `math`, `cmath` and the
+# modules of femkit's the project layout names for it, is what this file lists under `modules`. A
+# default: the person's Python runs here in every project that computes a definition.
 description = "numpy, scipy, netCDF4 and xarray: where a project's definitions.py runs"
 version = "1.7.4"
 version_command = ["python", "-c", "import netCDF4; print(netCDF4.__version__)"]

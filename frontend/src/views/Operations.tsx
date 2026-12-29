@@ -12,12 +12,12 @@ import { Icon } from "../elements/Icon";
 import { Search } from "../elements/Search";
 import "./Operations.css";
 
-// The Operations workspace (web.md § 2.1, operation view): every operation the page is served, as a
-// form — banded by its group, in the declaration's order, each band its title, icon and accent — its
-// plan, its progress and its outcome, all through the one action machine. It arranges elements.
+// The Operations workspace (operation view): every operation the page is served, as a form — banded
+// by its group, in the declaration's order, each band its title, icon and accent — its plan, its
+// progress and its outcome, all through the one action machine. It arranges elements.
 
-/** One operation as a form (web.md § 2.1): its values to fill from the context and the server's fills,
- *  carried through the one action flow. */
+/** One operation as a form: its values to fill from the context and the server's fills, carried
+ *  through the one action flow. */
 function Form({ op }: { op: OperationInfo }) {
   const state = usePage();
   const act = useMemo(() => actFor(op, requestFor(op, state).request), [op, state]);

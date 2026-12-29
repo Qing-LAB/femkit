@@ -322,12 +322,10 @@ one again.
 
 - Each page's first line, above its title, says that `femkit schema docs`
   generated it, and that it is never edited by hand.
-- A page holds each model's docstring, without the citations a developer
-  reads it by. It holds each field's meaning: its help, and what its other
-  annotations say, never its `doc`.
-- The person reads these pages from the manual, and none cites a contract
-  ([`core.md`](core.md) § 2). Contracts, guides and help text link to them
-  instead of restating fields.
+- A page holds each model's docstring, and each field's meaning: its help,
+  and what its other annotations say.
+- The person reads these pages from the manual. Contracts, guides and help
+  text link to them instead of restating fields.
 
 It writes two more things from the same definitions, by the same mechanism
 ([`framework.md`](framework.md) § 5): the page's generated inputs

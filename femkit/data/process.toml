@@ -1,14 +1,14 @@
-# How every process femkit starts for an environment begins (envs.md § 5): a clean start, read
-# by its one owner, femkit/envs/start.py — for a manager command, a command inside an environment,
-# femkit's own programs on an environment's Python, and the shell of a run script (jobs.md § 4,
-# block 7) — and written by it into the install script's data, for the script's own manager
-# commands and its forward (envs.md § 8). Of the invocation's variables, only those
-# `passes` names are kept, with what each scheduler kind adds — the variables a job of it sees
-# (`passes`) and the shell functions it needs (`functions`), passed as `function` spells one — and
-# of them none `removes` names; `PATH` is `path`, the system's own; then `sets`. After that the
-# manager's own `run`, or the activation, enters the environment by its name, and nothing is
-# filtered: the environment's activation and its declared variables set the run time. A name is a
-# pattern: `*` stands for any text. This file is the one home of these lists (envs.md § 5).
+# How every process femkit starts for an environment begins: a clean start, read by its one owner,
+# femkit/envs/start.py — for a manager command, a command inside an environment, femkit's own
+# programs on an environment's Python, and the shell of a run script — and written by it into the
+# install script's data, for the script's own manager commands and its forward. Of the
+# invocation's variables, only those `passes` names are kept, with what each scheduler kind adds —
+# the variables a job of it sees (`passes`) and the shell functions it needs (`functions`), passed
+# as `function` spells one — and of them none `removes` names; `PATH` is `path`, the system's own;
+# then `sets`. After that the manager's own `run`, or the activation, enters the environment by
+# its name, and nothing is filtered: the environment's activation and its declared variables set
+# the run time. A name is a pattern: `*` stands for any text. This file is the one home of
+# these lists.
 
 # The system's own folders, where the manager's wrapper finds its shell; the activation puts the
 # environment's `bin` first.
@@ -19,16 +19,16 @@ path = "/usr/bin:/bin"
 # without which it refuses to run in a root container; the person's conda configuration, which the
 # manager reads as theirs — the XDG variables among it, where conda looks for a configuration file of
 # theirs; femkit's own variables — its home, `FEMKIT_HOME`, so every program femkit starts writes into
-# the home it was started with (config.md § 2), the manager it was handed, and a job's own;
+# the home it was started with, the manager it was handed, and a job's own;
 # the shell's module system's settings — not what is loaded, which a preamble loads again, and none of
 # its functions but those a scheduler kind declares.
 passes = ["HOME", "USER", "LOGNAME", "HOSTNAME", "LANG", "LC_*", "TERM", "TZ", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CUDA_VISIBLE_DEVICES", "OMPI_ALLOW_RUN_AS_ROOT", "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM", "CONDARC", "MAMBARC", "CONDA_*", "MAMBA_*", "XDG_*", "FEMKIT_*", "MODULE*", "LMOD_*"]
 
 # Removed, even where a pattern above passes it — each entry one a pattern above would keep: another
 # active environment; a platform forced on the manager, and its virtual packages overridden (the
-# recipe decides what goes in, envs.md § 5); a package root an outside toolchain names — so a
-# build or a run sees only its own environment's compilers and libraries. Every other outside
-# setting — Python's, library injection, an outside compiler and its flags — no pattern passes.
+# recipe decides what goes in); a package root an outside toolchain names — so a build or a run
+# sees only its own environment's compilers and libraries. Every other outside setting —
+# Python's, library injection, an outside compiler and its flags — no pattern passes.
 removes = ["CONDA_PREFIX", "CONDA_PREFIX_*", "CONDA_DEFAULT_ENV", "CONDA_SHLVL", "CONDA_PROMPT_MODIFIER", "CONDA_SUBDIR", "CONDA_OVERRIDE_*", "*_ROOT"]
 
 # Set: no user site-packages load, in the manager's own Python or in an environment's; and Python
@@ -50,9 +50,9 @@ function = "BASH_FUNC_{name}%%"
 
 # What every step of an install run inside a prefix runs with beyond the start — a build's configure,
 # compile and install, the toolchain proof, the audit, the version command, and the dev-tools task's
-# pip and steps (envs.md § 5) — `{prefix}` the environment's prefix: its temporary folder, a folder
-# inside the prefix, so removing the environment removes it and a small /tmp cannot fail a step.
-# Declared here once, for every such step, never by a step. pip needs no cache folder: it runs
+# pip and steps — `{prefix}` the environment's prefix: its temporary folder, a folder inside the
+# prefix, so removing the environment removes it and a small /tmp cannot fail a step. Declared here
+# once, for every such step, never by a step. pip needs no cache folder: it runs
 # `--isolated --no-cache-dir` (programs.toml's `[pip]`), so it reads no `PIP_*` variable and keeps no
 # cache. npm needs none either: no install step runs it, and `web build` sets its own cache
 # (programs.toml's `[npm]`).

@@ -1,9 +1,9 @@
-# The command groups (api.md § 6; web.md § 8.1): each by its name — the first word of its commands,
-# `""` the group of femkit's own commands and of `femkit --help` itself — in the person's order of
-# work, the order the page lists them in. The command line reads each one's sentence, which
-# `femkit --help` lists, and the chapter of the manual its help ends with; the page its title, its
-# icon and its accent token, which band it apart wherever it is listed. `schema check` holds it to
-# the operations one to one.
+# The command groups: each by its name — the first word of its commands, `""` the group of
+# femkit's own commands and of `femkit --help` itself — in the person's order of work, the order
+# the page lists them in. The command line reads each one's sentence, which `femkit --help` lists,
+# and the chapter of the manual its help ends with; the page its title, its icon and its accent
+# token, which band it apart wherever it is listed. `schema check` holds it to the operations one
+# to one.
 
 schema = 1
 

@@ -1,10 +1,9 @@
-"""`case list` (workflow.md § 7): each study's cases, the design layer alone, with no stage and no
-state — its rules the models' (models.md § 11.1). It opens the project once, by its path from the
-projects root or by the folder the command runs in (projects.md § 1). The commands that read a
-study's stages on a machine — `study prep`, `study flow`, `case show` — and `project save`, whose
-impact names a job still running, read both layers, so they are the run layer's,
-`femkit/jobs/study.py` (framework.md § 7.1). An operation's docstring is its command's help, in the
-person's words.
+"""`case list`: each study's cases, the design layer alone, with no stage and no state — its rules
+the models'. It opens the project once, by its path from the projects root or by the folder the
+command runs in. The commands that read a study's stages on a machine — `study prep`,
+`study flow`, `case show` — and `project save`, whose impact names a job still running, read both
+layers, so they are the run layer's, `femkit/jobs/study.py`. An operation's docstring is its
+command's help, in the person's words.
 """
 
 from __future__ import annotations
@@ -33,7 +32,7 @@ from femkit.workflow.requests import CASE_LIST
 
 class CaseMaterial(Model):
     """One property of one assigned group's material in a case, where its material is found now,
-    and how its data differs from what the material holds now (materials.md §§ 4, 6)."""
+    and how its data differs from what the material holds now."""
 
     group: str = Field(description="the group it fills")
     material: str = Field(description="the material, by name")
@@ -44,23 +43,19 @@ class CaseMaterial(Model):
     dataset: str = Field(description="the dataset the case used, by its name")
     source: str | None = Field(default=None, description="the dataset's source, as the case holds it")
     changed: list[cases.DataChange] = Field(default_factory=list, description="for a case no longer made, how its "
-                                            "data differs from the material's now", title="changed since",
-                                            json_schema_extra={"doc": "materials.md § 6"})
+                                            "data differs from the material's now", title="changed since")
 
 
 class CaseRow(Model):
-    id: str = Field(description="the case's ID: the SHA-256 of its content", title="case",
-                    json_schema_extra={"doc": "models.md § 5.3"})
+    id: str = Field(description="the case's ID: the SHA-256 of its content", title="case")
     point: dict[str, str] = Field(default_factory=dict, description="its axis values, as the study writes them; for "
                                                                     "a case no longer made, in display units or SI")
-    sets: int = Field(default=1, description="how many sets its loop holds: one where it has none",
-                      json_schema_extra={"doc": "models.md § 5.3"})
+    sets: int = Field(default=1, description="how many sets its loop holds: one where it has none")
     made: bool = Field(default=False, description="whether its study makes it now; one it no longer makes is kept",
                        title="made now")
     why: str | None = Field(default=None, description="why its file does not load")
     materials: list[CaseMaterial] = Field(default_factory=list, description="each assigned group's material, with "
-                                          "each property's dataset and source, and where the material is now",
-                                          json_schema_extra={"doc": "materials.md § 6"})
+                                          "each property's dataset and source, and where the material is now")
 
 
 class StudyCases(StudyRow):
@@ -72,8 +67,7 @@ class CaseList(Result):
     studies: list[StudyCases] = Field(default_factory=list, description="each study, whether `study prep` can make "
                                                                         "its cases now and, if not, why, with the "
                                                                         "cases written for it")
-    next: list[actions.Action] = Field(default_factory=list, description=PREPS,
-                                       json_schema_extra={"doc": "projects.md § 8"})
+    next: list[actions.Action] = Field(default_factory=list, description=PREPS)
     heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
@@ -145,10 +139,10 @@ def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
 
 def _in_order(part: ProjectPart | None, made: list[cases.MadeCase], written: dict[str, cases.Case | str]
               ) -> list[tuple[str, cases.Case | str]]:
-    """A study's written cases in the order `case list` shows them (models.md § 5.3): those the
-    study makes now, then those it no longer makes, each group by its point's place in the cases'
-    order (`axes.place`) — what is crossed unit by unit, a group stepping together as one, each
-    step where the study makes it (`made`, in the order its points are made), a value it no longer
+    """A study's written cases in the order `case list` shows them: those the study makes now,
+    then those it no longer makes, each group by its point's place in the cases' order
+    (`axes.place`) — what is crossed unit by unit, a group stepping together as one, each step
+    where the study makes it (`made`, in the order its points are made), a value it no longer
     makes after those, by its value — then by ID; a case whose file does not load last."""
     units = axes.crossed(part) if part is not None and part.data is not None else [
         (k,) for k in sorted({k for held in written.values() if not isinstance(held, str) for k in held.point})]

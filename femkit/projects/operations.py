@@ -1,14 +1,13 @@
-"""The `project` verbs that need nothing above the door (models.md § 11.1): `project list`, the
-projects under the root (projects.md § 1), each with what may be done to it, femkit's demos among
-them — or the trash's entries; `project new`, a copy of one of femkit's templates or of one of the
-person's projects — what the person writes, and nothing femkit or a run wrote (projects.md § 7); on
-a root without its global library, it makes the library and copies femkit's shipped parts into it,
-under the library's lock (materials.md § 4); `project demos`, the one placer of femkit's demos; and
-managing a project (ADR 0031): `project rename`, `remove` to the trash and `restore`, each one move
-of its folder, `project archive`, a zip to take away, and `project upload`, a file sent from the
-page — each allowed by the project folder's table (`state.py`). Whether a job runs in a project's
-folder, and its jobs' addresses moved with it, are the run layer's answers, which the registry hands
-this domain (`state.jobs`; framework.md § 7.1)."""
+"""The `project` verbs that need nothing above the door: `project list`, the projects under the
+root, each with what may be done to it, femkit's demos among them — or the trash's entries;
+`project new`, a copy of one of femkit's templates or of one of the person's projects — what the
+person writes, and nothing femkit or a run wrote; on a root without its global library, it makes
+the library and copies femkit's shipped parts into it, under the library's lock; `project demos`,
+the one placer of femkit's demos; and managing a project: `project rename`, `remove` to the trash
+and `restore`, each one move of its folder, `project archive`, a zip to take away, and
+`project upload`, a file sent from the page — each allowed by the project folder's table
+(`state.py`). Whether a job runs in a project's folder, and its jobs' addresses moved with it, are
+the run layer's answers, which the registry hands this domain (`state.jobs`)."""
 
 from __future__ import annotations
 
@@ -50,14 +49,12 @@ class ProjectRow(Model):
     name: str = Field(description="its name: its path under the projects root")
     path: str = Field(description="its folder")
     studies: list[str] = Field(default_factory=list, description="its studies, by name")
-    there: bool = Field(description="whether its folder exists: not yet for a demo not placed",
-                        json_schema_extra={"doc": "web.md § 8.6"})
+    there: bool = Field(description="whether its folder exists: not yet for a demo not placed")
     demo: str | None = Field(default=None, description="for a demo, its state: missing, current, out of date, changed, "
-                             "or not a demo", json_schema_extra={"doc": "projects.md § 7"})
-    state: str = Field(description="`in_job` while a job runs in it, `free` otherwise, or a demo's state",
-                       json_schema_extra={"doc": "projects.md § 7"})
+                             "or not a demo")
+    state: str = Field(description="`in_job` while a job runs in it, `free` otherwise, or a demo's state")
     actions: list[Action] = Field(default_factory=list, description="what you can do to it now: copy, rename, "
-                                  "download, upload, remove", json_schema_extra={"doc": "projects.md § 7"})
+                                  "download, upload, remove")
 
 
 class TrashRow(Model):
@@ -74,7 +71,7 @@ class ProjectList(Result):
     projects: list[ProjectRow] = Field(default_factory=list, description="each project under the root, the demos among them, placed "
                                        "or not")
     next: list[Action] = Field(default_factory=list, description="the steps that place or update the demos "
-                                       "that are not current", json_schema_extra={"doc": "projects.md § 7"})
+                                       "that are not current")
     trashed: bool = Field(default=False, description="whether it lists the trash instead of the projects")
     trash: list[TrashRow] = Field(default_factory=list, description="with `--trash`, each trash entry")
 
@@ -101,7 +98,7 @@ class ProjectList(Result):
 def _rows(ctx: Context, top: Path, layout: Layout) -> tuple[list[ProjectRow], list[Action]]:
     """Each project under the root with its folder's state and actions — and each demo not placed
     yet — by name; and each demo's own `project demos` step: its state's `place` or `replace`
-    action, read by its name (projects.md § 7)."""
+    action, read by its name."""
     m, dm = state.folder_machine(ctx), demos.machine(ctx)
     found = location.projects(ctx)
     places = {demos.place_of(top, layout, t) for t in catalogue.templates(ctx)} - set(found)
@@ -132,7 +129,7 @@ def _entry(name: str, moment: str) -> str:
 
 
 def _trash(ctx: Context, top: Path, layout: Layout) -> list[TrashRow]:
-    """Each entry of the trash, oldest first, each with its restore (projects.md § 7)."""
+    """Each entry of the trash, oldest first, each with its restore."""
     folder = top / layout.trash
     if not folder.is_dir():
         return []
@@ -168,7 +165,7 @@ class NewOutcome(Outcome):
     source: str = Field(description="what it copies: a template, by its name, or a project, by its "
                                     "path")
     copied: list[str] = Field(default_factory=list, description="each file copied, by its path in the project")
-    next: list[Action] = Field(default_factory=list, description="the next step: check the new project", json_schema_extra={"doc": "projects.md § 8"})
+    next: list[Action] = Field(default_factory=list, description="the next step: check the new project")
 
     @property
     def report(self) -> view.Report:
@@ -195,7 +192,7 @@ def _choose(templates: dict[str, Path], name: str) -> list[Action]:
 def _source(ctx: Context, given: str | None, top: Path, name: str) -> Project:
     """What ``given`` names: a template by its bare name, or a project by its path from the root —
     refused when it is none, both, or not given, offering the new project ``name`` from each
-    template (projects.md § 7)."""
+    template."""
     templates = catalogue.templates(ctx)
     if given is None:
         raise UsageError(say("name what to copy with {option}: a template or one of your projects; the templates: "
@@ -222,7 +219,7 @@ def _target(ctx: Context, top: Path, name: str, layout: Layout) -> Project:
     """The new project ``name`` names under the root ``top`` — a new one, a rename's or a restore's
     — refused, naming it, when it breaks the name rule — so no step is a dot-folder, the trash's
     among them — opens with a global library's folder or the demos', femkit's, lies inside a
-    project, or would replace a file or folder (projects.md § 7)."""
+    project, or would replace a file or folder."""
     names.check(name, what="a project's name")
     steps = names.steps(name)
     if steps[0] in layout.libraries().values():
@@ -245,8 +242,7 @@ def _target(ctx: Context, top: Path, name: str, layout: Layout) -> Project:
 
 def _seeds(ctx: Context, top: Path, layout: Layout) -> list[tuple[Library, dict[str, door.Shipped]]]:
     """Each global library the projects root ``top`` lacks — nothing at its folder — with femkit's
-    shipped parts of its kind, which a new project copies into it (materials.md § 4): never over
-    anything there."""
+    shipped parts of its kind, which a new project copies into it: never over anything there."""
     return [(library, door.shipped(ctx.definitions, layout, kind)) for kind, folder in layout.libraries().items()
             if not ((library := Library(top, folder)).place.exists() or library.place.is_symlink())]
 
@@ -283,8 +279,8 @@ class ProjectNew:
                 "libraries": {library.folder: {n: s.digest for n, s in copies.items()} for library, copies in seeds}}
 
     def plan(self, req: NewRequest, ctx: Context) -> Plan:
-        """The steps, and each file the copy leaves out with why, as a note (projects.md § 7); a
-        library the root lacks made and seeded first, under its lock (materials.md § 4)."""
+        """The steps, and each file the copy leaves out with why, as a note; a library the root
+        lacks made and seeded first, under its lock."""
         top, target, source, files, left, seeds = _planned(req, ctx)
         steps = [] if top.is_dir() else [Step(id="root", describe=f"make the projects root {text.path(top)}")]
         steps += [Step(id=_seeding(library), describe=f"make the global library {text.path(library.place)}, with a "
@@ -323,7 +319,7 @@ class ProjectNew:
                                               Project(Path(held["root"]), req.name)) if status == "done" else [])
 
 
-# ------------------------------------------------------------------ what a project folder allows (projects.md § 7)
+# ------------------------------------------------------------------ what a project folder allows
 
 def _project(ctx: Context, req: ProjectRequest) -> tuple[Path, Layout, Project]:
     """The projects root, the layout, and the project the request names — or the one the command
@@ -334,9 +330,9 @@ def _project(ctx: Context, req: ProjectRequest) -> tuple[Path, Layout, Project]:
 def _allowing(ctx: Context, top: Path, layout: Layout, project: Project, action: str
               ) -> tuple[state.ProjectFolderFacts, Enum]:
     """The project folder's facts and state, where its state allows ``action`` — the project
-    folder's table, the one source (projects.md § 7); refused otherwise in that state's own words,
-    its next steps the state's (`Machine.require`): `job-running` while a job of this machine runs in
-    it, `demo` for femkit's demo."""
+    folder's table, the one source; refused otherwise in that state's own words, its next steps the
+    state's (`Machine.require`): `job-running` while a job of this machine runs in it, `demo` for
+    femkit's demo."""
     m = state.folder_machine(ctx)
     f = state.folder_facts(ctx, top, layout, project)
     s = m.observe(f)
@@ -344,14 +340,13 @@ def _allowing(ctx: Context, top: Path, layout: Layout, project: Project, action:
     return f, s
 
 
-# ------------------------------------------------------------------ project demos (projects.md § 7)
+# ------------------------------------------------------------------ project demos
 
 class DemoRow(Model):
     name: str = Field(description="the demo, by name")
     project: str = Field(description="its path under the projects root, `demos/<name>`")
     state: str = Field(description="its state before this command")
-    task: str = Field(description="what this does to it: `place`, `replace` or `leave`",
-                      json_schema_extra={"doc": "projects.md § 7"})
+    task: str = Field(description="what this does to it: `place`, `replace` or `leave`")
     does: str = Field(description="what this does to it, in words: placed, replaced, or left as it is")
     aside: str | None = Field(default=None, description="for a demo replaced, where its old files go: its replaced/ "
                                                         "folder; once moved, the moment's folder in it")
@@ -363,7 +358,7 @@ class DemosOutcome(Outcome):
     root: str = Field(description="the projects root")
     demos: list[DemoRow] = Field(default_factory=list, description="each demo, and what is done to it")
     next: list[Action] = Field(default_factory=list, description="the next steps: check each demo placed or "
-                                       "replaced", json_schema_extra={"doc": "projects.md § 8"})
+                                       "replaced")
 
     @property
     def report(self) -> view.Report:
@@ -402,8 +397,8 @@ def _demoing(req: DemosRequest, ctx: Context) -> tuple[Path, Layout, list[_Demo]
                                                        list[tuple[Library, dict[str, door.Shipped]]]]:
     """The root, the layout, each demo the request takes with what this does to it — the project
     folder's table's task in its state, guarded by whether the request names it — the findings on
-    those it does nothing to, each its state's refusal, and each global library the root lacks
-    (projects.md § 7)."""
+    those it does nothing to, each its state's refusal, and each global library the
+    root lacks."""
     top = location.stated(ctx)
     if top.exists() and not top.is_dir():
         raise _no_root(top)
@@ -463,8 +458,7 @@ class ProjectDemos:
     def plan(self, req: DemosRequest, ctx: Context) -> Plan:
         """The root and each library the root lacks made first; then each demo placed, or replaced
         — what replacing moves aside named, into the demo's `replaced/`, its moment's folder made as
-        it runs (api.md § 3) — each it leaves as it is said why where it is not plain (projects.md
-        § 7)."""
+        it runs — each it leaves as it is said why where it is not plain."""
         top, layout, chosen, issues, seeds = _demoing(req, ctx)
         acting = [d for d in chosen if d.task != state.LEAVE]
         steps = [] if top.is_dir() or not acting else [Step(id="root", describe=f"make the projects root "
@@ -493,14 +487,13 @@ class ProjectDemos:
                                                   if d.aside is not None else None} for d in acting}})
 
     def outcome(self, plan: Plan, ctx: Context) -> DemosOutcome:
-        """What the plan foresees: each demo, and what it does to it (api.md § 3)."""
+        """What the plan foresees: each demo, and what it does to it."""
         return self._outcome(plan, ctx, "planned", None)
 
     def _outcome(self, plan: Plan, ctx: Context, status: str, log: str | None,
                  aside: dict[str, str] | None = None) -> DemosOutcome:
         """The outcome, each demo replaced naming the moment's folder its files went into, once moved;
-        then the check of each demo placed or replaced, as its folder's state allows it (projects.md
-        § 7)."""
+        then the check of each demo placed or replaced, as its folder's state allows it."""
         held, aside = plan.holds, aside or {}
         rows = [DemoRow.model_validate({**r, **({"aside": aside[r["name"]]} if r["name"] in aside else {})})
                 for r in held["rows"]]
@@ -539,7 +532,7 @@ class ProjectDemos:
 
 
 
-# ------------------------------------------------------------------ rename, remove, restore (projects.md § 7)
+# ------------------------------------------------------------------ rename, remove, restore
 
 class MoveOutcome(Outcome):
     project: str = Field(description="what moved: the project, or the trash entry restored")
@@ -561,7 +554,7 @@ class MoveOutcome(Outcome):
 
 def _jobs_step(moved: list[str], forget: bool) -> list[Step]:
     """The step that relocates — or, for the trash, forgets — the addresses of the ended jobs
-    launched from a folder that moves (jobs.md § 5.4); none where there are none."""
+    launched from a folder that moves; none where there are none."""
     if not moved:
         return []
     return [Step(id="jobs", describe=("forget" if forget else "point to the new folder") + " the jobs launched from "
@@ -570,10 +563,10 @@ def _jobs_step(moved: list[str], forget: bool) -> list[Step]:
 
 class _Move:
     """A project folder moved whole by one rename, never over anything there, never across file
-    systems (`persist.move`), its ended jobs' addresses relocated or forgotten after (projects.md
-    § 7). Its plan is `_moving`'s: the folder from, where it goes, and the outcome's fields; a place
-    named by the moment of the move — a trash entry — is named by `_arriving` as the move runs,
-    never by the plan (api.md § 3)."""
+    systems (`persist.move`), its ended jobs' addresses relocated or forgotten after. Its plan is
+    `_moving`'s: the folder from, where it goes, and the outcome's fields; a place named by the
+    moment of the move — a trash entry — is named by `_arriving` as the move runs, never by
+    the plan."""
 
     def _moving(self, req: Any, ctx: Context) -> dict[str, Any]:
         raise NotImplementedError
@@ -585,7 +578,7 @@ class _Move:
 
     def _then(self, at: dict[str, Any], ctx: Context) -> list[Action]:
         """The outcome's next steps, once moved: the check of the project where it arrived, as its
-        folder's state allows it (projects.md § 8)."""
+        folder's state allows it."""
         top = location.root(ctx)
         return state.checking(ctx.fresh(), top, read_once(ctx), Project(top, at["name"]))
 
@@ -607,8 +600,7 @@ class _Move:
     def _outcome(self, plan: Plan, ctx: Context, status: str, log: str | None,
                  there: dict[str, Any] | None = None) -> MoveOutcome:
         """The outcome: once moved, where it is, and each job whose address the move relocated or
-        forgot, as the run layer answered it — never one it kept (jobs.md § 5.4); until then, where it
-        goes."""
+        forgot, as the run layer answered it — never one it kept; until then, where it goes."""
         held, done = plan.holds, status == "done"
         at = there if done and there else held          # where it is, once moved; where it goes, until then
         return MoveOutcome(plan=plan, status=status, log=log, project=held["project"], to=at["name"],
@@ -651,8 +643,8 @@ class ProjectRemove(_Move):
     restore` brings it back. Refused while a job runs in it, and for a demo."""
 
     def _moving(self, req: ProjectRequest, ctx: Context) -> dict[str, Any]:
-        """The move into the trash, its entry not named yet: no plan holds the moment that names it
-        (api.md § 3)."""
+        """The move into the trash, its entry not named yet: no plan holds the moment that
+        names it."""
         top, layout, project = _project(ctx, req)
         _allowing(ctx, top, layout, project, "remove")
         trash = top / layout.trash
@@ -663,13 +655,12 @@ class ProjectRemove(_Move):
                 "describe": f"move {project.name} ({count(files, 'file')}) to the trash, {text.path(trash)}"}
 
     def _then(self, at: dict[str, Any], ctx: Context) -> list[Action]:
-        """What brings it back, and the trash's list: its trash entry's table's rows (projects.md
-        § 7), as the move named them when it ran."""
+        """What brings it back, and the trash's list: its trash entry's table's rows, as the move
+        named them when it ran."""
         return [Action.model_validate(a) for a in at["next"]]
 
     def _arriving(self, held: dict[str, Any], ctx: Context) -> dict[str, Any]:
-        """The trash entry, named by the moment the move runs (projects.md § 7), and what brings it
-        back."""
+        """The trash entry, named by the moment the move runs, and what brings it back."""
         entry = _entry(held["project"], clock.moment_name(ctx.now()))
         return {"name": entry, "to": str(Path(held["to"]) / entry),
                 "next": [a.model_dump(mode="json")
@@ -697,7 +688,7 @@ class ProjectRestore(_Move):
                 "describe": f"move {text.path(entry)} back to {text.path(target.folder)}"}
 
 
-# ------------------------------------------------------------------ project archive (projects.md § 7)
+# ------------------------------------------------------------------ project archive
 
 class LeftRow(Model):
     left: str = Field(description="what is left out: a folder or a link, by its path in the project")
@@ -740,12 +731,12 @@ class _Packed:
 
 
 def _packing(project: Project, layout: Layout, f: state.ProjectFolderFacts, with_runs: bool) -> _Packed:
-    """What `project archive` takes of ``project`` (projects.md § 7), read off names and sizes
-    alone: every file but those of the folders femkit or a run writes — every one but the project's
-    local folder with ``with_runs`` — so a file the person put anywhere in it is never left out; a
-    run still going left out whole; a link stored as one where it is relative and stays inside the
-    project, left out and named where it cannot travel. Each entry by its path in the zip, under
-    the project's last step."""
+    """What `project archive` takes of ``project``, read off names and sizes alone: every file but
+    those of the folders femkit or a run writes — every one but the project's local folder with
+    ``with_runs`` — so a file the person put anywhere in it is never left out; a run still going
+    left out whole; a link stored as one where it is relative and stays inside the project, left
+    out and named where it cannot travel. Each entry by its path in the zip, under the project's
+    last step."""
     local = layout.local()
     out = local | (frozenset() if with_runs else layout.made())
     going = [Path(r) for j in f.held for r in j.runs]
@@ -787,7 +778,7 @@ def _packing(project: Project, layout: Layout, f: state.ProjectFolderFacts, with
 
 def _rsync(project: Project, packed: _Packed) -> Action:
     """The line that copies the same folder without a zip, run on the machine it goes to: from this
-    machine's account and address, with the same exclusions (projects.md § 7)."""
+    machine's account and address, with the same exclusions."""
     excluded = " ".join(f"--exclude={shlex.quote('/' + e)}" for e in packed.excluded)
     source = f"{getpass.getuser()}@{dirs.host()}:{shlex.quote(str(project.folder))}/"
     return shell(f"rsync -a {excluded + ' ' if excluded else ''}{source} {shlex.quote(names.last(project.name))}/")
@@ -813,8 +804,8 @@ class ProjectArchive:
 
     def plan(self, req: ArchiveRequest, ctx: Context) -> Plan:
         """One step: the zip handed over, made as it is read — its files and its exact size read
-        off names and sizes alone, nothing written (projects.md § 7); the project's lock held shared
-        while its apply reads the plan's facts again."""
+        off names and sizes alone, nothing written; the project's lock held shared while its apply
+        reads the plan's facts again."""
         project, packed = _archiving(req, ctx)
         name = f"{names.last(project.name)}.zip"
         step = Step(id="zip", describe=f"write {name}: {count(len(packed.entries), 'file')}, {packed.size} bytes, "
@@ -845,16 +836,16 @@ class ProjectArchive:
     def stream(self, outcome: ArchiveOutcome, cut) -> Iterator[bytes]:
         """The zip's bytes, made as its files are read (`persist.zip_stream`): its length the plan's —
         a file shorter since it was measured ending it there, one longer sent cut at its measured
-        size and handed to ``cut`` (api.md § 2.3)."""
+        size and handed to ``cut``."""
         return persist.zip_stream((persist.ZipEntry(n, Path(s), size, link)
                                    for n, s, size, link in outcome.plan.holds["entries"]), cut)
 
     def sources(self, plan: Plan) -> tuple[str, ...]:
-        """The folder the zip is made from: the project's (api.md § 2.3)."""
+        """The folder the zip is made from: the project's."""
         return (plan.holds["folder"],)
 
 
-# ------------------------------------------------------------------ project upload (projects.md § 7)
+# ------------------------------------------------------------------ project upload
 
 class UploadOutcome(Outcome):
     project: str = Field(description="the project, by its name")
@@ -874,9 +865,8 @@ class UploadOutcome(Outcome):
 
 
 def _limit(ctx: Context, size: int) -> None:
-    """``size`` held to `web.upload_max_mb`, a file's size limit (config.md § 3.1): refused,
-    refused as an unset setting while it is unset (`settings.unset_refusal`), `Refused` · `too-large`
-    past it."""
+    """``size`` held to `web.upload_max_mb`, a file's size limit: refused, refused as an unset
+    setting while it is unset (`settings.unset_refusal`), `Refused` · `too-large` past it."""
     key, limit = settings.UPLOAD_LIMIT, settings.upload_limit(ctx)
     if limit is None:
         raise settings.unset_refusal([key], say("uploads are off while {key} is unset", key=key))
@@ -887,7 +877,7 @@ def _limit(ctx: Context, size: int) -> None:
 
 def _uploading(req: UploadRequest, ctx: Context) -> tuple[Project, Path, str, str | None]:
     """The project, where the file goes, its path from the project's folder, and the SHA-256 of the
-    file it replaces — none where none is there — or refused as projects.md § 7's table says."""
+    file it replaces — none where none is there — or refused where the file cannot go there."""
     top, layout, project = _project(ctx, req)
     f, _ = _allowing(ctx, top, layout, project, "upload")
     folder = Fill.of(UploadRequest, "folder", choices=f.folders)

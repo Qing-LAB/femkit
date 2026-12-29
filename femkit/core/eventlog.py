@@ -1,4 +1,4 @@
-"""Append-only operation event logs and their fold (core.md § 6)."""
+"""Append-only operation event logs and their fold."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class EventLog:
         return cls(Path(folder) / FILE, now)
 
     def append(self, kind: str, **fields) -> None:
-        """One record, one JSON line, by the one appender: flushed and fsynced (core.md §§ 4, 6)."""
+        """One record, one JSON line, by the one appender: flushed and fsynced."""
         if kind not in KINDS:
             raise ValueError(f"unknown event kind {kind!r}")
         record = {"kind": kind, "time": clock.stamp(self._now()), **fields}
@@ -72,7 +72,7 @@ class LogState(Model):
 
 
 def _runs(start: dict) -> bool:
-    """Whether the process that started the operation runs now, by its identity (core.md § 8)."""
+    """Whether the process that started the operation runs now, by its identity."""
     try:
         return Identity.from_json(start["process"]).alive()
     except (KeyError, TypeError, ValueError):

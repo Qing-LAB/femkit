@@ -1,6 +1,5 @@
-// What a plan shown marks on the diagrams (web.md § 2.4: a save's impact "marked on both
-// diagrams"): the addresses its findings are about, and the findings themselves, for as long as the
-// plan is shown — whichever workspace is in view.
+// What a plan shown marks on the diagrams: the addresses its findings are about, and the findings
+// themselves, for as long as the plan is shown — whichever workspace is in view.
 
 import type { Issue } from "../generated/schemas";
 import { store } from "./store";

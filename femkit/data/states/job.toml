@@ -1,14 +1,13 @@
-# The states of a job (jobs.md § 5.5), observed from the facts femkit/jobs/stages.py gathers and names:
-# `going`, it goes by the one test of a job going (§ 5.1): its launch's address, until its start
-# record is written; past that, its newest start has no end record and no cut-off record, and its
-# process, asked here, still goes, or it was started on another host, which cannot be asked, and may,
-# its wall not passed;
+# The states of a job, observed from the facts femkit/jobs/stages.py gathers and names: `going`, it
+# goes by the one test of a job going: its launch's address, until its start record is written; past
+# that, its newest start has no end record and no cut-off record, and its process, asked here, still
+# goes, or it was started on another host, which cannot be asked, and may, its wall not passed;
 # `all_finished`, every stage of it has a finished newest run. The first rule that holds gives the
 # state. Where none holds, as for a job that ended with a stage not finished, the job is in the
 # state of its first open stage, in its order — not finished, neither held back nor blocked — or,
-# where it has none, of its first held-back or blocked stage, as `job.sh` runs past them (jobs.md
-# §§ 4.2, 5.5; `stage.toml`), with that table's actions, words and refusals. No state of a job is
-# stored: each read derives it anew from its start, end and cut-off records, and its stages' runs.
+# where it has none, of its first held-back or blocked stage, as `job.sh` runs past them
+# (`stage.toml`), with that table's actions, words and refusals. No state of a job is stored: each
+# read derives it anew from its start, end and cut-off records, and its stages' runs.
 past = "stage"
 
 [states]
@@ -23,15 +22,15 @@ when = "going"
 state = "finished"
 when = "all_finished"
 
-# Each state's word, the one its block shows (web.md § 7.6).
+# Each state's word, the one its block shows.
 [shows]
 running = "running"
 finished = "up to date"
 
-# What each state allows (jobs.md § 5.5): a job going, its status and its cancel, by its folder,
-# `{folder}`; a job every stage of which finished, the line it ends with, which prep wrote into its
-# request, its subject's own (§ 1.2), and its launch with --cold alone (§ 5), allowed and never
-# offered as its next step: a stage prep refreshed offers it (`stage.toml`).
+# What each state allows: a job going, its status and its cancel, by its folder, `{folder}`; a job
+# every stage of which finished, the line it ends with, which prep wrote into its request, its
+# subject's own, and its launch with --cold alone, allowed and never offered as its next step: a
+# stage prep refreshed offers it (`stage.toml`).
 [actions.running]
 status = { describe = "its stages' states", operation = "job.status", request = { dir = "{folder}" } }
 cancel = { describe = "cancel it", operation = "job.cancel", request = { job = "{folder}" } }
@@ -40,9 +39,9 @@ cancel = { describe = "cancel it", operation = "job.cancel", request = { job = "
 next = { describe = "the line it ends with", subject = true }
 cold = { describe = "launched with --cold: every stage runs anew, finished ones included" }
 
-# What a state says to its launch (jobs.md § 5), the one action each row answers: a job going,
-# `in-job`; one with nothing to run, `not-allowed`. Any other action a state does not allow — a cancel
-# of a job that has ended — is refused `not-allowed`, naming the state (core.md § 7).
+# What a state says to its launch, the one action each row answers: a job going, `in-job`; one with
+# nothing to run, `not-allowed`. Any other action a state does not allow — a cancel of a job that has
+# ended — is refused `not-allowed`, naming the state.
 [refuses.running]
 code = "in-job"
 describe = "{job} is going: it is one start, launched again once it ended"

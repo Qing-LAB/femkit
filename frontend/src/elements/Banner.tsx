@@ -5,9 +5,9 @@ import { Icon } from "./Icon";
 import { Press } from "./Press";
 import "./Banner.css";
 
-// The banner (web.md §§ 9.2, 10.2): the mark, the name and the tagline — the declaration's — as the
-// hero over the accent's gradient before a project is open, its first step beneath, or folded into
-// the top bar once one is, a press that leads where its owner says (`back`: the projects list); and a
+// The banner: the mark, the name and the tagline — the declaration's — as the hero over the
+// accent's gradient before a project is open, its first step beneath, or folded into the top bar
+// once one is, a press that leads where its owner says (`back`: the projects list); and a
 // workspace's own title and tagline.
 
 export function Banner({ app, hero, back, children }: { app: App; hero?: boolean; back?: () => void; children?: ReactNode }) {

@@ -1,37 +1,36 @@
-"""A material's file, `materials/<name>/material.toml` (materials.md § 3), its rules and its check.
+"""A material's file, `materials/<name>/material.toml`, its rules and its check.
 
-A material holds each property by its name in the property list (§ 1), and each property one or
-more datasets, each named by its source. A dataset is exactly one of three forms, told by the one
-key of `FORMS` it states — one stating none, or several, does not load: a `value`, a real
-constant; a `table`, a file beside this one with its digest, the variable its first column is
-written in and how it is read between rows; a `model`, a dispersion model of femkit's list (§ 2)
-with its parameters. Every dataset states its `convention`, `source` and `range` — `stated`
-fields (core.md § 2): a file being written may lack them, and `project check` asks for each —
-and, where they matter, the `temperature` its data holds at and the `uncertainty` its source
-gives. Its value, its range's bounds, its temperature and its model's parameters are quantities
-in the one form (core.md § 11) — `{value, unit}`, a plain number where it has no unit, a range's
-two bounds `{value = [from, to], unit}` — naming no definition, since a material cites nothing
-(projects.md § 3): the `quantity` kind `constant` (core.md § 2), read exactly by `quantity`. A
-table's file is read by `rows`, the one reader of its shape.
+A material holds each property by its name in the property list, and each property one or more
+datasets, each named by its source. A dataset is exactly one of three forms, told by the one key
+of `FORMS` it states — one stating none, or several, does not load: a `value`, a real constant; a
+`table`, a file beside this one with its digest, the variable its first column is written in and
+how it is read between rows; a `model`, a dispersion model of femkit's list with its parameters.
+Every dataset states its `convention`, `source` and `range` — `stated` fields: a file being
+written may lack them, and `project check` asks for each — and, where they matter, the
+`temperature` its data holds at and the `uncertainty` its source gives. Its value, its range's
+bounds, its temperature and its model's parameters are quantities in the one form —
+`{value, unit}`, a plain number where it has no unit, a range's two bounds
+`{value = [from, to], unit}` — naming no definition, since a material cites nothing: the
+`quantity` kind `constant`, read exactly by `quantity`. A table's file is read by `rows`, the one
+reader of its shape.
 
-A dataset held under an equivalent form answers the property it is a form of (§ 1): `answering`
-is the one reading of which dataset answers which property, and `varies_with` of the variable a
-dataset varies with (§ 6).
+A dataset held under an equivalent form answers the property it is a form of: `answering` is
+the one reading of which dataset answers which property, and `varies_with` of the variable a
+dataset varies with.
 
 The rules a dataset keeps are written once, here, as `faults`: what `project check` finds on a
-material, and what a case taking the dataset refuses (materials.md § 6; femkit/materials/data.py)
-— the same rules, the same codes, never one trusting the other. Each fault is at its key from the
-dataset's own (core.md § 10):
+material, and what a case taking the dataset refuses (femkit/materials/data.py) — the same rules,
+the same codes, never one trusting the other. Each fault is at its key from the dataset's own:
 - `bad-quantity`: a value, a range, a temperature, a unit or a model's parameter that does not
   read as a quantity in the one form — a text saying the table to write — or a range of other than
-  two bounds (core.md § 11);
+  two bounds;
 - `wrong-dimension`: a value outside its property's dimension; a table's unit, a range, a
   temperature or a model's parameter outside the dimensions it may have — for a unit, the units
   of its variable's dimension its choices;
 - `not-stated`: a dataset missing a stated field, or a table its `sha256` — the file's digest its
   right value — at that field's key;
-- `bad-table`, at `table`: a table's file not of the shape § 3 states, naming its line (one not
-  there, or that cannot be read, is the door's finding);
+- `bad-table`, at `table`: a table's file that `rows` refuses — naming its line (one not there, or
+  that cannot be read, is the door's finding);
 - `digest-differs`, at `sha256`: a table whose file's SHA-256 is not the one stated — the digest
   it has now its right value; said once the file reads, so the digest offered is that of a table
   that reads;
@@ -47,9 +46,8 @@ dataset's own (core.md § 10):
 - `wrong-convention`, at `convention`: a model's dataset stating another convention than its
   model is written in — the model's its right value.
 
-The check of a material alone (models.md § 11.1) finds each, and `dataset-twice`, at
-`properties.<form>.<dataset>`: one dataset's name held under a property and under its equivalent
-form, naming both.
+The check of a material alone finds each, and `dataset-twice`, at `properties.<form>.<dataset>`:
+one dataset's name held under a property and under its equivalent form, naming both.
 """
 
 from __future__ import annotations
@@ -75,11 +73,11 @@ from femkit.projects import layout
 from femkit.projects.door import Held, ProjectPart
 from femkit.projects.schemas import PartFile
 
-KEY = "materials.material"   # the key the layout names this schema by (projects.md § 4)
+KEY = "materials.material"   # the key the layout names this schema by
 PROPERTIES = "properties"    # the table holding each property, by its name in the property list
-PARAMETERS = "parameters"    # a model's dataset's table of its parameters, by name (materials.md § 3)
+PARAMETERS = "parameters"    # a model's dataset's table of its parameters, by name
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 DATASET_SECTION = "6-materials.md#a-dataset-a-value-a-table-or-a-formula"
 TABLE_SECTION = "6-materials.md#a-table"
 FORMULA_SECTION = "6-materials.md#a-formula"
@@ -87,13 +85,12 @@ PROPERTY_SECTION = "6-materials.md#refractive-index-or-permittivity"
 VARYING_SECTION = "6-materials.md#data-that-varies-in-a-static-calculation"
 
 
-#: What every dataset states, whatever its form (materials.md § 3), in this order: its convention,
-#: source and range; the value of each variable its data holds at — a key for each of
-#: `CONDITIONS`, named as its variable is (materials.md §§ 2, 3), made from that one declaration;
-#: and the uncertainty its source gives.
+#: What every dataset states, whatever its form, in this order: its convention, source and range;
+#: the value of each variable its data holds at — a key for each of `CONDITIONS`, named as its
+#: variable is, made from that one declaration; and the uncertainty its source gives.
 Stated = create_model(
     "Stated", __base__=Model, __module__=__name__,
-    __doc__="What every dataset states, whatever its form (materials.md § 3).",
+    __doc__="What every dataset states, whatever its form.",
     convention=(Convention | None, Field(default=None, description="the convention of the source's complex values",
                                          json_schema_extra={"stated": True, "manual": DATASET_SECTION})),
     source=(str | None, Field(default=None, description="where the data comes from: a citation, with its DOI where "
@@ -110,20 +107,20 @@ Stated = create_model(
 
 
 class ValueDataset(Stated):
-    """A dataset that is a real constant (materials.md § 3)."""
+    """A dataset that is a real constant."""
 
     value: Measured = as_quantity("a real constant: `{value, unit}`, a plain number where it has no unit", "constant")
 
 
 class TableVariable(Model):
-    """A table's first column: the variable it is written in, and its unit (materials.md § 3)."""
+    """A table's first column: the variable it is written in, and its unit."""
 
     name: str = Field(description="the variable, by name, such as `wavelength`")
     unit: str = as_quantity("the unit of its column", "unit")
 
 
 class TableDataset(Stated):
-    """A dataset that is a table: a file beside the material's own (materials.md § 3)."""
+    """A dataset that is a table: a file beside the material's own."""
 
     table: str = as_reference("its CSV file, by path in the material's folder: a header row, then a row per point, "
                               "the variable increasing", "file", extra={"manual": TABLE_SECTION})
@@ -132,7 +129,7 @@ class TableDataset(Stated):
                                   json_schema_extra={"manual": TABLE_SECTION})
     variable: TableVariable = Field(description="the first column's variable and unit")
     interpolation: Literal["linear"] = Field(description="how it is read between two rows",
-                                             json_schema_extra={"doc": "material-data.md § 5", "manual": TABLE_SECTION})
+                                             json_schema_extra={"manual": TABLE_SECTION})
 
 
 #: A dispersion model's parameter as a file writes it: a quantity in the one form, or, for a list of
@@ -141,10 +138,10 @@ ParameterValue = Union[Measured, list[dict[str, Measured]]]
 
 
 class Modelled(Stated):
-    """A dataset that is a dispersion model with its parameters (materials.md §§ 2, 3)."""
+    """A dataset that is a dispersion model with its parameters."""
 
     model: str = Field(description="the dispersion model, by name",
-                       json_schema_extra={"doc": "materials.md § 2", "manual": FORMULA_SECTION})
+                       json_schema_extra={"manual": FORMULA_SECTION})
     parameters: dict[str, ParameterValue] = as_quantity(
         "its parameters, by name: each a quantity, or, for a sum of terms, a list of tables", "constant",
         default_factory=dict, extra={"manual": FORMULA_SECTION})
@@ -164,13 +161,13 @@ Dataset = Annotated[Union[tuple(Annotated[model, Tag(key)] for key, model in FOR
                     Discriminator(_form, custom_error_type="dataset-form",
                                   custom_error_message="a dataset has exactly one of `value`, `table` and `model`")]
 
-#: Each field a dataset states, as its file writes it (core.md § 2, `stated`).
+#: Each field a dataset states, as its file writes it (`stated`).
 STATED = tuple(field.alias or name for name, field in Stated.model_fields.items() if field_extras(field).get("stated"))
 
 
 class Material(PartFile):
     """`materials/<name>/material.toml`: a material — each property, by its name in the property
-    list, holding its datasets by the names of their sources (materials.md § 3)."""
+    list, holding its datasets by the names of their sources."""
 
     display: str = Field(description="the name shown for it; other files name it by its folder's name")
     formula: str | None = Field(default=None, description="its chemical formula, as `Au` or `SiO2`")
@@ -178,7 +175,7 @@ class Material(PartFile):
     properties: dict[str, dict[str, Dataset]] = Field(
         default_factory=dict, description="each property, by name, holding its datasets, each named after its "
                                           "source",
-        json_schema_extra={"doc": "materials.md § 3", "manual": PROPERTY_SECTION})
+        json_schema_extra={"manual": PROPERTY_SECTION})
     notes: dict[str, Any] = Field(default_factory=dict, description="anything you keep with the material; femkit "
                                                                  "ignores it")
 
@@ -186,8 +183,8 @@ class Material(PartFile):
 # ------------------------------------------------------------------ a table's file
 
 class TableError(ValueError):
-    """A table's file not of the shape materials.md § 3 states: the line it is at, from 1, and why,
-    a sentence with its values (core.md § 12)."""
+    """A table's file that `rows` refuses: the line it is at, from 1, and why, a sentence with its
+    values."""
 
     def __init__(self, line: int, why: Sentence):
         self.line, self.why = line, why
@@ -197,10 +194,10 @@ class TableError(ValueError):
 
 @dataclass(frozen=True)
 class Rows:
-    """A table's file as read (materials.md § 3): its columns' names, and each point — its
-    variable, in its column's unit, then its value's columns in the property's unit: the value,
-    or its real and imaginary parts in the dataset's convention — every number exact; and the
-    line each point is on, from 1."""
+    """A table's file as read: its columns' names, and each point — its variable, in its
+    column's unit, then its value's columns in the property's unit: the value, or its real and
+    imaginary parts in the dataset's convention — every number exact; and the line each point
+    is on, from 1."""
 
     names: tuple[str, ...]
     points: tuple[tuple[Fraction, ...], ...]
@@ -218,11 +215,11 @@ def _numbers(row: list[str]) -> bool:
 
 
 def rows(data: bytes, convention: Convention | None) -> Rows:
-    """A table's file read (materials.md § 3): UTF-8 text, comma-separated; a first row naming its
-    columns — one of numbers is refused, since its point would be lost — then one row per point,
-    its variable increasing strictly, blank lines at its end ignored; each value a decimal number,
-    read exactly (core.md § 11); 2 columns for `real` data and 3 for complex — either, while its
-    convention is not stated. A `TableError` naming the line otherwise."""
+    """A table's file read: UTF-8 text, comma-separated; a first row naming its columns — one of
+    numbers is refused, since its point would be lost — then one row per point, its variable
+    increasing strictly, blank lines at its end ignored; each value a decimal number, read
+    exactly; 2 columns for `real` data and 3 for complex — either, while its convention is not
+    stated. A `TableError` naming the line otherwise."""
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -271,19 +268,19 @@ def rows(data: bytes, convention: Convention | None) -> Rows:
 # ------------------------------------------------------------------ what a dataset answers
 
 class Answer(NamedTuple):
-    """A dataset as it answers a property (materials.md § 1): the property it is held under — the
-    one it answers, or an equivalent form of it — and the dataset, as loaded."""
+    """A dataset as it answers a property: the property it is held under — the one it answers, or
+    an equivalent form of it — and the dataset, as loaded."""
 
     form: str
     data: Any
 
 
 def answering(properties: Mapping[str, Property], held: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Answer]]:
-    """A material's datasets, by the property each answers and then by name (materials.md § 1):
-    a property's own, and those held under each of its equivalent forms. One held under an
-    equivalent is listed under the property it is a form of, never its own, since no formulation
-    reads an equivalent form; where one name is held under both, the property's own answers, and
-    the material's check finds it (`dataset-twice`)."""
+    """A material's datasets, by the property each answers and then by name: a property's own,
+    and those held under each of its equivalent forms. One held under an equivalent is listed
+    under the property it is a form of, never its own, since no formulation reads an equivalent
+    form; where one name is held under both, the property's own answers, and the material's
+    check finds it (`dataset-twice`)."""
     out: dict[str, dict[str, Answer]] = {}
     for form, sets in held.items():
         for prop in [p for p, listed in properties.items() if form in listed.equivalents] or [form]:
@@ -295,8 +292,8 @@ def answering(properties: Mapping[str, Property], held: Mapping[str, Mapping[str
 
 
 def varies_with(dataset: Any, dispersion: Dispersion) -> str | None:
-    """The variable a dataset varies with (materials.md § 6): a table's, a model's; None for a
-    value, and for a model the list lacks — its own finding says why."""
+    """The variable a dataset varies with: a table's, a model's; None for a value, and for a
+    model the list lacks — its own finding says why."""
     if isinstance(dataset, TableDataset):
         return dataset.variable.name
     if isinstance(dataset, Modelled) and dataset.model in dispersion.models:
@@ -320,16 +317,16 @@ class DatasetFault(NamedTuple):
 
 
 class Span(NamedTuple):
-    """A range read (materials.md § 3): the variable its bounds are given in the forms of — None
-    where no variable is known to hold them to — and its two bounds, as written, in order."""
+    """A range read: the variable its bounds are given in the forms of — None where no variable
+    is known to hold them to — and its two bounds, as written, in order."""
 
     variable: str | None
     bounds: tuple[Quantity, Quantity]
 
 
 def quantity(value: Any, units: Units) -> Quantity:
-    """A value as a material's file writes it, read exactly by the units' one reader (core.md
-    § 11): `{value, unit}`, or a plain number where it has no unit — naming no definition, since a
+    """A value as a material's file writes it, read exactly by the units' one reader:
+    `{value, unit}`, or a plain number where it has no unit — naming no definition, since a
     material cites nothing. A `UnitError` saying what would be right for anything else — a text,
     the table to write; a binary float, TOML's `inf` or `nan`; a truth value, a list."""
     return units.measure(value)
@@ -363,9 +360,8 @@ def key_said(key: str, where: Sentence | None = None) -> Sentence:
 def measured(value: Any, what: Sentence, allowed: Sequence[str], units: Units,
              dispersion: Dispersion) -> Quantity | DatasetFault:
     """``value``, what the file writes as ``what`` — a sentence's part naming it — read exactly and
-    held to the dimensions of ``allowed`` — a unit of each its declaration gives it (materials.md §§ 2,
-    3): the quantity, or the fault — `bad-quantity` or `wrong-dimension` — at no key of its own, its
-    caller's."""
+    held to the dimensions of ``allowed`` — a unit of each its declaration gives it: the quantity,
+    or the fault — `bad-quantity` or `wrong-dimension` — at no key of its own, its caller's."""
     try:
         found = quantity(value, units)
     except UnitError as exc:
@@ -389,9 +385,9 @@ def measured(value: Any, what: Sentence, allowed: Sequence[str], units: Units,
 
 
 def model_of(held: Modelled, prop: str, dispersion: Dispersion) -> DispersionModel | DatasetFault:
-    """A model's dataset's model (materials.md § 2): one of the list, giving the property ``prop``
-    its dataset is held under; else the fault at `model`, `no-such-model`, the models giving
-    ``prop`` its choices."""
+    """A model's dataset's model: one of the list, giving the property ``prop`` its dataset is
+    held under; else the fault at `model`, `no-such-model`, the models giving ``prop``
+    its choices."""
     model = dispersion.models.get(held.model)
     if model is None or model.gives != prop:
         giving = tuple(sorted(n for n, m in dispersion.models.items() if m.gives == prop))
@@ -432,13 +428,13 @@ def _walk(name: str, declared: Mapping[str, Parameter], given: Mapping[str, Any]
 
 def parameters(held: Modelled, model: DispersionModel, units: Units,
                dispersion: Dispersion) -> tuple[dict[str, Any], list[DatasetFault]]:
-    """A model's dataset's parameters (materials.md §§ 2, 3), read and held to its model's
-    declaration: each parameter it declares given, in a dimension it declares; none it does not
-    declare; each list of terms it sums a list of tables of the terms' own. What
+    """A model's dataset's parameters, read and held to its model's declaration: each parameter
+    it declares given, in a dimension it declares; none it does not declare; each list of terms
+    it sums a list of tables of the terms' own. What
     reads — each parameter a `Quantity`, each list of terms a list of tables of them, a list not
     given empty — and each fault, at its key from `parameters`: a term's at its list's key, its
-    sentence saying which term, since an entry is keyed by name, never by position
-    (projects.md § 5)."""
+    sentence saying which term, since an entry is keyed by name, never
+    by position."""
     lead = {k: v for k, v in held.parameters.items() if k not in model.sums}
     read, faults = _walk(held.model, model.parameters, lead, units, dispersion)
     faults = [f._replace(choices=tuple(closest(f.keys[0], (*model.parameters, *model.sums))))
@@ -463,9 +459,9 @@ def parameters(held: Modelled, model: DispersionModel, units: Units,
 
 
 def column(held: TableDataset, prop: str, listed: Property, units: Units, dispersion: Dispersion) -> list[DatasetFault]:
-    """A table's variable (materials.md § 3): one its property ``prop``'s data varies with, and
-    its column's unit one of that variable's dimension; else each fault, at `variable.name` or
-    `variable.unit` — a unit of another variable the property varies with naming that one."""
+    """A table's variable: one its property ``prop``'s data varies with, and its column's unit
+    one of that variable's dimension; else each fault, at `variable.name` or `variable.unit` —
+    a unit of another variable the property varies with naming that one."""
     variable = held.variable
     if variable.name not in listed.depends_on or variable.name not in dispersion.variables:
         return [DatasetFault(("variable", "name"), "no-such-variable",
@@ -493,11 +489,11 @@ def column(held: TableDataset, prop: str, listed: Property, units: Units, disper
 
 def bounds(held: Stated, variables: Sequence[str], unit: str | None, units: Units,
            dispersion: Dispersion) -> Span | DatasetFault | None:
-    """A range read (materials.md § 3): its two bounds under its one unit, `{value = [from, to],
-    unit}`, in the forms of one of ``variables`` — the dataset's own, or, for a value, those its
-    property depends on — ``unit`` the one a fault's example writes them in. The span — its
-    variable None where ``variables`` is empty; None for a range of `all`, or none; else the
-    fault at `range`."""
+    """A range read: its two bounds under its one unit, `{value = [from, to], unit}`, in the
+    forms of one of ``variables`` — the dataset's own, or, for a value, those its property
+    depends on — ``unit`` the one a fault's example writes them in. The span — its variable None
+    where ``variables`` is empty; None for a range of `all`, or none; else the fault
+    at `range`."""
     if not isinstance(held.range, Measure):
         return None
     if len(held.range.value) != 2:
@@ -532,10 +528,9 @@ def bounds(held: Stated, variables: Sequence[str], unit: str | None, units: Unit
 
 
 def extent(held: TableDataset, table: Rows, span: Span | None, units: Units, dispersion: Dispersion) -> DatasetFault | None:
-    """A table's range (materials.md § 3): `[from, to]`, from below to, within its first and last
-    rows — a table is never extrapolated (material-data.md § 5). A range of `all`, one reversed
-    and one beyond the rows are each a fault at `range` naming the rows' extent in the table's
-    unit."""
+    """A table's range: `[from, to]`, from below to, within its first and last rows — a table is
+    never extrapolated. A range of `all`, one reversed and one beyond the rows are each a fault at
+    `range` naming the rows' extent in the table's unit."""
     unit = held.variable.unit
     first, last = table.points[0][0], table.points[-1][0]
     rows_said = say("its rows run from {first} to {last}", first=number_text(first, unit), last=number_text(last, unit))
@@ -567,8 +562,8 @@ def extent(held: TableDataset, table: Rows, span: Span | None, units: Units, dis
 def faults(held: ValueDataset | TableDataset | Modelled, prop: str, listed: Property, file: bytes | None, units: Units,
            dispersion: Dispersion) -> Iterator[DatasetFault]:
     """Every rule a dataset held under ``prop`` keeps (module docstring), each fault at its key from
-    the dataset's own, in the order a person fixes them (materials.md § 3): its form's — a value's;
-    a table's variable, its file's shape, its digest and its range; a model's,
+    the dataset's own, in the order a person fixes them: its form's — a value's; a table's
+    variable, its file's shape, its digest and its range; a model's,
     its parameters and its convention — then the value of each variable it holds at (`CONDITIONS`),
     then what it does not state.
     ``file`` is a table's file, as the door read it; None where it is not there — the door's
@@ -640,8 +635,8 @@ def faults(held: ValueDataset | TableDataset | Modelled, prop: str, listed: Prop
 
 def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The findings on a material alone (module docstring), from the check frame's property list,
-    dispersion list and unit table, and the files the door read beside it (projects.md § 6): each
-    dataset's `faults`, at its key, and the names held twice."""
+    dispersion list and unit table, and the files the door read beside it: each dataset's
+    `faults`, at its key, and the names held twice."""
     material: Material = part.data
     files: Mapping[str, Held] = c.opened.held_by(part.address)
     for name, datasets in material.properties.items():
@@ -660,8 +655,8 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
 
 
 def _twice(c: Checking, part: ProjectPart, material: Material) -> Iterator[Issue]:
-    """One dataset's name held under a property and under an equivalent form of it (materials.md
-    § 1): it answers the property twice."""
+    """One dataset's name held under a property and under an equivalent form of it: it answers
+    the property twice."""
     for name, sets in material.properties.items():
         listed = c.properties.get(name)
         for form in listed.equivalents if listed is not None else ():
@@ -674,14 +669,13 @@ def _twice(c: Checking, part: ProjectPart, material: Material) -> Iterator[Issue
 
 def keys(properties: Mapping[str, Property], dispersion: Dispersion, text: str) -> list[DeclaredKey]:
     """The keys of a material's file ``text`` that the property list or the dispersion list declares,
-    not its schema (core.md § 2; projects.md § 7; web.md § 8.3): each property's own key,
-    `properties.<name>`, as the list states it — its sentence and its unit — a key like any other,
-    written or not; and, for each dataset the text writes, its model's parameters,
-    `….parameters.<p>`, as its model states them — a parameter's sentence and its units, a list of
-    terms' sentence alone, and each term's parameters as a parameter's, at
-    `….parameters.<list>.<p>`. A dataset's model is read from the text as it writes it, set or shown
-    commented out; a dataset whose model the text does not write holds each parameter every model
-    declaring it agrees on, if they do."""
+    not its schema: each property's own key, `properties.<name>`, as the list states it — its
+    sentence and its unit — a key like any other, written or not; and, for each dataset the text
+    writes, its model's parameters, `….parameters.<p>`, as its model states them — a parameter's
+    sentence and its units, a list of terms' sentence alone, and each term's parameters as a
+    parameter's, at `….parameters.<list>.<p>`. A dataset's model is read from the text as it writes
+    it, set or shown commented out; a dataset whose model the text does not write holds each
+    parameter every model declaring it agrees on, if they do."""
     written = written_keys(text)
     out = [DeclaredKey((PROPERTIES, name), listed.description, units=(listed.unit,))
            for name, listed in properties.items()]

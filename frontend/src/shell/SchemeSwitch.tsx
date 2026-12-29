@@ -2,8 +2,8 @@ import type { Page } from "../generated/schemas";
 import { choose, useScheme } from "../kernel/scheme";
 import { Switch } from "../elements/Switch";
 
-// The scheme switch (web.md § 10.2): the declaration's choices — the system's first, the default, then
-// each scheme of theme.toml — as one switch in the top bar; the choice remembered in this browser alone.
+// The scheme switch: the declaration's choices — the system's first, the default, then each scheme of
+// theme.toml — as one switch in the top bar; the choice remembered in this browser alone.
 
 const SYSTEM = "";      // the system's choice, which names no scheme
 

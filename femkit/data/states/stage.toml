@@ -1,21 +1,21 @@
-# The states of a stage of a case, in one machine's run folder (jobs.md § 5.5), observed from the
-# facts femkit/jobs/stages.py gathers and names: `held_back`, the study's held-back record names it,
-# or, at prep, prep holds it back: the engine prep was asked for cannot take it (workflow.md § 6) —
-# first, since a held-back stage never runs, so no job going runs it, though its job lists it;
-# `blocked`, a stage it takes from is held back or blocked, so it never runs in this engine either:
-# `job.sh` leaves out every stage that takes from a held-back one, directly or through another
-# (§ 4.2); `in_job`, a job still going holds it and has not started its run — its job goes by the
-# one test of a job going (§ 5.1), its newest start having no end record, its newest run did not
-# finish or the job was launched `--cold`, and that run, if it has one, started before that start: a
-# finished stage is kept, never held; `waits`, a stage it takes from, in another job, has no
-# finished newest run; `prepared`, its folder holds a `prepared.json` that reads; `ran`, its folder
-# holds a run; `refreshed`, its newest run finished, and its folder's `prepared.json` records
-# another SHA-256 of femkit's zip, or of its run script, than that run's copy of it — prep refreshed
-# its programs since (§ 3). The first rule that holds gives the state; where none holds, the stage
-# is in its newest run's state (`run.toml`, jobs.md § 5.2), with that table's actions and words.
+# The states of a stage of a case, in one machine's run folder, observed from the facts
+# femkit/jobs/stages.py gathers and names: `held_back`, the study's held-back record names it, or,
+# at prep, prep holds it back: the engine prep was asked for cannot take it — first, since a
+# held-back stage never runs, so no job going runs it, though its job lists it; `blocked`, a stage
+# it takes from is held back or blocked, so it never runs in this engine either: `job.sh` leaves out
+# every stage that takes from a held-back one, directly or through another; `in_job`, a job still
+# going holds it and has not started its run — its job goes by the one test of a job going, its
+# newest start having no end record, its newest run did not finish or the job was launched `--cold`,
+# and that run, if it has one, started before that start: a finished stage is kept, never held;
+# `waits`, a stage it takes from, in another job, has no finished newest run; `prepared`, its folder
+# holds a `prepared.json` that reads; `ran`, its folder holds a run; `refreshed`, its newest run
+# finished, and its folder's `prepared.json` records another SHA-256 of femkit's zip, or of its run
+# script, than that run's copy of it — prep refreshed its programs since. The first rule that holds
+# gives the state; where none holds, the stage is in its newest run's state (`run.toml`), with that
+# table's actions and words.
 past = "run"
 
-# The heading the next steps a study's or a case's stages allow stand under (workflow.md § 7).
+# The heading the next steps a study's or a case's stages allow stand under.
 heading = "for its stages"
 
 [states]
@@ -55,7 +55,7 @@ when = "not ran"
 state = "refreshed"
 when = "refreshed"
 
-# Each state's word, the one its block shows (web.md § 7.6).
+# Each state's word, the one its block shows.
 [shows]
 in_job = "waiting"
 held_back = "needs attention"
@@ -65,12 +65,11 @@ to_prep = "needs update"
 not_run = "needs update"
 refreshed = "up to date"
 
-# What `study prep` does to a stage (jobs.md § 5.5), each task with the sentence its plan and its
-# outcome say, and its guard over the stage's facts, where it has one: `folder`, its folder is there
-# in the machine's run folder; `changed`, as prep observes it, its prepared files differ from those
-# this prep writes, or are not there — so a stage with no folder is written and prepared; for a
-# finished stage, what prep writes is its programs alone, its zip, its run script and its
-# `prepared.json` (§ 3).
+# What `study prep` does to a stage, each task with the sentence its plan and its outcome say, and
+# its guard over the stage's facts, where it has one: `folder`, its folder is there in the machine's
+# run folder; `changed`, as prep observes it, its prepared files differ from those this prep writes,
+# or are not there — so a stage with no folder is written and prepared; for a finished stage, what
+# prep writes is its programs alone, its zip, its run script and its `prepared.json`.
 [tasks.write]
 describe = "writes its folder"
 when = "not folder"
@@ -92,13 +91,13 @@ describe = "leaves it to the job going that holds it"
 [tasks.hold]
 describe = "holds it back: writes no folder for it, and says why as a warning"
 
-# What `study prep` does in each state (jobs.md § 5.5), its own and each of its newest run's past
-# them: one held back, held, no folder written for it; one a job going holds, or whose run goes, is
-# left to that job; one blocked, waiting, or not prepared, written where it has no folder and
-# prepared where its prepared files differ; one prepared and not
+# What `study prep` does in each state, its own and each of its newest run's past them: one held
+# back, held, no folder written for it; one a job going holds, or whose run goes, is left to that
+# job; one blocked, waiting, or not prepared, written where it has no folder and prepared where its
+# prepared files differ; one prepared and not
 # run, or whose newest run failed, prepared where they differ; one whose newest run finished, or that
 # prep refreshed since, used as it is, never made again, its programs and its run script refreshed
-# where they differ from femkit's code now (§ 3).
+# where they differ from femkit's code now.
 [does]
 in_job = ["leave"]
 held_back = ["hold"]
@@ -111,18 +110,18 @@ finished = ["use", "refresh"]
 failed = ["prepare"]
 running = ["leave"]
 
-# What each state allows, each its next step (jobs.md § 5.5): a stage a job going holds, the cancel
-# of that job, `{job}`; one not prepared, `study prep` of its study, for its project, machine and
-# engine, which a stage keyed by its engine carries and never asks again (workflow.md § 7), worded
-# "Prepare", the Runs header's press as its mockup words it (web.md § 2.2); one prepared and not run,
-# its job's launch, where it is its job's first open stage. A blocked stage's next steps are those of
-# the held-back stage it is blocked by, and a waiting stage's those of the stage it waits on.
+# What each state allows, each its next step: a stage a job going holds, the cancel of that job,
+# `{job}`; one not prepared, `study prep` of its study, for its project, machine and engine, which
+# a stage keyed by its engine carries and never asks again, worded "Prepare", the Runs header's
+# press as its mockup words it; one prepared and not run, its job's launch, where it is its job's
+# first open stage. A blocked stage's next steps are those of the held-back stage it is blocked by,
+# and a waiting stage's those of the stage it waits on.
 [actions.in_job]
 cancel = { describe = "cancel the job that holds it", operation = "job.cancel", request = { job = "{job}" } }
 
-# A held-back stage's next step, its one statement (jobs.md § 5.5, row 1): for a line its engine
-# cannot take, the study's prep, its engine asked among the other engines whose map takes every line
-# of its case, the choices its binding gives; no step where none can (core.md § 7).
+# A held-back stage's next step, its one statement: for a line its engine cannot take, the study's
+# prep, its engine asked among the other engines whose map takes every line of its case, the choices
+# its binding gives; no step where none can.
 [actions.held_back]
 prep = { describe = "Prepare in another engine, which takes every line of the case", operation = "study.prep", request = { project = "{project}", study = "{study}", machine = "{machine}" }, fills = ["engine"] }
 
@@ -136,33 +135,33 @@ prep = { describe = "Prepare", operation = "study.prep", request = { project = "
 [actions.not_run]
 launch = { describe = "launch its job", operation = "job.launch", request = { job = "{job}" } }
 
-# A stage prep refreshed since its newest run finished (jobs.md §§ 3, 5.5, row 7): its job's launch
-# with --cold, which runs it again with femkit's newer programs — the one way they reach it.
+# A stage prep refreshed since its newest run finished: its job's launch with --cold, which runs it
+# again with femkit's newer programs — the one way they reach it.
 [actions.refreshed]
 cold = { describe = "launch its job with --cold: every stage runs anew, this one with femkit's newer programs", operation = "job.launch", request = { job = "{job}", cold = true } }
 
 # A blocked stage's next steps are those of the held-back stage it is blocked by, through any blocked
 # stage between them: its `source` is the first held-back or blocked stage it takes from, and a
 # blocked `source` takes its own `source`'s, on to the held-back one. A waiting stage's are those of
-# the first stage of another job it takes from that has not finished (jobs.md § 5.5), its `source`.
+# the first stage of another job it takes from that has not finished, its `source`.
 [next_from.blocked]
 subject = "source"
 
 [next_from.waiting]
 subject = "source"
 
-# A stage prepared and not run offers its job's next steps (jobs.md § 5.5, row 6), so it never offers
-# a launch its job refuses: those of its job's first open stage before it — not finished, neither
-# held back nor blocked — the subject its binding hands as `ahead`. Where it is that first open
-# stage, its own action stands, its job's launch.
+# A stage prepared and not run offers its job's next steps, so it never offers a launch its job
+# refuses: those of its job's first open stage before it — not finished, neither held back nor
+# blocked — the subject its binding hands as `ahead`. Where it is that first open stage, its own
+# action stands, its job's launch.
 [next_from.not_run]
 subject = "ahead"
 
-# What a state says to what it does not allow (core.md § 7) — a launch of the job whose state it
-# gives (jobs.md § 5): the one action each row answers: one a job going holds; one held back, or
-# blocked, where the job has no open stage; one waiting on another job's stage; one not
-# prepared. Any other action is refused `not-allowed`, naming
-# the state: a cancel of a job that has ended, its first stage left out waiting (§ 5.4).
+# What a state says to what it does not allow — a launch of the job whose state it gives: the
+# one action each row answers: one a job going holds; one held back, or blocked, where the job
+# has no open stage; one waiting on another job's stage; one not prepared. Any other action is
+# refused `not-allowed`, naming
+# the state: a cancel of a job that has ended, its first stage left out waiting.
 [refuses.in_job]
 code = "in-job"
 describe = "{stage} is in a job going: it runs in job {job}, when the job reaches it"

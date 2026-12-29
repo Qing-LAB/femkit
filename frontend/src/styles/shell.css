@@ -1,4 +1,4 @@
-/* The page (web.md § 10.1): the document's ground, its one font family, and its one focus style. */
+/* The page: the document's ground, its one font family, and its one focus style. */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body {

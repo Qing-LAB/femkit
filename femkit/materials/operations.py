@@ -1,20 +1,19 @@
-"""The `material` verbs (models.md § 11.1): `material import`, a new material from another
-source's file, in the global library or a project's `materials/` — never over one there, and
-never into one (materials.md § 7; projects.md § 7). Its plan rests on the file's digest, so a file
-changed before the import is applied is refused, `PlanStale`; it names what it writes and where,
-and holds the lock of what it writes into — the library's or the project's (materials.md § 4;
-core.md § 5). The file is read through `core/persist.py`, and the new material written through
-the door, built apart and moved into place (projects.md § 6).
+"""The `material` verbs: `material import`, a new material from another source's file, in the
+global library or a project's `materials/` — never over one there, and never into one. Its plan
+rests on the file's digest, so a file changed before the import is applied is refused,
+`PlanStale`; it names what it writes and where, and holds the lock of what it writes into — the
+library's or the project's. The file is read through `core/persist.py`, and the new material
+written through the door, built apart and moved into place.
 
-Its request takes exactly one of `--library` and `--project`, and refuses both or neither
-(api.md § 4.1). Its refusals, besides the importer's (`importer.py`), the door's and those of
-finding the projects root and a project (`projects/location.py`), each with its code and subject,
-and what to do instead (core.md § 9; materials.md § 7):
+Its request takes exactly one of `--library` and `--project`, and refuses both or neither. Its
+refusals, besides the importer's (`importer.py`), the door's and those of finding the projects
+root and a project (`projects/location.py`), each with its code and subject, and what to
+do instead:
 - `no-such-source` (`UsageError`, subject the source given): no importer is declared for it — the
   import as each declared source's file its next steps;
 - `unreadable` (`UsageError`, subject the file given): the file is there and cannot be read;
 - `no-library` (`Refused`, subject the library's folder): the projects root holds no global
-  library yet, which the next `project new` makes (materials.md § 4) — that its next step;
+  library yet, which the next `project new` makes — that its next step;
 - the door's `exists` and `inside-part` (`Refused`, subject the name given): a material, a group
   or a file is there, or the name lies inside a material — the import under another name its
   next step, a name free there its example, and the dataset's lines copied into the material
@@ -22,7 +21,7 @@ and what to do instead (core.md § 9; materials.md § 7):
 
 Its plan says, as a warning `found-first` about the new material, when the global library holds
 a material of the name an import into a project takes: the project's is found first from then
-on, for every assignment naming it (materials.md §§ 4, 7).
+on, for every assignment naming it.
 """
 
 from __future__ import annotations
@@ -58,7 +57,7 @@ class ImportOutcome(Outcome):
     files: list[str] = Field(default_factory=list, description="each file written, by its path in the material's "
                                                                "folder")
     next: list[actions.Action] = Field(default_factory=list, description="the next step: for an import into a project, "
-                                       "check it", json_schema_extra={"doc": "projects.md § 8"})
+                                       "check it")
 
     @builtins.property      # `property`, above, is the field naming the material's property
     def report(self) -> view.Report:
@@ -84,7 +83,7 @@ def _library(ctx: Context, layout: Layout, kind: str) -> Home:
 
 def _target(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str]:
     """What the new material goes into — the global library, or the project the request names
-    (projects.md § 1) — the layout, and the material's part kind in it."""
+    — the layout, and the material's part kind in it."""
     layout = read_once(ctx)
     kind = layout.kind_of(material.KEY)
     if req.library:
@@ -119,7 +118,7 @@ def _free(home: Home, layout: Layout, kind: str, name: str) -> str | None:
 def _new(home: Home, layout: Layout, kind: str, req: ImportRequest) -> Path:
     """Where the new material goes (`door.new_part`): never over or into one there. Refused as the
     door refuses, with what to do instead: import it under another name — one free there, where
-    one is — and, to add its dataset to the material there, copy its lines (materials.md § 7)."""
+    one is — and, to add its dataset to the material there, copy its lines."""
     try:
         return new_part(home, layout, kind, req.name)
     except Refused as exc:
@@ -134,7 +133,7 @@ def _new(home: Home, layout: Layout, kind: str, req: ImportRequest) -> Path:
 def _found_first(home: Home, kind: str, req: ImportRequest, ctx: Context) -> list[Issue]:
     """A warning, `found-first`, where the import goes into a project and the global library holds
     a material of its name: the project's is found first from then on, for every assignment
-    naming it, and `GLOBAL/<name>` names the library's (materials.md §§ 4, 7)."""
+    naming it, and `GLOBAL/<name>` names the library's."""
     if isinstance(home, Library):
         return []
     listed = open_project(home, ctx).libraries.get(kind)

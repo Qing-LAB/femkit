@@ -1,4 +1,4 @@
-"""Paths as femkit compares them, and the checkout femkit runs from (core.md § 3).
+"""Paths as femkit compares them, and the checkout femkit runs from.
 
 One answer to "does this lie inside that", used wherever a prefix or a build tree must hold
 what femkit found: a compiler, a module, a test's directory; one to "where would this land", for
@@ -25,12 +25,12 @@ def nearest_existing(path: Path) -> Path | None:
 
 
 def checkout() -> Path:
-    """The checkout femkit runs from; it is never installed (envs.md § 8)."""
+    """The checkout femkit runs from; it is never installed."""
     return Path(__file__).resolve().parents[2]
 
 
 def definitions() -> Path:
     """The checkout's shipped definitions, `femkit/data/`: what `Context.from_process` fills a
-    context with for every surface (api.md § 2.4; definitions.md § 2.2) — never a folder a
-    variable, setting or option names."""
+    context with for every surface — never a folder a variable, setting or
+    option names."""
     return checkout() / "femkit" / "data"

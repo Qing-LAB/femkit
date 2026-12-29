@@ -1,5 +1,4 @@
 # Elmer built from pinned sources; its GPU environment adds AmgX.
-# Constraint rationale: docs/decisions/0004-elmer-stability-first-baseline.md
 version = "26.2"                      # what `ElmerSolver -v` reports for release-26.2.1
 version_command = ["ElmerSolver", "-v"]   # read by Elmer's own version reader: no line it prints is the version alone
 description = "Elmer with MPI and OpenMP"
@@ -14,31 +13,32 @@ conda = [
   # femkit writes the NetCDF files Elmer/Ice reads with xarray, on the netCDF4 library.
   "xarray",
 ]
-# Gmsh, which its checks mesh with, by gmsh's own list: each pin written once, there (envs.md § 3.2).
+# Gmsh, which its checks mesh with, by gmsh's own list: each pin written once, there.
 includes = ["gmsh"]
 # Elmer/Ice's NetCDF readers link NetCDF's C and Fortran libraries: each taken as the MPI's build.
 mpi = ["hdf5", "libnetcdf", "netcdf-fortran", "netcdf4"]
 forbid = ["rocm", "rocalution", "cudss", "ngsolve", "netgen"]
 
-[toolchain]                           # its own compilers, build tools and MPI, proven before any source is fetched (envs.md § 3.3)
+[toolchain]                           # its own compilers, build tools and MPI, proven before any source is fetched
 packages = [
-  # gcc 14.4: ADR 0004. The Fortran libraries' limit follows from gfortran's pin (envs.md § 3.3).
+  # gcc 14.4: the newest GCC major CUDA 12.8's host-compiler policy permits (not measured). The
+  # Fortran libraries' limit follows from gfortran's pin.
   "gcc_linux-64=14.4", "gxx_linux-64=14.4", "gfortran_linux-64=14.4",
   # The C library the builds link against: unpinned, the compilers take the newest sysroot (2.39),
-  # whose startup objects need an x86-64-v3 processor; 2.28's need only the baseline (envs.md § 3.3).
+  # whose startup objects need an x86-64-v3 processor; 2.28's need only the baseline.
   "sysroot_linux-64=2.28",
   # What its CMake builds call, from the prefix rather than the host; CMake held to the 4.5 series
-  # its builds were proven with (envs.md § 3.3).
+  # its builds were proven with.
   "cmake=4.5", "make", "pkg-config", "git",
   "bash", "coreutils", "sed", "grep", "gawk", "findutils", "diffutils", "patch", "tar", "gzip", "bzip2", "xz",
 ]
 tools = ["cmake", "make", "pkg-config", "git", "bash", "sed", "grep", "gawk", "tar"]
 compilers = { c = "CC", cxx = "CXX", fortran = "FC" }  # language -> the variable the activation sets
 # The Fortran compiler's package, whose pin above sets the limit, and the runtime every Fortran
-# package names: held below the next major of the compiler's pin (envs.md § 3.3).
+# package names: held below the next major of the compiler's pin.
 fortran = { compiler = "gfortran_linux-64", runtime = "libgfortran5" }
 # What GCC prints when a compiler it started is ended by SIGKILL, as measured on a cluster's login
-# node: "… fatal error: Killed signal terminated program f951" (envs.md § 2.3).
+# node: "… fatal error: Killed signal terminated program f951".
 killed = ["Killed signal terminated program"]
 
 [toolchain.mpi]                       # the MPI it runs on
@@ -47,7 +47,7 @@ packages = ["openmpi"]
 build = "mpi_openmpi_*"
 wrappers = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }  # its compiler wrappers: two ranks are run
 # Its own mpirun, never srun, on a workstation and under a scheduler alike: the environment's MPI
-# and a cluster's process manager need not agree (envs.md § 3.3).
+# and a cluster's process manager need not agree.
 launch = ["mpirun", "-np", "{ranks}"]
 
 [provides]                            # beyond its toolchain's tools and launcher, which the toolchain step proves
@@ -70,9 +70,9 @@ commit = "977181194024ff63d439b8eed1e343f18a0a5eff"
 release = "elmer-submodule-977181194024"
 into = "elmer/contrib/Zoltan_v3.83"
 
-# Adaptive re-meshing (ADR 0004 § Mesh adaptation): Mmg, and ParMmg for the parallel
-# re-mesh, the pair ParMmg's own build uses. ParMmg is not packaged; Mmg is, without
-# the private headers ParMmg compiles against, so both are built here.
+# Adaptive re-meshing: Mmg, and ParMmg for the parallel re-mesh, the pair ParMmg's
+# own build uses. ParMmg is not packaged; Mmg is, without the private headers ParMmg
+# compiles against, so both are built here.
 [[sources]]
 id = "mmg"
 archive = "https://codeload.github.com/MmgTools/mmg/tar.gz/4d8232c8aebfed877935d75d4d4a67e850962422"
@@ -139,7 +139,7 @@ EXTERNAL_PARPACK = false
 WITH_UMFPACK = true
 EXTERNAL_UMFPACK = false
 WITH_ELMERGUI = false
-WITH_ElmerIce = true                  # Elmer/Ice, as its own CI builds it (ubuntu-elmerice.yaml)
+WITH_ElmerIce = true                  # Elmer/Ice
 WITH_ROCALUTION = false
 MPI_TEST_MAXPROC = "3"                # ParMmg's re-meshing test runs on three ranks
 WITH_MKL = false
@@ -165,12 +165,12 @@ USE_CONTIGUOUS = false
 WITH_AMGX = true
 AMGX_ROOT = "{prefix}"
 
-# ---- checks (envs.md § 6.2).
+# ---- checks.
 # Elmer's own CTest cases, read from the solver's Norm / RefNorm lines: one case
 # with one and two threads must agree; Hypre and MUMPS each over two ranks; AmgX
 # on the GPU must match MUMPS. Elmer/Ice's ForceToStress proves Elmer/Ice, and its UGridDataReader
 # its NetCDF reader. gmsh and ElmerGrid mesh a square. The runner holds the
-# ranks and threads each log reports to the check's own (envs.md § 6.3).
+# ranks and threads each log reports to the check's own.
 
 [[checks]]
 id = "mesh"
@@ -244,12 +244,10 @@ timeout = 600                          # the limit femkit kept for every check; 
 # by ParMmg on three. Their own verdict is set aside: each compares its field norm with a
 # stored reference to 1e-4 (serial) or 1e-3 (parallel), while its adaptive loop stops at
 # an element error of 1e-2 and lands on meshes whose field norms differ by a few percent
-# within one run, so the reference pins one Mmg version's mesh (ADR 0004 § Mesh
-# adaptation; reported upstream as ElmerCSC/elmerfem#994 — when fixed there, the
-# verdict counts again). Judged instead: each library re-meshed (its own banner), every
-# adaptive loop met its error limit — none stopped at its depth limit, which Elmer also
-# reports as finished — and the capacitance-matrix norm (solver 2) agrees between the
-# serial and parallel re-meshes.
+# within one run, so the reference pins one Mmg version's mesh. Judged instead: each
+# library re-meshed (its own banner), every adaptive loop met its error limit — none
+# stopped at its depth limit, which Elmer also reports as finished — and the
+# capacitance-matrix norm (solver 2) agrees between the serial and parallel re-meshes.
 [[checks]]
 id = "mmg-adapt"
 kind = "ctest"
@@ -296,18 +294,18 @@ rtol = 1e-4
 quantity = "norm_2"
 rtol = 1e-3
 
-[cuda]                                # the family's GPU environment (envs.md § 3.5)
+[cuda]                                # the family's GPU environment
 name = "elmer-cuda"                   # its name, never formed from the file's
 description = "CUDA: the AmgX solver"
 # CUDA 12.8 Update 1 as the cuda-toolkit metapackage composes it, less cuda-tools, whose
-# profilers pin a krb5 the toolchain's CMake cannot share (ADR 0004). NVTX for Elmer's FindAMGX.
+# profilers pin a krb5 the toolchain's CMake cannot share. NVTX for Elmer's FindAMGX.
 packages = [
   "cuda-version=12.8", "cuda-compiler=12.8.1", "cuda-libraries=12.8.1",
   "cuda-libraries-dev=12.8.1", "cuda-nvml-dev=12.8", "cuda-nvtx=12.8.90", "cuda-nvtx-dev=12.8.90",
 ]
 executables = ["nvcc"]
 # What NVCC prints when a compiler it started is ended by SIGKILL, as measured in a cluster
-# allocation: "nvcc error : 'cudafe++' died due to signal 9 (Kill signal)" (envs.md § 2.3).
+# allocation: "nvcc error : 'cudafe++' died due to signal 9 (Kill signal)".
 killed = ["died due to signal 9 (Kill signal)"]
 
 [[cuda.sources]]

@@ -135,7 +135,7 @@ file may use:
 
 ```console
 $ cat ~/femkit-projects/layers/project.toml
-# A layered capacitor (docs/science/electrostatics.md § 9.1): two materials in series between
+# A layered capacitor, a benchmark of electrostatics: two materials in series between
 # two held potentials, with a named interface between them. The exact potential is linear in
 # each layer, so first-order elements reproduce it on any mesh; the benchmark's reference values
 # follow from the definitions below and the two materials.
@@ -1675,7 +1675,7 @@ $ cat ~/femkit-projects/layers/observables/layer_potentials/observables.toml
 # through each layer, and on the interface between them, each computed for each solved case by its
 # function in observe.py, from the solve's values at the mesh's nodes, which every engine gives.
 # As the template ships, each is the benchmark's reference value at any mesh, to the solver's
-# round-off (docs/science/electrostatics.md § 9.1).
+# round-off.
 
 # the version of this file's format: one of `3`
 schema = 3
@@ -1743,7 +1743,7 @@ $ cat ~/femkit-projects/layers/observables/layer_energies/observables.toml
 # The field's energy in each layer of the slab, per metre of depth (manual: 3 · Write each part),
 # each computed for each solved case by its function in observe.py, from the solve's values at the
 # mesh's nodes, which every engine gives. As the template ships, each is the benchmark's reference
-# value at any mesh, to the solver's round-off (docs/science/electrostatics.md § 9.1).
+# value at any mesh, to the solver's round-off.
 
 # the version of this file's format: one of `3`
 schema = 3

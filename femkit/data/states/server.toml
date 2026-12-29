@@ -1,8 +1,8 @@
-# The states of a web server (web.md § 4), observed from the facts femkit/server/state.py
-# gathers and names: `another_host`, its pidfile was written on another host; `locked`, its lock
-# is held — its supervisor, or a start, runs; `pidfile`, a pidfile is there; `supervisor_alive`,
-# the pidfile names its supervisor, alive with its recorded start time. The first rule that
-# holds gives the state.
+# The states of a web server, observed from the facts femkit/server/state.py gathers and names:
+# `another_host`, its pidfile was written on another host; `locked`, its lock is held — its
+# supervisor, or a start, runs; `pidfile`, a pidfile is there; `supervisor_alive`, the pidfile
+# names its supervisor, alive with its recorded start time. The first rule that holds gives
+# the state.
 
 [states]
 elsewhere = "started on another host"
@@ -31,16 +31,16 @@ when = "supervisor_alive"
 state = "starting"
 when = "otherwise"
 
-# What femkit's code does to a server (web.md § 4): each task a step of a plan, with the sentence
-# that step says — `{address}` where it listens, `{token}` its access token's file, `{pid}` its
-# supervisor's process. The page brought up to date first, in one step holding the plan it runs:
-# built, where it is missing or older than its sources, holding `web build`'s plan; or else, where
-# only a file `schema docs` writes differs, those files written, holding `schema docs`' plan —
-# `web test`'s first step takes the same two sentences, and builds for no server, so neither names a
-# value of one. A stale server's files removed, a child it left ended; the server started — it
-# listens, writes its access token, and its supervisor starts in the background and is waited on
-# until it answers, or runs in this terminal; stopped, and waited on until it has ended; restarted,
-# its supervisor asked for a new child, and waited on until it answers again. Each of `serve start`,
+# What femkit's code does to a server: each task a step of a plan, with the sentence that step says
+# — `{address}` where it listens, `{token}` its access token's file, `{pid}` its supervisor's
+# process. The page brought up to date first, in one step holding the plan it runs: built, where it
+# is missing or older than its sources, holding `web build`'s plan; or else, where only a file
+# `schema docs` writes differs, those files written, holding `schema docs`' plan — `web test`'s
+# first step takes the same two sentences, and builds for no server, so neither names a value of
+# one. A stale server's files removed, a child it left ended; the server started — it listens,
+# writes its access token, and its supervisor starts in the background and is waited on until it
+# answers, or runs in this terminal; stopped, and waited on until it has ended; restarted, its
+# supervisor asked for a new child, and waited on until it answers again. Each of `serve start`,
 # `foreground`, `stop` and `restart` does the tasks of its own the state lists — a start brings the
 # page up to date, cleans, listens, writes the token, then detaches and waits, or runs here; a stop
 # cleans, or stops and waits; a restart brings the page up to date, restarts and waits — where the
@@ -88,8 +88,8 @@ stale = ["build", "generate", "clean", "listen", "token", "detach", "answer", "a
 running = ["build", "generate", "stop", "gone", "restart", "answered"]
 starting = []
 
-# What each state allows, by the verb (web.md § 4); a request names the server by its port, or
-# its socket. `elsewhere` allows nothing, and `starting` its status alone; their refusals say why.
+# What each state allows, by the verb; a request names the server by its port, or its socket.
+# `elsewhere` allows nothing, and `starting` its status alone; their refusals say why.
 [actions.elsewhere]
 
 [actions.stopped]
@@ -108,9 +108,9 @@ status = { describe = "show its status", operation = "serve.status", request = {
 [actions.starting]
 status = { describe = "show its status", operation = "serve.status", request = { port = "{port}", socket = "{socket}" } }
 
-# What a state says to what it does not allow (core.md § 7): a server started on another host is
-# acted on there; one another command is starting or stopping holds its lock — `{holder}` that
-# command's process, as the kernel's lock table names it.
+# What a state says to what it does not allow: a server started on another host is acted on
+# there; one another command is starting or stopping holds its lock — `{holder}` that command's
+# process, as the kernel's lock table names it.
 [refuses.elsewhere]
 code = "elsewhere"
 describe = "the server on {address} runs on {host}, not here: act on it there"

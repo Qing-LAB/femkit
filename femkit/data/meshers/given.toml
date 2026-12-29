@@ -1,9 +1,9 @@
-# The pass-through (workflow.md § 2.3; geometry.md § 3): for a mesh the component's script makes
-# itself — a transfinite block, an extruded layer, any control a mesh recipe does not state — which
-# its contract declares with its geometry order. Its program passes the script's mesh on
-# unchanged and writes its region map from it and the geometry's groups, under the same check as
-# every mesher's. It honours no recipe key. It keeps every group the script's mesh
-# names, of every level of each frame. An engine's route names it.
+# The pass-through: for a mesh the component's script makes itself — a transfinite block, an
+# extruded layer, any control a mesh recipe does not state — which its contract declares with
+# its geometry order. Its program passes the script's mesh on unchanged and writes its region
+# map from it and the geometry's groups, under the same check as every mesher's. It honours no
+# recipe key. It keeps every group the script's mesh names, of every level of each frame. An
+# engine's route names it.
 description = "the mesh the component's script wrote, passed on unchanged"
 dimensions = [2, 3]
 program = "programs/stages/pass_mesh.py"

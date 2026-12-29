@@ -1,5 +1,5 @@
-"""The person's theme over femkit's (web.md § 10.3; config.md § 3.3; ADR 0029): `config theme`, the
-three files `config init` writes to copy, and the colour-blind preset."""
+"""The person's theme over femkit's: `config theme`, the three files `config init` writes to copy,
+and the colour-blind preset."""
 
 from __future__ import annotations
 
@@ -56,11 +56,7 @@ def test_config_theme_lays_the_persons_file_over_femkits_entry_by_entry_each_fin
     left out and femkit's value kept, every other entry taken; a contrast the person's values break a
     warning, the value drawn as written; and what it answers the page — the custom properties' text —
     holding what the file changes, one scheme of one colour changing that scheme alone, and nothing
-    it does not change (web.md § 10.3: "`[color.named] section-mesh = { light = "#0072b2" }` changes
-    one colour in one scheme, and every key it does not set keeps femkit's value"; "Each finding
-    carries its line"; "An entry with a finding is left out, and femkit's value is kept there";
-    core.md § 10: "A finding says where it is, and what would be right"; § 2: an unknown key's
-    "choices are the keys its table may still take, the closest first")."""
+    it does not change."""
     file = _theme('schema = 2\n'                              # line 1: one value is right
            '[color.named]\n'
            'section-mesh = { light = "#0072b2" }\n'          # line 3: one scheme of one colour
@@ -95,8 +91,7 @@ def test_a_palette_colour_changed_changes_every_colour_named_by_it_and_a_duratio
     """Fails if `config theme` answers only the keys the person wrote, missing what follows from them:
     a colour of the palette changed changes every named colour that names it, in every scheme that
     does; and a duration changed would outrank reduced motion's none, the person's sheet standing
-    after femkit's (web.md § 10.3: "what the person's file changes … under the selectors `tokens.css`
-    gives each scheme"; § 10.1: motion "honours reduced motion")."""
+    after femkit's."""
     shipped = themes.load(_root())
     file = _theme('[color.scale]\nemerald-700 = "#006b4f"\n\n[motion.duration]\nbase = 240\n')
     assert run("config.theme").css
@@ -116,9 +111,7 @@ def test_a_palette_colour_changed_changes_every_colour_named_by_it_and_a_duratio
 def test_a_theme_that_lays_nothing_draws_femkits_and_says_why(text, code):
     """Fails if a theme.toml that is not TOML, or not text, lays part of itself or ends `config theme` as
     a defect, or says nothing of why the page draws femkit's theme, each by its own finding; or one that
-    is absent is said to be read (web.md § 10.3: "a file that is not TOML lays nothing, a finding
-    `not-toml`, and one that is not UTF-8 text nothing either, a finding `not-text`"; config.md § 3.3:
-    "absent, the page draws femkit's theme")."""
+    is absent is said to be read."""
     absent = run("config.theme")
     assert (absent.present, absent.css, absent.values) == (False, "", [])
     if isinstance(text, bytes):
@@ -135,10 +128,7 @@ def test_a_theme_that_lays_nothing_draws_femkits_and_says_why(text, code):
 def test_config_init_writes_the_three_files_to_copy_where_absent_or_differing_and_nothing_twice():
     """Fails if `config init` leaves out a file to copy, writes one that holds what femkit gives again —
     so a `config init` with nothing to change has steps — or keeps one the person changed, which then
-    no longer restores femkit's defaults; or says not which it created, kept or rewrote (config.md
-    § 3.2: "Each is written only where it is absent or differs from what the checkout gives, and
-    reported `created`, `kept` or `rewritten`, so a `config init` with nothing to change has an empty
-    plan")."""
+    no longer restores femkit's defaults; or says not which it created, kept or rewrote."""
     names = ["config.toml.default", "theme.toml.default", "theme-colorblind.toml.default"]
     first = apply("config.init", **GIVEN)
     assert {Path(d.file).name: d.status for d in first.defaults} == dict.fromkeys(names, "created")
@@ -157,9 +147,7 @@ def test_config_init_writes_the_three_files_to_copy_where_absent_or_differing_an
 def test_every_key_of_each_theme_default_file_is_a_key_of_the_theme_under_its_help():
     """Fails if `theme.toml.default` or `theme-colorblind.toml.default` holds a key femkit's theme does
     not — a person copying it would be told it is no key — or a key under another help than femkit's
-    theme gives it, or a colour the page names under none (web.md § 12, what tests hold: "every key
-    of each theme `.default` file `config init` writes, as a key of the theme under its help"; ADR
-    0029 decision 4)."""
+    theme gives it, or a colour the page names under none."""
     shipped = persist.read_text(themes.path(_root()))
     keys = {found.path for found in persist.key_comments(shipped) if not found.shown}
     helps = themes.helps(shipped)
@@ -182,10 +170,7 @@ def test_every_key_of_each_theme_default_file_is_a_key_of_the_theme_under_its_he
 def test_each_theme_default_file_opens_naming_a_chapter_the_manual_has():
     """Fails if the chapter of the manual the theme's templates name is no chapter the manual has,
     or if `theme.toml.default` or `theme-colorblind.toml.default` does not open naming it, as a
-    file femkit writes for the person to keep opens (core.md § 2: "the head of a file that femkit
-    ships or writes with each key under its help"; "A test holds every such chapter to one the
-    manual has"; projects.md § 7: "the theme's templates that `config init` writes" open "the same
-    way"; docs/README.md § 3.1, M5)."""
+    file femkit writes for the person to keep opens."""
     from femkit.core.schema import MANUAL_DIR, help_findings
     assert (paths.checkout() / MANUAL_DIR / themes.MANUAL).is_file(), themes.MANUAL
     for text in (themes.template(_root()), themes.preset_template(_root())):
@@ -197,8 +182,7 @@ def test_each_theme_default_file_copied_to_theme_toml_draws_what_it_promises():
     """Fails if `theme.toml.default`, copied to theme.toml, changes anything of femkit's theme — it is
     every entry commented out — or `theme-colorblind.toml.default`, copied, draws other than the preset,
     or either is said to hold a finding: copying one is how the person starts from it, or goes back to
-    femkit's (config.md § 3.3: "the person copies it to `theme.toml` to start from femkit's theme, or to
-    go back to it")."""
+    femkit's."""
     apply("config.init", **GIVEN)
     for name in ("theme.toml.default", "theme-colorblind.toml.default"):
         _theme(persist.read_text(dirs.config_dir() / name))
@@ -215,7 +199,7 @@ def test_each_theme_default_file_copied_to_theme_toml_draws_what_it_promises():
 
 #: Machado, Oliveira and Fernandes (2009), "A Physiologically-based Model for Simulation of Color
 #: Vision Deficiency", IEEE Trans. Vis. Comput. Graphics 15(6), 1291–1298: each deficiency at full
-#: severity (1.0), a matrix applied to linear sRGB (testing.md § 3).
+#: severity (1.0), a matrix applied to linear sRGB.
 MACHADO = {
     "protanopia": ((0.152286, 1.052583, -0.204868), (0.114503, 0.786281, 0.099216),
                    (-0.003882, -0.048116, 1.051998)),
@@ -282,7 +266,7 @@ def _de00(one: tuple[float, float, float], two: tuple[float, float, float]) -> f
 def test_the_colour_difference_is_ciede2000_as_its_published_pairs_give_it():
     """Fails if the measure the preset is held to is not CIEDE2000: three of the pairs Sharma, Wu and
     Dalal (2005) publish to check an implementation, with their published differences (their table 1,
-    pairs 1, 7 and 17) — a wrong measure would pass or fail the preset for no reason (testing.md § 3)."""
+    pairs 1, 7 and 17) — a wrong measure would pass or fail the preset for no reason."""
     for one, two, published in [((50.0, 2.6772, -79.7751), (50.0, 0.0, -82.7485), 2.0425),
                                 ((50.0, 0.0, 0.0), (50.0, -1.0, 2.0), 2.3669),
                                 ((50.0, 2.5, 0.0), (73.0, 25.0, -18.0), 27.1492)]:
@@ -291,8 +275,8 @@ def test_the_colour_difference_is_ciede2000_as_its_published_pairs_give_it():
 
 def _held_sets(declared) -> dict[str, list[str]]:
     """Each set of colours that carries meaning by its colour alone, read from the page declaration's
-    own declarations (web.md § 10.3): each section's — which the stages made from it wear — each
-    wire's, a part kind's or a category of files', and each block word's — never listed again here."""
+    own declarations: each section's — which the stages made from it wear — each wire's, a part kind's
+    or a category of files', and each block word's — never listed again here."""
     return {"sections": [c.colour for c in declared.sections.values()],
             "wires": sorted({c.colour for c in declared.wires.values()} | set(declared.files.values())),
             "block words": list(declared.shows.values())}
@@ -303,9 +287,8 @@ def test_the_colour_blind_preset_keeps_every_colour_of_each_held_set_apart_under
     tells apart by colour alone — sections, which stages wear, what wires carry, block words — fall under
     `LEAST` apart for a person with protanopia or deuteranopia, in either scheme; or the preset gives two
     of a set one colour where femkit's theme gives them one meaning — two artifacts of one kind one
-    wire's — in two colours (web.md § 10.3; testing.md § 3: "holds
-    every pair within one set, in each scheme, to a CIEDE2000 colour difference … of at least a stated
-    minimum"). Members femkit's theme gives one colour are one colour of the set."""
+    wire's — in two colours. Members femkit's theme gives one colour are one colour
+    of the set."""
     shipped, preset = themes.load(_root()), themes.load_preset(_root())
     for name, tokens in _held_sets(page.load(registry.operations(), _root())).items():
         for scheme in shipped.schemes:
@@ -327,9 +310,7 @@ def test_the_colour_blind_preset_keeps_every_colour_of_each_held_set_apart_under
 def test_the_preset_is_refused_where_it_names_no_colour_of_the_theme_or_breaks_a_contrast(definitions, old, new, where):
     """Fails if the shipped preset loads while it names a colour femkit's theme does not, or puts a pair
     of the declaration under its contrast: a person copying it would be told of a key that is none, or
-    draw a colour they cannot see on its surface (web.md § 10.3: "The preset holds every contrast pair of
-    the declaration. It is a file of the theme's own format, read by the one theme model and loaded by
-    `schema check`"; definitions.md § 2.3)."""
+    draw a colour they cannot see on its surface."""
     rewrite(definitions / "web" / "colorblind.toml", old, new)
     with pytest.raises(DefinitionError) as refused:
         themes.load_preset(_root())
@@ -341,8 +322,7 @@ def test_the_preset_is_refused_where_it_names_no_colour_of_the_theme_or_breaks_a
 def test_the_bundle_carries_the_digest_of_the_declaration_and_schemas_it_was_built_from(definitions):
     """Fails if the digest the bundle carries stays the same when the declaration or the schemas
     change — a page built from another declaration would draw against a server it cannot trust,
-    saying nothing (web.md § 9.1: "The bundle carries the digest of the declaration and schemas it
-    was built from")."""
+    saying nothing."""
     from femkit import reference
     before = page.load(registry.operations(), _root())   # femkit's start: what the schemas read of the registry
     schemas = reference.page_schemas()

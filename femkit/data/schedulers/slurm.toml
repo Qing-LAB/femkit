@@ -1,12 +1,12 @@
 # SLURM. The header, submission, query and
-# cancel lines arrive with their users (jobs.md § 7; plan § 4, J and M4).
+# cancel lines arrive with their users.
 interactive = "salloc"
-# What a job sees of its allocation, kept by a clean start (envs.md § 5): the MPI library and the
-# monitor read it inside the job.
+# What a job sees of its allocation, kept by a clean start: the MPI library and the monitor read
+# it inside the job.
 passes = ["SLURM_*"]
 # The shell function a site's preamble calls to load what its job needs, `module load …`: passed by a
-# clean start, as bash passes an exported function (envs.md § 5). Whether a site's module system
-# needs another function of its own exported beside it is not measured.
+# clean start, as bash passes an exported function. Whether a site's module system needs another
+# function of its own exported beside it is not measured.
 functions = ["module"]
 
 [commands]

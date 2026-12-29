@@ -1,6 +1,6 @@
-"""Serving the web application: the server's state machine, its verbs and its supervisor
-(web.md § 4), and every request checked (§ 5). These start real processes on a free
-loopback port, with this test's own directories."""
+"""Serving the web application: the server's state machine, its verbs and its
+supervisor, and every request checked. These start real processes on a free loopback
+port, with this test's own directories."""
 
 from __future__ import annotations
 
@@ -40,15 +40,15 @@ HERE = socket.gethostname()
 @pytest.fixture
 def server():
     """A started server on a free port; the web tier's finalizer stops it after the test, whatever
-    state the test left it in (testing.md § 2.2)."""
+    state the test left it in."""
     return server_started()[0]
 
 
 @pytest.fixture
 def short_home(tmp_path_factory, monkeypatch) -> Path:
-    """femkit's home at a path short enough for its socket (web.md § 4): a folder of the worker's
-    own, given as the test's home — where the finalizer finds a server the test left (testing.md
-    § 2.2) — its config.toml stating this machine's activation, as the test's first home did."""
+    """femkit's home at a path short enough for its socket: a folder of the worker's own, given
+    as the test's home — where the finalizer finds a server the test left — its config.toml
+    stating this machine's activation, as the test's first home did."""
     home = tmp_path_factory.mktemp("fk")
     monkeypatch.setenv("FEMKIT_HOME", str(home))
     activation_stated()
@@ -73,8 +73,8 @@ def _pidfile(alive: bool, host: str = HERE) -> Pidfile:
     (False, True, "elsewhere", "elsewhere"),
 ])
 def test_the_server_state_is_observed_from_its_lock_and_pidfile(locked, exists, pidfile, state):
-    """Fails if a server's state is guessed from a process ID alone, or the rules of web.md
-    § 4 apply out of their order: the lock is the supervisor's liveness."""
+    """Fails if a server's state is guessed from a process ID alone, or the server's rules
+    apply out of their order: the lock is the supervisor's liveness."""
     p = {"alive": _pidfile(True), "recycled": _pidfile(False), "elsewhere": _pidfile(True, host="other-host"),
          None: None}[pidfile]
     assert machine(ctx()).observe(ServerFacts("8000", HERE, locked, exists, p)) == state
@@ -84,7 +84,7 @@ def test_the_server_state_is_observed_from_its_lock_and_pidfile(locked, exists, 
 
 def test_start_serves_with_its_token_and_a_second_start_is_refused(server):
     """Fails if `start` returns before its child answers as itself, leaves the server's lock
-    free, or lets a second server start on the same address (web.md § 4)."""
+    free, or lets a second server start on the same address."""
     name = str(server)
     f = facts(name)
     assert machine(ctx()).observe(f) == "running" and f.locked
@@ -101,7 +101,7 @@ def test_a_running_server_holds_its_environments_until_it_stops(server, subject)
     """Fails if the web environment, which runs the server's child, or the control environment,
     which runs its supervisor, can be changed under a running server — its supervisor not holding
     `env-web` and `control` shared — or the refusal does not offer this server's stop, or the hold
-    outlives the server (web.md § 4, envs.md § 8.2, core.md § 5)."""
+    outlives the server."""
     with refused(Busy, "held", subject) as caught:
         locks.require_free(subject)
     assert f"the web server on 127.0.0.1:{server}" in kit.apart(caught.value.sentence, "users")   # the holder named
@@ -133,7 +133,7 @@ def test_restart_replaces_the_child_and_keeps_the_token(server):
 
 def test_a_child_killed_by_a_signal_is_respawned_and_twice_in_30_s_the_supervisor_gives_up(server):
     """Fails if a killed child is not replaced, or a child dying again at once is respawned
-    in a loop instead of the supervisor giving up and removing its files (web.md § 4)."""
+    in a loop instead of the supervisor giving up and removing its files."""
     name = str(server)
     first = protocol.read_pidfile(protocol.pidfile(name))
     os.kill(first.child.pid, signal.SIGKILL)
@@ -148,7 +148,7 @@ def test_a_child_killed_by_a_signal_is_respawned_and_twice_in_30_s_the_superviso
 def test_a_child_that_exits_by_itself_ends_the_supervisor_and_the_server_is_stopped(server):
     """Fails if a child exiting with an error is respawned, or leaves a supervisor serving
     nothing, or its files behind: the next child cannot load config.toml, and the server is
-    then stopped, as `status` sees it (web.md § 4)."""
+    then stopped, as `status` sees it."""
     from femkit.core import dirs
     name = str(server)
     p = protocol.read_pidfile(protocol.pidfile(name))
@@ -163,7 +163,7 @@ def test_a_child_that_exits_by_itself_ends_the_supervisor_and_the_server_is_stop
 def test_a_supervisor_killed_outright_leaves_a_stale_server_its_child_ends_with(server):
     """Fails if a supervisor's death goes unobserved, or leaves its child serving: the lock is
     released by the kernel, the child ends by its parent-death signal, and `start` clears
-    what was left (web.md § 4, core.md § 8)."""
+    what was left."""
     name = str(server)
     p = protocol.read_pidfile(protocol.pidfile(name))
     os.kill(p.supervisor.pid, signal.SIGKILL)
@@ -177,7 +177,7 @@ def test_a_supervisor_killed_outright_leaves_a_stale_server_its_child_ends_with(
 def test_a_port_stated_where_the_server_would_listen_on_a_socket_is_refused(verb):
     """Fails if `start` or `foreground` drops a stated port and listens on a Unix socket — the
     default on a login node, which these tests stand on — instead of refusing, offering the command
-    typed again with the port over TCP, never another command (web.md § 4)."""
+    typed again with the port over TCP, never another command."""
     with refused(UsageError, "port-without-tcp", "port") as caught:
         apply(verb, port=9000)
     offered = caught.value.next[0].call
@@ -187,8 +187,7 @@ def test_a_port_stated_where_the_server_would_listen_on_a_socket_is_refused(verb
 @pytest.mark.parametrize("verb", ["serve.start", "serve.stop", "serve.status"])
 def test_a_port_stated_beside_the_socket_is_refused_not_dropped(verb):
     """Fails if `--socket --port N` acts on the socket's server and drops the port stated, or is
-    refused otherwise than as the request's own refusal, naming both, with no next step (web.md § 4;
-    api.md § 4.1)."""
+    refused otherwise than as the request's own refusal, naming both, with no next step."""
     with refused(UsageError, "options-contradict", verb) as caught:
         (run if verb == "serve.status" else apply)(verb, socket=True, port=9000)
     assert kit.apart(caught.value.sentence, "first", "second") == ["--socket", "--port"] and caught.value.next == ()
@@ -196,14 +195,14 @@ def test_a_port_stated_beside_the_socket_is_refused_not_dropped(verb):
 
 def test_a_plan_to_start_makes_nothing_not_even_the_runtime_folder():
     """Fails if planning `serve start` — `--dry-run` — makes the runtime folder: looking
-    writes nothing (api.md § 3)."""
+    writes nothing."""
     planned("serve.start", port=free_port(), tcp=True)
     assert not dirs.folders()["run"].exists()
 
 
 def test_start_refuses_its_plan_when_the_web_environment_changed_since(web_environment):
     """Fails if a start applies a plan made while the web environment it runs in was ready,
-    after that environment changed: the server's steps would run, then fail (web.md § 4, api.md § 3)."""
+    after that environment changed: the server's steps would run, then fail."""
     port = free_port()
     op, plan, c = planned("serve.start", port=port, tcp=True)
     (web_environment.prefix / ".femkit" / "manifest.json").unlink()        # another shell, meanwhile
@@ -218,9 +217,7 @@ def test_a_current_page_is_not_built_and_a_format_page_that_differs_is_written_f
     format page differs from femkit's definitions — a declaration it renders into `docs/formats/` and
     into none of the page's generated inputs, as an update that changed a key's help leaves it — the
     plan builds the page, which nothing of it changed, or does not write that page first, in a step
-    of the server's task `generate` holding `schema docs`' plan, so the format pages stay old (web.md
-    § 3: "otherwise, where a file `schema docs` writes still differs from what femkit's definitions
-    give now, `schema docs`' plan … the format pages are written, and nothing is built"; § 12)."""
+    of the server's task `generate` holding `schema docs`' plan, so the format pages stay old."""
     from femkit.core.operations import Plan
     build, generate = "build", "generate"                                       # the server table's tasks
     asked = {"port": free_port(), "tcp": True} if verb == "serve.start" else {}
@@ -238,7 +235,7 @@ def test_a_current_page_is_not_built_and_a_format_page_that_differs_is_written_f
 
 def test_the_supervisor_runs_as_the_plan_showed_it():
     """Fails if `serve start` runs a supervisor command other than its plan's — built again at
-    apply — beyond the descriptors only the apply knows (api.md § 3)."""
+    apply — beyond the descriptors only the apply knows."""
     port = free_port()
     outcome = apply("serve.start", port=port, tcp=True)
     shown = next(s for s in outcome.plan.steps if s.id == "detach").argv
@@ -251,7 +248,7 @@ def test_the_supervisor_runs_as_the_plan_showed_it():
 
 def test_stop_holds_a_stale_servers_lock_while_it_cleans(server):
     """Fails if `stop` removes a stale server's files without its lock, so a `start` meanwhile
-    would have its new files removed (web.md § 4)."""
+    would have its new files removed."""
     name = str(server)
     p = protocol.read_pidfile(protocol.pidfile(name))
     os.kill(p.supervisor.pid, signal.SIGKILL)
@@ -270,7 +267,7 @@ def test_stop_holds_a_stale_servers_lock_while_it_cleans(server):
 
 def test_a_token_file_an_ended_server_left_does_not_stop_the_next_start():
     """Fails if a token file left without a pidfile — its server ended before removing it —
-    makes `start` fail instead of being replaced (web.md § 4)."""
+    makes `start` fail instead of being replaced."""
     port = free_port()
     left = protocol.token_file(str(port))
     left.parent.mkdir(parents=True, exist_ok=True)
@@ -282,7 +279,7 @@ def test_a_token_file_an_ended_server_left_does_not_stop_the_next_start():
 
 def test_an_address_held_by_another_program_is_refused_before_anything_detaches():
     """Fails if `start` detaches a supervisor that cannot serve, instead of refusing in the
-    terminal (web.md § 4)."""
+    terminal."""
     with socket.socket() as holder:
         holder.bind(("127.0.0.1", 0))
         holder.listen(1)
@@ -294,8 +291,7 @@ def test_an_address_held_by_another_program_is_refused_before_anything_detaches(
 
 def test_a_page_declaration_that_does_not_load_is_refused_before_anything_detaches(definitions):
     """Fails if `start` detaches a supervisor whose child would end at once, unable to load the
-    page's declaration, instead of refusing in the terminal (web.md § 4: "it refuses before it
-    detaches")."""
+    page's declaration, instead of refusing in the terminal."""
     declaration = definitions / "web" / "page.toml"   # the test's own copy, by the path it was given
     declaration.write_text("")                         # it declares no app and no workspace
     port = free_port()
@@ -306,7 +302,7 @@ def test_a_page_declaration_that_does_not_load_is_refused_before_anything_detach
 
 def test_restart_over_a_configuration_that_does_not_load_is_refused_and_the_server_left_alone(server):
     """Fails if `restart` signals the supervisor when a fresh child could not load
-    config.toml — the server would then be down (web.md § 4)."""
+    config.toml — the server would then be down."""
     from femkit.core import dirs
     (dirs.config_dir()).mkdir(parents=True, exist_ok=True)
     (dirs.config_dir() / "config.toml").write_text("[no_such_section]\nx = 1\n")
@@ -318,7 +314,7 @@ def test_restart_over_a_configuration_that_does_not_load_is_refused_and_the_serv
 
 def test_stop_is_refused_while_the_child_holds_an_operation_lock_unless_forced(server):
     """Fails if `stop` would end an operation the page started without saying so; which
-    locks the child holds is read from the kernel, never from a lock file (web.md § 4)."""
+    locks the child holds is read from the kernel, never from a lock file."""
     import fcntl
     p = protocol.read_pidfile(protocol.pidfile(str(server)))
     path = locks.lock_path("env-demo")
@@ -368,8 +364,7 @@ LINGER = 1.0
 @pytest.mark.parametrize("force", [False, True])
 def test_stop_returns_once_the_supervisor_has_ended_not_once_its_lock_is_free(force):
     """Fails if `stop`, forced or not, returns while the supervisor still runs — its lock free, the
-    process not ended yet (web.md § 4: "forced or not, returns once the supervisor has ended and its
-    lock is free")."""
+    process not ended yet."""
     import subprocess
     import sys
     from femkit.server import supervisor
@@ -392,7 +387,7 @@ def test_stop_returns_once_the_supervisor_has_ended_not_once_its_lock_is_free(fo
 def test_status_tells_up_from_answering(server):
     """Fails if `status` calls a server healthy because its process is up — a child that is
     alive and not answering is reported — or writes anything, its server's log included, of a
-    server that answers as of one that does not: looking writes nothing (web.md § 4, api.md § 3)."""
+    server that answers as of one that does not: looking writes nothing."""
     import http.client
     name = str(server)
     p = protocol.read_pidfile(protocol.pidfile(name))
@@ -421,8 +416,8 @@ def test_status_tells_up_from_answering(server):
 @pytest.mark.parametrize("verb", ["serve.start", "serve.stop", "serve.restart"])
 def test_a_server_another_command_is_starting_is_refused_naming_that_command(verb):
     """Fails if `start`, `stop` or `restart` meets a server whose lock another process holds,
-    with no pidfile yet, and does not name that process — the person cannot tell what holds it
-    (web.md § 4, the `starting` row)."""
+    with no pidfile yet, and does not name that process — the person cannot tell what
+    holds it."""
     port = free_port()
     holder = hold(protocol.subject(str(port)), "alone")                   # a start, meanwhile
     try:
@@ -438,7 +433,7 @@ def test_a_server_another_command_is_starting_is_refused_naming_that_command(ver
 def test_serving_and_building_refuse_a_web_environment_not_ready_alike(web_environment, verb):
     """Fails if `serve start` or `web build` plans while the web environment is not ready, or
     the two refuse it differently: one check, offering what its state allows, as its table gives
-    it (web.md §§ 3–4; envs.md § 2.2)."""
+    it."""
     from femkit.envs import layout
     from femkit.envs.state import observe, steps
     layout.manifest_file(web_environment.prefix).unlink()                 # no longer as an install leaves it
@@ -450,7 +445,7 @@ def test_serving_and_building_refuse_a_web_environment_not_ready_alike(web_envir
 
 
 def test_a_process_is_signalled_only_when_it_is_the_one_identified():
-    """Fails if `end` signals a process ID that names another process now (core.md § 8)."""
+    """Fails if `end` signals a process ID that names another process now."""
     me = identify(os.getpid())
     recycled = Identity(me.pid, me.start + 1, me.boot)
     assert not recycled.alive() and end(recycled) is False  # it would have killed this test
@@ -461,10 +456,7 @@ def test_a_process_is_signalled_only_when_it_is_the_one_identified():
 def test_the_log_is_private_capped_and_rotated(tmp_path):
     """Fails if the log can be read by others, grows without bound, keeps more archives than asked,
     or a rotation reads each older archive and writes it again instead of renaming it one place up —
-    a copy costs as much as every archive kept, and one interrupted leaves an archive cut short (web.md
-    § 4: "Over its size limit, the log is closed and compressed to `serve-<name>.log.1.gz`. Each older
-    archive is renamed one place up, through the core …, and never read and written again. Only the
-    newest few are kept")."""
+    a copy costs as much as every archive kept, and one interrupted leaves an archive cut short."""
     path = tmp_path / "logs" / "serve-1.log"
     roll = LogRoll(path, max_bytes=100, keep=2)
     for i in range(9):
@@ -516,7 +508,7 @@ JSON = {**AUTH, "Content-Type": "application/json"}
 def test_every_request_is_checked_before_any_handler_runs(client, method, path, headers, body, status, code, subject):
     """Fails if a request without this server's token, naming another host, writing without
     JSON, from another origin, or over the size limit reaches an operation, or a refusal at the
-    door comes without its kind, its code and what it is about (web.md § 5)."""
+    door comes without its kind, its code and what it is about."""
     response = client.open(path, method=method, headers=headers, data=body)
     assert response.status_code == status
     assert response.headers["Content-Security-Policy"].startswith("default-src 'none'")
@@ -530,7 +522,7 @@ def test_every_request_is_checked_before_any_handler_runs(client, method, path, 
 def test_an_apply_without_its_request_is_refused_never_applied_as_the_default():
     """Fails if an apply whose body holds no request, or one that is not an object, is taken
     as an empty request — an operation whose fields all have defaults would then apply them,
-    unasked (web.md § 1, § 5)."""
+    unasked."""
     from femkit.web.app import create_app
     op, _ = fake_operation(runs=1)
     client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
@@ -547,8 +539,7 @@ def test_an_apply_without_its_request_is_refused_never_applied_as_the_default():
 def test_the_page_declaration_is_served_in_its_own_order(client):
     """Fails if `GET /api/page` serves the groups of operations, or a table of the declaration, in
     another order than the declaration lists them — the page would band the groups in an order of
-    the serializer's, not the person's order of work (web.md § 8.1: "in the order the declaration
-    lists them — the person's order of work")."""
+    the serializer's, not the person's order of work."""
     from femkit import page
     answer = client.get("/api/page", headers=AUTH)
     assert answer.status_code == 200
@@ -560,12 +551,11 @@ def test_the_server_answers_with_its_declaration_the_digest_the_bundle_built_fro
     """Fails if a server that serves the declaration and schemas a bundle was built from answers another
     digest than that bundle carries — the page would say the server is older than it, and draw nothing,
     with nothing changed — the web environment's own Python writing the page's schemas otherwise than
-    the control environment's `schema docs` wrote them among the ways it could (web.md § 9.1: "the
-    server answers its own with the declaration (`GET /api/page`); where the two differ, the page …
-    says … that the server is older than the page"). The bundle's digest is read from the checkout's
-    `frontend/src/generated/bundle.json`, which `web test` writes in the control environment's process
-    before the tier, or finds current (web.md § 3), never computed here, in the web environment's
-    Python: that is the risk this test guards. The server's answer stands in the page's `ETag`."""
+    the control environment's `schema docs` wrote them among the ways it could. The bundle's digest is
+    read from the checkout's `frontend/src/generated/bundle.json`, which `web test` writes in the
+    control environment's process before the tier, or finds current, never computed here, in the web
+    environment's Python: that is the risk this test guards. The server's answer stands in the
+    page's `ETag`."""
     from femkit import reference
     answer = client.get("/api/page", headers=AUTH)
     carried = json.loads(reference.bundle_file().read_text(encoding="utf-8"))["digest"]
@@ -576,11 +566,10 @@ def test_the_server_answers_with_its_declaration_the_digest_the_bundle_built_fro
 def test_a_page_newer_than_its_server_is_given_the_line_that_restarts_that_server(on_socket):
     """Fails if the line a page newer than its server shows, to copy, names another server than the
     one that served the page — a bare `serve restart` names the server on port 8000, so a person
-    whose page came from another port or the socket would restart another server, or none (web.md
-    § 9.1: "`serve restart` naming the server that served the page — its port, or its socket — so
-    it never restarts another"). The line is read from the answer by the header the bundle names, as
-    the page reads it, and typed through the command line, whose plan for the server it names — this
-    one, stopped here — refuses about that server."""
+    whose page came from another port or the socket would restart another server, or none. The line
+    is read from the answer by the header the bundle names, as the page reads it, and typed through
+    the command line, whose plan for the server it names — this one, stopped here — refuses about
+    that server."""
     from click.testing import CliRunner
     from femkit.cli import build
     from femkit.web.app import create_app
@@ -597,8 +586,7 @@ def test_a_page_newer_than_its_server_is_given_the_line_that_restarts_that_serve
 def test_apply_answers_with_the_run_address_first_and_refuses_a_stale_digest(client):
     """Fails if an apply does not tell the page its operation directory before the outcome,
     or applies a plan other than the one the person saw, or refuses that without offering the same
-    request planned again (web.md § 1; api.md § 3, step 3: "refuses with `PlanStale`, offering the
-    same request planned again")."""
+    request planned again."""
     headers = {**AUTH, "Content-Type": "application/json"}
     request = {"key": "build.cuda_architectures", "value": ["80", "90"]}   # written in the test's own config
     plan = client.post("/api/config/set/plan", headers=headers, data=json.dumps(request)).get_json()
@@ -617,8 +605,7 @@ def test_apply_answers_with_the_run_address_first_and_refuses_a_stale_digest(cli
 def test_the_event_stream_gives_the_logs_fold_each_time_it_changes_ending_with_the_run(client):
     """Fails if the events route streams the event log's records for the page to fold, not the fold
     itself — each line the log's state as the core folds it, its steps each with how it ended or
-    running — so the page would keep a second reader of the log's record kinds (core.md § 6; web.md
-    § 1)."""
+    running — so the page would keep a second reader of the log's record kinds."""
     from femkit.core.eventlog import LogState
     headers = {**AUTH, "Content-Type": "application/json"}
     request = {"key": "build.cuda_architectures", "value": ["80", "90"]}
@@ -635,9 +622,8 @@ def test_the_operations_carry_their_group_their_command_and_their_values_to_fill
     """Fails if `GET /api/operations` does not give each operation its group, its command's words and
     each request field as a value to fill built by the one builder — so the page would parse an
     operation's name, or build a fill of its own — or, for a field whose values are declared data,
-    `project new`'s source, the names declared now, so the page could offer no template to start from
-    (web.md § 1: "group and command words …, its `fills` (`Fill.of`, the one builder) … `choices`: for
-    each request field whose values are declared data, the names declared now"; api.md §§ 4.1, 6)."""
+    `project new`'s source, the names declared now, so the page could offer no template to
+    start from."""
     from femkit.core.actions import Fill
     from femkit.definitions import catalogue
     answer = {op["name"]: op for op in client.get("/api/operations", headers=AUTH).get_json()}
@@ -652,7 +638,7 @@ def test_the_operations_carry_their_group_their_command_and_their_values_to_fill
 
 def test_a_reads_answer_carries_its_result_whole_its_report_and_findings_typed(client):
     """Fails if a read-only operation's answer drops a field of its result, or does not carry its report
-    and its findings where the page reads them (web.md § 7.7; api.md § 2.3)."""
+    and its findings where the page reads them."""
     headers = {**AUTH, "Content-Type": "application/json"}
     answer = client.post("/api/config/path", headers=headers, data="{}").get_json()
     result = registry.operations()["config.path"].result
@@ -663,7 +649,7 @@ def test_a_reads_answer_carries_a_tag_and_that_tag_sent_back_is_answered_unchang
                                                                                                         laplace):
     """Fails if a read's answer carries no tag, or the server, sent the tag back with nothing changed,
     answers other than 304 with no body or opens a file to say so, or answers 304 after an edit or to a
-    tag it does not hold (web.md § 1)."""
+    tag it does not hold."""
     tag = _grammar()["tag"]           # its headers, and the status that says it stands, as the page reads them
     listed = {o["name"]: o for o in client.get("/api/operations", headers=AUTH).get_json()}
     route, body = listed["project.graph"]["routes"]["run"], json.dumps({"project": "laplace_square"})
@@ -688,8 +674,7 @@ def test_a_check_of_a_read_resting_on_a_process_the_server_started_does_not_stan
                                                                                                 this_machine):
     """Fails if, a job going by a process the server started, the tag of a read resting on that process,
     sent back once the process was killed outright, is answered unchanged — ended and not yet reaped, its
-    file under `/proc` keeps its time and size — or, sent back while it runs, is not (api.md § 2.4: "the
-    server reaps each process it started once it ends, before every check")."""
+    file under `/proc` keeps its time and size — or, sent back while it runs, is not."""
     tag = _grammar()["tag"]
     outcome = apply("study.prep", project="laplace_square", study="potential_distribution", engine="elmer")
     job = next(Path(j.job) for j in outcome.jobs if Path(j.job).name == "geometry")
@@ -718,7 +703,7 @@ def test_a_check_of_a_read_resting_on_a_process_the_server_started_does_not_stan
 
 def test_stop_is_prompt_with_an_event_stream_open(server):
     """Fails if an open event stream holds up `stop`: the child ends its streams, and the
-    supervisor kills a child that has not gone within its grace (web.md § 4)."""
+    supervisor kills a child that has not gone within its grace."""
     import http.client
     address = OperationAddress.at("demo", clock.now())
     EventLog.of(address.folder()).append("operation-start", process=identify(os.getpid()).as_json())  # running: this test
@@ -735,7 +720,7 @@ def test_stop_is_prompt_with_an_event_stream_open(server):
 
 def test_a_child_that_does_not_end_is_killed_after_the_grace(server):
     """Fails if a child that ignores its SIGTERM (hung, or stopped) holds up `stop`: the
-    supervisor sends SIGKILL after its grace (web.md § 4)."""
+    supervisor sends SIGKILL after its grace."""
     p = protocol.read_pidfile(protocol.pidfile(str(server)))
     os.kill(p.child.pid, signal.SIGSTOP)  # it cannot act on SIGTERM
     began = time.monotonic()
@@ -745,11 +730,11 @@ def test_a_child_that_does_not_end_is_killed_after_the_grace(server):
 
 class _NoInputs(Model):
     """A test operation's request with no inputs: declared once, so every toy verb that uses
-    it is the same declaration (a verb's name has one request, api.md § 2.2)."""
+    it is the same declaration (a verb's name has one request)."""
 
 
 class _Done(Outcome):
-    """A test operation's outcome: every result builds its report (api.md § 2.3)."""
+    """A test operation's outcome: every result builds its report."""
 
     @property
     def report(self) -> view.Report:
@@ -798,9 +783,7 @@ def test_each_runs_start_line_carries_the_steps_it_runs_by_its_own_ids_under_the
     locks — or a run's start line does not carry the steps that run runs as its own plan states them
     — by the IDs its event log names, which differ from the whole plan's where an operation runs each
     subject apart, as `env install` does — each with the heading it stands under, so the page's
-    progress could say neither what a step does nor whose it is (web.md § 1: "An operation over
-    several subjects runs once per subject"; "the steps that run runs, as its own plan states them, by
-    the IDs its event log names, each with the heading it stands under"; api.md § 3)."""
+    progress could say neither what a step does nor whose it is."""
     from femkit.core.eventlog import fold
     from femkit.core.operations import Operation, Plan, Step, run_steps
     from femkit.web.app import create_app
@@ -839,7 +822,7 @@ def test_each_runs_start_line_carries_the_steps_it_runs_by_its_own_ids_under_the
 def test_a_defect_anywhere_in_a_route_is_answered_in_json_with_no_trace(route):
     """Fails if an error femkit did not expect — here met reading the request, before the
     operation runs — is answered as an HTML page or shows its stack trace, instead of the
-    defect answer (web.md § 5)."""
+    defect answer."""
     from femkit.core.operations import Operation, Plan, Result
     from femkit.web.app import create_app
 
@@ -861,7 +844,7 @@ def test_a_defect_anywhere_in_a_route_is_answered_in_json_with_no_trace(route):
 
 def test_a_running_steps_log_is_found_while_it_runs():
     """Fails if a step that reports its log to the apply's observer leaves no `step-log` record,
-    so the page's live line has nothing to show (web.md § 1, core.md § 6)."""
+    so the page's live line has nothing to show."""
     import threading as _t
     from femkit.core.operations import Context as Ctx
     from femkit.web.app import create_app
@@ -885,7 +868,7 @@ def test_a_running_steps_log_is_found_while_it_runs():
 
 def test_a_run_on_a_subject_named_with_capitals_can_be_followed(client):
     """Fails if the event routes turn away a subject a lock may have — a machine named `Sol` —
-    so the page cannot follow its run (core.md § 5, web.md § 1)."""
+    so the page cannot follow its run."""
     address = OperationAddress.at("machine-Sol", clock.now())
     log = EventLog.of(address.folder())
     log.append("operation-start", process=identify(os.getpid()).as_json())
@@ -898,7 +881,7 @@ def test_a_run_on_a_subject_named_with_capitals_can_be_followed(client):
 
 def test_unread_event_streams_hold_no_slot(client):
     """Fails if a stream answered but never read (HEAD) keeps one of the few stream slots,
-    until no page can follow an operation (web.md § 5)."""
+    until no page can follow an operation."""
     from femkit.web.app import STREAMS
     address = OperationAddress.at("demo", clock.now())
     log = EventLog.of(address.folder())
@@ -912,8 +895,8 @@ def test_unread_event_streams_hold_no_slot(client):
 
 def test_an_event_stream_past_the_cap_is_refused_busy_naming_its_route(client):
     """Fails if more event streams than the cap are served at once — each holds one of the
-    bounded threads — or the one refused is not `Busy`, code `streams`, about its route
-    (web.md § 5)."""
+    bounded threads — or the one refused is not `Busy`, code `streams`, about
+    its route."""
     from femkit.web.app import STREAMS
     address = OperationAddress.at("demo", clock.now())
     EventLog.of(address.folder()).append("operation-start", process=identify(os.getpid()).as_json())  # running: this test
@@ -946,8 +929,8 @@ def in_process_server(timeout: float):
 
 def test_a_request_is_read_in_bounded_time_and_a_malformed_one_answered():
     """Fails if a client sending its headers a byte at a time holds a thread past the read
-    limit, if a malformed request gets no answer, or a response names the server's versions
-    (web.md § 4, § 5)."""
+    limit, if a malformed request gets no answer, or a response names the
+    server's versions."""
     server, port = in_process_server(timeout=1.0)
     try:
         with socket.create_connection(("127.0.0.1", port)) as slow:
@@ -981,7 +964,7 @@ def test_a_request_is_read_in_bounded_time_and_a_malformed_one_answered():
 
 def test_a_runtime_folder_others_could_replace_is_refused(tmp_path):
     """Fails if a private folder is accepted below a folder anyone may write: another account
-    could swap in its own and receive the token (web.md § 4, core.md § 4)."""
+    could swap in its own and receive the token."""
     from femkit.core.errors import UsageError
     from femkit.core.persist import private_dir
     open_folder = tmp_path / "open"
@@ -995,7 +978,7 @@ def test_a_runtime_folder_others_could_replace_is_refused(tmp_path):
 def test_a_socket_path_too_long_is_refused_offering_femkits_home_at_a_shorter_path(tmp_path, monkeypatch):
     """Fails if `serve start` on a socket whose path, under femkit's home, is longer than a Unix
     socket's takes it — binding it would fail, or cut it — or offers anything but the step that
-    shortens it: femkit's home at a shorter path, every folder deriving from it (web.md § 4)."""
+    shortens it: femkit's home at a shorter path, every folder deriving from it."""
     monkeypatch.setenv("FEMKIT_HOME", str(tmp_path / ("a-long-folder-name-" * 6)))
     activation_stated()                                       # in that home, as in the test's own
     with refused(UsageError, "socket-path-too-long", str(protocol.socket_path())) as caught:
@@ -1006,7 +989,7 @@ def test_a_socket_path_too_long_is_refused_offering_femkits_home_at_a_shorter_pa
 
 def test_a_socket_file_left_by_an_ended_server_is_cleared_and_a_live_one_refused(short_home):
     """Fails if a socket file no server answers on blocks every later `start`, or one another
-    program answers on is taken over (web.md § 4)."""
+    program answers on is taken over."""
     path = protocol.socket_path()
     path.parent.mkdir(parents=True, mode=0o700)                # the runtime folder a server before made
     with socket.socket(socket.AF_UNIX) as left:
@@ -1026,7 +1009,7 @@ def test_a_socket_file_left_by_an_ended_server_is_cleared_and_a_live_one_refused
 def test_a_stop_naming_no_server_stops_the_one_a_start_naming_none_made_here(short_home):
     """Fails if, on a cluster's login node, which these tests stand on, a bare `serve stop` looks for
     a server on port 8000 while the bare `serve start` before it listens on the Unix socket — the
-    manual's own pair of lines — so the server runs on (web.md § 4)."""
+    manual's own pair of lines — so the server runs on."""
     started = apply("serve.start")
     assert started.ok(), started.text()
     assert protocol.pidfile(protocol.SOCKET_NAME).exists()
@@ -1038,8 +1021,7 @@ def test_start_on_a_socket_offers_its_forwarding_line_as_an_action(short_home):
     """Fails if `serve start` on a Unix socket gives the line to run on the person's own machine — the
     forwarding line, which stops where the local port is taken rather than hand the token on — as a
     text of its own rather than as an action of its report's next steps, or gives another line: an
-    action is how every surface shows a command to run (web.md § 5: "For a socket, `start` prints the
-    forwarding line to run on the person's own machine"; § 7.2: "Every next step is an `Action`")."""
+    action is how every surface shows a command to run."""
     from femkit.server.operations import forwarding
     started = apply("serve.start", socket=True)
     assert started.ok(), started.text()
@@ -1068,7 +1050,7 @@ def test_the_servers_child_enters_the_web_environment_by_the_activation_holding_
     supervisor handed it and the checkout as its import path, so `femkit.web` imports after the
     `exec`; or if it, or its supervisor, starts with anything of the shell femkit was typed in but what
     the clean start passes: injected libraries, another active environment and its folder on `PATH`,
-    an outside compiler (envs.md §§ 5, 5.5; web.md § 4)."""
+    an outside compiler."""
     from femkit.definitions import catalogue
     from femkit.envs.manager import resolve
     seen, held = tmp_path / "child.env", tmp_path / "child.fd"
@@ -1087,7 +1069,7 @@ def test_the_servers_child_enters_the_web_environment_by_the_activation_holding_
     assert env["PYTHONPATH"] == str(paths.checkout()) and held.read_text().strip() == "socket"
 
 
-# ------------------------------------------------------------------ an upload in, a file out (web.md §§ 1, 5)
+# ------------------------------------------------------------------ an upload in, a file out
 
 def _a_project(tmp_path) -> None:
     """A project `first` under a projects root of the test's own, and uploads up to 1 MB taken."""
@@ -1100,9 +1082,7 @@ def _a_project(tmp_path) -> None:
 def test_an_uploads_apply_takes_the_file_as_its_body_its_request_and_digest_in_the_query(client, tmp_path):
     """Fails if an upload's apply does not take the file itself, streamed as its body under its own
     type, its request and digest in the query, and write it into the folder its plan names; or takes
-    a body larger than `web.upload_max_mb`, which is refused 413 before any handler (web.md § 1:
-    "for an operation whose request declares an `upload`, the apply's body is the file itself";
-    § 5: "uploads at their own limit")."""
+    a body larger than `web.upload_max_mb`, which is refused 413 before any handler."""
     from urllib.parse import urlencode
     _a_project(tmp_path)
     data = b"my notes\n"
@@ -1124,8 +1104,7 @@ def test_an_uploads_apply_takes_the_file_as_its_body_its_request_and_digest_in_t
 def test_a_file_outcome_is_downloaded_once_through_its_one_time_address(client, tmp_path):
     """Fails if an apply whose outcome is a file does not carry a one-time download address, the
     address does not stream the zip, made as it is read, with its exact length without the session's
-    token, writes it into femkit's home, or answers a second time (web.md § 1: `GET
-    /api/download/<one-time token>`)."""
+    token, writes it into femkit's home, or answers a second time."""
     import io
     import zipfile
     _a_project(tmp_path)
@@ -1148,11 +1127,11 @@ def persist_digest(data: bytes) -> str:
     return persist.digest(data)
 
 
-# ------------------------------------------------------------------ the server's grammar, as data (plan § 4, R2)
+# ------------------------------------------------------------------ the server's grammar, as data
 
 def _bundle() -> dict:
-    """What the bundle carries before any token (web.md § 8.1), as `schema docs` gives it now: git
-    keeps no copy of it (web.md § 3)."""
+    """What the bundle carries before any token, as `schema docs` gives it now: git keeps no copy
+    of it."""
     from femkit import page, reference
     from tests.kit import ctx
     return page.bundle(page.load(registry.offered(registry.operations(), "page"), ctx().definitions),
@@ -1160,7 +1139,7 @@ def _bundle() -> dict:
 
 
 def _grammar() -> dict:
-    """The grammar the bundle carries for the page (web.md § 8.1), as `schema docs` gives it now."""
+    """The grammar the bundle carries for the page, as `schema docs` gives it now."""
     return _bundle()["grammar"]
 
 
@@ -1168,8 +1147,8 @@ def test_each_operation_is_reached_at_the_routes_its_listing_gives_and_an_apply_
     """Fails if `GET /api/operations` does not give each operation the routes it is served at — its run
     for a read, its plan and its apply for a change — so the page would form them from its name; if one
     of those routes does not reach it; or if an apply's answer does not stream under the media type, with
-    its lines told apart by the keys, and its body read by the field names, the bundle gives the page
-    (web.md § 1: "It gives each operation's name, its routes …"; § 8.1)."""
+    its lines told apart by the keys, and its body read by the field names, the bundle gives
+    the page."""
     from femkit.web.app import create_app
     op, _ = fake_operation(runs=1)
     client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},

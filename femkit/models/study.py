@@ -1,44 +1,41 @@
-"""A study, `studies/<s>.toml` (models.md § 5.1): it pairs a component with the physics of its
-steps and a mesh recipe, and holds everything that is not the physics, with the resources of the
-jobs that solve it and that make its geometries and meshes — the `models.study` part schema and
-its check: its own rules, and its pairing, read from the contracts before anything runs
-(projects.md § 3, geometry.md § 3).
+"""A study, `studies/<s>.toml`: it pairs a component with the physics of its steps and a mesh
+recipe, and holds everything that is not the physics, with the resources of the jobs that solve
+it and that make its geometries and meshes — the `models.study` part schema and its check: its
+own rules, and its pairing, read from the contracts before anything runs.
 
 A study is the problem's design and names no engine: the engine that solves it is chosen when it
-is solved, `study prep --engine` (ADR 0025 decision 1). Which engines can solve it — those with a route
-to its mesh (`solvers`) — is a fact `project check` shows, and `study list` and `study prep --engine`
-read alike (models.md §§ 5.1, 11.1; workflow.md § 2.2).
+is solved, `study prep --engine`. Which engines can solve it — those with a route to its mesh
+(`solvers`) — is a fact `project check` shows, and `study list` and `study prep --engine` read alike.
 
 What the pairing finds wrong is said once, in the file that needs changing, at the key that names
-what is wrong (models.md § 5.1): a group the component does not promise at the physics' or the
-recipe's key that names it; a condition or a source on a group of a level its kind does not stand
-on at the physics' key that names the group; a meaning the physics lacks at its `meaning`; an axis
-of revolution the component lacks at its frame; a property a material lacks at the material's; a
-body the physics reads that the component assigns no material at the component's `assign`. A part
-the study uses that does not load says so on itself; what the study pairs with it is checked once
-it loads. A body a physics holds — a condition whose kind fixes the unknown itself, standing on a
-body (`physics.held`, models.md § 4.3) — reads no property, so none of the material findings is
-made there (materials.md § 6).
+what is wrong: a group the component does not promise at the physics' or the recipe's key that
+names it; a condition or a source on a group of a level its kind does not stand on at the physics'
+key that names the group; a meaning the physics lacks at its `meaning`; an axis of revolution the
+component lacks at its frame; a property a material lacks at the material's; a body the physics
+reads that the component assigns no material at the component's `assign`. A part the study uses
+that does not load says so on itself; what the study pairs with it is checked once it loads. A
+body a physics holds — a condition whose kind fixes the unknown itself, standing on a body
+(`physics.held`) — reads no property, so none of the material findings is made there.
 
 Its findings:
 - on the study, at its key: `bad-unit` (error), at `display`: a unit the unit table does not read;
   `unsupported-kind` (error), at `steps.<s>.kind`: choices, the step kinds the formulation
   supports; `wrong-element` (error), at `numerics.element.family`: a family that builds another
   function space than the unknown of a formulation its steps solve — the families that build it,
-  its choices (models.md § 6.4); `not-built` (error), at `steps.<s>`: each step after the first,
-  several steps in one study not built yet; `reserved-name` (error), at `steps.<s>.physics`: a
-  physics named as a key the tables' layout gives a step, whatever engine solves it (translation.md
-  § 4); `no-such-step` (error), at `steps.<s>.takes_from.<what>`:
+  its choices; `not-built` (error), at `steps.<s>`: each step after the first, several steps in one
+  study not built yet; `reserved-name` (error), at `steps.<s>.physics`: a physics named as a key
+  the tables' layout gives a step, whatever engine solves it; `no-such-step` (error),
+  at `steps.<s>.takes_from.<what>`:
   a step it takes from that is not another of the study's — the others, with the quantity, its
   choices; `no-such-quantity` (error), there: a quantity the step's formulation does not derive, its
   choices those it does; `step-circle` (error), at `steps.<s>.takes_from`: steps taking from each
-  other in a circle (models.md § 4.5); the axes' (`axes.py`); each name it cites that names no part
-  (`parts.cited`) — the step kind and the element family each whether or not its component is there;
-  where an engine's own options go (`_own`): `no-such-tool` (error), at a table named after no
-  engine that takes them — those that do, its choices (`checking.tool_tables`); `no-such-place` (error), at
-  `<engine>.<place>`: a place the engine has none of — its sections, or its library's calls, its
-  choices; `group-needed` (error), at an entry of a section written for each group that is no
-  group's table; `no-group-here` (error), at a table in any other place;
+  other in a circle; the axes' (`axes.py`); each name it cites that names no part (`parts.cited`) —
+  the step kind and the element family each whether or not its component is there; where an engine's
+  own options go (`_own`): `no-such-tool` (error), at a table named after no engine that takes them —
+  those that do, its choices (`checking.tool_tables`); `no-such-place` (error), at `<engine>.<place>`:
+  a place the engine has none of — its sections, or its library's calls, its choices; `group-needed`
+  (error), at an entry of a section written for each group that is no group's table; `no-group-here`
+  (error), at a table in any other place;
 - on the paired parts, at their keys: `not-promised` (error), at the physics', the recipe's or the
   study's key naming a group the component does not promise — a group of an engine's own options
   among them — the groups it promises its choices;
@@ -52,12 +49,12 @@ Its findings:
   of revolution — the axes, its choices;
   `property-missing` (error), at the material's `properties.<p>`: a property a formulation reads,
   held neither under it nor under an equivalent form of it; at the component's
-  `assign.<group>.datasets.<p>`, a dataset a step takes that no case can take yet (materials.md
-  § 6): `form-unconverted` (error), one held under an equivalent form, which no case converts
-  yet — the datasets held under the property itself its choices; `dataset-varies` (error), one
-  that varies with a variable the step's kind does not supply, or, under a kind that supplies
-  none, a `value` whose range is not `all` — naming the step and the variable, and what would be
-  right, the datasets the material holds that would do its choices.
+  `assign.<group>.datasets.<p>`, a dataset a step takes that no case can take yet:
+  `form-unconverted` (error), one held under an equivalent form, which no case converts yet —
+  the datasets held under the property itself its choices; `dataset-varies` (error), one that
+  varies with a variable the step's kind does not supply, or, under a kind that supplies none, a
+  `value` whose range is not `all` — naming the step and the variable, and what would be right,
+  the datasets the material holds that would do its choices.
 """
 
 from __future__ import annotations
@@ -92,38 +89,37 @@ StepName = Annotated[str, Field(pattern=whole(STEP))]   # a step's name: one ste
 
 #: An engine's own options at one place of its — a section of its input, or a call of femkit's library
 #: for it — each entry as written; in a section written for each group, a table named after a group,
-#: of that group's entries (models.md § 5.1).
+#: of that group's entries.
 Placed = dict[str, Union[ToolOptionValue, Options]]
 #: An engine's own options, by each place of its they go in.
 EngineOptions = dict[str, Placed]
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 STUDY_SECTION = "3-write-each-part.md#a-study--studiesnametoml"
 TOGETHER_SECTION = "5-studies-and-cases.md#axes-that-step-together--together"
 SOLVER_SECTION = "7-run-a-study.md#when-a-solve-fails-or-does-not-converge"
 
 
 class PhysicsStep(Model):
-    """One step: the physics it solves and the kind of calculation, after any step it takes from
-    (models.md §§ 4.2, 4.5)."""
+    """One step: the physics it solves and the kind of calculation, after any step it
+    takes from."""
 
     physics: str = as_reference("the physics it solves, by name", "physics")
-    kind: str = Field(description="the kind of calculation, one its physics supports",
-                      json_schema_extra={"doc": "models.md § 4.2"})
+    kind: str = Field(description="the kind of calculation, one its physics supports")
     takes_from: dict[str, str] = Field(default_factory=dict, description="what it takes from an earlier step, each as "
                                        "`step.quantity`; not built yet, as a study solves one step")
 
 
 class Element(Model):
-    """The finite element (models.md § 6.4)."""
+    """The finite element."""
 
-    family: Family = Field(description="the element family", json_schema_extra={"doc": "models.md § 6.4"})
+    family: Family = Field(description="the element family")
     degree: int = Field(ge=1, description="its polynomial degree, 1 or more")
 
 
 class Solver(Model):
-    """The linear solver (models.md § 5.1)."""
+    """The linear solver."""
 
     kind: Literal["direct", "iterative"] = Field(description="how the linear system is solved, exactly or to a "
                                                              "tolerance",
@@ -142,8 +138,8 @@ class Solver(Model):
 
 
 class Numerics(Model):
-    """How the equations are discretized and solved, the same in every environment, the mesh apart
-    (models.md § 6.4)."""
+    """How the equations are discretized and solved, the same in every environment, the
+    mesh apart."""
 
     element: Element = Field(description="the finite element")
     solver: Solver = Field(description="the linear solver")
@@ -151,14 +147,13 @@ class Numerics(Model):
 
 class Axis(Model):
     """One axis: its values and the one unit they are in, or the function of `definitions.py` that
-    returns them, in SI (models.md § 5.1)."""
+    returns them, in SI."""
 
     values: list[Number | str] | None = Field(default=None, min_length=1,
                                               description="its values, in order: numbers in its `unit`, or, for a "
                                                           "material's dataset, dataset names; else set `function`")
     function: str | None = Field(default=None, description="else the function in `definitions.py` that returns its "
-                                                           "values, a list of plain numbers in SI; it takes no `unit`",
-                                 json_schema_extra={"doc": "models.md § 3"})
+                                                           "values, a list of plain numbers in SI; it takes no `unit`")
     unit: str | None = as_quantity("the unit of its values, where what it varies has one", "unit", default=None)
 
     @model_validator(mode="after")
@@ -173,8 +168,7 @@ class Axis(Model):
 
 
 class Together(Model):
-    """A group of axes that step together (models.md § 5.1): the n-th case takes each one's n-th
-    value."""
+    """A group of axes that step together: the n-th case takes each one's n-th value."""
 
     axes: list[str] = Field(min_length=2, description="the axes that step together: two or more, with as many "
                                                       "values each")
@@ -184,19 +178,18 @@ class Together(Model):
 
 WALL = re.compile(r"(\d+-)?\d{1,2}:\d{2}:\d{2}")   # [D-]HH:MM:SS: never two parts, which a scheduler reads as MM:SS
 #: A request's memory: a whole number with its letter, the unit table's binary multiple of the byte
-#: it means, as a scheduler counts memory (`MEMORY_LETTERS`; jobs.md § 2) — a bare one is megabytes to
-#: SLURM.
+#: it means, as a scheduler counts memory (`MEMORY_LETTERS`) — a bare one is megabytes to SLURM.
 MEMORY = re.compile(rf"[1-9]\d*[{''.join(MEMORY_LETTERS)}]")
-#: Those letters as a help says them, the choices set apart item by item (core.md § 12).
+#: Those letters as a help says them, the choices set apart item by item.
 LETTERS = str(say("{letters}", letters=one_of(MEMORY_LETTERS)))
 
 
-#: The roles a `[resources]` field declares on itself (jobs.md § 2), each read where it says, never
-#: a list of names written again: `job`, the job's alone — its wall, memory and queue, which its
-#: request states and a stage's inside it does not (jobs.md § 1.2); `scheduler`, read only on a
-#: machine with a scheduler — said not read on one without; `queue`, one of the two that name the
-#: machine's queue, refused on their own where it is not stated. A study's resource table is the
-#: person's, the study schema's type, which the run layer reads (framework.md § 7.1).
+#: The roles a `[resources]` field declares on itself, each read where it says, never a list of
+#: names written again: `job`, the job's alone — its wall, memory and queue, which its request
+#: states and a stage's inside it does not; `scheduler`, read only on a machine with a scheduler —
+#: said not read on one without; `queue`, one of the two that name the machine's queue, refused on
+#: their own where it is not stated. A study's resource table is the person's, the study schema's
+#: type, which the run layer reads.
 JOB, SCHEDULER, QUEUE = "job", "scheduler", "queue"
 ROLES = "roles"   # the field's annotation that holds them
 
@@ -207,7 +200,7 @@ def _roles(*roles: str) -> dict:
 
 class Resources(Model):
     """What each stage of a table's kinds asks for one set of its case's loop; nothing about a
-    machine. A job asks what its stages ask together (jobs.md §§ 1.2, 2)."""
+    machine. A job asks what its stages ask together."""
 
     ranks: int = Field(ge=1, description="MPI ranks")
     threads: int = Field(ge=1, description="threads per rank")
@@ -225,12 +218,12 @@ class Resources(Model):
 
     @classmethod
     def holding(cls, role: str) -> tuple[str, ...]:
-        """Each field that declares ``role``, in the model's order (jobs.md § 2)."""
+        """Each field that declares ``role``, in the model's order."""
         return tuple(name for name, f in cls.model_fields.items() if role in field_extras(f).get(ROLES, ()))
 
     def of_job(self) -> dict[str, str | None]:
-        """Each field the job's request alone states, with its value here: its wall, memory and queue
-        (jobs.md § 1.2)."""
+        """Each field the job's request alone states, with its value here: its wall, memory
+        and queue."""
         return {name: getattr(self, name) for name in self.holding(JOB)}
 
     @field_validator("wall")
@@ -256,66 +249,61 @@ class Resources(Model):
 
 
 class Solve(Model):
-    """What belongs to the solve, whatever engine solves it (models.md § 5.1): what each solve asks.
-    An engine's own options go in the study's table named after it (`Study`); its customizations and
-    truncations, under its name here, `[solve.<engine>]`, as each is built."""
+    """What belongs to the solve, whatever engine solves it: what each solve asks. An engine's own
+    options go in the study's table named after it (`Study`); its customizations and truncations,
+    under its name here, `[solve.<engine>]`, as each is built."""
 
-    resources: Resources = Field(description="what each solve and its read ask, for one set of the case's loop",
-                                 json_schema_extra={"doc": "jobs.md § 1.2"})
+    resources: Resources = Field(description="what each solve and its read ask, for one set of the case's loop")
 
 
 class Meshing(Model):
-    """What each geometry, mesh and conversion stage of the study asks (models.md § 5.1; jobs.md
-    § 1.2): its resources alone, nothing of an engine's."""
+    """What each geometry, mesh and conversion stage of the study asks: its resources alone,
+    nothing of an engine's."""
 
-    resources: Resources = Field(description="what each geometry, mesh and conversion asks",
-                                 json_schema_extra={"doc": "jobs.md § 1.2"})
+    resources: Resources = Field(description="what each geometry, mesh and conversion asks")
 
 
 class Observe(Model):
-    """What each observe and translate stage of the study asks, in each engine (models.md § 5.1;
-    jobs.md § 1.2): its resources alone."""
+    """What each observe and translate stage of the study asks, in each engine: its
+    resources alone."""
 
     resources: Resources = Field(description="what each observe and translate stage asks, for one set of the "
-                                 "case's loop",
-                                 json_schema_extra={"doc": "jobs.md § 1.2"})
+                                 "case's loop")
 
 
 class Study(PartFile, ToolOptions):
     """`studies/<s>.toml`: a component paired with the physics of its steps and a mesh recipe;
     what varies; what belongs to its solve, whatever engine solves it; what each kind of its
     stages asks; and, beside them, a table named after an engine of that engine's own options, by
-    each place of its, which the engine that solves takes alone (models.md § 5.1). The engine is
-    chosen when it is solved."""
+    each place of its, which the engine that solves takes alone. The engine is chosen when it
+    is solved."""
 
     __pydantic_extra__: dict[str, EngineOptions] = Field(init=False)
     OPTIONS_ROW = ("<engine>", "an engine's own options, under its name, a table for each place of the engine's "
                                "they go in, by its own names, handed to that engine alone as you write them")
 
-    schema_: Literal[3] = Field(alias="schema", description=VERSION,
-                                json_schema_extra={"doc": "models.md § 2"})
+    schema_: Literal[3] = Field(alias="schema", description=VERSION)
     component: str = as_reference("the component it solves, by name", "component")
     mesh: str = as_reference("the mesh recipe it uses, by name; each engine meshes it its own way", "mesh")
     display: list[str] = as_quantity("the units to show values in, the first of each dimension; others in SI "
                                      "units, angles in degrees", "unit", default_factory=list)
     steps: dict[StepName, PhysicsStep] = Field(min_length=1, description="its steps, by name: each solves a physics as a kind "
                                         "of calculation; one step per study for now",
-                                        json_schema_extra={"doc": "models.md § 4.5", "manual": STUDY_SECTION})
-    numerics: Numerics = Field(description="how the equations are discretized and solved, whatever the engine",
-                               json_schema_extra={"doc": "models.md § 6.4"})
+                                        json_schema_extra={"manual": STUDY_SECTION})
+    numerics: Numerics = Field(description="how the equations are discretized and solved, whatever the engine")
     axes: dict[str, Axis] = Field(default_factory=dict, description="what varies, each axis by what it varies; one the "
                                   "geometry or mesh takes makes cases, others loop in each case",
-                                  json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
+                                  json_schema_extra={"manual": STUDY_SECTION})
     together: dict[StepName, Together] = Field(default_factory=dict, description="groups of axes that step together, by "
                                                "name: the n-th case takes each one's n-th value",
-                                               json_schema_extra={"doc": "models.md § 5.1", "manual": TOGETHER_SECTION})
+                                               json_schema_extra={"manual": TOGETHER_SECTION})
     solve: Solve = Field(description="what the solve needs, whatever the engine: what each solve asks",
-                         json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
+                         json_schema_extra={"manual": STUDY_SECTION})
     meshing: Meshing = Field(description="the geometry, mesh and conversion stages: what each asks",
-                             json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
+                             json_schema_extra={"manual": STUDY_SECTION})
     observe: Observe | None = Field(default=None, description="the observe and translate stages: what each asks; "
                                     "needed where an observables part reads the study",
-                                    json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
+                                    json_schema_extra={"manual": STUDY_SECTION})
 
 
 #: The study's object type its steps are, by the name the layout declares it under; the layout's
@@ -324,11 +312,10 @@ STEP_TYPE = "step"
 
 
 def _stated(c: Checking, text: str) -> list[DeclaredKey]:
-    """The keys a study's text holds that a declaration states, not its schema (core.md § 2; web.md
-    § 8.3): each step's `kind`, one of the step kinds the formulations support (models.md § 4.2), the
-    page's help of it linking its field's own place in the manual, where it has one
-    (`explained`) — for each step the text writes, set or shown commented out, in the table the
-    layout declares its steps in."""
+    """The keys a study's text holds that a declaration states, not its schema: each step's `kind`,
+    one of the step kinds the formulations support, the page's help of it linking its field's own
+    place in the manual, where it has one (`explained`) — for each step the text writes, set or shown
+    commented out, in the table the layout declares its steps in."""
     supported = tuple(dict.fromkeys(k for f in c.formulations.values() for k in f.kinds))
     field = PhysicsStep.model_fields["kind"]
     steps = c.opened.layout.objects[STEP_TYPE].keys
@@ -340,7 +327,7 @@ def _stated(c: Checking, text: str) -> list[DeclaredKey]:
 
 def taking(c: Checking) -> dict[str, Any]:
     """Each engine that takes its own options from a study, by its name, as its one loader returns it:
-    those whose `engine.toml` states its table's help, `options` (models.md § 5.1)."""
+    those whose `engine.toml` states its table's help, `options`."""
     return {name: e for name, e in c.engines.items() if e.declared.options}
 
 
@@ -367,10 +354,9 @@ def cites(opened: door.Opened, field: str, name: str, model: type[Model] = Study
 def used(opened: door.Opened, study: door.ProjectPart) -> list[tuple[tuple[str, ...], door.ProjectPart]]:
     """Every part ``study`` uses in the project ``opened``, loaded or not, with the key of the study
     naming it: the project file, at none; its component, its steps' physics and its recipe; and the
-    materials its component assigns — the project's own, or the global library's — at `component`
-    (models.md § 5.3; materials.md § 4) — never an observables part reading it (models.md § 5.2). Read
-    from the opened project alone, so what reads files and runs no check — prep's basis — takes it too
-    (workflow.md § 7)."""
+    materials its component assigns — the project's own, or the global library's — at `component` —
+    never an observables part reading it. Read from the opened project alone, so what reads files and
+    runs no check — prep's basis — takes it too."""
     data: Study = study.data
     holder = named(opened, "component", data.component)
     steps = opened.layout.objects[STEP_TYPE].keys
@@ -387,12 +373,12 @@ def used(opened: door.Opened, study: door.ProjectPart) -> list[tuple[tuple[str, 
 
 
 def readers(opened: door.Opened, study: door.ProjectPart) -> list[door.ProjectPart]:
-    """Each part whose reading relation, as the layout declares it, names ``study`` (workflow.md
-    § 2.1, `per = reader`), in the reading order — an observables part reading it among them, which
-    is no part it uses (`used`; models.md § 5.2): what brings the stages of a kind `per` reader, what
-    prep's basis holds the files of beside the parts the study uses (workflow.md § 7), and whose error
-    refuses its prep as a used part's does (`cases.broken`; projects.md § 8). Read from the opened
-    project alone; a part that does not load names no study, so none is among them."""
+    """Each part whose reading relation, as the layout declares it, names ``study`` (`per = reader`),
+    in the reading order — an observables part reading it among them, which is no part it uses
+    (`used`): what brings the stages of a kind `per` reader, what prep's basis holds the files of
+    beside the parts the study uses, and whose error refuses its prep as a used part's does
+    (`cases.broken`). Read from the opened project alone; a part that does not load names no study,
+    so none is among them."""
     out = []
     for kind_name, kind in opened.layout.kinds.items():
         if kind.reads is None:
@@ -405,17 +391,15 @@ def readers(opened: door.Opened, study: door.ProjectPart) -> list[door.ProjectPa
 
 
 def unloaded_readers(opened: door.Opened) -> list[door.ProjectPart]:
-    """Each part of a kind whose reading relation the layout declares (workflow.md § 2.1) whose file
-    does not load: it names the studies it reads in that file, so no study can tell it is not among
-    them (models.md § 5.2: "An observables part whose file does not load names no study it reads,
-    since it names them in that file. So prep of every study is refused while it does not load").
-    Read from the opened project alone."""
+    """Each part of a kind whose reading relation the layout declares whose file does not load: it
+    names the studies it reads in that file, so no study can tell it is not among them, and prep of
+    every study is refused while it does not load. Read from the opened project alone."""
     return [p for p in opened.parts.values()
             if p.data is None and opened.layout.kinds[p.address.kind].reads is not None]
 
 
 def check(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
-    """The study's own rules, then its pairing (models.md § 5.1, projects.md § 3)."""
+    """The study's own rules, then its pairing."""
     data: Study = part.data
     yield from cited(c, part)
     for unit in data.display:
@@ -433,11 +417,11 @@ def check(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
 
 
 def _own(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
-    """Where each engine's own options the study states go (models.md § 5.1), the one check of them:
-    a table named after an engine that takes them (`tool_tables`), each of its tables a place of that
-    engine's — a section of its input, a call of femkit's library for it — and, in a section written
-    for each group, each entry a table named after a group, in any other none. What they hold, femkit
-    never reads: the engine is the judge of its own names and values."""
+    """Where each engine's own options the study states go, the one check of them: a table named
+    after an engine that takes them (`tool_tables`), each of its tables a place of that engine's — a
+    section of its input, a call of femkit's library for it — and, in a section written for each
+    group, each entry a table named after a group, in any other none. What they hold, femkit never
+    reads: the engine is the judge of its own names and values."""
     takes = taking(c)
     yield from tool_tables(c, part, engine_tables(c), "engine")
     for engine, places in data.options.items():
@@ -472,11 +456,10 @@ def formulation(c: Checking, step: PhysicsStep) -> tuple[physics.Physics | None,
 
 
 def _kinds(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
-    """Each step's kind, one its physics' formulation supports (models.md § 4.2) — whatever the
-    component it is paired with; each step after the first, `not-built`: a study solves one step
-    until several in one study are built (models.md § 5.1); and each step's physics named as none of
-    the keys the tables' layout gives a step, `reserved-name`, whatever engine solves it
-    (translation.md § 4)."""
+    """Each step's kind, one its physics' formulation supports — whatever the component it is
+    paired with; each step after the first, `not-built`: a study solves one step until several
+    in one study are built; and each step's physics named as none of the keys the tables' layout
+    gives a step, `reserved-name`, whatever engine solves it."""
     steps = c.opened.layout.objects[STEP_TYPE].keys
     first = next(iter(data.steps))
     for name in list(data.steps)[1:]:
@@ -499,9 +482,9 @@ def _kinds(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
 
 def _elements(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
     """The element family builds the function space of the unknown of each formulation the steps
-    solve (models.md § 6.4) — whatever the component it is paired with: one that builds another,
-    `wrong-element`, at the study's `numerics.element.family`, once, the families that build that
-    space its choices."""
+    solve — whatever the component it is paired with: one that builds another, `wrong-element`,
+    at the study's `numerics.element.family`, once, the families that build that space
+    its choices."""
     family = data.numerics.element.family
     for step in data.steps.values():
         step_physics, f = formulation(c, step)
@@ -517,7 +500,7 @@ def _elements(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issu
 
 def _takes(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
     """Each hand-off between steps: the step taken from is another of the study's, and derives the
-    quantity; no steps take from each other in a circle (models.md § 4.5)."""
+    quantity; no steps take from each other in a circle."""
     after: dict[str, list[str]] = {}
     steps = c.opened.layout.objects[STEP_TYPE].keys
     for name, step in data.steps.items():
@@ -562,9 +545,9 @@ def _takes(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
 
 
 def _pairing(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue]:
-    """The component, physics and recipe the study pairs, read from the contract
-    (projects.md § 3): every group they name is one the component promises — said at the key
-    naming it, in its own file."""
+    """The component, physics and recipe the study pairs, read from the contract: every
+    group they name is one the component promises — said at the key naming it, in its
+    own file."""
     holder = cites(c.opened, "component", data.component)
     k = contract(c.opened, holder) if holder is not None else None
     if k is None:
@@ -616,7 +599,7 @@ def _pairing(c: Checking, part: door.ProjectPart, data: Study) -> Iterator[Issue
 def pairing(c: Checking) -> Iterator[tuple[door.ProjectPart, Contract]]:
     """Each study of the project that loads, in the order of their names, with the contract of the
     component it pairs where that loads and states its dimension — what a check said once for a
-    physics or a component over every study reads (models.md § 5.1)."""
+    physics or a component over every study reads."""
     for study in sorted((p for p in c.opened.parts.values() if isinstance(p.data, Study)),
                         key=lambda p: p.address.name):
         holder = cites(c.opened, "component", study.data.component)
@@ -627,12 +610,12 @@ def pairing(c: Checking) -> Iterator[tuple[door.ProjectPart, Contract]]:
 
 def _levels(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
     """Each condition and source of the physics ``part`` on a group the component of a study pairing
-    it promises at a level its kind does not stand on (models.md §§ 4.3, 5.1): said once, `wrong-level`,
-    at the physics' key naming the group, naming each study where it is wrong with its component, where
-    the kind stands and what the group is, each called as a message calls a group — the groups every
-    such component promises at a level the kind stands on its choices. A group a component does not
-    promise is the study's own finding, `not-promised`; a kind the formulation lacks the physics'; a
-    group of a dimension its frame holds none of, the component's, `impossible-dimension`."""
+    it promises at a level its kind does not stand on: said once, `wrong-level`, at the physics' key
+    naming the group, naming each study where it is wrong with its component, where the kind stands
+    and what the group is, each called as a message calls a group — the groups every such component
+    promises at a level the kind stands on its choices. A group a component does not promise is the
+    study's own finding, `not-promised`; a kind the formulation lacks the physics'; a group of a
+    dimension its frame holds none of, the component's, `impossible-dimension`."""
     data: physics.Physics = part.data
     f = c.formulations.get(data.formulation)
     if f is None:
@@ -673,8 +656,8 @@ def _levels(c: Checking, part: door.ProjectPart) -> Iterator[Issue]:
 
 def _promised(c: Checking, holder: door.ProjectPart, at: tuple[str, ...], k: Contract, group: str,
               here: Sentence) -> Iterator[Issue]:
-    """``group``, named at ``at`` of ``holder``, is a group the component promises (geometry.md
-    § 5): one it does not, `not-promised`, the groups it promises its choices."""
+    """``group``, named at ``at`` of ``holder``, is a group the component promises: one it does
+    not, `not-promised`, the groups it promises its choices."""
     if group not in k.groups:
         would = list(k.groups)
         yield c.issue(holder, *at, code="not-promised", label=group, choices=closest(group, would),
@@ -685,7 +668,7 @@ def _promised(c: Checking, holder: door.ProjectPart, at: tuple[str, ...], k: Con
 def reads(read: list[tuple[physics.Physics, FormulationDefinition]], k: Contract, group: str) -> list[str]:
     """The properties the steps' physics, ``read``, each with its formulation, read in ``group`` of
     ``k``'s component, in their order: each its formulation reads, but where the physics holds the
-    group, which reads none there (`physics.held`; materials.md § 6)."""
+    group, which reads none there (`physics.held`)."""
     return sorted({p for step_physics, f in read if group not in physics.held(step_physics.conditions, f, k.groups,
                                                                                  k.dimension)
                    for p in f.properties})
@@ -694,10 +677,10 @@ def reads(read: list[tuple[physics.Physics, FormulationDefinition]], k: Contract
 def _filled(c: Checking, part: door.ProjectPart, k: Contract,
             read: list[tuple[physics.Physics, FormulationDefinition]]) -> Iterator[Issue]:
     """Each material the component assigns — the project's own, or the global library's, as its
-    name finds it (materials.md § 4) — provides every property the steps' formulations read in the
-    group it fills (`reads`), held under it or under an equivalent form of it (§ 1): said at the
-    material's own key, in its own file; one found nowhere is the component's own finding
-    (`materials/assign.py`). A body the physics holds reads none (§ 6)."""
+    name finds it — provides every property the steps' formulations read in the group it fills
+    (`reads`), held under it or under an equivalent form of it: said at the material's own key, in
+    its own file; one found nowhere is the component's own finding (`materials/assign.py`). A body
+    the physics holds reads none."""
     for group, assigned in k.assign.items():
         m = material(c.opened, assigned.material) if assigned.material is not None else None
         if m is None:
@@ -713,21 +696,21 @@ def _filled(c: Checking, part: door.ProjectPart, k: Contract,
 
 
 def _varies(c: Checking, part: door.ProjectPart, data: Study, k: Contract) -> Iterator[Issue]:
-    """Each dataset a step would take that no case can take yet (materials.md § 6) — the dataset the
-    assignment names, or the one the property has, and each one an axis of the study names in its
-    place — an error at the component's `assign.<group>.datasets.<property>`:
+    """Each dataset a step would take that no case can take yet — the dataset the assignment names,
+    or the one the property has, and each one an axis of the study names in its place — an error at
+    the component's `assign.<group>.datasets.<property>`:
     - `form-unconverted`, said once: one held under an equivalent form of the property the
-      formulation reads, which no case converts yet (plan § 4, M9) — what would be right, a
-      dataset held under the property itself, its choices;
+      formulation reads, which no case converts yet — what would be right, a dataset held
+      under the property itself, its choices;
     - `dataset-varies`: one that varies with a variable the step's kind does not supply — a table
       or a model under a `stationary` step, which supplies none — or, under a kind that supplies
       none, a `value` whose range is not `all`, which holds only where its range says, never at
-      zero frequency (material-data.md § 7); naming the step and the variable, saying what would
-      be right — under a kind that supplies none, a `value` of the property at zero frequency, its
-      range `all` — the datasets the material holds that would do its choices, and, where no kind
-      femkit declares supplies that variable, that none does yet.
+      zero frequency; naming the step and the variable, saying what would be right — under a kind
+      that supplies none, a `value` of the property at zero frequency, its range `all` — the
+      datasets the material holds that would do its choices, and, where no kind femkit declares
+      supplies that variable, that none does yet.
     What a kind supplies is its declaration's (`femkit/data/step_kinds.toml`). A body the step's physics
-    holds reads no property, so none is said there (§ 6)."""
+    holds reads no property, so none is said there."""
     assign = c.opened.layout.objects[ASSIGNMENT].keys
     by_axes: dict[tuple[str, str], list[str]] = {}
     for key, axis in data.axes.items():
@@ -785,7 +768,7 @@ def _varies(c: Checking, part: door.ProjectPart, data: Study, k: Contract) -> It
 
 
 def _would(supplies: list[str], prop: str) -> Sentence:
-    """What would hold under a step supplying ``supplies`` (materials.md § 6), a sentence's part."""
+    """What would hold under a step supplying ``supplies``, a sentence's part."""
     if not supplies:
         return say("use a {value} of the {property} at zero frequency, its range {all}", value="value",
                    property=spoken(prop), all="all")
@@ -795,13 +778,13 @@ def _would(supplies: list[str], prop: str) -> Sentence:
 
 def _supplied(c: Checking, variables: list[str]) -> set[str]:
     """Every form of each variable in ``variables`` — the wavelength, the frequency and the photon
-    energy each state one spectral position (materials.md § 2)."""
+    energy each state one spectral position."""
     return {form for v in variables if v in c.dispersion.variables for form in c.dispersion.forms(v)}
 
 
 def _holds(c: Checking, dataset: Any, supplied: set[str]) -> bool:
     """Whether a dataset holds under a step supplying ``supplied``: it varies with one of them, or
-    with none — and, under a step supplying none, it is a value whose range is `all` (§ 6)."""
+    with none — and, under a step supplying none, it is a value whose range is `all`."""
     variable = varies_with(dataset, c.dispersion)
     if variable is not None:
         return variable in supplied
@@ -818,16 +801,15 @@ def _variables(variables: list[str]) -> list[Sentence]:
 
 def mesh_given(contract: Component) -> bool:
     """Whether a case's mesh is the component's script's own, as its contract declares one: the
-    route to the mesh of an engine it takes (geometry.md § 3; mesh.md § 3)."""
+    route to the mesh of an engine it takes."""
     return contract.outputs.mesh is not None
 
 
 def solvers(c: Checking, study: door.ProjectPart) -> list[str] | None:
-    """The engines that can solve ``study`` (models.md § 5.1): each engine with a route to its case's
-    mesh — from the geometry, or from the mesh its component's script writes, where its contract
-    declares one; an engine with no route to the script's own mesh makes none of it (definitions.md
-    § 4) — by name; None where that cannot be told, its component not loading, its own finding. The
-    one rule the workflow's prep reads."""
+    """The engines that can solve ``study``: each engine with a route to its case's mesh — from the
+    geometry, or from the mesh its component's script writes, where its contract declares one; an
+    engine with no route to the script's own mesh makes none of it — by name; None where that cannot
+    be told, its component not loading, its own finding. The one rule the workflow's prep reads."""
     holder = cites(c.opened, "component", study.data.component)
     if holder is None or not isinstance(holder.data, Component):
         return None
@@ -835,5 +817,5 @@ def solvers(c: Checking, study: door.ProjectPart) -> list[str] | None:
             if mesh_route(c.engines[engine].route, mesh_given(holder.data)) is not None]
 
 
-KEY = "models.study"   # the key the layout names this schema by (projects.md § 4)
+KEY = "models.study"   # the key the layout names this schema by
 REGISTERS = Registration(schemas={KEY: Study}, checks={KEY: check, physics.KEY: _levels}, keys={KEY: _stated})

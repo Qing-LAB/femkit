@@ -1,4 +1,4 @@
-"""The text a person reads (api.md § 4.4).
+"""The text a person reads.
 
 One way to show a value, a table, a graph, a finding, a step and a "next" block, so every
 command reads alike. A result's ``text()`` writes its report with these; the command line adds the
@@ -23,7 +23,7 @@ PAD = "    "
 def show(value: Any) -> str:
     """A value as a person would type it, outside a sentence: no quotes, no brackets; a path as
     `path` writes it; a list as a command line's words — each by the message renderer's writer of
-    its form, the one (core.md § 12)."""
+    its form, the one."""
     if value is None:
         return "unset"
     if isinstance(value, bool):
@@ -37,7 +37,7 @@ def show(value: Any) -> str:
 
 def path(value: str | Path) -> str:
     """A path as a person reads it, outside a sentence: under the home directory, written from `~`,
-    by the message renderer's writer of a path (core.md § 12)."""
+    by the message renderer's writer of a path."""
     return from_home(value)
 
 
@@ -74,18 +74,18 @@ def commands(steps: Iterable[Action]) -> list[str]:
 def next_block(heading: str | Sentence, steps: Sequence[Action]) -> list[str]:
     """The declaration's heading of next steps, `next -- <sentence>:`, and the commands under it, each
     written as every step is, its label and its remarks after `#` (`Action.__str__`); nothing when
-    there are none (api.md § 4.4). The heading's sentence, ``heading``, is a sentence's part, its words
-    as they are (core.md § 12)."""
+    there are none. The heading's sentence, ``heading``, is a sentence's part, its words as
+    they are."""
     part = heading if isinstance(heading, Sentence) else Sentence.plain(heading)
     return [str(say(declared().words.next, sentence=part)), *commands(steps)] if steps else []
 
 
 def choices(values: Sequence[str]) -> Sentence:
-    """A finding's values that would be right as the command line says them in one short line
-    (core.md § 12): in their order, the nearest first, as many whole as fit in `LONG` characters,
-    then how many more, in the command line's own words — `` `ink`, `info`, `inset` or 87 more ``;
-    every one where all fit, or all but one, which takes no more room than its count. `--json` and
-    the page hold every choice."""
+    """A finding's values that would be right as the command line says them in one short line: in
+    their order, the nearest first, as many whole as fit in `LONG` characters, then how many more,
+    in the command line's own words — `` `ink`, `info`, `inset` or 87 more ``; every one where all
+    fit, or all but one, which takes no more room than its count. `--json` and the page hold
+    every choice."""
     shown, used = [], 0
     for value in values:
         used += len(value) + 4                         # its backticks, and the joiner before it
@@ -102,7 +102,7 @@ def choices(values: Sequence[str]) -> Sentence:
 def findings(issues: Iterable[Issue]) -> list[str]:
     """Each finding on its line, indented and marked by severity; under it, where the person
     opens it — its file, a global library's from `~` where it lies under the home folder, its line
-    where it has one, and its key — and what would be right, then its next steps (api.md § 4.4)."""
+    where it has one, and its key — and what would be right, then its next steps."""
     held = declared()
     out, words = [], held.words
     for issue in issues:
@@ -120,9 +120,8 @@ def findings(issues: Iterable[Issue]) -> list[str]:
 
 
 def rows(shown: Table) -> list[str]:
-    """A table as the command line writes it (web.md § 7.5): its rows under its columns' labels, each
-    cell printed as its report wrote it, an action in a cell as every step is written
-    (`Action.__str__`)."""
+    """A table as the command line writes it: its rows under its columns' labels, each cell printed
+    as its report wrote it, an action in a cell as every step is written (`Action.__str__`)."""
     cells = [[_printed(row.get(c.key, "")) for c in shown.columns] for row in shown.rows]
     return table([[c.label for c in shown.columns]] + cells) if shown.rows else []
 
@@ -138,13 +137,12 @@ def kind_of(node: GraphNode) -> str:
     return f"{node.kind}: {node.type}" if node.type else node.kind
 
 
-#: A graph's nodes, wires and the files its outputs hold, as the command line writes them (web.md
-#: § 7.7: "a graph as its tables"), each column a field of the node's, the box's, the wire's or the
-#: port's model — by that model and its key — and its cell as a person reads it, given the node and
-#: the box it sits in — shown only where some row holds a value for it, a state's word before its
-#: name (api.md § 4.4), a stage's folder as its path, the command line having no inspector (web.md
-#: § 7.6); then each fact a node shows, and each of its run part's, a column of its own under the
-#: fact's own label (`facts`).
+#: A graph's nodes, wires and the files its outputs hold, as the command line writes them, a graph
+#: as its tables: each column a field of the node's, the box's, the wire's or the port's model — by
+#: that model and its key — and its cell as a person reads it, given the node and the box it sits
+#: in — shown only where some row holds a value for it, a state's word before its name, a stage's
+#: folder as its path, the command line having no inspector; then each fact a node shows, and each
+#: of its run part's, a column of its own under the fact's own label (`facts`).
 NODE = {(GraphNode, "address"): lambda n, b: n.address, (GraphNode, "kind"): lambda n, b: kind_of(n),
         (GraphNode, "engine"): lambda n, b: n.engine or "", (GraphNode, "shows"): lambda n, b: n.shows or "",
         (GraphNode, "state"): lambda n, b: n.state or "", (Box, "label"): lambda n, b: b.label if b else "",
@@ -165,8 +163,7 @@ def _held(cells: dict, written: list[dict]) -> list:
 
 def _sits(graph: Graph) -> dict[str, Box]:
     """The box each node sits in, by the node's address: the box whose members name it — boxes of
-    one kind never overlap, and a box inside another is a member of it, never its nodes (web.md
-    § 7.6)."""
+    one kind never overlap, and a box inside another is a member of it, never its nodes."""
     return {m: b for b in graph.boxes for m in b.members}
 
 
@@ -185,7 +182,7 @@ def tags(graph: Graph) -> dict[str, str]:
     """What each node's ports name that is no node of ``graph``, by the node's address: a port none
     of whose types — each by its kind, before any place — is a kind of node, a type a port gives or a
     wire carries — the files a component's script reads — said beside its node as the page's card
-    says it on its kind line (web.md § 2.2): `<port>: <its names>`."""
+    says it on its kind line: `<port>: <its names>`."""
     given = {n.kind for n in graph.nodes} | {w.type.split(":")[0] for w in graph.wires} | \
             {t.split(":")[0] for n in graph.nodes for p in n.ports if p.side == OUT for t in p.accepts}
     return {n.address: "; ".join(f"{p.name}: {', '.join(p.names)}" for p in n.ports
@@ -195,7 +192,7 @@ def tags(graph: Graph) -> dict[str, str]:
 
 def headed(graph: Graph) -> list[str]:
     """What heads a graph's tables: each fact of the node the graph names as its head, the project's
-    description, on a line of its own, as the page's banner says them (web.md § 7.5)."""
+    description, on a line of its own, as the page's banner says them."""
     head = next((n for n in graph.nodes if n.address == graph.heads), None)
     return [str(say(declared().words.fact, label=Sentence.plain(f.label), value=Sentence.plain(f.value)))
             for f in (head.facts if head is not None else [])]
@@ -226,10 +223,10 @@ def drawn(graph: Graph) -> list[Table]:
 
 
 def mermaid(graph: Graph) -> str:
-    """A graph as Mermaid text, for a terminal or a document (models.md § 11.1): each node a box
-    holding the objects inside it, labelled by its kind as its table writes it (`kind_of`), with the
-    count of its findings; each wire an arrow from what gives or is named to what takes or names
-    it, labelled by the port it reaches."""
+    """A graph as Mermaid text, for a terminal or a document: each node a box holding the objects
+    inside it, labelled by its kind as its table writes it (`kind_of`), with the count of its
+    findings; each wire an arrow from what gives or is named to what takes or names it, labelled by
+    the port it reaches."""
     nodes = graph.nodes
     ids = {n.address: f"n{i}" for i, n in enumerate(nodes)}
     lines = ["flowchart LR"]
@@ -254,9 +251,9 @@ def mermaid(graph: Graph) -> str:
 
 
 def report(shown: Report, issues: Iterable[Issue] = ()) -> str:
-    """A result's report as the command line writes it (web.md § 7.7): each line; each table's
-    rows under its columns' labels; a graph as its tables; then the findings; then each next block,
-    the next steps following the findings (models.md § 11.2)."""
+    """A result's report as the command line writes it: each line; each table's rows under its
+    columns' labels; a graph as its tables; then the findings; then each next block, the next steps
+    following the findings."""
     out: list[str] = []
     for block in shown.blocks:
         if isinstance(block, (Text, Code)):

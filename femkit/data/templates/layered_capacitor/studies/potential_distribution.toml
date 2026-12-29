@@ -1,10 +1,9 @@
 # The potential through the slab's two layers (manual: 3 · Write each part): the slab, its
 # physics and one mesh, with no axis: one case, whose observables must match the benchmark's
-# reference values to a relative 1e-9 (docs/science/electrostatics.md § 9.1). It names no engine:
-# you choose one when you prep it, `femkit study prep potential_distribution --engine elmer`, and
-# femkit checks that the engine can make the recipe's mesh. It runs as two jobs, the geometry job
-# and the case's; each stage asks for one core, a short wall time and little memory, enough for
-# this mesh.
+# reference values to a relative 1e-9. It names no engine: you choose one when you prep it,
+# `femkit study prep potential_distribution --engine elmer`, and femkit checks that the engine
+# can make the recipe's mesh. It runs as two jobs, the geometry job and the case's; each stage
+# asks for one core, a short wall time and little memory, enough for this mesh.
 
 # the version of this file's format: one of `3`
 schema = 3

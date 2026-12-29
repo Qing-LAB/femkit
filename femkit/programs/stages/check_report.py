@@ -1,5 +1,4 @@
-"""A converter's check (mesh.md §§ 2, 3; geometry.md § 5.1; workflow.md § 2.1), run after its conversion in the
-environment that provides it:
+"""A converter's check, run after its conversion in the environment that provides it:
 
     python check_report.py HANDED REPORT GROUPS CHECKED OUTPUTS [MESH]
 
@@ -12,20 +11,20 @@ With them, it holds its converter's `keeps_shared`: where two groups it hands sh
 one reading of it (`mesh_report.sharing`), at a level `keeps_shared` leaves out, it fails,
 `shared-not-kept`, naming both groups, the piece as a message calls it by its level
 (`documents.called`), and the converter — whatever the order the
-script named them in, and whether or not a study uses them, since the engine would hold them wrong
-(geometry.md § 5.1, item 3). A group the one rule fails too is named once, by this. It names no
-engine of its own: every converter's check is this one.
+script named them in, and whether or not a study uses them, since the engine would hold them
+wrong. A group the one rule fails too is named once, by this. It names no engine of its own: every
+converter's check is this one.
 
 It writes its two records (`documents.judged`): passed, each of MESH's files — a folder's file by
 file, by its path from the run — and REPORT recorded; failed, with its code and its sentence: two
 groups sharing a piece it does not keep, `shared-not-kept`; each group that does not hold, `not-held`;
 a MESH or REPORT not there, `not-written`; a command that did not exit 0, `command-exited`
-(`FEMKIT_COMMAND_STATUS`, jobs.md § 4, block 12). It exits 0 when it passed, otherwise 1, its last
-line the reason; a document not of its shape fails it, `malformed`, exit 2; a call of other
-arguments exits 2, writing nothing.
+(`FEMKIT_COMMAND_STATUS`). It exits 0 when it passed, otherwise 1, its last line the reason; a
+document not of its shape fails it, `malformed`, exit 2; a call of other arguments exits 2,
+writing nothing.
 
 A program run in the stage's job with `documents.py`, `mesh_report.py` and the message renderer,
-`sentence.py`, travelling with it (framework.md § 1): the standard library and those alone.
+`sentence.py`, travelling with it: the standard library and those alone.
 """
 
 import argparse
@@ -36,12 +35,12 @@ from femkit.core.sentence import say
 from femkit.programs import documents, mesh_report
 
 #: The code of two groups a converter hands sharing a piece at a level it does not keep a shared
-#: piece at (geometry.md § 5.1, item 3).
+#: piece at.
 SHARED_NOT_KEPT = "shared-not-kept"
 
 
 def main(argv: list[str]) -> int:
-    p = argparse.ArgumentParser(prog="check_report.py", description="a converter's check (mesh.md § 3)")
+    p = argparse.ArgumentParser(prog="check_report.py", description="a converter's check")
     for name in ("handed", "report", "groups", "checked", "outputs"):
         p.add_argument(name)
     p.add_argument("mesh", nargs="?")

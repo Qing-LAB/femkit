@@ -1,4 +1,4 @@
-"""The supervisor: runs the web application as its child, and outlives it (web.md § 4).
+"""The supervisor: runs the web application as its child, and outlives it.
 
 `python -m femkit.server.supervisor` when `serve start` detaches it; called in
 place by `serve foreground`. It imports only the standard library and the
@@ -46,16 +46,16 @@ def argv(python: str, web_python: str, module: str, enter: str, listen: protocol
 
 def child_env(start: Mapping[str, str]) -> dict[str, str]:
     """The environment the child's process begins with: femkit's own program's, from the clean start
-    ``start`` (envs.md § 5.5); its activation adds what entering the web environment sets."""
+    ``start``; its activation adds what entering the web environment sets."""
     return dirs.femkit_env(start)
 
 
 def child_argv(enter: str, python: str, module: str, listen: protocol.Listen, fd: int | str, parent: int | str) -> list[str]:
-    """The web application's command (web.md § 4): bash runs ``enter``, the lines that enter the web
-    environment by the person's activation (`manager.entering`'s, as `serve` planned them), stopping
-    at the first that fails, then `exec`s the environment's ``python`` with ``module`` as femkit
-    starts its own programs (`dirs.femkit_argv`) — never the manager's `run`, which would close the
-    socket ``fd`` the child serves on. The child ends when ``parent`` does."""
+    """The web application's command: bash runs ``enter``, the lines that enter the web environment
+    by the person's activation (`manager.entering`'s, as `serve` planned them), stopping at the
+    first that fails, then `exec`s the environment's ``python`` with ``module`` as femkit starts its
+    own programs (`dirs.femkit_argv`) — never the manager's `run`, which would close the socket
+    ``fd`` the child serves on. The child ends when ``parent`` does."""
     return ["bash", "-c", "\n".join(("set -e", enter, 'exec "$@"')), "bash",
             *dirs.femkit_argv(python, module, "--fd", str(fd), "--parent", str(parent),
                               "--listen", json.dumps(listen.as_json()))]
@@ -76,9 +76,9 @@ def supervise(listen: protocol.Listen, fd: int, python: str, module: str, enter:
     """Run the child until a stop, a child that exits by itself, or two deaths by a signal
     within the flap window. Returns the supervisor's exit code. ``python``, ``module`` and
     ``enter``: the child's command (`child_argv`); ``start``: the clean start each child begins from
-    (envs.md § 5) — `serve foreground`'s, or the detached supervisor's own environment, which `serve
-    start` began so; ``echo``: a terminal the child's output also goes to (`serve foreground`);
-    ``on_child``: told each child started."""
+    — `serve foreground`'s, or the detached supervisor's own environment, which `serve start` began
+    so; ``echo``: a terminal the child's output also goes to (`serve foreground`); ``on_child``:
+    told each child started."""
     roll = protocol.LogRoll(protocol.log_file(listen.name), max_bytes=log_max_bytes, keep=log_keep)
     me = identify(os.getpid())
     assert me is not None
@@ -177,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     for fd in (args.lock_fd, *args.use_fd):  # held from here for as long as this process runs
         locks.adopt(fd, by, next)
     # started by `serve start` from the clean start, femkit's checkout its import path, which each child's
-    # start sets again (`child_env`, envs.md § 5.5)
+    # start sets again (`child_env`)
     return supervise(listen, args.fd, args.python, args.module, args.enter, dict(os.environ),
                      log_max_bytes=args.log_max_bytes, log_keep=args.log_keep)
 

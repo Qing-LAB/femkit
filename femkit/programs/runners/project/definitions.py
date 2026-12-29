@@ -1,5 +1,4 @@
-"""`project.definitions`, what a script of yours reads (translation.md § 9), imported one way in
-every script:
+"""`project.definitions`, what a script of yours reads, imported one way in every script:
 
     import project.definitions as defs
 
@@ -25,7 +24,7 @@ Standard library only: it runs in every environment a script of yours runs in.
 import json as __json__
 import os as __os__
 
-#: The values document a script run by hand reads, in the folder it runs in (translation.md § 9).
+#: The values document a script run by hand reads, in the folder it runs in.
 __values__ = "values.json"
 #: The set this module is bound to: each name under `defs` with its value; None until it is bound.
 __held__ = None
@@ -89,7 +88,7 @@ def __read__(chain, names, name):
 
 def __getattr__(name):
     """A name under `defs`: of the set bound, or, run by hand, of the first set of the values document
-    in the folder it runs in (translation.md § 9)."""
+    in the folder it runs in."""
     global __held__
     if name.startswith("__"):
         raise AttributeError(name)

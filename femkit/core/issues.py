@@ -1,4 +1,4 @@
-"""Findings a person should act on (core.md § 10)."""
+"""Findings a person should act on."""
 
 from __future__ import annotations
 
@@ -18,15 +18,14 @@ CODE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")   # kebab-case: what tests a
 class Issue(Model):
     """One finding: what it is about, what is wrong, where the person opens it, what would be
     right, and what a person may do next. What is wrong is its ``sentence``, its template and its
-    values kept apart (core.md § 12); its ``message`` is that sentence written whole, computed from
-    it and serialized with it, never given apart from it, nor read back."""
+    values kept apart; its ``message`` is that sentence written whole, computed from it and
+    serialized with it, never given apart from it, nor read back."""
 
     severity: Literal["error", "warning", "info"] = Field(description="how much it matters")
     code: str = matching(CODE, description="which finding it is: what tests and programs match on, kebab-case")
     subject: str = Field(description="what it is about: an environment, a key, a file, an address")
     label: str | None = Field(default=None, description="what it is called, where that is not its address")
-    sentence: Sentence = Field(description="what is wrong: its template and its values, kept apart",
-                               json_schema_extra={"doc": "core.md § 12"})
+    sentence: Sentence = Field(description="what is wrong: its template and its values, kept apart")
     file: str | None = Field(default=None, description="the file it is about; a project's by its path from the "
                                                        "project's folder")
     key: str | None = Field(default=None, description="the key in that file, its dotted path: `conditions.left.kind`")
@@ -57,12 +56,11 @@ class Issue(Model):
     @classmethod
     def of(cls, refusal: Refusal, severity: Literal["error", "warning", "info"],
            sentence: Sentence | None = None) -> "Issue":
-        """``refusal`` as a finding (core.md § 10): its code, its subject, its next steps and its
-        sentence, values and all, kept — the one way a refusal becomes an issue, never by hand — unless
-        another sentence is given. A refusal names its subject (core.md § 9); one that names none is a
-        defect here."""
+        """``refusal`` as a finding: its code, its subject, its next steps and its sentence, values
+        and all, kept — the one way a refusal becomes an issue, never by hand — unless another
+        sentence is given. A refusal names its subject; one that names none is a defect here."""
         if refusal.subject is None:
             raise TypeError(f"the refusal {refusal.code!r} names no subject, so no finding can be made of it: every "
-                            "refusal names its subject (core.md § 9)")
+                            "refusal names its subject")
         return cls(severity=severity, code=refusal.code, subject=refusal.subject,
                    sentence=sentence if sentence is not None else refusal.sentence, next=refusal.next)

@@ -1,8 +1,9 @@
 import { icons } from "../generated/icons";
 import "./Icon.css";
 
-// An icon the page declaration names (web.md § 9.2); the set is generated from the declaration.
-// Its size is a token, by name: `xs`, `sm`, `md` (the default), `lg`, `xl`.
+// An icon the page declaration names; the set is generated from the
+// declaration. Its size is a token, by name: `xs`, `sm`, `md` (the
+// default), `lg`, `xl`.
 
 export type IconSize = "xs" | "sm" | "md" | "lg" | "xl";
 

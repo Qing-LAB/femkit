@@ -1,7 +1,7 @@
-// The text editor's data (web.md § 9.2; ADR 0024): the language a file is read in, by the
-// declaration's patterns of names, never by code naming an extension; and what the person typed and
-// has not saved, by the file's address, kept while the page is open so a workspace left and come back
-// to still holds it — never written anywhere but by the file's save.
+// The text editor's data: the language a file is read in, by the declaration's patterns of names,
+// never by code naming an extension; and what the person typed and has not saved, by the file's
+// address, kept while the page is open so a workspace left and come back to still holds it — never
+// written anywhere but by the file's save.
 
 import type { NodeFile, Page } from "../generated/schemas";
 import { store } from "./store";
@@ -21,8 +21,8 @@ export function languageOf(editor: Page["editor"], path: string): Language | nul
 }
 
 /** What the person typed into a file and has not saved: the text, and the file as it was when they
- *  began — its save the one that states the SHA-256 it had then (projects.md § 7), so a file changed
- *  since is refused, never written over. */
+ *  began — its save the one that states the SHA-256 it had then, so a file changed since is refused,
+ *  never written over. */
 export interface Edit { text: string; opened: NodeFile }
 
 const edits = store(new Map<string, Edit>());

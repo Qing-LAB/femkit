@@ -1,9 +1,9 @@
 """NGSolve's solve entry, running femkit's main loop with femkit's library for NGSolve and its
-electrostatics module (translation.md § 12), inside the person's `ngsolve` environment as a run
-holds them: started from femkit's zip with every module its chain reaches, on case tables written as
-the layout places them and a mesh Netgen saved. NGSolve's parser around them: its write's tables
-solved, the status of femkit's program package run as the solve's check runs it, and its read as the
-read stage runs it, in `toolbox`.
+electrostatics module, inside the person's `ngsolve` environment as a run holds them: started from
+femkit's zip with every module its chain reaches, on case tables written as the layout places them
+and a mesh Netgen saved. NGSolve's parser around them: its write's tables solved, the status of
+femkit's program package run as the solve's check runs it, and its read as the read stage runs it,
+in `toolbox`.
 
 The Laplace square: 0 V on its left side, 1 V on its right, its top and bottom insulated, drawn in
 centimetres, solved as drawn, its nodes' coordinates exported in metres. Its potential is
@@ -38,8 +38,8 @@ OCCGeometry(face, dim=2).GenerateMesh(maxh=0.1).Save(sys.argv[1])
 #: How far a coordinate is scaled into metres: the square drawn in centimetres.
 SCALING, UNIT = 0.01, "cm"
 
-#: The case's tables as models.md § 9.1 lays them out, the mesh's report named beside the mesh, each
-#: value per centimetre, as NGSolve is handed it (translation.md § 6.4).
+#: The case's tables as a case lays them out, the mesh's report named beside the mesh, each value
+#: per centimetre, as NGSolve is handed it.
 TABLES = f"""\
 [case]
 schema = {tables.SCHEMA}
@@ -80,11 +80,12 @@ value = 1.0
 relative_permittivity = 1.0
 """
 
-#: How far, in volts, a node's potential may lie from its exact value: round-off alone, since the solve is
-#: direct and its elements linear (measured 2026-12-09: at most 5.6e-16 V on this mesh unscaled).
+#: How far, in volts, a node's potential may lie from its exact value: round-off alone, since the
+#: solve is direct and its elements linear (measured with NGSolve 6.2.2606: at most 5.6e-16 V on
+#: this mesh unscaled).
 ROUND_OFF = 1e-12
 
-#: The square's mesh's report, as Netgen's meshing writes it: each group its own region (mesh.md § 3).
+#: The square's mesh's report, as Netgen's meshing writes it: each group its own region.
 REPORT = {"domain": ["domain"], "left": ["left"], "right": ["right"], "sides": ["sides"]}
 
 
@@ -97,8 +98,8 @@ def reported(work: Path) -> None:
 
 def ran(tmp_path: Path, text: str):
     """NGSolve's solve entry run on the tables ``text`` in a run's folder of its own, started from
-    femkit's zip as prep writes it (jobs.md § 1.1), beside the square's mesh and its report: the
-    folder and the result."""
+    femkit's zip as prep writes it, beside the square's mesh and its report: the folder and
+    the result."""
     work = tmp_path / "run"
     work.mkdir()
     main = staged("programs/engines/ngsolve/solve.py", work)
@@ -121,8 +122,7 @@ def leaves(table: dict, names: tuple = ()) -> set[tuple[str, str, str]]:
 def test_a_run_ended_by_an_error_records_it_and_exits_1(tmp_path):
     """Fails if a case the library refuses — a fixed face the mesh does not have, which its report
     lacks — ends otherwise than with exit 1, its reason as the run's error record, naming the face,
-    the step it ended timed, and no export written (translation.md § 12.2: "An exception that ends it
-    is recorded by `error()`, and the run fails"; § 12.4)."""
+    the step it ended timed, and no export written."""
     work, result = ran(tmp_path, TABLES.replace("fixed.right]", "fixed.top]"))
     assert not result.ok and result.returncode == 1
     held = reporting.records(str(work / "messages.jsonl"))
@@ -136,8 +136,7 @@ def test_a_run_ended_by_an_error_records_it_and_exits_1(tmp_path):
 def test_your_options_for_a_call_the_library_does_not_name_end_the_run_naming_the_call(tmp_path):
     """Fails if a case's tables holding your own options for a call femkit's library for NGSolve does
     not name — `fespace`, where it names `space` — are solved with them left out, rather than the run
-    ending with exit 1, its reason naming the call, and no export written (translation.md § 12.1: "A
-    table for a call the library does not name stops the solve at the tables' load, naming it")."""
+    ending with exit 1, its reason naming the call, and no export written."""
     work, result = ran(tmp_path, TABLES + "\n[options.fespace]\norder = 2\n")
     assert not result.ok and result.returncode == 1
     held = reporting.records(str(work / "messages.jsonl"))
@@ -203,8 +202,7 @@ def test_ngsolves_parser_writes_the_tables_the_main_loop_solves_then_reads_its_s
     it as finished, or report each parameter used as it was asked; or if its read, run as the read
     stage runs it in `toolbox`, refuses, or gives a standard form whose potential lies farther
     than round-off from φ = x / (1 cm), or whose `left` and `right` hold other nodes than those at
-    x = 0 and x = 1 cm (translation.md § 12.5: write, status and read; § 12.4: `values`, "the values the engine
-    used, each with its section and its key in the tables"; models.md § 9.1)."""
+    x = 0 and x = 1 cm."""
     from femkit.definitions import catalogue
     from femkit.programs.engines import form, parsing
     from femkit.programs import documents

@@ -1,5 +1,5 @@
-"""The page declaration (web.md § 8.1), and its words bound to the theme's tokens (§ 10.1): the web
-page's own structure, as data under a schema.
+"""The page declaration, and its words bound to the theme's tokens: the web page's own structure,
+as data under a schema.
 
 The declaration is the app, its workspaces with the panels beside each one's document and the
 families each draws, the context — each its choices listed by an operation, or held by the row
@@ -10,11 +10,11 @@ of a node's icon — how a node of each family is drawn, each block word's and s
 each section's colour and shape a block wears — a stage's the section its node gives — what each
 wire carries, its colour and its words, the colour of each category of files, the colours of a
 grouping folder's tag, the object types the canvas draws as cards of their own — the node listed and
-never drawn is the one each graph names as its head (`heads`, web.md § 7.6) — the schemes a person
-switches between, the breadcrumb back to the projects list, the operation the page asks for the
-person's theme, the fields of an outcome naming a file it downloads, the page's own controls and
-sentences — those the canvas says of a wire among them; a port's words are its node's — its token
-gate, its addresses and its API's routes, what the server's door says, the
+never drawn is the one each graph names as its head (`heads`) — the schemes a person switches
+between, the breadcrumb back to the projects list, the operation the page asks for the person's
+theme, the fields of an outcome naming a file it downloads, the page's own controls and sentences
+— those the canvas says of a wire among them; a port's words are its node's — its token gate, its
+addresses and its API's routes, what the server's door says, the
 action machine every action runs by, the keys it answers. Served at `GET /api/page`, with each
 severity's word and each file type's words beside it; what the bundle needs before any
 token is generated beside it (`bundle`), the grammar the page speaks to the server and the digest of
@@ -49,34 +49,33 @@ from femkit.projects.layout import read
 from femkit.server import protocol
 
 Context = Literal["project", "study", "engine", "machine", "job"]
-#: The page's own commands, which a key may be bound to (web.md § 8.1): close what is open; choose the
-#: next or the previous of a tab strip's tabs; select the card the keyboard is on. The page changes no
-#: file the person wrote (projects.md § 7), so none edits, removes or undoes. Each is bound to a key.
+#: The page's own commands, which a key may be bound to: close what is open; choose the next or the
+#: previous of a tab strip's tabs; select the card the keyboard is on. The page changes no file the
+#: person wrote, so none edits, removes or undoes. Each is bound to a key.
 Command = Literal["cancel", "next", "previous", "select"]
-#: The page's own controls (web.md § 11: "the page names only its own controls, from the
-#: declaration"): what a person presses that is no operation's action — each its words, icon and help;
-#: a card's note among them, its pencil leading to the whole note in its details, and a workspace's
-#: Refresh, which reads its document and its panels' again (web.md §§ 2.2, 9.1).
+#: The page's own controls: what a person presses that is no operation's action — each its words, icon
+#: and help; a card's note among them, its pencil leading to the whole note in its details, and a
+#: workspace's Refresh, which reads its document and its panels' again.
 Control = Literal["documents", "scheme", "close", "cancel", "continue", "run", "plan", "apply", "discard", "find",
                   "fit", "zoom-in", "zoom-out", "reset-layout", "open", "fold", "details", "panels", "copy", "select",
                   "add", "remove", "edit", "reload", "duplicate", "remove-copy", "legend", "redraw", "note",
                   "banner-fold", "banner-open", "refresh"]
-#: The page's own sentences (web.md § 9.1: each answer of the client "said one way"; § 11): what it
-#: says of what is no document's — a connection lost, an answer not read, nothing to do.
+#: The page's own sentences: what it says of what is no document's — a connection lost, an answer
+#: not read, nothing to do.
 Saying = Literal["loading", "nothing-to-do", "refused", "defect", "applied", "no-request", "running", "none-yet",
                  "files", "facts", "run", "issues", "ports", "made-from", "actions", "optional", "preview", "steps",
                  "outcome",
                  "each", "line", "none", "edited", "copies", "between", "either", "and",
                  "labelled", "cannot-draw", "server-older", "no-drawing", "several"]
-#: The page's own sentences written as templates, each placeholder in the core's grammar (core.md
-#: § 2.1): the words the page puts around a value of the server's.
+#: The page's own sentences written as templates, each placeholder in the core's grammar: the
+#: words the page puts around a value of the server's.
 TEMPLATES: dict[str, frozenset[str]] = {"line": frozenset({"file", "line"}), "copies": frozenset({"count"}),
                                         "labelled": frozenset({"label", "value"})}
-#: What the server's door says (web.md §§ 5, 8.1): what the page's address says while the page is not
-#: built, and each refusal of the web adapter and its door, by what it refuses — the token, the host,
-#: a write's origin or type, a body too large or unread or not the request, a route or a method it
-#: lacks, a read of a change, a range past a file's end, a nonce, a plan that changed, the event
-#: streams all taken.
+#: What the server's door says: what the page's address says while the page is not built, and each
+#: refusal of the web adapter and its door, by what it refuses — the token, the host, a write's
+#: origin or type, a body too large or unread or not the request, a route or a method it lacks, a
+#: read of a change, a range past a file's end, a nonce, a plan that changed, the event streams
+#: all taken.
 DoorSaying = Literal["not-built", "token", "host", "origin", "content-type", "size", "upload-size", "unread", "body",
                      "body-apply", "body-upload", "route", "method", "changes", "range", "nonce", "plan-differs",
                      "streams"]
@@ -85,43 +84,43 @@ DOOR_TEMPLATES: dict[str, frozenset[str]] = {
     "size": frozenset({"limit"}), "upload-size": frozenset({"limit", "setting"}),
     "changes": frozenset({"operation", "plan", "apply"}), "nonce": frozenset({"least", "most"}),
     "streams": frozenset({"count"})}
-#: The routes of the API (web.md § 1), each by its name, with the parts a request fills in it: an
-#: operation's command words, a run's operation directory and its step, a document's path, a
-#: download's one-time token. The health route is the server's protocol's (`protocol.HEALTH_ROUTE`).
+#: The routes of the API, each by its name, with the parts a request fills in it: an operation's
+#: command words, a run's operation directory and its step, a document's path, a download's one-time
+#: token. The health route is the server's protocol's (`protocol.HEALTH_ROUTE`).
 ROUTES: dict[str, frozenset[str]] = {
     "page": frozenset(), "operations": frozenset(), "run": frozenset({"words"}), "plan": frozenset({"words"}),
     "apply": frozenset({"words"}), "events": frozenset({"subject", "at"}), "tail": frozenset({"subject", "at", "step"}),
     "docs": frozenset(), "doc": frozenset({"path"}), "download": frozenset({"token"})}
 #: What a route's part may be: one step of a path, or — `{name:path}` — steps joined by `/`.
 PATH = "path"
-#: The routes an operation is served at, by what it does (web.md § 1): one that reads is run; one that
-#: changes is planned, then applied.
+#: The routes an operation is served at, by what it does: one that reads is run; one that changes is
+#: planned, then applied.
 READS, CHANGES = ("run",), ("plan", "apply")
 #: What joins the steps of an operation's name, `group.verb`, and of its routes' `words`, `group/verb`.
 NAME_STEP, WORDS_STEP = ".", "/"
-#: The shapes a diagram's card may take (web.md § 7.6): with its colour and its icon, what tells a
-#: group of cards apart at a glance — each drawn whole, its ports on its edges never cut.
+#: The shapes a diagram's card may take: with its colour and its icon, what tells a group of cards
+#: apart at a glance — each drawn whole, its ports on its edges never cut.
 Shape = Literal["rounded", "square", "round", "double", "tab", "notch"]
-#: What the gate says before any token (web.md § 5): the token asked for, the server not answering,
-#: an answer the page cannot read.
+#: What the gate says before any token: the token asked for, the server not answering, an answer
+#: the page cannot read.
 GateSaying = Literal["token", "unreachable", "unreadable"]
-#: How much a finding matters (core.md § 10): the vocabulary's own list, as `Issue` declares it.
+#: How much a finding matters: the vocabulary's own list, as `Issue` declares it.
 Severity = Issue.model_fields["severity"].annotation
-#: A step's word as an operation's event log tells it (core.md § 6): how it ended, or running.
+#: A step's word as an operation's event log tells it: how it ended, or running.
 StepWord = StepState.model_fields["outcome"].annotation
-#: What the action machine is told (web.md § 9.1): an action started, or its values given — a value to
-#: fill, a read, a change — its plan answered — with steps, with questions, with none — applied, a run
-#: started and ended, refused, a defect, the server lost, the values or the plan discarded.
+#: What the action machine is told: an action started, or its values given — a value to fill, a read,
+#: a change — its plan answered — with steps, with questions, with none — applied, a run started and
+#: ended, refused, a defect, the server lost, the values or the plan discarded.
 ActionEvent = Literal["fills", "reads", "changes", "planned", "asks", "empty", "apply", "started", "done", "failed",
                       "refused", "defect", "lost", "discard"]
-#: What an action's state shows (web.md § 9.1): nothing, its values to fill, that it is busy, its plan,
-#: its progress, its outcome, its refusal, a defect, the server lost.
+#: What an action's state shows: nothing, its values to fill, that it is busy, its plan, its progress,
+#: its outcome, its refusal, a defect, the server lost.
 ActionView = Literal["nothing", "fills", "busy", "plan", "progress", "outcome", "refusal", "defect", "lost"]
-#: What a state shows where a run has ended (web.md § 9.1): its outcome, its refusal, a defect, the
-#: server lost. Every run must be able to reach one.
+#: What a state shows where a run has ended: its outcome, its refusal, a defect, the server lost.
+#: Every run must be able to reach one.
 ENDS: tuple[ActionView, ...] = ("outcome", "refusal", "defect", "lost")
-#: The languages the page's text editor reads a file in (web.md § 9.2; ADR 0024): each one the page
-#: carries, a file named by none of them read as plain text.
+#: The languages the page's text editor reads a file in: each one the page carries, a file named by
+#: none of them read as plain text.
 Language = Literal["toml", "python"]
 
 
@@ -132,7 +131,7 @@ class App(Model):
 
 
 class Panel(Model):
-    """What a workspace shows beside its document (web.md § 8.1)."""
+    """What a workspace shows beside its document."""
 
     key: str = Field(description="how the page names it")
     title: str = Field(description="what a person reads on it")
@@ -144,8 +143,7 @@ class Panel(Model):
                                                         "shows: its report, or its findings alone — where what else "
                                                         "it holds the workspace's document already shows, as the "
                                                         "graph each part's state; or, with no document, the parts "
-                                                        "its workspace's own graph holds, listed: the master list",
-                                                        json_schema_extra={"doc": "web.md § 2.2"})
+                                                        "its workspace's own graph holds, listed: the master list")
 
 
 class Workspace(Model):
@@ -161,19 +159,16 @@ class Workspace(Model):
     empty: str = Field(description="what it says before there is anything to show")
     first: str | None = Field(default=None, description="the operation it offers as the first step to take before "
                                                         "there is anything to show, beside its context's choices; "
-                                                        "none: its choices alone",
-                              json_schema_extra={"doc": "web.md § 10.2"})
+                                                        "none: its choices alone")
     landing: Landing | None = Field(default=None, description="what it shows under the hero before its context is "
                                                               "chosen; none: what it says first alone")
     families: list[Family] = Field(default_factory=list, description="the families of node its document's graph draws "
-                                   "— where an address of each is opened; none for a workspace of no graph",
-                                   json_schema_extra={"doc": "web.md § 2.4"})
+                                   "— where an address of each is opened; none for a workspace of no graph")
 
 
 class CardTag(Model):
-    """The words a choice says beside its name, from its row (web.md §§ 8.1, 8.6): a landing's card, a
-    demo and its state; a context's choice, a job's state's word alone, its state's name being the
-    inspector's (api.md § 4.4)."""
+    """The words a choice says beside its name, from its row: a landing's card, a demo and its state;
+    a context's choice, a job's state's word alone, its state's name being the inspector's."""
 
     key: str = Field(description="each choice's row key holding the word; a row holding none shows no tag")
     says: str = Field(description="how it says it: the row's word once, `{value}`; any other placeholder another key "
@@ -181,9 +176,9 @@ class CardTag(Model):
 
 
 class Landing(Model):
-    """What a workspace shows before its context is chosen, under the hero (web.md § 10.2): a context's
-    choices as cards, each opening it and offering its row's own actions; and its first step started
-    from each choice one of its request's fields names."""
+    """What a workspace shows before its context is chosen, under the hero: a context's choices as
+    cards, each opening it and offering its row's own actions; and its first step started from each
+    choice one of its request's fields names."""
 
     cards: Context = Field(description="the context whose choices are drawn as cards, each choosing it")
     detail: str | None = Field(default=None, description="each choice's row key a card lists beneath its name — a "
@@ -192,17 +187,17 @@ class Landing(Model):
                                                          "choices each start it — a template to copy; none: it starts "
                                                          "bare")
     tag: CardTag | None = Field(default=None, description="a word each card shows beside its name, from its row — a "
-                                "demo, and its state; none: no card shows one", json_schema_extra={"doc": "web.md § 8.6"})
+                                "demo, and its state; none: no card shows one")
     actions: str | None = Field(default=None, description="each choice's row key holding its actions, the server's, "
                                 "drawn on its card by the one `Actions` element — a project's copy, rename, download, "
-                                "upload and removal; none: a card offers none", json_schema_extra={"doc": "web.md § 8.6"})
+                                "upload and removal; none: a card offers none")
 
 
 class ContextPart(Model):
-    """One context of the page (web.md § 8.1): what a person chooses once for every document whose
-    request takes it — its choices listed by a read-only operation of its own, or held by the row
-    chosen of the context it is `within`, so they follow that choice: the engines that can solve the
-    study chosen, in the study's own row."""
+    """One context of the page: what a person chooses once for every document whose request takes it
+    — its choices listed by a read-only operation of its own, or held by the row chosen of the
+    context it is `within`, so they follow that choice: the engines that can solve the study chosen,
+    in the study's own row."""
 
     key: Context
     label: str = Field(description="what a person reads beside it")
@@ -215,7 +210,7 @@ class ContextPart(Model):
     within: Context | None = Field(default=None, description="the context whose chosen row holds its choices — the row "
                                    "of that context's own operation whose value is the one chosen — so they follow "
                                    "that choice: the engines that can solve the study chosen; none: its own operation "
-                                   "lists them", json_schema_extra={"doc": "web.md § 8.1"})
+                                   "lists them")
     rows: str = Field(description="the field holding the choices: of its operation's result, or, `within` another "
                                   "context, of the row chosen there")
     value_key: str | None = Field(default=None, description="each row's key holding the choice; none: the row is it")
@@ -224,15 +219,13 @@ class ContextPart(Model):
     depends: list[Context] = Field(default_factory=list, description="what must be chosen first")
     opens: str | None = Field(default=None, description="each row's key holding whether choosing it opens anything — a "
                               "project whose folder is there; a row that does not is offered by no chooser, and its "
-                              "card offers its actions alone — a demo not placed yet; none: every row opens",
-                              json_schema_extra={"doc": "web.md § 8.6"})
+                              "card offers its actions alone — a demo not placed yet; none: every row opens")
     empty: str | None = Field(default=None, description="what its chooser says where it has no choice to offer, and "
                                                         "why — stated for a context `within` another, whose row chosen "
                                                         "there may hold none: the engine's, where no engine can solve "
-                                                        "the study chosen", json_schema_extra={"doc": "web.md § 8.1"})
+                                                        "the study chosen")
     tag: CardTag | None = Field(default=None, description="the words each choice says beside its name, from its row, "
-                                "as a landing's card says them — a job's state's word alone; none: its name alone",
-                                json_schema_extra={"doc": "web.md § 8.1"})
+                                "as a landing's card says them — a job's state's word alone; none: its name alone")
 
     @model_validator(mode="after")
     def _listed(self) -> "ContextPart":
@@ -251,7 +244,7 @@ class Shortcut(Model):
 
 
 class SchemeChoice(Model):
-    """One choice of the scheme switch (web.md § 10.2): a scheme of `theme.toml`, or the system's."""
+    """One choice of the scheme switch: a scheme of `theme.toml`, or the system's."""
 
     scheme: str | None = Field(default=None, description="the scheme it chooses, by its name in theme.toml; none: "
                                                          "the system's, the default")
@@ -260,44 +253,42 @@ class SchemeChoice(Model):
 
 
 class Category(Model):
-    """How the cards of one section are told apart at a glance (web.md § 7.6): its colour and its shape,
-    which the stages made from it wear too, and its own icon, beside it in the legend and the banner's
-    counts — a card shows its kind's icon (`kinds`)."""
+    """How the cards of one section are told apart at a glance: its colour and its shape, which the
+    stages made from it wear too, and its own icon, beside it in the legend and the banner's counts — a
+    card shows its kind's icon (`kinds`)."""
 
-    colour: str = Field(description="the colour its cards wear on their titles and edges: a colour of the theme",
-                        json_schema_extra={"doc": "web.md § 10.1"})
+    colour: str = Field(description="the colour its cards wear on their titles and edges: a colour of the theme")
     shape: Shape = Field(description="the shape its cards take")
     icon: str = Field(description="its own icon, beside it in the legend and the banner's counts, by the icon set's "
                                   "name")
 
 
 class FamilyLook(Model):
-    """How a node of one family is drawn on the canvas (web.md § 8.1): what the legend groups its cards
-    by. The node a graph names as its head (`heads`) is listed beside the canvas and never drawn. A node
-    the graph gives inside a part (`GraphNode.part`) is a row of that part's card, or, of a kind
-    `canvas.cards` names, a small card of its own: so the page branches on no family."""
+    """How a node of one family is drawn on the canvas: what the legend groups its cards by. The node a
+    graph names as its head (`heads`) is listed beside the canvas and never drawn. A node the graph
+    gives inside a part (`GraphNode.part`) is a row of that part's card, or, of a kind `canvas.cards`
+    names, a small card of its own: so the page branches on no family."""
 
     legend: Literal["section", "kind"] = Field(description="what the legend groups its cards by: their section's "
                                                            "look, or their kind, in its section's look")
     ports: Literal["rows", "sides"] = Field(description="where its card's own ports stand: each a row with its words, "
                                                         "or, with no rows, one connector for each side, in and out, "
                                                         "where every wire of that side meets, the card holding its "
-                                                        "words alone", json_schema_extra={"doc": "web.md § 2.2"})
+                                                        "words alone")
 
 
 class Carried(Model):
-    """What a wire may carry (web.md § 7.6): the colour it and the ports it plugs into are drawn in, and what
-    the legend calls it."""
+    """What a wire may carry: the colour it and the ports it plugs into are drawn in, and what the legend
+    calls it."""
 
-    colour: str = Field(description="the colour of the wire and of its ports: a colour of the theme",
-                        json_schema_extra={"doc": "web.md § 10.1"})
+    colour: str = Field(description="the colour of the wire and of its ports: a colour of the theme")
     says: str = Field(description="what the legend calls what it carries")
 
 
 class Canvas(Model):
-    """What the canvas reads of the project layout (web.md §§ 2.2, 8.1): the object types drawn each as
-    a card of its own, beside what uses it. The node listed beside the canvas and never drawn is the
-    one each graph names as its head (`heads`, web.md § 7.6)."""
+    """What the canvas reads of the project layout: the object types drawn each as a card of its own,
+    beside what uses it. The node listed beside the canvas and never drawn is the one each graph names
+    as its head (`heads`)."""
 
     cards: list[str] = Field(default_factory=list, description="the object types each drawn as a small card of its "
                                                                "own, its wires leaving its one output port")
@@ -312,26 +303,25 @@ class Words(Model):
 
 
 class SeverityMark(Model):
-    """How a finding of one severity is marked on the page (core.md § 10; web.md § 7.4): its word is
-    the one both surfaces say it by, `commandline.toml`'s (`SeverityLook`)."""
+    """How a finding of one severity is marked on the page: its word is the one both surfaces say it
+    by, `commandline.toml`'s (`SeverityLook`)."""
 
     icon: str = Field(description="its icon, by the icon set's name: a severity is told by its icon and its word, "
                                   "never by a colour alone")
-    color: str = Field(description="the design token it is marked with: a colour of the theme",
-                       json_schema_extra={"doc": "web.md § 10.1"})
+    color: str = Field(description="the design token it is marked with: a colour of the theme")
 
 
 class SeverityLook(SeverityMark):
     """A severity as the declaration is served with it: its mark, and its word, the one the command line
-    says it by too (`commandline.toml`'s `[severities]`; docs/README.md § 3.2, T4)."""
+    says it by too (`commandline.toml`'s `[severities]`)."""
 
     label: str = Field(description="what a person reads for it")
 
 
 class Gate(Model):
-    """What the page shows before any token (web.md § 5): what it asks for and how, and what it says
-    when the server does not answer or answers what it cannot read — carried by the bundle itself,
-    generated beside the declaration (`bundle`), since no route answers before the token."""
+    """What the page shows before any token: what it asks for and how, and what it says when the
+    server does not answer or answers what it cannot read — carried by the bundle itself, generated
+    beside the declaration (`bundle`), since no route answers before the token."""
 
     label: str = Field(description="what a person reads beside the token's field")
     icon: str = Field(description="the icon of its press, by the icon set's name")
@@ -341,9 +331,9 @@ class Gate(Model):
 
 
 class Addresses(Model):
-    """Where the server serves the page and its API (web.md §§ 1, 8.1): its bundle's files, the document
-    viewer, and each route of the API under its path — the one home of the routes' grammar, which the
-    page, the web adapter and its door read."""
+    """Where the server serves the page and its API: its bundle's files, the document viewer, and each
+    route of the API under its path — the one home of the routes' grammar, which the page, the web
+    adapter and its door read."""
 
     bundle: str = Field(description="the path the bundle's files are served under, ending in `/`: the mark among them")
     documents: str = Field(description="the path the document viewer opens at")
@@ -367,9 +357,9 @@ class Addresses(Model):
         return self.api + (self.routes[name][:found[0].span[0]] if found else self.routes[name])
 
     def served(self, name: str, changes: bool) -> dict[str, str]:
-        """The routes the operation ``name`` is served at, by the route's name (web.md § 1): its plan and
-        its apply for one that changes, its run for one that reads — the steps of its name, `group.verb`,
-        its routes' `words`, as `named` reads them back."""
+        """The routes the operation ``name`` is served at, by the route's name: its plan and its apply
+        for one that changes, its run for one that reads — the steps of its name, `group.verb`, its
+        routes' `words`, as `named` reads them back."""
         words = name.replace(NAME_STEP, WORDS_STEP)
         return {r: self.route(r, words=words) for r in (CHANGES if changes else READS)}
 
@@ -380,14 +370,14 @@ class Addresses(Model):
 
 
 class Viewer(Model):
-    """The document viewer (web.md § 2.3)."""
+    """The document viewer."""
 
     first: str = Field(description="the document it opens on, by its path from the repository's root")
 
 
-#: What the page says in a list of sentences (web.md §§ 7.1, 8.1, 9.2): a wire, and a help's place in the
-#: manual — each by the vocabulary's model whose fields its templates' placeholders name. A port's
-#: words are its node's, never a sentence of the page's (web.md § 7.6).
+#: What the page says in a list of sentences: a wire, and a help's place in the manual — each by the
+#: vocabulary's model whose fields its templates' placeholders name. A port's words are its node's, never
+#: a sentence of the page's.
 SPOKEN: dict[str, type[Model]] = {"wire": Wire, "manual": Chapter}
 
 
@@ -396,7 +386,7 @@ def _texts(model: type[Model]) -> tuple[set[str], set[str]]:
     its items — and those of them every instance holds: required, and no list, which may be empty."""
     sayable, always = set(), set()
     for name, field in model.model_fields.items():
-        kinds = alternatives(field.annotation)            # the one reading of an annotation (core.md § 2)
+        kinds = alternatives(field.annotation)            # the one reading of an annotation
         listed = all(items_of(a) is str for a in kinds)
         if listed or all(a is str or closed(a) for a in kinds):
             sayable.add(name)
@@ -406,18 +396,16 @@ def _texts(model: type[Model]) -> tuple[set[str], set[str]]:
 
 
 class Sentences(Model):
-    """What the page says of a wire and of a help's place in the manual (web.md §§ 7.1, 8.1, 9.2): for
-    each, the first template of its list whose every placeholder it holds a value for, filled — so a
-    sentence is always the declaration's, and the last template of each list names only what every one
-    holds."""
+    """What the page says of a wire and of a help's place in the manual: for each, the first template
+    of its list whose every placeholder it holds a value for, filled — so a sentence is always the
+    declaration's, and the last template of each list names only what every one holds."""
 
     wire: list[str] = Field(min_length=1, description="the sentences a wire is said in, the first it fills used: "
                             "each placeholder a field of the wire (`Wire`), its ends said by what a person calls them "
                             "— `{source}` the node named or giving, `{target}` the part that names, or the node that "
-                            "takes", json_schema_extra={"doc": "web.md § 7.6"})
+                            "takes")
     manual: list[str] = Field(min_length=1, description="the words a help's place in the manual is said in, the "
-                              "first it fills used: each placeholder a field of its chapter (`Chapter`)",
-                              json_schema_extra={"doc": "web.md § 7.1"})
+                              "first it fills used: each placeholder a field of its chapter (`Chapter`)")
 
     @model_validator(mode="after")
     def _fillable(self) -> "Sentences":
@@ -440,7 +428,7 @@ class Sentences(Model):
 
 
 class ActionState(Model):
-    """One state of the action machine (web.md § 9.1): what it shows, and the controls it offers."""
+    """One state of the action machine: what it shows, and the controls it offers."""
 
     key: str = Field(description="how the machine names it")
     shows: ActionView = Field(description="what the place of the action shows in it")
@@ -456,8 +444,8 @@ class Transition(Model):
 
 
 class ActionMachine(Model):
-    """The action machine (web.md § 9.1; framework.md § 3): one closed table every action runs by, in
-    every view — its states, the one it starts in, and each move — run generically by the page."""
+    """The action machine: one closed table every action runs by, in every view — its states, the one
+    it starts in, and each move — run generically by the page."""
 
     start: str = Field(description="the state an action starts in, before it is pressed")
     states: list[ActionState] = Field(min_length=1)
@@ -467,7 +455,7 @@ class ActionMachine(Model):
     def _closed(self) -> "ActionMachine":
         """Each state once, the start and each move's ends among them, each move from a state on an event
         once; every state reached from the start, and from each a state reached that shows how a run
-        ended (`ENDS`) — so an action is never stuck where it cannot end (web.md § 9.1)."""
+        ended (`ENDS`) — so an action is never stuck where it cannot end."""
         keys = [s.key for s in self.states]
         problems = [(("states",), say("the state {state} is declared twice", state=k))
                     for k in sorted({k for k in keys if keys.count(k) > 1})]
@@ -506,7 +494,7 @@ class ActionMachine(Model):
 
 
 class EditorLanguage(Model):
-    """One language of the text editor's, with the files it reads in it (web.md § 9.2)."""
+    """One language of the text editor's, with the files it reads in it."""
 
     language: Language = Field(description="the language: its highlighting, its comments, its folding")
     files: list[str] = Field(description="the names of the files read in it, each a pattern — `*` any run of "
@@ -515,16 +503,16 @@ class EditorLanguage(Model):
 
 
 class Editor(Model):
-    """The page's text editor (web.md § 9.2; ADR 0024): the languages it reads a file in."""
+    """The page's text editor: the languages it reads a file in."""
 
     languages: list[EditorLanguage] = Field(description="each language, once; a file named by none is plain text")
 
 
 class Breadcrumb(Model):
-    """The way back to the projects list (web.md § 2.2; ADR 0031): `Projects > <project> > <workspace>`
-    at the head of the workspace bar — its first step the projects list, from anywhere; its second the
-    choice of the context it names, shown only in a workspace that takes it, leading to the workspace
-    it names; its third the workspace's title."""
+    """The way back to the projects list: `Projects > <project> > <workspace>` at the head of the
+    workspace bar — its first step the projects list, from anywhere; its second the choice of the
+    context it names, shown only in a workspace that takes it, leading to the workspace it names; its
+    third the workspace's title."""
 
     first: str = Field(description="what its first step says: the projects list")
     help: str = Field(description="what its first step does, in one sentence")
@@ -535,21 +523,21 @@ class Breadcrumb(Model):
                                        "context's choices — the projects list")
     titles: dict[str, str] = Field(default_factory=dict, description="what its last step says for a workspace, by its "
                                    "key, where not the workspace's title — the Project workspace's `Parts`, the "
-                                   "person's mockup; none: every workspace's title", json_schema_extra={"doc": "web.md § 2.2"})
+                                   "person's mockup; none: every workspace's title")
 
 
 class PersonsTheme(Model):
-    """What the page asks for the person's theme once it holds its token (web.md §§ 8.1, 10.3): a
-    read-only operation, and the field of its result holding the custom properties' text it applies,
-    after `tokens.css`; its findings shown as a notice."""
+    """What the page asks for the person's theme once it holds its token: a read-only operation, and
+    the field of its result holding the custom properties' text it applies, after `tokens.css`; its
+    findings shown as a notice."""
 
     operation: str = Field(description="the read-only operation that answers what the person's theme changes")
     sheet: str = Field(description="the field of its result holding the custom properties' text the page applies")
 
 
 class Download(Model):
-    """A file an outcome names for the person to take away (web.md §§ 1, 8.1; api.md § 2.3): the fields of
-    the file outcome the page reads, so it names neither."""
+    """A file an outcome names for the person to take away: the fields of the file outcome the page reads,
+    so it names neither."""
 
     address: str = Field(description="the field holding the one-time address the file is downloaded from")
     name: str = Field(description="the field holding the name the file is saved under")
@@ -564,97 +552,82 @@ class PageFile(Model):
     context: list[ContextPart]
     kinds: dict[Family, dict[str, str]] = Field(description="each kind's icon, keyed by a node's family and its "
                                                 "kind: each part kind and object type as the project layout names "
-                                                "them, each stage kind as `stages.toml` names it",
-                                                json_schema_extra={"doc": "web.md § 7.6"})
+                                                "them, each stage kind as `stages.toml` names it")
     families: dict[Family, FamilyLook] = Field(description="how a node of each family is drawn: what the legend "
                                                "groups its cards by, and the family whose kind the canvas lists and "
-                                               "never draws", json_schema_extra={"doc": "web.md § 8.1"})
+                                               "never draws")
     shows: dict[Shows, str] = Field(description="each block word of the vocabulary's closed list, with the design "
-                                                "token a block showing it is colored by: a colour of the theme",
-                                                json_schema_extra={"doc": "web.md § 7.6"})
+                                                "token a block showing it is colored by: a colour of the theme")
     severities: dict[Severity, SeverityMark] = Field(description="each severity a finding may have, with its icon "
-                                                                 "and its colour",
-                                                                 json_schema_extra={"doc": "web.md § 7.4"})
+                                                                 "and its colour")
     outcomes: dict[StepWord, str] = Field(description="each word a step of a run may show — how it ended, or running "
-                                          "— with the design token it is marked with: a colour of the theme",
-                                          json_schema_extra={"doc": "web.md § 9.2"})
+                                          "— with the design token it is marked with: a colour of the theme")
     sections: dict[str, Category] = Field(description="each section of the project layout, by its name, with the "
-                                          "colour and shape a card of a part in it takes, and its own icon",
-                                          json_schema_extra={"doc": "web.md § 7.6"})
+                                          "colour and shape a card of a part in it takes, and its own icon")
     canvas: Canvas = Field(description="the part kind the canvas lists and does not draw, and the object types it "
-                                       "draws as cards of their own", json_schema_extra={"doc": "web.md § 2.2"})
+                                       "draws as cards of their own")
     wires: dict[str, Carried] = Field(description="what a wire carries — a part kind or an object type as the "
                                       "project layout names it — with the colour the wire and the ports it plugs "
                                       "into are drawn in, and what the legend calls it: a wire takes the colour of "
-                                      "the key its type is", json_schema_extra={"doc": "web.md § 7.6"})
+                                      "the key its type is")
     files: dict[str, str] = Field(description="each category of the files a stage takes or gives — the name before "
                                   "its artifact type's `/` — with the colour a wire carrying one of them and its "
                                   "ports are drawn in: a colour of the theme; each type's words are its own, in "
-                                  "`artifacts.toml`", json_schema_extra={"doc": "web.md § 8.1"})
+                                  "`artifacts.toml`")
     tags: list[str] = Field(min_length=1, description="the colours a box's tag takes on the blocks it holds — a "
                             "case, the study's geometries, a grouping folder — one for each box in the "
-                            "graph's order, in turn: colours of the theme",
-                            json_schema_extra={"doc": "web.md § 7.6"})
+                            "graph's order, in turn: colours of the theme")
     schemes: list[SchemeChoice] = Field(description="the scheme switch's choices, in the order offered: the system's "
-                                                    "first, the default, then each scheme of theme.toml",
-                                                    json_schema_extra={"doc": "web.md § 10.2"})
-    breadcrumb: Breadcrumb = Field(description="the way back to the projects list, at the head of the workspace bar",
-                                               json_schema_extra={"doc": "web.md § 2.2"})
+                                                    "first, the default, then each scheme of theme.toml")
+    breadcrumb: Breadcrumb = Field(description="the way back to the projects list, at the head of the workspace bar")
     theme: PersonsTheme = Field(description="what the page asks, once it holds its token, for what the person's "
-                                            "theme changes", json_schema_extra={"doc": "web.md § 10.3"})
-    download: Download = Field(description="the fields of an outcome naming a file the page downloads",
-                                           json_schema_extra={"doc": "web.md § 8.1"})
+                                            "theme changes")
+    download: Download = Field(description="the fields of an outcome naming a file the page downloads")
     restart: str = Field(description="the operation whose line a page newer than its server shows, to copy: the "
                                      "server restarted on the femkit it now runs from, each server answering it "
-                                     "naming its own port or socket", json_schema_extra={"doc": "web.md § 9.1"})
+                                     "naming its own port or socket")
     gate: Gate
     addresses: Addresses
     documents: Viewer
     action: ActionMachine
     editor: Editor
-    notices: int = Field(gt=0, description="how many notices the stack shows at once: the newest",
-                                           json_schema_extra={"doc": "web.md § 9.2"})
+    notices: int = Field(gt=0, description="how many notices the stack shows at once: the newest")
     controls: dict[Control, Words] = Field(description="each of the page's own controls, with its words, icon and "
-                                                       "help", json_schema_extra={"doc": "web.md § 11"})
+                                                       "help")
     says: dict[Saying, str] = Field(description="each of the page's own sentences: what it says of what is no "
-                                                "document's, a template's placeholders in the core's grammar",
-                                                json_schema_extra={"doc": "web.md § 9.1"})
+                                                "document's, a template's placeholders in the core's grammar")
     sentences: Sentences = Field(description="what the page says of a wire, a port and a help's place in the "
-                                             "manual: each a list of templates, the first one fills used",
-                                             json_schema_extra={"doc": "web.md § 7.6"})
+                                             "manual: each a list of templates, the first one fills used")
     door: dict[DoorSaying, str] = Field(description="what the server's door answers each request it refuses, by what "
                                                     "it refuses, and what the page's address says while the page is "
-                                                    "not built", json_schema_extra={"doc": "web.md § 5"})
+                                                    "not built")
     effects: dict[actions.Effect, str] = Field(description="what a command's mark says beside it, by what it does: only "
-                                                   "reads, changes or removes",
-                                                   json_schema_extra={"doc": "web.md § 7.2"})
+                                                   "reads, changes or removes")
     shortcuts: list[Shortcut] = Field(default_factory=list, description="each key the page answers and the page's "
-                                      "command it runs", json_schema_extra={"doc": "web.md § 8.1"})
+                                      "command it runs")
 
 
 class Page(PageFile):
-    """The page's declaration as `GET /api/page` serves it (web.md § 8.1): `page.toml`, and beside it
-    what is derived when it loads, never written there — the groups of operations from their one
-    table, `groups.toml` (api.md § 6), the family each address names, each severity's word, the one
-    the command line says it by — and what is served as the server runs, from the declarations of the
-    files the stages take and give, so adding an engine changes no page file and needs no rebuild:
-    each file type's words (`RUN_TIME`), its colour its category's, which `tokens.css` binds to every
-    type of the category (`bindings`)."""
+    """The page's declaration as `GET /api/page` serves it: `page.toml`, and beside it what is
+    derived when it loads, never written there — the groups of operations from their one table,
+    `groups.toml`, the family each address names, each severity's word, the one the command line says
+    it by — and what is served as the server runs, from the declarations of the files the stages take
+    and give, so adding an engine changes no page file and needs no rebuild: each file type's words
+    (`RUN_TIME`), its colour its category's, which `tokens.css` binds to every type of the
+    category (`bindings`)."""
 
     severities: dict[Severity, SeverityLook] = Field(description="each severity a finding may have, with its word, "
-                                                                 "its icon and its colour",
-                                                                 json_schema_extra={"doc": "web.md § 7.4"})
+                                                                 "its icon and its colour")
     groups: dict[str, CommandGroup] = Field(description="each group of operations by its name — `\"\"` femkit's own — "
                                      "with its title, icon and accent, in the order of work: the table of command "
-                                     "groups' (web.md § 8.1)")
+                                     "groups'")
     addressed: dict[str, Family] = Field(description="the family of the node each address's "
                                          "form names, by the form's first word — each part kind's a part's, a made "
                                          "form's its own — derived when the declaration loads, never written "
-                                         "(web.md § 8.1, `families`; projects.md § 5)")
+                                         "(`families`)")
     file_types: dict[str, str] = Field(description="each file type a stage takes or gives, by its artifact type, "
                                        "with its words, `artifacts.toml`'s: its colour is its category's (`files`), "
-                                       "bound to every type of the category",
-                                       json_schema_extra={"doc": "web.md § 8.1"})
+                                       "bound to every type of the category")
 
 
 #: What the declaration is served with that the server's files give as it runs, never the bundle's: the
@@ -663,7 +636,7 @@ RUN_TIME = frozenset({"file_types"})
 
 
 def path(root: Path) -> Path:
-    """`web/page.toml` under ``root``, the folder of definitions read (definitions.md § 2.2)."""
+    """`web/page.toml` under ``root``, the folder of definitions read."""
     return root / "web" / "page.toml"
 
 
@@ -708,7 +681,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
     line's too, and each file type's words, as the server's files give them (`RUN_TIME`), its colour its
     category's, bound in the tokens (`bindings`)."""
     p = load_toml(path(root), PageFile)
-    defined = defined if defined is not None else catalogue.loaded(root)   # every type loaded once (definitions.md § 2.2)
+    defined = defined if defined is not None else catalogue.loaded(root)   # every type loaded once
     groups = defined.type("groups").groups        # refused, the table's own refusal, when it does not load
     contexts, problems = {c.key for c in p.context}, []
 
@@ -923,7 +896,7 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
 
 def _colours(seen: list[tuple[tuple, str]], design: theme.Theme, root: Path) -> list[tuple[str, Sentence]]:
     """Each token ``seen`` names, at its key, that is no colour the theme declares, or one held to no
-    contrast (web.md §§ 10.1, 10.2)."""
+    contrast."""
     held = set(design.color.contrast.text) | set(design.color.contrast.graphic)
     return [(key_path(at), say("{token} is no colour the theme declares ({file})", token=token,
                                file=theme.path(root).name))
@@ -993,14 +966,14 @@ def _words(annotation: object) -> list[str]:
 
 
 def placeholders_of(text: str) -> list[str]:
-    """The placeholders a template of the page's names, in the core's grammar (core.md § 2.1)."""
+    """The placeholders a template of the page's names, in the core's grammar."""
     return [name for name, _ in placeholders(text)]
 
 
 def _tag(tag: CardTag, records: list, operation: str, at: tuple) -> list[tuple[str, Sentence]]:
-    """A tag's problems (web.md § 8.1), its rows ``records``' first model's: its key, or another key
-    its template names, no key of the rows holding a word — a text, or a word of a closed list — or
-    its template not saying the key's word once, `{value}`."""
+    """A tag's problems, its rows ``records``' first model's: its key, or another key its template
+    names, no key of the rows holding a word — a text, or a word of a closed list — or its template
+    not saying the key's word once, `{value}`."""
     fields = records[0].model_fields if records else {}
 
     def word(key: str) -> bool:
@@ -1020,7 +993,7 @@ def _landing(landing: Landing, first: str | None, at: tuple, context: list[Conte
              ops: Mapping[str, Operation]) -> list[tuple[str, Sentence]]:
     """A landing's problems: its cards no declared context's choices, its detail no key of their rows,
     its tag's (`_tag`), its actions no key of their rows holding actions, its starts no field of its
-    first step's request that names declared choices (api.md § 4.1)."""
+    first step's request that names declared choices."""
     part = next((c for c in context if c.key == landing.cards), None)
     if part is None:
         return [(key_path((*at, "cards")), _no_context(landing.cards))]
@@ -1044,8 +1017,8 @@ def _landing(landing: Landing, first: str | None, at: tuple, context: list[Conte
 
 def icons(p: Page) -> list[str]:
     """Every icon the declaration names — a workspace's, a group's of operations, a kind's, a
-    section's, a severity's, a scheme's, a control's — each once, sorted: the page's one icon set
-    (web.md § 8.7)."""
+    section's, a severity's, a scheme's, a control's — each once, sorted: the page's one
+    icon set."""
     return sorted({w.icon for w in p.workspaces} | {g.icon for g in p.groups.values()}
                   | {i for icons in p.kinds.values() for i in icons.values()}
                   | {c.icon for c in p.sections.values()}
@@ -1053,11 +1026,11 @@ def icons(p: Page) -> list[str]:
                   | {c.icon for c in p.controls.values() if c.icon is not None})
 
 
-# ------------------------------------------------------------------ the tokens (web.md § 10.1)
+# ------------------------------------------------------------------ the tokens
 
 class ColourBinding(Model):
-    """One word of the declaration bound to its colour token (web.md § 10.1): an element carrying the
-    word in its `data-<attribute>` reads the token as `--<attribute>`."""
+    """One word of the declaration bound to its colour token: an element carrying the word in its
+    `data-<attribute>` reads the token as `--<attribute>`."""
 
     attribute: str = Field(description="the data attribute, after `data-`, and the custom property it sets")
     value: str = Field(description="the word the attribute holds")
@@ -1065,8 +1038,7 @@ class ColourBinding(Model):
     prefix: bool = Field(default=False, description="whether it binds every word that begins with `value`: a file "
                                                     "category's, `<category>/`, so each file type of it takes its "
                                                     "colour, one an engine adds and a form a translator of the "
-                                                    "project's gives among them",
-                         json_schema_extra={"doc": "web.md § 8.1"})
+                                                    "project's gives among them")
 
 
 #: The first line of the page's `tokens.css`: what writes it, from what.
@@ -1074,14 +1046,14 @@ GENERATED = "generated by `femkit schema docs` from femkit/data/web/theme.toml a
 
 
 def bindings(p: Page) -> list[ColourBinding]:
-    """The declaration's words bound to their tokens (web.md § 10.1): a block by the word it shows
-    (`shows`), a group of operations by its name (`group`), a finding by its severity (`severity`), a
-    step by its word (`outcome`), a block by its section (`section`) — a stage's the section it is made
-    from — a wire and its ports by what it carries (`wire`): a part kind or an object type by its name,
-    and every file type of a category by the category's colour, once for the category, by its name and
-    its `/`, so a file type an engine adds, served as the server runs, and a form a translator of the
-    project's gives, which no declaration of femkit's knows, take it with no rebuild (web.md § 8.1) — and
-    a box's tag by its place in the graph (`tag`)."""
+    """The declaration's words bound to their tokens: a block by the word it shows (`shows`), a group of
+    operations by its name (`group`), a finding by its severity (`severity`), a step by its word
+    (`outcome`), a block by its section (`section`) — a stage's the section it is made from — a wire and
+    its ports by what it carries (`wire`): a part kind or an object type by its name, and every file type
+    of a category by the category's colour, once for the category, by its name and its `/`, so a file
+    type an engine adds, served as the server runs, and a form a translator of the project's gives, which
+    no declaration of femkit's knows, take it with no rebuild — and a box's tag by its place in the
+    graph (`tag`)."""
     bound = [("shows", p.shows), ("group", {g: group.accent for g, group in p.groups.items()}),
              ("severity", {s: look.color for s, look in p.severities.items()}), ("outcome", p.outcomes),
              ("section", {s: c.colour for s, c in p.sections.items()}),
@@ -1106,23 +1078,23 @@ def tokens(design: theme.Theme, p: Page) -> str:
 
 def digest(p: Page, schemas: str) -> str:
     """The digest of the declaration, as `GET /api/page` serves it but what it is served with as the
-    server runs (`RUN_TIME`), and of the page's schemas, as `schema docs` writes them (web.md § 9.1):
-    carried by the bundle built from them, and answered by the server with the declaration, so a page
-    newer than the server it talks to says so — and a file type an engine adds, which the page reads
-    from the server, makes no page newer."""
+    server runs (`RUN_TIME`), and of the page's schemas, as `schema docs` writes them: carried by the
+    bundle built from them, and answered by the server with the declaration, so a page newer than the
+    server it talks to says so — and a file type an engine adds, which the page reads from the
+    server, makes no page newer."""
     return persist.canonical_sha256({"declaration": p.model_dump(mode="json", by_alias=True, exclude=set(RUN_TIME)),
                                      "schemas": persist.json_value(schemas)})
 
 
-#: The header of `GET /api/page`'s answer holding the line that restarts the server answering it
-#: (web.md § 9.1): a header, since a page newer than that server reads nothing of its declaration.
+#: The header of `GET /api/page`'s answer holding the line that restarts the server answering it:
+#: a header, since a page newer than that server reads nothing of its declaration.
 RESTART_HEADER = "Femkit-Restart"
 
 
 def restart(p: Page, listen: protocol.Listen) -> actions.Action:
-    """The action that restarts the server listening at ``listen`` (web.md § 9.1): the declaration's
-    `restart` naming that server's port or socket, so the line a page newer than it shows restarts it
-    and no other."""
+    """The action that restarts the server listening at ``listen``: the declaration's `restart`
+    naming that server's port or socket, so the line a page newer than it shows restarts it and
+    no other."""
     return actions.command(actions.verb(p.restart), **protocol.target(listen.name))
 
 
@@ -1134,14 +1106,13 @@ def _keyed(model: type[Model], name: str) -> str:
 
 
 def spoken() -> dict:
-    """The grammar the page speaks to the server, each part read from its one home in the server
-    (web.md § 8.1): the token's key in the address's fragment, the header it is sent in and its
-    scheme, `Authorization: Bearer <token>` (`protocol`); the fields of an apply's body (`Applying`);
-    a streamed answer's media type, and the key each of its lines is told apart by — a run started, a
+    """The grammar the page speaks to the server, each part read from its one home in the server: the
+    token's key in the address's fragment, the header it is sent in and its scheme,
+    `Authorization: Bearer <token>` (`protocol`); the fields of an apply's body (`Applying`); a
+    streamed answer's media type, and the key each of its lines is told apart by — a run started, a
     refusal, a defect, each a field of its model; the headers a read's tag travels in, `ETag` and
-    `If-None-Match`, and the status that says it still stands, `304` (`protocol`; web.md § 1); what
-    ends an address's form (projects.md § 5); and the placeholder of a sentence's template, the
-    renderer's own pattern (core.md §§ 2.1, 12)."""
+    `If-None-Match`, and the status that says it still stands, `304` (`protocol`); what ends an
+    address's form; and the placeholder of a sentence's template, the renderer's own pattern."""
     return {"token": protocol.TOKEN, "header": protocol.AUTHORIZATION, "scheme": protocol.SCHEME,
             "apply": {name: name for name in Applying.model_fields}, "stream": protocol.STREAM,
             "lines": {"started": _keyed(Started, "operation"), "refused": _keyed(RefusalAnswer, "refused"),
@@ -1151,15 +1122,14 @@ def spoken() -> dict:
 
 
 def bundle(p: Page, schemas: str) -> dict:
-    """What the bundle carries before any token (web.md §§ 5, 9.1), generated beside the declaration:
-    the token gate's words, icon and sentences, the mark's address, the addresses the page is served
-    at and its API's routes, the grammar it speaks to the server (`spoken`), the attribute naming the
-    scheme chosen — no route answers before the token — and the digest of the declaration and of
-    ``schemas``, the page's schemas, it was built from, with what the page says, in the declaration's
-    words, where its server answers another: that the server is older than the page, and the words of
-    the control that copies the line restarting it — read from the bundle, since an older server's
-    declaration may not hold them — and the header holding that line, which each server answers of
-    itself (`restart`)."""
+    """What the bundle carries before any token, generated beside the declaration: the token gate's
+    words, icon and sentences, the mark's address, the addresses the page is served at and its API's
+    routes, the grammar it speaks to the server (`spoken`), the attribute naming the scheme chosen —
+    no route answers before the token — and the digest of the declaration and of ``schemas``, the
+    page's schemas, it was built from, with what the page says, in the declaration's words, where its
+    server answers another: that the server is older than the page, and the words of the control that
+    copies the line restarting it — read from the bundle, since an older server's declaration may not
+    hold them — and the header holding that line, which each server answers of itself (`restart`)."""
     return {"gate": p.gate.model_dump(mode="json"), "mark": p.addresses.bundle + p.app.mark,
             "addresses": p.addresses.model_dump(mode="json"), "grammar": spoken(), "attribute": theme.CHOSEN,
             "digest": digest(p, schemas), "older": {"says": p.says["server-older"], "header": RESTART_HEADER,

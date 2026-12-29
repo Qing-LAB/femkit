@@ -1,7 +1,7 @@
-// One store (web.md § 9.1): what the page holds while it is open — the page state, the documents read,
-// each by its request, the dialogs open, the runs, the notices, the text typed and not saved, a plan's
-// marks, the scheme — each a store of this one primitive: a value, changed through its owner's own
-// functions, read by a view through its hook, every reader drawn again when it changes. Nothing is
+// One store: what the page holds while it is open — the page state, the documents read, each by its
+// request, the dialogs open, the runs, the notices, the text typed and not saved, a plan's marks, the
+// scheme — each a store of this one primitive: a value, changed through its owner's own functions,
+// read by a view through its hook, every reader drawn again when it changes. Nothing is
 // written anywhere.
 
 import { useSyncExternalStore } from "react";

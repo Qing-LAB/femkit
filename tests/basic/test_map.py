@@ -1,8 +1,7 @@
-"""The map of the packages (framework.md § 1) held to the tree and to the contracts: every
-directory git keeps under the mapped roots has a row, or lies under a row marked "and below";
-every row names a directory or file that is there; every section a row cites is a heading of the
-document it names. It reads the tree and the documents alone, the exception testing.md § 3 names
-for it."""
+"""The map of the packages held to the tree and to the contracts: every directory git keeps under
+the mapped roots has a row, or lies under a row marked "and below"; every row names a directory or
+file that is there; every section a row cites is a heading of the document it names. It reads the
+list of files git keeps and the documents, never a file's code."""
 
 from __future__ import annotations
 
@@ -58,8 +57,8 @@ def headings(doc: Path) -> set[str]:
 def test_every_directory_git_keeps_has_a_row_of_the_map_and_every_row_names_what_is_there():
     """Fails if a directory added under femkit/, frontend/src/, scripts/, tools/ or tests/ has no
     row in framework.md § 1's map, nor lies under a row marked "and below": a brief for work there
-    would start from nothing (framework.md § 1; conventions.md § 1). Fails too if a row names a
-    directory or file that is no longer there."""
+    would start from nothing. Fails too if a row names a directory or file that is no
+    longer there."""
     files = kept()
     directories = {str(Path(f).parent) + "/" for f in files}
     directories |= {str(p) + "/" for f in files for p in Path(f).parents if str(p) != "."}
@@ -75,8 +74,8 @@ def test_every_directory_git_keeps_has_a_row_of_the_map_and_every_row_names_what
 
 def test_every_section_the_map_cites_is_a_heading_of_the_document_it_names():
     """Fails if a row of framework.md § 1's map cites no section, or one its document does not
-    hold, as a renumbered section leaves it: the row would send a reader to the wrong rules
-    (framework.md § 1)."""
+    hold, as a renumbered section leaves it: the row would send a reader to the
+    wrong rules."""
     wrong = []
     for path, _, cell in rows():
         if not CITED.search(cell):

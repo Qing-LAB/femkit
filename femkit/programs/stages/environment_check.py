@@ -1,13 +1,13 @@
-"""The `gmsh` environment's own check (envs.md §§ 3.6, 6.3), a command check run inside it:
+"""The `gmsh` environment's own check, a command check run inside it:
 
     python -P -m femkit.programs.stages.environment_check WORK
 
-It proves the environment's own tool, Gmsh with its Python module, as the earlier tool's checks do:
-it builds a unit square with Gmsh's own Python module, names four groups on it — the square, its
-left side, its right side, and its top and bottom together — meshes it in two dimensions, and
-counts the groups that hold elements of the mesh. No program of femkit's stages runs here, and no
-template is read: those are proven by the test tiers (testing.md § 1). It writes the common summary,
-read by the generic `summary` reader (envs.md § 6.4):
+It proves the environment's own tool, Gmsh with its Python module, by using it: it builds a unit
+square with Gmsh's own Python module, names four groups on it — the square, its left side, its
+right side, and its top and bottom together — meshes it in two dimensions, and counts the groups
+that hold elements of the mesh. No program of femkit's stages runs here, and no template is read:
+those are proven by the test tiers. It writes the common summary, read by the generic `summary`
+reader:
 
 - `regions`: the groups that hold elements of the mesh — four, where Gmsh meshed every one.
 

@@ -1,1 +1,1 @@
-"""Shipped definitions: their models and the catalogue loader (definitions.md)."""
+"""Shipped definitions: their models and the catalogue loader."""

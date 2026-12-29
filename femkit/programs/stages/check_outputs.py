@@ -1,18 +1,17 @@
-"""The generic check of declared outputs (workflow.md § 2.1): the read, translate and observe kinds'
-check, run after their program in their environment:
+"""The generic check of declared outputs: the read, translate and observe kinds' check, run after
+their program in their environment:
 
     python check_outputs.py RETURNED CHECKED OUTPUTS [OUTPUT ...]
 
 RETURNED is the `returned` document the program wrote — what each function returned, held or
 refused by the one check of a typed value or of a standard form, with why. It passes a run whose
-command exited 0 (`FEMKIT_COMMAND_STATUS`, jobs.md § 4, block 12), whose RETURNED holds no refusal,
-and which left every OUTPUT; it writes its two records (`documents.judged`), failing with the
-program's reason otherwise — its code `command-exited`, `refused`, `malformed` or `not-written`
-(`documents.py`). It exits 0 when it passed, otherwise 1, its last line the reason.
+command exited 0 (`FEMKIT_COMMAND_STATUS`), whose RETURNED holds no refusal, and which left every
+OUTPUT; it writes its two records (`documents.judged`), failing with the program's reason otherwise
+— its code `command-exited`, `refused`, `malformed` or `not-written` (`documents.py`). It exits 0
+when it passed, otherwise 1, its last line the reason.
 
 A program run in the stage's job with `documents.py` and the message renderer, `sentence.py`, travelling
-with it (framework.md § 1). The refusals RETURNED holds come as sentences, whole, and the verdict keeps
-each one's values.
+with it. The refusals RETURNED holds come as sentences, whole, and the verdict keeps each one's values.
 """
 
 import os

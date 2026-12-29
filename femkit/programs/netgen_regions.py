@@ -1,15 +1,15 @@
-"""NGSolve's count of a group's elements (mesh.md § 3): the one way the report of NGSolve's mesh
-gives each group's region and its elements, for Netgen's meshing (`stages/netgen_mesh.py`) and for the
-conversion of a component's own mesh (`engines/ngsolve/convert.py`) alike.
+"""NGSolve's count of a group's elements: the one way the report of NGSolve's mesh gives each group's
+region and its elements, for Netgen's meshing (`stages/netgen_mesh.py`) and for the conversion of a
+component's own mesh (`engines/ngsolve/convert.py`) alike.
 
 A group is the union of its regions, among those NGSolve lists at the group's dimension: the mesh's
 bodies, its boundaries, then those below them (NGSolve's `VorB`) — its own name, where its mesher
-named its pieces so, and each region its mesher named a piece it shares after it and another
-(geometry.md § 5.1). Its elements are those NGSolve names after its regions there, each counted once
-for each time the mesh holds it.
+named its pieces so, and each region its mesher named a piece it shares after it and another. Its
+elements are those NGSolve names after its regions there, each counted once for each time the mesh
+holds it.
 
-A module run in a stage's job, in the `ngsolve` environment, with the program that imports it
-(framework.md § 1): it imports NGSolve's Python module, and nothing else.
+A module run in a stage's job, in the `ngsolve` environment, with the program that imports
+it: it imports NGSolve's Python module, and nothing else.
 """
 
 import collections

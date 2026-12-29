@@ -3,8 +3,9 @@ import { useControl } from "../kernel/declared";
 import { Button } from "./Button";
 import "./Dialog.css";
 
-// The one dialog (web.md § 9.2), never the browser's own: Esc and a press beside it close it. Its
-// close control's words are the declaration's.
+// The one dialog, never the browser's own: Esc
+// and a press beside it close it. Its close
+// control's words are the declaration's.
 
 export function Dialog({ title, children, foot, onClose, wide }: {
   title: ReactNode; children: ReactNode; foot?: ReactNode; onClose: () => void; wide?: boolean;

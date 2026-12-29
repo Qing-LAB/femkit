@@ -1,5 +1,5 @@
-"""`femkit/data/formulations/<id>.toml`: one physical problem, stated for every engine
-(models.md § 4, definitions.md § 1)."""
+"""`femkit/data/formulations/<id>.toml`: one physical problem, stated for
+every engine."""
 
 from __future__ import annotations
 
@@ -22,21 +22,20 @@ class Built(NamedTuple):
     plain: str
 
 
-#: The element families, each with the one function space it builds (models.md § 6.4): `lagrange`,
-#: continuous across elements, builds H¹; `nedelec`, its tangential part alone continuous, builds
-#: H(curl). The one list a formulation's unknown takes its space from and a study's
-#: `numerics.element.family` its family, so no space is named twice.
+#: The element families, each with the one function space it builds: `lagrange`, continuous across
+#: elements, builds H¹; `nedelec`, its tangential part alone continuous, builds H(curl). The one
+#: list a formulation's unknown takes its space from and a study's `numerics.element.family` its
+#: family, so no space is named twice.
 FAMILIES = {"lagrange": Built("H1", "H¹"), "nedelec": Built("Hcurl", "H(curl)")}
 Family = Literal[tuple(FAMILIES)]
 Space = Literal[tuple(dict.fromkeys(b.name for b in FAMILIES.values()))]
-#: A group's level, the stage programs' documents module's closed list (translation.md § 4): where a
-#: condition or a source kind stands.
+#: A group's level, the stage programs' documents module's closed list: where a condition or a
+#: source kind stands.
 Level = Literal[documents.LEVELS]
 
 
 def building(space: str) -> list[str]:
-    """The element families that build ``space``, by its name, in the list's order (models.md
-    § 6.4)."""
+    """The element families that build ``space``, by its name, in the list's order."""
     return [family for family, built in FAMILIES.items() if built.name == space]
 
 
@@ -46,13 +45,13 @@ def spoken_space(space: str) -> str:
 
 
 class StepKind(Model):
-    """One kind of calculation a study's step asks of a formulation family (models.md § 4.2), from
+    """One kind of calculation a study's step asks of a formulation family, from
     `femkit/data/step_kinds.toml`: one list, closed, each kind read by its name."""
 
     description: str = Field(description="the calculation, in one plain sentence")
     supplies: list[str] = Field(default_factory=list, description="the variables it gives a value of, by name: "
                                                                   "what a material's data may vary with in it; "
-                                                                  "none if none", json_schema_extra={"doc": "materials.md § 6"})
+                                                                  "none if none")
 
     @model_validator(mode="after")
     def _variables(self, info: ValidationInfo) -> "StepKind":
@@ -61,7 +60,7 @@ class StepKind(Model):
 
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """Each variable it supplies one of the dispersion file's `variables`, where ``context`` gives
-        them: a check between files (definitions.md § 2.2)."""
+        them: a check between files."""
         variables = context.get("variables")
         return [(("supplies", i), say("{name} is none of the variables: {variables}", name=v, variables=sorted(variables)))
                 for i, v in enumerate(self.supplies) if variables is not None and v not in variables]
@@ -81,13 +80,12 @@ class StepKindList(RootModel[dict[str, StepKind]]):
 
 
 class Unknown(Model):
-    """What the formulation solves for (models.md § 4.3): its name, its symbol, the function space an
-    element family builds for it (§ 6.4) and its unit."""
+    """What the formulation solves for: its name, its symbol, the function space an element family
+    builds for it and its unit."""
     name: str = Field(description="its name (`potential`)")
     symbol: str = Field(description="its symbol, its science document's, as a kind's `defines` writes a quantity "
                                     "(`phi`): a kind whose `defines` names it fixes the unknown itself")
-    space: Space = Field(description="its function space, one an element family builds",
-                         json_schema_extra={"doc": "models.md § 6.4"})
+    space: Space = Field(description="its function space, one an element family builds")
     unit: str = Field(description="its unit")
 
 
@@ -100,9 +98,8 @@ class Described(Model):
 
 
 class PropertySpec(Model):
-    """A material property the formulation reads, named by its key from the property list
-    (materials.md § 1; models.md § 4.3): its sentence and its unit are the list's, never
-    repeated here."""
+    """A material property the formulation reads, named by its key from the property
+    list: its sentence and its unit are the list's, never repeated here."""
     note: str | None = Field(default=None, description="what this formulation adds to the property list's sentence, "
                                                        "where it adds anything")
     section: str = Field(description="the science document's section that defines it, as its link anchor "
@@ -118,10 +115,9 @@ class ParameterSpec(Model):
 
 class Defines(Model):
     """What a condition or source kind fixes, in femkit's convention — the one statement of it that
-    every engine's translation starts from (models.md § 9.1) — as its science document's section
-    explains it: the quantity, in that document's symbols; the normal it is taken along; and the
-    sign its parameter's value takes, the quantity being the sign times the value — zero for a
-    kind with no parameter."""
+    every engine's translation starts from: the quantity, in its science document's symbols; the
+    normal it is taken along; and the sign its parameter's value takes, the quantity being the sign
+    times the value — zero for a kind with no parameter."""
 
     quantity: str = Field(description="the quantity it fixes, in its science document's symbols: `phi`, `n.D`, "
                                       "`[n.D]` (its jump across a face), `rho`")
@@ -134,14 +130,12 @@ class Defines(Model):
 
 
 class KindSpec(Described):
-    """A condition or source kind: the levels of group it stands on, as its science document gives
-    it a meaning there — on a group of another level it is an error of `project check`, `wrong-level`
-    (models.md §§ 4.3, 5.1) — what it fixes in femkit's convention, and its parameters."""
+    """A condition or source kind: the levels of group it stands on, where what it states has a
+    meaning — on a group of another level it is an error of `project check`, `wrong-level` — what it
+    fixes in femkit's convention, and its parameters."""
     levels: list[Level] = Field(min_length=1, description="the levels of group it stands on, each a level's word: "
-                                                          "`body`, `boundary`, `two_below` or `three_below`",
-                                json_schema_extra={"doc": "models.md § 4.3"})
-    defines: Defines = Field(description="what it fixes in femkit's convention: the quantity, the normal, the sign",
-                             json_schema_extra={"doc": "models.md § 9.1"})
+                                                          "`body`, `boundary`, `two_below` or `three_below`")
+    defines: Defines = Field(description="what it fixes in femkit's convention: the quantity, the normal, the sign")
     parameters: dict[str, ParameterSpec] = Field(default_factory=dict, description="each parameter")
 
     @model_validator(mode="after")
@@ -162,25 +156,24 @@ class EquationConstant(Described):
 
 
 class Benchmark(Described):
-    """A problem with a known answer (models.md § 4, § 6.3): a project of its own, and the
-    exact value each of its observables must reproduce."""
+    """A problem with a known answer: a project of its own, and the exact value each of
+    its observables must reproduce."""
     project: str = Field(description="its project: one of femkit's project templates, by its bare name, a folder of "
-                                     "`femkit/data/templates/`", json_schema_extra={"doc": "projects.md § 7"})
+                                     "`femkit/data/templates/`")
     exercises: list[str] = Field(min_length=1, description="the formulation's condition, source and property "
                                                            "kinds it exercises")
-    tolerance: Number = Field(description="the relative difference a run may show from each reference value; its "
-                                          "basis is in the science document")
+    tolerance: Number = Field(description="the relative difference a run may show from each reference value")
     reference: dict[str, Measure[Number]] = as_quantity("each observable of an observables part reading its "
                                                         "studies, by its name, and its exact value, with its unit",
                                                         "constant", min_length=1)
 
 
 class FormulationDefinition(Model):
-    """One physical problem, stated without reference to any engine (models.md § 4)."""
+    """One physical problem, stated without reference to any engine."""
     description: str = Field(description="one line: what it solves")
     science: str = Field(description="its science document, from the checkout's root")
     kinds: list[str] = Field(min_length=1, description="the step kinds it supports, each by its name in the list of "
-                                                       "step kinds", json_schema_extra={"doc": "models.md § 4.2"})
+                                                       "step kinds")
     unknown: Unknown = Field(description="what it solves for")
     meanings: dict[Literal["2", "3"], list[str]] = Field(description="what a model may take each dimension to "
                                                                         "mean, choosing one, by the dimension")
@@ -189,14 +182,13 @@ class FormulationDefinition(Model):
     constants: dict[str, EquationConstant] = Field(default_factory=dict, description="the physical constants its equation "
                                            "uses, each given to every engine as stated here")
     properties: dict[str, PropertySpec] = Field(description="the material properties it reads, each by its name in "
-                                                "femkit's list of material properties",
-                                                json_schema_extra={"doc": "materials.md § 1"})
+                                                "femkit's list of material properties")
     conditions: dict[str, KindSpec] = Field(description="the condition kinds it allows")
     sources: dict[str, KindSpec] = Field(default_factory=dict, description="the source kinds it allows")
     derived: dict[str, DerivedSpec] = Field(description="each quantity it derives, which a later step of a study may "
                                                          "take from the step that solves it")
     benchmarks: dict[str, Benchmark] = Field(default_factory=dict, description="its benchmark set: problems with "
-                                             "known answers", json_schema_extra={"doc": "models.md § 6.3"})
+                                             "known answers")
 
     @model_validator(mode="after")
     def _units_and_science(self, info: ValidationInfo) -> "FormulationDefinition":
@@ -237,10 +229,9 @@ class FormulationDefinition(Model):
         return self
 
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
-        """What it names of other files, where ``context`` gives them — a check between files
-        (definitions.md § 2.2): each step kind it supports one of the `kinds`, each property it reads
-        one of the property list's `properties` (materials.md § 1), each benchmark's project one of
-        the project `templates`."""
+        """What it names of other files, where ``context`` gives them — a check between files: each
+        step kind it supports one of the `kinds`, each property it reads one of the property list's
+        `properties`, each benchmark's project one of the project `templates`."""
         declared, listed, templates = context.get("kinds"), context.get("properties"), context.get("templates")
         problems = [(("kinds", i), say("{name} is no step kind: {kinds}", name=k, kinds=sorted(declared)))
                     for i, k in enumerate(self.kinds) if declared is not None and k not in declared]

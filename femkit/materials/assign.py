@@ -1,17 +1,16 @@
-"""A component's `[assign]` table (materials.md § 5): for each group its contract promises that a
-material fills, the material and, for each property whose material holds several datasets, the
-one used. The table is this package's part of the component's schema (projects.md § 2), and so is
-its check: declared here, beside the table, for the component's schema key (`REGISTERS`,
-`checks`), and registered at femkit's start after the component's own (api.md § 6; projects.md
-§ 6). It reads the component's groups through the layout's object types (projects.md § 4), since
-the `geometry` package that owns them sits above this one (framework.md § 1).
+"""A component's `[assign]` table: for each group its contract promises that a material fills,
+the material and, for each property whose material holds several datasets, the one used. The
+table is this package's part of the component's schema, and so is its check: declared here,
+beside the table, for the component's schema key (`REGISTERS`, `checks`), and registered at
+femkit's start after the component's own. It reads the component's groups through the layout's
+object types, since the `geometry` package that owns them sits above this one.
 
-A material is named as materials.md § 4 says: `GLOBAL/<name>` names the global library's; any
-other name, the project's own first, then the global library's — found by the door, which loads
-each library material the project names (`door.named`). The name rule is checked here, where it
-can say what in a name breaks it, so the component still loads (projects.md § 3).
+A material is named so: `GLOBAL/<name>` names the global library's; any other name, the
+project's own first, then the global library's — found by the door, which loads each library
+material the project names (`door.named`). The name rule is checked here, where it can say what
+in a name breaks it, so the component still loads.
 
-The findings, each at its key (core.md § 10):
+The findings, each at its key:
 - `not-promised`: an assigned group the component does not promise — the groups it promises its
   choices;
 - `bad-name`, at `material`: a name the name rule refuses, saying what in it breaks the rule —
@@ -30,7 +29,7 @@ The findings, each at its key (core.md § 10):
 - `dataset-unchosen`, at `datasets.<property>`: a property provided by several datasets, none
   named — its datasets the choices; there is no default dataset.
 A material provides a property by the datasets held under it and under each of its equivalent
-forms (materials.md § 1; `material.answering`).
+forms (`material.answering`).
 """
 
 from __future__ import annotations
@@ -45,22 +44,22 @@ from femkit.materials.material import Material, answering
 from femkit.projects import door, names
 from femkit.projects.checking import Checking, Registration
 
-COMPONENT = "geometry.component"   # the schema key of the component whose table this is (projects.md § 4)
-TABLE = "assign"                   # the component's table holding the assignment (projects.md § 2)
+COMPONENT = "geometry.component"   # the schema key of the component whose table this is
+TABLE = "assign"                   # the component's table holding the assignment
 DATASETS = "datasets"              # an assignment's key naming the dataset each property uses
-#: The layout's object types of a component this check reads (projects.md § 4): its promised
-#: groups, its assignment; and a material's properties.
+#: The layout's object types of a component this check reads: its promised groups, its
+#: assignment; and a material's properties.
 GROUP, ASSIGNMENT, PROPERTY = "group", "assignment", "property"
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 LIBRARY_SECTION = "6-materials.md#your-librarys-materials--global"
 SEVERAL_DATASETS_SECTION = "6-materials.md#several-datasets-in-one-property"
 
 
 class Assignment(Model):
-    """The material of one group, and the dataset of each property that holds several
-    (materials.md § 5)."""
+    """The material of one group, and the dataset of each property that
+    holds several."""
 
     material: str = as_reference("the material, by name: the project's, else your global library's; "
                                  "`GLOBAL/<name>` for the library's", "material",
@@ -74,13 +73,13 @@ def table() -> Any:
     """The component's `[assign]` field: an `Assignment` for each group a material fills, keyed by
     the group."""
     return as_reference("the material that fills each group, keyed by the group", {"key": "group"},
-                        extra={"doc": "materials.md § 5"}, default_factory=dict)
+                        default_factory=dict)
 
 
 def check(checking: Checking, part: door.ProjectPart) -> Iterator[Issue]:
-    """The findings on a component's assignment (module docstring), from the check frame
-    (projects.md § 6): each assigned group one the component promises, and each material found —
-    the project's own, or the global library's — with the datasets it names."""
+    """The findings on a component's assignment (module docstring), from the check frame: each
+    assigned group one the component promises, and each material found — the project's own, or
+    the global library's — with the datasets it names."""
     opened = checking.opened
     promised = sorted(opened.layout.objects[GROUP].entries(part.data))
     kind = opened.layout.objects[PROPERTY].part
@@ -106,12 +105,12 @@ def check(checking: Checking, part: door.ProjectPart) -> Iterator[Issue]:
 
 
 def _nowhere(checking: Checking, part: door.ProjectPart, group: str, name: str, kind: str) -> Issue:
-    """A material in neither place a name is looked for (materials.md § 4): the project's own
-    materials — not for a `GLOBAL/` name — and the global library's, or none where the projects
-    root holds none yet, which the next `project new` makes. The name either place holds closest
-    to it, by its whole name or its last step — the place the name points at first — is what it
-    most likely meant, its right value, written as the choice would be; else the materials each
-    holds are its choices."""
+    """A material in neither place a name is looked for: the project's own materials — not for a
+    `GLOBAL/` name — and the global library's, or none where the projects root holds none yet,
+    which the next `project new` makes. The name either place holds closest to it, by its whole
+    name or its last step — the place the name points at first — is what it most likely meant,
+    its right value, written as the choice would be; else the materials each holds are
+    its choices."""
     opened = checking.opened
     listed = opened.libraries.get(kind)
     explicit = name.startswith(names.GLOBAL)
@@ -133,8 +132,8 @@ def _nowhere(checking: Checking, part: door.ProjectPart, group: str, name: str, 
 def _datasets(checking: Checking, part: door.ProjectPart, group: str, assignment: Assignment,
               loaded: Material) -> Iterator[Issue]:
     """The dataset of each property the material provides — held under it, or under an
-    equivalent form of it (materials.md § 1): named where it provides several, by the property
-    a formulation reads, and every name one it provides."""
+    equivalent form of it: named where it provides several, by the property a formulation
+    reads, and every name one it provides."""
     answered = answering(checking.properties, loaded.properties)
     for name, dataset in assignment.datasets.items():
         if name not in answered:

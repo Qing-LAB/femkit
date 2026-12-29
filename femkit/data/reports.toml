@@ -1,8 +1,8 @@
-# femkit's own report lines (web.md § 7.7): each line a result's report says of its own, and each
-# heading its next steps stand under, by the operation whose result says it, then by its key. Each is
-# a template of the core's grammar: a `{name}` is a value the message renderer fills, set apart by its
-# type — a name, a path, a value from a file — or said as it is — a count, a sentence's part (core.md
-# § 12). `schema check` loads it, each operation named one of femkit's.
+# femkit's own report lines: each line a result's report says of its own, and each heading its next
+# steps stand under, by the operation whose result says it, then by its key. Each is a template of the
+# core's grammar: a `{name}` is a value the message renderer fills, set apart by its type — a name, a
+# path, a value from a file — or said as it is — a count, a sentence's part. `schema check` loads it,
+# each operation named one of femkit's.
 schema = 1
 
 [lines."project.graph"]

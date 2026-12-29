@@ -1,5 +1,5 @@
-"""The run's messages (models.md § 9.1): how femkit's main loop for an engine whose input is a
-program tells its parser what it did — the one writer and the one reader of `messages.jsonl`.
+"""The run's messages: how femkit's main loop for an engine whose input is a program tells its
+parser what it did — the one writer and the one reader of `messages.jsonl`.
 
 The main loop and the library for the engine call it, each call one record:
 
@@ -15,28 +15,27 @@ The main loop and the library for the engine call it, each call one record:
     error(sentence)                   the run ends on an error, its sentence; the step running ends with it
     done()                            the main loop reached its end; the step running ends with it
 
-**One JSON record a line**, in the shape of femkit's event logs (core.md § 6): each record's
-`kind`, the moment it was written, `time`, as those logs write it — UTC, ISO 8601, to the second,
+**One JSON record a line**, in the shape of femkit's event logs: each record's `kind`, the moment
+it was written, `time`, as those logs write it — UTC, ISO 8601, to the second,
 `2026-11-24T09:30:00+00:00` — then its fields. An error's record holds its sentence written whole,
-`message`, and its data, `sentence`, its template and its values (core.md § 12). A step's record
-holds the seconds the step before it took, `seconds`, measured by the process's monotonic clock,
-none for the first; `error` and `done`
-hold the seconds of the step they end. Each record is flushed at once, so a reader sees every
-record a run stopped by a signal wrote whole. The file is a record of the run, as its log is: never
-a document of the documents module, which writes each document once, whole.
+`message`, and its data, `sentence`, its template and its values. A step's record holds the
+seconds the step before it took, `seconds`, measured by the process's monotonic clock, none for
+the first; `error` and `done` hold the seconds of the step they end. Each record is flushed at
+once, so a reader sees every record a run stopped by a signal wrote whole. The file is a record of
+the run, as its log is: never a document of the documents module, which writes each document
+once, whole.
 
 The reader, `records`, gives every complete record of a file, in order, and `records_of` those of
 a text, as the reading pass reads what a file gained: a last line cut short, by a run stopped while
-writing it, or not yet ended, is dropped, as the earlier tool drops a block with no end; none where
-the run wrote no file. `steps` gives each step with the seconds it took, as the run-status record
-holds them, the step a reading left running first; and, by the records it is told end a step, the
-solver phases, which an error does not end done (models.md § 9.1).
+writing it, or not yet ended, is dropped, a record counting once its line ends; none where the run
+wrote no file. `steps` gives each step with the seconds it took, as the run-status record holds
+them, the step a reading left running first; and, by the records it is told end a step, the solver
+phases, which an error does not end done.
 
-Standard library only, with no import of femkit's but `clock`, how femkit writes a moment (core.md
-§ 1), and the message renderer, `sentence` (core.md § 12): it travels with the main loop and every
-parser in a job, and they and femkit's own process import it by one name,
-`femkit.programs.engines.reporting` (framework.md §§ 1, 1.1; workflow.md § 2.1). A run of one process
-writes it; with ranks (not built), the first rank alone writes.
+Standard library only, with no import of femkit's but `clock`, how femkit writes a moment, and the
+message renderer, `sentence`: it travels with the main loop and every parser in a job, and they
+and femkit's own process import it by one name, `femkit.programs.engines.reporting`. A run of one
+process writes it; with ranks (not built), the first rank alone writes.
 """
 
 from __future__ import annotations
@@ -72,9 +71,9 @@ def start(engine: str, file: str) -> None:
 
 @contextmanager
 def of_set(engine: str, file: str) -> Iterator[None]:
-    """For a loop the engine runs (translation.md § 12.4): a set's own messages, ``file``, written anew
-    and started as a run's are, written to while the set runs; then closed, and the run's own taken
-    back, with the step they were running."""
+    """For a loop the engine runs: a set's own messages, ``file``, written anew and started as a run's
+    are, written to while the set runs; then closed, and the run's own taken back, with the step they
+    were running."""
     global _out, _since
     held = _out, _since
     _out, _since = open(file, "w", encoding="utf-8"), None
@@ -174,7 +173,7 @@ def steps(held: list[dict], running: str | None = None,
     ``time``: those the next record of a kind ``ended_by`` holds — the next step's, the error's or the
     end's, as the run-status record times them; none for a step a stopped run left running, or one
     whose end no such record holds. Where ``held`` are the records a run gained since a reading, the
-    step that reading left running, ``running``, comes first (models.md § 9.1)."""
+    step that reading left running, ``running``, comes first."""
     out: list[dict] = [{"name": running, "time": None}] if running is not None else []
     for r in held:
         if r.get("kind") in ended_by and out and out[-1]["time"] is None:

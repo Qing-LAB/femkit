@@ -1,10 +1,10 @@
-"""One door, then isolation, for every tier (testing.md §§ 4.1, 2).
+"""One door, then isolation, for every tier.
 
 A session the runner did not start is refused first, before femkit is imported or the machine
-asked anything (§ 4.1). Every test runs with a home of its own, `FEMKIT_HOME` (§ 2.1). Session
-canaries measure the person's real places (§ 2.2): their home, by what the run's own processes do
-there, a test that reached it failing as it ends; the others fingerprinted at the start and the end
-of the run, a difference failing the run in teardown, naming what changed.
+asked anything. Every test runs with a home of its own, `FEMKIT_HOME`. Session canaries measure
+the person's real places: their home, by what the run's own processes do there, a test that
+reached it failing as it ends; the others fingerprinted at the start and the end of the run, a
+difference failing the run in teardown, naming what changed.
 """
 
 from __future__ import annotations
@@ -37,18 +37,18 @@ from tools.testrun import code_now  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 
 # The person's real home — `FEMKIT_HOME` as the shell the run starts from sets it, else its default —
-# resolved once, before any isolation is set (§ 2.2).
+# resolved once, before any isolation is set.
 REAL_HOME, _ = dirs.home_source()
 
 
 def _asked() -> tuple[list[Path], list[Path], Path]:
-    """What the person's own package manager says, asked once before any isolation (envs.md § 3.1):
-    every environment of femkit's it names so, `femkit` and `femkit-<name>`, by its prefix; its list
-    of environments and its package caches, which it names too (`pkgs_dirs`); and the folder of the
+    """What the person's own package manager says, asked once before any isolation: every
+    environment of femkit's it names so, `femkit` and `femkit-<name>`, by its prefix; its list of
+    environments and its package caches, which it names too (`pkgs_dirs`); and the folder of the
     person's `femkit` link, as the record in their control environment names it, else `env
-    bootstrap`'s default (envs.md § 8.3). Nothing formed from where its executable lies. Where no manager is
-    named here, or it does not answer, the environments and manager canaries are disarmed, and say so,
-    and the link's folder is the default."""
+    bootstrap`'s default. Nothing formed from where its executable lies. Where no manager is named
+    here, or it does not answer, the environments and manager canaries are disarmed, and say so, and
+    the link's folder is the default."""
     ctx = Context.from_process()
     try:
         m = manager.resolve(ctx)
@@ -73,8 +73,8 @@ REAL_ENVIRONMENTS, REAL_MANAGER, REAL_LINK_FOLDER = _asked()
 
 @pytest.fixture(autouse=True)
 def stays_out_of_your_home(the_run_leaves_your_machine_alone):
-    """The home canary for each test (§ 2.2): what its process did inside the person's real home, or
-    a femkit it started there, fails it as it ends, naming each path or command."""
+    """The home canary for each test: what its process did inside the person's real home, or a
+    femkit it started there, fails it as it ends, naming each path or command."""
     reached = the_run_leaves_your_machine_alone
     start = len(reached)
     yield
@@ -86,7 +86,7 @@ def stays_out_of_your_home(the_run_leaves_your_machine_alone):
 
 @pytest.fixture(autouse=True)
 def isolated_dirs(tmp_path, monkeypatch):
-    """Every test's own home, `FEMKIT_HOME` (§ 2.1): the one mechanism every run apart from the
+    """Every test's own home, `FEMKIT_HOME`: the one mechanism every run apart from the
     person's uses; nothing else differs."""
     home = tmp_path / "femkit-home"
     home.mkdir()
@@ -97,11 +97,10 @@ def isolated_dirs(tmp_path, monkeypatch):
 @pytest.fixture
 def definitions(tmp_path) -> Path:
     """The shipped definitions copied into the test's own folder, and every context the kit makes
-    built by the one function, `Context.from_process`, with the copy (§ 2.1: "builds its context by
-    the same function with that folder"): a test edits a definition there, never a function of
-    femkit's, and writes only by the path returned here — never by one femkit forms, which would
-    reach the shipped files. A femkit process femkit itself starts — the page's server, a job's
-    walk — fills its own context from the shipped folder."""
+    built by the one function, `Context.from_process`, with the copy: a test edits a definition
+    there, never a function of femkit's, and writes only by the path returned here — never by one
+    femkit forms, which would reach the shipped files. A femkit process femkit itself starts — the
+    page's server, a job's walk — fills its own context from the shipped folder."""
     import shutil
     from tests import kit
     copy = tmp_path / "definitions"
@@ -148,8 +147,8 @@ CANARIES = {"link": _link, "environments": _environments,
 
 @pytest.fixture(scope="session", autouse=True)
 def the_run_leaves_your_machine_alone():
-    """The five canaries of § 2.2: the person's home, watched by the writer for the whole session in
-    this process — each test's part failed as it ends (`stays_out_of_your_home`), the rest here — and
+    """The five canaries: the person's home, watched by the writer for the whole session in this
+    process — each test's part failed as it ends (`stays_out_of_your_home`), the rest here — and
     their `femkit` link, their environments, the checkout and their own package manager, each
     fingerprinted before and after."""
     before = {name: _measure(name, read) for name, read in CANARIES.items()}

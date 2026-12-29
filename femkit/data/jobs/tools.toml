@@ -1,18 +1,17 @@
-# Where each tool runs — the run layer's one table (jobs.md § 1.3; ADR 0037 decisions 2–3). A
-# tool's place is a family of environments, by its name, or `engine`, a reserved name: the family of
-# the engine the study is prepared for. A family is the environments one definition makes: its plain
-# environment, named as its file, and its GPU environment, which its `[cuda]` part names (envs.md
-# § 3.5). Which of them a stage runs in is its job's (jobs.md § 1.3). Moving a tool is changing one
-# name here: it changes no stage, no record and no stage ID, since no stage's record holds where it
-# runs (workflow.md § 4). Nothing else says where a tool runs.
+# Where each tool runs — the run layer's one table. A tool's place is a family of environments, by
+# its name, or `engine`, a reserved name: the family of the engine the study is prepared for. A
+# family is the environments one definition makes: its plain environment, named as its file, and
+# its GPU environment, which its `[cuda]` part names. Which of them a stage runs in is its job's.
+# Moving a tool is changing one name here: it changes no stage, no record and no stage ID, since no
+# stage's record holds where it runs. Nothing else says where a tool runs.
 
-# Each stage kind: the study's table its stages ask their resources of (jobs.md § 1.2), whether a
-# stage of it runs one process (§ 1.1), whether it adds its table's wall to its job's (§ 1.2), and,
-# where its tool is the kind itself or the engine, the family it runs in. A kind whose tool an
-# engine's route names finds its place among the meshers or the converters below.
+# Each stage kind: the study's table its stages ask their resources of, whether a stage of it runs
+# one process, whether it adds its table's wall to its job's, and, where its tool is the kind
+# itself or the engine, the family it runs in. A kind whose tool an engine's route names finds its
+# place among the meshers or the converters below.
 
 # The component's script, under femkit's check: the geometry is shared by every engine and belongs
-# to none, so `engine` means nothing for it (ADR 0016: "a mesh depends on no engine").
+# to none, so `engine` means nothing for it.
 [kinds.geometry]
 runs = "gmsh"
 resources = "meshing.resources"
@@ -31,9 +30,8 @@ one_process = true
 runs = "engine"
 resources = "solve.resources"
 
-# Each engine's read, where meshio and NumPy read what the solve wrote (workflow.md § 2.4). It asks
-# the solve's table, whose wall covers one set's solve and its read together: a read adds no wall
-# of its own (jobs.md § 1.2).
+# Each engine's read, where meshio and NumPy read what the solve wrote. It asks the solve's table,
+# whose wall covers one set's solve and its read together: a read adds no wall of its own.
 [kinds.read]
 runs = "toolbox"
 resources = "solve.resources"
@@ -41,15 +39,14 @@ one_process = true
 wall = false
 
 # femkit's runner of an output translator, which runs each translator's translate.py where
-# observe.py runs, with the packages the project lists (workflow.md § 2.4), asking the table its
-# observe stages ask.
+# observe.py runs, with the packages the project lists, asking the table its observe stages ask.
 [kinds.translate]
 runs = "toolbox"
 resources = "observe.resources"
 one_process = true
 
 # femkit's observe program, which runs each observables part's observe.py with the packages the
-# project lists (models.md §§ 2, 5.2).
+# project lists.
 [kinds.observe]
 runs = "toolbox"
 resources = "observe.resources"
@@ -68,14 +65,14 @@ netgen = "ngsolve"
 elmergrid = "elmer"
 readgmsh = "ngsolve"
 
-# Each engine: the family it runs in, by its definition's name (jobs.md § 1.3).
+# Each engine: the family it runs in, by its definition's name.
 [engines]
 elmer = "elmer"
 ngsolve = "ngsolve"
 
 # femkit's own programs that run in an environment, by their names in programs.toml: prep's
-# definitions program in `model_prep`, which takes no project's packages (models.md § 3); `web
-# build`'s npm, `web test`'s runner and the web server's child in `web`.
+# definitions program in `model_prep`, which takes no project's packages; `web build`'s npm,
+# `web test`'s runner and the web server's child in `web`.
 [programs]
 definitions = "model_prep"
 npm = "web"

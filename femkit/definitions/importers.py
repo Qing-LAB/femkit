@@ -1,25 +1,24 @@
 """`femkit/data/importers/<source>.toml`: how another library's files map onto femkit's material
-format (materials.md § 7) — one file per source, its stem the source's ID, the key the property
-list's `names` holds the source's name for a property under (materials.md § 1). Declared as data
-and read by `femkit/materials/importer.py`: a new source is a new file, never a branch in code.
+format — one file per source, its stem the source's ID, the key the property list's `names`
+holds the source's name for a property under. Declared as data and read by
+`femkit/materials/importer.py`: a new source is a new file, never a branch in code.
 
-A declaration states every key a file may hold (materials.md § 7): the format its files are
-written in; the variable their data is written in and the unit the source writes it in; where
-each fact a dataset states stands in a file — its citation, its notes (under today's name or an
-older one), its conditions, its records and each record's type and range; each other key a file
-may hold at its top, which femkit does not map, with what it can state; the addresses a link to
-a DOI opens with; each condition the source states, with the variable it is a value of and its
-unit; and each record type it maps, onto a table — the property, by the source's name for it,
-the key holding its rows, its columns and convention — or onto a dispersion model of femkit's
-list — the key holding its coefficients, and the parameters they give, in order, each with the
-unit the source writes it in. Loading refuses a variable, a model, a parameter or a unit that
-the variables, the models or the unit table do not hold, a condition that is no field a dataset
-states (`dispersion.CONDITIONS`), and a table's columns that do not fit its convention; the catalogue
-refuses a table's property that the property list's `names` do not give the source exactly once
-(`property_of`).
+A declaration states every key a file may hold: the format its files are written in; the variable
+their data is written in and the unit the source writes it in; where each fact a dataset states
+stands in a file — its citation, its notes (under today's name or an older one), its conditions, its
+records and each record's type and range; each other key a file may hold at its top, which femkit
+does not map, with what it can state; the addresses a link to a DOI opens with; each condition the
+source states, with the variable it is a value of and its unit; and each record type it maps, onto a
+table — the property, by the source's name for it, the key holding its rows, its columns and
+convention — or onto a dispersion model of femkit's list — the key holding its coefficients, and the
+parameters they give, in order, each with the unit the source writes it in. Loading refuses a
+variable, a model, a parameter or a unit that the variables, the models or the unit table do not
+hold, a condition that is no field a dataset states (`dispersion.CONDITIONS`), and a table's columns
+that do not fit its convention; the catalogue refuses a table's property that the property list's
+`names` do not give the source exactly once (`property_of`).
 
 Its model lives here, beside the property list's and the dispersion list's, since the catalogue
-that loads it sits below the `materials` package that owns the rule (framework.md § 1)."""
+that loads it sits below the `materials` package that owns the rule."""
 
 from __future__ import annotations
 
@@ -35,7 +34,7 @@ from femkit.definitions.properties import Property
 
 
 class Keys(Model):
-    """Where a file of the source states each fact a dataset holds (materials.md § 7)."""
+    """Where a file of the source states each fact a dataset holds."""
 
     references: str = Field(description="the key, at the file's top, holding the source's citation, which becomes the "
                                         "dataset's `source`")
@@ -53,8 +52,7 @@ class Keys(Model):
 class ImportedValue(Model):
     """A value as the source writes it: the variable it is a value of, and its unit."""
 
-    name: str = Field(description="the variable, by its name among the variables",
-                      json_schema_extra={"doc": "materials.md § 2"})
+    name: str = Field(description="the variable, by its name among the variables")
     unit: str = as_quantity("the unit the source writes it in, of the variable's dimension", "unit")
 
 
@@ -63,24 +61,21 @@ class ImportedCondition(ImportedValue):
     holds at — and its unit."""
 
     name: Literal[CONDITIONS] = Field(description="the variable, by its name among the variables: the field of a "
-                                                  "dataset it becomes",
-                                      json_schema_extra={"doc": "materials.md § 3"})
+                                                  "dataset it becomes")
 
 
 class TableRecord(Model):
-    """A record type that becomes a table (materials.md § 3): one row per line, the variable then
-    the values, each number separated by space."""
+    """A record type that becomes a table: one row per line, the variable then the values, each
+    number separated by space."""
 
     property: str = Field(description="the property it gives, by the source's name for it in femkit's list of "
-                                      "material properties",
-                          json_schema_extra={"doc": "materials.md § 1"})
+                                      "material properties")
     data: str = Field(description="the key, in the record, holding its rows")
     columns: list[str] = Field(min_length=1, max_length=2,
                                description="each column after the variable, by its name in the table's first row: "
                                            "one for real data, two for complex")
     convention: Convention = Field(description="the convention its values are written in")
-    interpolation: Literal["linear"] = Field(description="how the table is read between two rows",
-                                             json_schema_extra={"doc": "material-data.md § 5"})
+    interpolation: Literal["linear"] = Field(description="how the table is read between two rows")
 
     def holds(self) -> tuple[str, ...]:
         """The keys a record of this type holds, besides its type and its range."""
@@ -88,12 +83,11 @@ class TableRecord(Model):
 
 
 class ModelRecord(Model):
-    """A record type that becomes a dispersion model's dataset (materials.md §§ 2, 3): its
-    coefficients, numbers separated by space, give the model's parameters in order, then each
-    term of a list it sums, term after term."""
+    """A record type that becomes a dispersion model's dataset: its coefficients, numbers
+    separated by space, give the model's parameters in order, then each term of a list it
+    sums, term after term."""
 
-    model: str = Field(description="the dispersion model it becomes, by its name in femkit's list of models",
-                       json_schema_extra={"doc": "materials.md § 2"})
+    model: str = Field(description="the dispersion model it becomes, by its name in femkit's list of models")
     coefficients: str = Field(description="the key, in the record, holding its coefficients")
     parameters: dict[str, str] = as_quantity("the model's parameters the first coefficients give, in order, each with "
                                              "the unit the source writes it in", "unit")
@@ -123,8 +117,8 @@ Record = Annotated[Union[tuple(Annotated[model, Tag(key)] for key, model in MAPS
 
 
 class Importer(Model):
-    """`importers/<source>.toml`: one source's files and how they map onto femkit's material format
-    (materials.md § 7)."""
+    """`importers/<source>.toml`: one source's files and how they map onto femkit's
+    material format."""
 
     description: str = Field(description="the source and its files, in one plain sentence")
     format: Literal["yaml"] = Field(description="the format its files are written in")
@@ -170,9 +164,9 @@ class Importer(Model):
 
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of the dispersion file, where ``context`` gives it, `dispersion`, with the
-        `units` its units are read by — a check between files (definitions.md § 2.2): each variable one
-        of its variables, in a unit of its dimension; each model one of its models, every parameter and
-        term given and no other, in a unit of a dimension the model allows (materials.md § 7)."""
+        `units` its units are read by — a check between files: each variable one of its variables, in
+        a unit of its dimension; each model one of its models, every parameter and term given and no
+        other, in a unit of a dimension the model allows."""
         units: Units | None = context.get("units")
         dispersion: Dispersion | None = context.get("dispersion")
         if dispersion is None:
@@ -248,6 +242,6 @@ def _model(at: tuple, record: ModelRecord, units: Units | None, dispersion: Disp
 
 
 def property_of(properties: Mapping[str, Property], source: str, name: str) -> list[str]:
-    """Every property the property list's `names` gives ``source``'s name ``name`` (materials.md
-    § 1): the one an importer's table gives, when there is exactly one."""
+    """Every property the property list's `names` gives ``source``'s name ``name``: the one an
+    importer's table gives, when there is exactly one."""
     return [p for p, listed in properties.items() if listed.names.get(source) == name]

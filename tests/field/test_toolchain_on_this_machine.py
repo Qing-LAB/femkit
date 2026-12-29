@@ -1,5 +1,4 @@
-"""Each engine environment's toolchain on this machine, with its real manager (envs.md §§ 4.1,
-3.3; testing.md § 1).
+"""Each engine environment's toolchain on this machine, with its real manager.
 
 For each, the environment's packages are solved by the install's own `create` step — into an
 environment the manager keeps by a name of the test's own, never one of the person's femkit
@@ -24,10 +23,9 @@ from tests.kit import rewrite, shipped
 def test_each_environments_toolchain_is_proven_on_this_machine(name, tmp_path, definitions):
     """Fails if, on this machine, an engine's environment cannot compile, link and run a program
     in each language its toolchain names, or build and run an MPI program on two ranks: that
-    engine's build here would then fail later, deep inside a configure (envs.md § 3.3: "Proven
-    before any source is fetched"). Or if the lock this machine's manager exports is saved in
-    another form than `@EXPLICIT` and one package URL a line, so its header reaches a later create
-    from it (envs.md § 4.1 `lock`: "the form every manager's `create --file` reads")."""
+    engine's build here would then fail later, deep inside a configure. Or if the lock this
+    machine's manager exports is saved in another form than `@EXPLICIT` and one package URL a
+    line, so its header reaches a later create from it."""
     rewrite(definitions / "naming.toml", 'other = "femkit-{name}"', 'other = "femkit-fieldtest-{name}"')
     c = Context.from_process(definitions)               # the test's context, its own definitions
     t = install.target(c, name)

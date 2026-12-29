@@ -1,15 +1,17 @@
-"""How femkit writes a moment (core.md § 1): UTC, ISO 8601, to the second — in every record,
-event log and server log line — and reads one back from a record (`from_stamp`); and the one moment
-for a name, `moment_name`: UTC to the microsecond, safe in any file system — an operation's folder,
-a trash entry, a demo's `replaced/<moment>/` — each taken when its step runs, never held by a plan
-(api.md § 3). Standard library only, as core.md § 1 says why."""
+"""How femkit writes a moment: UTC, ISO 8601, to the second — in every record, event log and server
+log line — and reads one back from a record (`from_stamp`); and the one moment for a name,
+`moment_name`: UTC to the microsecond, safe in any file system — an operation's folder, a trash
+entry, a demo's `replaced/<moment>/` — each taken when its step runs, never held by a plan.
+Standard library only: the web server's supervisor
+and a program inside an environment write moments
+by it too."""
 
 from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
 
-#: The one moment for a name (core.md § 1): UTC to the microsecond, no `:` in it.
+#: The one moment for a name: UTC to the microsecond, no `:` in it.
 NAME_FORMAT = "%Y%m%dT%H%M%S.%fZ"
 #: What a moment for a name reads as, whole.
 NAME = re.compile(r"\d{8}T\d{6}\.\d{6}Z")
@@ -37,7 +39,7 @@ def from_stamp(text: str) -> datetime | None:
 
 def moment_name(moment: datetime | None = None) -> str:
     """``moment`` — now, when none is given — as a name holds it: `20261124T093000.123456Z`, UTC to
-    the microsecond, safe in any file system (core.md § 1)."""
+    the microsecond, safe in any file system."""
     return (moment or now()).astimezone(timezone.utc).strftime(NAME_FORMAT)
 
 

@@ -1,4 +1,4 @@
-"""The generic command-line adapter (api.md § 4).
+"""The generic command-line adapter.
 
 Every command is built from the registry: its options from the request model,
 its help from the docstring and field descriptions, ending once with the chapter
@@ -39,22 +39,21 @@ from femkit.registry import offered, operations
 # ------------------------------------------------------------ fields to params
 
 def _manual(op: Operation) -> str | None:
-    """The chapter of the manual that explains the command of ``op``, as its verb names it (api.md
-    § 2); None for a test's own."""
+    """The chapter of the manual that explains the command of ``op``, as its verb names it; None
+    for a test's own."""
     return op.verb.manual
 
 
 def _context(handed: Context | None) -> Context:
-    """One invocation's context (api.md § 2.4): the one the command line was handed, made fresh — a
-    test's, with definitions of its own (testing.md § 2.1) — else the process's, the shipped
-    definitions."""
+    """One invocation's context: the one the command line was handed, made fresh — a test's, with
+    definitions of its own — else the process's, the shipped definitions."""
     return handed.fresh() if handed is not None else Context.from_process()
 
 
 class _Option(click.Option):
-    """A request field's option, its help the field's (api.md § 4.1), made when it is shown: the
-    names a declaration holds are read then, in that invocation's context, never when the command
-    is built (core.md § 2, `choices`)."""
+    """A request field's option, its help the field's, made when it is shown: the names a
+    declaration holds are read then, in that invocation's context, never when the command is
+    built (`choices`)."""
 
     def __init__(self, decls: list[str], field: FieldInfo, handed: Context | None, **attrs: Any) -> None:
         super().__init__(decls, **attrs)
@@ -66,8 +65,8 @@ class _Option(click.Option):
 
 
 def _param(name: str, field: FieldInfo, handed: Context | None) -> click.Parameter:
-    """A field's parameter (api.md § 4.1). It takes the words as typed — no type, nothing
-    required — so every problem with them is the request model's, said as it is typed
+    """A field's parameter. It takes the words as typed — no type, nothing required — so
+    every problem with them is the request model's, said as it is typed
     (`Operation.request_from`)."""
     s = commandline.spelling(name, field)
     if s.kind == "argument":   # its usage says what the request requires, which click is not asked to check
@@ -82,7 +81,7 @@ def _param(name: str, field: FieldInfo, handed: Context | None) -> click.Paramet
 
 def _help(op: Operation, ctx: Context) -> str:
     """The command's help: the operation's docstring, then each argument with its field's help —
-    a positional argument has no help of its own (api.md § 4.1) — under ``ctx``'s definitions."""
+    a positional argument has no help of its own — under ``ctx``'s definitions."""
     arguments = [(name.upper(), described(field, ctx)) for name, field in op.request.model_fields.items()
                  if commandline.spelling(name, field).kind == "argument"]
     if not arguments:
@@ -94,7 +93,7 @@ def _help(op: Operation, ctx: Context) -> str:
 
 class _Ending:
     """A command's or a group's help, ending with the chapter of the manual that explains it — a
-    command's its verb's, a group's the table's (api.md § 4) — read when the help is shown."""
+    command's its verb's, a group's the table's — read when the help is shown."""
 
     manual: str | None = None
 
@@ -117,8 +116,8 @@ class _Command(_Ending, click.Command):
 
 
 class _Group(_Ending, click.Group):
-    """A command group: its one sentence and its chapter, as the table of command groups gives them
-    (api.md § 6); none for a group of a test's own."""
+    """A command group: its one sentence and its chapter, as the table of command groups gives
+    them; none for a group of a test's own."""
 
     def __init__(self, name: str, row: CommandGroup | None) -> None:
         super().__init__(name, help=row.sentence if row is not None else None)
@@ -126,17 +125,16 @@ class _Group(_Ending, click.Group):
 
 
 def _again(op: Operation, req: Any, to: Path | None = None) -> str:
-    """The command that asked for ``req``, as a person types it (api.md § 4.4) — with ``to``, its
-    own `--to`."""
+    """The command that asked for ``req``, as a person types it — with ``to``, its own `--to`."""
     words = commandline.words(op.name, op.request, req.model_dump(mode="json", exclude_defaults=True))
     flag = commandline.declared().options.to_file.flags[0]
     return commandline.typed(words) + (f" {flag} {shlex.quote(str(to))}" if to is not None else "")
 
 
 def _request(op: Operation, values: dict, ctx: Context) -> Any:
-    """The request from the words given, validated by the request model alone (api.md § 4.1); a
-    field given none is left to the model: its default, or its refusal as missing — the one
-    refusal of a bad request, which the page's routes give too (`Operation.request_from`)."""
+    """The request from the words given, validated by the request model alone; a field given
+    none is left to the model: its default, or its refusal as missing — the one refusal of a
+    bad request, which the page's routes give too (`Operation.request_from`)."""
     data = {}
     for name in op.request.model_fields:
         value = values.get(name)
@@ -151,23 +149,23 @@ def _request(op: Operation, values: dict, ctx: Context) -> Any:
 # ------------------------------------------------------------------- output
 
 def _tag(operation: str) -> str:
-    """An operation's tag as the command line writes it, `group verb` (api.md § 4.4)."""
+    """An operation's tag as the command line writes it, `group verb`."""
     return " ".join(commandline.verb_words(operation))
 
 
 def _tagged(tag: str, message: str) -> str:
-    """The text with its first line tagged `[group verb]` (api.md § 4.4)."""
+    """The text with its first line tagged `[group verb]`."""
     first, _, rest = message.partition("\n")
     return f"[{tag}] {first}" + (f"\n{rest}" if rest else "")
 
 
 def _emit(as_json: bool, model: Result | Plan, tag: str) -> None:
-    """A result, or a plan — under `--json`, the one plan answer the page's `/plan` gives too
-    (api.md § 4.4)."""
+    """A result, or a plan — under `--json`, the one plan answer the page's `/plan`
+    gives too."""
     if as_json:
         click.echo((PlanAnswer.of(model) if isinstance(model, Plan) else model).model_dump_json(indent=2))
     elif isinstance(model, Result) and model.report.blocks[:1] and isinstance(model.report.blocks[0], view.Code):
-        click.echo(model.text())   # text to copy as it is, untagged (web.md § 7.7)
+        click.echo(model.text())   # text to copy as it is, untagged
     else:
         click.echo(_tagged(tag, model.text()))
 
@@ -194,13 +192,12 @@ def last_line(log: Path) -> str:
 
 
 class TerminalObserver:
-    """Progress to stderr, so stdout holds only the result (api.md § 4.4): each operation says how many steps it has and where its logs are; each
-    step is numbered, says what it does, and ends with its outcome and how long it took, the
-    heading it stands under said once, above the first of the steps after it that share it; a
-    step that did not finish shows where its log is and how the log ends. An operation run
-    inside another's step is indented under it. On a terminal, a running step whose log it
-    was told of shows one live line — its time so far and its log's last line — rewritten in
-    place and erased before anything else is printed."""
+    """Progress to stderr, so stdout holds only the result: each operation says how many steps it has and
+    where its logs are; each step is numbered, says what it does, and ends with its outcome and how long it
+    took, the heading it stands under said once, above the first of the steps after it that share it; a step
+    that did not finish shows where its log is and how the log ends. An operation run inside another's step is
+    indented under it. On a terminal, a running step whose log it was told of shows one live line — its time
+    so far and its log's last line — rewritten in place and erased before anything else is printed."""
 
     def __init__(self, live: bool | None = None) -> None:
         self.runs: list[dict] = []  # one per operation in progress, innermost last
@@ -305,13 +302,14 @@ def _read(is_list: bool) -> Any:
 
 
 def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> dict[str, Any]:
-    """Ask one question on the terminal (api.md § 3.1): the request fields its answer gives — none
-    for an empty answer, which is no answer; for a list a flag states empty (`Ask.empty`), the
-    answer `none` gives that flag alone, as the question says. An answer is checked as it is given:
-    one holding characters that are not text — an arrow or erase key the terminal passed through —
-    or one the request refuses is said, visibly, and asked again."""
+    """Ask one question on the terminal: the request fields its answer gives — none for an empty
+    answer, which is no answer; for a list a flag states empty (`Ask.empty`), the answer `none`
+    gives that flag alone, as the question says. An answer is checked as it is given: one holding
+    characters that are not text — an arrow or erase key the terminal passed through — or one the
+    request refuses is said, visibly, and asked again."""
     is_list = commandline.spelling(ask.key, op.request.model_fields[ask.key]).many
-    words, warning = commandline.declared().words, commandline.declared().marks.warning      # its mark, a finding's (api.md § 4.4)
+    words, warning = commandline.declared().words, commandline.declared().marks.warning      # its mark,
+                                                                                             # a finding's
     hints = [*([words.lines] if is_list else []),
              *([str(say(words.empty, none=words.none, says=Sentence.plain(ask.empty.says)))] if ask.empty else []),
              words.no_answer]
@@ -324,7 +322,7 @@ def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> dict[str, Any]:
         if given is None:
             return {}
         if bad := [v for v in (given if is_list else [given]) if not v.isprintable()]:
-            said = say(words.not_text, answer=bad[0])                 # the keys as their escapes (core.md § 12)
+            said = say(words.not_text, answer=bad[0])                 # the keys as their escapes
             click.echo(f"  {warning} {said}; {words.again}", err=True)
             continue
         none = ask.empty is not None and (given if is_list else [given]) == [words.none]
@@ -395,13 +393,13 @@ def _execute(op: Operation, values: dict, handed: Context | None) -> int:
         _emit(as_json, outcome, tag)
         return 0 if outcome.ok() else 1
     except Refusal as exc:
-        try:   # the one answer every surface gives, each next step checked as an action (core.md § 9)
+        try:   # the one answer every surface gives, each next step checked as an action
             answer = view.RefusalAnswer.of(exc)
         except Exception as defect:
             return _defect(defect, as_json)
         if as_json:
             click.echo(answer.model_dump_json(indent=2))
-        else:   # the findings it rests on before its sentence (core.md § 9)
+        else:   # the findings it rests on before its sentence
             words = commandline.declared().words
             lines = [str(say(words.refused, reason=answer.sentence))] + text.next_block(words.instead, answer.next)
             click.echo("\n".join([*text.findings(answer.issues), _tagged(tag, "\n".join(lines))]), err=True)
@@ -411,8 +409,8 @@ def _execute(op: Operation, values: dict, handed: Context | None) -> int:
 
 
 def _defect(exc: Exception, as_json: bool) -> int:
-    """A defect or an unavailable system (core.md § 9): the surface's one report of it, its log named
-    where it has one, and under `--json` one document (api.md § 4.2)."""
+    """A defect or an unavailable system: the surface's one report of it, its log named where it has
+    one, and under `--json` one document."""
     click.echo(traceback.format_exc(), err=True)
     if getattr(exc, "femkit_log", None):
         click.echo(str(say(commandline.declared().words.log, path=Path(exc.femkit_log))), err=True)
@@ -422,10 +420,10 @@ def _defect(exc: Exception, as_json: bool) -> int:
 
 
 def _destination(op: Operation, given: str | None, dry_run: bool, again: str) -> Path | None:
-    """Where the command line writes the file an operation's outcome is (api.md §§ 2.3, 4.2): its own
-    option `--to`, by its path from the folder the command runs in, `~` expanded — required but with
-    `--dry-run`, and never over anything there: the one function that owns the destination, asked
-    before the plan is shown. None for an operation whose outcome is no file, or a dry run."""
+    """Where the command line writes the file an operation's outcome is: its own option `--to`, by
+    its path from the folder the command runs in, `~` expanded — required but with `--dry-run`, and
+    never over anything there: the one function that owns the destination, asked before the plan is
+    shown. None for an operation whose outcome is no file, or a dry run."""
     if not op.files or dry_run:
         return None
     own = commandline.declared().options.to_file
@@ -442,7 +440,7 @@ def _destination(op: Operation, given: str | None, dry_run: bool, again: str) ->
 def _outside(op: Operation, plan: Plan, to: Path, again: str) -> None:
     """``to`` refused where it lies inside a folder the file is made from (`Operation.sources`) —
     the zip would land in what it is made from — once the plan is made, before it is shown, the
-    command again with a place outside: the same name in the home folder (api.md § 4.2)."""
+    command again with a place outside: the same name in the home folder."""
     real = Path(os.path.realpath(to))
     held = next((s for s in op.sources(plan) if real.is_relative_to(os.path.realpath(s))), None)
     if held is not None:
@@ -463,8 +461,8 @@ def _there(to: Path, again: str) -> Refused:
 
 def _write(op: Operation, outcome: FileOutcome, to: Path, again: str) -> None:
     """The file ``outcome`` is, streamed into ``to`` as it is made, whole or not at all, never over
-    a file that came there meanwhile (api.md § 2.3); a source changed since it was planned refuses
-    it, nothing written, the command again its next step. ``again``: the command without `--to`."""
+    a file that came there meanwhile; a source changed since it was planned refuses it, nothing
+    written, the command again its next step. ``again``: the command without `--to`."""
     try:
         persist.write_stream(to, op.stream(outcome), replace=False)
     except FileExistsError:
@@ -478,15 +476,15 @@ def _write(op: Operation, outcome: FileOutcome, to: Path, again: str) -> None:
 
 
 def _own() -> list[commandline.OwnOption]:
-    """The command line's own options, as its declaration gives them (api.md § 4.2)."""
+    """The command line's own options, as its declaration gives them."""
     options = commandline.declared().options
     return [getattr(options, name) for name in type(options).model_fields]
 
 
 def _command(verb: str, op: Operation, handed: Context | None) -> click.Command:
-    """An operation's command (api.md § 4.1): a parameter for each field of its request, then the
-    command line's own options; a command with an argument whose words may begin with `-` takes a
-    word it does not know as an option for that argument, as click's own setting does."""
+    """An operation's command: a parameter for each field of its request, then the command line's
+    own options; a command with an argument whose words may begin with `-` takes a word it does
+    not know as an option for that argument, as click's own setting does."""
     options = commandline.declared().options
     fields = op.request.model_fields
     params = [_param(name, field, handed) for name, field in fields.items()]
@@ -503,11 +501,11 @@ def _command(verb: str, op: Operation, handed: Context | None) -> click.Command:
 
 
 def build(ops: dict[str, Operation] | None = None, *, ctx: Context | None = None) -> click.Group:
-    """femkit's command line: one group per name prefix, one command per operation (api.md § 4) —
-    femkit's own group, `""`, holding the commands of none — each group's sentence and chapter the
-    table of command groups' (api.md § 6), read under ``ctx``'s definitions. Each invocation's context
-    is the process's (`Context.from_process`); handed ``ctx`` — a test's, made by the same function
-    with definitions of its own (testing.md § 2.1) — each is that one made fresh."""
+    """femkit's command line: one group per name prefix, one command per operation — femkit's own
+    group, `""`, holding the commands of none — each group's sentence and chapter the table of
+    command groups', read under ``ctx``'s definitions. Each invocation's context is the process's
+    (`Context.from_process`); handed ``ctx`` — a test's, made by the same function with
+    definitions of its own — each is that one made fresh."""
     offering = offered(ops if ops is not None else operations(), "cli")
     rows = catalogue.groups(_context(ctx))
     root = _Group(commandline.COMMAND, rows.get(""))
@@ -525,4 +523,4 @@ def build(ops: dict[str, Operation] | None = None, *, ctx: Context | None = None
 
 
 def main() -> None:
-    build()(prog_name=commandline.COMMAND)  # the form every printed command uses (api.md § 4.4)
+    build()(prog_name=commandline.COMMAND)  # the form every printed command uses

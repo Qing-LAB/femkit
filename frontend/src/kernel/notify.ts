@@ -1,6 +1,6 @@
-// The one notification stack (web.md § 9.2): what applied; what failed. A view says what
-// happened; the stack is drawn once, by the shell. How many notices stay at once is the
-// declaration's (`notices`); how long a notice stays, the theme's.
+// The one notification stack: what applied; what failed. A view says what happened; the
+// stack is drawn once, by the shell. How many notices stay at once is the declaration's
+// (`notices`); how long a notice stays, the theme's.
 
 import type { Sentence } from "../generated/schemas";
 import { store } from "./store";

@@ -1,4 +1,4 @@
-"""Atomic writes and reads (core.md § 4). Every file femkit writes goes through here."""
+"""Atomic writes and reads. Every file femkit writes goes through here."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ def write_stream(path: Path, source: IO[bytes] | Iterable[bytes], accept: Callab
     """``source`` — a file object, or blocks of bytes — read to its end into ``path``, whole or not
     at all: it takes ``path``'s place only when ``accept`` takes the written file — an upload whose
     digest matches; False otherwise. ``replace``: over a file there; without it, never over
-    anything there, a `FileExistsError` (core.md § 4)."""
+    anything there, a `FileExistsError`."""
 
     def fill(fh: IO) -> None:
         if hasattr(source, "read"):
@@ -113,7 +113,7 @@ def copy_file(source: Path, path: Path) -> Path:
 def append_text(path: Path, text: str) -> None:
     """``text`` added at the end of ``path`` — a log's lines, an event log's record — its folders
     made; what was there stays. The one appender: flushed and fsynced before it returns, so what
-    it added outlives the process (core.md §§ 4, 6)."""
+    it added outlives the process."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", encoding="utf-8") as fh:
@@ -188,12 +188,12 @@ def _inside(folder: Path, rel: str) -> Path:
 def copy_tree(source: Path, path: Path, only: Iterable[str] | None = None, *,
               beside: Mapping[str, bytes] | None = None, into: bool = False) -> Path:
     """A copy of the folder ``source`` at ``path``, which is not there yet: copied beside it and
-    renamed in, whole — an interrupted copy leaves nothing at ``path`` (core.md § 4). ``only``:
-    just these files, each by its POSIX path from ``source``, in the folders that hold them;
-    ``beside``: files written with them, each by its POSIX path with its bytes — a demo's record.
-    ``into``: the files ``only`` names copied into ``path``, a folder there already, each written
-    over what is there, whole, as `copy_file` writes it. The one copy of a template's files:
-    `project new`'s, a demo placed and replaced (projects.md § 7)."""
+    renamed in, whole — an interrupted copy leaves nothing at ``path``. ``only``: just these
+    files, each by its POSIX path from ``source``, in the folders that hold them; ``beside``:
+    files written with them, each by its POSIX path with its bytes — a demo's record. ``into``:
+    the files ``only`` names copied into ``path``, a folder there already, each written over what
+    is there, whole, as `copy_file` writes it. The one copy of a template's files:
+    `project new`'s, a demo placed and replaced."""
     if into:
         for rel in only or ():
             copy_file(_inside(source, rel), _inside(path, rel))
@@ -220,7 +220,7 @@ def copy_tree(source: Path, path: Path, only: Iterable[str] | None = None, *,
 def write_folder(path: Path, files: Mapping[str, bytes]) -> Path:
     """A new folder at ``path``, which is not there yet, holding ``files`` — each by its POSIX path
     from it, with its bytes: written beside it and renamed in, whole, as `copy_tree` copies — an
-    interrupted write leaves nothing at ``path`` (core.md § 4)."""
+    interrupted write leaves nothing at ``path``."""
 
     def fill(fresh: Path) -> None:
         fresh.mkdir()
@@ -234,11 +234,11 @@ def write_folder(path: Path, files: Mapping[str, bytes]) -> Path:
 def move(source: Path, path: Path, *, replace: bool = True) -> Path:
     """The file or folder ``source`` renamed to ``path``: one rename on one file system, so a reader
     finds it whole at one place or the other, and its bytes are never read or written again — never
-    a copy, which would be a second, non-atomic way to write (core.md § 4). ``replace``: over what
-    is there, a file; without it, never over anything there — a project renamed, moved to the
-    trash or restored (projects.md § 7), each under its names' locks — a `FileExistsError` where
-    something is. Across file systems a rename is impossible: refused, `Refused` · `cross-device`,
-    naming both, which a plan finds first (`one_rename`)."""
+    a copy, which would be a second, non-atomic way to write. ``replace``: over what is there, a
+    file; without it, never over anything there — a project renamed, moved to the trash or
+    restored, each under its names' locks — a `FileExistsError` where something is. Across file
+    systems a rename is impossible: refused, `Refused` · `cross-device`, naming both, which a plan
+    finds first (`one_rename`)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if not replace and (path.exists() or path.is_symlink()):
@@ -260,7 +260,7 @@ def _cross_device(source: Path, path: Path) -> Refused:
 def one_rename(source: Path, path: Path) -> None:
     """Whether moving ``source`` to ``path`` is one rename — both on one file system, as the
     nearest folder that holds ``path`` is — refused, `Refused` · `cross-device`, naming both,
-    where it is not: what a plan of a move finds before it is applied (projects.md § 7)."""
+    where it is not: what a plan of a move finds before it is applied."""
     there = nearest_existing(Path(path).parent)
     if there is not None and os.lstat(source).st_dev != os.stat(there).st_dev:
         raise _cross_device(Path(source), Path(path))
@@ -268,7 +268,7 @@ def one_rename(source: Path, path: Path) -> None:
 
 def read_stream(path: Path, block: int = BLOCK) -> Iterator[bytes]:
     """A file's bytes in blocks, never whole — a download may be larger than memory — opened
-    without following a link: a link at ``path`` is an `OSError` (core.md § 4)."""
+    without following a link: a link at ``path`` is an `OSError`."""
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     with os.fdopen(fd, "rb") as fh:
         while chunk := fh.read(block):
@@ -291,10 +291,10 @@ class ZipEntry:
         return len(self.link.encode("utf-8")) if self.link is not None else self.size
 
 
-# A zip as `zip_stream` makes it (core.md § 4): every entry stored and ZIP64 whatever its size — a local
-# header with its ZIP64 extra, the bytes as read, a ZIP64 data descriptor with the CRC computed on the
-# way, then the central directory, each record with its ZIP64 extra, and the ZIP64 end records — so
-# every byte that is not a file's own is fixed by the names and the sizes (APPNOTE 4.3, 4.5.3).
+# A zip as `zip_stream` makes it: every entry stored and ZIP64 whatever its size — a local header with
+# its ZIP64 extra, the bytes as read, a ZIP64 data descriptor with the CRC computed on the way, then
+# the central directory, each record with its ZIP64 extra, and the ZIP64 end records — so every byte
+# that is not a file's own is fixed by the names and the sizes (APPNOTE 4.3, 4.5.3).
 _ZIP_VERSION = 45                                   # ZIP64 (APPNOTE 4.4.3)
 _ZIP_MADE_BY = (3 << 8) | _ZIP_VERSION              # on Unix: an entry's mode, a link's among them, is read
 _ZIP_FLAGS = 0x0808                                 # names in UTF-8; a data descriptor after each entry
@@ -305,20 +305,20 @@ _ZIP_FILE, _ZIP_LINK = (stat.S_IFREG | 0o644) << 16, (stat.S_IFLNK | 0o777) << 1
 
 def zip_size(entries: Iterable[ZipEntry]) -> int:
     """The exact length of the zip `zip_stream` makes of ``entries``, from their names and sizes
-    alone — known before a byte is read (core.md § 4): what a plan shows, and a download's
+    alone — known before a byte is read: what a plan shows, and a download's
     `Content-Length`."""
     return _ZIP_END + sum(_ZIP_LOCAL + _ZIP_DESCRIPTOR + _ZIP_CENTRAL + 2 * len(e.name.encode("utf-8")) + e.length
                           for e in entries)
 
 
 def zip_stream(entries: Iterable[ZipEntry], cut: Callable[[Path, int], None] | None = None) -> Iterator[bytes]:
-    """The zip of ``entries``, made as their files are read and written nowhere (core.md § 4): each
-    entry stored, not compressed, so its length is `zip_size` exactly; a file read in blocks without
-    following a link, and a link stored as one. A file shorter when it is read than when it was
-    measured ends it there, short of its length — `PlanStale` · `changed-since`, naming it: a
-    download reads as failed and a file written from it is not written, never a short zip taken for
-    whole. A file longer is sent cut at its measured size, so the length stays exact, and handed to
-    ``cut`` with that size."""
+    """The zip of ``entries``, made as their files are read and written nowhere: each entry stored,
+    not compressed, so its length is `zip_size` exactly; a file read in blocks without following a
+    link, and a link stored as one. A file shorter when it is read than when it was measured ends it
+    there, short of its length — `PlanStale` · `changed-since`, naming it: a download reads as
+    failed and a file written from it is not written, never a short zip taken for whole. A file
+    longer is sent cut at its measured size, so the length stays exact, and handed to ``cut`` with
+    that size."""
     central: list[bytes] = []
     offset = 0
     for entry in entries:
@@ -365,8 +365,8 @@ def zip_stream(entries: Iterable[ZipEntry], cut: Callable[[Path, int], None] | N
 
 
 def zip_members(data: bytes) -> dict[str, bytes] | None:
-    """Each file a zip holds, by its POSIX path in it, with its bytes, in the zip's order (core.md
-    § 4): the one reader of a zip, beside its one writer; None for bytes that are no zip."""
+    """Each file a zip holds, by its POSIX path in it, with its bytes, in the zip's order: the one
+    reader of a zip, beside its one writer; None for bytes that are no zip."""
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             return {name: z.read(name) for name in z.namelist() if not name.endswith("/")}
@@ -375,10 +375,9 @@ def zip_members(data: bytes) -> dict[str, bytes] | None:
 
 
 def zip_bytes(files: Mapping[str, bytes]) -> bytes:
-    """The zip of ``files``, each by its POSIX path in it with its bytes, in their order (core.md
-    § 4): each stored, readable by all, and dated alike, the first moment a zip can hold — so the same
-    files make the same bytes, wherever and whenever it is made. femkit's zip of programs is made so
-    (jobs.md § 1.1)."""
+    """The zip of ``files``, each by its POSIX path in it with its bytes, in their order: each stored,
+    readable by all, and dated alike, the first moment a zip can hold — so the same files make the
+    same bytes, wherever and whenever it is made. femkit's zip of programs is made so."""
     held = io.BytesIO()
     with zipfile.ZipFile(held, "w", zipfile.ZIP_STORED) as z:
         for name, data in files.items():
@@ -445,7 +444,7 @@ def write_json(path: Path, data: Any, *, private: bool = False) -> Path:
 def canonical_sha256(data: Any) -> str:
     """The SHA-256 of ``data``'s canonical JSON — keys sorted, no whitespace, UTF-8 — so two
     spellings of one value give one digest: the one digest of a value, as `sha256` is of a file
-    (a case's ID, a fingerprint, a plan's digest, a part's files; models.md § 5.3)."""
+    (a case's ID, a fingerprint, a plan's digest, a part's files)."""
     return digest(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
 
 
@@ -469,7 +468,7 @@ def write_toml(path: Path, data: dict) -> Path:
 def link(path: Path, target: str) -> Path:
     """A symbolic link at ``path`` to ``target`` — a path relative to the link's folder, or an
     absolute one — made beside it and renamed into place whole: how `env bootstrap` makes the
-    `femkit` link (envs.md § 8.3)."""
+    `femkit` link."""
     path = Path(path)
     part = path.with_name(f".{path.name}.link")
     if part.is_symlink() or part.exists():
@@ -486,9 +485,9 @@ def read_json(path: Path) -> Any:
 
 
 def json_value(text: str) -> Any:
-    """A JSON text read already — one of femkit's outputs a project's door reads (projects.md § 6),
-    a server's answer, a program's arguments, a request an address carries — as plain Python;
-    a ValueError saying why for one that is not JSON. femkit's one reader of a JSON text, a file's
+    """A JSON text read already — one of femkit's outputs a project's door reads, a server's
+    answer, a program's arguments, a request an address carries — as plain Python; a ValueError
+    saying why for one that is not JSON. femkit's one reader of a JSON text, a file's
     by `read_json`."""
     return json.loads(text)
 
@@ -563,8 +562,8 @@ def open_private(path: Path, mode: str) -> IO:
 #
 # `config.toml` keeps its comments, its order and its layout through every edit `config set`
 # makes: read as a document, changed key by key, written whole and atomically. A project's
-# files are only read so: a part's text as its file holds it (projects.md § 6). A template's
-# keys are read with the comments above them, their help (projects.md § 7).
+# files are only read so: a part's text as its file holds it. A template's keys are read
+# with the comments above them, their help.
 
 Key = tuple[str, ...]
 #: A TOML text read as a document: its comments, its order and its layout kept.
@@ -573,10 +572,10 @@ TOMLDocument = tomlkit.TOMLDocument
 
 def exact_number(text: str) -> Decimal | float:
     """A TOML float, from the text the person wrote — `0.1`, `-3.0`, `1e-9`, `1_000.5` — as the
-    exact rational it states, a decimal held exactly: `0.1` is 1/10, never a binary float's value
-    (core.md § 11, "Exact"). TOML's `inf` and `nan` state no rational, and stay the binary floats
-    they name, which no number of a quantity is. The one reading of a TOML number's text: every
-    declared file's floats reach their model through it (`schema.load_text`)."""
+    exact rational it states, a decimal held exactly: `0.1` is 1/10, never a binary float's
+    value. TOML's `inf` and `nan` state no rational, and stay the binary floats they name, which
+    no number of a quantity is. The one reading of a TOML number's text: every declared file's
+    floats reach their model through it (`schema.load_text`)."""
     held = Decimal(text)
     return held if held.is_finite() else float(text)
 
@@ -589,8 +588,7 @@ def read_document(path: Path, empty: str = "") -> TOMLDocument:
 
 def toml_document(text: str) -> TOMLDocument:
     """A TOML text as `read_document` reads a file, its comments and order kept — the door's text a
-    person typed, read here alone (core.md § 4); a ValueError, with why, for a text that is not
-    TOML."""
+    person typed, read here alone; a ValueError, with why, for a text that is not TOML."""
     try:
         return tomlkit.parse(text)
     except tomlkit.exceptions.ParseError as exc:
@@ -631,7 +629,7 @@ def document_set(doc: Any, key: Key, value: Any) -> None:
     """``key`` set to ``value``, every table on the way made when absent. A table set over a
     table already there is changed in place, key by key — a key the value leaves out removed —
     so its form, its order and its comments stay; a key not there yet goes directly under the
-    line that shows it commented out, so it stands under its help (config.md § 3.2)."""
+    line that shows it commented out, so it stands under its help."""
     parent = _parent(doc, key, create=True)
     held = parent.get(key[-1]) if hasattr(parent, "get") else None
     if isinstance(value, dict) and isinstance(held, (tomlkit.items.Table, tomlkit.items.InlineTable)):
@@ -670,7 +668,7 @@ def _merge(table: Any, value: dict) -> None:
 @dataclass(frozen=True)
 class KeyComment:
     """A key or table header a TOML text writes, or shows commented out, and the comment lines
-    directly above it (projects.md § 7)."""
+    directly above it."""
 
     path: Key        # its keys from the text's root, as TOML reads them: `("numerics", "solver", "kind")`
     line: int        # its line, from 1
@@ -687,11 +685,11 @@ _WRITES = re.compile(rf'\s*(\[\[?)?\s*((?:{_PART})(?:\s*\.\s*(?:{_PART}))*)\s*(?
 
 def key_comments(text: str) -> list[KeyComment]:
     """Every key and table header ``text`` writes or shows commented out, in order, each with
-    the comment above it — the one reader of a template's help (projects.md § 7). The comment
-    lines directly above a key, with no blank line between, are its help; a comment line that
-    reads as a TOML key or table header is itself a key, shown — on one line — under its help;
-    a comment followed by a blank line is the text's prose. A shown header heads the shown keys
-    after it, until a key is set; a key's path is the table it stands in and its own keys."""
+    the comment above it — the one reader of a template's help. The comment lines directly
+    above a key, with no blank line between, are its help; a comment line that reads as a TOML
+    key or table header is itself a key, shown — on one line — under its help; a comment
+    followed by a blank line is the text's prose. A shown header heads the shown keys after it,
+    until a key is set; a key's path is the table it stands in and its own keys."""
     lines = text.splitlines()
     found: list[KeyComment] = []
     table: Key = ()
@@ -729,9 +727,9 @@ def key_comments(text: str) -> list[KeyComment]:
 def head(text: str) -> str:
     """The prose ``text`` opens with, read as `key_comments` reads a key's comment: its comment
     lines before its first blank line, each without its `#`, joined by single spaces — a
-    template's head, which names its chapter of the manual (projects.md § 7). Nothing where those
-    lines stand directly above a key, set or shown commented out, whose help they are, or where the
-    text opens with none."""
+    template's head, which names its chapter of the manual. Nothing where those lines stand
+    directly above a key, set or shown commented out, whose help they are, or where the text opens
+    with none."""
     said: list[str] = []
     for line in (held.strip() for held in text.splitlines()):
         if not line:
@@ -746,8 +744,8 @@ _STEP = re.compile(rf'\s*(?:\.\s*)?(?:({_PART})|\[(\d+)\])')
 
 
 def _steps(key: str) -> tuple[str | int, ...] | None:
-    """A key path as a file writes it (core.md § 2: `builds[1].options`, `axes."mesh:fine:size"`) as
-    its steps: each key as TOML reads it, each list's item by its index; None where it is none."""
+    """A key path as a file writes it (`builds[1].options`, `axes."mesh:fine:size"`) as its steps:
+    each key as TOML reads it, each list's item by its index; None where it is none."""
     steps: list[str | int] = []
     at = 0
     while at < len(key):
@@ -764,7 +762,7 @@ def key_line(text: str, key: str) -> int | None:
     """The line, from 1, a TOML text writes the key ``key`` at — a key path as a file writes it — or,
     where it writes no line of its own for it (a key of an inline table, a key its table leaves out),
     the line of the nearest key or table along its path that it writes: where a finding at that key
-    is opened (core.md § 10). None where it writes none of them."""
+    is opened. None where it writes none of them."""
     steps = _steps(key) if key else None
     if not steps:
         return None
@@ -836,7 +834,7 @@ def _inline(value: Any) -> Any:
 @dataclass(frozen=True)
 class CommentedKey:
     """A key a person's file leaves unset, shown commented out under its help with ``value`` as
-    what it would take — an empty table: its header alone (projects.md § 7)."""
+    what it would take — an empty table: its header alone."""
 
     value: Any
 
@@ -844,19 +842,19 @@ class CommentedKey:
 @dataclass(frozen=True)
 class Inline:
     """A table written on its key's line, `{value = 0.5, unit = "um"}` — a quantity, as a person
-    writes one (core.md § 11) — never under a header of its own."""
+    writes one — never under a header of its own."""
 
     value: Mapping[str, Any]
 
 
 def commented_text(data: Mapping[str, Any], comment: Callable[[Key], str | None], prose: str = "") -> str:
-    """``data``, plain values, as the TOML text of a file a person reads and edits as their own
-    (projects.md § 7) — what `key_comments` reads back: ``prose``'s lines first, each a comment,
-    and a blank line; then each key under ``comment(path)``, its path from the root as
-    `key_comments` gives it — a list's index left out — as one comment line, none where it
-    gives None; a table under its own header, a list of tables each table under its own, an
-    `Inline` one on its key's line; a `CommentedKey` value commented out. A blank line stands before
-    each key at the top and each header; the keys of one table follow each other."""
+    """``data``, plain values, as the TOML text of a file a person reads and edits as their own —
+    what `key_comments` reads back: ``prose``'s lines first, each a comment, and a blank line; then
+    each key under ``comment(path)``, its path from the root as `key_comments` gives it — a list's
+    index left out — as one comment line, none where it gives None; a table under its own header, a
+    list of tables each table under its own, an `Inline` one on its key's line; a `CommentedKey`
+    value commented out. A blank line stands before each key at the top and each header; the keys of
+    one table follow each other."""
     doc = tomlkit.document()
     for line in prose.splitlines():
         doc.add(tomlkit.comment(line))
@@ -926,7 +924,7 @@ def read_text(path: Path) -> str | None:
 
 def read_bytes(path: Path) -> bytes | None:
     """A file's bytes, or None when no file is there: looked at by opening it, never by asking whether
-    it is there, so a read resting on its absence notes it (api.md § 2.4)."""
+    it is there, so a read resting on its absence notes it."""
     try:
         with open(path, "rb") as fh:
             return fh.read()
@@ -936,7 +934,7 @@ def read_bytes(path: Path) -> bytes | None:
 
 def sha256(path: Path) -> str | None:
     """A file's sha256 over its bytes, read a block at a time, or None when no file is there — looked
-    at by opening it (`read_bytes`): the one digest of a file (core.md § 4)."""
+    at by opening it (`read_bytes`): the one digest of a file."""
     try:
         fh = open(path, "rb")
     except _NO_FILE:

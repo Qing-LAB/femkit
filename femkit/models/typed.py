@@ -1,6 +1,6 @@
-"""One typed value (models.md § 3): a definition's and an observable's alike — the type of its
-numbers and its unit, declared once here, and the one rule its unit follows; and the one typed model
-of a variable the one store holds, `Stored`, which each file of the store is read by (`StoredFile`).
+"""One typed value: a definition's and an observable's alike — the type of its numbers and its unit,
+declared once here, and the one rule its unit follows; and the one typed model of a variable the one
+store holds, `Stored`, which each file of the store is read by (`StoredFile`).
 
 - `type`: `int` (a whole number, a count), `float` (a 64-bit double) or `complex` (a pair of
   them);
@@ -11,14 +11,14 @@ of a variable the one store holds, `Stored`, which each file of the store is rea
 `unit_said` is that rule's one reading: the unit's dimension, or why it does not read — said at the
 key `unit` of whichever table declares the value.
 
-**Read by one typed model** (models.md § 3): every variable the one reader reads
-(`schema.read_record`) is a `Stored` — its dimensions, its attributes by the store's names, its
-values — and each file's model, a study's kept values and a case's observables, builds on
-`StoredFile`, which reads the coordinates by the writer's one rule (`store.coordinates`,
-`store.along`). A file missing what its `schema` promises does not read, and says why: a variable
-without its `units` or its `declared_unit`; one that is no coordinate without its `long_name` or its
-`declared_type`; and, where the file says so (`EVERY_DIMENSION`), a dimension of a value with no
-coordinate along it. No reader puts a unit in place of one that is missing.
+**Read by one typed model**: every variable the one reader reads (`schema.read_record`) is a
+`Stored` — its dimensions, its attributes by the store's names, its values — and each file's model,
+a study's kept values and a case's observables, builds on `StoredFile`, which reads the coordinates
+by the writer's one rule (`store.coordinates`, `store.along`). A file missing what its `schema`
+promises does not read, and says why: a variable without its `units` or its `declared_unit`; one
+that is no coordinate without its `long_name` or its `declared_type`; and, where the file says so
+(`EVERY_DIMENSION`), a dimension of a value with no coordinate along it. No reader puts a unit in
+place of one that is missing.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ ONE = "1"   # the unit of a plain number, an `int`'s alone
 
 
 class Typed(Model):
-    """A typed value's declaration (models.md § 3): the type of its numbers and its unit."""
+    """A typed value's declaration: the type of its numbers and its unit."""
 
     type: Type = Field(description="the number's type")
     unit: str = as_quantity("its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`", "unit")
@@ -56,8 +56,8 @@ class UnitSaid(NamedTuple):
 
 
 def unit_said(units: Units, typed: Typed, name: str) -> UnitSaid:
-    """``typed``'s unit, read by the unit table (core.md § 11): its dimension; or, said of the value
-    ``name``, why it does not read, or why an `int`'s is not `1` — a count has no unit."""
+    """``typed``'s unit, read by the unit table: its dimension; or, said of the value ``name``, why
+    it does not read, or why an `int`'s is not `1` — a count has no unit."""
     try:
         one = units.unit(typed.unit)
     except UnitError as exc:
@@ -71,8 +71,8 @@ def unit_said(units: Units, typed: Typed, name: str) -> UnitSaid:
 # ------------------------------------------------------------------ a variable of the one store, read
 
 class Stored(Model):
-    """One variable of a file of the one store, as the one reader reads it (models.md § 3): its
-    dimensions, its attributes by the store's names, and its values."""
+    """One variable of a file of the one store, as the one reader reads it: its dimensions, its
+    attributes by the store's names, and its values."""
 
     dimensions: list[str] = Field(description="the dimensions its values lie over; none for one number")
     attributes: dict[str, str] = Field(description="its attributes, by the one store's names: its `units`, the SI "
@@ -84,20 +84,20 @@ class Stored(Model):
 
 
 #: What every variable of a file of the store carries, and what each one that is no coordinate carries
-#: beside it, by the store's names (models.md § 3).
+#: beside it, by the store's names.
 EVERY = (store.UNITS, store.DECLARED_UNIT)
 VALUE = (store.LONG_NAME, store.DECLARED_TYPE)
 
 
 class StoredFile(Model):
-    """A file of the one store, read by the one reader (models.md § 3; core.md § 4): each variable by
-    its name, a `Stored`, held to what its `schema` promises when it is read; its coordinates read by
-    the writer's one rule. ``EVERY_DIMENSION``: whether each dimension of a value must have a
-    coordinate along it, as a case's observables' must."""
+    """A file of the one store, read by the one reader: each variable by its name, a `Stored`, held
+    to what its `schema` promises when it is read; its coordinates read by the writer's one rule.
+    ``EVERY_DIMENSION``: whether each dimension of a value must have a coordinate along it, as a
+    case's observables' must."""
 
     EVERY_DIMENSION: ClassVar[bool] = False
-    #: How its bytes read: by the store's one reader, which `schema.read_record` hands them to
-    #: (core.md § 4), so the core imports nothing above it to read the store.
+    #: How its bytes read: by the store's one reader, which `schema.read_record` hands them
+    #: to, so the core imports nothing above it to read the store.
     READER: ClassVar = staticmethod(store.read)
 
     variables: dict[str, Stored] = Field(description="each variable, by its name")
@@ -124,8 +124,8 @@ class StoredFile(Model):
 
     @model_validator(mode="after")
     def _promised(self) -> "StoredFile":
-        """What its `schema` promises, each variable held to it (models.md § 3), each problem at the
-        variable it is of."""
+        """What its `schema` promises, each variable held to it, each problem at the variable it
+        is of."""
         held = self.coordinates()
         problems = []
         for name, v in self.variables.items():

@@ -1,11 +1,10 @@
 # Where the run layer's table runs each engine's read and a project's translate.py and observe.py
-# scripts (workflow.md § 2.4; models.md § 5.2; ADR 0025 decision 5; jobs.md § 1.3): numpy, scipy,
-# matplotlib, the netCDF4 library and xarray, through which the one store writes (decision 6), and
-# meshio, to read what an engine wrote. A tool environment (envs.md § 3.6): conda-forge packages
-# alone, nothing built, no engine. It takes the packages a project lists in its project file's one
-# `packages` list (models.md § 2). What translate.py and observe.py may import is what this file
-# lists under `modules`, with the modules its own project's packages declare. A default: every
-# study's read, and every project's translators and observables, run here.
+# scripts: numpy, scipy, matplotlib, the netCDF4 library and xarray, through which the one store
+# writes, and meshio, to read what an engine wrote. A tool environment: conda-forge packages
+# alone, nothing built, no engine. It takes the packages a project lists in its project file's
+# one `packages` list. What translate.py and observe.py may import is what this file lists under
+# `modules`, with the modules its own project's packages declare. A default: every study's read,
+# and every project's translators and observables, run here.
 description = "numpy, scipy, matplotlib, netCDF4, xarray and meshio: where engine reads, translate.py and observe.py run"
 version = "1.7.4"
 version_command = ["python", "-c", "import netCDF4; print(netCDF4.__version__)"]

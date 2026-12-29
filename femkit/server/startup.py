@@ -1,10 +1,9 @@
 """What `serve start` and `serve restart` load before anything detaches or is signalled, beyond
-the server's own checks (web.md § 4): each declared file the child loads before it serves. The
-project layout, bound to the part schemas registered at femkit's start — what the child opens
-every project with (projects.md § 6) — is this domain's own to name, as it lies below it; the
-page's declaration (web.md § 8.1), which names every domain's operations, lives above it, so the
-registry hands it here when femkit starts (api.md § 6), as it hands the part schemas to the
-door, and this domain imports nothing above it."""
+the server's own checks: each declared file the child loads before it serves. The project
+layout, bound to the part schemas registered at femkit's start — what the child opens every
+project with — is this domain's own to name, as it lies below it; the page's declaration, which
+names every domain's operations, lives above it, so the registry hands it here when femkit
+starts, as it hands the part schemas to the door, and this domain imports nothing above it."""
 
 from __future__ import annotations
 
@@ -23,7 +22,7 @@ class Load:
 
     what: str                     # what a person calls it: "the page's declaration"
     code: str                     # the refusal's code when it does not load
-    load: Callable[[Context], Any]   # loads it under the context's definitions (definitions.md § 2.2); a
+    load: Callable[[Context], Any]   # loads it under the context's definitions; a
                                      # `DefinitionError`, naming the file, when it does not
     next: tuple[actions.Action, ...]      # what a person may do instead
 

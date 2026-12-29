@@ -1,5 +1,5 @@
 """The materials domain's request models: every input its operations take, apart from the code
-that runs them, so a next step can name one without importing that code (web.md § 7.2)."""
+that runs them, so a next step can name one without importing that code."""
 
 from __future__ import annotations
 
@@ -10,17 +10,17 @@ from femkit.core.commandline import ARGUMENT
 from femkit.core.schema import Model
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 IMPORT_SECTION = "6-materials.md#importing-from-refractiveindexinfo--material-import"
 
 
 class ImportRequest(Model):
     """A new material from another source's file, in the global library or a project's
-    `materials/` (materials.md § 7): exactly one of the two, `library` or `project` (`either`),
-    which the request's door holds (`operations.paired`)."""
+    `materials/`: exactly one of the two, `library` or `project` (`either`), which the
+    request's door holds (`operations.paired`)."""
 
     source: str = Field(description="where the file comes from",
-                        json_schema_extra={**ARGUMENT, "doc": "materials.md § 7", "choices": "importers",
+                        json_schema_extra={**ARGUMENT, "choices": "importers",
                                            "manual": IMPORT_SECTION})
     file: str = Field(description="the file to import, by its path",
                       json_schema_extra=ARGUMENT)

@@ -1,4 +1,4 @@
-"""The core building blocks (core.md)."""
+"""The core building blocks."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ LAMP_OFF = actions.Verb("lamp.off", LampOff, on_machine=False, effect="changes",
 @pytest.fixture(autouse=True)
 def _toy_verbs():
     """The toy operations this module's machines name, handed to the vocabulary as femkit's start hands
-    its own (api.md § 6): an action's verb is looked up by its name as its next step is built."""
+    its own: an action's verb is looked up by its name as its next step is built."""
     with kit.own_verbs(LAMP_OFF):
         yield
 LAMP = states.Binding("lamp", {"bulb": lambda f: f.bulb, "power": lambda f: f.power, "switch": lambda f: f.switch,
@@ -106,8 +106,8 @@ def test_a_machine_declared_as_data_observes_by_its_first_rule_that_holds_and_of
     """Fails if a machine read from its table observes by any rule but the first whose condition
     holds over the named facts — `and`, `or`, `not` and parentheses as written — or offers other
     next steps than its table's: an operation with its request filled from the subject, a value
-    the subject leaves unset left out — each value read from the subject's facts — a shell line
-    (core.md § 7)."""
+    the subject leaves unset left out — each value read from the subject's facts — a
+    shell line."""
     m = lamp(tmp_path)
     facts = dict(bulb=True, power=True, switch=False, timer=False)
     assert m.observe(LampFacts(**{**facts, "bulb": False})) == "broken"
@@ -123,15 +123,13 @@ def test_a_machine_declared_as_data_observes_by_its_first_rule_that_holds_and_of
     assert caught.value.next == ()
 
 
-#: The lamp's table with a row of `off` that names neither an operation nor a shell line (core.md § 7).
+#: The lamp's table with a row of `off` that names neither an operation nor a shell line.
 NEITHER = TABLE.replace("[actions.off]\n", '[actions.off]\nrest = { describe = "nothing to do" }\n')
 
 
 def test_an_action_of_neither_operation_nor_shell_is_allowed_and_never_a_next_step(tmp_path):
     """Fails if a row naming neither an operation nor a shell line is offered as a next step, or is
-    not allowed — its request refused (core.md § 7: "neither: the action is allowed, and asks nothing
-    of a person. It is never offered as a next step; what is done there is the machine's
-    `[does]`")."""
+    not allowed — its request refused."""
     m = lamp(tmp_path, NEITHER)
     off, facts = m.states("off"), LampFacts(bulb=True, power=False, switch=False, timer=False)
     assert m.observe(facts) is off and m.next(off, facts) == ()
@@ -142,10 +140,7 @@ def test_an_action_of_neither_operation_nor_shell_is_allowed_and_never_a_next_st
 def test_a_tables_action_asks_the_fills_its_row_declares_each_its_fields_whole_fill(tmp_path):
     """Fails if a state table's action does not ask, before it runs, the values its row's `fills`
     names — each its request field's whole fill, one the request does not require marked so, to be
-    left unset at will — or its request holds a value for one (core.md § 7:
-    "`fills`: the fields of its request that it asks of the person before it runs. Each is its
-    field's whole fill. A field the request does not require may be left unset at will"; web.md
-    § 7.2)."""
+    left unset at will — or its request holds a value for one."""
     m = lamp(tmp_path, TABLE.replace('request = { lamp = "{name}", dim = true }',
                                      'request = { lamp = "{name}", dim = true }\nfills = ["room"]'))
     facts = LampFacts(bulb=True, power=True, switch=False, timer=False)
@@ -225,7 +220,7 @@ def test_a_state_past_the_machines_own_is_the_other_machines_with_its_actions_an
     """Fails if, where none of its own rules holds, a machine past another does not observe that
     machine's state over the facts its binding hands it — with that machine's actions, its next
     steps' values read from the facts handed, and its word — or its own states lose their own
-    actions and words (core.md § 7: `past`, `[shows]`)."""
+    actions and words."""
     m = porch(tmp_path)
     broken = m.observe(PorchFacts(bulb=False, down=True, name="hall"))
     assert broken is m.states.broken and m.word(broken) == "needs attention"
@@ -242,8 +237,8 @@ def test_a_state_past_the_machines_own_is_the_other_machines_with_its_actions_an
         m.require(live, "report", PorchFacts(bulb=True, down=False, name="hall"), "hall")
 
 
-#: The lamp's `on` and the grid's `dark` each saying in their table's own words what they do not allow
-#: (core.md § 7, `[refuses.<state>]`).
+#: The lamp's `on` and the grid's `dark` each saying in their table's own words what they do
+#: not allow.
 LAMP_REFUSES = TABLE + '\n[refuses.on]\ncode = "lamp-lit"\ndescribe = "{name} is lit: switch it off first"\n'
 GRID_REFUSES = GRID + '\n[refuses.dark]\ncode = "grid-down"\ndescribe = "the grid of {feeder} is down"\n'
 
@@ -252,8 +247,7 @@ def test_a_state_refuses_what_it_does_not_allow_in_its_own_tables_words_its_next
     """Fails if an action a state does not allow is refused other than with its table's
     `[refuses.<state>]` — its code, its sentence with each value the subject gives put in, the
     state's next steps — a state down the `past` chain in other words than its own table's, over
-    the facts handed to it, or a state that declares none with other than `not-allowed` (core.md
-    § 7: "`[refuses.<state>]` a state's own words for what it does not allow")."""
+    the facts handed to it, or a state that declares none with other than `not-allowed`."""
     m = lamp(tmp_path, LAMP_REFUSES)
     on, facts = m.states("on"), LampFacts(bulb=True, power=True, switch=False, timer=False, name="hall-1")
     with refused(Refused, "lamp-lit", "hall-1") as caught:
@@ -281,11 +275,11 @@ READS_MORE = states.Binding("porch_more", {"bulb": lambda f: f.bulb}, drawn=True
 
 
 #: The porch's own tasks, each with its sentence, `tell` done only where its guard holds over the
-#: porch's facts (core.md § 7, `[tasks]`).
+#: porch's facts.
 PORCH_TASKS = PORCH + ('\n[tasks.tell]\ndescribe = "tells the house it is out"\nwhen = "loud"\n'
                        '\n[tasks.log]\ndescribe = "logs it"\n')
 #: What the porch's operation does in each state — its own, and each of the grid it is past, every
-#: one named: an empty list where it does none (core.md § 7, `[does]`).
+#: one named: an empty list where it does none.
 PORCH_DOES = PORCH_TASKS + '\n[does]\nbroken = ["log"]\ndark = ["tell", "log"]\nlive = []\n'
 
 
@@ -306,10 +300,7 @@ def test_what_a_machine_does_in_a_state_is_its_tables_list_each_task_where_its_g
     is not the list of its own tasks `[does]` gives that very state, each kept only where its
     guard, a condition over the machine's own facts, holds; or a state given an empty list is not
     told from one whose tasks are all guarded off: the code refuses in the first and does nothing
-    in the second (core.md § 7, `[does]`: "each of its states, with the tasks its code does there,
-    or an empty list where it does none"; "`Machine.does(state, facts)` gives a state's tasks, with
-    each task's guard applied. Where the table lists no task, code does nothing and refuses, naming
-    the state; `Machine.idle(state)` tells such a state")."""
+    in the second."""
     m = porch(tmp_path, GRID, PORCH_DOES, LOUD_BINDING)
 
     def facts(**more) -> LoudFacts:
@@ -356,9 +347,7 @@ def chained(tmp_path):
 def test_does_names_every_state_down_a_past_chain_and_gives_their_tasks_in_them(tmp_path):
     """Fails if a machine's `[does]` must not, or may not, name the states of a table further down
     its `past` chain than the one it names, or does not give its tasks in them, each where its
-    guard holds — while the next steps there stay that table's actions (core.md § 7, `[does]`:
-    "For a machine `past` another, each state of the tables down the `past` chain is listed too";
-    "Every other state is named")."""
+    guard holds — while the next steps there stay that table's actions."""
     m = chained(tmp_path)
     loud = LoudFacts(bulb=True, down=True, name="hall", loud=True)
     dark = m.observe(loud)
@@ -369,7 +358,7 @@ def test_does_names_every_state_down_a_past_chain_and_gives_their_tasks_in_them(
 
 
 #: A relay of lamps: one waits while the lamp it takes its power from is off, and its next steps are
-#: that lamp's (core.md § 7, `[next_from.<state>]`).
+#: that lamp's.
 RELAY = """\
 [states]
 waiting = "the lamp it takes its power from is out"
@@ -413,10 +402,7 @@ def relay(tmp_path):
 def test_a_states_next_steps_declared_from_another_subject_are_that_subjects(tmp_path):
     """Fails if a state the table declares `[next_from.<state>]` for does not give, as its next
     steps, those of the subject the binding hands by that name — observed by the same machine,
-    down any number of such states — rather than its own actions, or a branch in code (core.md
-    § 7, `[next_from.<state>]`: "a state whose next steps are another subject's. The binding hands
-    that subject by that name"; "They stand in place of the state's actions, never beside them"; "a
-    waiting stage's those of the stage it waits on")."""
+    down any number of such states — rather than its own actions, or a branch in code."""
     m = relay(tmp_path)
     lit = RelayFacts(name="c")
     one, two = RelayFacts(name="b", source=lit), RelayFacts(name="a", source=RelayFacts(name="b", source=lit))
@@ -429,9 +415,7 @@ def test_a_states_next_steps_declared_from_another_subject_are_that_subjects(tmp
 def test_a_state_whose_binding_hands_no_subject_for_its_facts_offers_its_own_actions(tmp_path):
     """Fails if a state the table declares `[next_from.<state>]` for offers, where the binding hands
     no such subject for its facts, nothing rather than its own actions — or, where it hands one, its
-    own actions beside that subject's (core.md § 7, `[next_from.<state>]`: "They stand in place of
-    the state's actions, never beside them. Where the binding hands no such subject, the state's own
-    actions stand")."""
+    own actions beside that subject's."""
     path = tmp_path / "relay.toml"
     path.write_text(once(RELAY, "[actions.waiting]\n", '[actions.waiting.off]\ndescribe = "switch it off"\n'
                                                         'operation = "lamp.off"\nrequest = { lamp = "{name}" }\n'))
@@ -443,7 +427,7 @@ def test_a_state_whose_binding_hands_no_subject_for_its_facts_offers_its_own_act
     assert [a.call.request for a in m.next(m.observe(mains), mains)] == [{"lamp": "a"}]
 
 
-#: The registered operations a table's actions are held to, as `schema check` hands them (core.md § 7).
+#: The registered operations a table's actions are held to, as `schema check` hands them.
 OPERATIONS = {LAMP_OFF.name: LAMP_OFF.request}
 
 
@@ -579,12 +563,8 @@ def test_a_state_table_breaking_its_rules_is_refused_at_its_key(tmp_path, tables
     it, one that does not load, or one its binding hands no facts; a `[does]` naming other than
     every state of its own and down its `past` chain, a task its `[tasks]` lacks, or a state's name
     two tables of the chain share; a `[next_from]` of no state, or of a subject the binding hands
-    none by — each refused at its key path (core.md § 7: "Closed and
-    total. These are checked when the machine loads, and each failure is a `DefinitionError` at its
-    key path"; "`schema check` checks that every action names a registered operation whose request
-    has each field the row fills and asks"). A row whose steps are its subject's own (core.md § 7,
-    `subject = true`, one of an action's four forms) is refused beside an operation or a shell line
-    of its own."""
+    none by — each refused at its key path. A row whose steps are its subject's own is refused
+    beside an operation or a shell line of its own."""
     with refused(DefinitionError, "definition-invalid") as caught:
         loaded(tmp_path, tables, binding)
     assert at in [where for where, _ in caught.value.problems], caught.value.problems
@@ -595,11 +575,7 @@ def test_users_share_a_lock_and_a_change_is_refused_naming_each_and_what_ends_it
     while one does — or one join, or a second change, while another process holds it alone — rather
     than refused at once, never queued; if this process's own nested hold is taken for a second
     holder; or if the refusal does not name each live user and offer what ends its hold — a next
-    step it cannot read offering nothing, never a crash (core.md § 5: "What changes a subject holds
-    its lock alone. What only uses it holds it shared: any number of users at once, and none while
-    something holds it alone"; "`Busy` means **another** process holds the lock"; the lock file's
-    holders "only so that `Busy` can name the live holders, and offer those commands as its next
-    steps")."""
+    step it cannot read offering nothing, never a crash."""
     from femkit.core.locks import is_held, require_free
     from femkit.core.locks import lock_path
     lock_path("env-x").parent.mkdir(parents=True, exist_ok=True)
@@ -643,7 +619,7 @@ def test_users_share_a_lock_and_a_change_is_refused_naming_each_and_what_ends_it
 def test_the_event_log_fold_reads_progress_interruption_and_a_torn_line(tmp_path):
     """Fails if resume could skip an unfinished step, a dead writer's run read as in
     progress, a run told alive by its process ID alone, the steps not told as the log
-    tells them, or a torn last line break the read (core.md §§ 6, 8)."""
+    tells them, or a torn last line break the read."""
     writer = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     gone = process.identify(writer.pid)
     writer.kill()
@@ -670,7 +646,7 @@ def test_the_event_log_fold_reads_progress_interruption_and_a_torn_line(tmp_path
 
 def test_the_event_log_fold_names_the_step_running_while_its_run_goes_on_and_none_once_it_ends(tmp_path):
     """Fails if a surface following a run could not tell which step's last lines to show, or
-    were told a step runs in a run that ended or whose writer is gone (core.md § 6)."""
+    were told a step runs in a run that ended or whose writer is gone."""
     me = {"kind": "operation-start", "process": process.identify(os.getpid()).as_json()}
     going = [me, {"kind": "step-start", "step": "a"}, {"kind": "step-end", "step": "a", "outcome": "done"},
              {"kind": "step-start", "step": "b"}]
@@ -683,7 +659,7 @@ def test_the_event_log_fold_names_the_step_running_while_its_run_goes_on_and_non
 
 def test_an_interrupted_copy_of_a_folder_leaves_nothing_in_its_place(tmp_path):
     """Fails if a folder copy that stops part way leaves a half folder where the copy goes, or
-    anything beside it (core.md § 4: "Every write is atomic")."""
+    anything beside it."""
     source, place = tmp_path / "source", tmp_path / "place"
     (source / "a").mkdir(parents=True)
     (source / "a" / "one").write_text("1")
@@ -703,7 +679,7 @@ def test_an_interrupted_copy_of_a_folder_leaves_nothing_in_its_place(tmp_path):
 def test_a_finding_says_where_and_what_would_be_right_and_never_chooses():
     """Fails if a finding's file and key, the one value that would be right, or the values that
     would, do not reach the text a person reads under it — or a finding can name one right value
-    and choices at once, so that a fix would choose among them (core.md § 10; api.md § 4.4)."""
+    and choices at once, so that a fix would choose among them."""
     one = Issue(severity="error", code="wrong-dimension", subject="component:slab:groups.left", sentence=say("m"),
                 file="components/slab/component.toml", key="groups.left", right="1")
     several = Issue(severity="error", code="no-such-group", subject="physics:p:conditions.lft", sentence=say("n"),
@@ -719,7 +695,7 @@ def test_each_value_in_a_sentence_is_formed_by_its_type_and_kept_by_its_name():
     """Fails if a value in a sentence is formed otherwise than its type says — a text from a file
     without its quotes, `None` as Python writes it, a path not from `~`, a list or choices joined
     another way or an item not set apart, a sentence's own part set apart, a long value from a file
-    left whole or a long name or path cut — or is not kept under its name (core.md § 12)."""
+    left whole or a long name or path cut — or is not kept under its name."""
     from decimal import Decimal
     from femkit.core.sentence import LONG, Piece, in_file, one_of, say
     home, long = Path.home(), "x" * 80
@@ -747,7 +723,7 @@ def test_each_value_in_a_sentence_is_formed_by_its_type_and_kept_by_its_name():
 class Shelf(Model):
     """A row of a table of the test's own."""
 
-    book: str = Field(description="the book on it", json_schema_extra={"doc": "core.md § 10"})
+    book: str = Field(description="the book on it")
     count: int = Field(description="how many there are")
     on_loan: bool = Field(title="lent", description="whether it is out")
     shelf_mark: str = Field(description="where it stands")
@@ -757,12 +733,8 @@ class Shelf(Model):
 def test_a_tables_columns_are_its_row_models_fields_each_labelled_and_helped_by_its_description():
     """Fails if a table's column takes a heading a report writes by hand rather than its row model's
     field — its short name as its label, the `title` its declaration gives or else its key, and its
-    description as its help, naming no chapter and never a contract, though its field states a `doc`
-    — or if a column a row model lacks, or one whose field says nothing, is made at all (web.md § 7.5:
-    "Each column's label is the field's short name: the `title` its declaration gives, else its key,
-    with spaces for underscores. A column's label is never a heading written by hand in a `report`.
-    A column's help is the field's description, shown on hover. It names no chapter"; § 7.1: "A
-    field's `doc` annotation … is never shown")."""
+    description as its help, naming no chapter — or if a column a row model lacks, or one whose field
+    says nothing, is made at all."""
     table = view.Table.of(Shelf, [{"book": "atlas", "count": 2, "on_loan": False, "shelf_mark": "A1"}],
                           "book", "count", "on_loan", "shelf_mark")
     assert [(c.key, c.label, c.help.sentence, c.help.manual.document if c.help.manual else None)
@@ -771,7 +743,7 @@ def test_a_tables_columns_are_its_row_models_fields_each_labelled_and_helped_by_
                                         ("on_loan", "lent", "whether it is out", None),
                                         ("shelf_mark", "shelf mark", "where it stands", None)]
     table = view.Table.of(Shelf, [{"book": "atlas", "count": 2}], "book", "count")
-    ((book, count),) = [(row["book"], row["count"]) for row in table.rows]       # each cell written (§ 7.5)
+    ((book, count),) = [(row["book"], row["count"]) for row in table.rows]       # each cell written
     assert (book, kit.number_read(count, whole=True)) == ("atlas", 2)
     assert [c.key for c in view.Table.of(Shelf, [], "count").columns] == ["count"]
     with pytest.raises(ValueError):
@@ -787,10 +759,7 @@ def test_a_graph_in_a_report_is_written_on_the_command_line_as_its_tables():
     renderer as the tables it shows — each node with its kind, word, state, folder and findings where
     a node holds them, each wire from where to where, each output holding a file with the line that
     opens it, each heading the person's word its field declares — or if a report cannot hold a graph
-    at all (web.md § 7.7: each block is "a `Text` … a `Code` … a `Table` … a `Graph` … a `Next`";
-    "The command line writes a report as text, and a graph as its tables"; § 7.5: "a graph is
-    written as its tables: its nodes, its wires, and each output holding a file, with the line that
-    opens it")."""
+    at all."""
     found = Issue(severity="error", code="x", subject="part:a", sentence=say("m"))
     opens = actions.shell("gmsh run/geometry.xao")
     graph = view.Graph(nodes=[view.GraphNode(address="part:a", family=view.PART, kind="part", type="kind-a", label="a",
@@ -834,9 +803,7 @@ def test_a_graph_in_a_report_is_written_on_the_command_line_as_its_tables():
 def test_the_line_a_toml_text_writes_a_key_at_is_read_from_the_text(key, line):
     """Fails if a finding at a key of a TOML file cannot be given the line its key stands at — read
     from the file's own text, as a Python file's line is — or a key the text leaves out is given no
-    line where the table it belongs to stands (core.md § 10, `line`: "Every finding at a key has it,
-    in a TOML file as in a Python file; the door reads it from the file's text"; § 4, `key_line`: "or
-    the nearest key or table along it that it writes")."""
+    line where the table it belongs to stands."""
     toml = ('name = "slab"\n'
             "# the conditions\n"
             "\n"
@@ -855,7 +822,7 @@ def test_the_line_a_toml_text_writes_a_key_at_is_read_from_the_text(key, line):
 
 
 def test_a_timeout_stops_the_whole_process_group(tmp_path):
-    """Fails if a timed-out command leaves its children running (core.md § 8)."""
+    """Fails if a timed-out command leaves its children running."""
     pid_file = tmp_path / "child.pid"
     script = (
         "import subprocess, sys, time;"
@@ -903,8 +870,7 @@ time.sleep(60)
 def test_stopping_a_child_ends_its_whole_group_and_kills_what_ignores_sigterm_after_the_grace(deaf, status):
     """Fails if stopping a child spares a process it started in its group, sends SIGKILL before
     the grace has passed, or never sends it to what ignores SIGTERM — the child itself, or a
-    process it started that outlives it (core.md § 8: "SIGTERM to the whole process group, then
-    SIGKILL after GRACE")."""
+    process it started that outlives it."""
     child = process.Child.start([sys.executable, "-c", A_GROUP, deaf, "-"], output="pipe")
     grandchild = None
     try:
@@ -927,8 +893,7 @@ def test_stopping_a_child_ends_its_whole_group_and_kills_what_ignores_sigterm_af
 def test_a_group_started_earlier_is_ended_through_its_leaders_identity_alone(tmp_path):
     """Fails if a run launched earlier, known by the identity its record keeps, is ended without
     the processes it started in its group, or a process that leads no group has a group
-    signalled in its name (core.md § 8: "a group is signalled only through its leader's
-    `Identity`")."""
+    signalled in its name."""
     said = tmp_path / "grandchild.pid"
     kept = process.start_detached([sys.executable, "-c", A_GROUP, "grandchild", str(said)]).as_json()
     leader, grandchild = process.Identity.from_json(kept), None
@@ -949,8 +914,7 @@ def test_a_group_started_earlier_is_ended_through_its_leaders_identity_alone(tmp
 def test_a_run_launched_earlier_gets_one_signal_never_escalated(tmp_path):
     """Fails if the signal for a run launched earlier waits and escalates to SIGKILL — a run's own
     handler answers the signal — reaches past its group's leader's identity, or says it signalled a
-    process that was not running (core.md § 8: "A run launched earlier is never escalated. It gets
-    one signal")."""
+    process that was not running."""
     said = tmp_path / "grandchild.pid"
     kept = process.start_detached([sys.executable, "-c", A_GROUP, "leader", str(said)]).as_json()
     leader, grandchild = process.Identity.from_json(kept), None
@@ -978,8 +942,8 @@ def test_a_child_kept_in_its_starters_group_shares_it_and_is_stopped_alone():
     """Fails if a run waited on is started in a session of its own — so Ctrl-C at its launch, or
     a stop sent to a sequence's walk, would never reach it — if any other child shares its
     starter's group, or if stopping a child kept in its starter's group does not stop it alone by
-    the one escalation — signalling a group it does not lead, then waiting on it unbounded
-    (core.md § 8: `own_group`)."""
+    the one escalation — signalling a group it does not lead, then waiting on
+    it unbounded."""
     kept = process.Child.start([sys.executable, "-c", "import time; time.sleep(60)"], own_group=False)
     own = process.Child.start([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
@@ -992,7 +956,7 @@ def test_a_child_kept_in_its_starters_group_shares_it_and_is_stopped_alone():
     assert time.monotonic() - began < 2 and os.getpgrp() == os.getpgid(0)   # and this process untouched
 
 
-# ------------------------------------------------------------------ a template's help (core.md § 2; projects.md § 7)
+# ------------------------------------------------------------------ a template's help
 
 class Element(Model):
     family: Literal["lagrange", "nedelec"] = Field(description="the element family")
@@ -1019,7 +983,7 @@ class Step(Model):
 
 
 class Part(Model):
-    schema_: int = Field(alias="schema", description="the shape", json_schema_extra={"doc": "models.md § 2"})
+    schema_: int = Field(alias="schema", description="the shape")
     description: str = Field(description="what it is")
     numerics: Numerics = Field(description="the discrete problem")
     steps: dict[str, Step] = Field(default_factory=dict, description="its steps, by name")
@@ -1090,17 +1054,14 @@ side = "length"
 def test_a_fields_help_is_its_description_and_its_closed_values_alone():
     """Fails if a field's help leaves out the values a closed list allows — its own or a table's
     values, numbers too, or else a table's keys — or lists them for a value that is not only a
-    closed list; or if a field stating a `doc` says it, a contract, in its help; or if a key a
-    declaration states names the manual's chapter in its help — what a template's comment above it
-    reads — though the page links that chapter beside it (core.md § 2: a field's help "is the
-    field's description, and nothing more but this: when its value is a closed list, the help adds
-    `: one of` and each allowed value"; "`doc` is the developer's"; "The manual's chapter, once for
-    the command or the file"; docs/README.md § 3.1, M5). Each help is held to the one builder of a
-    help, `help_text`, handed the parts it may hold: the description, and the closed values."""
+    closed list; or if a key a declaration states names the manual's chapter in its help — what a
+    template's comment above it reads — though the page links that chapter beside it. Each help is
+    held to the one builder of a help, `help_text`, handed the parts it may hold: the description,
+    and the closed values."""
     from femkit.core.schema import DeclaredKey, declared_by, help_text
     fields = {**Element.model_fields, **Step.model_fields, **Part.model_fields, **Roles.model_fields}
     parts = {"family": ["lagrange", "nedelec"], "order": [1, 2], "kinds": ["length", "angle"], "limit": [],
-             "commands": ["submit", "query"], "schema_": []}           # `schema_`'s `doc`, models.md § 2, never said
+             "commands": ["submit", "query"], "schema_": []}
     assert {name: described(fields[name]) for name in parts} == {
         name: help_text(fields[name].description, values) for name, values in parts.items()}
     kind = DeclaredKey(("kind",), "the kind of calculation", values=("stationary",), manual="3-write-each-part.md")
@@ -1115,9 +1076,7 @@ def test_a_templates_comment_above_each_key_is_its_help():
     own, keys it names written inline, or a key neither set nor shown passes; or if a key a
     declaration outside the schema states is not held to the help it gives; or if a text whose
     first comment does not name the chapter of the manual its file declares, or a key whose
-    comment names it after its help — a key stating a `doc` too — passes (projects.md § 7: "The
-    manual's chapter, once, at its head" … "No key's comment repeats it"; core.md § 2,
-    `help_findings`: "It makes one finding for each of these")."""
+    comment names it after its help passes."""
     def line(text: str) -> int:
         return next(n for n, written in enumerate(A_PART.splitlines(), 1) if written == text)
 
@@ -1142,7 +1101,7 @@ def test_a_templates_comment_above_each_key_is_its_help():
                                                                                      manual)}
 
 
-# ------------------------------------------------------------------ placeholders (core.md § 2.1)
+# ------------------------------------------------------------------ placeholders
 
 ARGS = ["{python}", "geometry.py", "{inputs}", "{output}", "{mesh?}"]
 
@@ -1150,8 +1109,7 @@ ARGS = ["{python}", "geometry.py", "{inputs}", "{output}", "{mesh?}"]
 def test_an_optional_placeholder_alone_in_an_argument_is_left_out_when_its_value_is_absent():
     """Fails if `{name?}` is not one of the grammar's placeholders, if an argument holding it alone
     is kept when its value is absent — a geometry script would be handed a mesh path its contract
-    never declared — or dropped when present, or if a placeholder without `?` may be absent
-    (core.md § 2.1)."""
+    never declared — or dropped when present, or if a placeholder without `?` may be absent."""
     from femkit.core.schema import check_arguments, check_placeholders, render_arguments
     allowed = frozenset({"python", "inputs", "output", "mesh"})
     assert check_arguments(ARGS, allowed) == ARGS
@@ -1170,7 +1128,8 @@ def test_an_optional_placeholder_alone_in_an_argument_is_left_out_when_its_value
         render_arguments(["{output:stem}"], {"output:stem": None})          # an argument's value, too
 
 
-# ------------------------------------------------------------------ a file that does not load, in plain words (core.md § 2)
+# ------------------------------------------------------------------ a file that does not load, in
+# plain words
 
 #: A `Part` that loads; each case below changes it once.
 LOADS = 'schema = 1\ndescription = "d"\n\n[numerics.element]\nfamily = "lagrange"\n\n[numerics.solver]\nkind = "direct"\n'
@@ -1200,9 +1159,7 @@ def test_a_file_that_does_not_load_says_each_problem_plainly_at_its_key_with_wha
     the key the person wrote, with what would be right there: the keys its table may still take, a
     closed list's keys among them, or the values its list allows, the closest first; the one value
     where one alone is right; neither for a value of the wrong kind or a missing key, said at its
-    table (core.md § 2: "Each problem in plain words, with what would be right": "Its choices are the
-    keys its table may still take, the closest first"; "Where there is one value, it is the
-    problem's `right` instead"; "A missing key is said at its table")."""
+    table."""
     with refused(DefinitionError, "definition-invalid", "part.toml") as caught:
         load_text(text, model, "part.toml")
     (problem,) = caught.value.problems
@@ -1227,10 +1184,8 @@ def test_a_declared_file_absent_not_text_or_no_toml_is_refused_at_the_file_its_l
         tmp_path, written, path, line, lines):
     """Fails if a declared file that is not there, not UTF-8 text, or no TOML fails as a defect
     rather than a `DefinitionError` at the file; if a key or a table set twice is not said at that
-    key with both its lines; or if the line a text breaks at is not carried as the problem's own
-    (core.md § 2, "One TOML reader": "A text that is not TOML, a file that is not UTF-8, and a file
-    that is not there are each a `DefinitionError` at the file"; "That line is the problem's own,
-    `Problem.line`"; "A key or a table set twice is said at that key, with both its lines")."""
+    key with both its lines; or if the line a text breaks at is not carried as the
+    problem's own."""
     file = tmp_path / "part.toml"
     if written is not None:
         file.write_bytes(written)
@@ -1245,9 +1200,7 @@ def test_a_declared_file_absent_not_text_or_no_toml_is_refused_at_the_file_its_l
 def test_one_reader_says_whether_a_file_femkit_writes_is_absent_reads_or_why_not(tmp_path):
     """Fails if a file femkit writes is not read by its one reader, telling a file that is not there
     from one that reads and from one that does not — no UTF-8 text, no JSON, or another shape, a
-    file stating another `schema` among them — and saying why, never raising (core.md § 4: "read
-    back by one reader, `read_record(file, model)`, never by a second. Its answer is one of three:
-    the file is absent; it is read; or it does not read, and why")."""
+    file stating another `schema` among them — and saying why, never raising."""
     class Shaped(Model):
         schema_: Literal[1] = Field(alias="schema")
         word: str
@@ -1266,11 +1219,11 @@ def test_one_reader_says_whether_a_file_femkit_writes_is_absent_reads_or_why_not
     assert schema.read_record(file, Shaped).value.word == "w"
 
 
-# ------------------------------------------------------------------ a moment for a name, a move, a zip (core.md §§ 1, 4)
+# ------------------------------------------------------------------ a moment for a name, a move, a zip
 
 def test_the_one_moment_for_a_name_is_utc_to_the_microsecond_and_an_operations_folder_takes_it():
     """Fails if `clock.moment_name` writes other than UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`,
-    with no `:` — or an operation's folder is named by another form (core.md §§ 1, 6)."""
+    with no `:` — or an operation's folder is named by another form."""
     from datetime import datetime, timedelta, timezone
     from femkit.core import clock
     from femkit.core.operations import OperationAddress
@@ -1283,7 +1236,7 @@ def test_an_operations_log_folder_names_its_one_subject_or_else_its_operation(tm
     """Fails if the log folder of an operation acting on several subjects is named by the first of
     them alone, as if it acted on that one — `project demos` placing two demos logged under one —
     rather than by the operation, its start record naming every subject; or one on a single subject
-    is not named by it (core.md § 6; api.md § 4.4: "the log folder names what it acts on")."""
+    is not named by it."""
     from femkit.core.operations import Context, Plan, SilentObserver, Step, operation_dir, run_steps
     ctx = Context.from_process()
     two = Plan(operation="project.demos", subjects=("project-demos.a", "project-demos.b"),
@@ -1299,7 +1252,7 @@ def test_an_operations_log_folder_names_its_one_subject_or_else_its_operation(tm
 def test_a_move_never_over_anything_never_across_file_systems(tmp_path):
     """Fails if `persist.move(…, replace=False)` moves a folder over a file or folder there, copies
     it, or moves it between file systems instead of refusing, `cross-device`, which `one_rename`
-    finds before (core.md § 4)."""
+    finds before."""
     source = tmp_path / "a"
     (source / "in").mkdir(parents=True)
     (source / "in" / "f").write_text("x")
@@ -1324,7 +1277,7 @@ def test_a_zip_is_stored_its_length_known_from_names_and_sizes_and_a_changed_fil
     shorter than measured as if whole rather than ending there, or a file longer than measured
     other than cut at its measured size and handed to `cut` — a file measured empty among them; or
     `read_stream` follows a link; or `write_stream(…, replace=False)` writes over a file there, or
-    leaves a part of a stream that ended short (core.md § 4)."""
+    leaves a part of a stream that ended short."""
     import io
     import zipfile
     (tmp_path / "a.txt").write_bytes(b"x" * 5000)
@@ -1385,9 +1338,6 @@ def test_the_one_writer_of_a_number_reads_back_as_exactly_the_number_held(value,
     rational with no decimal rounded, a whole number in anything but its plain digits, a complex
     number's parts otherwise than its real part, its sign and its imaginary part's size followed by
     `i` — or writes its unit otherwise than after a space, or a plain number's unit at all; a measured
-    value whole by its value, 2e14 Hz, among them (core.md § 12: "Its digits always read back as
-    exactly the number held"; "a whole number by its type, an `int`, such as a count, always in its
-    plain digits, at any size"; "a complex number as its real part, then `+` or `-` and the size of
-    its imaginary part, followed by `i`"; "A plain number's unit, `1`, is never written")."""
+    value whole by its value, 2e14 Hz, among them."""
     written = number_text(value, unit)
     assert kit.number_read(written, unit, whole=isinstance(held, int)) == held

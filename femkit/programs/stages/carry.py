@@ -1,9 +1,8 @@
-"""The carry of a built geometry's groups onto a mesher's own reading of its shapes (mesh.md
-§ 3): each piece of each group, as `groups.json` gives it — its dimension, its centre and its
-measure, as Gmsh read them from the geometry — matched to the shape of its dimension, among the
-distinct shapes the mesher read from the geometry's BREP, whose centre and measure are the same,
-never by their order: Gmsh's BREP keeps no group's name, and a mesher lists the shapes in an order
-of its own.
+"""The carry of a built geometry's groups onto a mesher's own reading of its shapes: each piece of
+each group, as `groups.json` gives it — its dimension, its centre and its measure, as Gmsh read
+them from the geometry — matched to the shape of its dimension, among the distinct shapes the
+mesher read from the geometry's BREP, whose centre and measure are the same, never by their order:
+Gmsh's BREP keeps no group's name, and a mesher lists the shapes in an order of its own.
 
 Two values are the same where they differ by at most the tolerance times the geometry's extent, the
 diagonal of its bounding box: each coordinate of a centre, and, for a measure, the tolerance times
@@ -16,7 +15,7 @@ with its values. A shape two groups' pieces are the same as is named once by the
 so.
 
 Standard library and the message renderer, `sentence`, only: it travels with the programs that run
-with it in a job (framework.md § 1).
+with it in a job.
 """
 
 from femkit.core.sentence import Sentence, number_text, numeral, say

@@ -1,4 +1,4 @@
-"""Python source read without running it, by Python's own `ast` (framework.md § 5).
+"""Python source read without running it, by Python's own `ast`.
 
 What it finds in a file: each function at its top level, by its name — its line, how many positional
 arguments it takes (`arguments`, none for one taking others: `*args`, a keyword-only argument,
@@ -20,8 +20,7 @@ of the modules its caller names the file imports, it records (`imports`). The si
 function must have, and which chains the file may read, are its caller's to hold it to
 (`arguments`, `chains`).
 
-Standard library only, and the message renderer, by which each fault says its sentence (core.md
-§ 12).
+Standard library only, and the message renderer, by which each fault says its sentence.
 """
 
 from __future__ import annotations
@@ -62,7 +61,7 @@ class Function:
 
 @dataclass(frozen=True)
 class Fault:
-    """What is wrong in a file, at its line: its sentence, its values kept apart (core.md § 12)."""
+    """What is wrong in a file, at its line: its sentence, its values kept apart."""
 
     line: int | None
     code: str
@@ -340,7 +339,7 @@ def _said(module: str | None, alias: str | None, modules: list[str], always: lis
     """What a file may import, a sentence's part: the line that imports the module its caller gives
     it, the modules its caller names, those always allowed, and Python's standard library."""
     parts = [say("{line}", line=f"import {module} as {alias}")] if module is not None else []
-    if modules or always:                    # one list, the renderer's one join (core.md § 12)
+    if modules or always:                    # one list, the renderer's one join
         parts.append(say("the modules {modules}", modules=[*modules, *always]))
     if stdlib:
         parts.append(say("Python's standard library"))

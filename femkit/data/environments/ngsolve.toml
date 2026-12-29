@@ -1,5 +1,4 @@
 # Netgen/NGSolve, built from pinned sources.
-# Constraint rationale: docs/decisions/0003-ngsolve-stability-first-baseline.md
 version = "6.2.2606"
 version_command = ["python", "-c", "import ngsolve; print(ngsolve.__version__)"]   # its last line
 description = "Netgen/NGSolve with MPI and threads"
@@ -13,33 +12,35 @@ conda = [
   "mpi4py", "numpy", "scipy", "meshio", "pytest", "pybind11",
   "libblas=*=*openblas", "liblapack=*=*openblas",
   "suitesparse", "metis", "parmetis", "mumps-mpi", "hypre",
-  # OpenCASCADE, so Netgen reads the geometry step's shapes and curves NGSolve's meshes from them
-  # (ADR 0017). The 7.9 series: Netgen 6.2.2606 tests the version's minor alone in places
+  # OpenCASCADE, so Netgen reads the geometry step's shapes and curves NGSolve's meshes from them.
+  # The 7.9 series: Netgen 6.2.2606 tests the version's minor alone in places
   # (`OCC_VERSION_MAJOR>=7 && OCC_VERSION_MINOR>=6`), so OpenCASCADE 8.0 would take its oldest paths.
   "occt=7.9",
 ]
 mpi = ["hdf5", "libnetcdf", "netcdf4"]   # what meshio brings, each taken as the MPI's build
 forbid = ["rocm", "metal", "elmer", "amgx"]
 
-[toolchain]                           # its own compilers, build tools and MPI, proven before any source is fetched (envs.md § 3.3)
+[toolchain]                           # its own compilers, build tools and MPI, proven before any source
+                                      # is fetched
 packages = [
-  # gcc 14.4: ADR 0003. The Fortran libraries' limit follows from gfortran's pin (envs.md § 3.3).
+  # gcc 14.4: a compiler NGSolve, Netgen, CUDA and the numerical libraries all
+  # take. The Fortran libraries' limit follows from gfortran's pin.
   "gcc_linux-64=14.4", "gxx_linux-64=14.4", "gfortran_linux-64=14.4",
   # The C library the builds link against: unpinned, the compilers take the newest sysroot (2.39),
-  # whose startup objects need an x86-64-v3 processor; 2.28's need only the baseline (envs.md § 3.3).
+  # whose startup objects need an x86-64-v3 processor; 2.28's need only the baseline.
   "sysroot_linux-64=2.28",
   # What its CMake builds call, from the prefix rather than the host; CMake held to the 4.5 series
-  # its builds were proven with (envs.md § 3.3).
+  # its builds were proven with.
   "cmake=4.5", "make", "pkg-config", "git",
   "bash", "coreutils", "sed", "grep", "gawk", "findutils", "diffutils", "patch", "tar", "gzip", "bzip2", "xz",
 ]
 tools = ["cmake", "make", "pkg-config", "git", "bash", "sed", "grep", "gawk", "tar"]
 compilers = { c = "CC", cxx = "CXX", fortran = "FC" }  # language -> the variable the activation sets
 # The Fortran compiler's package, whose pin above sets the limit, and the runtime every Fortran
-# package names: held below the next major of the compiler's pin (envs.md § 3.3).
+# package names: held below the next major of the compiler's pin.
 fortran = { compiler = "gfortran_linux-64", runtime = "libgfortran5" }
 # What GCC prints when a compiler it started is ended by SIGKILL, as measured on a cluster's login
-# node: "… fatal error: Killed signal terminated program f951" (envs.md § 2.3).
+# node: "… fatal error: Killed signal terminated program f951".
 killed = ["Killed signal terminated program"]
 
 [toolchain.mpi]                       # the MPI it runs on
@@ -48,26 +49,26 @@ packages = ["openmpi"]
 build = "mpi_openmpi_*"
 wrappers = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }  # its compiler wrappers: two ranks are run
 # Its own mpirun, never srun, on a workstation and under a scheduler alike: the environment's MPI
-# and a cluster's process manager need not agree (envs.md § 3.3).
+# and a cluster's process manager need not agree.
 launch = ["mpirun", "-np", "{ranks}"]
 
 [provides]                            # beyond its toolchain's tools and launcher, which the toolchain step proves
 executables = ["python"]
 modules = ["h5py", "ngsolve", "ngsolve.ngslib", "netgen", "netgen.libngpy", "netgen.occ", "pyngcore.pyngcore", "pytest"]
 
-[cuda]                                # the family's GPU environment (envs.md § 3.5)
+[cuda]                                # the family's GPU environment
 name = "ngsolve-cuda"                 # its name, never formed from the file's
 description = "CUDA: device matrices and preconditioners for iterative solves"
 # CUDA 12.9 Update 1 as the cuda-toolkit metapackage composes it, less cuda-tools, whose
-# profilers pin a krb5 the toolchain's CMake cannot share (ADR 0003). The Python bindings the
-# device check uses.
+# profilers pin a krb5 the toolchain's CMake cannot share. The Python bindings the device
+# check uses.
 packages = [
   "cuda-version=12.9", "cuda-compiler=12.9.1", "cuda-libraries=12.9.1",
   "cuda-libraries-dev=12.9.1", "cuda-nvml-dev=12.9", "cuda-bindings=12.9",
 ]
 executables = ["nvcc"]
 # What NVCC prints when a compiler it started is ended by SIGKILL, as measured in a cluster
-# allocation: "nvcc error : 'cudafe++' died due to signal 9 (Kill signal)" (envs.md § 2.3).
+# allocation: "nvcc error : 'cudafe++' died due to signal 9 (Kill signal)".
 killed = ["died due to signal 9 (Kill signal)"]
 
 [[sources]]
@@ -98,7 +99,7 @@ USE_SUPERBUILD = false
 USE_PYTHON = true
 USE_MPI = true
 USE_MPI_WRAPPER = false
-USE_OCC = true                        # Netgen's CAD interface: NGSolve's curved geometry (ADR 0017)
+USE_OCC = true                        # Netgen's CAD interface: NGSolve's curved geometry
 USE_GUI = false
 USE_NATIVE_ARCH = false
 BUILD_FOR_CONDA = false
@@ -150,11 +151,11 @@ FAST_COMPILE = false
 [builds.cuda_options]
 USE_CUDA = true
 
-# ---- checks (envs.md § 6.2).
+# ---- checks.
 # Serial, threaded and MPI runs of one H(curl) solve must agree; MUMPS and Hypre
 # each solve over two ranks; NGSolve's own tests run; a CUDA solve matches the CPU.
 # Each program is given its threads ({threads}); the runner holds the ranks and threads
-# each reports to the check's own (envs.md § 6.3).
+# each reports to the check's own.
 
 [[checks]]
 id = "hcurl-serial"

@@ -3,13 +3,12 @@ import { useDeclared } from "../kernel/declared";
 import { go, usePage, WORKSPACE } from "../kernel/state";
 import { Trail, type Step } from "../elements/Trail";
 
-// The breadcrumb (web.md §§ 2.2, 9.4; ADR 0031): `Projects > <project> > <workspace>` at the head of the
-// workspace bar, its words, the context it shows and the workspace it leads back to the declaration's
-// (`breadcrumb`). Its first step returns to the projects list from anywhere — that workspace, its
-// context's choice cleared, and with it what depends on it; its second, the choice of that context,
-// shown only in a workspace that takes it, leads to that workspace; its third is the word the
-// declaration gives the workspace in view (`titles`), else its title, where it is not that list. Every
-// step moves the page through its one state.
+// The breadcrumb: `Projects > <project> > <workspace>` at the head of the workspace bar, its words, the
+// context it shows and the workspace it leads back to the declaration's (`breadcrumb`). Its first step
+// returns to the projects list from anywhere — that workspace, its context's choice cleared, and with it
+// what depends on it; its second, the choice of that context, shown only in a workspace that takes it,
+// leads to that workspace; its third is the word the declaration gives the workspace in view (`titles`),
+// else its title, where it is not that list. Every step moves the page through its one state.
 
 /** The way back to the projects list (the breadcrumb's first step): the mark beside it leads there too. */
 export function useBack(): () => void {

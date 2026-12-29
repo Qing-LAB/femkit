@@ -1,19 +1,18 @@
-"""Addresses (projects.md § 5): one grammar names every part and every value in it,
+"""Addresses: one grammar names every part and every value in it,
 
     <kind>:<name>[:<dotted path>]
 
 The kinds are the layout's; a kind with one unnamed part (the project file) is written
 `<kind>:<dotted path>`. A name opens with `GLOBAL/` only for a kind the layout declares with a
-library (projects.md § 4). A dotted path's keys are bare (`[A-Za-z0-9_-]+`) or quoted as TOML
-quotes them: `study:sweeps/gap_sweep:axes."project:definitions.gap"`. Entries are keyed by
-name, never by position.
+library. A dotted path's keys are bare (`[A-Za-z0-9_-]+`) or quoted as TOML quotes them:
+`study:sweeps/gap_sweep:axes."project:definitions.gap"`. Entries are keyed by name, never
+by position.
 
 The same grammar names a file of a folder part, by its path from the part's folder —
 `<kind>:<name>@<file>`, `component:bowtie@geometry.py`; the part's own file is named by the part's
 address alone — and what femkit makes, each by a form no part kind can take (`MADE`): a stage,
-`stage:<study>/<kind>/<id>`, its last two steps its kind and ID (workflow.md § 4); a job, by its
-folder, `job:<study>/<machine>/<name>`, its last two steps the machine and the job's name (jobs.md
-§ 1.2).
+`stage:<study>/<kind>/<id>`, its last two steps its kind and ID; a job, by its folder,
+`job:<study>/<machine>/<name>`, its last two steps the machine and the job's name.
 """
 
 from __future__ import annotations
@@ -28,10 +27,10 @@ from femkit.core.sentence import BARE, Sentence, one_of, say
 from femkit.core.schema import key_path
 from femkit.projects import names
 
-#: What ends an address's form, its first word (projects.md § 5): `component:` of `component:box`. The
-#: page reads it from the bundle (web.md § 8.1).
+#: What ends an address's form, its first word: `component:` of `component:box`. The page reads it
+#: from the bundle.
 FORM_END = ":"
-#: A stage's ID: the SHA-256 of what it is made from, in hexadecimal (workflow.md § 4).
+#: A stage's ID: the SHA-256 of what it is made from, in hexadecimal.
 ID = re.compile(r"[0-9a-f]{64}")
 #: A job's name or a machine's: one step of a file's path, so never `..` nor hidden.
 FILE_STEP = re.compile(names.FILE_STEP)
@@ -46,7 +45,7 @@ def _refuse(text: str, why: Sentence) -> UsageError:
 
 def split_path(text: str, whole: str | None = None) -> tuple[str, ...]:
     """A dotted path's keys: bare, or double-quoted as TOML quotes a key, read as TOML reads it —
-    by the core's reader of a TOML value (core.md § 4)."""
+    by the core's reader of a TOML value."""
     keys, i = [], 0
     while i < len(text):
         if text[i] == '"':
@@ -96,7 +95,7 @@ class Address:
 
 @dataclass(frozen=True)
 class Stage:
-    """A stage (workflow.md § 4): its study's name, its kind and its ID."""
+    """A stage: its study's name, its kind and its ID."""
 
     study: str
     kind: str
@@ -108,8 +107,8 @@ class Stage:
 
 @dataclass(frozen=True)
 class Job:
-    """A job of a study, by its folder (jobs.md § 1.2): the study's name, the machine whose run folder
-    holds it, and the job's name."""
+    """A job of a study, by its folder: the study's name, the machine whose run folder holds it, and
+    the job's name."""
 
     study: str
     machine: str
@@ -147,7 +146,7 @@ def _job(text: str, rest: str) -> Job:
     return Job(study, *steps[-2:])
 
 
-#: What femkit makes, each by the form that names it (projects.md § 5): forms no part kind may take.
+#: What femkit makes, each by the form that names it: forms no part kind may take.
 MADE = {"stage": _stage, "job": _job}
 
 

@@ -1,7 +1,7 @@
-# The states of an entry of the trash, a project moved there by `project remove` (projects.md § 7),
-# observed from the facts femkit/projects/state.py gathers and names: `demo`, it was removed from
-# the demos' folder, femkit's, so it comes back under a name of yours. The first rule that holds gives
-# the state. What brings an entry back is read here alone: the next steps of its removal, and its row
+# The states of an entry of the trash, a project moved there by `project remove`, observed from the
+# facts femkit/projects/state.py gathers and names: `demo`, it was removed from the demos' folder,
+# femkit's, so it comes back under a name of yours. The first rule that holds gives the state. What
+# brings an entry back is read here alone: the next steps of its removal, and its row
 # in `project list --trash`.
 
 [states]

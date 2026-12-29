@@ -1,7 +1,7 @@
-# The control environment: Python and the libraries the femkit command needs — netCDF4 to read
-# a study's kept definitions (models.md § 3); no solver.
-# One package per line, as `conda create --file` reads it (definitions.md § 3); its
-# `python=` line is the Python minor every environment shares.
+# The control environment: Python and the libraries femkit and its tests run on — netCDF4 to read
+# femkit's netCDF files; no solver.
+# One package per line, as `conda create --file` reads it; its `python=` line is the Python minor
+# every environment shares.
 python=3.12
 click>=8.1,<9
 pydantic>=2,<3

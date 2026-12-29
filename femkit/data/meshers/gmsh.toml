@@ -1,10 +1,9 @@
-# Gmsh's mesher (workflow.md § 2.3; mesh.md §§ 1, 2): the mesh stage's tool, declared once —
-# where it runs is the run layer's table's (jobs.md § 1.3) — its program meshes the geometry stage's shapes as the
-# recipe says, in Gmsh's terms, then sets each option of the recipe's `[gmsh]` table, by Gmsh's own
-# name, as written, so yours win, and writes the mesh as MSH 2.2 text, every promised group a named
-# group of it, and the region map. An engine's route names it — Elmer's, from the geometry
-# (mesh.md § 3). It keeps every promised group, of every level of each frame, for its region map
-# and the mesh's check (mesh.md § 3).
+# Gmsh's mesher: the mesh stage's tool, declared once — where it runs is the run layer's table's —
+# its program meshes the geometry stage's shapes as the recipe says, in Gmsh's terms, then sets
+# each option of the recipe's `[gmsh]` table, by Gmsh's own name, as written, so yours win, and
+# writes the mesh as MSH 2.2 text, every promised group a named group of it, and the region map. An
+# engine's route names it — Elmer's, from the geometry. It keeps every promised group, of every
+# level of each frame, for its region map and the mesh's check.
 description = "Gmsh with its OpenCASCADE kernel"
 dimensions = [2, 3]
 options = "Gmsh's own options, by Gmsh's own names, handed to Gmsh as you write them"

@@ -1,4 +1,4 @@
-"""`job probe`: measure the machine this runs on into a record (jobs.md § 9.1, § 9.2).
+"""`job probe`: measure the machine this runs on into a record.
 
 Every outside command runs through `core.process`, one in an environment through its one door;
 one that is missing or fails makes the facts it measures unknown, with the reason —
@@ -34,15 +34,15 @@ ENTERS = "enters"   # the program that says which prefix the manager's `run` ent
 
 def declarations(pairs: list[str]) -> dict[str, str]:
     """`--set KEY=VALUE` -> {key: value}; the request's schema admits only where a scheduler
-    command is (jobs.md § 9.2): a queue list typed on another machine is a guess."""
+    command is: a queue list typed on another machine is a guess."""
     return dict(pair.partition("=")[::2] for pair in pairs)
 
 
-SCHEDULER = "scheduler"   # the record's part whose command paths `--set` declares (jobs.md § 9.2)
+SCHEDULER = "scheduler"   # the record's part whose command paths `--set` declares
 
 
 def scheduler_kind(ctx: Context, named: str | None, declared: dict[str, str]) -> tuple[str, SchedulerKind, str]:
-    """The kind: named, or detected by its submit command, found or declared (jobs.md § 9.2)."""
+    """The kind: named, or detected by its submit command, found or declared."""
     kinds = catalogue.schedulers(ctx)
     if named is not None:
         if named not in kinds:
@@ -110,9 +110,9 @@ def _manager(ctx: Context) -> dict:
 
 def _run_enters(ctx: Context, m) -> Any:
     """Whether `<manager> run -n femkit` runs inside the prefix the manager lists for the control
-    environment here (jobs.md § 9.1): true or false only when it ran and said which prefix it ran in;
-    unknown, with why, otherwise. The program that says so is declared, `enters`, and runs through the
-    one door into the control environment, as every command in an environment runs (envs.md § 5)."""
+    environment here: true or false only when it ran and said which prefix it ran in; unknown, with
+    why, otherwise. The program that says so is declared, `enters`, and runs through the one door into
+    the control environment, as every command in an environment runs."""
     try:
         there = inside.entered(ctx, dirs.CONTROL)
     except Refusal as exc:

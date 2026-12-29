@@ -1,24 +1,23 @@
-"""Elmer's parser (models.md § 9.1; ADR 0027 decision 22): the one module that knows Elmer's
-formats, by the one API of `femkit/programs/engines/parsing.py`.
+"""Elmer's parser: the one module that knows Elmer's formats, by the one API
+of `femkit/programs/engines/parsing.py`.
 
-- `write(writer_input)` — Elmer's grammar (translation.md § 7): the lines the match gives, spelled as the
-  form of Elmer's input file, `case.sif`. It renders each of its input's sections, in the order its
-  `engine.toml` declares them, each once for what it is written for: the case, each physics, each
-  group that has a line there. It numbers what Elmer numbers — its bodies, materials, body forces,
-  equations, solvers and boundary conditions, its output solver numbered after the physics' solvers
-  — and links what Elmer links: a body to its equation, its material and its body force, an equation
-  to its solvers. It names each group by its name, `Name = "<group>"`, in its Body and its Boundary
-  Condition. It writes each line in its row's section, placed for its group, its physics or the
-  case: `keyword = value`, Elmer's Header as `keyword value`; each value by its type, its sign as
-  Elmer writes a negation, `Real $ -(v)`, each word as Elmer writes its words; a row's hook where the
-  row names one — the mesh's folder, `Mesh DB "." "mesh"`; a row with no keyword, its section alone,
-  naming its group. Each of your own options, a study's `[elmer.<section>]`, it writes as a line of
-  that section, `Keyword = value`, a text as you wrote it, after femkit's lines: once for the case,
-  for each physics, or, in a section written for each group, in its group's alone — its section
-  written there for it where femkit writes none. Where femkit writes the same keyword in that
-  section, by Elmer's rule of keywords, whatever their case, yours stands in its place, femkit's
-  value its parameter's default. It decides nothing and
-  refuses nothing; every measured form of Elmer's input it writes is models.md § 9.1's.
+- `write(writer_input)` — Elmer's grammar: the lines the match gives, spelled as the form of Elmer's
+  input file, `case.sif`. It renders each of its input's sections, in the order its `engine.toml`
+  declares them, each once for what it is written for: the case, each physics, each group that has a line
+  there. It numbers what Elmer numbers — its bodies, materials, body forces, equations, solvers and
+  boundary conditions, its output solver numbered after the physics' solvers — and links what Elmer
+  links: a body to its equation, its material and its body force, an equation to its solvers. It names
+  each group by its name, `Name = "<group>"`, in its Body and its Boundary Condition. It writes each line
+  in its row's section, placed for its group, its physics or the case: `keyword = value`, Elmer's Header
+  as `keyword value`; each value by its type, its sign as Elmer writes a negation, `Real $ -(v)`, each
+  word as Elmer writes its words; a row's hook where the row names one — the mesh's folder,
+  `Mesh DB "." "mesh"`; a row with no keyword, its section alone, naming its group. Each of your own
+  options, a study's `[elmer.<section>]`, it writes as a line of that section, `Keyword = value`, a text
+  as you wrote it, after femkit's lines: once for the case, for each physics, or, in a section written
+  for each group, in its group's alone — its section written there for it where femkit writes none. Where
+  femkit writes the same keyword in that section, by Elmer's rule of keywords, whatever their case, yours
+  stands in its place, femkit's value its parameter's default. It decides nothing and
+  refuses nothing; every form of Elmer's input it writes is one measured on Elmer.
 - `progress(run, carry)` — Elmer's log as far as it goes, its reading pass: the values it resolved,
   echoed after `ListEchoKeywords`; each linear iteration's residual, given its solve at the
   `ComputeChange` line after it, the last read whether or not it has one yet; each solve's
@@ -29,7 +28,7 @@ formats, by the one API of `femkit/programs/engines/parsing.py`.
   first `ERROR::` line, and whether it reached `ALL DONE`. Read on from where its last pass
   stopped, it is handed what that pass carried: the last iteration not yet given its solve.
 - `status(run)` — that pass ended with the run's exit, to the run-status record: never the exit
-  alone, since Elmer exits 0 when a solver module it names fails to load (measured 2026-11-25).
+  alone, since Elmer exits 0 when a solver module it names fails to load (measured with Elmer 26.2).
 - `read(source)` — the VTU its solve wrote, in its results folder — one file on one rank, a piece
   for each rank on several, its nodes the pieces share taken once — to `form/nodes`, by the one
   builder of it, `parsing.nodes`: each node's coordinates and the formulation's field, by its
@@ -75,11 +74,11 @@ NAMED = (BODY, "boundary_condition")
 #: The artifact type of the VTU a solve writes, which its read takes: the folder its input names for its
 #: results (`artifacts.toml`), where Elmer writes, for a stationary solve, its output's name with its
 #: one step's number: on one rank `<name>_t0001.vtu`; on N ranks `<name>_t0001.pvtu`, naming one piece
-#: for each rank, `<name>_<N>np<k>_t0001.vtu` (measured 2026-11-28 and 2026-12-11 with Elmer 26.2).
+#: for each rank, `<name>_<N>np<k>_t0001.vtu` (measured with Elmer 26.2).
 VTU = "solve/elmer-vtu"
 #: How Elmer's input spells a value its keyword takes negated, the handed value as written: Elmer
-#: evaluates `$` as it reads its input, and its echo reports the value it used (measured 2026-11-29
-#: with Elmer 26.2, models.md § 6.1).
+#: evaluates `$` as it reads its input, and its echo reports the value it used (measured with
+#: Elmer 26.2).
 NEGATED = "Real $ -({})"
 
 
@@ -114,14 +113,14 @@ def _spelled(line: form.Line) -> str:
 
 
 def mesh(line: form.Line) -> list[tuple[str, str, tuple[str, ...]]]:
-    """The hook of the row of femkit's mesh (translation.md § 6.2): `Mesh DB "." "<name>"`, the folder
-    ElmerSolver reads its mesh from, named from the folder it runs in, which it takes no option to
-    name otherwise (measured 2026-11-28)."""
+    """The hook of the row of femkit's mesh: `Mesh DB "." "<name>"`, the folder ElmerSolver reads
+    its mesh from, named from the folder it runs in, which it takes no option to name otherwise
+    (measured with Elmer 26.2)."""
     return [(line.row.keyword, f'"." {_spell(line.values[0].value)}', tuple(v.handle for v in line.spelled))]
 
 
 def write(writer_input: form.WriterInput) -> form.Form:
-    """The form of Elmer's input for ``writer_input`` (models.md § 9.1; translation.md § 7)."""
+    """The form of Elmer's input for ``writer_input``."""
     physics = [(s.name, p.name) for s in writer_input.steps for p in s.physics]   # each physics, by its step
     groups = {g.name: g for g in writer_input.groups}
     placed: dict[tuple[str, tuple], list[tuple[int, form.Line]]] = {}     # each line, by its place in the input
@@ -218,15 +217,15 @@ NORM = re.compile(r"^\w+:\s+Result Norm\s+:\s+(\S+)\s*$")
 TIMED = re.compile(r"^(\w+):\s+(Assembly|Solve) \(s\)\s+:\s+(\S+)\s*$")
 TOTAL = re.compile(r"^SOLVER TOTAL TIME\(CPU,REAL\):\s+\S+\s+(\S+)\s*$")
 #: Elmer's word for a linear solve that stopped at its iteration limit, printed from `Max Output
-#: Level = 6` up (measured 2026-11-28): the marker of a solve that did not converge.
+#: Level = 6` up (measured with Elmer 26.2): the marker of a solve that did not converge.
 UNCONVERGED = "IterSolve: Linear iteration did not converge to tolerance"
 DONE, ERROR, ECHOING = "ALL DONE", "ERROR::", "ListEchoKeywords:"
 
 
 def progress(run: "parsing.Run", carry: dict | None = None) -> "parsing.Reading":
-    """An Elmer run as far as its log goes, from where its last pass stopped (models.md § 9.1): its
-    reading pass. It carries on the last iteration read whose solve Elmer has not named yet, which a
-    later `ComputeChange:` line names."""
+    """An Elmer run as far as its log goes, from where its last pass stopped: its reading pass. It
+    carries on the last iteration read whose solve Elmer has not named yet, which a later
+    `ComputeChange:` line names."""
     steps, phases, iterations, converged, used, norm = [], [], [], {}, {}, {}
     waiting = (carry or {}).get("pending")    # the last iteration its last pass left unnamed
     pending: list[tuple[int, float]] = [(waiting["n"], waiting["residual"])] if waiting else []
@@ -275,8 +274,8 @@ def progress(run: "parsing.Run", carry: dict | None = None) -> "parsing.Reading"
 
 
 def status(run: "parsing.Run") -> dict:
-    """The run-status record of an Elmer run from its log and its exit (models.md § 9.1): its reading
-    pass, ended with its exit."""
+    """The run-status record of an Elmer run from its log and its exit: its reading pass, ended with
+    its exit."""
     found = progress(run)
     exited = say("ElmerSolver exited {status}", status=run.exit)
     stopped = None if found.done else exited if run.exit not in (0, None) else \
@@ -302,7 +301,7 @@ def _sections(used: dict) -> tuple[dict[int, set[int]], dict[int, set[int]]]:
 def pieces(folder: str) -> list[str]:
     """The VTU files of the solve whose results folder is ``folder``, as Elmer wrote them whatever the
     process count: the pieces its one `.pvtu` names, one for each rank, in their order; else its one
-    `.vtu` (measured 2026-12-11 with Elmer 26.2). meshio reads each piece alone, never the `.pvtu`."""
+    `.vtu` (measured with Elmer 26.2). meshio reads each piece alone, never the `.pvtu`."""
     held = sorted(os.listdir(folder))
     parallel = [f for f in held if f.endswith("_t0001.pvtu")]
     if parallel:
@@ -312,10 +311,9 @@ def pieces(folder: str) -> list[str]:
 
 
 def read(source: "parsing.Source"):
-    """`form/nodes` from the VTU a solve wrote into its results folder (models.md § 9.1; workflow.md
-    § 2.4): on one rank its one file; on several, each rank's piece, every node the pieces share
-    taken once, by its coordinates, a member of each group any piece puts it in — so the same
-    stages read a solve on one rank or many."""
+    """`form/nodes` from the VTU a solve wrote into its results folder: on one rank its one file; on
+    several, each rank's piece, every node the pieces share taken once, by its coordinates, a member
+    of each group any piece puts it in — so the same stages read a solve on one rank or many."""
     # inside: only the environment a run enters provides them; femkit's own process imports this module too
     import meshio
     import numpy
@@ -351,9 +349,9 @@ def read(source: "parsing.Source"):
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
-#: beside it (models.md § 9.1): the case's lines, before any engine — the one case every parser's
-#: write fixture names, `engines/fixtures/` — which the match gives the write, and the entries its
-#: form must hold, each section's by its heading; and logs and results Elmer 26.2 wrote, 2026-11-28.
+#: beside it: the case's lines, before any engine — the one case every parser's write fixture names,
+#: `engines/fixtures/` — which the match gives the write, and the entries its form must hold, each
+#: section's by its heading; and logs and results Elmer 26.2 wrote.
 FIXTURES = (
     parsing.Fixture("write", {"lines": "lines.json"},
                     {"Header": ['Results Directory "results"'], "Solver 1": ['Element = "n:1"'],

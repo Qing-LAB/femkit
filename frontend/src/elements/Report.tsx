@@ -7,8 +7,8 @@ import { Table } from "./Table";
 import { Text } from "./Text";
 import "./Report.css";
 
-// A result as a person reads it (web.md § 7.7): its report's blocks in order — a line, a code
-// block, a table, a graph, a heading with the actions under it — then its findings. The one renderer
+// A result as a person reads it: its report's blocks in order — a line, a code block, a
+// table, a graph, a heading with the actions under it — then its findings. The one renderer
 // of every result: no operation has code of its own here.
 
 export function Report({ report, issues = [] }: { report?: schemas.Report | null; issues?: schemas.Issue[] }) {

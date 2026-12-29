@@ -1,38 +1,37 @@
-"""`femkit/data/programs.toml` (envs.md § 5; jobs.md § 1.1): every femkit program that runs
-inside an environment, declared once, in one shape. One an operation starts is keyed by its name
-and states its entry — femkit's own `module` or a tool's `command`, or neither where its command is
-declared elsewhere (an environment's own version command) or it starts none (a source's download),
-its time limit alone declared — its time limit and the variables it is given beyond the clean start
-every command inside an environment begins from (`femkit/data/process.toml`, envs.md § 5). No entry
-names an environment: an operation's program runs where the run layer's one table says
-(`jobs/tools.toml`, jobs.md § 1.3), or in the environment the operation acts on, and a stage's where
-its stage's tool runs. One a stage's job runs, and one an environment's check
+"""`femkit/data/programs.toml`: every femkit program that runs inside an environment, declared
+once, in one shape. One an operation starts is keyed by its name and states its entry — femkit's
+own `module` or a tool's `command`, or neither where its command is declared elsewhere (an
+environment's own version command) or it starts none (a source's download), its time limit alone
+declared — its time limit and the variables it is given beyond the clean start every command inside
+an environment begins from (`femkit/data/process.toml`). No entry names an environment: an
+operation's program runs where the run layer's one table says (`jobs/tools.toml`), or in the
+environment the operation acts on, and a stage's where its stage's tool runs. One a stage's job
+runs, and one an environment's check
 runs, is keyed by its path from `femkit/` alone — the key is its one name, and a key that is a path
 is the discriminator — and states the modules it runs with (`modules`), each by its path, and, for a
 runner of the person's Python, its time limit; it takes its environment from its stage, or from the
 environment whose check runs it. The modules every program a run carries has are entries marked
 `beside`; the programs every run carries — the opener, the reader of "finished", the run of sets and
 the monitor — each state their `role`, one of the closed list `ROLES`, each stated by one entry
-alone. Each module lies at its own path in the zip, so two programs of one name never clash (jobs.md
-§ 1.1). Every path lies under `femkit/programs/` but the core's modules that travel, each under
-`femkit/core/` and `beside`.
+alone. Each module lies at its own path in the zip, so two programs of one name never clash. Every
+path lies under `femkit/programs/` but the core's modules that travel, each under `femkit/core/`
+and `beside`.
 
 Every file a run holds of femkit's is an entry of its own, keyed by its path — each module a program
-names among them, and each a script of the person's may import (translation.md § 9; jobs.md § 1.1).
-The filters every reader takes of the table are here, once: the programs by their paths (`paths`),
-those beside every program (`beside`), the program of each role (`role`), what every folder holds
-whatever it runs (`always`), and what a folder that runs some holds (`holds`); and a module's path
-and its full name, each read from the other (`module_of`, `path_of`).
+names among them, and each a script of the person's may import. The filters every reader takes of
+the table are here, once: the programs by their paths (`paths`), those beside every program
+(`beside`), the program of each role (`role`), what every folder holds whatever it runs (`always`),
+and what a folder that runs some holds (`holds`); and a module's path and its full name, each read
+from the other (`module_of`, `path_of`).
 
 Its entry is femkit's own Python program, a module of the checkout started the one way femkit
-starts its programs (`dirs.femkit_argv`, envs.md § 5.5), or a tool's command. Its variables are
-those it is given set (`sets`), each value in the core's one grammar (core.md § 2.1), `{work}` the folder the operation that runs
-it works in; a file one of them names that the program reads is made empty where there is none
-(`files`), so it reads no file of the person's in its place. A program keyed by its path is started
-the same one way, as the module its path names (`module_of`), the one name it has in a run too
-(framework.md § 1.1).
+starts its programs (`dirs.femkit_argv`), or a tool's command. Its variables are those it is given set
+(`sets`), each value in the core's one grammar, `{work}` the folder the operation that runs it works
+in; a file one of them names that the program reads is made empty where there is none (`files`), so it
+reads no file of the person's in its place. A program keyed by its path is started the same one way,
+as the module its path names (`module_of`), the one name it has in a run too.
 
-The model lives here, beside the catalogue that loads it (definitions.md § 2.1).
+The model lives here, beside the catalogue that loads it.
 """
 
 from __future__ import annotations
@@ -47,25 +46,25 @@ from femkit.core.sentence import Sentence, one_of, say
 #: A program's name: the key a caller reads it by.
 NAME = r"[a-z][a-z0-9_-]*"
 #: The package every module of femkit's lies in: in femkit's checkout, in a run's zip and in what
-#: `project stubs` writes, so each is imported by one full name (framework.md § 1.1, rule 4).
+#: `project stubs` writes, so each is imported by one full name.
 PACKAGE = "femkit"
 #: One step of a path, a folder's or a module's name.
 STEP = r"[a-z][a-z0-9_]*"
 #: A program's path from `femkit/`, the key of one a stage's job runs, and the shape of every module
-#: it runs with (jobs.md § 1.1); the `__init__.py` of each package on its way is taken from the paths
+#: it runs with; the `__init__.py` of each package on its way is taken from the paths
 #: alone (`catalogue.program_files`).
 PATH = rf"{STEP}(?:/{STEP})*\.py"
 #: A module of femkit's by its full name, as a script of the person's imports it: a path's steps under
-#: `PACKAGE`, joined by dots (`module_of`), `femkit.programs.store` (translation.md § 9).
+#: `PACKAGE`, joined by dots (`module_of`), `femkit.programs.store`.
 MODULE = rf"{PACKAGE}(?:\.{STEP})+"
-#: Where every path lies (definitions.md § 2.1): the programs layer.
+#: Where every path lies: the programs layer.
 PROGRAMS = "programs/"
 #: Where the core's modules lie: the only paths outside `PROGRAMS`, each one that travels beside every
 #: program, `beside`, standard library only by design, so a program writes a moment, a value in a
-#: sentence and a number as femkit does (framework.md § 1).
+#: sentence and a number as femkit does.
 CORE = "core/"
-#: What every run carries, each stated by one entry, its `role` (jobs.md § 1.1): the opener, the
-#: reader of "finished", the run of sets and the monitor. The run script names each by its role.
+#: What every run carries, each stated by one entry, its `role`: the opener, the reader of
+#: "finished", the run of sets and the monitor. The run script names each by its role.
 Role = Literal["opener", "finished", "sets", "monitor"]
 ROLES: tuple[str, ...] = get_args(Role)
 ProgramName = Annotated[str, Field(pattern=whole(f"(?:{NAME})|(?:{PATH})"))]
@@ -78,15 +77,15 @@ def is_path(key: str) -> bool:
 
 
 def module_of(path: str) -> str:
-    """The module a program keyed by ``path`` is, its one name in a run as in femkit's own process
-    (jobs.md § 1.1): `programs/engines/ngsolve/checks/hcurl.py` is
+    """The module a program keyed by ``path`` is, its one name in a run as in femkit's own
+    process: `programs/engines/ngsolve/checks/hcurl.py` is
     `femkit.programs.engines.ngsolve.checks.hcurl`."""
     return ".".join((PACKAGE, *path.removesuffix(".py").split("/")))
 
 
 def path_of(module: str) -> str:
     """The path in `programs.toml` of the module of femkit's named ``module`` by its full name, as a
-    script of the person's imports it (translation.md § 9): `module_of` read back,
+    script of the person's imports it: `module_of` read back,
     `femkit.programs.store` is `programs/store.py`."""
     return module.removeprefix(PACKAGE + ".").replace(".", "/") + ".py"
 
@@ -96,7 +95,7 @@ PLACES = frozenset({"work"})
 
 
 class Program(Model):
-    """One femkit program that runs inside an environment (envs.md § 5)."""
+    """One femkit program that runs inside an environment."""
 
     describe: str = Field(description="what it does, as a person reads it")
     modules: list[ProgramPath] = Field(default_factory=list, description="for a program a stage's job runs, the "
@@ -106,7 +105,7 @@ class Program(Model):
     role: Role | None = Field(default=None, description="what it does in every run: the opener, the reader of "
                                                         "\"finished\", the run of sets or the monitor, carried by "
                                                         "every run, named by no stage, each role stated by one "
-                                                        "entry", json_schema_extra={"doc": "jobs.md § 1.1"})
+                                                        "entry")
     module: str | None = Field(default=None, description="the femkit module it runs, on the environment's "
                                                          "`python` with `-P` and the checkout alone on its path")
     command: list[str] | None = Field(default=None, min_length=1, description="a tool's command, its arguments "
@@ -116,8 +115,7 @@ class Program(Model):
                                                                               "none — only its time limit is "
                                                                               "declared here")
     timeout: int | None = Field(default=None, gt=0, description="its time limit, in seconds; none: none — a build "
-                                                                "takes as long as the machine needs",
-                                                                json_schema_extra={"doc": "envs.md § 4.1"})
+                                                                "takes as long as the machine needs")
     sets: dict[str, str] = Field(default_factory=dict, description="variables it is given, each with its value; "
                                                                    "`{work}` is the folder of the command that "
                                                                    "runs it",
@@ -200,30 +198,30 @@ def beside(programs: Mapping[str, Program]) -> list[str]:
 
 def role(programs: Mapping[str, Program], one: Role) -> str:
     """The program of ``one`` role every run carries, by its path: the one entry stating it, which
-    the table's load holds to one (jobs.md § 1.1)."""
+    the table's load holds to one."""
     (held,) = [n for n, p in paths(programs).items() if p.role == one]
     return held
 
 
 def always(programs: Mapping[str, Program]) -> list[str]:
     """What every folder that runs femkit's programs holds, whatever it runs: those `beside`, then
-    the program of each role, in the order of `ROLES` (jobs.md § 1.1)."""
+    the program of each role, in the order of `ROLES`."""
     return [*beside(programs), *(role(programs, r) for r in ROLES)]
 
 
 def holds(programs: Mapping[str, Program], named: Iterable[str]) -> list[str]:
     """Every file of femkit's a folder that runs, or imports, the programs and modules ``named`` holds,
     by its path: each and every module its chain reaches (`reached`), each once, then those every such
-    program has (`beside`; jobs.md § 1.1) — what a run's zip holds of them, and what `project stubs`
-    writes of the modules a script may import (translation.md § 9)."""
+    program has (`beside`) — what a run's zip holds of them, and what `project stubs` writes of the
+    modules a script may import."""
     return list(dict.fromkeys([*reached(programs, named), *beside(programs)]))
 
 
 def reached(programs: Mapping[str, Program], named: Iterable[str]) -> list[str]:
     """Every path the programs ``named`` reach by their entries' `modules`: each program, then each
-    module its own file imports, then theirs in turn, each once, in the order first met (jobs.md
-    § 1.1) — what a folder that runs them holds beside the modules every such program has. A path
-    `programs.toml` lacks ends its chain; its loading and `study prep` refuse it."""
+    module its own file imports, then theirs in turn, each once, in the order first met — what a
+    folder that runs them holds beside the modules every such program has. A path `programs.toml`
+    lacks ends its chain; its loading and `study prep` refuse it."""
     out: dict[str, None] = {}
     waiting = list(reversed(list(named)))
     while waiting:

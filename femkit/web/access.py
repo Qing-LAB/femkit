@@ -1,8 +1,8 @@
-"""Every request checked, every response marked (web.md § 5), before any handler runs.
+"""Every request checked, every response marked, before any handler runs.
 
-Token mode only: sign-in, TLS and `--no-auth` are not built yet (plan § 4, M7's remainder). What the
-door says of each request it refuses, and where the API's routes lie, are the page declaration's
-(`door`, `addresses`; web.md § 8.1): no sentence or route is written here.
+Token mode only: sign-in, TLS and `--no-auth` are not built yet. What the door says of each request
+it refuses, and where the API's routes lie, are the page declaration's (`door`, `addresses`): no
+sentence or route is written here.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from femkit.definitions import catalogue
 from femkit.page import Page
 from femkit.server.protocol import AUTHORIZATION, HEALTH_ROUTE, LOOPBACK, SCHEME, Listen
 
-JSON_MB = 1   # megabytes, the core's one megabyte: a JSON request body larger is refused, 413 (web.md § 5)
+JSON_MB = 1   # megabytes, the core's one megabyte: a JSON request body larger is refused, 413
 
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -38,19 +38,19 @@ HEADERS = {
 OPEN = (HEALTH_ROUTE,)  # the one /api route that needs no token
 
 # Each HTTP error flask raises before or in a route — routing, reading the body, sending a file —
-# as the door's refusal: its code, and what the door says of it, by the declaration's `door` (web.md
-# § 5). Any other is a defect.
+# as the door's refusal: its code, and what the door says of it, by the declaration's `door`. Any
+# other is a defect.
 HTTP_ERRORS = {HTTPStatus.BAD_REQUEST: ("body", "unread"), HTTPStatus.NOT_FOUND: ("route", "route"),
                HTTPStatus.METHOD_NOT_ALLOWED: ("method", "method"),
                HTTPStatus.REQUEST_ENTITY_TOO_LARGE: ("size", "size"),
                HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE: ("range", "range")}
-#: Who may not ask (web.md § 5): a refusal of these is `Refused`, of any other a `UsageError`.
+#: Who may not ask: a refusal of these is `Refused`, of any other a `UsageError`.
 WHO = (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
 
 
 def said_by(template: str, **values: Any) -> Sentence:
-    """One of the door's own sentences, the page declaration's `door` (web.md §§ 5, 8.1): each
-    placeholder it holds filled by the value of its name, formed by its type (`say_from`)."""
+    """One of the door's own sentences, the page declaration's `door`: each placeholder it
+    holds filled by the value of its name, formed by its type (`say_from`)."""
     return say_from(template, values)
 
 
@@ -61,7 +61,7 @@ def http_error(declared: Page, status: int) -> tuple[str, Sentence]:
 
 
 def answer(exc: Refusal, status: int) -> Response:
-    """A refusal as its HTTP answer: the vocabulary's one refusal answer (web.md § 7), with
+    """A refusal as its HTTP answer: the vocabulary's one refusal answer, with
     ``status``."""
     response = jsonify(view.RefusalAnswer.of(exc).model_dump(mode="json", by_alias=True))
     response.status_code = status
@@ -69,8 +69,8 @@ def answer(exc: Refusal, status: int) -> Response:
 
 
 def refusal(status: int, code: str, subject: str | None, sentence: Sentence) -> Response:
-    """A refusal at the door (web.md § 5): who may not ask (401, 403) is `Refused`, a request
-    the door cannot take a `UsageError`; ``code`` says which, ``subject`` what it is about."""
+    """A refusal at the door: who may not ask (401, 403) is `Refused`, a request the door
+    cannot take a `UsageError`; ``code`` says which, ``subject`` what it is about."""
     kind = Refused if status in WHO else UsageError
     return answer(kind(sentence, code=code, subject=subject), status)
 
@@ -86,13 +86,13 @@ def host_allowed(host: str, listen: Listen) -> bool:
 
 def install(app: Flask, token: str, listen: Listen, declared: Page,
             uploads: frozenset[str] | set[str] = frozenset()) -> None:
-    """Every request checked before any handler runs (web.md § 5), each refusal said in the
-    declaration's words; ``uploads``, the routes whose body is a file, an upload's apply: its declared
-    type, any, and its own limit, `web.upload_max_mb`."""
+    """Every request checked before any handler runs, each refusal said in the declaration's words;
+    ``uploads``, the routes whose body is a file, an upload's apply: its declared type, any, and its
+    own limit, `web.upload_max_mb`."""
     json_limit = catalogue.units(Context.from_process()).megabytes(JSON_MB)
     app.config["MAX_CONTENT_LENGTH"] = json_limit
     door, api = declared.door, declared.addresses.api
-    download = declared.addresses.under("download")    # its one-time token is its credential (web.md §§ 1, 5)
+    download = declared.addresses.under("download")    # its one-time token is its credential
 
     @app.before_request
     def check():

@@ -1,12 +1,11 @@
-"""A material's data under a study's steps (materials.md § 6): until a case converts a dataset or
-takes it at a variable's value, a dataset held under an equivalent form, one that varies with a
-variable the step does not supply, and a value whose range is not `all` under a step that supplies
-none are each an error of `project check` at the assignment, saying what would be right, and
-`study prep` refuses a case resting on one. A body held at a potential reads none, its engine
-given its map's placeholder, and in Elmer each held body points to its own Body Force (materials.md
-§ 6; models.md § 9.1). On copies of the layered capacitor template; the forms themselves and their
-checks are tests/basic/test_material_forms.py's; a body piece no group fills or holds is the solve's
-groups check's, tests/basic/test_translation.py's (geometry.md § 5.1)."""
+"""A material's data under a study's steps: until a case converts a dataset or takes it at a
+variable's value, a dataset held under an equivalent form, one that varies with a variable the step
+does not supply, and a value whose range is not `all` under a step that supplies none are each an
+error of `project check` at the assignment, saying what would be right, and `study prep` refuses a
+case resting on one. A body held at a potential reads none, its engine given its map's placeholder,
+and in Elmer each held body points to its own Body Force. On copies of the layered capacitor
+template; the forms themselves and their checks are tests/basic/test_material_forms.py's; a body
+piece no group fills or holds is the solve's groups check's, tests/basic/test_translation.py's."""
 
 from __future__ import annotations
 
@@ -74,12 +73,7 @@ def test_a_dataset_held_under_an_equivalent_form_is_an_error_at_the_assignment_b
     at the assignment's `datasets.<property>`, whose choices are the datasets held as the property
     itself, what would be right — or if `study prep` writes a case resting on it, or refuses it
     as a statement missing rather than a state that does not allow it; or if a material holding
-    neither the property nor a form of it is not found missing it (materials.md § 6: "A value held
-    under an equivalent form is a finding of `project check` at the assignment's
-    `datasets.<property>`, `form-unconverted`. The finding says what would be right: a dataset of
-    the property the formulation reads. `study prep` refuses a case resting on it"; § 1: "A
-    formulation that reads `relative_permittivity` takes a dataset held under an equivalent";
-    core.md § 9)."""
+    neither the property nor a form of it is not found missing it."""
     holding(slab, value("johnson", "2", "refractive_index"))
     assert at_assignment(slab) == [("error", "form-unconverted", AT, None, ())]
     with kit.refused(Refused, "has-findings", "component:slab"):
@@ -108,11 +102,7 @@ def test_a_dataset_that_does_not_hold_under_a_stationary_step_is_an_error_naming
     only there and never at zero frequency, is not an error `dataset-varies` at the assignment's
     `datasets.<property>`, whose choices are the material's datasets that would hold there — a
     value of the property, its range `all`; or if `study prep` writes a case resting on it; or if a
-    value whose range is `all` is a finding (materials.md § 6: "It says what would be right: a
-    dataset that holds there. For a static step, that is a `value` of the property at zero
-    frequency, with its range `all`"; "`study prep` refuses a case resting on such a dataset"; "A
-    `value` whose range is not `all` … is refused under a static step the same way"; material-data.md
-    § 7)."""
+    value whose range is `all` is a finding."""
     holding(slab, *datasets, named=named)
     assert at_assignment(slab) == [("error", "dataset-varies", AT, None, choices)]
     with kit.refused(Refused, "has-findings", "component:slab"):
@@ -133,7 +123,7 @@ def unassigning(slab: Path, group: str) -> None:
 
 def placeholder(engine: str) -> float:
     """The placeholder ``engine``'s map gives a relative permittivity unspecified in a body: its `body`
-    row's `unspecified` (translation.md § 6.2)."""
+    row's `unspecified`."""
     rows = dict(kit.shipped("engines")[engine].maps["electrostatics"].rows())
     return rows[("properties", "relative_permittivity", "body")].unspecified.value
 
@@ -152,9 +142,7 @@ def test_a_body_held_at_a_potential_reads_no_property_and_its_engine_gets_the_ma
     it, holds no dataset of it, holds one only a wavelength gives, or where the body has no material
     at all; or if a case holds any dataset of its material, so its data would make a new case; or if
     its engine is not given its map's placeholder in that body alone, the other body keeping its own
-    value (materials.md § 6: "none of the steps above is done for that body … each property there is
-    unspecified … Where an engine's input needs a value there, its map's placeholder is written";
-    models.md § 4.3; translation.md § 6.2, `unspecified`)."""
+    value."""
     kit.rewrite(slab / PHYSICS, "[conditions.right]", "[conditions.high]")
     held = placeholder("ngsolve")
     low = 2 if held == 1 else 1                 # the other body's own value, apart from the placeholder
@@ -174,9 +162,8 @@ def test_a_body_held_at_a_potential_reads_no_property_and_its_engine_gets_the_ma
 
 def test_the_parameters_list_every_line_the_engine_reads_each_as_whose_value_it_is(slab, this_machine):
     """Fails if a solve's parameters leave out a line the engine reads that is not the person's — a fixed
-    line — or say a held body's placeholder as asked rather than as the map's (models.md § 9.1,
-    `parameters`: "a default and a fixed line their value as both … a held body's placeholder the map's
-    value as its default, and nothing asked"). The slab's `high` held at 1 V."""
+    line — or say a held body's placeholder as asked rather than as the map's. The slab's
+    `high` held at 1 V."""
     kit.rewrite(slab / PHYSICS, "[conditions.right]", "[conditions.high]")
     assert kit.apply("study.prep", engine="elmer", project=slab.name, study="potential_distribution").ok()
     (held,) = (slab / "runs" / "potential_distribution" / "local" / "solve").glob("*/parameters.json")
@@ -192,9 +179,8 @@ def test_each_body_held_at_a_potential_points_to_the_body_force_holding_its_own_
     """Fails if, in the Elmer input `study prep` writes, a body held at a potential — the bowtie's two
     arms, held at +1 V and -1 V, beside a body held by nothing, which sorts before them — points by its
     `Body Force` to a section holding another body's value, or to none, or the body held by nothing
-    points to one: two electrodes swapped, or one dropped, give a wrong field without a word
-    (models.md § 9.1, "A body held at a potential": "Elmer, in the body's Body Force section, by the
-    variable's own name, `Potential = v`"; ElmerSolver Manual § 8.1)."""
+    points to one: two electrodes swapped, or one dropped, give a wrong field without
+    a word."""
     component = slab / COMPONENT
     text = component.read_text()
     component.write_text(text[:text.index("[assign.low]")].replace("sides = 1\n", "sides = 1\ngap = 2\n")

@@ -1,19 +1,19 @@
-"""Two files of the one store compared (models.md § 11.1): the one comparison, which `result compare`,
-a later analysis and a script of the person's call by one name (framework.md § 1.1).
+"""Two files of the one store compared: the one comparison, which `result compare`, a later analysis
+and a script of the person's call by one name.
 
-It takes each file's contents as the store's one reader gives them, plain data (`store.read`,
-models.md § 3), and finds each coordinate by the store's own rule (`store.coordinates`,
-`store.along`). For each value both hold in one unit, it gives A and B as the store holds them, A − B
-exact — each read by the one rule of a number the store holds (`sentence.stored`, core.md § 12), a
-fraction, or a `Complex` — and its relative size, |A − B| / max(|A|, |B|), 0 where both are 0: exact
-for a real value, a complex value's by its modulus. An array it compares point by point where both
-hold the same coordinates, as stored, and keeps its largest difference in size with its sign and its
-point, the first where two are as large. It names every mismatch as data: a value one side lacks,
-two units, two sets of dimensions or of coordinates. It judges nothing, and converts no unit: a
-caller converts what it shows (`Units.between`, core.md § 11).
+It takes each file's contents as the store's one reader gives them, plain data (`store.read`), and
+finds each coordinate by the store's own rule (`store.coordinates`, `store.along`). For each value
+both hold in one unit, it gives A and B as the store holds them, A − B exact — each read by the one
+rule of a number the store holds (`sentence.stored`), a fraction, or a `Complex` — and its relative
+size, |A − B| / max(|A|, |B|), 0 where both are 0: exact for a real value, a complex value's by its
+modulus. An array it compares point by point where both hold the same coordinates, as stored, and
+keeps its largest difference in size with its sign and its point, the first where two are as large.
+It names every mismatch as data: a value one side lacks, two units, two sets of dimensions or of
+coordinates. It judges nothing, and converts no unit: a caller converts what it
+shows (`Units.between`).
 
 Standard library at import, and the message renderer and the store, before it in the programs
-layer's order (framework.md §§ 1, 1.1): no model and no unit table.
+layer's order: no model and no unit table.
 """
 
 from __future__ import annotations

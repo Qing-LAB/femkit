@@ -1,20 +1,20 @@
 """A source's file read by its importer's declaration, and the new material it becomes
-(materials.md § 7; the declarations are `femkit/data/importers/<source>.toml`, read by
+(the declarations are `femkit/data/importers/<source>.toml`, read by
 `femkit/definitions/importers.py`): its one record as a dataset — a table and its file, or a
 dispersion model with its parameters — held under the property its record gives, named by the
 file's name under the name rule; its citation, plain, as the dataset's `source`, each DOI kept;
 its conditions, each with its unit; its range, or a table's first and last rows; its notes —
-under today's name or an older one — in the material's `[notes]`. Every key the file holds is
-one its declaration maps: nothing a file says is dropped. Every number is read exactly from the
-text the source wrote and written as that number, each quantity in the one form, `{value, unit}`,
-a plain number where it has no unit (core.md § 11). The material's file is written
+under today's name or an older one — in the material's `[notes]`. Every key the file holds is one
+its declaration maps: nothing a file says is dropped. Every number is read exactly from the text
+the source wrote and written as that number, each quantity in the one form, `{value, unit}`, a
+plain number where it has no unit. The material's file is written
 by the core's one writer of a person's TOML file (`persist.commented_text`) as a person's own:
 each key under its help as the schema, the property list or the dispersion list states it
-(`material.keys`), and each key the source leaves unset shown commented out under its help
-(projects.md § 7).
+(`material.keys`), and each key the source leaves unset shown commented out under
+its help.
 
-Each refusal is a `UsageError` with its code, its subject the file as the request names it
-(core.md § 9), its message saying what to do instead:
+Each refusal is a `UsageError` with its code, its subject the file as the request names
+it, its message saying what to do instead:
 - `no-such-file`: no file is there;
 - `bad-name`: the file's name gives no dataset's name under the name rule — rename the file so
   its name starts with a letter;
@@ -62,7 +62,7 @@ from femkit.projects.schemas import NOTE
 
 def _yaml(text: str) -> Any:
     """A YAML text, read with PyYAML's `BaseLoader`: every scalar stays text, so each number is
-    read exactly by femkit's own grammar (materials.md § 7). A ValueError where it is not YAML."""
+    read exactly by femkit's own grammar. A ValueError where it is not YAML."""
     try:
         return yaml.load(text, Loader=yaml.BaseLoader)
     except yaml.YAMLError as exc:
@@ -72,10 +72,10 @@ def _yaml(text: str) -> Any:
 #: Each format an importer may declare its files are written in, and its reader.
 READERS: dict[str, Callable[[str], Any]] = {"yaml": _yaml}
 
-#: A table's file, beside the material's own, by its dataset's name (materials.md § 3).
+#: A table's file, beside the material's own, by its dataset's name.
 TABLE_FILE = "{dataset}.csv"
 
-#: What a key the source leaves unset is shown with, where its value goes (projects.md § 7).
+#: What a key the source leaves unset is shown with, where its value goes.
 UNSET = "…"
 
 
@@ -90,9 +90,9 @@ class Imported:
 
 
 def dataset_name(file: str) -> str:
-    """The dataset's name, from the file's (materials.md § 7: `Johnson.yml`, `johnson`): its stem in
-    lower case, each run of characters the name rule does not allow one `_`, none at either end.
-    Refused, `bad-name`, where that is no step of the name rule."""
+    """The dataset's name, from the file's (`Johnson.yml`, `johnson`): its stem in lower case,
+    each run of characters the name rule does not allow one `_`, none at either end. Refused,
+    `bad-name`, where that is no step of the name rule."""
     name = re.sub(r"[^a-z0-9_]+", "_", PurePath(file).stem.lower()).strip("_")
     if not re.fullmatch(names.STEP, name):
         raise UsageError(say("the name of {file} gives no dataset name, which must start with a letter: rename the "
@@ -152,8 +152,8 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
 
     def quantity(value: str | list[str], unit: str) -> Any:
         """Numbers the source wrote, under their unit, as a material writes a quantity — `{value,
-        unit}`, its value a list for a range — and a number alone where it has no unit (core.md
-        § 11): each the exact number its text states, written as the source wrote it."""
+        unit}`, its value a list for a range — and a number alone where it has no unit: each
+        the exact number its text states, written as the source wrote it."""
         exact = [Decimal(v) for v in value] if isinstance(value, list) else Decimal(value)
         return exact if units.unit(unit) == Quantity(Fraction(1)) else Inline({"value": exact, "unit": unit})
 
@@ -222,8 +222,8 @@ def _document(importer: Importer, data: bytes, refused: Callable[[str, Sentence]
 def _known(held: Mapping[str, Any], where: str, mapped: Iterable[str], unmapped: Mapping[str, str],
            refused: Callable[[str, Sentence], UsageError]) -> None:
     """Each key ``held`` — the file's top, or its record — holds is one ``mapped`` names: nothing a
-    file says is dropped (materials.md § 7). `unmapped-key` otherwise, naming it, and saying what
-    it can state for one of ``unmapped``, which the declaration knows and does not map."""
+    file says is dropped. `unmapped-key` otherwise, naming it, and saying what it can state for
+    one of ``unmapped``, which the declaration knows and does not map."""
     mapped = tuple(mapped)
     for key in held:
         if key in unmapped:
@@ -259,10 +259,10 @@ def _notes(doc: dict[str, Any], note_keys: list[str], refused: Callable[[str, Se
 
 def _table(record: dict[str, Any], mapping: TableRecord, variable: str, read: Callable[[Any, Sentence], str],
            refused: Callable[[str, Sentence], UsageError]) -> tuple[bytes, list[str]]:
-    """A table record's rows as the table's file (materials.md § 3): a first row naming the
-    variable and each column, then one row per point, each number as the source wrote it — read
-    by `rows`, the one reader of a table's shape, so a table whose variable does not increase is
-    refused here; and its first and last rows' variable, as the source wrote them."""
+    """A table record's rows as the table's file: a first row naming the variable and each
+    column, then one row per point, each number as the source wrote it — read by `rows`, the one
+    reader of a table's shape, so a table whose variable does not increase is refused here; and
+    its first and last rows' variable, as the source wrote them."""
     data = record.get(mapping.data)
     if not isinstance(data, str):
         raise refused("bad-value", say("its record states no {key}", key=mapping.data))
@@ -309,9 +309,9 @@ def _parameters(record: dict[str, Any], mapping: ModelRecord, read: Callable[[An
 # ------------------------------------------------------------------ the material's file
 
 def _stated(stated: Mapping[str, Any], unit: str, dispersion: Dispersion) -> dict[str, Any]:
-    """What the dataset states (materials.md § 3), in its schema's order: each value the source
-    gives, and each it leaves unset shown — `…` where its value goes, with the unit it is written
-    in: a range's in ``unit``, the source's, a condition's in its variable's (projects.md § 7)."""
+    """What the dataset states, in its schema's order: each value the source gives, and each it
+    leaves unset shown — `…` where its value goes, with the unit it is written in: a range's in
+    ``unit``, the source's, a condition's in its variable's."""
     out: dict[str, Any] = {}
     for name, field in Stated.model_fields.items():
         key = field.alias or name
@@ -328,8 +328,8 @@ def _stated(stated: Mapping[str, Any], unit: str, dispersion: Dispersion) -> dic
 def _comments(form: type[Model], helps: Declared) -> Callable[[tuple[str, ...]], str | None]:
     """The comment above each key of the new material's file, by its path: its help as the
     property list or the dispersion list states it (``helps``), else as its schema — the
-    material's, its dataset's ``form``, a table's variable's — states it (core.md § 2); a
-    dataset's name, which the source gives, its note; none for a key of `[notes]`, which the
+    material's, its dataset's ``form``, a table's variable's — states it; a dataset's name,
+    which the source gives, its note; none for a key of `[notes]`, which the
     person names."""
 
     def schema_help(model: type[Model], key: str) -> str:

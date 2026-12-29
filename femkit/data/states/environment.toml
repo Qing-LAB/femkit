@@ -1,13 +1,12 @@
-# The states of an environment, an engine's or a tool's (envs.md § 2), observed from the facts
-# femkit/envs/state.py gathers and names: `locked`, another process holds its lock alone;
-# `listed`, the manager lists an environment it names so (envs.md § 3.1); `orphan`, a folder of its
-# name lies where the manager keeps environments by their names, which it does not list as one;
-# `folder`, the prefix it lists is there; `environment`, that prefix is a manager environment
-# (`conda-meta/`); `manifest`, its manifest reads; `built_as_now`, the manifest's install
-# fingerprint is the current one; `checked`, there are check results for the current check
-# fingerprint, for every check without device = true; `cpu_failed`, one of those did not pass.
-# `orphan`, `ghost` and `broken` are the earlier tool's presence states. The first rule that holds
-# gives the state.
+# The states of an environment, an engine's or a tool's, observed from the facts
+# femkit/envs/state.py gathers and names: `locked`, another process holds its lock alone; `listed`,
+# the manager lists an environment it names so; `orphan`, a folder of its name lies where the
+# manager keeps environments by their names, which it does not list as one; `folder`, the prefix it
+# lists is there; `environment`, that prefix is a manager environment (`conda-meta/`); `manifest`,
+# its manifest reads; `built_as_now`, the manifest's install fingerprint is the current one;
+# `checked`, there are check results for the current check fingerprint, for every check without
+# device = true; `cpu_failed`, one of those did not pass. `orphan`, `ghost` and `broken` are where
+# the manager's list and the folder there disagree. The first rule that holds gives the state.
 
 # What a person calls them where a report lists them beside other kinds of subject: doctor's one
 # row for every environment, while none can be observed.
@@ -65,32 +64,32 @@ when = "cpu_failed"
 state = "ready"
 when = "otherwise"
 
-# What femkit's code does to an environment (envs.md § 2.2), each task with the sentence its plan
-# says and its guard: the facts `env install` observes beside the state — `clean`, it is asked to
-# discard the saved lock (`--clean`); `resumable`, the last install, a validate being none, had the
-# current install fingerprint and did not end done (§ 2.3); `lacking`, the projects under the
-# projects root declare a package for it whose record is not in its prefix's `conda-meta/`, as read
-# off disk (envs.md § 3.6); `with_dev_tools`, it is asked to take its opt-in test tooling
-# (`--with-dev-tools`); `opt_in_missing`, its definition declares opt-in records and one is missing
-# from the prefix the install leaves — each opt-in item where a task done makes the prefix anew,
-# else one its prefix does not hold, as read off disk (envs.md §§ 2.1, 3.7). `anew` marks a task
-# that makes the prefix anew: `build`, `restart` and `rebuild`, each removing any old one first and
-# creating it. `use` is what a program run in it asks — a stage, a check, `web build`, `serve`, the
-# definitions: a state that lists it allows the environment to be used, and only such a state; it
-# has no guard, so a state another machine's record lists is read alike. The rest are what `install` does:
-# validate it — where it delivers nothing, since a delivery validates; deliver into it, as it
-# stands, the packages the projects declare that it lacks; resume it; build it,
+# What femkit's code does to an environment, each task with the sentence its plan says and its
+# guard: the facts `env install` observes beside the state — `clean`, it is asked to discard the
+# saved lock (`--clean`); `resumable`, the last install, a validate being none, had the current
+# install fingerprint and did not end done; `lacking`, the projects under the projects root declare
+# a package for it whose record is not in its prefix's `conda-meta/`, as read off disk;
+# `with_dev_tools`, it is asked to take its opt-in test tooling (`--with-dev-tools`);
+# `opt_in_missing`, its definition declares opt-in records and one is missing from the prefix the
+# install leaves — each opt-in item where a task done makes the prefix anew, else one its prefix
+# does not hold, as read off disk. `anew` marks a task that makes the prefix anew: `build`,
+# `restart` and `rebuild`, each removing any old one first and creating it. `use` is what a program
+# run in it asks — a stage, a check, `web build`, `serve`, the definitions: a state that lists it
+# allows the environment to be used, and only such a state; it has no guard, so a state another
+# machine's record lists is read alike. The rest are what `install` does: validate it — where it
+# delivers nothing, since a delivery validates; deliver into it, as it stands, the packages the
+# projects declare that it lacks; resume it; build it,
 # its prefix removed first where there is one — from nothing or an old build (`build`), past an
 # install that cannot resume (`restart`), or anew over a working one (`rebuild`); discard the
-# saved lock first. Each validates it after its manifest (§ 4.2). `dev-tools` takes its opt-in test
-# tooling, before its manifest where one is written, as it stands where none is: never a removal or a
-# create. `remove` is what `clean` does, and what a build does first to a prefix there.
+# saved lock first. Each validates it after its manifest. `dev-tools` takes its opt-in test tooling,
+# before its manifest where one is written, as it stands where none is: never a removal or a create.
+# `remove` is what `clean` does, and what a build does first to a prefix there.
 #
-# Each sentence is what a plan says of its task (core.md § 7; envs.md § 2.2), each `{name}` the
-# environment's value: `name`; `managed`, its name with the manager; `folder`, its prefix; `checks`,
-# how many CPU checks it has. The sentences of the tasks done head what `env install` and `env
-# bootstrap` say of the environment, its steps beneath them; a task done in one step — validate,
-# discard, remove — is that step's words.
+# Each sentence is what a plan says of its task, each `{name}` the environment's value: `name`;
+# `managed`, its name with the manager; `folder`, its prefix; `checks`, how many CPU checks it has.
+# The sentences of the tasks done head what `env install` and `env bootstrap` say of the
+# environment, its steps beneath them; a task done in one step — validate, discard, remove — is that
+# step's words.
 [tasks.use]
 describe = "run a program in it"
 
@@ -137,8 +136,8 @@ describe = "remove {managed}, at {folder}"
 # nothing. femkit never makes an environment over a folder the manager does not list as one, nor
 # removes a folder that is no manager environment: `orphan` and `broken` do nothing, and name the
 # folder for the person to remove; `ghost`, the manager listing a folder that is not there, is made
-# afresh only on `install --clean`, as the earlier tool makes it, nothing removed first. Each state
-# lists its tasks in the order their steps run: the saved lock discarded before the build it frees.
+# afresh only on `install --clean`, nothing removed first. Each state lists its tasks in the order
+# their steps run: the saved lock discarded before the build it frees.
 [does]
 busy = []
 orphan = []
@@ -151,10 +150,10 @@ unchecked = ["deliver", "validate", "discard", "rebuild", "dev-tools", "remove"]
 failing = ["discard", "rebuild", "dev-tools", "remove"]
 ready = ["use", "deliver", "discard", "rebuild", "dev-tools", "remove"]
 
-# What each state allows (envs.md § 2.2), by the command a person types; any other is refused,
-# offering these — in `busy`, by the lock, naming what holds it. What `install` and `clean` do where
-# a row allows them is the tasks above, never the row. `install` never discards a working build on
-# its own: in `failing` it is not allowed.
+# What each state allows, by the command a person types; any other is refused, offering these — in
+# `busy`, by the lock, naming what holds it. What `install` and `clean` do where a row allows them
+# is the tasks above, never the row. `install` never discards a working build on its own: in
+# `failing` it is not allowed.
 [actions.absent]
 install = { describe = "install", operation = "env.install", request = { names = ["{name}"] } }
 "install --clean" = { describe = "install, discarding the saved package list", operation = "env.install", request = { names = ["{name}"], clean = true } }

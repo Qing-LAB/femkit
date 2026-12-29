@@ -1,8 +1,8 @@
-# The command line's own declaration (api.md §§ 4.2, 4.4): its own options, and what it writes of its
-# own — every sentence and heading the command line says that no operation's result says. Each text is
-# a sentence a person reads (docs/README.md § 3.2), or a template of the core's grammar, `{name}`, its
-# placeholders the values the message renderer fills, each formed by its type (core.md §§ 2.1, 12). `schema check` loads it; the test of
-# every help holds each to its length.
+# The command line's own declaration: its own options, and what it writes of its own — every sentence
+# and heading the command line says that no operation's result says. Each text is a sentence a person
+# reads, or a template of the core's grammar, `{name}`, its placeholders the values the message
+# renderer fills, each formed by its type. `schema check` loads it; the test of every help holds each
+# to its length.
 schema = 1
 
 # The options every command has, by the name each is handed to the command by: its spellings — the
@@ -81,8 +81,8 @@ error = "error"
 warning = "warning"
 info = "note"
 
-# The prose at the head of each theme template `config init` writes (config.md § 3.3): `{kept}`,
-# `{back}` and `{shows}` the sentences both say, written once below.
+# The prose at the head of each theme template `config init` writes: `{kept}`, `{back}` and
+# `{shows}` the sentences both say, written once below.
 [templates]
 theme = """femkit's theme: every value the page draws with, commented out under its help.
 {kept}

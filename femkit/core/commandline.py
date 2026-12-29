@@ -1,5 +1,5 @@
-"""The one mapping between a request's fields and a command's arguments (api.md § 4.1), and the
-command line's own declaration (api.md §§ 4.2, 4.4).
+"""The one mapping between a request's fields and a command's arguments, and the command line's
+own declaration.
 
 The command line builds its parameters by it, and an `Action` (core/actions.py) is written as the
 command a person types by it — so a next step, wherever it is made, is the command the adapter
@@ -23,15 +23,15 @@ from femkit.core import paths
 from femkit.core.schema import Model, alternatives, closed, field_extras, items_of, load_toml, templated
 from femkit.core.sentence import Sentence, one_of, say, word
 
-#: A request field's annotation that makes it a positional argument (api.md § 4.1).
+#: A request field's annotation that makes it a positional argument.
 ARGUMENT = {"cli": "argument"}
 #: A request field's annotation that makes it a positional argument whose words are taken as typed,
-#: one that begins with `-` among them — `config set`'s value (api.md § 4.1).
+#: one that begins with `-` among them — `config set`'s value.
 WORDS = {"cli": "words"}
 #: The command line's declaration, in `femkit/data/`.
 FILE = "commandline.toml"
-#: The command a person types, as `env bootstrap` writes it and links it (envs.md § 8.3): every printed
-#: command starts with it (api.md § 4.4).
+#: The command a person types, as `env bootstrap` writes it and links it: every printed command starts
+#: with it.
 COMMAND = "femkit"
 
 #: How an option of the command line's own is spelt: `--name`, or one letter, `-y`.
@@ -39,7 +39,7 @@ FLAG = r"--[a-z][a-z-]*|-[a-z]"
 
 
 class OwnOption(Model):
-    """One of the command line's own options (api.md § 4.2)."""
+    """One of the command line's own options."""
 
     flags: list[str] = Field(min_length=1, description="its spellings, the first what a refusal and a next step write")
     help: str = Field(description="its help, one sentence")
@@ -70,9 +70,9 @@ Said = templated()
 
 
 class CommandWords(Model):
-    """What the command line writes of its own (api.md § 4.4), each a sentence or a template of the
-    core's grammar (core.md § 2.1), the values it is filled with named in its type (`templated`)
-    and in its description, any other refused when it loads."""
+    """What the command line writes of its own, each a sentence or a template of the core's
+    grammar, the values it is filled with named in its type (`templated`) and in its description,
+    any other refused when it loads."""
 
     proceed: Said = Field(description="the question that asks consent to a plan, on a terminal")
     declined: Said = Field(description="what a declined consent says")
@@ -121,7 +121,7 @@ class CommandWords(Model):
 
 
 class Marks(Model):
-    """The mark a finding's line opens with on the command line, by its severity (api.md § 4.4)."""
+    """The mark a finding's line opens with on the command line, by its severity."""
 
     error: str = Field(min_length=1, description="an error's mark")
     warning: str = Field(min_length=1, description="a warning's mark")
@@ -129,9 +129,8 @@ class Marks(Model):
 
 
 class Severities(Model):
-    """The word a finding's severity is said by, on both surfaces (docs/README.md § 3.2, T4): `project
-    check`'s first line counts the findings by it, and the page's declaration is served with it (web.md
-    § 8.1)."""
+    """The word a finding's severity is said by, on both surfaces: `project check`'s first line counts
+    the findings by it, and the page's declaration is served with it."""
 
     error: str = Field(min_length=1, description="an error's word")
     warning: str = Field(min_length=1, description="a warning's word")
@@ -139,9 +138,8 @@ class Severities(Model):
 
 
 class ThemeProse(Model):
-    """The prose at the head of each theme template `config init` writes (config.md § 3.3): each a
-    template of the core's grammar, `{kept}`, `{back}` and `{shows}` the sentences both say, written
-    once."""
+    """The prose at the head of each theme template `config init` writes: each a template of the
+    core's grammar, `{kept}`, `{back}` and `{shows}` the sentences both say, written once."""
 
     theme: templated("kept", "back", "shows") = Field(description="the head of `theme.toml.default`, femkit's "
                                                                   "theme to copy")
@@ -154,7 +152,7 @@ class ThemeProse(Model):
 
 
 class CommandLine(Model):
-    """`femkit/data/commandline.toml`: the command line's own declaration (api.md §§ 4.2, 4.4)."""
+    """`femkit/data/commandline.toml`: the command line's own declaration."""
 
     schema_: Literal[1] = Field(alias="schema", description="this file's shape; raised when it changes")
     options: OwnOptions = Field(description="the command line's own options, each by the name its callback is handed it "
@@ -168,14 +166,14 @@ class CommandLine(Model):
 
 def load(root: Path) -> CommandLine:
     """The command line's declaration in the folder of definitions ``root``, by its model, through the
-    one TOML reader (core.md § 2): what `declared` reads, and the catalogue for `schema check`."""
+    one TOML reader: what `declared` reads, and the catalogue for `schema check`."""
     return load_toml(root / FILE, CommandLine)
 
 
 @functools.cache
 def declared() -> CommandLine:
-    """The command line's declaration, read from the checkout's definitions once, when first asked
-    (api.md § 4): what every text of the command line's own is read from."""
+    """The command line's declaration, read from the checkout's definitions once, when first
+    asked: what every text of the command line's own is read from."""
     return load(paths.definitions())
 
 
@@ -201,10 +199,10 @@ class Spelling:
 
 
 def spelling(name: str, field: FieldInfo) -> Spelling:
-    """The table of api.md § 4.1: an argument where the field says so — one whose words may begin
-    with `-` where it says `words` — a flag for a boolean, an option otherwise; underscores become
-    dashes, unless the field spells its option itself (`{"cli": "--from"}`), where its name cannot
-    be the word."""
+    """How the command line spells a field: an argument where the field says so — one whose words
+    may begin with `-` where it says `words` — a flag for a boolean, an option otherwise;
+    underscores become dashes, unless the field spells its option itself (`{"cli": "--from"}`),
+    where its name cannot be the word."""
     element, many = unwrap(field.annotation)
     cli = field_extras(field).get("cli")
     flag = cli if isinstance(cli, str) and cli.startswith("--") else "--" + name.replace("_", "-")
@@ -216,9 +214,9 @@ def spelling(name: str, field: FieldInfo) -> Spelling:
 
 
 def spelt(name: str, field: FieldInfo) -> str:
-    """A request field as a person types it (api.md § 4.1): an argument by its name in capitals,
-    `STUDY`, `NAMES...`; a flag as itself; an option with its value — its choices, each as the shell
-    takes it, `--activation 'source activate'|…`, or its name in
+    """A request field as a person types it: an argument by its name in capitals, `STUDY`,
+    `NAMES...`; a flag as itself; an option with its value — its choices, each as the shell takes
+    it, `--activation 'source activate'|…`, or its name in
     capitals, `--as NAME` — and `...` after an option given once for each value, `--mpi MPI...`:
     what a refusal of a request names it by, on every surface."""
     s = spelling(name, field)
@@ -237,17 +235,17 @@ def _named(model: type[BaseModel], name: str) -> str:
 
 
 def contradicting(model: type[BaseModel], first: str, second: str) -> Sentence:
-    """What a request refused for two of ``model``'s fields given together says, on every surface
-    (core.md § 9): each as the person gave it (`_named`), set apart, and no next step, as the person
-    keeps one of them (`operations.paired`)."""
+    """What a request refused for two of ``model``'s fields given together says, on every surface:
+    each as the person gave it (`_named`), set apart, and no next step, as the person keeps one of
+    them (`operations.paired`)."""
     return say("{first} and {second} contradict each other: give one", first=_named(model, first),
                second=_named(model, second))
 
 
 def neither(model: type[BaseModel], fields: Iterable[str]) -> Sentence:
     """What a request refused for giving none of ``model``'s ``fields``, of which it takes exactly
-    one (`either`), says, on every surface (core.md § 9): each as a person types it, with its value
-    (`spelt`), set apart item by item as choices are; its next steps, the request again with each,
+    one (`either`), says, on every surface: each as a person types it, with its value (`spelt`),
+    set apart item by item as choices are; its next steps, the request again with each,
     are `operations.paired`'s."""
     return say("{fields} is missing: give one", fields=one_of(spelt(name, model.model_fields[name]) for name in fields))
 
@@ -259,8 +257,8 @@ def as_words(value: Any) -> list[str]:
 
 
 def verb_words(operation: str) -> list[str]:
-    """An operation's words after `femkit`, its group's and its verb's: `study.prep` → `study prep`
-    (api.md § 4)."""
+    """An operation's words after `femkit`, its group's and its verb's: `study.prep`
+    → `study prep`."""
     return operation.split(".")
 
 
@@ -291,12 +289,12 @@ def words(operation: str, request: type[BaseModel], values: Mapping[str, Any],
 
 def typed(args: list[str]) -> str:
     """A femkit command as a person types it: `femkit ARGS`, each word quoted only when it
-    needs it — the command the declaration names, the one `env bootstrap` links (envs.md § 8.3)."""
+    needs it — the command the declaration names, the one `env bootstrap` links."""
     return " ".join([COMMAND, *(word(a) for a in args)])
 
 
 def metavar(name: str, field: FieldInfo) -> str:
     """What an option's value is written as in its help — as a refusal writes it (`spelt`): its
-    closed list's choices, or its field's name in capitals, `--from SOURCE` (api.md § 4.1)."""
+    closed list's choices, or its field's name in capitals, `--from SOURCE`."""
     return spelt(name, field).split(" ", 1)[1]
 

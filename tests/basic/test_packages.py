@@ -1,13 +1,12 @@
-"""The packages a project's scripts need travel with it (models.md § 2; envs.md §§ 3.6, 4): its
-project file's one `packages` list — a conda package by its name, or a table naming the module a
-script imports it by, and a pip package, a table naming its module — read from each project file
-alone, through its schema, never by opening the project; delivered to each environment the run
-layer's table runs a script of the person's in, `model_prep` aside; each such environment installed
-on each machine with femkit's own set and every package the projects under the projects root list
-— the conda ones in its create and its lock, the pip ones by its own pip after the solve, none in its
-install fingerprint — a package added later delivered into it as it stands by `env install`, never
-by a rebuild; an entry its recipe holds never delivered there; `model_prep` and `toolbox`
-installed by default."""
+"""The packages a project's scripts need travel with it: its project file's one `packages` list — a
+conda package by its name, or a table naming the module a script imports it by, and a pip package, a
+table naming its module — read from each project file alone, through its schema, never by opening the
+project; delivered to each environment the run layer's table runs a script of the person's in,
+`model_prep` aside; each such environment installed on each machine with femkit's own set and every
+package the projects under the projects root list — the conda ones in its create and its lock, the
+pip ones by its own pip after the solve, none in its install fingerprint — a package added later
+delivered into it as it stands by `env install`, never by a rebuild; an entry its recipe holds never
+delivered there; `model_prep` and `toolbox` installed by default."""
 
 from __future__ import annotations
 
@@ -31,9 +30,7 @@ def test_a_project_declares_its_scripts_packages_each_with_the_name_it_is_import
     """Fails if a project file's one `packages` list does not load — a conda package by its name, or
     a table naming the conda or pip package and the module a script imports it by — or if the names
     its scripts may import are not each of its own packages' own name or the module it states; or
-    if an entry that is no package is not a finding at its key (models.md § 2: "The packages its
-    scripts need travel with it"; "Where the name it is imported by differs, or the package is pip's,
-    the entry is a table that states it")."""
+    if an entry that is no package is not a finding at its key."""
     kit.packages_listed(laplace, DECLARED)
     opened = kit.opened(laplace)
     data = opened.parts[opened.layout.project_kind].data
@@ -58,10 +55,7 @@ def test_a_package_a_project_adds_is_delivered_into_its_environment_as_it_stands
     lacks and its recipe does not hold, once each, into its prefix as it stands — the manager's
     install from the declared channels, never the pip entry — then the pip entry by a step running
     `programs.toml`'s `pip`, the manifest written again, then the validate, the saved lock left the
-    create's; or removes or creates it to do so; or if `model_prep` takes any (models.md § 2: "to
-    each environment the run layer's table runs a script of the person's in, `model_prep` aside";
-    envs.md §§ 6.1, 2.2, 4.1, 4.2, 4.3; envs.md § 3.6: "A pip entry is installed by the environment's
-    own pip … after the manager's solve")."""
+    create's; or removes or creates it to do so; or if `model_prep` takes any."""
     registry.operations()
     names = ("toolbox", "model_prep", "gmsh")
     alone = {name: facts(kit.ctx(), name).install_fingerprint for name in names}
@@ -95,7 +89,7 @@ def test_what_an_environment_lacks_is_read_off_its_prefix_and_a_delivery_hands_o
     prefix — a package there by its record in `conda-meta/` — so a package already there makes a
     delivery, or one absent makes none; or if a delivery hands the manager only the absent ones
     rather than every package the projects declare for it, which the manager solves together; or if
-    `env list` names any but the absent ones (envs.md §§ 3.6, 4.1)."""
+    `env list` names any but the absent ones."""
     registry.operations()
     records = kit.installed("toolbox", outcomes=[]).prefix / "conda-meta"
     kit.packages_listed(laplace, '[{ conda = "scikit-image>=0.24", module = "skimage" }]')
@@ -115,9 +109,7 @@ def test_a_build_of_toolbox_takes_every_package_the_projects_declare(laplace, ma
     environment the run layer's table runs no script of the person's in takes them — `model_prep`
     among them; or if, once the table moves `observe.py` to `engine`, each engine's environment does
     not take the list in its create — `elmer`'s — or `toolbox`, where the table still runs
-    `translate.py`, no longer does (models.md § 2: "to every environment of each family the run
-    layer's table runs a script of the person's in"; "Where the table names `engine` for a script,
-    those are each engine's family"; envs.md §§ 3.6, 4.1)."""
+    `translate.py`, no longer does."""
     registry.operations()
     kit.packages_listed(laplace, '[{ conda = "scikit-image>=0.24", module = "skimage" }]')
     steps = _steps()
@@ -140,9 +132,7 @@ def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace
     makes `toolbox` anything but what it was, or goes unsaid in `env install`'s plan — a note
     naming the file; or if a project file whose other keys do not load, or a project another of
     whose parts does not load, loses the packages its `packages` declares: each is read alone,
-    through the project file's schema, never by opening the project (envs.md § 3.6: "A project whose
-    other parts do not load still declares its packages"; "A list that does not read adds none, and
-    the install's report says so"; § 2.1)."""
+    through the project file's schema, never by opening the project."""
     registry.operations()
     kit.installed("toolbox", outcomes=[])
     kit.packages_listed(laplace, '["mesh io"]')
@@ -168,8 +158,7 @@ def test_install_all_installs_exactly_the_environments_whose_definition_is_defau
     """Fails if `env install --all` plans another set than the environments whose definition has
     `default = true` — so `model_prep` and `toolbox`, where every project's definitions and
     observables scripts run, would be left out though marked so — or does not follow a definition
-    that changes its mark (envs.md § 2.2: "`install --all` applies `install` to every environment
-    whose definition has `default = true`")."""
+    that changes its mark."""
     def planned() -> set[str]:
         return {s.id.split("/", 1)[0] for s in kit.planned("env.install", all=True)[1].steps}
 

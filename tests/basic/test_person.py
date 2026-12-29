@@ -1,9 +1,9 @@
-"""The one way femkit runs the person's Python (framework.md §§ 5, 6; models.md §§ 3, 5.2): the one
-static reader of a file of their functions, told what it may import and the module it is given,
-each function's signature read for its caller to hold; the one check of a typed value a function
-returned; and the one reader of the one store, `schema.read_record`, through netCDF4 under one
-process-wide lock (core.md § 4). The store's writer and an array's check run through xarray, which
-the control environment does not hold: their tests are the engine tier's (tests/engine/test_person.py)."""
+"""The one way femkit runs the person's Python: the one static reader of a file of their functions,
+told what it may import and the module it is given, each function's signature read for its caller
+to hold; the one check of a typed value a function returned; and the one reader of the one store,
+`schema.read_record`, through netCDF4 under one process-wide lock. The store's writer and an
+array's check run through xarray, which the control environment does not hold: their tests are the
+engine tier's (tests/engine/test_person.py)."""
 
 from __future__ import annotations
 
@@ -48,9 +48,7 @@ def test_a_file_of_functions_is_read_without_running_it_each_signature_and_each_
     would leave its mark — or if the one static reader does not give each function's positional
     arguments, so its caller holds it to its signature — one, `case`, for an observable's — or does
     not say, at its line and naming the file, a statement at its top level that is no import or
-    function and an import of what it may not import (models.md § 3: "The file is read without
-    running it, by the one static reader of a file of the person's functions. That reader is told the
-    signature each function must have"; framework.md § 5; models.md § 5.2)."""
+    function and an import of what it may not import."""
     mark = tmp_path / "ran"
     text = OBSERVE.format(mark=str(mark))
     written = python.read(text, name="observe.py", modules=["numpy", "xarray"])
@@ -63,7 +61,7 @@ def test_a_file_of_functions_is_read_without_running_it_each_signature_and_each_
     assert all(f.sentence.values["file"] == (Piece("observe.py", True),) for f in written.faults) and not mark.exists()
     plus = python.read(text, name="observe.py", modules=["numpy", "xarray"], always=["math", "cmath"])
     (bad,) = [f for f in plus.faults if f.code == "bad-import"]          # what it may import: one list
-    allowed = bad.sentence.values["allowed"]                              # (core.md § 12)
+    allowed = bad.sentence.values["allowed"]                              #
     assert [p.text for p in allowed if p.apart] == ["numpy", "xarray", "math", "cmath"]
 
 
@@ -78,10 +76,7 @@ def test_a_number_returned_is_kept_as_its_declared_type(kind, returned, kept):
     """Fails if a number a function returns is not kept as its declared type — an `int` the count a
     whole number holds, however returned, a `float` the double it is, a whole one among them, a
     `complex` as it is — or if a value that is no finite number of its declared type is kept, or
-    refused without its line and why (models.md § 3: "One check holds what a function returns to its
-    declaration: its type, its dimensions by name, a coordinate for each, and every value finite";
-    "An `int` holds a whole number. A `float` may be written `10`, and is a double"; "a result that
-    is not a finite number of its declared type" is "a finding at the file and the line")."""
+    refused without its line and why."""
     if kept is None:
         with pytest.raises(store.Failed) as caught:
             store.checked(kind, returned, 7)
@@ -132,9 +127,7 @@ def test_a_netcdf_file_of_the_store_is_read_by_its_model_its_schema_checked(tmp_
     """Fails if a netCDF file of the one store is not read back by `read_record` as its model
     describes it — its attributes, each variable's dimensions, attributes and values of their stored
     types, a complex one as complex — or if one stating another `schema`, or one that is no netCDF,
-    reads, or an absent one is there (core.md § 4: "Every file femkit writes is read back by one
-    reader", "Every such file states its shape (`schema`)"; models.md § 3: the store "has one reader
-    in the control process, `schema.read_record`")."""
+    reads, or an absent one is there."""
     file = stored(tmp_path / "values.nc", gap=[1e-8, 2e-8], layers=[2, 5], amplitude=[1 + 0.5j, -1j])
     held = schema.read_record(file, Stored)
     assert held.reads, held.problem
@@ -153,9 +146,7 @@ def test_a_netcdf_file_of_the_store_is_read_by_its_model_its_schema_checked(tmp_
 
 def test_every_read_of_the_store_holds_the_one_process_wide_lock(tmp_path):
     """Fails if a read of a netCDF file of the store enters the netCDF-C library while another
-    thread of the process holds the store's lock (core.md § 4: "Every call into the netCDF-C library
-    in the control process holds one process-wide lock, the store's, `store.LOCK`, which its reader
-    holds")."""
+    thread of the process holds the store's lock."""
     file = stored(tmp_path / "values.nc", gap=[1.0])
     done = threading.Event()
     with store.LOCK:

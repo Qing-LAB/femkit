@@ -1,12 +1,11 @@
-"""The install's audit program, run inside an environment (envs.md § 4.1).
+"""The install's audit program, run inside an environment.
 
 It finds where each module the environment provides imports from, and where each compiler
 variable the activation set resolves, and reports both; femkit judges the report. Like every
 program under `femkit/programs/`, it imports only the standard library and its own layer. What it
 is handed (`arguments`) and its report, a document `{"schema": SCHEMA, …}` holding `KEYS`, are
-defined here alone (framework.md § 5, "a document crossing into an environment"): the one writer of
-such a report, `femkit.programs.outputs.report`, prints it whole as its last line, and the control side reads
-it by `persist.json_value` (`envs/inside.py`, `reported`).
+defined here alone: the one writer of such a report, `femkit.programs.outputs.report`, prints it whole
+as its last line, and the control side reads it by `persist.json_value` (`envs/inside.py`, `reported`).
 
     python -m femkit.programs.audit MODULES VARIABLES
         MODULES, VARIABLES: JSON lists — the modules to import, the compiler variables to resolve.

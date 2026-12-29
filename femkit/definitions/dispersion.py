@@ -1,17 +1,15 @@
 """`femkit/data/dispersion.toml`: the variables a material's data may vary with, and the
-dispersion models (materials.md § 2) — two closed lists, declared as data. A property's
-`depends_on` names its variables (materials.md § 1), a step kind the variables it supplies
-(models.md § 4.2), a table the variable its first column is written in and a model's dataset its
-model (materials.md § 3). What each means — the exact relations among the spectral variables,
-the constants they are converted by, each model's formula and the convention it is written in —
-is the science document it names (docs/science/material-data.md §§ 1, 4, 6); loading refuses a
-section the document lacks, as a formulation's does (models.md § 4.3). The conventions and the
-variables a dataset states the value its data holds at are declared here once each
-(`CONVENTIONS`, `CONDITIONS`); loading refuses a list without a variable for each of those
-conditions.
+dispersion models — two closed lists, declared as data. A property's `depends_on` names its
+variables, a step kind the variables it supplies, a table the variable its first column is
+written in and a model's dataset its model. What each means — the exact relations among the
+spectral variables, the constants they are converted by, each model's formula and the
+convention it is written in — is the science document it names, `science`; loading refuses a
+section the document lacks, as a formulation's does. The conventions and the variables a
+dataset states the value its data holds at are declared here once each (`CONVENTIONS`,
+`CONDITIONS`); loading refuses a list without a variable for each of those conditions.
 
 Its model lives here, beside the property list's, since the catalogue that loads it sits below
-the `materials` package that owns the rule (framework.md § 1)."""
+the `materials` package that owns the rule."""
 
 from __future__ import annotations
 
@@ -29,28 +27,27 @@ from femkit.definitions.formulations import Described
 from femkit.definitions.properties import NAME
 
 REAL = "real"
-#: The conventions data is written in (material-data.md § 2): `real` data, with no imaginary part,
-#: and complex data by the sign of i omega t in its phasor's exponent. The one declaration:
-#: `Convention` is its names.
+#: The conventions data is written in: `real` data, with no imaginary part, and complex data by
+#: the sign of i omega t in its phasor's exponent. The one declaration: `Convention` is its names.
 CONVENTIONS: tuple[str, ...] = (REAL, "exp(-iwt)", "exp(+iwt)")
 Convention = Literal[CONVENTIONS]
 
-#: The variables a dataset states the value its data holds at, each as its field of that name
-#: (materials.md § 3): the one declaration — a dataset's fields are made from it
-#: (`Stated`, femkit/materials/material.py), and a source's condition may become only one of
-#: them (`ImportedCondition`, femkit/definitions/importers.py).
+#: The variables a dataset states the value its data holds at, each as its field of that
+#: name: the one declaration — a dataset's fields are made from it (`Stated`,
+#: femkit/materials/material.py), and a source's condition may become only one of them
+#: (`ImportedCondition`, femkit/definitions/importers.py).
 CONDITIONS: tuple[str, ...] = ("temperature",)
 
 
 class SpectralConstant(Described):
-    """A physical constant the spectral variables are converted by (material-data.md § 1)."""
+    """A physical constant the spectral variables are converted by."""
 
     value: Measure[Number] = as_quantity("its exact value, with its unit", "constant")
 
 
 class Spectral(Model):
     """How a spectral variable states the spectral position: a constant times the frequency
-    raised to a power (material-data.md § 4) — so each converts to the others exactly."""
+    raised to a power — so each converts to the others exactly."""
 
     constant: str | None = Field(default=None, description="the constant, by its name among the constants; none "
                                                            "for the frequency itself")
@@ -59,14 +56,13 @@ class Spectral(Model):
 
 
 class Variable(Model):
-    """One variable a material's data may vary with (materials.md § 2)."""
+    """One variable a material's data may vary with."""
 
     description: str = Field(description="what it is, in one plain sentence")
     unit: str = as_quantity("a unit of its dimension, as the unit table reads it; a dataset may write it in any unit "
                             "of that dimension", "unit")
     spectral: Spectral | None = Field(default=None, description="for one of the spectral variables — one spectral "
-                                      "position stated three ways — how it states it",
-                                      json_schema_extra={"doc": "material-data.md § 4"})
+                                      "position stated three ways — how it states it")
 
 
 class Parameter(Model):
@@ -86,8 +82,7 @@ class Sum(Model):
 
 
 class DispersionModel(Described):
-    """One dispersion model (materials.md § 2): its formula is its section of the science
-    document."""
+    """One dispersion model: its formula is its section of the science document."""
 
     gives: str = Field(description="the property it gives, by its name in femkit's list of material properties")
     variable: str = Field(description="the variable its formula is written in, by its name among the variables")
@@ -100,7 +95,7 @@ class DispersionModel(Described):
 
 class Dispersion(Model):
     """`dispersion.toml`: the variables a material's data may vary with, and the dispersion
-    models (materials.md § 2)."""
+    models."""
 
     science: str = Field(description="the science document that states what each means, from the checkout's root")
     constants: dict[str, SpectralConstant] = Field(default_factory=dict, description="the exact constants the spectral "
@@ -148,7 +143,7 @@ class Dispersion(Model):
 
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """Each model's property one of the property list's `properties`, where ``context`` gives
-        them: a check between files (definitions.md § 2.2; materials.md § 2)."""
+        them: a check between files."""
         properties = context.get("properties")
         return [(("models", name, "gives"), say("{name} is no property of femkit's list: {properties}", name=m.gives,
                                                 properties=sorted(properties)))
@@ -188,8 +183,8 @@ class Dispersion(Model):
         return units.measure(self.constants[spectral.constant].value) if spectral.constant else Quantity(Fraction(1))
 
     def forms(self, variable: str) -> list[str]:
-        """The variables a value of ``variable`` may be stated as (materials.md § 3, `range`): every
-        spectral variable for a spectral one, since they state one position three ways; else the
+        """The variables a value of ``variable`` may be stated as (`range`): every spectral
+        variable for a spectral one, since they state one position three ways; else the
         variable alone."""
         if self.variables[variable].spectral is None:
             return [variable]
@@ -204,9 +199,9 @@ class Dispersion(Model):
     def stated_as(self, value: Quantity, variable: str, units: Units) -> Quantity | None:
         """``value``, stated as any form of ``variable``, stated as ``variable`` itself, exactly: a
         spectral position converted among the spectral variables — each a constant ``k`` times the
-        frequency to the power ``p``, ``p`` being 1 or -1, so the frequency is ``(value / k) ** p``
-        (material-data.md § 4); any other value as it is. None for a value in none of its forms; a
-        `ZeroDivisionError` for a spectral position of zero, which no variable states."""
+        frequency to the power ``p``, ``p`` being 1 or -1, so the frequency is ``(value / k) ** p``;
+        any other value as it is. None for a value in none of its forms; a `ZeroDivisionError` for a
+        spectral position of zero, which no variable states."""
         source = self.form(value, variable, units)
         if source is None or source == variable:
             return None if source is None else value

@@ -1,7 +1,7 @@
-"""femkit's programs for the person's Python inside the environments that hold xarray (models.md § 3;
-framework.md § 5; testing.md § 1): the one store's writer, through xarray in `model_prep`, its file
-read back by the one reader in the control process; the one check of an array a function returns,
-in `toolbox`; and `project check` computing a project's definitions through them."""
+"""femkit's programs for the person's Python inside the environments that hold xarray: the one
+store's writer, through xarray in `model_prep`, its file read back by the one reader in the control
+process; the one check of an array a function returns, in `toolbox`; and `project check` computing a
+project's definitions through them."""
 
 from __future__ import annotations
 
@@ -63,10 +63,7 @@ def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_
     convention — its values in SI with the attributes its document hands it, one table by the
     store's names, `units` spelt as `coherent` spells it, and its declared type, and the file's
     `schema` and provenance as its attributes, read back by the one reader; or if the same values
-    written again do not read back the same (models.md § 3: "One store for every declared output
-    femkit keeps"; "It has one writer, through xarray"; "A document that hands the writer a variable
-    hands each variable's attributes, and each coordinate's, as one table keyed by those names";
-    "The kept values"). What is
+    written again do not read back the same. What is
     compared is what the reader gives back, never the file's bytes: the netCDF library writes bytes
     of its own, the moment it made the complex type among them — and never when the values were
     computed, provenance alone."""
@@ -120,9 +117,7 @@ def test_an_array_returned_is_held_to_its_declared_dimensions_each_with_a_coordi
     declaration names, one without a coordinate for each, one holding a coordinate its declaration
     does not name — `y`, which xarray keeps after `.sel(y=0.5)` — at the line it is handed, one
     holding a value that is not finite, a number where an array is declared, or an array where a
-    number is (models.md § 3: "One check holds what a function returns to its declaration: its type,
-    its dimensions by name, a coordinate for each and no other, and every value finite. A coordinate
-    the declaration does not name is refused at the function's line, naming it")."""
+    number is."""
     result = kit.inside("toolbox", ["python", "-P", "-c", ARRAY], tmp_path, checkout=True)
     assert result.ok, result.stdout
     said = json.loads(result.stdout.strip().splitlines()[-1])
@@ -161,12 +156,7 @@ def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with
     and never its double's whole binary expansion, a whole number for an `int` the count it holds, a
     complex one held to its value — or says a failure otherwise than as a finding at the definition's key
     with its file and line — an axis's `function` among them, at its key — or writes anything into
-    the project (models.md § 3: "They run in
-    `project check`, which computes and validates them and writes nothing"; "femkit reads it back
-    exactly by the one rule of a number the store holds, as its shortest decimal"; "each of these is a
-    finding at the definition's key, or at the axis's `function`, with its file and line said";
-    `model_prep` "holds
-    numpy, scipy, the netCDF4 library and xarray")."""
+    the project."""
     laplace = kit.copy_template(tmp_path / "projects", "laplace_square")
     define(laplace, COMPUTED[0] + '\n[definitions.count]\ntype = "int"\nfunction = "count"\nunit = "1"\n'
            + WITH_LIBRARIES[0], COMPUTED[1] + "\n\ndef count():\n    return 4.0\n" + WITH_LIBRARIES[1])
@@ -227,9 +217,7 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
     it, writes a part's observables when two of them lie over one dimension with different
     coordinates along it — as xarray, left to itself, joins them and fills the gaps with NaN — or
     records the refusal otherwise than in its run's `returned`, naming both observables and the
-    dimension (models.md § 5.2: "two observables returned with different coordinates along one
-    dimension are refused. The refusal is recorded in the run's `returned`, naming both observables
-    and the dimension ... The writer is never handed such arrays")."""
+    dimension."""
     started = kit.staged("programs/runners/observing.py", tmp_path)
     (tmp_path / "observe.py").write_text(TWO_SETS)
     held = {"a": {"function": "a", "type": "float", "unit": "V", "dims": {"x": "nm"}, "line": None},
@@ -256,7 +244,7 @@ def test_two_observables_with_different_coordinates_along_one_dimension_are_refu
 
 
 #: The unit square's four corners as `form/nodes` holds them, the potential `x` volts, each corner in the
-#: groups `left` or `right` — written inside `toolbox`, which holds xarray (workflow.md § 2.2).
+#: groups `left` or `right` — written inside `toolbox`, which holds xarray.
 CORNERS = """import numpy, xarray
 x, y = numpy.array([0.0, 1.0, 0.0, 1.0]), numpy.array([0.0, 0.0, 1.0, 1.0])
 xarray.Dataset({"potential": ("node", x.copy(), {"units": "V"}),
@@ -280,9 +268,7 @@ def test_a_translators_result_not_holding_to_its_declared_form_fails_its_run_nam
     """Fails if femkit's translator runner writes a result that does not hold to the `form` its `gives` row
     declares, or ends without its `returned` on one its check cannot read, rather than refusing it in its
     run's `returned` naming the translator and the case — the translator once, as what is refused, as the
-    observe program names the observable (workflow.md § 2.4: "What does not match, what the check or the
-    store cannot read or write, an exception, or a call past the time limit fails its run, naming the
-    translator and the case. Every set's form is written, or none")."""
+    observe program names the observable."""
     started = kit.staged("programs/runners/translating.py", tmp_path)
     takes, gives, file, format_, says, variable, unit, script = kit.TRANSLATORS["line"]
     row = TranslatorPart.model_validate(tomllib.loads(f'schema = 1\ntakes = ["{takes}"]\n' + kit.FORM_ROW.format(

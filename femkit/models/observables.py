@@ -1,32 +1,31 @@
-"""An observables part, `observables/<o>/` (models.md § 5.2): its file, `observables.toml`, and its
-script, `observe.py` — the `models.observables` part schema and its check. It reads studies after
-they solve, naming each; a study names none. Each observable is a typed value, declared as a
-definition is (`typed.Typed`, models.md § 3) — the standard forms of its solve it takes, and what it
-gives, its type, its unit and, for an array over the case's own dimensions, `dims` — and computed by
-its function in `observe.py`, which takes one argument, `case`, and reads every other value through
-`defs` (translation.md § 9). The function runs with its observe stage; before anything runs,
-`observe.py` is read without running it, by the one static reader of a script of the person's
-(`models/scripts.py`), told this signature and what it may import: what the environment the run
-layer's table runs the observe stage in provides (jobs.md § 1.3), the packages and the zip modules
-the project declares, any module of Python's standard library (models.md § 2), and the modules of
-femkit's its row of the layout names (translation.md § 9); what it reads
-under `defs` is held to the studies it reads (`models/defs.py`).
+"""An observables part, `observables/<o>/`: its file, `observables.toml`, and its script,
+`observe.py` — the `models.observables` part schema and its check. It reads studies after they
+solve, naming each; a study names none. Each observable is a typed value, declared as a definition
+is (`typed.Typed`) — the standard forms of its solve it takes, and what it gives, its type, its unit
+and, for an array over the case's own dimensions, `dims` — and computed by its function in
+`observe.py`, which takes one argument, `case`, and reads every other value through `defs`. The
+function runs with its observe stage; before anything runs, `observe.py` is read without running it,
+by the one static reader of a script of the person's (`models/scripts.py`), told this signature and
+what it may import: what the environment the run layer's table runs the observe stage in provides,
+the packages and the zip modules the project declares, any module of Python's standard library, and
+the modules of femkit's its row of the layout names; what it reads under `defs` is held to the
+studies it reads (`models/defs.py`).
 
-Its findings, each at its key, once per key and code however many values or studies show it
-(core.md § 10), the observables' table the layout's declaration (`observable`):
+Its findings, each at its key, once per key and code however many values or studies show
+it, the observables' table the layout's declaration (`observable`):
 - `no-such-part` (error), at `studies`: a study the project lacks (`parts.cited`);
 - `no-such-form` (error), at `observables.<n>.takes.forms`: the forms there no chain of translators
-  reaches from `form/nodes`, in one finding (`translators.unreached`; workflow.md § 2.4);
+  reaches from `form/nodes`, in one finding (`translators.unreached`);
 - at `observables.<n>.function`: `no-such-function` (error), a function `observe.py` lacks — its
   functions the choices; `takes-arguments` (error), one that does not take one argument;
 - at `observables.<n>.unit`, or `observables.<n>.dims.<d>`: `bad-unit` (error), a unit that does
   not read, or an `int`'s that is not `1`;
 - at `observables.<n>.dims.<d>` (error), one dimension one unit in the part, whose observables share
-  one file (models.md § 5.2): `dimension-two-units`, a later observable giving a dimension another
-  unit than the first gave it, that unit its right value; `dimension-of-loop`, a dimension named as
-  one of the loop of a study it reads, which the file holds already;
+  one file: `dimension-two-units`, a later observable giving a dimension another unit than the
+  first gave it, that unit its right value; `dimension-of-loop`, a dimension named as one of the
+  loop of a study it reads, which the file holds already;
 - at `observables.<n>`: `observable-twice` (error), a name each part reading one of its studies
-  before it, in the reading order (projects.md § 4), gives an observable too;
+  before it, in the reading order, gives an observable too;
 - at `observe.py` and its line: `not-python`, `top-level`, `defs-not-a-chain`, `bad-import` (error),
   as the static reader says them — an import of anything the environment the observe stage runs in,
   the project's packages and zip modules, the standard library and the modules of femkit's it may
@@ -36,8 +35,8 @@ Its findings, each at its key, once per key and code however many values or stud
   `read-not-here`, `no-such-definition`, `not-promised` or `no-such-name` (`defs.check`) — its
   subject the file's address, so the part's state counts it (`checking.at_line`), or the zip module
   holding the module of the project's own that reads it, naming the module's path and its line.
-It is no part a study uses (§ 5.3), and an error on it refuses the prep of each study it reads all
-the same (`cases.stopping`; § 5.2).
+It is no part a study uses, and an error on it refuses the prep of each study it reads all the
+same (`cases.stopping`).
 """
 
 from __future__ import annotations
@@ -60,32 +59,31 @@ from femkit.projects.door import ProjectPart
 from femkit.projects.names import STEP
 from femkit.projects.schemas import VERSION
 
-KEY = "models.observables"   # the key the layout names this schema by (projects.md § 4)
-OBSERVABLE = "observable"    # its object type, whose table the layout's declaration names (projects.md § 4)
-#: The shape of a case's observables' file, `observables.nc`, its `schema` attribute (models.md §§ 2,
-#: 10.1): written by the observe stage from its document, held on read by the results domain.
+KEY = "models.observables"   # the key the layout names this schema by
+OBSERVABLE = "observable"    # its object type, whose table the layout's declaration names
+#: The shape of a case's observables' file, `observables.nc`, its `schema` attribute: written by the
+#: observe stage from its document, held on read by the results domain.
 OBSERVED = 3
 
 Name = Annotated[str, Field(pattern=whole(STEP))]   # an observable's name: one step of the name rule
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 OBSERVABLES_SECTION = "3-write-each-part.md#observables--observablesname"
 
 
 class Takes(Model):
-    """The standard forms of its solve an observable's function takes (models.md § 5.2): what its stage
-    takes beside its solve's run. Every other value it reads through `defs`, read from its code
-    (translation.md § 9)."""
+    """The standard forms of its solve an observable's function takes: what its stage takes beside its
+    solve's run. Every other value it reads through `defs`, read from its code."""
 
     forms: list[str] = Field(default_factory=list, description="the solve's results it reads, by type: `form/nodes`, the "
                              "values at the mesh's nodes, as `case.forms[\"form/nodes\"]`",
-                             json_schema_extra={"doc": "models.md § 5.2", "manual": OBSERVABLES_SECTION})
+                             json_schema_extra={"manual": OBSERVABLES_SECTION})
 
 
 class Observable(Typed):
-    """One observable (models.md § 5.2): its function, what it takes, and what it gives, a typed
-    value — a number, or an array over the case's own dimensions."""
+    """One observable: its function, what it takes, and what it gives, a typed value — a number,
+    or an array over the case's own dimensions."""
 
     function: str = Field(description="its function in `observe.py`: it takes `case` and returns a number, or "
                                       "an xarray DataArray over `dims`, in SI units",
@@ -98,15 +96,13 @@ class Observable(Typed):
 
 class ObservablesPart(translators.Taking):
     """`observables/<o>/observables.toml`: the studies it reads, and each observable, computed by its
-    function in `observe.py` beside it (models.md § 5.2)."""
+    function in `observe.py` beside it."""
 
-    schema_: Literal[3] = Field(alias="schema", description=VERSION,
-                                json_schema_extra={"doc": "models.md § 2"})
+    schema_: Literal[3] = Field(alias="schema", description=VERSION)
     studies: list[str] = as_reference("the studies it reads, by name; their components must have the groups its "
-                                      "script reads", "study", min_length=1, extra={"doc": "models.md § 5.2"})
+                                      "script reads", "study", min_length=1)
     observables: dict[Name, Observable] = Field(default_factory=dict, description="its observables, by name; each name "
-                                                "is used once per study",
-                                                json_schema_extra={"doc": "models.md § 5.2"})
+                                                "is used once per study")
 
     def taken(self) -> list[tuple[tuple[str, ...], list[str]]]:
         """Each key naming forms it takes, with those forms: each observable's `takes.forms`."""
@@ -115,13 +111,13 @@ class ObservablesPart(translators.Taking):
 
 def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The part's own rules, then what it reads of its studies (module docstring) — each said once
-    at its key and code, however many values or studies show it (core.md § 10)."""
+    at its key and code, however many values or studies show it."""
     data: ObservablesPart = part.data
     table = c.opened.layout.objects[OBSERVABLE].keys
     yield from cited(c, part)
     yield from translators.unreached(c, part)
     written = yield from _script(c, part, data, table)
-    for study_name in data.studies:                # each study it reads states `[observe]` (models.md § 5.1)
+    for study_name in data.studies:                # each study it reads states `[observe]`
         kind = field_extras(ObservablesPart.model_fields["studies"]).get("ref")
         study = next((p for p in c.opened.parts.values() if p.address.kind == kind and p.address.name == study_name
                       and p.data is not None), None)
@@ -147,12 +143,11 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
 
 
 def _dimensions(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:
-    """One dimension, one unit in a part (models.md § 5.2), its observables sharing one file: each
-    later observable whose `dims` gives a dimension another unit than the first gave it,
-    `dimension-two-units`, at its `dims.<dimension>`, in the file's order, naming the first and its
-    unit, its right value; and each `dims` dimension named as a dimension of the loop of a study the
-    part reads, whose coordinate and unit the file holds already, `dimension-of-loop`, naming each such
-    study."""
+    """One dimension, one unit in a part, its observables sharing one file: each later observable whose
+    `dims` gives a dimension another unit than the first gave it, `dimension-two-units`, at its
+    `dims.<dimension>`, in the file's order, naming the first and its unit, its right value; and each
+    `dims` dimension named as a dimension of the loop of a study the part reads, whose coordinate and
+    unit the file holds already, `dimension-of-loop`, naming each such study."""
     first: dict[str, tuple[str, str]] = {}
     for name, o in data.observables.items():
         for dim, unit in o.dims.items():
@@ -175,9 +170,9 @@ def _dimensions(c: Checking, part: ProjectPart, data: ObservablesPart, table: tu
 def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]
             ) -> Generator[Issue, None, python.Written | None]:
     """`observe.py`, read and checked as every script of the person's is (`defs.script`): each fault at
-    its line, what it reads under `defs` held to the studies the part reads (models.md § 5.2) — then
-    each observable's function there, taking one argument (`scripts.called`). It gives the file as read,
-    none where it is not there."""
+    its line, what it reads under `defs` held to the studies the part reads — then each observable's
+    function there, taking one argument (`scripts.called`). It gives the file as read, none where it is
+    not there."""
     found = yield from defs.script(c, part, reads(c, part))
     if found is None:
         return None                                           # the door says it is missing
@@ -192,15 +187,15 @@ def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[
 
 
 def reads(c: Checking, part: ProjectPart) -> list[ProjectPart]:
-    """The studies ``part`` reads that the project holds and that load (models.md § 5.2)."""
+    """The studies ``part`` reads that the project holds and that load."""
     return [found for name in part.data.studies
             if (found := cites(c.opened, "studies", name, ObservablesPart)) is not None]
 
 
 def _twice(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:
     """Each observable whose name a part reading one of its studies before it, in the reading order,
-    gives an observable too (models.md § 5.2), said once at the later part's observable, naming each
-    such part and the studies they share."""
+    gives an observable too, said once at the later part's observable, naming each such part and the
+    studies they share."""
     layout = c.opened.layout
     mine = layout.reading(part.address.kind, part.address.name)
     earlier = [o for o in c.opened.parts.values() if o.address.kind == part.address.kind and o.data is not None

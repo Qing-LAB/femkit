@@ -1,13 +1,13 @@
-"""The request, `job.toml` (jobs.md § 2): what a stage or a job asks of a machine, and nothing about
-a machine. The model is the one authority for every field (its format page, `docs/formats/jobs.md`).
+"""The request, `job.toml`: what a stage or a job asks of a machine, and nothing about a machine.
+The model is the one authority for every field; `femkit schema docs` renders its format page from it.
 
 A stage folder's request runs one command in one environment, with its own counts — and names
 femkit's programs it runs, the modules of femkit's the person's script it brings imports, what the
 run must leave, the check that judges it, and the files it takes where another stage made them,
 each linked into the run by its name. A job folder's request lists its stages, in order, states the
 job's resources — its queue, wall and memory, and the largest counts its stages ask — and the line
-the job ends with (jobs.md § 1.2). Every path is relative to the
-folder that holds the request, so a run folder moved whole keeps working.
+the job ends with. Every path is relative to the folder that holds the request, so a run folder
+moved whole keeps working.
 """
 
 from __future__ import annotations
@@ -29,20 +29,20 @@ from femkit.models.study import WALL, Resources
 # A path's step: letters, digits and `_ + = , . -`. Nothing a shell, a JSON text or a scheduler's
 # header would have to quote, so a run script names it as written.
 _STEP = rf"[{NAME_HOLDS}]+"
-#: A set of a run of sets, by its name: one step, its folder in a run (jobs.md § 5.6).
+#: A set of a run of sets, by its name: one step, its folder in a run.
 SET = re.compile(_STEP)
 #: A file of the stage folder or of a run, by its path from it: never leaving it.
 FILE = re.compile(rf"{_STEP}(?:/{_STEP})*")
-#: A program of femkit's, by its path in its one table of its programs (jobs.md § 1.1).
+#: A program of femkit's, by its path in its one table of its programs.
 PROGRAM = re.compile(rf"{_STEP}(?:/{_STEP})*")
 #: Another stage folder, by its path from this one: it may step up, `../geometry/3f2a…`.
 FOLDER = re.compile(rf"{_STEP}(?:/{_STEP})*")
 #: A job's name, as a scheduler shows it.
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 
-#: The placeholders a command and a check take (core.md § 2.1): `{python}`, the environment's own
-#: python (jobs.md § 2; § 4, block 8); `{zip}`, the run's copy of femkit's zip (§ 1.1); `{share:NAME}`,
-#: a file it shares, by the name it stands under in the run (`documents.in_run`).
+#: The placeholders a command and a check take: `{python}`, the environment's own python; `{zip}`,
+#: the run's copy of femkit's zip; `{share:NAME}`, a file it shares, by the name it stands under in
+#: the run (`documents.in_run`).
 PYTHON = "python"
 SHARE = "share"
 PLACEHOLDERS = frozenset({PYTHON, ZIP, SHARE})
@@ -80,30 +80,28 @@ Folder = Annotated[str, matching(FOLDER), AfterValidator(_folder)]
 
 
 class Share(Model):
-    """A file another stage folder made, read where it was made (jobs.md § 2)."""
+    """A file another stage folder made, read where it was made."""
 
     folder: Folder = Field(description="the stage's folder that made it, by its path from this one")
     file: File = Field(description="the file, an output of that folder's newest finished run, by its path from the "
                                    "run; the name it stands under in this run, where it has no `name`")
     linked: File | None = Field(default=None, description="the name it is linked under in the run, where the run holds "
                                                           "another file of its own name: its role in its stage, then "
-                                                          "its own name; `{share:NAME}` names it by this",
-                                json_schema_extra={"doc": "jobs.md § 2"})
+                                                          "its own name; `{share:NAME}` names it by this")
     placed: bool = Field(default=False, description="its program reads it by the fixed name its program reads it "
-                                                    "by, as ElmerSolver reads its mesh as `mesh`", json_schema_extra={
-                                                        "doc": "jobs.md § 2"})
+                                                    "by, as ElmerSolver reads its mesh as `mesh`")
     takes_from: list[Folder] = Field(default_factory=list, description="the folders of the stages whose runs lead to "
-                                     "the run it is taken from: it takes the run they read, never the newest", json_schema_extra={"doc": "jobs.md § 2"})
+                                     "the run it is taken from: it takes the run they read, never the newest")
 
     @property
     def in_run(self) -> str:
-        """The name it stands under in the run, by the one rule (`documents.in_run`; jobs.md § 2)."""
+        """The name it stands under in the run, by the one rule (`documents.in_run`)."""
         return documents.in_run(self.file, self.linked)
 
     @property
     def first(self) -> str:
         """The folder of the stage it is first taken from, by its path from this one: the one rule,
-        `documents.first_taken` (jobs.md § 2)."""
+        `documents.first_taken`."""
         return documents.first_taken(self.folder, self.takes_from)
 
 
@@ -112,8 +110,8 @@ def _arguments(words: list[str] | None) -> list[str] | None:
 
 
 class NextStep(Model):
-    """A step a job ends with, as prep composed it (jobs.md § 1.2): a command of femkit's, by its
-    registered name, with its request's values."""
+    """A step a job ends with, as prep composed it: a command of femkit's, by its registered
+    name, with its request's values."""
 
     operation: str = Field(description="the command, by its registered name")
     request: dict[str, Any] = Field(default_factory=dict, description="its request's values")
@@ -121,7 +119,7 @@ class NextStep(Model):
 
 class JobRequest(Model):
     """`job.toml`: a stage folder's — one command in one environment — or a job folder's, its stages
-    run in order in one job (jobs.md §§ 1.2, 2)."""
+    run in order in one job."""
 
     name: str = matching(NAME, description="the job's name, as a scheduler shows it")
     environment: str | None = Field(default=None, description="the environment the command runs in, by name: the one "
@@ -138,8 +136,7 @@ class JobRequest(Model):
                                           "femkit/; prep writes each into femkit's zip")
     imports: list[Annotated[str, matching(PROGRAM)]] = Field(
         default_factory=list, description="the modules of femkit's the person's script the stage brings imports, "
-                                          "each by its path in femkit/; prep writes each into femkit's zip",
-        json_schema_extra={"doc": "translation.md § 9"})
+                                          "each by its path in femkit/; prep writes each into femkit's zip")
     one_process: bool = Field(default=False, description="the command runs one process, with `ranks = 1`, even inside "
                                                          "a job that asks for more")
     outputs: list[File] = Field(default_factory=list, description="the files the command must leave; once its check "
@@ -147,35 +144,32 @@ class JobRequest(Model):
                                                                   "read-only")
     before: list[str] | None = Field(default=None, min_length=1,
                                      description="a command run first, word by word, in the same environment and run; "
-                                                 "if it fails, the command is not run", json_schema_extra={
-                                                     "doc": "jobs.md § 2"})
+                                                 "if it fails, the command is not run")
     check: list[str] | None = Field(default=None, min_length=1,
                                     description="a command run after it, word by word, that exits 0 if what it left is "
                                                 "right; else its last line says why")
     cut: list[str] | None = Field(default=None, min_length=1,
                                   description="where its engine reads a mesh cut into one part per process, the command "
                                               "that cuts the mesh it takes for its `ranks`, run first, in its own run, "
-                                              "only where `ranks > 1`", json_schema_extra={"doc": "jobs.md § 4"})
+                                              "only where `ranks > 1`")
     shares: list[Share] = Field(default_factory=list, description="files other stages made, each linked into the run "
                                                               "by its name as the run opens")
     sets: list[Annotated[str, matching(SET)]] | None = Field(
         default=None, min_length=1, description="the sets of the case's loop, each by its name, in order, each run in "
                                                 "its own folder of the run: a run of sets, each set's input in "
-                                                "`sets/<name>/`; or, with `loop`, the sets the engine runs",
-        json_schema_extra={"doc": "jobs.md § 5.6"})
+                                                "`sets/<name>/`; or, with `loop`, the sets the engine runs")
     loop: Literal[documents.OWN_LOOP] | None = Field(
         default=None, description="the engine runs the sets itself: one engine run, its input once, each set's files "
-                                  "and its run-status record in the set's folder",
-        json_schema_extra={"doc": "jobs.md § 5.6"})
+                                  "and its run-status record in the set's folder")
     parser: Annotated[str, matching(PROGRAM)] | None = Field(
         default=None, description="a solve's: its engine's parser, by its path in femkit/, which the run script "
                                   "hands its monitor to read where the solve is, and the run door reads a set of a "
-                                  "loop the engine runs through", json_schema_extra={"doc": "jobs.md § 2"})
+                                  "loop the engine runs through")
     stages: list[Folder] | None = Field(default=None, min_length=1,
                                         description="for a job: its stages' folders, by path from this one, in the order "
-                                                    "they run", json_schema_extra={"doc": "jobs.md § 1.2"})
+                                                    "they run")
     next: list[NextStep] = Field(default_factory=list, description="for a job: the line it ends with, each step as "
-                                 "prep composed it", json_schema_extra={"doc": "jobs.md § 1.2"})
+                                 "prep composed it")
 
     _command = field_validator("command", "before", "check", "cut")(_arguments)
 
@@ -209,9 +203,9 @@ class JobRequest(Model):
     def _names(self, reserved: frozenset[str]) -> list[tuple[tuple, Sentence]]:
         """A run holds one file of each name: an input, an output and a file taken each its own — an
         output may be an input the command writes over — and none of them a name of femkit's own;
-        femkit's programs lie in its zip, each at its own path, and take no name in the run (jobs.md
-        § 1.1). Each file taken is linked into the run by its name, so a name the run would hold
-        twice is refused (jobs.md § 2, `placed-twice`)."""
+        femkit's programs lie in its zip, each at its own path, and take no name in the run. Each
+        file taken is linked into the run by its name, so a name the run would hold twice is
+        refused (`placed-twice`)."""
         problems: list[tuple[tuple, Sentence]] = []
         for group in ((("inputs", self.inputs), ("outputs", self.outputs),
                        ("shares", [s.in_run for s in self.shares])),):

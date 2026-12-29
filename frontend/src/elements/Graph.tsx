@@ -24,47 +24,45 @@ import { Icon } from "./Icon";
 import { Sentence } from "./Sentence";
 import "./Graph.css";
 
-// The canvas (web.md §§ 2.2, 2.4, 9.2): every diagram drawn from its `Graph` as free-standing cards —
-// one for each part, or each stage, and a small one for each object of a type the declaration draws on
-// its own (`canvas.cards`, the definitions) — and no frame, band or box round any, nor a card inside
-// another. The node the graph names as its head (`heads`, the project's master list) is no
-// card, nor is any wire to or from it: the side column lists it (`Parts`), and the canvas's banner,
-// fixed at its top-left while it pans and zooms, shows it — its name, its note, its facts, and how
-// many cards each section holds — a fit leaving its room, folded to its name. Every wire runs as the
-// data says, from what is named to what names it — a study into the observables part that reads it.
-// A card takes its section's colour and shape — a part's own, a stage's the one its kind is made from —
-// and its kind's icon, its state's word in its badge, its facts, and the person's note under its name,
-// one line, whole on hover — every word its node's, the page adding none (web.md § 7.6); a grouping
-// folder the graph gives is a tag on the cards it holds, a job none. The person may
-// put down copies of a card — the same node, its file one, kept in the page alone — and each wire
-// attaches to one card at each end (`attach`): a card carries more than one of its node's wires only
-// when its node has fewer cards than wires ("multiple connection is only needed when we have a short of
-// one side", the person, 2026-11-29), and among the assignments that hold to that, the one whose wires
-// are shortest in all, chosen again as cards move; every card of a node lights together, each saying it
-// is one of so many. Where its family's card has rows (`ports`), every named slot shows as a row: a
-// part's ports, each by its label and names, then its objects, each by its label and its facts' values.
-// Where it has none — a stage's, whose ports have no words — every wire of a side meets at one
-// connector of the card's, its title's, drawn where a wire reaches it, the card holding its words
-// alone. Each slot is a dot in the colour of what it carries, on the edge that faces the cards its
-// wires come from or go to — the side most of them stand on, read again as cards move; where none is
-// either side, inputs on the left and outputs on the right. A port whose names are no node of the
-// graph — its types no kind of node the declaration knows, and nothing a wire carries — is no slot, as
-// nothing ever reaches it: each name it holds is a chip on the card's kind line. A card folds to its
-// title, its wires reaching it there. The wires joining the same two slots are one smooth curve,
-// coloured by what they carry — plain where they carry several kinds, as one between two stages may —
-// an input's triangle its direction, a click saying each.
+// The canvas: every diagram drawn from its `Graph` as free-standing cards — one for each part, or each
+// stage, and a small one for each object of a type the declaration draws on its own (`canvas.cards`,
+// the definitions) — and no frame, band or box round any, nor a card inside another. The node the graph
+// names as its head (`heads`, the project's master list) is no card, nor is any wire to or from it: the
+// side column lists it (`Parts`), and the canvas's banner, fixed at its top-left while it pans and
+// zooms, shows it — its name, its note, its facts, and how many cards each section holds — a fit
+// leaving its room, folded to its name. Every wire runs as the data says, from what is named to what
+// names it — a study into the observables part that reads it. A card takes its section's colour and
+// shape — a part's own, a stage's the one its kind is made from — and its kind's icon, its state's word
+// in its badge, its facts, and the person's note under its name, one line, whole on hover — every word
+// its node's, the page adding none; a grouping folder the graph gives is a tag on the cards it holds, a
+// job none. The person may put down copies of a card — the same node, its file one, kept in the page
+// alone — and each wire attaches to one card at each end (`attach`): a card carries more than one of
+// its node's wires only when its node has fewer cards than wires, and among the assignments that hold
+// to that, the one whose wires are shortest in all, chosen again as cards move; every card of a node
+// lights together, each saying it is one of so many. Where its family's card has rows (`ports`), every
+// named slot shows as a row: a part's ports, each by its label and names, then its objects, each by its
+// label and its facts' values. Where it has none — a stage's, whose ports have no words — every wire of
+// a side meets at one connector of the card's, its title's, drawn where a wire reaches it, the card
+// holding its words alone. Each slot is a dot in the colour of what it carries, on the edge that faces
+// the cards its wires come from or go to — the side most of them stand on, read again as cards move;
+// where none is either side, inputs on the left and outputs on the right. A port whose names are no
+// node of the graph — its types no kind of node the declaration knows, and nothing a wire carries — is
+// no slot, as nothing ever reaches it: each name it holds is a chip on the card's kind line. A card
+// folds to its title, its wires reaching it there. The wires joining the same two slots are one smooth
+// curve, coloured by what they carry — plain where they carry several kinds, as one between two stages
+// may — an input's triangle its direction, a click saying each.
 // Where a card first stands is ELK's proposal (`elkjs`): the graph's columns in its sections' order,
 // places alone. The person drags any card anywhere and the wires follow; a refresh, or coming back to
 // the diagram while the page is open, keeps where it stands, ELK proposing only for cards the graph
 // adds; Reset layout returns to ELK's proposal. Clicking a wire, selecting a card or a row, or
 // reaching a card by the keyboard lights it, its wires and their ends, and dims the rest; the wires
-// clicked are said in the declaration's sentences. The pointer passing over lights nothing (the
-// person, 2026-11-27: highlight only what is clicked, as a card is). The canvas changes nothing: it selects.
+// clicked are said in the declaration's sentences. The pointer passing over lights nothing. The
+// canvas changes nothing: it selects.
 
 /** What the canvas is given beside its graph: the node selected, those related to it, and how a
  *  node is selected — the view's, from the page state — and, where the view shows the graph as a
  *  document it reads again, that document's request and the box it draws: where the person's
- *  arrangement of this drawing is kept (web.md § 2.2). */
+ *  arrangement of this drawing is kept. */
 export interface Selecting {
   selected?: string;
   marked?: Set<string>;
@@ -87,7 +85,7 @@ type Size = { width: number; height: number };
 type Tone = "lit" | "dim" | undefined;
 
 /** What the canvas reads of the project layout, as the declaration gives it: the kinds of a node inside
- *  a part each drawn as a small card of its own (web.md § 8.1). */
+ *  a part each drawn as a small card of its own. */
 type Reading = { cards: string[] };
 
 /** The canvas's reading of the declaration ``page``. */
@@ -125,7 +123,7 @@ export function scene(graph: schemas.Graph, reading: Reading): Scene {
  *  port it names, on its card or its object's row; the object's row itself; else the card's title,
  *  where the card is folded or its family's card meets every wire of a side at one connector — every
  *  wire of the graph joining those two slots, keyed by the first, and the key of what they carry, its
- *  colour: none where they carry several kinds (web.md § 2.2). */
+ *  colour: none where they carry several kinds. */
 interface Line {
   key: string;
   wires: schemas.Wire[];
@@ -287,8 +285,8 @@ function SlotDots({ slots, at }: { slots: Slot[]; at: (slot: Slot) => Position }
   });
 }
 
-/** The person's note on a node (web.md § 2.2): one line after the declaration's pencil, cut short where
- *  it outruns its card, the whole on hover. */
+/** The person's note on a node: one line after the declaration's pencil, cut short where it outruns its
+ *  card, the whole on hover. */
 function NoteLine({ note }: { note: string }) {
   const mark = useControl("note"), labelled = useDeclared().page.says.labelled;
   return (
@@ -298,10 +296,10 @@ function NoteLine({ note }: { note: string }) {
   );
 }
 
-/** The project's banner (web.md § 2.2): the node the graph names as its head — the master list's head — as a
- *  quiet panel at the canvas's top-left, over the canvas and still while it pans and zooms: its icon and
- *  name, its note, its facts, and how many cards each section holds, each by its section's swatch; folded,
- *  its name alone. */
+/** The project's banner: the node the graph names as its head — the master list's head — as a quiet panel at
+ *  the canvas's top-left, over the canvas and still while it pans and zooms: its icon and name, its note,
+ *  its facts, and how many cards each section holds, each by its section's swatch; folded, its
+ *  name alone. */
 function ListedBanner({ s, folded, fold, at }: { s: Scene; folded: boolean; fold: () => void; at: Ref<HTMLElement> }) {
   const { page } = useDeclared();
   const n = s.listed!;
@@ -512,7 +510,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: sch
   const s = useMemo(() => scene(graph, reading(page)), [graph, page]);
   const forms = graph.forms;
   const carriedBy = (type: string) => carried(page, type, forms);
-  // A node whose family's card has no rows: every wire of a side meets at one connector (web.md § 2.2).
+  // A node whose family's card has no rows: every wire of a side meets at one connector.
   const sided = (n?: schemas.GraphNode) => !!n && page.families[n.family as keyof schemas.Page["families"]]?.ports === "sides";
   const drawn = useMemo(() => lines(s, graph.wires, (c) => folded.has(c) || sided(s.byAddress.get(c)), carriedBy),
                         [s, graph, folded, page]);
@@ -593,8 +591,8 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: sch
 
   // A wire in words: the first of the declaration's sentences it fills — its source the node named or
   // giving, its target the part that names, or the node that takes; a file it carries by the words its
-  // file type is declared with (web.md § 8.1), a form a translator of the project's gives by the words
-  // the graph's `forms` hold (web.md § 7.6), a part kind or an object type by its own name.
+  // file type is declared with, a form a translator of the project's gives by the words the graph's
+  // `forms` hold, a part kind or an object type by its own name.
   const label = (address: string) => s.byAddress.get(address)?.label ?? address;
   const say = (w: schemas.Wire) => sentence(page.sentences.wire, {
     ...texts(w, page.says.and), source: label(w.source), target: label(s.cardOf(w.target) ?? w.target),
@@ -620,7 +618,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: sch
     // A port of the card's own: its label, and the names its field holds where they say more than it.
     const named = (p: schemas.GraphPort) => p.names.filter((x) => x !== p.label).join(page.says.and) || undefined;
     // Its own ports: rows, each with its words; or, where its family's card has none, no slot of their
-    // own: every wire of a side meets at its title's (web.md § 2.2).
+    // own: every wire of a side meets at its title's.
     const alone = sided(n), reached = alone ? [] : n.ports.filter((p) => !nodeless(p));
     const rows: Row[] = reached.map((p) => {
       const slots = portSlots(p, (side) => `${side}:${p.name}`);
@@ -747,10 +745,10 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: sch
     setNodes(everyCard());
   }, [copies]);
 
-  // Each wire attaches to one card at each end, by the person's rule (web.md § 2.2; `attach`): a card
-  // carries more than one of its node's wires only when its node has fewer cards than wires, and among
-  // the assignments that hold to that, the one whose wires are shortest in all — measured slot to slot,
-  // overlap counted none — chosen again as cards move.
+  // Each wire attaches to one card at each end, by `attach`'s rule: a card carries more than one of its
+  // node's wires only when its node has fewer cards than wires, and among the assignments that hold to
+  // that, the one whose wires are shortest in all — measured slot to slot, overlap counted none —
+  // chosen again as cards move.
   const joined = useMemo(() => {
     const at = new Map<string, Line & Ends>();
     if (laid !== "placed") return at;
@@ -920,9 +918,9 @@ export function Graph({ graph, ...selecting }: { graph: schemas.Graph } & Select
   return <ReactFlowProvider><Canvas graph={graph} {...selecting} /></ReactFlowProvider>;
 }
 
-/** ``graph`` cut to one of its boxes (web.md §§ 2.4, 7.6: "its members alone are drawn"): its
- *  members, and once each node that feeds one of them — a stage of another job it reads, drawn at the
- *  input it feeds. The box is the drawing, chosen in the header, and no card shows it: it is no tag. */
+/** ``graph`` cut to one of its boxes: its members, and once each node that feeds one of them — a stage
+ *  of another job it reads, drawn at the input it feeds. The box is the drawing, chosen in the header,
+ *  and no card shows it: it is no tag. */
 export function oneBox(graph: schemas.Graph, box: schemas.Box): schemas.Graph {
   const own = new Set(box.members);
   const fed = new Set(graph.wires.filter((w) => own.has(w.target)).map((w) => w.source));
@@ -930,8 +928,8 @@ export function oneBox(graph: schemas.Graph, box: schemas.Box): schemas.Graph {
            wires: graph.wires.filter((w) => own.has(w.target)), boxes: [] };
 }
 
-/** The nodes related to ``selected`` by the one relation between the diagrams (web.md § 2.4): a
- *  stage's `record`, both ways — what it is made from, and what is made from it. */
+/** The nodes related to ``selected`` by the one relation between the diagrams: a stage's
+ *  `record`, both ways — what it is made from, and what is made from it. */
 export function related(graph: schemas.Graph, selected?: string): Set<string> {
   const out = new Set<string>();
   if (!selected) return out;

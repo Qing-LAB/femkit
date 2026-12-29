@@ -1,8 +1,9 @@
-"""The run layer on a machine without a scheduler (jobs.md §§ 1–6, 8): the catalogue of a folder's
-files; a study's jobs as `study prep` writes them — the geometry job and one for each case, named and
-resourced by § 1.2's one rule; `job.sh` and each stage's `run.sh` run end to end beside the monitor,
-each run opened by its own script and its inputs opened by the opener; runs and jobs observed through
-the run door and their tables; launched in the background or waited on, listed and cancelled.
+"""The run layer on a machine without a scheduler: the catalogue of a folder's files; a study's jobs
+as `study prep` writes them — the geometry job and one for each case, named by its case's label and
+the engine, and asking what its stages ask together; `job.sh` and each stage's `run.sh` run end to
+end beside the monitor, each run opened by its own script and its inputs opened by the opener; runs
+and jobs observed through the run door and their tables; launched in the background or waited on,
+listed and cancelled.
 
 Every fixture comes from `study prep` of a copy of the Laplace template on a machine of stand-ins:
 the environments a run enters are stand-in ones where the stand-in manager keeps its environments,
@@ -106,7 +107,7 @@ def geometry_does(project: Path, script: str) -> None:
 
 def bash_job(job: Path, *args: str, env: dict | None = None, timeout: float = 120) -> subprocess.CompletedProcess:
     """`bash job.sh` typed in a job's folder, in a session of its own as a terminal starts one, with
-    no femkit: what a person types where femkit is not installed (jobs.md § 4.4)."""
+    no femkit: what a person types where femkit is not installed."""
     return subprocess.run(["bash", files().name("job_script"), *args], cwd=job, capture_output=True, text=True,
                           timeout=timeout, env=env, start_new_session=True)
 
@@ -138,13 +139,12 @@ def nothing_left_running(tmp_path):
             process.end(job.identity(), grace=1, group=True)
 
 
-# ------------------------------------------------------------------ the catalogue (jobs.md § 1.1)
+# ------------------------------------------------------------------ the catalogue
 
 def test_the_catalogue_is_read_once_per_invocation_and_anew_by_the_next(definitions):
     """Fails if the catalogue of a folder's files is not read through the invocation's context:
     within one invocation, a change to it after it was read is not seen; the next invocation reads
-    it anew, never answered from an earlier one's read (jobs.md § 1.1: "The catalogue is the file
-    `jobs/layout.py` reads through the per-invocation cache"; api.md § 2.4)."""
+    it anew, never answered from an earlier one's read."""
     first = ctx()
     assert layout.read_once(first).name("request") == "job.toml"
     kit.rewrite(definitions / "jobs" / "files.toml", 'name = "job.toml"', 'name = "request.toml"')
@@ -152,7 +152,7 @@ def test_the_catalogue_is_read_once_per_invocation_and_anew_by_the_next(definiti
     assert layout.read_once(ctx()).name("request") == "request.toml"
 
 
-# ------------------------------------------------------------------ the request (jobs.md § 2)
+# ------------------------------------------------------------------ the request
 
 RESOURCES = {"ranks": 1, "threads": 3, "gpus": 0}
 
@@ -168,8 +168,7 @@ RESOURCES = {"ranks": 1, "threads": 3, "gpus": 0}
 def test_a_request_is_refused_at_its_key_where_it_breaks_its_rule(tmp_path, change, key):
     """Fails if a request loads that names a file it does not take, holds a placeholder no run
     gives, takes a name of femkit's own, is both a stage's and a job's, or takes a file under a name
-    the run would hold twice (jobs.md § 2: "A name the run would hold twice is refused at prep";
-    core.md § 2.1)."""
+    the run would hold twice."""
     folder = tmp_path / "calc"
     folder.mkdir()
     persist.write_toml(folder / files().name("request"), {
@@ -180,7 +179,7 @@ def test_a_request_is_refused_at_its_key_where_it_breaks_its_rule(tmp_path, chan
     assert any(p.path.startswith(key.split("[")[0]) for p in caught.value.problems), caught.value.problems
 
 
-# ------------------------------------------------------------------ a study's jobs (jobs.md § 1.2)
+# ------------------------------------------------------------------ a study's jobs
 
 def no_axis(project: Path) -> None:
     """The study with no axis that makes cases: its `[axes]` table emptied."""
@@ -202,8 +201,7 @@ def test_each_job_prep_writes_and_each_stage_in_it_state_the_resources_the_study
     order they run; or a job asks other resources than its stages ask together: the largest counts
     any of them asks, and the sum of their walls, each its table's once for each set it runs, a read
     adding none; or a stage of a kind that runs one process states other than one rank, its table's
-    cores as its threads and no GPU (jobs.md § 1.2: "What a job asks is what its stages ask together";
-    "a read adds no wall of its own"; "A stage of a kind that runs one process states one rank")."""
+    cores as its threads and no GPU."""
     if study == "no axis":
         no_axis(laplace)
     out = prepped()
@@ -239,8 +237,7 @@ LOOP_WALL = {
 def test_a_study_whose_only_axis_is_a_loop_has_the_jobs_geometry_and_its_engines(engine, laplace, here):
     """Fails if a study whose one axis goes into each case's loop has other jobs than `geometry` and
     one named by the engine alone, its solve's wall counted once for each set it runs, whichever way its
-    engine's route runs the loop (jobs.md § 1.2: "A stage counts its wall once for each set it runs";
-    workflow.md § 7, step 6; definitions.md § 4)."""
+    engine's route runs the loop."""
     path = laplace / "studies" / f"{STUDY}.toml"
     kit.rewrite(path, '[axes."mesh:uniform:size"]', '[axes."project:definitions.bias"]')
     kit.rewrite(path, 'values = [0.1, 0.05, 0.025]\n# the unit of its values, where what it varies has one\nunit = "m"',
@@ -253,8 +250,7 @@ def test_a_study_whose_only_axis_is_a_loop_has_the_jobs_geometry_and_its_engines
 def test_the_geometry_jobs_end_offers_every_prepped_engines_case_jobs(laplace, here):
     """Fails if the geometry job, once its stage finished, offers other than the launch of every case
     job in its run folder, whatever engine it was prepared for — Elmer's and NGSolve's alike, both
-    ways (jobs.md § 1.2: "The geometry job ends with the launch of each case's job in the run folder,
-    whatever engine it was prepared for")."""
+    ways."""
     elmer = jobs_of(prepped())
     ngsolve = jobs_of(prepped(engine="ngsolve"))
     assert elmer["geometry"] == ngsolve["geometry"]
@@ -271,10 +267,7 @@ def test_the_geometry_jobs_end_offers_every_prepped_engines_case_jobs(laplace, h
 def test_the_geometry_jobs_end_offers_no_job_of_a_case_the_study_no_longer_makes(laplace, here):
     """Fails if the geometry job, once a case is removed from the study, ends with the launch of that
     case's jobs — every engine's, which the same prep lists as unused — rather than of each job of the
-    study's current cases that takes from it, every prepped engine's (jobs.md § 1.2: the geometry job
-    ends with "the launch of each job of the study's current cases in the run folder that holds a
-    stage taking from one of its stages … It never offers a job of a case the study no longer
-    makes")."""
+    study's current cases that takes from it, every prepped engine's."""
     elmer = jobs_of(prepped())
     ngsolve = jobs_of(prepped(engine="ngsolve"))
     kit.rewrite(laplace / "studies" / f"{STUDY}.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0.05]")
@@ -287,15 +280,14 @@ def test_the_geometry_jobs_end_offers_no_job_of_a_case_the_study_no_longer_makes
                         if n not in ("geometry", "size-0.025m-elmer", "size-0.025m-ngsolve")}
 
 
-# ------------------------------------------------------------------ job.sh (jobs.md §§ 4.2, 4.4)
+# ------------------------------------------------------------------ job.sh
 
 def test_job_sh_keeps_what_finished_runs_the_rest_and_leaves_out_what_takes_from_a_stage_not_finished(
         laplace, here, tripwire_dir):
     """Fails if `job.sh` runs a stage whose newest run finished rather than keeping it, starts one that
     takes from a stage whose newest run did not finish rather than leaving it out — its unreached
     stages reading `not_run` — or exits otherwise than 1 where a stage did not finish and 0 where every
-    stage did; or a launch of the job again does not open each stage's next run (jobs.md § 4.2:
-    "kept", "left out", "runs"; "It exits 0 only when every stage finished")."""
+    stage did; or a launch of the job again does not open each stage's next run."""
     jobs = jobs_of(prepped())
     case = jobs["size-0.1m-elmer"]
     mesh, convert, solve, read, observe = stage_folders(case)
@@ -318,9 +310,7 @@ def test_job_sh_keeps_what_finished_runs_the_rest_and_leaves_out_what_takes_from
 def test_an_observable_added_after_a_cases_job_ran_is_written_into_its_job_and_runs_alone(laplace, here):
     """Fails if, an observables part added once a case's job finished, prep does not write that job
     again holding the part's new observe stage, or the job run again opens a run of any stage but that
-    one — every stage that finished kept (models.md § 10.1: "An observe stage that a later prep adds,
-    for an observable added, runs when its job is launched again: the job's finished stages are kept,
-    and the rest runs"; jobs.md § 1.2; § 4.2: "kept")."""
+    one — every stage that finished kept."""
     jobs = jobs_of(prepped())
     case = jobs["size-0.1m-elmer"]
     before = stage_folders(case)
@@ -342,8 +332,7 @@ def test_an_observable_added_after_a_cases_job_ran_is_written_into_its_job_and_r
 
 def test_a_sweeps_geometry_job_runs_every_stage_and_one_that_fails_leaves_the_rest_to_run(laplace, here):
     """Fails if a geometry job holding a sweep's geometries stops at the first that fails rather than
-    running each, every geometry's run then failed by its script (jobs.md § 4.2: "A stage that fails
-    does not stop the job")."""
+    running each, every geometry's run then failed by its script."""
     sweep(laplace)
     jobs = jobs_of(prepped())
     geometries = stage_folders(jobs["geometry"])
@@ -365,9 +354,7 @@ def test_a_case_job_copied_with_its_run_folder_runs_by_bash_job_sh_without_femki
     """Fails if a case's job, copied with its study's run folder to another place, does not run there
     by `bash job.sh` with no femkit called — each run opened by its stage's own script, its inputs
     opened by the opener, what it takes linked relative into the run — or femkit does not read its
-    runs afterwards, as their records say (jobs.md § 4.4: "`bash job.sh`, typed in a job's folder,
-    runs the job"; "Both ways run the same code and leave the same records, and femkit reads them
-    afterwards"; § 1: "The study's run folder is what you copy")."""
+    runs afterwards, as their records say."""
     jobs = jobs_of(prepped())
     kit.finished_run(stage_folders(jobs["geometry"])[0])
     run_folder = jobs["geometry"].parent.parent
@@ -392,9 +379,7 @@ def test_a_case_job_copied_with_its_run_folder_runs_by_bash_job_sh_without_femki
 def test_job_status_of_a_run_folder_copied_with_no_project_reads_as_it_does_in_place(laplace, here, tmp_path):
     """Fails if `job status` of a case's job, its study's run folder copied with no project around
     it, says another state, other states of its stages or other next steps than in place: the opened
-    run folder needs the project (jobs.md § 1: "From a folder alone, it is opened as `job status` …
-    name one, and as a run folder copied with no project is read … Opened either way, it is the same
-    object")."""
+    run folder needs the project."""
     jobs = jobs_of(prepped())
     kit.finished_run(stage_folders(jobs["geometry"])[0])
     run_folder = jobs["geometry"].parent.parent
@@ -412,9 +397,7 @@ def test_job_status_of_a_run_folder_copied_with_no_project_reads_as_it_does_in_p
 
 def test_job_sh_is_the_same_with_a_scheduler_and_without(laplace, here):
     """Fails if, for one run folder and one record, `job.sh` differs byte for byte whether the record
-    names a scheduler or none, or a scheduler's does not add `submit.sh`, the one addition (jobs.md
-    § 4.4: "For one folder and one record, `job.sh` is the same with a scheduler and without, and
-    `submit.sh` is the one addition: a test holds it byte for byte")."""
+    names a scheduler or none, or a scheduler's does not add `submit.sh`, the one addition."""
     without = jobs_of(prepped())
     plain = {name: (j / files().name("job_script")).read_bytes() for name, j in without.items()}
     assert not any((j / files().name("submit")).exists() for j in without.values())
@@ -438,8 +421,7 @@ def test_job_sh_is_the_same_with_a_scheduler_and_without(laplace, here):
 def test_a_second_start_of_the_same_scheduler_job_writes_its_line_and_ends(laplace, here):
     """Fails if `job.sh` started again under the scheduler job ID its newest start record names — a
     requeue — writes anything, or does not exit 2; or a start with another job ID, or none, is not a
-    new start (jobs.md § 4.2: "A second start of the same scheduler job, a requeue ... writes nothing,
-    and exits 2")."""
+    new start."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     env = {**os.environ, "FEMKIT_JOB_ID": "4242"}
@@ -459,9 +441,7 @@ def test_a_second_start_of_the_same_scheduler_job_writes_its_line_and_ends(lapla
 def test_help_and_a_dry_run_write_nothing_and_any_other_argument_is_refused(laplace, here):
     """Fails if `job.sh` writes anything for `-h` or `--dry-run` — no start record, no log, no run —
     or ends otherwise than 0 for either, or takes any other argument; or if a stage's `run.sh` runs
-    outside its own folder (jobs.md § 4, block 1: "The one dry-run grammar"; block 8: "A dry run
-    prints the install it would record, and records nothing"; § 4.4: "`bash job.sh --dry-run` ...
-    writes nothing")."""
+    outside its own folder."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     stage = stage_folders(geometry)[0]
@@ -481,12 +461,9 @@ def test_prep_refreshes_a_finished_stages_programs_and_only_a_cold_launch_runs_i
     """Fails if prep, once femkit's code a stage runs changed, makes a finished stage anew —
     another stage ID — or leaves its folder's `prepared.json` at the old zip, or touches the copy its
     earlier run holds; or `case show` does not offer the cold launch of its job; or a plain launch, or
-    `bash job.sh`, runs it again rather than keeping it; or `job launch --cold` does not run it again (jobs.md
-    § 3: prep "refreshes a finished stage's programs … without making the stage anew"; § 5: "`job
-    launch --cold` … runs every stage and every set of the job anew … finished ones included"; § 5.5,
-    `refreshed`). The code changes as a newer femkit changes it: the chain of modules the stage's
-    program travels with, its entry in the test's own `programs.toml`, reaches one module more, so the
-    zip prep writes differs."""
+    `bash job.sh`, runs it again rather than keeping it; or `job launch --cold` does not run it again. The
+    code changes as a newer femkit changes it: the chain of modules the stage's program travels with, its
+    entry in the test's own `programs.toml`, reaches one module more, so the zip prep writes differs."""
     geometry_does(laplace, "import sys\nsys.exit(3)\n")
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
@@ -518,9 +495,7 @@ def test_prep_leaves_a_finished_stage_whose_run_script_can_no_longer_be_written_
     """Fails if prep, meeting a finished stage whose run script can no longer be written from its
     request — its request naming a program femkit holds no more, or an environment it defines no more,
     as an older femkit's observe stage names `postprocess` — refuses, fails or writes into it, rather
-    than leaving it as it is, zip and run script together (jobs.md § 3: "A stage whose request names a
-    program or a module femkit holds no more, or whose run script can no longer be written from its
-    request, is left as it is, zip and run script together"). The older femkit's request names the
+    than leaving it as it is, zip and run script together. The older femkit's request names the
     geometry's runner by the key it had, `person/drawing.py`, in its programs and its command; or a
     case's observe stage, behind its finished stages, enters the environment by the name it had. Its
     `prepared.json` holds that request, and that environment."""
@@ -558,10 +533,8 @@ def test_a_refresh_writes_the_run_script_prep_renders_now_so_a_cold_launch_opens
     """Fails if prep, refreshing a finished stage whose run script an older femkit wrote, leaves that
     script, so the run script and the programs it runs no longer fit and its run, launched `--cold`,
     stops at its opener; or writes another script than the one prep renders now; or leaves its
-    `prepared.json` at the older script's SHA-256 (jobs.md § 3: "The run script and the programs it
-    runs are one piece of femkit's code in two files, so they are refreshed together and always
-    fit"; § 5.5, `refresh`). The older femkit's script is one written before a run recorded the
-    install it entered: its opener's words without the manifest."""
+    `prepared.json` at the older script's SHA-256. The older femkit's script is one written before
+    a run recorded the install it entered: its opener's words without the manifest."""
     geometry_does(laplace, "import sys\nsys.exit(3)\n")
     geometry = jobs_of(prepped())["geometry"]
     (stage,) = stage_folders(geometry)
@@ -592,9 +565,7 @@ def test_a_finished_stage_of_a_job_going_is_held_only_where_the_job_runs_it_agai
     """Fails if, while a stage's job goes again, its finished stage reads `in_job` — offering the job's
     cancel — rather than its newest run's `finished`, where the job keeps it; or reads otherwise than
     `in_job` where the job was launched `--cold`, which runs it again; a stage that has not finished
-    reading `in_job` either way (jobs.md § 5.5, row 3: "a job still going holds it, its newest run did
-    not finish — or the job was launched `--cold`, which runs it again (§ 4.2) — and it has not started
-    its run"; § 4.2: "kept")."""
+    reading `in_job` either way."""
     jobs = jobs_of(prepped())
     case = jobs["size-0.1m-elmer"]
     mesh, convert, *_ = stage_folders(case)
@@ -608,9 +579,7 @@ def test_job_sh_names_its_folders_where_it_runs_so_a_copied_run_folder_prints_li
         laplace, here, tmp_path):
     """Fails if `job.sh`, run in a copy of its run folder, prints the lines it ends with — each read as
     femkit's command line reads it typed — naming the folders where prep wrote them, rather than where
-    it runs (jobs.md § 1: a
-    step for this machine names a folder by its full path there; § 4.2: `job.sh` names each from its
-    own folder as it runs; framework.md § 7.1: "here or copied anywhere")."""
+    it runs."""
     jobs = jobs_of(prepped())
     run_folder = jobs["geometry"].parent.parent
     copied = tmp_path / "elsewhere" / run_folder.name
@@ -629,8 +598,7 @@ def test_on_the_machine_a_run_folder_was_prepared_for_its_steps_name_its_folders
     """Fails if, on the cluster a run folder was prepared for on a workstation — found there by its
     machine's identity, with no record of that name — `job status` of its geometry job names the case
     jobs it ends with by their paths from the project's folder, or for another machine, rather than
-    by their full paths there (jobs.md § 1: "a step for the machine the command runs on names a folder
-    by its full path there")."""
+    by their full paths there."""
     machine("cluster-a", here, identity="elsewhere")
     jobs = jobs_of(prepped(machine="cluster-a"))
     arrived(laplace, "cluster-a")
@@ -644,7 +612,7 @@ def test_on_the_machine_a_run_folder_was_prepared_for_its_steps_name_its_folders
 def arrived(project: Path, name: str) -> None:
     """The study's run folder for the machine ``name``, prepared on a workstation, as it is on that
     machine once copied there: each folder's copy of its machine's record names this machine, and no
-    record of that name is kept here (jobs.md § 1)."""
+    record of that name is kept here."""
     for copy in (project / "runs").rglob(files().name("machine")):
         kit.rewrite(copy, 'identity = "elsewhere"', f'identity = "{dirs.host()}"')
     record.path(name).unlink()
@@ -654,22 +622,20 @@ def test_on_the_machine_a_run_folder_was_prepared_for_prep_reads_its_copy_whatev
         laplace, here):
     """Fails if, on the machine a run folder was prepared for, found by its machine's identity, prep
     with no `--machine` is refused `no-record` because no record of the run folder's name is kept
-    there, rather than reading the run folder's own copy of its record (jobs.md § 1: "whatever its
-    own record is named")."""
+    there, rather than reading the run folder's own copy of its record."""
     machine("cluster-a", here, identity="elsewhere")
     prepped(machine="cluster-a")
     arrived(laplace, "cluster-a")
     assert prepped().machine == "cluster-a"
 
 
-# ------------------------------------------------------------------ the opener (jobs.md § 4.1)
+# ------------------------------------------------------------------ the opener
 
 def test_shares_are_read_where_they_were_made_checked_and_their_path_written_in(laplace, here):
     """Fails if a run copies a file another stage made instead of linking it, from that stage's newest
     finished run, which the run's `shared.json` names; or it takes from a run that did not finish, or
-    one changed since its run recorded it — each said at the run's start, its code in `ended.json`
-    (jobs.md § 4.1: `shares-changed`; "Where a file it takes has no finished run ... exits naming the
-    stage and the file")."""
+    one changed since its run recorded it — each said at the run's start, its code
+    in `ended.json`."""
     jobs = jobs_of(prepped())
     geometry, mesh = stage_folders(jobs["geometry"])[0], stage_folders(jobs["size-0.1m-elmer"])[0]
     with kit.inside_folder(mesh):
@@ -695,10 +661,7 @@ def test_a_file_taken_under_a_name_its_stage_gives_stands_in_its_run_under_its_r
     """Fails if `study prep` in Elmer refuses, or fails on, a study whose component writes its own
     mesh — the pass-through takes the script's `mesh.msh` and gives its own `mesh.msh` — or the mesh it
     takes stands in its run under any name but `given/mesh.msh`, the name its program is handed,
-    leaving `mesh.msh` to the file it writes; or its `shared.json` does not record that name (jobs.md
-    § 2: "That is its own name, but where the run holds another file of that name … then its role in
-    its stage stands before it, as a folder"; "the run's `shared.json` records it";
-    mesh.md § 3; prep had failed, `mesh.msh` "is named by `outputs` too")."""
+    leaving `mesh.msh` to the file it writes; or its `shared.json` does not record that name."""
     kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
                 "[outputs]\nmesh = { order = 1 }\n\n[groups]")
     jobs = jobs_of(prepped())
@@ -721,11 +684,8 @@ def test_ngsolves_solve_of_a_components_own_mesh_links_the_very_mesh_its_convers
     """Fails if NGSolve's solve of a component's own mesh links the mesh from the pass-through's newest
     run, or any run but the one the conversion's run read, so its report and its mesh describe two
     meshes; or if the solve's record of what it took does not name the conversion's run it came
-    through, whose own record names the pass-through's run (jobs.md § 2; mesh.md § 3). The
-    pass-through runs again after the conversion: its newest run is another than the one the
-    conversion read (jobs.md § 2: "So … NGSolve's solve of a component's own mesh reads the very mesh
-    its conversion read"; workflow.md § 2.3: "A stage that takes it takes it from the run the
-    conversion's run took it from")."""
+    through, whose own record names the pass-through's run. The pass-through runs again after the
+    conversion: its newest run is another than the one the conversion read."""
     root = kit.stand_in_machine(tmp_path, tripwire_dir, {env: {} for env in ("gmsh", "ngsolve", "toolbox")})
     machine("local", root)
     kit.rewrite(laplace / "components" / "square" / "component.toml", "[groups]",
@@ -751,8 +711,8 @@ def test_ngsolves_solve_of_a_components_own_mesh_links_the_very_mesh_its_convers
 def observed(file: Path, *, engine: str = ENGINE, amplitude: complex = complex(1.5, -0.25), count: int = 4,
              profile: tuple = ((1.0, 2.0), (3.0, 4.0)), x: tuple[float, float] = (0.0, 1.5e-08),
              reals: dict[str, float] | None = None) -> None:
-    """A case's observables laid out as femkit's writer of the one store lays them (models.md §§ 3,
-    10.1; `programs/store.py`, `write`), by the store's names, in their place, under the
+    """A case's observables laid out as femkit's writer of the one store lays them, by the store's
+    names, in their place, under the
     store's shape, its engine ``engine``: a complex value, `amplitude`, ``amplitude`` V — 1.5 - 0.25i
     V by default — a count, `count`, ``count``, 4 by default, each real value of ``reals``, in V, by its
     name — none by default — and an array, `profile`, over `samples` and `x` — `samples` a group of two
@@ -803,13 +763,8 @@ def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whol
     one case, an array otherwise than whole, each point's coordinate in the unit it was declared in —
     15 nm, exactly, where the store holds 1.5e-08 m, read by the one rule of a number the store holds
     and never as the double's binary expansion — a group stepping together's axes each a column, in
-    the order the file lists them, a coordinate of names as itself (models.md § 11.1: "Its outcome is
-    data: every value, every coordinate and every unit it holds is a number or a name"; "A complex
-    value is its real and imaginary parts, `[real, imaginary]`"; "for a group of axes stepping
-    together, each of its axes, in the order `[together]` lists them"; "With `dims = { x = "nm" }`, a
-    coordinate the store holds as `5e-09 m` is the number 5 in `nm`"; core.md § 12, `stored`); or if
-    a count, an `int`, is held otherwise than as the whole number it is (models.md § 3: "One typed
-    value ... a `type`, the type of its numbers")."""
+    the order the file lists them, a coordinate of names as itself; or if a count, an `int`, is held
+    otherwise than as the whole number it is."""
     jobs = jobs_of(prepped())
     kit.finished_run(stage_folders(jobs["geometry"])[0])
     observe = stage_folders(jobs["size-0.1m-elmer"])[-1]
@@ -836,7 +791,7 @@ def test_result_show_shows_a_complex_value_in_its_parts_and_one_cases_array_whol
     assert [p.value for p in array.points] == [1, 2, 3, 4]
 
 
-# ------------------------------------------------------------------ result compare (models.md § 11.1)
+# ------------------------------------------------------------------ result compare
 
 def finished_case(job: Path, report: dict[str, tuple[list, int]] | str | None = None, **values) -> Path:
     """Each stage of the case's job ``job`` finished in its order, as its runs leave them
@@ -858,7 +813,7 @@ def finished_case(job: Path, report: dict[str, tuple[list, int]] | str | None = 
 
 def observe_states(engine: str) -> dict[str, str]:
     """Each case's observe stage's state in ``engine``, as `study flow --engine` gives it, by the address
-    of its case's box (web.md § 7.6)."""
+    of its case's box."""
     flowed = run("study.flow", project="laplace_square", study=STUDY, engine=engine)
     nodes = {n.address: n for n in flowed.graph.nodes}
     return {b.address: next(nodes[a].state for a in b.members if a in nodes and nodes[a].kind == "observe")
@@ -869,7 +824,7 @@ def observe_states(engine: str) -> dict[str, str]:
 def test_result_compare_pairs_each_case_with_itself_by_its_id_and_names_one_an_engine_lacks(laplace, here, ngsolve):
     """Fails if `result compare` pairs two engines' solves otherwise than each case with itself by its
     ID — a case one engine has not solved, or never prepped, compared, dropped or refused rather than
-    named with its observe stage's state (models.md § 10.1)."""
+    named with its observe stage's state."""
     elmer = jobs_of(prepped())
     kit.finished_run(stage_folders(elmer["geometry"])[0])
     for size, amplitude in (("0.1", 1), ("0.05", 2), ("0.025", 3)):
@@ -894,12 +849,11 @@ def test_result_compare_pairs_each_case_with_itself_by_its_id_and_names_one_an_e
 
 
 def test_result_compare_holds_each_value_in_both_engines_their_difference_and_its_relative_size(laplace, here):
-    """Fails if a compared value is held otherwise than as A's and B's numbers in the unit models.md § 3
-    shows it in, A − B with A the first `--engine`, and |A − B| / max(|A|, |B|), a complex value's by
-    its modulus, a count whole (models.md § 11.1) — or, where A and B are both 0, its relative size
-    otherwise than 0 (models.md § 11.1: "Where A and B are both 0, the relative size is 0"); or if A − B
-    is taken from two values rounded first, rather than from the two stored numbers exactly and
-    converted once (models.md § 11.1)."""
+    """Fails if a compared value is held otherwise than as A's and B's numbers in the unit it is shown
+    in, A − B with A the first `--engine`, and |A − B| / max(|A|, |B|), a complex value's by its
+    modulus, a count whole — or, where A and B are both 0, its relative size otherwise than 0; or if A −
+    B is taken from two values rounded first, rather than from the two stored numbers exactly and
+    converted once."""
     kit.rewrite(laplace / "studies" / f"{STUDY}.toml", 'display = ["m", "V", "V/m"]', 'display = ["m", "mV", "V/m"]')
     elmer = jobs_of(prepped())
     kit.finished_run(stage_folders(elmer["geometry"])[0])
@@ -923,11 +877,8 @@ def test_result_compare_holds_an_array_point_by_point_where_both_engines_hold_it
     every case, it holds a point beside its largest difference and the point it lies at, or its case
     has no next step comparing it alone, naming both engines and the machine; or if, for one case, it
     is held otherwise than whole — every point, its coordinates as `result show` holds them, then A, B
-    and A − B (models.md § 11.1: "For one case, every compared array is kept whole"; "For every case,
-    each array is one row holding its largest difference and its point, and no other point; each case
-    holding an array compared has a next step that compares that case alone, naming both engines and
-    the machine"); or if A − B is taken from two values rounded first, rather than from the two stored
-    numbers exactly and converted once (models.md § 11.1)."""
+    and A − B; or if A − B is taken from two values rounded first, rather than from the two stored
+    numbers exactly and converted once."""
     elmer = jobs_of(prepped())
     kit.finished_run(stage_folders(elmer["geometry"])[0])
     finished_case(elmer["size-0.1m-elmer"], profile=((0.3, 2.0), (3.0, 4.0)))
@@ -958,10 +909,8 @@ def test_result_compare_holds_an_array_point_by_point_where_both_engines_hold_it
 def test_result_compare_shows_each_sides_mesh_for_each_group_the_parts_script_reads(laplace, here, theirs):
     """Fails if a side's mesh is shown otherwise than, for each group the part's script reads, its
     elements as its own engine's mesh report holds them; or, where that report does not read, otherwise
-    than no mesh and the finding `unreadable` on that side's row alone — an empty mesh said as nothing
-    (models.md § 11.1: "that side's mesh is none and its row holds the finding that says why,
-    `unreadable` (§ 13), never an empty mesh"; § 10.1: "A reader never substitutes zero or an empty
-    array for missing output")."""
+    than no mesh and the finding `unreadable` on that side's row alone — an empty mesh said
+    as nothing."""
     kit.rewrite(laplace / "observables" / "midpoint_potential" / "observe.py", "    centre = defs.side / 2",
                 "    centre = defs.side / 2 + 0 * len(defs.engine.groups.right.regions)")
     elmer = jobs_of(prepped())
@@ -980,9 +929,9 @@ def test_a_run_records_the_install_it_entered_as_the_envs_model_reads_it_and_nev
     """Fails if a run's `started.json` holds another install of its environment than the envs
     domain's model reads from that environment's manifest — its install fingerprint, lock SHA-256 and
     version where it reads one, none with why where there is none or it does not read — or the run stops
-    on it rather than running its command (jobs.md § 4, block 8; § 4.1; framework.md § 5). The prefix
-    of `gmsh`, the geometry's environment: as an install leaves it; the stand-in one, with no manifest;
-    a manifest lacking its lock's SHA-256; a manifest that is no JSON."""
+    on it rather than running its command. The prefix of `gmsh`, the geometry's environment: as an
+    install leaves it; the stand-in one, with no manifest; a manifest lacking its lock's SHA-256; a
+    manifest that is no JSON."""
     geometry_does(laplace, "import sys\nsys.exit(3)\n")
     jobs = jobs_of(prepped())
     manifest = envs_layout.manifest_file(kit.made("gmsh"))
@@ -1011,8 +960,7 @@ def test_a_run_records_the_install_it_entered_as_the_envs_model_reads_it_and_nev
 
 def test_case_show_gives_a_stages_install_from_its_newest_runs_own_record(laplace, here):
     """Fails if `case show` gives a stage's install otherwise than its newest run's start record holds
-    it — the environment's install made since, or an older run's (workflow.md § 7, `case show`;
-    jobs.md § 5.1)."""
+    it — the environment's install made since, or an older run's."""
     geometry_does(laplace, "import sys\nsys.exit(3)\n")
     jobs = jobs_of(prepped())
     stage = stage_folders(jobs["geometry"])[0]
@@ -1031,8 +979,7 @@ def test_case_show_gives_a_stages_install_from_its_newest_runs_own_record(laplac
 
 def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):
     """Fails if a run starts whose stage folder's input changed since prep, rather than stopping
-    before its command, `prepared-changed`, naming the file (jobs.md § 4.1: "A file changed since prep
-    refuses the run, `prepared-changed`, naming the file: prep again")."""
+    before its command, `prepared-changed`, naming the file."""
     jobs = jobs_of(prepped())
     geometry = stage_folders(jobs["geometry"])[0]
     (geometry / "geometry.py").chmod(0o644)
@@ -1048,8 +995,7 @@ def test_a_prepared_file_changed_since_prep_refuses_the_run(laplace, here):
 def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
     """Fails if `--from` naming a run of a stage the job takes from, not finished — an older one than
     its newest, which finished — is not taken as named with a warning, its `shared.json` saying
-    `--from` named it (jobs.md § 2: "Any run of it may be named, finished or not. One not finished is a
-    warning, naming its state")."""
+    `--from` named it."""
     jobs = jobs_of(prepped())
     geometry = stage_folders(jobs["geometry"])[0]
     made = kit.failed_run(geometry)                         # run-001, it failed
@@ -1062,7 +1008,7 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
     assert [s.named for s in shared.shares] == [True]
 
 
-# ------------------------------------------------------------------ launch (jobs.md § 5)
+# ------------------------------------------------------------------ launch
 
 @pytest.mark.parametrize("case, refusal", [
     ("no-request", (UsageError, "no-request")),
@@ -1075,13 +1021,12 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(laplace, here):
     ("from-not-taken", (UsageError, "from-not-taken")),
 ])
 def test_launch_refuses_what_its_table_names_and_opens_no_run(laplace, here, case, refusal):
-    """Fails if a launch opens a run where § 5's table refuses it, each in its own words: no job
+    """Fails if a launch opens a run where its job's table refuses it, each in its own words: no job
     folder there — a stage's folder among them; a job going; one every stage of which finished; one
     whose first open stage waits on another job's; one whose every stage not finished is held back or
     blocked — prepped in NGSolve, its solve held back, every stage before it finished; another
     machine's; a wall in a scheduler's two-part spelling; `--from` naming no run of a stage the job
-    takes from (jobs.md § 5's table; § 5.5: "otherwise: every stage that keeps row 4 from holding is
-    held back or blocked", "refused in its words: `held-back`")."""
+    takes from."""
     if case == "held-back":
         kit.iterative(laplace)
     engine = "ngsolve" if case == "held-back" else ENGINE
@@ -1122,8 +1067,7 @@ def test_a_stage_not_run_offers_what_its_job_offers_never_a_launch_its_job_refus
     """Fails if a stage prepared and not run, in a case's job whose mesh waits on the geometry,
     offers its own job's launch — which that job refuses, `waiting` — rather than what the job's own
     state allows, the geometry job's launch; or, once the geometry finished, anything but its job's
-    launch (jobs.md § 5.5, row 6: "its job's: what the job's own state allows (`job.toml`), so a
-    stage never offers a launch its job refuses")."""
+    launch."""
     jobs = jobs_of(prepped())
     case = jobs["size-0.1m-elmer"]
 
@@ -1144,9 +1088,7 @@ def test_a_stage_not_run_offers_what_its_job_offers_never_a_launch_its_job_refus
 def test_a_wall_restated_at_launch_is_its_runs_wall_alone(laplace, here):
     """Fails if `--wall` reaches the runs otherwise than as `FEMKIT_WALL_S` in `job.sh`'s environment,
     each run telling it in its start record, or changes the job's request; or the job's own start record
-    holds other than the wall it runs under — the one the launch restated, else its request's (jobs.md
-    § 5: "It reaches the runs as `FEMKIT_WALL_S`, set by the launch in `job.sh`'s environment"; § 4.2:
-    its start record holds "the wall it runs under, in seconds")."""
+    holds other than the wall it runs under — the one the launch restated, else its request's."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     written = (geometry / files().name("request")).read_bytes()
@@ -1164,7 +1106,7 @@ def test_a_wall_restated_at_launch_is_its_runs_wall_alone(laplace, here):
 
 def test_a_launch_waited_on_exits_by_how_its_stages_ended_and_removes_its_address(laplace, here):
     """Fails if a launch waited on reports other than each stage as its job ended, is ok where a stage
-    did not finish, or leaves its address behind (jobs.md § 5: "It exits 1 when any did not")."""
+    did not finish, or leaves its address behind."""
     jobs = jobs_of(prepped())
     out = apply("job.launch", job=str(jobs["geometry"]), foreground=True)
     assert out.status == "done" and out.closed and not out.finished and not out.ok()
@@ -1174,8 +1116,8 @@ def test_a_launch_waited_on_exits_by_how_its_stages_ended_and_removes_its_addres
 
 def test_a_background_launch_leaves_an_address_job_list_shows_once_it_ended(laplace, here):
     """Fails if a launch in the background leaves no address, `job list` does not show the job with
-    its stages' states, offering its cancel while it goes, or keeps an ended job's address once shown
-    (jobs.md § 5.4)."""
+    its stages' states, offering its cancel while it goes, or keeps an ended job's address
+    once shown."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     (stage_folders(geometry)[0] / "hold").touch()
@@ -1195,7 +1137,7 @@ def test_job_cancel_stops_a_job_once_and_its_run_reads_failed_cancelled(laplace,
     """Fails if, while a sweep's geometry job started by `bash job.sh` goes, held at its first stage,
     the job reads otherwise than `running` and its other stages `in_job`; or `job cancel` of its folder
     does not stop it — `job.sh` exiting 143 — writing `cancel.json` into the run going, which then reads
-    `failed`, *cancelled*, and the stages it never reached `not_run` (jobs.md §§ 4.2, 5.4, 5.5)."""
+    `failed`, *cancelled*, and the stages it never reached `not_run`."""
     sweep(laplace)
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
@@ -1224,8 +1166,7 @@ def test_job_cancel_stops_a_job_once_and_its_run_reads_failed_cancelled(laplace,
 def test_a_killed_run_reads_failed_its_word_written_once_and_read_the_same_from_a_copy(laplace, here, tmp_path):
     """Fails if a run killed with no handler to answer reads anything but `failed`, the job's word is
     not written into it once — asked of the address its start record holds, by whichever reader asks
-    first — or a copy of its folder read elsewhere reads otherwise or writes it again (jobs.md §§ 4,
-    5.1, 5.2)."""
+    first — or a copy of its folder read elsewhere reads otherwise or writes it again."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     stage = stage_folders(geometry)[0]
@@ -1260,7 +1201,7 @@ def test_a_job_whose_newest_start_ended_reads_so_from_another_host_and_holds_not
     """Fails if a job whose newest start has its end record (written by `job.sh` on its own end or a
     stop signal), or its word (written by a read on its own host for a start killed outright), reads
     `running` or holds its project read from another host; or a later start, with no end of its own,
-    reads ended by an earlier start's (jobs.md § 5.1, rule 1; § 4.2)."""
+    reads ended by an earlier start's."""
     geometry = jobs_of(prepped())["geometry"]
     start = geometry / files().numbered("start", 1)
     if ended in ("on its own", "started again after it ended"):
@@ -1296,8 +1237,7 @@ def test_a_job_whose_newest_start_ended_reads_so_from_another_host_and_holds_not
 def test_job_list_shows_a_job_launched_on_another_host_once_its_start_has_its_end_and_removes_its_address(
         laplace, here):
     """Fails if `job list` keeps, as one to ask on its host, the address of a job launched on another
-    host whose start has its end record, rather than showing it once and removing it (jobs.md
-    § 5.4)."""
+    host whose start has its end record, rather than showing it once and removing it."""
     geometry = jobs_of(prepped())["geometry"]
     bash_job(geometry)
     start = geometry / files().numbered("start", 1)
@@ -1311,7 +1251,7 @@ def test_job_list_shows_a_job_launched_on_another_host_once_its_start_has_its_en
 def test_job_status_of_a_job_started_on_another_host_names_that_host(laplace, here):
     """Fails if `job status` of a job started on another host that shares this home, its start with no
     end record, says the job may run there without naming that host, as the manual words it, *on
-    HOST: ask there* (jobs.md § 5.1, rule 4: "said *on HOST: ask there*"; manual chapter 7)."""
+    HOST: ask there*."""
     geometry = jobs_of(prepped())["geometry"]
     kit.job_going(geometry, host="node-a")
     status = run("job.status", dir=str(geometry))
@@ -1324,9 +1264,7 @@ def test_a_job_started_on_another_host_holds_its_project_until_its_wall_has_pass
     record, reads other than `running`, holding its project, while its start plus its wall has not
     passed, or while it has no wall; or reads `running`, or holds its project, once that moment has
     passed; or a record is written of it from here; or a read saying it may go does not rest on the
-    moment its wall passes, so an answer the page holds would never be read again (jobs.md § 5.1, rule
-    4: "may go until its start plus the wall its start record holds has passed"; "Nothing is written
-    of it"; "A start with no wall may go"; api.md § 2.4; the person, 2026-12-14: "go with (a)")."""
+    moment its wall passes, so an answer the page holds would never be read again."""
     geometry = jobs_of(prepped())["geometry"]
     hour = timedelta(hours=1)
     start = kit.job_going(geometry, host="node-a", wall=None if wall == "none" else 3600,
@@ -1351,9 +1289,7 @@ def test_a_run_read_from_another_host_is_over_once_the_start_of_its_job_has_ende
     than `failed`, by that start ended as it ended — its cut-off record, or its wall passed — once it
     has, or its job then reads other than `failed`; or reads other than `running`, its job too,
     while that start may still go; or reads as going once it reads over, so a view holding it would
-    keep reading it again; or a record is written into it from here (jobs.md § 5.2, rule 3: "or,
-    for a run started on another host, the start of its job it ran in has ended"; § 5.1, the job's
-    word; § 4.2: `FEMKIT_JOB_START_NUMBER`)."""
+    keep reading it again; or a record is written into it from here."""
     geometry = jobs_of(prepped())["geometry"]
     stage = stage_folders(geometry)[0]
     start = geometry / files().numbered("start", 1)
@@ -1397,8 +1333,7 @@ def test_a_run_read_from_another_host_is_over_once_the_start_of_its_job_has_ende
 def test_job_cancel_of_a_job_ended_with_its_stage_left_out_waiting_is_refused_not_allowed(laplace, here):
     """Fails if `job cancel` of a job that has ended, its first stage left out waiting on the geometry
     job's, is refused in the words and the code a launch of it is refused by, `waiting`, rather than
-    `not-allowed` in its state's words (jobs.md § 5.4: "a job whose state does not offer `job cancel`
-    … `Refused` · `not-allowed`, in its state's words"; core.md § 7)."""
+    `not-allowed` in its state's words."""
     case = jobs_of(prepped())["size-0.1m-elmer"]
     assert bash_job(case).returncode == 1                       # each stage left out: the geometry has not run
     assert (case / files().numbered("end", 1)).is_file() and run("job.status", dir=str(case)).state == "waiting"
@@ -1409,9 +1344,7 @@ def test_job_cancel_of_a_job_ended_with_its_stage_left_out_waiting_is_refused_no
 def test_a_job_launched_whose_start_record_is_not_written_yet_goes_by_its_address(laplace, here, sleeper):
     """Fails if a job `job launch` started, its address written and its start record not yet — the
     moment after its launch — reads as no job going: `job status` other than `running`, its stage other
-    than `in_job`, or prep writing it again rather than leaving it (jobs.md § 5.1, rule 2: "A job `job
-    launch` started, before its start record is written, is going by the address the launch wrote";
-    §§ 1.2, 5.5)."""
+    than `in_job`, or prep writing it again rather than leaving it."""
     geometry = jobs_of(prepped())["geometry"]
     named = runs.RunJob.of(dirs.host(), sleeper.identity)
     addresses.write(addresses.JobAddress(id=named.id, how="background", host=named.host, job=named,
@@ -1423,8 +1356,7 @@ def test_a_job_launched_whose_start_record_is_not_written_yet_goes_by_its_addres
 
 def test_an_outcomes_next_steps_are_what_its_operation_filled_from_its_subject(laplace, here):
     """Fails if a launch's or a cancel's next steps are not those `job status` of the job gives — its
-    state table's — besides the launch's own following steps (api.md § 2.3: "Next steps come from the
-    subject's table"; jobs.md §§ 5, 5.4)."""
+    state table's — besides the launch's own following steps."""
     jobs = jobs_of(prepped())
     geometry = jobs["geometry"]
     out = apply("job.launch", job=str(geometry), foreground=True)
@@ -1434,7 +1366,7 @@ def test_an_outcomes_next_steps_are_what_its_operation_filled_from_its_subject(l
     assert {a.command for a in status.next} <= {a.command for a in out.next}
 
 
-# ------------------------------------------------------------------ states (jobs.md §§ 5.2, 5.5, 5.6)
+# ------------------------------------------------------------------ states
 
 @pytest.mark.parametrize("case, expected", [
     ("ended 0", "finished"),                             # rule 1
@@ -1463,8 +1395,7 @@ def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path
     lists — a folder by the files under it, one at least — finishing the run, and nothing else; or if
     the one reader of "finished", run from femkit's zip as the run script's last block runs it,
     answers otherwise than that rule: `finished.json` in the run exactly where its state is
-    `finished` (jobs.md § 5.2; "A basic test holds the reader's answers to `run.toml`'s rule 1 over the
-    same fixtures"; § 4, block 13)."""
+    `finished`."""
     from femkit.jobs import script
     made = tmp_path / "calc" / files().run_name(1)
     made.mkdir(parents=True)
@@ -1529,8 +1460,7 @@ def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path
 def test_a_sets_word_is_set_toml_s_and_the_run_of_sets_program_says_the_same(tmp_path, case, expected):
     """Fails if a set's state, by `set.toml`'s rows over its records in a run that goes, differs from
     the word the run of sets' own program gives it, which codes those rows again for a run on its own —
-    an `ended.json` that does not read among them, which stopped before its end (jobs.md § 5.6: "A
-    set's state is one table, `set.toml`"; framework.md § 5)."""
+    an `ended.json` that does not read among them, which stopped before its end."""
     from femkit.programs.stages import sets
     folder = tmp_path / "bias-1V"
     folder.mkdir()
@@ -1559,12 +1489,12 @@ def test_a_sets_word_is_set_toml_s_and_the_run_of_sets_program_says_the_same(tmp
     assert word == state.value.replace("_", " ")
 
 
-# ------------------------------------------------------------------ the monitor (jobs.md § 4.3)
+# ------------------------------------------------------------------ the monitor
 
 def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_process_is_gone(tmp_path):
     """Fails if the monitor, run as a run script runs it, writes no `[STATUS]` when the run's log
-    grew, or does not close with its closing record once the process it watches is gone
-    (jobs.md § 4.3)."""
+    grew, or does not close with its closing record once the process it watches
+    is gone."""
     watched = subprocess.Popen(["sleep", "1.5"])
     (tmp_path / "run.log").write_text("")
     monitor = kit.staged(kit.role("monitor"), tmp_path)                # from femkit's zip, as a run starts it
@@ -1586,10 +1516,10 @@ def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_proces
 def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(tmp_path):
     """Fails if a stop that reaches the monitor while it writes its start — as its log is opened,
     which is when the run script's exit trap sends it — leaves a log without `[MACHINE]` and
-    `[MONITOR] start` before its closing lines (jobs.md § 4.3: a stop before them "is held back until it
-    does"). The log is a named pipe here, so the monitor waits as it opens it until the test reads it;
-    the stop is sent from outside, as the trap sends it, once the kernel shows the monitor holding its
-    stops back: nothing depends on timing, and nothing of the monitor is replaced."""
+    `[MONITOR] start` before its closing lines. The log is a named pipe here, so the monitor waits as it
+    opens it until the test reads it; the stop is sent from outside, as the trap sends it, once the
+    kernel shows the monitor holding its stops back: nothing depends on timing, and nothing of the
+    monitor is replaced."""
     program = kit.staged(kit.role("monitor"), tmp_path)                # from femkit's zip, as a run starts it
     (tmp_path / "run.log").write_text("")
     os.mkfifo(tmp_path / "monitor.log")
@@ -1623,12 +1553,12 @@ def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(t
     assert tags[:3] == [("MACHINE", tags[0][1]), ("MONITOR", "start"), ("MONITOR", "job")], held
 
 
-# ------------------------------------------------------------------ the monitor of a solve (jobs.md § 4.3)
+# ------------------------------------------------------------------ the monitor of a solve
 
 def _solve_monitor(run: Path, engine: str, watched: int, *more: str, env: dict | None = None) -> subprocess.Popen:
     """The monitor of a solve of ``engine`` in ``run``, from femkit's zip with the engine's parser
     beside it, given the flags the run script's block 10 gives it — ``more`` after them — watching the
-    process ``watched`` (jobs.md § 4, block 10)."""
+    process ``watched``."""
     parser, f = kit.shipped("engines")[engine].parser.path, files()
     monitor = kit.staged(kit.role("monitor"), run, parser)
     flags = ["--watch-pid", str(watched), "--cores", "1", "--interval", "0.2", "--log", f.name("log"),
@@ -1676,11 +1606,11 @@ ELMER_LOG = kit.parser_fixtures("elmer") / "finished.log"
 NGSOLVE_MESSAGES = kit.parser_fixtures("ngsolve") / "finished.jsonl"
 NGSOLVE_FAILED = kit.parser_fixtures("ngsolve") / "failed.jsonl"
 NAMED = "ComputeChange:"
-#: Where each measured run is, by the solver phases it states (jobs.md § 4.3): Elmer's log, cut
-#: before its first `ComputeChange:` line (72), after its solver's assembly (52), and whole, after its
-#: solve (73) — its total time (139) no solver phase; NGSolve's messages after their second step's record,
-#: and whole; and the run that ends on an error, after its first step's record, and whole, the step
-#: the error ended not done.
+#: Where each measured run is, by the solver phases it states: Elmer's log, cut before its first
+#: `ComputeChange:` line (72), after its solver's assembly (52), and whole, after its solve (73) — its
+#: total time (139) no solver phase; NGSolve's messages after their second step's record, and whole; and
+#: the run that ends on an error, after its first step's record, and whole, the step the error ended
+#: not done.
 ELMER_CUT = {"phase": None, "phases_done": 1, "last_done": "StatElecSolver: assembly"}
 ELMER_WHOLE = {"phase": None, "phases_done": 2, "last_done": "StatElecSolver: solve"}
 NGSOLVE_PART = {"phase": "potential: parts", "phases_done": 1, "last_done": "mesh"}
@@ -1688,7 +1618,7 @@ NGSOLVE_WHOLE = {"phase": None, "phases_done": 5, "last_done": "export"}
 FAILED_PART = {"phase": "mesh", "phases_done": 0, "last_done": None}
 FAILED_WHOLE = {"phase": "potential: parts", "phases_done": 1, "last_done": "mesh"}
 #: How long a test holds a phase or a set, in seconds, and the wall it states, counted from its start:
-#: a wall near enough that the phase held leaves less time than it took (jobs.md § 4.3).
+#: a wall near enough that the phase held leaves less time than it took.
 HELD, NEAR = 6, 11
 
 
@@ -1731,8 +1661,8 @@ def _set_started(folder: Path, when: datetime | None = None) -> None:
 def _set_ended(folder: Path, status: int, when: datetime | None = None) -> None:
     """A set of a run of sets ended with ``status``, at ``when`` — now where none is given —, its
     records written through femkit's own models: done where it is 0, its check passed and its outputs
-    recorded (jobs.md § 5.6). A set taken over keeps its earlier run's moment, in its record and in its
-    file's time alike, as its copy leaves them."""
+    recorded. A set taken over keeps its earlier run's moment, in its record and in its file's time
+    alike, as its copy leaves them."""
     f = files()
     _recorded(folder / f.name("ended"), runs.RunEnded.model_validate(
         {"schema": documents.schema(documents.ENDED), "status": status, "time": clock.stamp(when), "reason": None}),
@@ -1753,8 +1683,8 @@ def _recorded(file: Path, model, when: datetime | None) -> None:
 
 def _indexed(run: Path, names: list[str], taken: dict[str, str] | None = None) -> list[str]:
     """A run of sets' index, `sets.json`, as its take-over writes it, each set ``taken`` naming the run
-    that computed it (jobs.md § 5.6); and the flags the run script's block 10 hands the monitor for
-    such a run: how its loop runs, its sets and its index."""
+    that computed it; and the flags the run script's block 10 hands the monitor for such a run: how
+    its loop runs, its sets and its index."""
     record = files().record(documents.SETS)
     documents.write(str(run / record), documents.SETS, documents.make(documents.SETS, sets=[
         {"name": n, "taken_from": (taken or {}).get(n)} for n in names]))
@@ -1768,13 +1698,7 @@ def test_the_monitor_records_where_a_solve_is_in_its_engines_terms_as_its_run_gr
     `progress.json`, as the run's log or messages grow, where the solve is in its engine's terms — the
     solver phases, never Elmer's total time, one an error ended not done; the last iteration before
     Elmer names its solve; a line Elmer has not ended read only once it has; and for a loop the set
-    underway or, once none is, the last set that ended (jobs.md § 4.3: "Elmer's assembly and solve of
-    each solver, never its run's total time; the steps of femkit's main loop. A solver phase is done
-    once the engine says what it took; one an error ended is not"; "between two sets, and after the last,
-    it is the last set that ended, by when its `ended.json` was written, so a run's record says where
-    it got to: a set taken over keeps its earlier run's time, and a set this run ended is read after
-    it"; "the first that has not ended, else the last that ended"; models.md § 9.1: "A log is read
-    through its last newline")."""
+    underway or, once none is, the last set that ended."""
     run, f = tmp_path / "run", files()
     run.mkdir()
     parser = "ngsolve" if engine.startswith("ngsolve") else "elmer"
@@ -1833,8 +1757,7 @@ def test_the_monitor_reads_again_after_a_pass_that_did_not_run_and_once_more_as_
     """Fails if the monitor of a solve stops reading where it is once its parser's pass did not run at a
     wake — as a pass that ran out of its time on a loaded machine does — rather than reading again at
     the next wake its files changed, or if a run that ends before the monitor's first wake leaves no
-    record of where it got to (jobs.md § 4.3: "It reads again at the next wake its files changed"; "so
-    a run shorter than its interval leaves its record too")."""
+    record of where it got to."""
     run, f = tmp_path / "run", files()
     run.mkdir()
     log, want = ELMER_LOG.read_text(), ELMER_WHOLE
@@ -1869,10 +1792,10 @@ def test_the_monitor_reads_again_after_a_pass_that_did_not_run_and_once_more_as_
 
 
 #: A run of sets each shorter than the monitor's wake, its wake, in seconds, and the wall it states,
-#: well past the run's end at the pace the sets' own records give (jobs.md § 4.3).
+#: well past the run's end at the pace the sets' own records give.
 SHORT, WAKE, PAST = 0.2, "3", 20
 #: A set of a loop the engine runs, how long it took by its messages' times, and the time left once it
-#: ended, in seconds: less than the sets left need at its pace (jobs.md § 4.3).
+#: ended, in seconds: less than the sets left need at its pace.
 TOOK, LEFT = 100, 60
 
 
@@ -1889,11 +1812,7 @@ def test_the_monitor_warns_once_and_inside_a_job_alone_where_the_wall_is_near(ca
     inside a scheduler's job alone — where the time left falls below the longest solver phase or, for
     a loop, below the sets left at their pace, each set timed by its own records over the sets this
     run computed, a loop the engine runs' sets by their messages' times — or counts the wall outside
-    such a job, its moment recorded or a `[WALL]` line written (jobs.md § 4.3: "It times each set by
-    the set's own records, as the earlier tool times its points, over the sets this run computed,
-    never one taken over"; "a set of a loop the engine runs from its messages' first record to the
-    one that ended it, by the times they hold"; "the monitor shows progress alone, with no time left,
-    no `[WALL]` line and no warning")."""
+    such a job, its moment recorded or a `[WALL]` line written."""
     run, f = tmp_path / "run", files()
     run.mkdir()
     started = math.ceil(time.time()) - (TOOK if "own loop" in case else 0)

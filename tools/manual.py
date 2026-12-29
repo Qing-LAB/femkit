@@ -1,15 +1,15 @@
 #!/usr/bin/env python
-"""The user manual's examples, run as the person types them (docs/README.md § 3.1, M4).
+"""The user manual's examples, run as the person types them.
 
     python tools/manual.py                         # run every chapter, write what femkit printed into it
     python tools/manual.py docs/manual/4-check-it.md  # one chapter
 
 Run from the checkout on the control environment's own `python`. Each chapter runs as one
 session, in a home folder of its own that is removed after, `HOME`, with `FEMKIT_HOME` unset, so
-femkit's home is that folder's default place and femkit prints what it prints for the person
-(config.md § 2); nothing of the person's is read or written. An example whose output changed is written back into its chapter, for the person to read
-as `git diff docs/manual/`; the basic tests (tests/basic/test_manual.py) hold every example to
-what femkit prints.
+femkit's home is that folder's default place and femkit prints what it prints for the person; nothing
+of the person's is read or written. An example whose output changed is written back into its chapter,
+for the person to read as `git diff docs/manual/`; the basic tests (tests/basic/test_manual.py) hold
+every example to what femkit prints.
 
 How a chapter marks what runs — nothing of it shows on GitHub but the blocks themselves:
 
@@ -73,14 +73,13 @@ MANUAL = REPO / "docs" / "manual"
 #: by hand in the story: show a file, copy, move or remove one, make a folder, list one.
 SHELL = frozenset({"cat", "cp", "ls", "mkdir", "mv", "rm"})
 SHOWN_HOME = "/home/you"
-#: The install script's data (envs.md § 8), which `femkit schema docs` writes from femkit's
-#: declarations: read here by bash, as the script reads it — this tool imports nothing from femkit —
-#: for the command the person types (`command`) and the variables a session's commands never
-#: inherit (`unset`).
+#: The install script's data, which `femkit schema docs` writes from femkit's declarations: read
+#: here by bash, as the script reads it — this tool imports nothing from femkit — for the command
+#: the person types (`command`) and the variables a session's commands never inherit (`unset`).
 SCRIPT_DATA = REPO / "scripts" / "install-env-data.sh"
 #: What fills the `femkit` command, run on this Python in a process of its own: femkit's one filler,
 #: `envs/control.py`'s `launcher_text`, for the checkout and the Python given, handing femkit no
-#: manager — an empty one is none (envs.md § 8.1).
+#: manager — an empty one is none.
 FILL = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
         "from femkit.core.operations import Context; from femkit.envs import control; "
         "sys.stdout.write(control.launcher_text(Context.from_process(), Path(sys.argv[1]), Path(sys.argv[2]), ''))")
@@ -225,8 +224,8 @@ def expand(line: str, home: Path) -> str:
 def commands(line: str) -> list[list[str]]:
     """Each femkit command a shell line holds, as its words after `femkit` — `femkit` where a
     command starts, and the install script's verb and every argument after it as the `env` command
-    it forwards them to (envs.md § 8) — up to the end of the command: a comment, `&&`, `||`, `;`,
-    `|` or `&`."""
+    it forwards them to — up to the end of the command: a comment, `&&`, `||`, `;`, `|`
+    or `&`."""
     lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     lexer.commenters = "#"
@@ -340,10 +339,10 @@ def command() -> str:
 
 def unset() -> frozenset[str]:
     """What a session's commands never inherit: femkit's home, so femkit's is the session's home
-    folder's default place (config.md § 2); every variable that names a package manager — the one
-    the launcher hands femkit, and each manager's shell hook's — so a session finds none, as on a
-    machine where nothing else is set (envs.md § 8.1); and `UNSET`'s. Each read from the install
-    script's data (`SCRIPT_DATA`)."""
+    folder's default place; every variable that names a package manager — the one the launcher
+    hands femkit, and each manager's shell hook's — so a session finds none, as on a machine
+    where nothing else is set; and `UNSET`'s. Each read from the install script's
+    data (`SCRIPT_DATA`)."""
     return frozenset({*data("HOME_VARIABLE", "MANAGER_VARIABLE", "KIND_VARIABLE"), *UNSET})
 
 
@@ -351,7 +350,7 @@ def environment(base: dict[str, str], home_folder: Path) -> dict[str, str]:
     """The variables a session's commands run with: ``base`` without `unset`'s, the session's
     home, a terminal 80 columns wide — what click wraps a help text to — and UTF-8. The Python
     settings reach a session's Python commands other than `femkit`, which runs isolated and reads
-    none of them (envs.md § 5.5); click writes each line as it prints it."""
+    none of them; click writes each line as it prints it."""
     gone = unset()
     env = {k: v for k, v in base.items() if k not in gone}
     env.update(HOME=str(home_folder), COLUMNS="80", LC_ALL="C.UTF-8", PYTHONNOUSERSITE="1",

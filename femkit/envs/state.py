@@ -1,17 +1,16 @@
-"""An environment's state (envs.md § 2): observed, never stored, by the rules
+"""An environment's state: observed, never stored, by the rules
 `femkit/data/states/environment.toml` declares over the facts gathered and named here.
 
 Facts are read from disk, but what the manager lists and names — the environment's prefix, and,
-where it names none, a folder in its way — asked once per invocation (envs.md §§ 3.1, 2.1); observing
-needs no network.
+where it names none, a folder in its way — asked once per invocation; observing needs no network.
 
 What femkit's code does to an environment is the table's own `[tasks]`, given each state by its
-`[does]` (core.md § 7): `use`, which a program run in it asks — only a state that lists it allows
-the environment to be used (`usable`, `allows_use`), and any other is refused with that state's own
-next steps — what `env install` does, each where its guard holds over the facts it observes
-beside the state: whether it is asked `--clean`, whether the last install can be resumed, and
-whether the projects declare a package it lacks — and what `env clean` does. A row of the table
-allows a command in a state and says nothing of what it does there.
+`[does]`: `use`, which a program run in it asks — only a state that lists it allows the environment
+to be used (`usable`, `allows_use`), and any other is refused with that state's own next steps —
+what `env install` does, each where its guard holds over the facts it observes beside the state:
+whether it is asked `--clean`, whether the last install can be resumed, and whether the projects
+declare a package it lacks — and what `env clean` does. A row of the table allows a command in a
+state and says nothing of what it does there.
 """
 
 from __future__ import annotations
@@ -37,20 +36,19 @@ from femkit.core.sentence import Sentence, count, lines, numeral, say
 from femkit.envs.records import ChecksRecord, Manifest
 from femkit.envs.requests import ENV_LIST, LogRequest
 
-#: An environment's GPU qualification (envs.md § 6.5): a summary of its device checks' outcomes —
-#: none declared, some without one, every one passed, or not — which allows and refuses nothing
-#: itself, so no machine of its own (core.md § 7); the environment's machine says what may be done.
+#: An environment's GPU qualification: a summary of its device checks' outcomes — none declared,
+#: some without one, every one passed, or not — which allows and refuses nothing itself, so no
+#: machine of its own; the environment's machine says what may be done.
 Gpu = Literal["none", "not-run", "passed", "failed"]
-#: The GPU qualification of an environment whose device checks all passed: what a GPU ask needs
-#: (envs.md § 6.5; jobs.md § 3, step 4).
+#: The GPU qualification of an environment whose device checks all passed: what a GPU
+#: ask needs.
 QUALIFIED: Gpu = "passed"
 
 
 @dataclass(frozen=True)
 class OptIn:
     """One opt-in item of an environment's definition — a package, or a step's result — and whether its
-    prefix holds it (envs.md § 2.1): read off disk, as the audit finds packages, beside the state, never
-    changing it."""
+    prefix holds it: read off disk, as the audit finds packages, beside the state, never changing it."""
 
     by: Literal["conda", "pip", "step"]   # what puts it into the prefix: an installer, or the step itself
     name: str                      # a package's name, as its installer records it; a step's words
@@ -60,7 +58,7 @@ class OptIn:
     @property
     def said(self) -> Sentence:
         """It as a sentence names it, with its reason: a package by its name, as its installer records
-        it, a step by its words, each set apart (core.md § 12)."""
+        it, a step by its words, each set apart."""
         return say("{name} ({reason})", name=self.name, reason=Sentence.plain(self.reason))
 
 
@@ -78,7 +76,7 @@ CONDA_FILES = (".conda", ".tar.bz2", ".json")
 def conda_name(file: str) -> str:
     """The name of the conda package one of whose files is named ``file``, in lower case: each is
     `<name>-<version>-<build>` and one of `CONDA_FILES` — an archive a lock's URL names, or a record
-    in `conda-meta/` (envs.md §§ 3.6, 4.1)."""
+    in `conda-meta/`."""
     stem = next((file.removesuffix(e) for e in CONDA_FILES if file.endswith(e)), file)
     return stem.rsplit("-", 2)[0].lower()
 
@@ -86,8 +84,8 @@ def conda_name(file: str) -> str:
 def conda_held(prefix: Path | None, kind: ManagerKind) -> frozenset[str]:
     """The names of the conda packages ``prefix`` holds, each by its record in the folder the manager
     kind marks its environments with, `conda-meta/` (`conda_name`): what a project's package and an
-    opt-in one are read as present by (envs.md §§ 3.6, 3.7); none where there is no prefix. Reads
-    names alone: no process, no network."""
+    opt-in one are read as present by; none where there is no prefix. Reads names alone: no
+    process, no network."""
     records = prefix / kind.environment if prefix is not None else None
     if records is None or not records.is_dir():
         return frozenset()
@@ -97,8 +95,8 @@ def conda_held(prefix: Path | None, kind: ManagerKind) -> frozenset[str]:
 def pip_held(prefix: Path | None) -> frozenset[str]:
     """The names of the pip packages ``prefix`` holds, each by its `<name>-<version>.dist-info` in the
     prefix's `site-packages`, in PEP 503's normal form (`_pip_name`): what a project's pip package and
-    an opt-in one are read as present by (envs.md §§ 3.6, 3.7); none where there is no prefix. Reads
-    names alone: no process, no network."""
+    an opt-in one are read as present by; none where there is no prefix. Reads names alone: no
+    process, no network."""
     return frozenset(_pip_name(d.name.removesuffix(".dist-info").rsplit("-", 1)[0])
                      for site in (layout.site_packages(prefix) if prefix is not None else ())
                      for d in site.glob("*.dist-info"))
@@ -106,11 +104,10 @@ def pip_held(prefix: Path | None) -> frozenset[str]:
 
 def opt_in_present(prefix: Path | None, env: EnvironmentDefinition, conda: frozenset[str],
                    pip: frozenset[str]) -> tuple[OptIn, ...]:
-    """Each opt-in item of ``env``, and whether ``prefix`` holds it (envs.md § 2.1): a conda package by
-    its name among ``conda``, the conda packages the prefix holds (`conda_held`); a pip package by its
-    name among ``pip``, the pip packages it holds (`pip_held`); a step by the file it `leaves`
-    (envs.md § 3.7); none held where there is no prefix. Reads names alone: no process, no
-    network."""
+    """Each opt-in item of ``env``, and whether ``prefix`` holds it: a conda package by its name among
+    ``conda``, the conda packages the prefix holds (`conda_held`); a pip package by its name among
+    ``pip``, the pip packages it holds (`pip_held`); a step by the file it `leaves`; none held where
+    there is no prefix. Reads names alone: no process, no network."""
     opted = env.packages.opted
     if not env.opted_in:
         return ()
@@ -122,15 +119,15 @@ def opt_in_present(prefix: Path | None, env: EnvironmentDefinition, conda: froze
 
 def opt_in_said(items: Sequence[OptIn]) -> Sentence:
     """Opt-in items as every sentence names them: each with its reason, `; ` between them — the one
-    way, for a plan's note of what a build leaves out and for what a prefix lacks (envs.md § 3.7)."""
+    way, for a plan's note of what a build leaves out and for what a prefix lacks."""
     return lines((o.said for o in items), "; ")
 
 
 @dataclass(frozen=True)
 class EnvFacts:
     name: str
-    managed: str          # its name with the manager, by which its prefix is asked (envs.md § 3.1)
-    prefix: Path | None   # as the manager lists it, naming it so (envs.md § 3.1); none where it lists none
+    managed: str          # its name with the manager, by which its prefix is asked
+    prefix: Path | None   # as the manager lists it, naming it so; none where it lists none
     locked: bool
     prefix_kind: Literal["absent", "directory", "environment"]   # what is at that prefix: nothing, a folder, an environment
     manifest: Manifest | None
@@ -151,14 +148,14 @@ class EnvFacts:
 
     @property
     def opt_in_absent(self) -> list[OptIn]:
-        """Each opt-in item its prefix does not hold (envs.md § 3.7): a choice, never a defect."""
+        """Each opt-in item its prefix does not hold: a choice, never a defect."""
         return [o for o in self.opt_in_present if not o.present]
 
     @property
     def opt_in_lacking(self) -> Sentence | None:
-        """What an installed environment's prefix lacks of its opt-in items, each named with its reason
-        (envs.md §§ 3.7, 7): the one sentence `env list` and `doctor` say it in; None where it lacks
-        none, or where it is not installed, which its state says."""
+        """What an installed environment's prefix lacks of its opt-in items, each named with its
+        reason: the one sentence `env list` and `doctor` say it in; None where it lacks none, or where
+        it is not installed, which its state says."""
         absent = self.opt_in_absent
         if not absent or self.prefix_kind != "environment":
             return None
@@ -167,14 +164,14 @@ class EnvFacts:
 
     @property
     def opt_in_missing(self) -> list[OptIn]:
-        """Each opt-in item missing from the prefix the install leaves (envs.md § 3.7): every one
-        where it makes the prefix anew, else each its prefix does not hold."""
+        """Each opt-in item missing from the prefix the install leaves: every one where it makes
+        the prefix anew, else each its prefix does not hold."""
         return list(self.opt_in_present) if self.anew else self.opt_in_absent
 
     @property
     def current_checks(self) -> ChecksRecord | None:
         """The check results, when they are for the current check fingerprint and cover every check
-        without device = true — the ones a plain validate runs (envs.md § 6.5)."""
+        without device = true — the ones a plain validate runs."""
         record = self.checks
         if record is None or record.check_fingerprint != self.check_fingerprint:
             return None
@@ -190,7 +187,7 @@ class EnvFacts:
 
     @property
     def gpu(self) -> Gpu | None:
-        """GPU qualification (envs.md § 6.5): none, not-run, passed, failed; None while unchecked."""
+        """GPU qualification: none, not-run, passed, failed; None while unchecked."""
         record = self.current_checks
         if record is None:
             return None
@@ -202,25 +199,25 @@ class EnvFacts:
         return QUALIFIED if all(o.outcome == "passed" for o in device) else "failed"
 
 
-#: What femkit's code does to an environment, by the names its table's `[tasks]` gives them (envs.md
-#: § 2.2): a program run in it, `use`; what `env install` does — validate it, deliver into it the
-#: packages the projects declare that it lacks, resume its install,
+#: What femkit's code does to an environment, by the names its table's `[tasks]` gives them: a
+#: program run in it, `use`; what `env install` does — validate it, deliver into it the packages the
+#: projects declare that it lacks, resume its install,
 #: build it from nothing or an old build, after an install that cannot resume, or anew over a working
 #: one, and discard its saved lock first; and what `env clean` does, remove its prefix.
 USE = "use"
 VALIDATE, RESUME, BUILD, RESTART, REBUILD, DISCARD = "validate", "resume", "build", "restart", "rebuild", "discard"
 #: What `env install` does to an installed environment the projects declare a package for that it
-#: lacks: deliver it into the prefix as it stands (envs.md §§ 2.2, 4.1).
+#: lacks: deliver it into the prefix as it stands.
 DELIVER = "deliver"
 #: What `env install --with-dev-tools` does to an environment whose definition declares opt-in records:
-#: take its opt-in test tooling (envs.md §§ 2.2, 3.7).
+#: take its opt-in test tooling.
 DEV_TOOLS = "dev-tools"
 REMOVE = "remove"
-#: The action of a state that validates the environment's GPU checks (envs.md §§ 2.2, 6.5): what a
-#: prepare offers for an environment a record lists not GPU-qualified (jobs.md § 3, step 4).
+#: The action of a state that validates the environment's GPU checks: what a prepare offers for an
+#: environment a record lists not GPU-qualified.
 VALIDATE_GPU = "validate --gpu"
 #: The action of a state that installs the environment: what an install a step of which the system
-#: killed offers again, for the state it left (envs.md § 7.3).
+#: killed offers again, for the state it left.
 INSTALL = "install"
 
 BINDING = states.Binding("environment", {
@@ -251,16 +248,16 @@ BINDING = states.Binding("environment", {
 
 
 def machine(ctx: Context) -> states.Machine:
-    """The machine `femkit/data/states/environment.toml` declares, bound to these facts (envs.md § 2)."""
+    """The machine `femkit/data/states/environment.toml` declares, bound to these facts."""
     return catalogue.machine(ctx, BINDING)
 
 
 def require(ctx: Context, f: EnvFacts, state: Enum, action: str) -> None:
     """Refused before anything starts where ``state`` does not allow the environment of ``f`` the
     action ``action``, by its name in the table: by the lock's `Busy`, naming its holder and what
-    ends its hold (core.md § 5), while another command holds the environment (`busy`); by the
-    table's refusal, with what the state allows, otherwise (envs.md § 2.2). What is done where it
-    is allowed is the table's tasks (`machine(ctx).does`), never its row (core.md § 7)."""
+    ends its hold, while another command holds the environment (`busy`); by the table's
+    refusal, with what the state allows, otherwise. What is done where it is allowed is the
+    table's tasks (`machine(ctx).does`), never its row."""
     m, name = machine(ctx), f.name
     if state is m.states.busy:
         locks.require_free(layout.subject(name))
@@ -268,17 +265,16 @@ def require(ctx: Context, f: EnvFacts, state: Enum, action: str) -> None:
 
 
 def alone(name: str) -> None:
-    """Refused, by the lock's `Busy` naming its holder and what ends its hold (core.md § 5), while
-    another process holds the environment ``name`` at all — a program using it, as a running web
-    server uses `web`, holds it shared: what a command needs before it plans a task that changes the
-    environment (envs.md § 2.1)."""
+    """Refused, by the lock's `Busy` naming its holder and what ends its hold, while another process
+    holds the environment ``name`` at all — a program using it, as a running web server uses `web`,
+    holds it shared: what a command needs before it plans a task that changes the environment."""
     locks.require_free(layout.subject(name))
 
 
 def allows_use(ctx: Context, state: Enum) -> bool:
     """Whether ``state`` allows a program to run in the environment: its table lists `use` there
-    (envs.md § 2.2) — a task no fact guards, so a state another machine's record lists is read as
-    one observed here."""
+    — a task no fact guards, so a state another machine's record lists is read as one
+    observed here."""
     return USE in machine(ctx).done.get(state.value, ())
 
 
@@ -297,17 +293,17 @@ class _Named:
 
 def steps(ctx: Context, name: str, state: Enum, where: actions.OtherMachine | None = None
           ) -> tuple[actions.Action, ...]:
-    """What ``state`` allows the environment ``name``, as its table gives each step (envs.md § 2.2)
-    — for the machine ``where``, where it is another's record that lists it in that state, as
-    `actions.at` takes each step there."""
+    """What ``state`` allows the environment ``name``, as its table gives each step — for the
+    machine ``where``, where it is another's record that lists it in that state, as `actions.at`
+    takes each step there."""
     return tuple(actions.at(a, where) for a in machine(ctx).next(state, _Named(name)))
 
 
 def step(ctx: Context, name: str, state: Enum, action: str,
          where: actions.OtherMachine | None = None) -> tuple[actions.Action, ...]:
     """The one step the row ``action`` of ``state`` is for the environment ``name``, as its table
-    gives it (envs.md § 2.2) — for the machine ``where``, as `steps` takes it; none where the state
-    allows no such action."""
+    gives it — for the machine ``where``, as `steps` takes it; none where the state allows no
+    such action."""
     allowed = machine(ctx).allowed(state).get(action)
     found = allowed.next(_Named(name)) if allowed is not None else None
     return (actions.at(found, where),) if found is not None else ()
@@ -315,9 +311,9 @@ def step(ctx: Context, name: str, state: Enum, action: str,
 
 def usable(ctx: Context, name: str, by: str) -> EnvFacts:
     """The facts of the environment ``name``, which ``by`` — a program, as a refusal says it — is to
-    run in; refused where its state does not allow its use (envs.md § 2.2): while another command
-    holds it, by the lock's `Busy`, naming what holds it and what ends its hold (core.md § 5);
-    otherwise `Refused` · `not-allowed`, about the environment, with that state's own next steps."""
+    run in; refused where its state does not allow its use: while another command holds it, by the
+    lock's `Busy`, naming what holds it and what ends its hold; otherwise `Refused` · `not-allowed`,
+    about the environment, with that state's own next steps."""
     f, state = observe(ctx, name)
     if allows_use(ctx, state):
         return f
@@ -330,34 +326,33 @@ def usable(ctx: Context, name: str, by: str) -> EnvFacts:
 
 @dataclass(frozen=True)
 class DeclaredPackages:
-    """What the projects under the projects root declare in their one list of packages (models.md
-    § 2; envs.md § 3.6): each conda package as a project writes it, each pip package as its entry
-    names it, and a note at each project file whose list could not be read — it adds none. Which
-    environments take them is the run layer's table's (`taking`)."""
+    """What the projects under the projects root declare in their one list of packages: each
+    conda package as a project writes it, each pip package as its entry names it, and a note at
+    each project file whose list could not be read — it adds none. Which environments take them
+    is the run layer's table's (`taking`)."""
 
     packages: list[str] = field(default_factory=list)
     pip: list[str] = field(default_factory=list)
     notes: list[Issue] = field(default_factory=list)
 
 
-#: What gives, for a context, what the projects under the projects root declare (envs.md
-#: § 3.6): the projects lie above this domain, so femkit's start hands it here (api.md § 6), as it
-#: hands the door the part schemas.
+#: What gives, for a context, what the projects under the projects root declare: the projects lie
+#: above this domain, so femkit's start hands it here, as it hands the door the part schemas.
 _DECLARED: list[Callable[[Context], DeclaredPackages]] = []
 
 
 def provide(declared: Callable[[Context], DeclaredPackages]) -> None:
-    """``declared`` gives, for a context, what the projects under the projects root declare
-    (envs.md § 3.6); providing it again replaces it."""
+    """``declared`` gives, for a context, what the projects under the projects root
+    declare; providing it again replaces it."""
     _DECLARED[:] = [declared]
 
 
 def projects(ctx: Context) -> DeclaredPackages:
     """What the projects under the projects root declare — each package once, in order — read once
-    per invocation (envs.md § 3.6): what an environment that takes them is installed with beside its
-    own, and delivered into as it stands (envs.md §§ 2.2, 4.1).
+    per invocation: what an environment that takes them is installed with beside its own, and
+    delivered into as it stands.
     Observing an environment never reads it: no package a project declares changes an environment's
-    state (envs.md § 2.1)."""
+    state."""
     if not _DECLARED:
         raise RuntimeError("no one has handed the envs domain what the projects declare: femkit's start does "
                            "(registry.operations)")
@@ -372,12 +367,12 @@ def _once(declared: DeclaredPackages) -> DeclaredPackages:
 def taking(ctx: Context, name: str) -> bool:
     """Whether the environment ``name`` takes the packages the projects list: one of a family the run
     layer's table runs a script of the person's in — the tool of a stage kind that brings a part —
-    `engine` each engine's family, its GPU environment too (models.md § 2; jobs.md § 1.3)."""
+    `engine` each engine's family, its GPU environment too."""
     return name in catalogue.scripts_run_in(ctx)
 
 
 def default_environments(ctx: Context) -> list[str]:
-    """What `env install` with `all`, and `env bootstrap`, install (envs.md § 3.1)."""
+    """What `env install` with `all`, and `env bootstrap`, install."""
     return sorted(n for n, e in catalogue.environments(ctx).items() if e.default)
 
 
@@ -385,7 +380,7 @@ def default_environments(ctx: Context) -> list[str]:
 class Tools:
     """An environment's developer tools as their machine observes them (`developer_tools.toml`):
     the environment, and whether its prefix — or the prefix the install being planned leaves —
-    lacks one of them (envs.md § 3.7)."""
+    lacks one of them."""
 
     name: str
     opt_in_missing: bool
@@ -398,9 +393,8 @@ TOOLS = states.Binding("developer_tools", {"opt_in_missing": lambda t: t.opt_in_
 
 def tools_steps(ctx: Context, name: str, opt_in_missing: bool) -> tuple[actions.Action, ...]:
     """What the state of the environment ``name``'s developer tools allows, by their table's row
-    (`developer_tools.toml`; api.md § 2.3): the install that adds them while one is missing
-    (``opt_in_missing``), nothing otherwise — the one source of that step, for `env list`, `doctor`
-    and `env install`."""
+    (`developer_tools.toml`): the install that adds them while one is missing (``opt_in_missing``),
+    nothing otherwise — the one source of that step, for `env list`, `doctor` and `env install`."""
     m = catalogue.machine(ctx, TOOLS)
     tools = Tools(name, opt_in_missing)
     return m.next(m.observe(tools), tools)
@@ -408,8 +402,7 @@ def tools_steps(ctx: Context, name: str, opt_in_missing: bool) -> tuple[actions.
 
 def definition(ctx: Context, name: str) -> EnvironmentDefinition:
     """The environment ``name`` as femkit declares it — femkit's own set, which its install
-    fingerprint covers (envs.md § 6.1); refused, naming the environments, for a name femkit has none
-    of."""
+    fingerprint covers; refused, naming the environments, for a name femkit has none of."""
     envs = catalogue.environments(ctx)
     if name not in envs:
         raise UsageError(none_of(name, LogRequest, "name", ctx), (actions.command(ENV_LIST),),
@@ -419,32 +412,32 @@ def definition(ctx: Context, name: str) -> EnvironmentDefinition:
 
 def added(ctx: Context, name: str) -> list[str]:
     """The conda packages the projects under the projects root list that ``name`` is installed with
-    beside its own (envs.md §§ 3.6, 4.3): none for an environment that takes no project's packages,
-    and only new ones — none femkit's recipe declares or pins for it, under any version, since what
-    goes into it is the recipe's alone (envs.md § 5; models.md § 2)."""
+    beside its own: none for an environment that takes no project's packages, and only new ones —
+    none femkit's recipe declares or pins for it, under any version, since what goes into it is the
+    recipe's alone."""
     return taken(projects(ctx).packages, definition(ctx, name).held) if taking(ctx, name) else []
 
 
 def added_pip(ctx: Context, name: str) -> list[str]:
     """The pip packages the projects under the projects root list that ``name`` takes, by its own pip
-    after the manager's solve (envs.md § 3.6): none for an environment that takes no project's
-    packages, and none its recipe holds (models.md § 2)."""
+    after the manager's solve: none for an environment that takes no project's packages, and
+    none its recipe holds."""
     return taken(projects(ctx).pip, definition(ctx, name).held) if taking(ctx, name) else []
 
 
 def lacking(ctx: Context, f: EnvFacts) -> list[str]:
     """The packages the projects declare for the environment of ``f`` that its prefix does not hold,
     read off disk by their names — a conda package by its record in `conda-meta/`, a pip package by its
-    `*.dist-info` (`EnvFacts.conda`, `EnvFacts.pip`; envs.md § 3.6): where there is one, `env install`
-    delivers every package the projects declare into it as it stands (envs.md §§ 2.2, 4.1)."""
+    `*.dist-info` (`EnvFacts.conda`, `EnvFacts.pip`): where there is one, `env install` delivers every
+    package the projects declare into it as it stands."""
     return [p for p in added(ctx, f.name) if package_name(p).lower() not in f.conda] + \
         [p for p in added_pip(ctx, f.name) if _pip_name(package_name(p)) not in f.pip]
 
 
 def delivering(ctx: Context, f: EnvFacts, state: Enum) -> list[str]:
     """The packages the projects declare for the environment of ``f`` that it lacks, where its
-    state's tasks deliver into it as it stands (`lacking`; envs.md §§ 2.2, 4.1); none elsewhere — an
-    environment not made yet takes them with its create."""
+    state's tasks deliver into it as it stands (`lacking`); none elsewhere — an environment not made
+    yet takes them with its create."""
     if f.manifest is None or DELIVER not in machine(ctx).does(state, replace(f, lacking=True)):
         return []
     return lacking(ctx, f)
@@ -452,7 +445,7 @@ def delivering(ctx: Context, f: EnvFacts, state: Enum) -> list[str]:
 
 def to_deliver(ctx: Context, f: EnvFacts, state: Enum, packages: list[str]) -> Issue | None:
     """That the environment of ``f`` lacks ``packages`` the projects declare for it, with its state's
-    step that delivers them, `env install` (envs.md § 7); none where it lacks none."""
+    step that delivers them, `env install`; none where it lacks none."""
     if not packages:
         return None
     return Issue(severity="warning", code="packages-to-deliver", subject=f.name,
@@ -463,8 +456,8 @@ def to_deliver(ctx: Context, f: EnvFacts, state: Enum, packages: list[str]) -> I
 
 def orphaned(ctx: Context, f: EnvFacts, state: Enum) -> Issue | None:
     """A folder of the environment's name where the manager keeps environments, which it does not
-    list as one, said with that folder and its state's own steps (envs.md § 2): femkit never makes
-    an environment over it; none where there is none."""
+    list as one, said with that folder and its state's own steps: femkit never makes an
+    environment over it; none where there is none."""
     if f.orphan is None:
         return None
     return Issue(severity="warning", code="orphan", subject=f.name, file=str(f.orphan),
@@ -486,14 +479,14 @@ def install_fingerprint(ctx: Context, name: str, manager_kind: str | None) -> st
 def _built_by(manifest: Manifest | None, ctx: Context) -> str | None:
     """The manager kind an environment's fingerprint is read with: the one its manifest says built
     it — so another manager named now leaves it as built — else the one the invocation names, which
-    would build it (envs.md § 6.1)."""
+    would build it."""
     return manifest.manager_kind if manifest is not None else manager.named_kind(ctx)
 
 
 def facts(ctx: Context, name: str) -> EnvFacts:
     """What is observed of the environment ``name``: its prefix as the manager lists it under the
-    environment's name (envs.md § 3.1), refused while no manager is named; its lock as another process
-    holds it — this process's own hold reads as free (core.md § 5)."""
+    environment's name, refused while no manager is named; its lock as another process holds it — this
+    process's own hold reads as free."""
     env = definition(ctx, name)
     m, managed = manager.resolve(ctx), catalogue.managed(ctx, name)
     where = m.prefix(managed)
@@ -535,14 +528,14 @@ def observe(ctx: Context, name: str) -> tuple[EnvFacts, Enum]:
 
 
 def gpu(ctx: Context, f: EnvFacts, state: Enum) -> Gpu | None:
-    """The GPU qualification an environment reports: only while it is `failing` or `ready` (envs.md § 2.1)."""
+    """The GPU qualification an environment reports: only while it is `failing` or `ready`."""
     m = machine(ctx)
     return f.gpu if state in (m.states.failing, m.states.ready) else None
 
 
 def sentences(ctx: Context, name: str, does: Sequence[str]) -> list[str]:
     """What install does to the environment ``name``: each of its tasks ``does`` in its table's sentence
-    (`Machine.said`; envs.md § 2.2) — what heads its part of the plan, its row of the outcome and
+    (`Machine.said`) — what heads its part of the plan, its row of the outcome and
     `env bootstrap`'s step for it."""
     m, f = machine(ctx), observe(ctx, name)[0]
     return [str(m.said(t, f)) for t in does]

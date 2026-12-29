@@ -1,6 +1,6 @@
-// The runs going on now (web.md § 2.1, progress): each apply's operation directory as it starts,
-// with the steps it runs as its start line names them (web.md § 1) — what the progress panel shows,
-// from the events and tail routes. The page keeps them while it is open; nothing is written.
+// The runs going on now (progress): each apply's operation directory as it starts, with the
+// steps it runs as its start line names them — what the progress panel shows, from the events
+// and tail routes. The page keeps them while it is open; nothing is written.
 
 import type { Step } from "../generated/schemas";
 import { store } from "./store";

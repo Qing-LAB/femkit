@@ -1,8 +1,8 @@
-"""The common summary a check program writes and the `summary` reader reads (envs.md § 6.4).
+"""The common summary a check program writes and the `summary` reader reads.
 
 `{work}/summary.json`: ``{"quantities": {name: number | [numbers]}, "versions": {name: text}}``.
 `write` runs inside an environment, `read` in the control process, on what the runner read; `read`
-says what does not hold as a sentence, by the message renderer (core.md § 12).
+says what does not hold as a sentence, by the message renderer.
 """
 
 from __future__ import annotations

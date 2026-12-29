@@ -1,8 +1,8 @@
-"""Configuration operations: `config path|show|set|init|theme` (config.md §§ 2–3).
+"""Configuration operations: `config path|show|set|init|theme`.
 
-`config init` writes, besides config.toml, three files for the person to copy and never reads
-(config.md §§ 3.2–3.3); `config theme` answers what the person's `theme.toml` changes of femkit's
-theme, read through the one theme model (web.md § 10.3)."""
+`config init` writes, besides config.toml, three files for the person to copy and never reads;
+`config theme` answers what the person's `theme.toml` changes of femkit's theme, read through the
+one theme model."""
 
 from __future__ import annotations
 
@@ -133,10 +133,10 @@ class SetOutcome(Outcome):
 
 
 def _wrong(req, k: settings.Key) -> Sentence | None:
-    """What is wrong with the form of `config set`'s value for the key ``k``, or None (config.md
-    § 3.2): no words, more than one for a key of one value, or a flag stating a list empty for
-    another key. Words beside that flag the request's door refuses: its `value` field declares it
-    contradicts the flag (`contradicts`, core.md § 2; `operations.paired`)."""
+    """What is wrong with the form of `config set`'s value for the key ``k``, or None: no words,
+    more than one for a key of one value, or a flag stating a list empty for another key. Words
+    beside that flag the request's door refuses: its `value` field declares it contradicts the
+    flag (`contradicts`; `operations.paired`)."""
     given = [f for f in EMPTIES if getattr(req, f)]
     other = next((f for f in given if EMPTIES[f].dotted != k.dotted), None)
     if other is not None:
@@ -154,10 +154,10 @@ def _wrong(req, k: settings.Key) -> Sentence | None:
 
 def _value(req) -> Any:
     """The value `config set` writes, as the key's field takes its words — the way `config init`
-    takes its options (config.md § 3.2): one word for a key of one value, one or more for a list,
-    typed by the field (`Key.typed`); or, alone, the flag the key's field declares stating its list
-    empty — no words never do. Any other form refused about the key (`_wrong`), each form of the
-    command for it its next steps."""
+    takes its options: one word for a key of one value, one or more for a list, typed by the field
+    (`Key.typed`); or, alone, the flag the key's field declares stating its list empty — no words
+    never do. Any other form refused about the key (`_wrong`), each form of the command for it its
+    next steps."""
     k = settings.key(req.key)
     wrong = _wrong(req, k)
     if wrong is not None:
@@ -196,14 +196,14 @@ class ConfigSet:
 
 # ------------------------------------------------------------------ config init
 
-#: The person's theme, in `<config>` beside config.toml (config.md § 3.3): read by `config theme`
-#: alone, written by the person alone.
+#: The person's theme, in `<config>` beside config.toml: read by `config theme` alone, written by
+#: the person alone.
 THEME = "theme.toml"
 
-#: The files `config init` writes in `<config>` for the person to copy and never reads (config.md
-#: §§ 3.2–3.3; ADR 0029), each by its name with what gives its text: the settings file's template as
-#: femkit ships it, every key under its help and none set; femkit's whole theme, every entry
-#: commented out under its help; the colour-blind preset, each colour it sets under its help.
+#: The files `config init` writes in `<config>` for the person to copy and never reads, each by its
+#: name with what gives its text: the settings file's template as femkit ships it, every key under
+#: its help and none set; femkit's whole theme, every entry commented out under its help; the
+#: colour-blind preset, each colour it sets under its help.
 DEFAULTS: dict[str, Callable[[Path], str]] = {
     settings.FILE_NAME + ".default": settings.template_text,
     THEME + ".default": theme.template,
@@ -238,7 +238,7 @@ class InitOutcome(Outcome):
     file: str = Field(default="", description="the file written")
     rows: list[InitRow] = Field(default_factory=list, description="every key, in the model's order")
     defaults: list[DefaultRow] = Field(default_factory=list, description="each file written for you to copy; femkit "
-                                       "never reads them", json_schema_extra={"doc": "config.md § 3.2"})
+                                       "never reads them")
 
     @property
     def report(self) -> view.Report:
@@ -254,7 +254,7 @@ class InitOutcome(Outcome):
 
 def _given(req) -> dict[str, Any]:
     """Each key the request gives a value: by its option, or a list by the flag stating it empty,
-    which its request refuses beside the key's own option (config.md § 3.2)."""
+    which its request refuses beside the key's own option."""
     given = {k.dotted: settings.plain(getattr(req, name)) for name, k in OPTION_KEYS.items()
              if getattr(req, name) is not None}
     return {**given, **{k.dotted: [] for flag, k in EMPTIES.items() if getattr(req, flag)}}
@@ -262,8 +262,8 @@ def _given(req) -> dict[str, Any]:
 
 def _proposals(ctx: Context, given: dict[str, Any], present: dict[str, Any]) -> dict[str, tuple[Any, str]]:
     """dotted key -> (value, where it came from), for every key the file lacks: given, or proposed
-    from what its field says it is proposed from (`propose`, config.md § 3.1). A default is never
-    proposed: it applies while the key is unset (config.md § 3.2)."""
+    from what its field says it is proposed from (`propose`). A default is never proposed: it
+    applies while the key is unset."""
     out = {k: (v, "given") for k, v in given.items() if k not in present}
     for k in settings.keys():
         if "propose" in k.extras and k.dotted not in present and k.dotted not in out:
@@ -274,9 +274,9 @@ def _proposals(ctx: Context, given: dict[str, Any], present: dict[str, Any]) -> 
 
 
 def _issues(given: dict[str, Any], present: dict[str, Any], adding: dict[str, Any]) -> list[Issue]:
-    """What config init's plan says beside its steps (config.md § 3.2): a value given for a key the
-    file holds already, ignored; a key only the person states, left unset. A key it keeps is said
-    once, on its row of the outcome, never here too."""
+    """What config init's plan says beside its steps: a value given for a key the file holds
+    already, ignored; a key only the person states, left unset. A key it keeps is said once, on its
+    row of the outcome, never here too."""
     issues = [Issue(severity="warning", code="value-ignored", subject=k,
                      sentence=say("{key} is already {value}; the value given is ignored", key=k,
                                   value=settings.key(k).shown(present[k])),
@@ -292,10 +292,10 @@ def _issues(given: dict[str, Any], present: dict[str, Any], adding: dict[str, An
 
 
 def _asks(ctx: Context, given: dict[str, Any], present: dict[str, Any]) -> tuple[Ask, ...]:
-    """What config init asks on a terminal (config.md § 3.2): each key that declares its question
-    and is neither in the file nor given — its question, and beside it its help, what is measured
-    for it here and what its absence means; for a list its field declares a flag stating empty, that
-    flag, which the answer `none` gives. Nothing is proposed; an empty answer leaves it unset."""
+    """What config init asks on a terminal: each key that declares its question and is neither in
+    the file nor given — its question, and beside it its help, what is measured for it here and what
+    its absence means; for a list its field declares a flag stating empty, that flag, which the
+    answer `none` gives. Nothing is proposed; an empty answer leaves it unset."""
     return tuple(Ask(key=k.name, question=k.ask,
                      context=(k.help, *((probe.MEASURED[k.extras["beside"]](ctx).said,) if "beside" in k.extras
                                         else ()),
@@ -305,7 +305,7 @@ def _asks(ctx: Context, given: dict[str, Any], present: dict[str, Any]) -> tuple
 
 
 @operation(CONFIG_INIT, result=InitOutcome, subject=lambda req: ["config"],
-           surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
+           surfaces=CLI_ALONE)   # it reads the shell it is typed in (`surfaces`)
 class ConfigInit:
     """Add the settings config.toml lacks. Asks for each one nothing here can measure, never replaces a value, and
     writes the .default files beside it to copy."""
@@ -373,8 +373,7 @@ class ThemeResult(Result):
     present: bool = Field(description="whether the file exists; without it the page uses femkit's theme")
     values: list[ThemeValue] = Field(default_factory=list, description="each value taken from the file; one with a "
                                      "mistake is left out, femkit's kept")
-    css: str = Field(default="", description="your changes, as the CSS the page applies over its own",
-                     json_schema_extra={"doc": "web.md § 10.3"})
+    css: str = Field(default="", description="your changes, as the CSS the page applies over its own")
 
     @property
     def report(self) -> view.Report:

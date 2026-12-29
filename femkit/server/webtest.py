@@ -1,15 +1,15 @@
 """`web test`: the page's tests, the web tier, run by femkit's test runner inside the `web`
-environment (testing.md § 4.1).
+environment.
 
-The runner, as `programs.toml` declares it, starts through the one door into that environment
-(envs.md § 5), where its state allows its use (§ 2.2), in the checkout's root, which it runs from.
-It never enters an environment itself; this puts it inside `web`, so the environment's activation
-and the hook the browser step left apply to the tests. Its plan brings the page up to date first, in
-a step of its own that holds `web build`'s or `schema docs`' plan (`build.ahead`), run in femkit's own
-process before the tier's tripwires stand: the tier runs on the page as its sources give it, with its
-generated inputs as the control environment's `schema docs` writes them (web.md § 3). Its result is
-what the runner itself says of its log at its end (testing.md § 4, rule 5), said as every step's log's
-last lines are: nothing here reads a test's outcome, nor writes a line of the runner's.
+The runner, as `programs.toml` declares it, starts through the one door into that environment, where
+its state allows its use, in the checkout's root, which it runs from. It never enters an environment
+itself; this puts it inside `web`, so the environment's activation and the hook the browser step left
+apply to the tests. Its plan brings the page up to date first, in a step of its own that holds
+`web build`'s or `schema docs`' plan (`build.ahead`), run in femkit's own process before the tier's
+tripwires stand: the tier runs on the page as its sources give it, with its generated inputs as the
+control environment's `schema docs` writes them. Its result is what the runner itself says of its log
+at its end, said as every step's log's last lines are: nothing here reads a test's outcome, nor writes
+a line of the runner's.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from femkit.envs.state import observe, usable
 from femkit.server import build
 from femkit.server.requests import WEB_TEST, PageTestsRequest
 
-RUNNER = "testrun"      # the test runner, by its name in programs.toml (testing.md § 4.1)
+RUNNER = "testrun"      # the test runner, by its name in programs.toml
 TIER = "web"            # the runner's tier for the page's tests
 
 

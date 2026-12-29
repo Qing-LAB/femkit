@@ -1,5 +1,5 @@
 """Where an environment's files live, within the prefix the manager lists for it and in femkit's
-own folders (envs.md §§ 3.1, 4.3; config.md § 4): never where the prefix itself lies, which is the
+own folders: never where the prefix itself lies, which is the
 manager's (`manager.Manager.prefix`)."""
 
 from __future__ import annotations
@@ -10,12 +10,12 @@ from femkit.core import dirs
 from femkit.core.operations import operations_root
 
 #: An environment's programs, by their folder's path from the prefix: the prefix's `bin`, where a
-#: package puts its executables and where `env bootstrap` writes the `femkit` command (envs.md
-#: § 8.3). The one home of that place.
+#: package puts its executables and where `env bootstrap` writes the `femkit` command. The one
+#: home of that place.
 BIN = Path("bin")
 #: An environment's own python, by its path from the prefix: what runs femkit's own Python there —
 #: the web server's child, the control environment's femkit — and what a run script verifies it
-#: entered (web.md § 4; envs.md § 5.5; jobs.md § 4, block 8).
+#: entered.
 PYTHON = BIN / "python"
 
 
@@ -27,7 +27,7 @@ def python(prefix_dir: Path) -> Path:
 def unmade(managed: str) -> Path:
     """What a plan made before the environment the manager knows as ``managed`` exists writes for its
     prefix, `<prefix of femkit-NAME>`: each step that needs it runs with the one the manager then
-    lists (envs.md § 4.1)."""
+    lists."""
     return Path(f"<prefix of {managed}>")
 
 
@@ -68,18 +68,18 @@ def toolchain_dir(prefix_dir: Path) -> Path:
 
 def site_packages(prefix_dir: Path) -> list[Path]:
     """Where the environment's Python keeps the packages installed into it, `lib/python*/site-packages`:
-    where a pip package's `*.dist-info` lies (envs.md § 3.7)."""
+    where a pip package's `*.dist-info` lies."""
     return sorted(p for p in prefix_dir.glob("lib/python*/site-packages") if p.is_dir())
 
 
 def hook_file(prefix_dir: Path, folder: str, step: int) -> Path:
     """The activation hook femkit writes for an environment's opt-in step, numbered from 1 in its
-    definition's order, in the folder the manager kind runs hooks from (envs.md §§ 3.7, 3.8)."""
+    definition's order, in the folder the manager kind runs hooks from."""
     return prefix_dir / folder / f"femkit-step-{step}.sh"
 
 
 def lock_file(name: str, install_fingerprint: str) -> Path:
-    """The saved package list, beside the subjects' lock files (envs.md § 4.3)."""
+    """The saved package list, beside the subjects' lock files."""
     return dirs.locks_dir() / name / f"{install_fingerprint}.txt"
 
 

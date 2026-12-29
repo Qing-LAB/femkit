@@ -1,4 +1,4 @@
-# A layered capacitor (docs/science/electrostatics.md § 9.1): two materials in series between
+# A layered capacitor, a benchmark of electrostatics: two materials in series between
 # two held potentials, with a named interface between them. The exact potential is linear in
 # each layer, so first-order elements reproduce it on any mesh; the benchmark's reference values
 # follow from the definitions below and the two materials.

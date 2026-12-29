@@ -28,10 +28,10 @@ import { Tile } from "../elements/Tile";
 import { Chooser, ContextBar } from "../elements/Context";
 import "./Workspace.css";
 
-// A workspace showing a document (web.md §§ 2.2, 8.1, 9.3) — Project's `project graph`, Runs'
-// `study flow`, any the declaration adds. The canvas is the workspace: it fills the height under one
-// header row — the title, the context, the next step after the choosers it acts on and, at its end,
-// Refresh, which reads its document and its panels' again — and beside it one
+// A workspace showing a document — Project's `project graph`, Runs' `study flow`, any the
+// declaration adds. The canvas is the workspace: it fills the height under one header row — the
+// title, the context, the next step after the choosers it acts on and, at its end, Refresh, which
+// reads its document and its panels' again — and beside it one
 // column of tabs: the selected node's inspector, taking the focus when a node is selected, then the
 // panels the declaration gives — among them the master list of the graph's parts, which keeps the
 // front when a node is found from it. Before its context is chosen, the hero and its first step, and the
@@ -57,11 +57,11 @@ function useFirst(op: schemas.OperationInfo | undefined): (given?: Record<string
   return (given = {}) => { if (op) open(actFor(op, { ...requestFor(op, state).request, ...given })); };
 }
 
-/** Under the hero (web.md § 10.2): a context's choices as cards, each choosing it — where its row opens
- *  anything (`opens`), else offering its actions alone — with what the tag the declaration names says
- *  of its row (a demo, and its state), and its row's own actions, the server's, by the one
- *  `Actions` element (§ 8.6) — a project's copy, rename, download, upload, removal; and the first step
- *  started from each choice of the request field the declaration names. */
+/** Under the hero: a context's choices as cards, each choosing it — where its row opens anything
+ *  (`opens`), else offering its actions alone — with what the tag the declaration names says of its row
+ *  (a demo, and its state), and its row's own actions, the server's, by the one `Actions` element — a
+ *  project's copy, rename, download, upload, removal; and the first step started from each choice of
+ *  the request field the declaration names. */
 function Landing({ workspace, op, part }: { workspace: schemas.Workspace; op?: schemas.OperationInfo; part: schemas.ContextPart }) {
   const { page } = useDeclared();
   const state = usePage();
@@ -106,7 +106,7 @@ function PanelBody({ read, shows = "report" }: { read: Read | null; shows?: stri
   }
   const answer = answerOf(read);
   if (!answer) return read.kind === "waiting" ? <Empty title={says.loading} /> : <Lost read={read} />;
-  if (shows === "issues") {      // its findings alone (web.md § 8.1, a panel's `shows`)
+  if (shows === "issues") {      // its findings alone (a panel's `shows`)
     return answer.issues?.length ? <div className="workspace__issues"><Issues issues={answer.issues} /></div>
                                  : <Empty title={says["none-yet"]} />;
   }
@@ -154,19 +154,19 @@ export function Workspace({ workspace }: { workspace: schemas.Workspace }) {
   const boxed = ownContext(workspace, parts);
   const box = boxed && whole ? chosenOf(whole.boxes, boxed, state) : undefined;
   const graph = whole && box ? oneBox(whole, box) : whole;
-  // Where the person's arrangement of this drawing is kept while the page is open (web.md § 2.2): by
-  // its document's request and the box it draws — in Runs each job a drawing of its own, so a job not
-  // drawn before is a first draw, fitted in view, and one come back to stands as the person left it.
+  // Where the person's arrangement of this drawing is kept while the page is open: by its document's
+  // request and the box it draws — in Runs each job a drawing of its own, so a job not drawn before
+  // is a first draw, fitted in view, and one come back to stands as the person left it.
   const place = `${workspace.key} ${JSON.stringify(op ? requestFor(op, state).request : {})}${box ? ` ${box.address}` : ""}`;
-  // The next step as the server gives it (web.md § 8.4): the parts' next steps where it offers them,
-  // else its first finding — the server orders them, the first the next step.
+  // The next step as the server gives it: the parts' next steps where it offers them, else its first
+  // finding — the server orders them, the first the next step.
   const offered = [...blocks, ...reads.flatMap((r) => answerOf(r)?.report?.blocks ?? [])]
     .find((b): b is schemas.Next => b.kind === "next");
   const next = nextIn(offered, box);
   const first = next ? undefined : [...(answer?.issues ?? []), ...reads.flatMap((r) => answerOf(r)?.issues ?? [])][0];
   const selected = graph?.nodes.find((n) => n.address === state[SELECTED]);
   // What the diagram marks: what the selection is related to, and what a plan shown is about — a save's
-  // impact among them (web.md § 2.4).
+  // impact among them.
   const impact = useMarks();
   const marked = useMemo(() => new Set([...(graph ? related(graph, state[SELECTED]) : []), ...impact.addresses]),
                          [graph, state[SELECTED], impact]);

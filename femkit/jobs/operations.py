@@ -1,9 +1,9 @@
-"""Job operations (jobs.md § 8): the machine record's — `job probe`, `job machines` — and a job's —
-`job launch`, `job status`, `job list`, `job cancel`. A job is what is launched (§ 5.3); `study prep`
-is the one command that prepares (§ 3). Every next step these give is one their subject's table
-allows (api.md § 2.3): a job's, from `job.toml`, the line it ends with among them, the one prep wrote
-into its request (§ 1.2), by the one function `study flow`'s boxes give them by too
-(`writing.job_steps`); a stage's, from `stage.toml`; a run's, from `run.toml`."""
+"""Job operations: the machine record's — `job probe`, `job machines` — and a job's — `job launch`,
+`job status`, `job list`, `job cancel`. A job is what is launched; `study prep` is the one command
+that prepares. Every next step these give is one their subject's table allows: a job's, from
+`job.toml`, the line it ends with among them, the one prep wrote into its request, by the one
+function `study flow`'s boxes give them by too (`writing.job_steps`); a stage's, from `stage.toml`; a
+run's, from `run.toml`."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from femkit.projects import door, location
 
 
 class PartitionRow(Model):
-    """One partition of a record, as a person reads it (jobs.md § 9.1)."""
+    """One partition of a record, as a person reads it."""
 
     partition: str = Field(description="the partition")
     policy: str = Field(description="its limits: MaxTime, MaxCPUsPerNode, its default memory, the QOS it allows and "
@@ -38,32 +38,30 @@ class PartitionRow(Model):
 
 
 class FoundRow(Model):
-    """One command the probe looked for (jobs.md § 9.1)."""
+    """One command the probe looked for."""
 
     role: str = Field(description="what the command is for")
     where: str = Field(description="where it was found")
 
 
 class EnvironmentRow(Model):
-    """One environment a record lists (jobs.md § 9.1), beside its state here now where it differs."""
+    """One environment a record lists, beside its state here now where it differs."""
 
     name: str = Field(description="the environment")
-    state: str = Field(description="its state when the probe ran, observed from the facts the record holds",
-                       json_schema_extra={"doc": "envs.md § 2.1"})
-    gpu: str = Field(description="whether its GPU checks passed, when ready or failing",
-                     json_schema_extra={"doc": "envs.md § 6.5"})
+    state: str = Field(description="its state when the probe ran, observed from the facts the record holds")
+    gpu: str = Field(description="whether its GPU checks passed, when ready or failing")
     now: str = Field(description="its state here now, where it differs from the record's")
 
 
 class SettingRow(Model):
-    """One setting a record copies from this machine's config.toml (jobs.md § 9)."""
+    """One setting a record copies from this machine's config.toml."""
 
     key: str = Field(description="the setting, by its dotted key")
     value: str = Field(description="its value, as the record holds it")
 
 
 class SourceRow(Model):
-    """One part of a record, and what measured it (jobs.md § 9.1)."""
+    """One part of a record, and what measured it."""
 
     part: str = Field(description="the fact, by its dotted key", title="fact")
     by: str = Field(description="what measured it")
@@ -72,8 +70,8 @@ class SourceRow(Model):
 def environment_rows(ctx: Context, r: MachineRecord,
                      now: dict[str, tuple[str | None, str]] | None = None) -> list[EnvironmentRow]:
     """Each environment a record lists, its state observed from the facts it holds by the
-    environment table (`record.listed`; jobs.md § 9.1) — and, for a record of this machine, each
-    whose state here differs from the record's (``now``), beside it."""
+    environment table (`record.listed`) — and, for a record of this machine, each whose state
+    here differs from the record's (``now``), beside it."""
     if not isinstance(r.environments, dict):
         return []
     now = now or {}
@@ -83,9 +81,8 @@ def environment_rows(ctx: Context, r: MachineRecord,
 
 
 def _record(r: MachineRecord, environments: list[EnvironmentRow]) -> list[view.Text | view.Table]:
-    """A record as a person reads it (api.md § 4.4), every part jobs.md § 9.1 names, its
-    environments as `environment_rows` reads them. Each table's columns are its row model's
-    fields."""
+    """A record as a person reads it, every part it holds, its environments as
+    `environment_rows` reads them. Each table's columns are its row model's fields."""
     def mib(value) -> str:
         return f"{value} MiB" if isinstance(value, int) else shown(value)
 
@@ -175,7 +172,7 @@ def _name(req: ProbeRequest) -> str:
 
 
 @operation(JOB_PROBE, result=ProbeOutcome, subject=lambda req: [f"machine-{req.name or LOCAL}"],
-           surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
+           surfaces=CLI_ALONE)   # it reads the shell it is typed in (`surfaces`)
 class JobProbe:
     """Measure this machine and show its record. Measures its scheduler, queues, nodes and environments; --write saves
     the record."""
@@ -227,7 +224,7 @@ class JobProbe:
             write(file, new)
             return "done", None
 
-        status, log = run_steps(plan, ctx, observer, do)   # its event log is written, steps or none (api.md § 3)
+        status, log = run_steps(plan, ctx, observer, do)   # its event log is written, steps or none
         return ProbeOutcome(plan=plan, status=status, log=str(log), record=new,
                             environments=environment_rows(ctx, new),
                             file=str(file) if plan.steps and status == "done" else None,
@@ -244,8 +241,7 @@ def _write(req: ProbeRequest) -> actions.Action:
 class MachineRow(Model):
     name: str = Field(description="the record's name; `local` is this machine")
     path: str = Field(description="its file")
-    state: str = Field(description="its state; another machine's that loads, never compared, is current",
-                       json_schema_extra={"doc": "jobs.md § 9.3"})
+    state: str = Field(description="its state; another machine's that loads, never compared, is current")
     detail: str = Field(default="", description="when and where it was measured, or why it does not load")
     summary: str = Field(default="", description="scheduler, node groups and queues")
 
@@ -303,7 +299,7 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
             summary = f"{r.scheduler.kind}, {count(groups, 'node group')}, {count(queues, 'queue')}"
             detail = f"measured {r.measured.time} on a {r.measured.where}"
         if r is not None and not of_this_machine(r):
-            # Another machine's record cannot be compared from here: its settings never drift (§ 9.3).
+            # Another machine's record cannot be compared from here: its settings never drift.
             rows.append(MachineRow(name=name, path=str(file), state=m.observe(facts(file, None)).value,
                                    detail=detail, summary=summary))
             continue
@@ -328,7 +324,7 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
 
 def _subjects(paths) -> tuple[str, ...]:
     """The lock subjects of the folders an operation writes in, each once: each folder's own,
-    wherever it lies (jobs.md § 5; core.md § 5)."""
+    wherever it lies."""
     return tuple(sorted({runs.subject(Path(p)) for p in paths}))
 
 
@@ -346,11 +342,11 @@ def _basis(ctx: Context, paths) -> dict:
 
 
 def made_for(ctx: Context, prepared_folder: Path) -> actions.OtherMachine | None:
-    """The machine a stage's or a job's folder was prepared for, as a step for it is made (jobs.md § 1;
-    workflow.md § 7): none where its copy of the record names this machine, or does not read, or
-    where the folder is no stage's or job's; otherwise that machine, by its run folder's name as the
-    door reads it from the folder (`door.stage_at`, `door.job_at`), with the project's folder a line
-    there is typed in, where the folder lies in a project here (`actions.at`)."""
+    """The machine a stage's or a job's folder was prepared for, as a step for it is made: none where
+    its copy of the record names this machine, or does not read, or where the folder is no stage's or
+    job's; otherwise that machine, by its run folder's name as the door reads it from the folder
+    (`door.stage_at`, `door.job_at`), with the project's folder a line there is typed in, where the
+    folder lies in a project here (`actions.at`)."""
     copy = folder.of(ctx, prepared_folder).copy_of(prepared_folder)
     if not isinstance(copy, MachineRecord) or of_this_machine(copy):
         return None
@@ -368,16 +364,15 @@ def made_for(ctx: Context, prepared_folder: Path) -> actions.OtherMachine | None
 
 class StageRow(Model):
     folder: str = Field(description="one of the job's stages, by its folder's path")
-    shows: str = Field(default="", description="its state's word, as its card shows it",
-                       json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.5"})
+    shows: str = Field(default="", description="its state's word, as its card shows it")
+    state: str = Field(description="its state")
     run: str = Field(default="", description="its newest run")
     words: str = Field(default="", description="what its newest run's records say")
 
 
 def stage_rows(f: stages.JobFacts) -> list[StageRow]:
     """Each stage of a job, in its order, with its state, its newest run and what that run's records
-    say (jobs.md § 5.5)."""
+    say."""
     return [StageRow(folder=str(s.facts.folder), shows=s.word or "", state=s.state.value,
                      run=s.facts.newest.run.name if s.facts.newest else "",
                      words=s.facts.newest.words if s.facts.newest else "") for s in f.stages]
@@ -389,11 +384,10 @@ class LaunchOutcome(Outcome):
     id: str = Field(default="", description="the job, as `job list` names it: `<host>-<pid>`")
     stages: list[StageRow] = Field(default_factory=list, description="waited on: each stage, as the job ended")
     closed: bool = Field(default=True, description="waited on: whether the job had ended when the launch read it")
-    finished: bool = Field(default=True, description="waited on: whether every stage finished",
-                           json_schema_extra={"doc": "jobs.md § 5"})
+    finished: bool = Field(default=True, description="waited on: whether every stage finished")
     next: list[actions.Action] = Field(default_factory=list, description="what follows: `job status` of the job; for a "
                                        "job in the background, the line that stops it; for one waited on that ended, "
-                                       "the line it ends with", json_schema_extra={"doc": "jobs.md § 5"})
+                                       "the line it ends with")
 
     def ok(self) -> bool:
         if self.how is not addresses.How.waited_on:
@@ -451,7 +445,7 @@ class JobLaunch:
         def do(step: Step, where: Path):
             s = launch.start(ctx, l, req.foreground)
             got.update(id=s.address)
-            ctx.release()            # every write done: the hold ends before it waits (api.md § 3)
+            ctx.release()            # every write done: the hold ends before it waits
             if req.foreground:
                 now, seen, closed, finished = launch.waited(ctx, s, l.folder)
                 got.update(closed=closed, finished=finished, stages=stage_rows(seen.facts))
@@ -476,14 +470,13 @@ class JobLaunch:
 
 class RunRow(Model):
     run: str = Field(description="the run, by its path")
-    shows: str = Field(default="", description="its state's word, as its card shows it",
-                       json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.2"})
+    shows: str = Field(default="", description="its state's word, as its card shows it")
+    state: str = Field(description="its state")
     words: str = Field(default="", description="what its records say of it")
     sets: dict[str, int] = Field(default_factory=dict, description="for a run of a case's loop, how many sets it "
-                                 "holds, and how many have each word", json_schema_extra={"doc": "jobs.md § 5.6"})
+                                 "holds, and how many have each word")
     progress: runs.RunProgress | None = Field(default=None, description="for a solve, where it is or got to, its "
-                                              "monitor's record", json_schema_extra={"doc": "jobs.md § 4.3"})
+                                              "monitor's record")
 
 
 class FileRun(RunRow):
@@ -492,9 +485,8 @@ class FileRun(RunRow):
 
 class JobStatusResult(Result):
     folder: str = Field(description="the folder, as named")
-    shows: str = Field(default="", description="its state's word, as its card shows it",
-                       json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.5"})
+    shows: str = Field(default="", description="its state's word, as its card shows it")
+    state: str = Field(description="its state")
     describe: str = Field(default="", description="its state in words")
     runs: list[FileRun] = Field(default_factory=list, description="for a stage's folder, each run, oldest first, and "
                                                                   "the files it left")
@@ -537,7 +529,7 @@ def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
         f = seen.facts
         first = f.first.facts.newest.words if f.first is not None and f.first.facts.newest else ""
         there = reports.line(JOB_STATUS, "elsewhere", host=f.going.job.host) if f.going.going is None else ""
-        words = "; ".join(filter(None, [first if not m.own(seen.state) else "", there,   # where to ask (§ 5.1, rule 4)
+        words = "; ".join(filter(None, [first if not m.own(seen.state) else "", there,   # where to ask
                                         f.going.asked]))                                 # its cut-off record unwritten
         return JobStatusResult(folder=req.dir, shows=seen.word or "", state=seen.state.value,
                                describe=_said(m, seen.state, words),
@@ -561,12 +553,11 @@ class JobRow(Model):
     how: str = Field(description="how and when it went")
     folder: str = Field(description="the job's folder")
     going: str = Field(description="whether it is still running, has ended, or runs on another host")
-    shows: str = Field(default="", description="the job's state's word", json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(default="", description="the job's state", json_schema_extra={"doc": "jobs.md § 5.5"})
+    shows: str = Field(default="", description="the job's state's word")
+    state: str = Field(default="", description="the job's state")
     stages: list[StageRow] = Field(default_factory=list, description="each of its stages, with its state")
     next: list[actions.Action] = Field(default_factory=list, description="its next steps: `job status`; while it runs, "
-                                       "`job cancel`; when it has ended, the line it ends with",
-                                       json_schema_extra={"doc": "jobs.md § 5.4"})
+                                       "`job cancel`; when it has ended, the line it ends with")
 
 
 class JobListResult(Result):
@@ -603,7 +594,7 @@ def job_list(req: JobListRequest, ctx: Context) -> JobListResult:
             unreadable.append(str(file))
             continue
         a: addresses.JobAddress = held.value
-        going = addresses.going(ctx, a)         # the one test of a job going, handed its address (§§ 5.1, 5.4)
+        going = addresses.going(ctx, a)         # the one test of a job going, handed its address
         if going is None:
             jobs.append(JobRow(id=a.id, how=f"{a.how}, {a.time}", folder=a.folder,
                                going=f"on {a.host}: run job list there"))
@@ -611,7 +602,7 @@ def job_list(req: JobListRequest, ctx: Context) -> JobListResult:
         job_folder = Path(a.folder)
         seen = folder.of(ctx, job_folder).job(job_folder) if job_folder.is_dir() else None
         f, state = (seen.facts, seen.state) if seen is not None else (None, None)
-        steps = []                              # its job table's steps: a job going, its `running` row's (§ 5.5)
+        steps = []                              # its job table's steps: a job going, its `running` row's
         if seen is not None:
             shown = m.states.running if going else state
             only = (stages.STATUS,) if going and a.how is addresses.How.waited_on else ()     # stopped at its terminal
@@ -636,8 +627,7 @@ class CancelOutcome(Outcome):
     job: str = Field(default="", description="the job's folder")
     stopped: bool = Field(default=False, description="whether it was running when it was stopped")
     runs: list[str] = Field(default_factory=list, description="each run of its stages that had not ended")
-    next: list[actions.Action] = Field(default_factory=list, description="what its state allows once stopped",
-                                       json_schema_extra={"doc": "jobs.md § 5.4"})
+    next: list[actions.Action] = Field(default_factory=list, description="what its state allows once stopped")
 
     @property
     def report(self) -> view.Report:

@@ -1,6 +1,5 @@
-"""The monitor beside every run (jobs.md § 4.3), the earlier tool's, copied: started by the run
-script on the environment's own python, at nice 19, watching the run script's own process; it
-observes, and never decides.
+"""The monitor beside every run: started by the run script on the environment's own python, at
+nice 19, watching the run script's own process; it observes, and never decides.
 
     python monitor.py --watch-pid PID --cores N [--gpus N] [--in-job] [--interval S]
                       --log RUN_LOG --writes MONITOR_LOG --util UTIL_CSV --ended ENDED --checked CHECKED
@@ -8,15 +7,14 @@ observes, and never decides.
                       [--zip ZIP --parser PARSER --messages MESSAGES --progress PROGRESS --reading READING
                        [--loop femkit|engine --sets NAME ... [--index SETS]]]
 
-A program run in a job (framework.md § 1): the standard library, and `process`, `clock`, the
-message renderer, `sentence`, and the documents, which travel with every program, and the run of
-sets' program beside it, `sets`, only — it is the instrument that reports a failure, so it must load
-where the environment's own packages do not; a solve's parser it runs, as the solve's check does, by
-the parser's one command line, never imports (framework.md § 1.1). It
-writes each moment as femkit writes one, by `clock` (core.md § 1), and a value in a sentence as
-femkit says one, by `sentence` (core.md § 12): a check's verdict, written as its sentence, is read
-back whole; every process it starts goes through `process`. Every name it reads or writes is given
-by the run script, which the catalogue of a run's files names them for (jobs.md § 1.1). The words of
+A program run in a job: the standard library, and `process`, `clock`, the message renderer,
+`sentence`, and the documents, which travel with every program, and the run of sets' program beside
+it, `sets`, only — it is the instrument that reports a failure, so it must load where the
+environment's own packages do not; a solve's parser it runs, as the solve's check does, by the
+parser's one command line, never imports. It writes each moment as femkit writes one, by `clock`,
+and a value in a sentence as femkit says one, by `sentence`: a check's verdict, written as its
+sentence, is read back whole; every process it starts goes through `process`. Every name it reads or
+writes is given by the run script, which the catalogue of a run's files names them for. The words of
 its closing record and the job's clock's variables are the documents' (`CLOSED`, `JOB_STARTED`,
 `WALL`), which femkit's control process reads there.
 
@@ -41,11 +39,11 @@ began, the set underway the first not ended, else the last that ended, each as t
 the run's own before any set began — and, where it moved, writes a `[STATUS]` saying it,
 in the documents' words (`documents.where_said`, `counted_said`), and its record, `progress.json`,
 whole (`PROGRESS`).
-It counts the job's wall inside a scheduler's job alone, as the earlier tool counts none for a run
-here: there its `[STATUS]` lines end with the time left, and it warns once, on a `[WALL]` line and
-in its record, where the time left falls below what the sets left need at the pace of the sets it
-timed, or, for a run with no set timed, below the longest solver phase it timed (`Pace`), asked at
-every wake: each solver phase by its own clock, each set by its own records, over the sets this run
+It counts the job's wall inside a scheduler's job alone, never for a run outside one. Inside one,
+its `[STATUS]` lines end with the time left, and it warns once, on a `[WALL]` line and in its
+record, where the time left falls below what the sets left need at the pace of the sets it timed,
+or, for a run with no set timed, below the longest solver phase it timed (`Pace`), asked at every
+wake: each solver phase by its own clock, each set by its own records, over the sets this run
 computed — for a run of sets from its `started.json` to its `ended.json`, never one its index,
 `sets.json` (`--index`), names taken over; for a loop the engine runs, from its messages' first
 record to the one that ended it, as the pass reads them. A pass that does not run, or leaves a
@@ -76,10 +74,10 @@ STOPS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 LAST_LINE = 200                  # characters of the log's last line a [STATUS] quotes
 GPU_QUERY = ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"]
 #: How long a reading pass may take on a wake, in seconds: a parser reads what a run's log and
-#: messages gained since its last pass (jobs.md § 4.3); chosen, not measured.
+#: messages gained since its last pass; chosen, not measured.
 PASS_TIMEOUT = 30.0
 #: How long the reading pass as it closes may take, in seconds: half of what the run script's exit trap
-#: waits for the monitor (jobs.md § 4, block 5), so it ends within it.
+#: waits for the monitor, so it ends within it.
 CLOSING_PASS = documents.MONITOR_CLOSE / 2
 
 
@@ -177,7 +175,7 @@ def read_number(path: str) -> float | None:
 
 
 class Basis:
-    """What every percentage is a fraction of, fixed once, when the monitor starts (jobs.md § 4.3)."""
+    """What every percentage is a fraction of, fixed once, when the monitor starts."""
 
     def __init__(self, args: argparse.Namespace) -> None:
         self.watch, self.me = args.watch_pid, os.getpid()
@@ -247,7 +245,7 @@ def left(falls: float | None) -> str:
 
 def records(args: argparse.Namespace) -> str:
     """The run's records as they stand: how the command ended, and the check's verdict — never a
-    state of the monitor's own: the run's state is the run door's (jobs.md § 5.2)."""
+    state of the monitor's own: the run's state is the run door's."""
     said = []
     for name, describe in ((args.ended, _ended), (args.checked, _checked)):
         try:
@@ -261,24 +259,23 @@ def records(args: argparse.Namespace) -> str:
 
 
 def _ended(name: str, held: dict) -> str:
-    """`ended.json` as it stands: its status, and its reason's sentence where it has one (jobs.md
-    § 5.1)."""
+    """`ended.json` as it stands: its status, and its reason's sentence where it has one."""
     said = _said(held.get("reason"))
     return f"{name}: exit {held['status']}" + (f", {said}" if said else "")
 
 
 def _checked(name: str, held: dict) -> str:
-    """`checked.json` as it stands: passed, or its reason's sentence (jobs.md § 5.1)."""
+    """`checked.json` as it stands: passed, or its reason's sentence."""
     return f"{name}: " + ("passed" if held["passed"] else f"did not hold, {_said(held.get('reason'))}")
 
 
 def _said(reason):
-    """A record's reason, a code and its sentence (jobs.md § 5.1): its sentence, whole; none where it
-    has none. A reason of another shape does not read (`records`)."""
+    """A record's reason, a code and its sentence: its sentence, whole; none where it has none. A
+    reason of another shape does not read (`records`)."""
     return None if reason is None else Sentence.of(reason["sentence"])
 
 
-# ------------------------------------------------------------------ where a solve is (jobs.md § 4.3)
+# ------------------------------------------------------------------ where a solve is
 
 def _stamp(path: str) -> tuple[int, int] | None:
     """A file's size and its time, what a reading rests on; None where it is not there."""
@@ -309,14 +306,14 @@ class Read(NamedTuple):
 
 class Solve:
     """Where a solve is, read through its parser's reading pass, which the monitor runs by the
-    parser's one command line (jobs.md § 4.3): for a run, its own folder's; for a run of sets, the set
-    underway's, each set's word read by `sets.word`, else the last set's that ended, its `ended.json`
-    there, by when it was written; for a loop the engine runs, the set underway's, the first its
-    engine began that has not ended, else the last set's that ended, each set's end as the pass reads
-    it; the run's own before any set began. Each set this run computed that ended is timed by its own
-    records: a run of sets' from when its `started.json` was written to when its `ended.json` was,
-    none that its index names taken over, and none before its index is written; a loop the engine
-    runs' from its messages' first record to the one that ended it, as the pass reads them."""
+    parser's one command line: for a run, its own folder's; for a run of sets, the set underway's,
+    each set's word read by `sets.word`, else the last set's that ended, its `ended.json` there, by
+    when it was written; for a loop the engine runs, the set underway's, the first its engine began
+    that has not ended, else the last set's that ended, each set's end as the pass reads it; the run's
+    own before any set began. Each set this run computed that ended is timed by its own records: a run
+    of sets' from when its `started.json` was written to when its `ended.json` was, none that its
+    index names taken over, and none before its index is written; a loop the engine runs' from its
+    messages' first record to the one that ended it, as the pass reads them."""
 
     def __init__(self, args: argparse.Namespace) -> None:
         self.args = args
@@ -372,9 +369,9 @@ class Solve:
 
     def _reading(self, folders: list[str], timeout: float) -> dict[str, dict] | None:
         """The parser's reading pass over each of ``folders``, run from the run's zip on this python, as
-        the check runs its status (models.md § 9.1): each read on from where the monitor's record of its
-        reading, `reading.json`, says it stopped, and the record written anew, then read here, by its
-        folder; None where it did not run or the record does not read, why held in ``why``."""
+        the check runs its status: each read on from where the monitor's record of its reading,
+        `reading.json`, says it stopped, and the record written anew, then read here, by its folder;
+        None where it did not run or the record does not read, why held in ``why``."""
         a = self.args
         ran = process.run([sys.executable, a.zip, a.parser, "progress", a.log, a.messages, a.reading, *folders],
                           timeout=timeout)
@@ -391,10 +388,9 @@ class Solve:
 
 
 class Pace:
-    """What the monitor measures of a solve's pace (jobs.md § 4.3): each solver phase by its own
-    clock, from the end of one to the end of the next, the first from its start, the longest kept,
-    as the earlier tool times its steps; each set by its own records, as the reading gives them
-    (`Read.times`), as the earlier tool times its points; and the one warning when the wall is
+    """What the monitor measures of a solve's pace: each solver phase by its own clock, from the
+    end of one to the end of the next, the first from its start, the longest kept; each set by its
+    own records, as the reading gives them (`Read.times`); and the one warning when the wall is
     near."""
 
     def __init__(self, started: float) -> None:
@@ -439,7 +435,7 @@ class Pace:
 
 
 def write_progress(args: argparse.Namespace, where: dict, wall_at: str | None, warning: Sentence | None) -> None:
-    """The monitor's record, `progress.json`, written whole through the documents module (jobs.md § 4.3)."""
+    """The monitor's record, `progress.json`, written whole through the documents module."""
     documents.write(args.progress, documents.PROGRESS, documents.make(
         documents.PROGRESS, time=clock.stamp(), **where, wall=wall_at,
         warning=warning.data() if warning is not None else None))
@@ -452,7 +448,7 @@ def uses(pct: float, mem: float, falls: float | None) -> str:
 
 def where_line(read: Read, of: int, falls: float | None, pct: float, mem: float) -> str:
     """A `[STATUS]` line of a solve: where it is, in the documents' words; for a loop of ``of`` sets,
-    how many are done; what it uses; the time left (jobs.md § 4.3)."""
+    how many are done; what it uses; the time left."""
     held = [documents.where_said(read.where)]
     if of:
         held.append(documents.counted_said({documents.IN_ALL: of, documents.SET_DONE: read.done}))

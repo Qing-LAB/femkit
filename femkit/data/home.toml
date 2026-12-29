@@ -1,10 +1,10 @@
-# femkit's home (config.md § 2): the one root under which femkit writes everything on its own
-# account, and every folder derived from it, each folder inside one of them included. Read by
-# femkit/core/dirs.py once a process, when first asked — never at import. The install script needs
-# it before Python runs, for the control environment's lock, and reads it from its data,
-# scripts/install-env-data.sh, which `femkit schema docs` writes from this file (envs.md § 8);
-# tools/manual.py reads that data to unset the home's variable in a session. What lies outside the
-# home is config.md § 2's list.
+# femkit's home: the one root under which femkit writes everything on its own account, and every
+# folder derived from it, each folder inside one of them included. Read by femkit/core/dirs.py
+# once a process, when first asked — never at import. The install script needs it before Python
+# runs, for the control environment's lock, and reads it from its data,
+# scripts/install-env-data.sh, which `femkit schema docs` writes from this file; tools/manual.py
+# reads that data to unset the home's variable in a session. Nothing outside the home is
+# declared here.
 
 # The variable that names the home; an empty value is unset, `~` is expanded, a relative path is
 # refused, naming it.

@@ -1,6 +1,6 @@
-"""The one API every engine's parser implements (models.md § 9.1; ADR 0027 decision 22): declared
-once, here — what each of its four functions takes and gives, and the command line by which a
-stage's job runs the three that run there.
+"""The one API every engine's parser implements: declared once, here — what each of its four
+functions takes and gives, and the command line by which a stage's job runs the three that
+run there.
 
     write(writer_input: form.WriterInput) -> form.Form   in femkit's own process, at prep
     progress(run: Run, carry: dict | None) -> Reading    its reading pass: the run as far as it has gone,
@@ -15,15 +15,15 @@ stage's job runs the three that run there.
 A parser is `femkit/programs/engines/<engine>/parser.py`, standard library only at import — what its read
 needs of its environment imported inside it — and declares `FIXTURES`, what the one generic test of
 every parser runs it on (`Fixture`). For an engine whose input is a program, its reading pass, its
-status and its read are femkit's one program package's, which it names as its own (translation.md § 12.5).
+status and its read are femkit's one program package's, which it names as its own.
 
 **What every parser shares** lies here, beside the API: what its reading pass gives, `Reading`;
 the one reading of a folder of a run as it stands, `reading_of`, and the one reading of a folder on
 from where the last stopped, `read_on`, into the monitor's record; the one ending of every status,
 `ended`, which turns what its reading pass found into the record's outcome and reason; and the one
 builder of the standard form `form/nodes` from a read's nodes, field
-and groups, `nodes`, by the form's declaration in `artifacts.toml`, which the read's document holds
-(models.md § 9.1).
+and groups, `nodes`, by the form's declaration in `artifacts.toml`, which the read's
+document holds.
 
 **Its command line**, in a stage's job, where it travels with this module, `form.py`, the reporting
 module, the documents, the one store and the message renderer, each imported by its full name, and
@@ -33,40 +33,39 @@ ends
     python parser.py status PARAMETERS LOG MESSAGES STATUS CHECKED OUTPUTS [OUTPUT ...]
 
 the solve's check: it reads the run's log, its messages — every complete record, by the reporting
-module, none where the run wrote none — and the command's exit status, `FEMKIT_COMMAND_STATUS`
-(jobs.md § 4, block 12), has the parser's `status` fill the run-status record, writes it as STATUS,
-prints the effective parameters — each row of PARAMETERS, its default, what was asked and what the
-engine used — into the check's log, and writes the verdict: passed for a run that finished, with
-the warning `not-converged` for one that finished without converging, each OUTPUT recorded; failed,
-with the record's reason, otherwise. Of a loop the engine runs, each set's OUTPUTs are handed below
-its folder, `SET/OUTPUT`, its run-status record among them, `SET/STATUS`, which names the set: for
-each set whose messages, `SET/MESSAGES`, are there, the parser's status fills that set's record from
+module, none where the run wrote none — and the command's exit status, `FEMKIT_COMMAND_STATUS`, has
+the parser's `status` fill the run-status record, writes it as STATUS, prints the effective
+parameters — each row of PARAMETERS, its default, what was asked and what the engine used — into the
+check's log, and writes the verdict: passed for a run that finished, with the warning
+`not-converged` for one that finished without converging, each OUTPUT recorded; failed, with the
+record's reason, otherwise. Of a loop the engine runs, each set's OUTPUTs are handed below its
+folder, `SET/OUTPUT`, its run-status record among them, `SET/STATUS`, which names the set: for each
+set whose messages, `SET/MESSAGES`, are there, the parser's status fills that set's record from
 them, with the values the run's own messages report for every set, its mesh's, beside its own
 PARAMETERS, `SET/PARAMETERS`; the run's own record, STATUS, is of the run's own messages, and fails
 where it reached its end and a set is short of done, naming the first such set in the words of a run
-of sets (jobs.md § 5.6).
+of sets.
 
     python parser.py progress LOG MESSAGES RECORD FOLDER ...
 
-the monitor's reading of a solve while it runs (jobs.md § 4.3): for each FOLDER of the run — the
-run's own, `.`, or a set's — what its log, LOG, and its messages, MESSAGES, gained since the
-monitor's record of its reading, RECORD, says it read, each where it is there, read on by the
-parser's `progress` from what its last pass carried (`read_on`); RECORD then written whole, a
-`reading` document: each folder's bytes read, its solver phases done, the one underway and the last,
-its last iteration, whether it ended, whether it ended well, the error it ended on, when it began
-and when it ended where the engine's records hold the time, and what the parser carries on. A
-folder not in RECORD is read from its start; one whose messages do not read is given that as its
-error.
+the monitor's reading of a solve while it runs: for each FOLDER of the run — the run's own, `.`, or
+a set's — what its log, LOG, and its messages, MESSAGES, gained since the monitor's record of its
+reading, RECORD, says it read, each where it is there, read on by the parser's `progress` from what
+its last pass carried (`read_on`); RECORD then written whole, a `reading` document: each folder's
+bytes read, its solver phases done, the one underway and the last, its last iteration, whether it
+ended, whether it ended well, the error it ended on, when it began and when it ended where the
+engine's records hold the time, and what the parser carries on. A folder not in RECORD is read from
+its start; one whose messages do not read is given that as its error.
 
     python parser.py read READ ATTRIBUTES NODES RETURNED ROLE=PATH ...
 
 the read stage's program: it hands the parser's `read` each shared file by its role, the record of
 the solve it reads and each handed group's regions from the engine's mesh report; holds what it
 returns to the standard form READ declares (`store.formed`) and writes it as NODES through the one
-store, the file's attributes those its derived attributes document, ATTRIBUTES, gives (workflow.md
-§ 4), or its refusal into RETURNED, which the generic check of declared outputs reads. Of a solve
-that ran its case's loop, each file is handed below its set, `SET/ROLE=PATH`: the read gives one
-standard form for each set, `SET/NODES` (models.md § 9.1; jobs.md § 5.6).
+store, the file's attributes those its derived attributes document, ATTRIBUTES, gives, or its
+refusal into RETURNED, which the generic check of declared outputs reads. Of a solve that ran its
+case's loop, each file is handed below its set, `SET/ROLE=PATH`: the read gives one standard form
+for each set, `SET/NODES`.
 
 It exits 0 when it ran through, whatever it found; 2 for a malformed call.
 """
@@ -92,8 +91,7 @@ OUTPUTS, REPORT = "outputs", "report"
 def role_of(type_: str) -> str:
     """The role an output a solve writes takes, by its artifact type — each its form says it writes,
     and the run-status record its check writes (`stages.toml`'s `status`), and the form a translator
-    gives: its name, after its `/`, each `-` or `.` an `_` — `solve/elmer-vtu`, `elmer_vtu` (workflow.md
-    § 2.1)."""
+    gives: its name, after its `/`, each `-` or `.` an `_` — `solve/elmer-vtu`, `elmer_vtu`."""
     return type_.split("/", 1)[1].replace("-", "_").replace(".", "_")
 
 
@@ -103,15 +101,15 @@ def shared(type_: str) -> str:
 
 
 #: What joins a value's section to its keyword in the key it is reported as used under, as Elmer's
-#: echo of its keywords writes it (models.md § 9.1).
+#: echo of its keywords writes it.
 JOIN = " :: "
 
 
 def used(section: str, keyword: str) -> str:
     """The key a value is reported as used under in the run-status record's `used`, which joins what
-    was asked to what the engine used (models.md § 9.1): its section and its keyword, as the input
-    femkit wrote names them, joined `section :: keyword` and lower-cased, as Elmer's echo writes it —
-    the one joiner, every parser's and the solve's check's."""
+    was asked to what the engine used: its section and its keyword, as the input femkit wrote names
+    them, joined `section :: keyword` and lower-cased, as Elmer's echo writes it — the one joiner,
+    every parser's and the solve's check's."""
     return f"{section}{JOIN}{keyword}".lower()
 
 
@@ -122,17 +120,16 @@ def section_and_keyword(key: str) -> tuple[str, str]:
 
 
 def asked(row: dict) -> str:
-    """One parameter as asked, the line of the earlier tool's effective parameters (models.md § 9.1):
-    its section and keyword, its default and what the case asks — the one form of it, which the
-    rendered input's parameters block and the solve's check, which adds what the engine used, both
-    write."""
+    """One parameter as asked, as one line: its section and keyword, its default and what the case
+    asks — the one form of it, which the rendered input's parameters block and the solve's check,
+    which adds what the engine used, both write."""
     return f"{row['section']}: {row['keyword']} — default {row['default'] or 'none'}, " \
            f"asked {row['asked'] if row['asked'] is not None else 'nothing'}"
 
 
-#: The outcomes of a run, as the run-status record names them (models.md § 9.1).
+#: The outcomes of a run, as the run-status record names them.
 FINISHED, FAILED, NOT_CONVERGED = "finished", "failed", "not-converged"
-#: The code of a solve's check's reason where its run failed (jobs.md § 5.1): why, the run-status
+#: The code of a solve's check's reason where its run failed: why, the run-status
 #: record's reason.
 SOLVE_FAILED = "solve-failed"
 
@@ -142,8 +139,8 @@ class Run:
     """What a parser's reading pass and its status read: the run's log as text, the command's exit
     status — none for a run still going, as its reading pass reads it — and the run's messages, each
     complete record the reporting module reads, in order; none where the run wrote none, as Elmer's
-    runs write none (models.md § 9.1). For the monitor's pass, the log and the messages a folder
-    gained since its last reading (`read_on`)."""
+    runs write none. For the monitor's pass, the log and the messages a folder gained since its
+    last reading (`read_on`)."""
 
     log: str
     exit: int | None
@@ -164,9 +161,9 @@ class Source:
 
 @dataclass(frozen=True)
 class Fixture:
-    """One case the generic test of every parser runs a parser on (models.md § 9.1): which of its
-    functions, the files it reads beside the parser — by their names in its package's `fixtures/` —
-    and what it must give, each a key of what it returns with the value it must hold.
+    """One case the generic test of every parser runs a parser on: which of its functions, the
+    files it reads beside the parser — by their names in its package's `fixtures/` — and what it
+    must give, each a key of what it returns with the value it must hold.
 
     A `status` fixture's given: `log`, the engine's log, and `messages`, the run's messages, each
     where the run wrote them, and `exit`, its command's exit status. A `read` fixture's given:
@@ -184,17 +181,17 @@ class Fixture:
 
 @dataclass(frozen=True)
 class Reading:
-    """A run as far as it has gone, as a parser's reading pass, `progress`, gives it (models.md
-    § 9.1): each step of the run with its seconds, as the run-status record's `steps` hold them; each
-    solver phase, with its seconds once it is done, none for one underway or one an error ended —
-    never a study's physics step, nor Elmer's total time; each iteration with the solve it
-    belongs to, and the last iteration read, its solve none where the engine has not named it yet, as
-    Elmer names a linear solve only after its iterations; each solve's convergence and norm; the
-    values the engine used, as far as it reported them; the first error it reported; whether it
-    reached its end; when it began and when it ended, by the times the engine's records hold, none
-    where they hold none; and what the pass carries to its next pass over what follows, `carry`, in
-    the parser's own words, so the parts of a run read one after another say where the run is as
-    one pass over it does (`read_on`)."""
+    """A run as far as it has gone, as a parser's reading pass, `progress`, gives it: each step of
+    the run with its seconds, as the run-status record's `steps` hold them; each solver phase, with
+    its seconds once it is done, none for one underway or one an error ended — never a study's
+    physics step, nor Elmer's total time; each iteration with the solve it belongs to, and the last
+    iteration read, its solve none where the engine has not named it yet, as Elmer names a linear
+    solve only after its iterations; each solve's convergence and norm; the values the engine used,
+    as far as it reported them; the first error it reported; whether it reached its end; when it
+    began and when it ended, by the times the engine's records hold, none where they hold none; and
+    what the pass carries to its next pass over what follows, `carry`, in the parser's own words, so
+    the parts of a run read one after another say where the run is as one pass over it
+    does (`read_on`)."""
 
     steps: list[dict] = field(default_factory=list)
     phases: list[dict] = field(default_factory=list)
@@ -217,22 +214,22 @@ class Reading:
 
     @property
     def ended(self) -> bool:
-        """Whether it ended: it reached its end, or the engine reported an error (jobs.md § 5.6)."""
+        """Whether it ended: it reached its end, or the engine reported an error."""
         return self.done or self.error is not None
 
     @property
     def ended_well(self) -> bool:
-        """Whether it reached its end without an error — a set the engine finished (jobs.md § 5.6)."""
+        """Whether it reached its end without an error — a set the engine finished."""
         return self.done and self.error is None
 
 
 def reading_of(parser, log: str, messages: str | None, carry: dict | None = None) -> Reading:
-    """A folder of a run as it stands, by ``parser``'s reading pass (models.md § 9.1; jobs.md §§ 4.3,
-    5.6): its log ``log`` through its last newline — a line not yet ended is read once it is — and
-    its messages ``messages``, none where it has none, each complete record, a torn last one dropped;
-    messages that do not read are its error. Where ``log`` and ``messages`` are what the folder gained
-    since a pass, ``carry`` is what that pass carried. The run door reads a set by it; the monitor's
-    pass reads each part of a folder by it (`read_on`)."""
+    """A folder of a run as it stands, by ``parser``'s reading pass: its log ``log`` through its last
+    newline — a line not yet ended is read once it is — and its messages ``messages``, none where it
+    has none, each complete record, a torn last one dropped; messages that do not read are its error.
+    Where ``log`` and ``messages`` are what the folder gained since a pass, ``carry`` is what that
+    pass carried. The run door reads a set by it; the monitor's pass reads each part of a folder by
+    it (`read_on`)."""
     try:
         held = reporting.records_of(messages) if messages is not None else []
     except ValueError as exc:                  # messages that do not read: the folder's error
@@ -241,12 +238,12 @@ def reading_of(parser, log: str, messages: str | None, carry: dict | None = None
 
 
 def read_on(parser, entry: dict | None, folder: str, log_file: str, messages_file: str) -> dict:
-    """The monitor's record of ``folder``, ``entry``, read on (models.md § 9.1; jobs.md § 4.3): only
-    what its log and its messages gained since, each through its last newline, so a line not yet
-    ended is read once it is, read by `reading_of` handed what its last pass carried; and its reading
-    folded into the reading so far: its solver phases done counted on, the last one done, the one
-    underway, the last iteration, the first error, whether it reached its end, when it began and when
-    it ended. A folder with no entry yet is read from its start."""
+    """The monitor's record of ``folder``, ``entry``, read on: only what its log and its messages
+    gained since, each through its last newline, so a line not yet ended is read once it is, read by
+    `reading_of` handed what its last pass carried; and its reading folded into the reading so far:
+    its solver phases done counted on, the last one done, the one underway, the last iteration, the
+    first error, whether it reached its end, when it began and when it ended. A folder with no entry
+    yet is read from its start."""
     held = entry or {"folder": folder, "log": 0, "messages": 0, "phase": None, "phases_done": 0, "last_done": None,
                      "iteration": None, "done": False, "error": None, "began_at": None, "ended_at": None, "carry": {}}
     log, log_at = _gained(os.path.join(folder, log_file), held["log"])
@@ -281,7 +278,7 @@ def _gained(path: str, at: int) -> tuple[str | None, int]:
 def record(outcome: str, exit: int | None, reason: Sentence | None = None, steps=(), iterations=(), converged=None,
            used=None, norm=None) -> dict:
     """A run-status record, the one shape every parser's status returns, checked: its reason a
-    sentence's data, which femkit reads back whole (core.md § 12)."""
+    sentence's data, which femkit reads back whole."""
     return documents.make(documents.STATUS, outcome=outcome, exit=exit,
                           reason=reason.data() if reason is not None else None, steps=list(steps),
                           iterations=list(iterations), converged=dict(converged or {}), used=dict(used or {}),
@@ -289,12 +286,12 @@ def record(outcome: str, exit: int | None, reason: Sentence | None = None, steps
 
 
 def ended(run: Run, found: Reading, stopped: Sentence | None, exited: Sentence) -> dict:
-    """The run-status record of ``run`` from what a parser's reading pass found in it, ``found``
-    (models.md § 9.1): the one ending of every status, each reason in the parser's own words. The run
-    failed where the engine reported an error, its first; else where the run did not reach its end,
-    ``stopped`` saying why — None where it did; else where its command exited otherwise than 0,
-    ``exited`` saying so. Otherwise it finished, or finished without converging where a solve said
-    it did not converge (`converged`, false)."""
+    """The run-status record of ``run`` from what a parser's reading pass found in it, ``found``: the
+    one ending of every status, each reason in the parser's own words. The run failed where the
+    engine reported an error, its first; else where the run did not reach its end, ``stopped`` saying
+    why — None where it did; else where its command exited otherwise than 0, ``exited`` saying so.
+    Otherwise it finished, or finished without converging where a solve said it did not converge
+    (`converged`, false)."""
     why = found.error if found.error is not None else stopped if stopped is not None else \
         exited if run.exit not in (0, None) else None
     held = (found.steps, found.iterations, found.converged, found.used, found.norm)
@@ -313,13 +310,13 @@ def axes(read: dict) -> list[str]:
 
 
 def nodes(read: dict, points, field, groups: list[str], member):
-    """The standard form `form/nodes` (models.md § 9.1; workflow.md § 2.4), as every parser's read
-    gives it, each name by the form's declaration the read's document ``read`` holds: each node's
-    coordinates, ``points``, a column for each of the frame's axes (`axes`), in its unit; the
-    formulation's field at each node, ``field``, by the name and in the unit the document gives;
-    the names of the groups, ``groups``, and whether each node lies in each, ``member``, a row for
-    each node and a column for each group. NumPy and xarray, which the environment a read runs in
-    provides, are imported here."""
+    """The standard form `form/nodes`, as every parser's read gives it, each name by the form's
+    declaration the read's document ``read`` holds: each node's coordinates, ``points``, a column
+    for each of the frame's axes (`axes`), in its unit; the formulation's field at each node,
+    ``field``, by the name and in the unit the document gives; the names of the groups,
+    ``groups``, and whether each node lies in each, ``member``, a row for each node and a column
+    for each group. NumPy and xarray, which the environment a read runs in provides, are
+    imported here."""
     # inside: only the environment a run enters provides them; femkit's own process imports this module too
     import numpy
     import xarray
@@ -386,8 +383,8 @@ def _found(parser, run: Run, files: list[str]) -> dict:
 
 def _word(found: dict | None) -> tuple[str, Sentence | None]:
     """A set's word in a loop the engine runs, as `set.toml`'s rows give it, from its run-status
-    record, ``found``, once the run ended (jobs.md § 5.6): done, failed with its reason, or, with no
-    record, not run."""
+    record, ``found``, once the run ended: done, failed with its reason, or, with no record,
+    not run."""
     if found is None:
         return documents.SET_NOT_RUN, documents.not_reached()
     if found["outcome"] == FAILED:

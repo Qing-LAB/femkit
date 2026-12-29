@@ -1,6 +1,6 @@
-"""The basic tier (testing.md § 1): behind the tripwires (§ 2.1, tests/kit.py), with a stand-in
-package manager for a test that needs one (tests/kit.py), after the files femkit generates in the
-checkout were written once, as the person's own command writes them."""
+"""The basic tier: behind the tripwires, with a stand-in package manager for a test that needs
+one (tests/kit.py), after the files femkit generates in the checkout were written once, as the
+person's own command writes them."""
 
 from __future__ import annotations
 
@@ -32,11 +32,11 @@ def _schema_docs(home: str, *words: str) -> subprocess.CompletedProcess:
 def pytest_configure(config):
     """The files femkit generates in the checkout written before the tier's first test, so no test
     writes there: one that applies `env bootstrap` or `web build` with the shipped definitions finds
-    them current (testing.md § 2.1). `schema docs` is asked for its plan once, on the controller
-    alone — never in a worker — under a home of its own, a temporary folder removed after, so it reads
-    nothing of the person's home. Where the plan writes a file git keeps — the install script's data,
-    stale (envs.md § 8) — the tier does not start, and says so; otherwise the plan is applied, writing
-    only files git never keeps. Where either fails, the tier does not run."""
+    them current. `schema docs` is asked for its plan once, on the controller alone — never in a
+    worker — under a home of its own, a temporary folder removed after, so it reads nothing of the
+    person's home. Where the plan writes a file git keeps — the install script's data, stale — the
+    tier does not start, and says so; otherwise the plan is applied, writing only files git never
+    keeps. Where either fails, the tier does not run."""
     if hasattr(config, "workerinput"):
         return
     with tempfile.TemporaryDirectory(prefix="femkit-schema-docs-") as home:
@@ -79,9 +79,9 @@ def give_checks(definitions):
     return give
 
 
-#: The program a check of a test's own names, by its key in `programs.toml` (envs.md § 5.2): any of
-#: the table's — in the stand-in environment of `stand_in_checks`, the test's own program of the
-#: check runs in its place.
+#: The program a check of a test's own names, by its key in `programs.toml`: any of the table's —
+#: in the stand-in environment of `stand_in_checks`, the test's own program of the check runs in
+#: its place.
 CHECK_PROGRAM = "programs/stages/environment_check.py"
 
 # The python of a stand-in environment whose checks are a test's own: asked to run one of femkit's
@@ -99,8 +99,8 @@ def stand_in_checks(manager_doing, tmp_path):
     """The stand-in manager, running what it is asked to run in an environment, as `running_manager`
     does, where the environment's python is `STAND_IN_PYTHON`: a check names a program of femkit's by
     its key, `CHECK_PROGRAM`, and its own program runs in that program's place — the check runner is
-    the same whatever a program computes (envs.md §§ 6.2, 6.4). Returns the manager's log, and a
-    function that writes the program of the check of an ID from its text."""
+    the same whatever a program computes. Returns the manager's log, and a function that writes
+    the program of the check of an ID from its text."""
     programs, bin_ = tmp_path / "check-programs", tmp_path / "stand-in-environment-bin"
     programs.mkdir()
     bin_.mkdir()

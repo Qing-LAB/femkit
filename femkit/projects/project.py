@@ -1,6 +1,6 @@
-"""A project: one folder under the projects root, named by its path from the root (projects.md § 1);
-and a global library: the folder at the root of a part kind the layout declares with one (§§ 1, 4;
-materials.md § 4). Each is the one place a path inside it is formed."""
+"""A project: one folder under the projects root, named by its path from the root; and a global
+library: the folder at the root of a part kind the layout declares with one. Each is the one place
+a path inside it is formed."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ from femkit.core.errors import UsageError
 from femkit.core.sentence import say
 from femkit.projects import names
 
-PROJECT_FILE = "project.toml"   # what makes a folder a project (projects.md § 2)
+PROJECT_FILE = "project.toml"   # what makes a folder a project
 
 
 @dataclass(frozen=True)
 class Project:
-    """A project under ``root``, named by its path from it — the name rule's (projects.md § 3)."""
+    """A project under ``root``, named by its path from it — the name rule's."""
 
     root: Path
     name: str
@@ -30,13 +30,13 @@ class Project:
 
     @property
     def subject(self) -> str:
-        """Its lock subject (core.md § 5): its name written flat, each `/` a `.` (`names.flat`)."""
+        """Its lock subject: its name written flat, each `/` a `.` (`names.flat`)."""
         return "project-" + names.flat(self.name)
 
     def path(self, relative: str) -> Path:
         """The one place a path inside the project is formed: ``relative`` is a POSIX path from
         the project's folder — never absolute, never stepping out with `..` — so every path the
-        project holds is relative, and the project moves whole (projects.md § 1)."""
+        project holds is relative, and the project moves whole."""
         rel = PurePosixPath(relative)
         if rel.is_absolute() or ".." in rel.parts or not rel.parts or relative != str(rel):
             raise UsageError(say("{path} is no path inside a project: relative, with no `..`", path=relative),
@@ -48,17 +48,17 @@ class Project:
         return PurePosixPath(Path(path).relative_to(self.folder)).as_posix()
 
     def shown(self, relative: str) -> str:
-        """A file of the project as a finding names it: by its path from the project's folder
-        (core.md § 10)."""
+        """A file of the project as a finding names it: by its path from the
+        project's folder."""
         return relative
 
 
 @dataclass(frozen=True)
 class Library:
-    """A global library (projects.md §§ 1, 4; materials.md § 4): the folder ``folder`` — its part
-    kind's, `materials` — at ``root``: the projects root, where the person's lies; or femkit's own
-    data, where femkit's shipped parts lie as a library does. It holds no project; a part in it is
-    named by its path from its folder, as a project's own is (projects.md § 3)."""
+    """A global library: the folder ``folder`` — its part kind's, `materials` — at ``root``: the
+    projects root, where the person's lies; or femkit's own data, where femkit's shipped parts lie
+    as a library does. It holds no project; a part in it is named by its path from its folder, as
+    a project's own is."""
 
     root: Path
     folder: str
@@ -69,7 +69,7 @@ class Library:
 
     @property
     def subject(self) -> str:
-        """Its lock subject (core.md § 5), held alone by every write into it (materials.md § 4)."""
+        """Its lock subject, held alone by every write into it."""
         return f"library-{self.folder}"
 
     def path(self, relative: str) -> Path:
@@ -87,5 +87,5 @@ class Library:
 
     def shown(self, relative: str) -> str:
         """A file of the library as a finding names it: by its full path, since it lies outside
-        every project (materials.md § 4)."""
+        every project."""
         return str(self.path(relative))

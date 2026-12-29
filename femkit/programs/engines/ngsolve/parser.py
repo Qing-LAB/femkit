@@ -1,27 +1,26 @@
-"""NGSolve's parser (models.md § 9.1; ADR 0027 decision 22; ADR 0035): the one module that knows
-NGSolve's formats, by the one API of `femkit/programs/engines/parsing.py`.
+"""NGSolve's parser: the one module that knows NGSolve's formats, by the one API
+of `femkit/programs/engines/parsing.py`.
 
-- `write(writer_input)` — NGSolve's grammar (translation.md § 7): the lines the match gives, spelled as the
-  form of its tables, `tables.toml`, which femkit's main loop reads (`program/main.py`). It places each
-  section by the tables' layout of femkit's program package (`program/tables.py`), the one home of the
-  tables' sections and what each is written for — for the case, each step in their order, each of its
-  physics and each group — and writes the layout's own keys: the schema, the dimension, the steps in
-  their order, each step's physics and each physics' formulation and unknown. It writes each line
-  under its row's keyword in its row's section, placed for its step, its physics and its group, each
-  section's keys in the order the layout holds them; each value as the tables spell it, its row's
-  sign applied; each word as NGSolve takes it; a row's hook where the row names one — the element,
-  its word and its degree under the layout's key; a row with no keyword, in a section of a group, its
-  section alone, naming the group in its heading, its origin above. Your own options, a study's
-  `[ngsolve.<call>]`, it writes after the sections, a table for each call, `[options.<call>]`, each
-  entry as the tables spell it, by name. For a loop the engine runs, `[case] sets` names the sets, and
-  each set's lines that differ from the first set's follow, written the same way, each table's heading
-  below the set's name, `[sets.<set>.<heading>]` (translation.md § 12.1); each of their parameters rows
-  names the table it lies in at that set. It decides nothing and refuses nothing. Its command runs
-  NGSolve's solve entry, which runs femkit's main loop on the tables, the run's messages its last
-  argument.
+- `write(writer_input)` — NGSolve's grammar: the lines the match gives, spelled as the form of its tables,
+  `tables.toml`, which femkit's main loop reads (`program/main.py`). It places each section by the tables'
+  layout of femkit's program package (`program/tables.py`), the one home of the tables' sections and what
+  each is written for — for the case, each step in their order, each of its physics and each group — and
+  writes the layout's own keys: the schema, the dimension, the steps in their order, each step's physics
+  and each physics' formulation and unknown. It writes each line under its row's keyword in its row's
+  section, placed for its step, its physics and its group, each section's keys in the order the layout
+  holds them; each value as the tables spell it, its row's sign applied; each word as NGSolve takes it; a
+  row's hook where the row names one — the element, its word and its degree under the layout's key; a row
+  with no keyword, in a section of a group, its section alone, naming the group in its heading, its origin
+  above. Your own options, a study's `[ngsolve.<call>]`, it writes after the sections, a table for each
+  call, `[options.<call>]`, each entry as the tables spell it, by name. For a loop the engine runs,
+  `[case] sets` names the sets, and each set's lines that differ from the first set's follow, written the
+  same way, each table's heading below the set's name, `[sets.<set>.<heading>]`; each of their parameters
+  rows names the table it lies in at that set. It decides nothing and refuses nothing. Its command runs
+  NGSolve's solve entry, which runs femkit's main loop on the tables, the run's messages its
+  last argument.
 - `progress(run, carry)`, `status(run)` and `read(source)` — femkit's one program package's, named
-  here as its own (translation.md § 12.5): the run's messages as far as they go, and to the run-status
-  record, `program/status.py`; the export the main loop wrote, `nodes.npz`, to `form/nodes`,
+  here as its own: the run's messages as far as they go, and to the run-status record,
+  `program/status.py`; the export the main loop wrote, `nodes.npz`, to `form/nodes`,
   `program/read.py`.
 
 Standard library only at import.
@@ -40,14 +39,14 @@ from femkit.programs.engines.program.status import progress, status     # the pa
 #: The tables' file, the one file of NGSolve's input, its comment marker and the indent of an entry.
 INPUT, COMMENT, INDENT = "tables.toml", "#", ""
 #: The command that runs the solve: NGSolve's solve entry, which runs femkit's main loop on the
-#: tables, its messages its last argument (translation.md § 12.5), each placeholder filled when its
-#: folder is written. Its export, `NODES`, is the type of femkit's program package's read.
+#: tables, its messages its last argument, each placeholder filled when its folder is written. Its
+#: export, `NODES`, is the type of femkit's program package's read.
 COMMAND = ("{python}", "{zip}", "{solve}", INPUT, "{messages}")
 
 
 def _spelled(line: form.Line) -> str:
     """What a line's key takes, as the tables spell it: its row's word, as NGSolve takes it; else its
-    value, its row's sign applied (translation.md § 6.2)."""
+    value, its row's sign applied."""
     if line.row.word is not None:
         return tables.spell(line.row.word)
     value = line.values[0].value
@@ -55,19 +54,18 @@ def _spelled(line: form.Line) -> str:
 
 
 def element(line: form.Line) -> list[tuple[str, str, tuple[str, ...]]]:
-    """The hook of the element's rows (translation.md § 6.2): NGSolve's own name of its space, under
-    its row's keyword, spelling the family and the degree, and the degree under the layout's key, the
-    order the space is built at."""
+    """The hook of the element's rows: NGSolve's own name of its space, under its row's keyword,
+    spelling the family and the degree, and the degree under the layout's key, the order the space is
+    built at."""
     _, degree = line.values
     return [(line.row.keyword, tables.spell(line.row.word), tuple(v.handle for v in line.spelled)),
             (tables.DEGREE, tables.spell(degree.value), (degree.handle,))]
 
 
 def write(writer_input: form.WriterInput) -> form.Form:
-    """The form of NGSolve's tables for ``writer_input`` (models.md § 9.1; translation.md §§ 7, 12.1):
-    the first set's tables, then, for a loop the engine runs, each set's entries that differ from
-    them, each table's heading below the set's name, each parameters row by the heading the set's
-    tables hold it under."""
+    """The form of NGSolve's tables for ``writer_input``: the first set's tables, then, for a loop the
+    engine runs, each set's entries that differ from them, each table's heading below the set's name,
+    each parameters row by the heading the set's tables hold it under."""
     members, rows = _tables(writer_input, writer_input.lines, writer_input.options, lambda h: h, own=True)
     for one in writer_input.sets:
         held, held_rows = _tables(writer_input, one.lines, (), lambda h, name=one.name: tables.set_heading(name, h),
@@ -151,17 +149,16 @@ def _tables(writer_input: form.WriterInput, lines: tuple[form.Line, ...], option
 
 
 #: What the one generic test of every parser runs this one on, each fixture's files in `fixtures/`
-#: beside it (models.md § 9.1): the case's lines, before any engine — the one case every parser's
-#: write fixture names, `engines/fixtures/` — which the match gives the write,
-#: and the entries its form must hold, each section's by its heading; and the messages and nodes runs
-#: of femkit's main loop wrote, 2026-12-09 with NGSolve 6.2.2606 — the
-#: Laplace demo's solve at 0.1 m through femkit, finished; one whose tables name a face its mesh
-#: lacks, ended by its error, run again 2026-12-11 on the same tables and mesh by the main loop as it
-#: now writes an error, its sentence whole; the finished run's messages cut inside the record
-#: after its solve step, as a run stopped while writing it leaves them; and, 2026-12-18 with the same
-#: NGSolve, the messages and nodes of the same square with `bottom_a`, the half of its bottom side
-#: x < 0.5 m, inside `sides`, at 0.1 m through femkit, finished: its shared edge's region
-#: `bottom_a+sides` the one region of `bottom_a` and one of `sides`'s two (geometry.md § 5.1).
+#: beside it: the case's lines, before any engine — the one case every parser's write fixture names,
+#: `engines/fixtures/` — which the match gives the write, and the entries its form must hold, each
+#: section's by its heading; and the messages and nodes runs of femkit's main loop wrote with
+#: NGSolve 6.2.2606 — the Laplace demo's solve at 0.1 m through femkit, finished; one whose tables
+#: name a face its mesh lacks, ended by its error, run again on the same tables and mesh by the main
+#: loop as it writes an error, its sentence whole; the finished run's messages cut inside the record
+#: after its solve step, as a run stopped while writing it leaves them; and, with the same NGSolve,
+#: the messages and nodes of the same square with `bottom_a`, the half of its bottom side x < 0.5 m,
+#: inside `sides`, at 0.1 m through femkit, finished: its shared edge's region `bottom_a+sides` the
+#: one region of `bottom_a` and one of `sides`'s two.
 FIXTURES = (
     parsing.Fixture("write", {"lines": "lines.json"},
                     {"[case]": ['mesh = "mesh.vol"', 'export = "nodes.npz"'],

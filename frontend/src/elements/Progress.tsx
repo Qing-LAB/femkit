@@ -9,11 +9,11 @@ import { Sentence } from "./Sentence";
 import { Steps } from "./Steps";
 import "./Progress.css";
 
-// A run's steps as they go (web.md § 9.2): the operation's event log as the server folds it
-// (`LogState`, core.md § 6) — each step said as the run's start line states it (``steps``, web.md § 1),
-// under its heading, once above the steps that share it (api.md § 3), marked by the colour the
-// declaration binds its word to — and the running step's last lines, read as often as the theme says.
-// A stream refused, or one that ends before its run did, is said.
+// A run's steps as they go: the operation's event log as the server folds it (`LogState`) — each
+// step said as the run's start line states it (``steps``), under its heading, once above the steps
+// that share it, marked by the colour the declaration binds its word to — and the running step's
+// last lines, read as often as the theme says. A stream refused, or one that ends before its run
+// did, is said.
 
 export function Progress({ address, steps, label }: { address: string; steps: Step[]; label?: string }) {
   const [state, setState] = useState<LogState | null>(null);

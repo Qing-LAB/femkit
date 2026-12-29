@@ -3,9 +3,9 @@ import { useKeyed } from "../kernel/keys";
 import { Icon } from "./Icon";
 import "./Tabs.css";
 
-// One tab strip (web.md § 9.2): one tab stop, the keys the declaration binds to the next and the
-// previous tab moving the choice (`shortcuts`, § 8.1). A tab's words, icon and help are its owner's —
-// a workspace's or a panel's, the declaration's.
+// One tab strip: one tab stop, the keys the declaration binds to the next and the previous tab
+// moving the choice (`shortcuts`). A tab's words, icon and help are its owner's — a workspace's
+// or a panel's, the declaration's.
 
 export interface Tab { key: string; label: string; icon?: string | null; count?: number; title?: string; group?: string }
 

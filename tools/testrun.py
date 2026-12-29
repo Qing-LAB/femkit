@@ -2,7 +2,7 @@
 """Run a test tier with a live progress log, and say what the log supports.
 
     python tools/testrun.py run basic                  # the default tier, over the cores
-    python tools/testrun.py run web                    # inside the web environment, where `femkit web test` starts it: testing.md § 4.1
+    python tools/testrun.py run web                    # inside the web environment, where `femkit web test` starts it
     python tools/testrun.py run field                  # this machine's manager and scheduler
     python tools/testrun.py run engine                 # installed engines, on the person's word
     python tools/testrun.py run tests/basic/test_x.py  # a targeted set: the tier run `custom`
@@ -21,12 +21,10 @@ environment, where `femkit web test` starts it through the manager's own `run` (
 typed by hand, where femkit itself cannot start), so its activation, and the hook the developer
 tools' browser step left, apply to the tests. femkit's suite runs only
 through this runner: it marks the pytest it starts with `FEMKIT_TESTRUN`, and tests/conftest.py
-refuses a session without it. The discipline it holds is docs/contracts/testing.md § 4.
+refuses a session without it.
 
-The contract is docs/contracts/testing.md § 4. This file and its plugin use
-the standard library and pytest only, and import nothing from femkit: the
-instrument that reports femkit's failures must keep working when femkit is
-broken.
+This file and its plugin use the standard library and pytest only, and import nothing from
+femkit: the instrument that reports femkit's failures must keep working when femkit is broken.
 """
 
 from __future__ import annotations
@@ -51,32 +49,32 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRESS_DIR = os.path.join(REPO, ".test-progress")
 
 TIERS = {"basic": "tests/basic", "web": "tests/web", "field": "tests/field", "engine": "tests/engine"}
-ONE_PROCESS = {"field", "engine"}  # no two installs or calculations compete (§ 4.6)
+ONE_PROCESS = {"field", "engine"}  # no two installs or calculations compete
 
 #: A log silent this long belongs to a run that is not writing any more, or, its lock held, to a
-#: run that hangs (§ 4.4).
+#: run that hangs.
 SILENCE_LIMIT = 30 * 60
 
-#: A tier run's states that are not a suite result (§ 4.4).
+#: A tier run's states that are not a suite result.
 UNTRUSTED = {"unusable", "interleaved", "partial", "unexplained", "stalled", "abandoned"}
 
 #: Set on the pytest process the runner starts, the run's ID; tests/conftest.py refuses a session
-#: without it (§ 4.1). femkit never reads it.
+#: without it. femkit never reads it.
 MARK = "FEMKIT_TESTRUN"
 
-HISTORY = "history"   # the folder under the progress folder every run's log is kept in (§ 4.2)
-CHECKOUT = "checkout"  # the lock every run holds for the whole checkout: one run at a time (§ 4.3)
+HISTORY = "history"   # the folder under the progress folder every run's log is kept in
+CHECKOUT = "checkout"  # the lock every run holds for the whole checkout: one run at a time
 
 
 def refusal(asked: list[str]) -> str:
-    """What a pytest session the runner did not start prints before it stops (§ 4.1): the runner's
-    command for what was asked — its paths as targets, its options after `--` — and the others."""
+    """What a pytest session the runner did not start prints before it stops: the runner's command
+    for what was asked — its paths as targets, its options after `--` — and the others."""
     paths = [a for a in asked if not a.startswith("-") and os.path.exists(a.split("::", 1)[0])]
     options = [a for a in asked if a not in paths]
     words = ["python", "tools/testrun.py", "run", *(paths or ["basic"]), *(["--", *options] if options else [])]
     return ("refused: femkit's tests run only through its runner, which keeps every run's log and spreads\n"
-            "the tests over the cores (docs/contracts/testing.md § 4.1). From the repository root, in the\n"
-            "tier's environment, what you asked is:\n"
+            "the tests over the cores. From the repository root, in the tier's environment, what you\n"
+            "asked is:\n"
             f"    {' '.join(shlex.quote(w) for w in words)}\n"
             "and then:\n"
             "    python tools/testrun.py status --fails\n")
@@ -87,7 +85,7 @@ def refusal(asked: list[str]) -> str:
 def code_now(repo: str | None = None) -> str | None:
     """Digest of every file git would keep — tracked, and untracked but not
     ignored — by name and bytes, a link by its target; None where git cannot
-    list them. The person's git settings are left out (§ 4.5)."""
+    list them. The person's git settings are left out."""
     repo = repo or REPO
     env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
     try:
@@ -113,7 +111,7 @@ def code_now(repo: str | None = None) -> str | None:
 # ------------------------------------------------------------------ paths, the lock and the history
 
 def default_workers() -> int:
-    """Every core but one, at most 8 (§ 4.6)."""
+    """Every core but one, at most 8."""
     return min(8, max(1, (os.cpu_count() or 1) - 1))
 
 
@@ -130,12 +128,12 @@ def _order_path(tier_run: str, root: str | None = None) -> str:
 
 
 def console_path(log: str) -> str:
-    """The console text kept beside a log (§ 4.2)."""
+    """The console text kept beside a log."""
     return os.path.splitext(log)[0] + ".out"
 
 
 def acquire_lock(tier_run: str, root: str | None = None):
-    """An exclusive flock for the tier run, or None when another run holds it (§ 4.3).
+    """An exclusive flock for the tier run, or None when another run holds it.
 
     The kernel releases it however the process ends, so there is nothing stale
     to detect. The pid written inside only lets a refusal name the holder.
@@ -186,7 +184,7 @@ def held_locks() -> set[tuple[int, int, int]] | None:
 
 def lock_held(path: str) -> bool | None:
     """Whether the lock file at ``path`` is held now, read from the kernel's table, never by taking
-    it — a probe that took it could refuse a run starting then (§ 4.3); None where it cannot be said."""
+    it — a probe that took it could refuse a run starting then; None where it cannot be said."""
     try:
         st = os.stat(path)
     except OSError:
@@ -207,9 +205,9 @@ def _first_start(path: str) -> float | None:
 
 def keep_previous(tier_run: str, root: str | None = None) -> list[str]:
     """Move the tier run's log and its console text into `history/`, finished or not, named by the
-    moment its first run started, never over a name already taken (§ 4.2). Called holding the tier
-    run's lock, so no run of it is writing them. Raises OSError where they cannot be moved: the run
-    is then refused, so nothing writes over them. Returns the paths kept."""
+    moment its first run started, never over a name already taken. Called holding the tier run's
+    lock, so no run of it is writing them. Raises OSError where they cannot be moved: the run is
+    then refused, so nothing writes over them. Returns the paths kept."""
     log = progress_path(tier_run, root)
     sources = [(src, suffix) for src, suffix in ((log, ".jsonl"), (console_path(log), ".out")) if os.path.isfile(src)]
     if not sources:
@@ -252,7 +250,7 @@ def kept_runs(root: str | None = None, tier_run: str | None = None) -> list[tupl
 
 def recorded(root: str | None = None) -> dict:
     """Each test's most recent record in the kept logs — each tier run's current log and its newest
-    kept run (§ 4.6): the IDs whose last record failed, and each test's last duration."""
+    kept run: the IDs whose last record failed, and each test's last duration."""
     root = root or PROGRESS_DIR
     newest = {}
     for name, path in kept_runs(root):
@@ -276,8 +274,8 @@ def recorded(root: str | None = None) -> dict:
 
 
 def write_order(tier_run: str, root: str | None = None) -> str | None:
-    """The spread run's order, written once under the lock for every worker to read (§ 4.6); None,
-    said, where it cannot be written: the run then keeps pytest's collection order."""
+    """The spread run's order, written once under the lock for every worker to read; None, said,
+    where it cannot be written: the run then keeps pytest's collection order."""
     path = _order_path(tier_run, root)
     try:
         with open(path + ".tmp", "w") as fh:
@@ -312,7 +310,7 @@ def read_records(path: str) -> list[dict]:
 
 def _writer_is_alive(start: dict, path: str, now: float) -> bool:
     """A missing process settles it; a live pid does not (pids are reused), so
-    the log's own clock decides (§ 4.4)."""
+    the log's own clock decides."""
     pid = start.get("pid")
     if isinstance(pid, int):
         try:
@@ -328,7 +326,7 @@ def _writer_is_alive(start: dict, path: str, now: float) -> bool:
 
 
 def _life(start: dict, path: str, now: float) -> str:
-    """`alive`, `silent` — its lock held and its log silent past the limit — or `gone` (§ 4.4)."""
+    """`alive`, `silent` — its lock held and its log silent past the limit — or `gone`."""
     if lock_held(os.path.splitext(path)[0] + ".lock"):
         try:
             quiet = now - os.path.getmtime(path)
@@ -343,7 +341,7 @@ def _ended_by(rc: int) -> str:
 
 
 def summarise(tier_run: str, path: str, now: float | None = None) -> dict:
-    """What the log's last generation supports saying: one closed table (§ 4.4)."""
+    """What the log's last generation supports saying: one closed table."""
     now = time.time() if now is None else now
     records = read_records(path)
     if not records:
@@ -427,7 +425,7 @@ def summarise(tier_run: str, path: str, now: float | None = None) -> dict:
 
 
 def code_verdict(summary: dict, code: str | None) -> str | None:
-    """For a `done`: None when it is about this code; `other` or `unknown` otherwise (§ 4.5)."""
+    """For a `done`: None when it is about this code; `other` or `unknown` otherwise."""
     if summary["state"] != "done":
         return None
     if summary["code"] is None or code is None:
@@ -455,8 +453,8 @@ def _last_failed_names_a_file() -> bool:
 
 def select(asked: str, targets: list[str], workers: int | None,
            options: list[str] = ()) -> tuple[list[str], str, int]:
-    """(pytest selection, tier run, workers) for what was asked (§ 4.3, § 4.6); ``workers`` None where
-    none was given. pytest's own options make any run the tier run `custom`, and follow the selection
+    """(pytest selection, tier run, workers) for what was asked; ``workers`` None where none was
+    given. pytest's own options make any run the tier run `custom`, and follow the selection
     as given."""
     if asked == "lf":
         return ["tests", "--last-failed", "--last-failed-no-failures", "none"], "custom" if options else "lf", 1
@@ -476,7 +474,7 @@ def select(asked: str, targets: list[str], workers: int | None,
 def _passing_on(proc: subprocess.Popen):
     """The runner's interrupt, terminate and hang-up, passed on to pytest's process group: the first
     as one interrupt, which pytest ends cleanly, writing its summary and `done`; any later one as a
-    kill (§ 4.3). Outside the main thread no handler can be set, and nothing is passed on."""
+    kill. Outside the main thread no handler can be set, and nothing is passed on."""
     sent = []
 
     def forward(signum, frame):
@@ -501,7 +499,7 @@ def _passing_on(proc: subprocess.Popen):
 
 def _relay(stream, console) -> dict[str, OSError]:
     """Each line of pytest's output to the terminal and the console text; a place that cannot be
-    written any more is dropped and the run goes on (§ 4.2). Returns what could not be kept."""
+    written any more is dropped and the run goes on. Returns what could not be kept."""
     unkept: dict[str, OSError] = {}
     for line in stream:
         for what, sink in (("terminal output", sys.stdout), ("console text", console)):
@@ -519,7 +517,7 @@ def _relay(stream, console) -> dict[str, OSError]:
 
 def close_run(log: str, run: str, rc: int, launched: float, asked: list[str]) -> str | None:
     """Append what pytest did not write of its run: a `start` where it wrote none, and `done` with its
-    exit status, negative where a signal killed it (§ 4.2). Returns why it could not, or None."""
+    exit status, negative where a signal killed it. Returns why it could not, or None."""
     mine = [r for r in read_records(log) if r.get("run") == run]
     if any(r.get("event") == "done" for r in mine):
         return None
@@ -550,7 +548,7 @@ def cmd_run(args) -> int:
         going = [t for t in _known_tier_runs() if lock_held(_lock_path(t))]
         print(f"[testrun] refused: a run is already running in this checkout "
               f"({', '.join(going) or f'pid {_lock_holder(CHECKOUT)}'}): one run at a time per checkout; work in "
-              f"parallel goes in a worktree of its own (testing.md § 4.3).", file=sys.stderr)
+              f"parallel goes in a worktree of its own.", file=sys.stderr)
         print(f"[testrun]   watch it: python tools/testrun.py status {' '.join(going[:1])}".rstrip(), file=sys.stderr)
         return 2
     lock = acquire_lock(tier_run)
@@ -571,7 +569,7 @@ def cmd_run(args) -> int:
             print(f"[testrun] refused: the last {tier_run} run, {_started(last)}, finished on this very code, so "
                   f"its result stands: python tools/testrun.py status {tier_run} --fails. Run the tests of what "
                   f"you change, or `run lf` after a fix; `--again` runs the tier anyway, when the machine or an "
-                  f"environment changed and the code did not (testing.md § 4).", file=sys.stderr)
+                  f"environment changed and the code did not.", file=sys.stderr)
             return 2
     order = None
     if lock is not None:
@@ -596,7 +594,7 @@ def cmd_run(args) -> int:
     print(f"[testrun] tier run={tier_run} workers={workers} progress={prog}", flush=True)
     print("[testrun] " + " ".join(cmd), flush=True)
 
-    # The full console text of the run holding the lock (§ 4.2), and the terminal too.
+    # The full console text of the run holding the lock, and the terminal too.
     console, unkept = None, {}
     if lock is not None:
         try:
@@ -605,8 +603,8 @@ def cmd_run(args) -> int:
             unkept["console text"] = exc
     launched = time.time()
     try:
-        # Its own process group, so the runner alone decides what reaches it (§ 4.3); the lock handed
-        # on, so a runner killed alone leaves the tier run locked while pytest lives.
+        # Its own process group, so the runner alone decides what reaches it; the lock handed on, so
+        # a runner killed alone leaves the tier run locked while pytest lives.
         proc = subprocess.Popen(cmd, cwd=REPO, env={**os.environ, MARK: run}, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, start_new_session=True,
                                 pass_fds=tuple(held.fileno() for held in (checkout, lock) if held is not None))
@@ -625,7 +623,7 @@ def cmd_run(args) -> int:
             unkept["progress log"] = OSError(problem)
     for what, exc in unkept.items():
         print(f"[testrun] the {what} could not be kept in full: {exc}", file=sys.stderr)
-    # The run's result as its log has it — never as the console text shows it (§ 4).
+    # The run's result as its log has it — never as the console text shows it.
     s = summarise(tier_run, prog)
     print("[testrun] what the log says:", flush=True)
     _show(tier_run, s, code_now(), fails=True)
@@ -675,14 +673,14 @@ def cmd_status(args) -> int:
 
 
 def _show(b: str, s: dict, code: str | None, fails: bool) -> bool:
-    """One tier run's reading, as `status` prints it and `run` ends with it (§ 4.4); True where it
-    cannot be trusted."""
+    """One tier run's reading, as `status` prints it and `run` ends with it; True where it cannot
+    be trusted."""
     if s["state"] == "no-data":
         print(f"[{b}] no data")
         return False
     verdict = code_verdict(s, code)
     if s["state"] in UNTRUSTED:
-        # no count is printed as a result for these states (§ 4.4)
+        # no count is printed as a result for these states
         print(f"[{b}] {s['state'].upper()}: not a suite result")
         print(f"      {s['why']}")
     elif s["state"] == "running":
@@ -730,7 +728,7 @@ def cmd_failed(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     options = []
-    if "--" in argv:   # pytest's own options, handed on as given (§ 4.1)
+    if "--" in argv:   # pytest's own options, handed on as given
         argv, options = argv[:argv.index("--")], argv[argv.index("--") + 1:]
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="action", required=True)

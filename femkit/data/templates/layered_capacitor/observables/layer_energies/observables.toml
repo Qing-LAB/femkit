@@ -1,7 +1,7 @@
 # The field's energy in each layer of the slab, per metre of depth (manual: 3 · Write each part),
 # each computed for each solved case by its function in observe.py, from the solve's values at the
 # mesh's nodes, which every engine gives. As the template ships, each is the benchmark's reference
-# value at any mesh, to the solver's round-off (docs/science/electrostatics.md § 9.1).
+# value at any mesh, to the solver's round-off.
 
 # the version of this file's format: one of `3`
 schema = 3

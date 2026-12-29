@@ -1,7 +1,6 @@
-"""A component's contract, a mesh recipe, a material and a component's assignment (geometry.md §§ 3,
-5; mesh.md § 1; materials.md §§ 1, 3–5): each part's check, on a copy of a template changed as its person
-would change it, through `project check`. That each template passes, and carries each key's help,
-is tests/basic/test_templates.py's."""
+"""A component's contract, a mesh recipe, a material and a component's assignment: each part's check, on
+a copy of a template changed as its person would change it, through `project check`. That each template
+passes, and carries each key's help, is tests/basic/test_templates.py's."""
 
 from __future__ import annotations
 
@@ -36,8 +35,7 @@ def checked(slab: Path) -> list[tuple]:
 def test_a_frames_unit_is_a_unit_of_length(slab):
     """Fails if a frame's unit that is no unit of length — every length handed to the script is
     converted to it — is not a finding at it whose choices are the unit table's lengths, smallest
-    first (geometry.md § 3: "Its `unit` is the unit of every number the script writes, and of every
-    length handed to it"; core.md § 10: "Where several would do, they are `choices`")."""
+    first."""
     units = catalogue.units(kit.ctx())
     lengths = units.of(LENGTH)
     kit.rewrite(slab / COMPONENT, 'unit = "m"', 'unit = "V"')
@@ -53,9 +51,7 @@ def test_a_frames_unit_is_a_unit_of_length(slab):
 def test_an_axisymmetric_physics_needs_its_components_axis_and_only_a_2d_frame_has_one(slab):
     """Fails if a study pairing a physics whose 2-D meaning is axisymmetric with a component whose
     frame states no axis of revolution is not a finding at that frame's key, the axes its choices;
-    if one that states it is; or if an axis of revolution in a 3-D frame is not a finding
-    (geometry.md § 3: "A study that pairs such a physics with a frame that states no symmetry is a
-    finding at the frame's `symmetry`"; "An axis in a frame that is not 2-D is a finding")."""
+    if one that states it is; or if an axis of revolution in a 3-D frame is not a finding."""
     kit.rewrite(slab / "physics/electrostatics.toml", '2 = "per unit depth"', '2 = "axisymmetric"')
     assert checked(slab) == [("no-axis", COMPONENT, "frame.symmetry.axis", None, ('"x"', '"y"'))]
     kit.rewrite(slab / COMPONENT, 'unit = "m"\n', 'unit = "m"\n\n[frame.symmetry]\naxis = "y"\n')
@@ -73,9 +69,7 @@ def test_a_group_of_a_dimension_its_frame_lacks_is_a_finding(slab, frame, dimens
     the dimensions that would do, 0 to the frame's; if a group of any dimension the frame has — a
     point among them — is a finding; or if `project check`, the component paired by a study and a
     condition standing on that group, stops rather than giving its findings: the study's pairing
-    reads no level of such a group, and the component's own finding names it (geometry.md § 3: "A
-    dimension below 0 or above the frame's is a finding at the group, `impossible-dimension`";
-    models.md § 11.1: "a finding on it, and every other part is still read")."""
+    reads no level of such a group, and the component's own finding names it."""
     kit.rewrite(slab / COMPONENT, "dimension = 2", f"dimension = {frame}")
     kit.rewrite(slab / COMPONENT, "sides = 1\n", "sides = 1\ncorner = 0\n")
     assert checked(slab) == []
@@ -90,8 +84,7 @@ def test_a_group_of_a_dimension_its_frame_lacks_is_a_finding(slab, frame, dimens
 def test_a_declared_file_whose_digest_differs_is_a_finding_whose_right_value_is_its_digest(slab):
     """Fails if a file the script reads whose SHA-256 is not the one its contract declares is not a
     finding whose right value is the digest it has now, or one whose digest matches is, or one
-    not there is besides the door's finding (geometry.md § 3: "A file whose digest differs is a
-    finding, and its right value is the digest the file has now")."""
+    not there is besides the door's finding."""
     folder = slab / "components/slab"
     (folder / "data").mkdir()
     (folder / "profile.csv").write_text("x,y\n0,1\n")
@@ -109,8 +102,7 @@ def test_a_declared_file_whose_digest_differs_is_a_finding_whose_right_value_is_
 def test_a_material_fills_any_group_the_component_promises(slab):
     """Fails if a material assigned to a group the component promises — a face among them — is a
     finding, or one assigned to a group it does not promise is not a finding on the component at
-    that group, every group it promises its choices (materials.md § 5: "A material fills any group
-    the component promises")."""
+    that group, every group it promises its choices."""
     kit.rewrite(slab / COMPONENT, "[assign.high]", '[assign.middle]\nmaterial = "dielectric_1"\n\n[assign.void]\n'
                                            'material = "dielectric_1"\n\n[assign.high]')
     assert checked(slab) == [("not-promised", COMPONENT, "assign.void", None,
@@ -119,7 +111,7 @@ def test_a_material_fills_any_group_the_component_promises(slab):
 
 def library_names(slab: Path) -> tuple[str, ...]:
     """The materials the global library at the project's root holds, as an assignment names each
-    explicitly: `GLOBAL/<name>` (materials.md § 4)."""
+    explicitly: `GLOBAL/<name>`."""
     return tuple(f'"GLOBAL/{p.parent.relative_to(slab.parent / "materials").as_posix()}"'
                  for p in sorted((slab.parent / "materials").rglob("material.toml")))
 
@@ -137,11 +129,7 @@ def test_a_material_in_neither_place_is_an_error_whose_choices_are_the_materials
     the library holds — close to none of theirs — is other than an error `no-such-material` at the
     assignment's `material` key, its choices the materials each holds, the library's as
     `GLOBAL/<name>`; or if, where the projects root has no library yet, the finding does not offer
-    the `project new` that makes it, or offers it where the library is there (materials.md § 4: "A
-    name found in neither place is a finding of `project check` on the assignment's `material` key,
-    `no-such-material`"; "With none close, its choices are the materials each place holds"; "Where
-    the root has no library yet, the finding says so, and says that the next `project new` or
-    `project demos` makes it")."""
+    the `project new` that makes it, or offers it where the library is there."""
     kit.rewrite(slab / COMPONENT, 'material = "dielectric_1"', 'material = "GLOBAL/metals/gold"')
     kit.rewrite(slab / COMPONENT, 'material = "dielectric_2"', 'material = "gold"')
     choices = ('"dielectric_1"', '"dielectric_2"', *library_names(slab))
@@ -161,10 +149,8 @@ def test_a_material_in_neither_place_is_an_error_whose_choices_are_the_materials
 def test_a_material_name_the_name_rule_refuses_is_an_error_whose_right_value_is_the_name_it_meant(slab, name, meant):
     """Fails if a material's name that breaks the name rule makes the component not load — so
     nothing else of it is checked — or is other than one error `bad-name` at the assignment's
-    `material`, its right value the name it most likely meant, by the rule, where there is one
-    (materials.md § 4: "A name the name rule refuses, such as `Global/gold`, is `bad-name` at the same
-    key. It says what in the name breaks the rule. Its right value is the name the person most likely
-    meant"; projects.md § 3) — its sentence ending with that name as its "did you mean" (core.md § 12)."""
+    `material`, its right value the name it most likely meant, by the rule, where there is one — its
+    sentence ending with that name as its "did you mean"."""
     kit.rewrite(slab / COMPONENT, 'material = "dielectric_2"', f'material = "{name}"')
     assert on_component(slab) == [("error", "bad-name", "assign.high.material", meant, (), [])]
     (said,) = [i for i in kit.run("project.check", project=slab.name).issues if i.code == "bad-name"]
@@ -176,9 +162,7 @@ def test_a_material_name_close_to_one_either_place_holds_is_an_error_whose_right
     holds by its whole name or its last step — a misspelling, or a group left out, most likely —
     is not an error at the assignment's `material` whose right value is the one meant, written as
     the assignment would write it, the library's as `GLOBAL/<name>`; or if one close to none has a
-    right value rather than the materials each place holds as its choices (materials.md § 4: "Its
-    right value is "did you mean" the closest name, by its whole name or its last step, in either
-    place, written as the choice would be"; core.md § 10)."""
+    right value rather than the materials each place holds as its choices."""
     (slab.parent / "materials" / "metals" / "gold").mkdir(parents=True)
     shutil.copy(slab.parent / "materials" / "vacuum" / "material.toml", slab.parent / "materials/metals/gold")
     for written, meant in [("dielectrc_2", '"dielectric_2"'), ("GLOBAL/vacum", '"GLOBAL/vacuum"'),
@@ -195,8 +179,7 @@ def test_a_material_name_close_to_one_either_place_holds_is_an_error_whose_right
 def test_a_property_holding_several_datasets_names_the_one_used_and_each_name_is_held(slab):
     """Fails if a property of the assigned material holding several datasets, none named, is not a
     finding naming its datasets; or if a named property or dataset the material does not hold is
-    not a finding naming what it holds; or a dataset named and held is (materials.md § 5: "A
-    property with several datasets names one … There is no default dataset")."""
+    not a finding naming what it holds; or a dataset named and held is."""
     (slab / LOW).write_text((slab / LOW).read_text() + '\n[properties.relative_permittivity.other]\n'
                                    'value = 2\nconvention = "real"\nsource = "s"\nrange = "all"\n')
     assert checked(slab) == [("dataset-unchosen", COMPONENT, "assign.low.datasets.relative_permittivity",
@@ -224,10 +207,7 @@ def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(sla
     does not read is not a finding at its key; if a definition's name of the right dimension is,
     or one whose own finding says it does not resolve; if sizes without a growth, a growth not above
     0, or a size or a size on a group not above 0 are not — each would fail only once the mesh step
-    runs (mesh.md § 1: "Every rule a recipe's values follow is the recipe's check's … `project
-    check` finds a broken rule at the key"; core.md § 11; projects.md § 6: "A value using a
-    definition that does not resolve gets no finding here, because that definition's own finding
-    says why")."""
+    runs."""
     kit.rewrite(slab / "project.toml", *DEF)
     (slab / MESH).write_text('schema = 3\nsize = "length"\norder = 2\n'
                              '[sizes]\nmiddle = 0.05\nleft = {value = 0.05, unit = "furlong"}\n'
@@ -265,10 +245,7 @@ def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, whe
     """Fails if a stage's document — here the mesh stage's recipe — that lacks a key, holds one its
     shape has not, a value of another kind or a number that is no finite number is built or read as
     if it were whole, or the refusal does not say where; or one stating another schema is read, or
-    refused without naming the schema it states and the one read (models.md § 9.1: "Every document
-    crossing the boundary is defined once, in the standard library only, with a `schema` number";
-    "every stage program's documents: in `femkit/programs/documents.py`. That module builds and
-    checks each")."""
+    refused without naming the schema it states and the one read."""
     from femkit.core.sentence import Piece
     from femkit.programs import documents
     with pytest.raises(documents.Malformed) as caught:
@@ -290,8 +267,8 @@ REGIONS = {"groups": {
 def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, report: dict | None = None):
     """The mesh stage's check run in ``work`` on ``regions`` — and on ``report``, the report of the
     engine's mesh, where its mesher makes that mesh — as a run holds it, started from femkit's zip,
-    on the python running the tests, since it imports the standard library alone (framework.md § 1):
-    its result, its verdict and its outputs' record."""
+    on the python running the tests, since it imports the standard library alone: its result, its
+    verdict and its outputs' record."""
     import json
     import subprocess
     import sys
@@ -312,8 +289,7 @@ def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, report: dict | 
 def test_the_mesh_check_passes_a_mesh_holding_every_promised_group_and_records_its_outputs(tmp_path):
     """Fails if the one check of every mesher's mesh refuses a region map holding every promised
     group at its dimension with elements; or passes without its verdict, `passed`, and the SHA-256 of the region map and the mesh, by their
-    paths as given — what a later stage's launch checks what it shares against (mesh.md § 2;
-    jobs.md § 2)."""
+    paths as given — what a later stage's launch checks what it shares against."""
     from femkit.programs import documents
     result, verdict, outputs = mesh_check(tmp_path, REGIONS)
     assert result.returncode == 0, result.stderr
@@ -330,7 +306,7 @@ def test_the_mesh_check_passes_a_mesh_holding_every_promised_group_and_records_i
 def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_path, change, named):
     """Fails if the one check of every mesher's mesh passes a region map missing a promised group,
     or holding it at another dimension or empty; or fails without naming the group in its verdict,
-    or records outputs (mesh.md § 2; jobs.md § 2: "passed, or failed with its reason")."""
+    or records outputs."""
     from femkit.programs import documents
     groups = {n: g for n, g in (REGIONS["groups"] | change).items() if g is not None}
     result, verdict, outputs = mesh_check(tmp_path, REGIONS | {"groups": groups})
@@ -343,7 +319,7 @@ def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_pa
 
 
 # The report of a mesh Netgen made for NGSolve, each group's region its own name, as Netgen's mesher
-# writes it with its region map (mesh.md § 3).
+# writes it with its region map.
 REPORT = {"groups": {"domain": {"regions": ["domain"], "elements": 32}, "left": {"regions": ["left"], "elements": 4}}}
 
 
@@ -353,9 +329,7 @@ def test_the_mesh_check_holds_the_report_of_a_mesher_that_makes_the_engines_mesh
     """Fails if the mesh check, handed the report of a mesher that makes the engine's mesh, passes
     a report missing a promised group, or holding no element of it, though the region map holds
     every one; or fails without naming the group in its verdict; or passes a whole report without recording it
-    beside the region map and the mesh (mesh.md § 2: "Where its stage makes the engine's mesh
-    and writes its report, the check holds the report to the handed groups by the one rule"; § 3:
-    "A mesher hands every promised group, so its report gives each")."""
+    beside the region map and the mesh."""
     whole, lacking = tmp_path / "whole", tmp_path / "lacking"
     whole.mkdir(), lacking.mkdir()
     result, verdict, outputs = mesh_check(whole, REGIONS, report=REPORT)
@@ -385,9 +359,7 @@ def test_each_piece_is_carried_onto_the_one_shape_of_its_centre_and_measure_and_
     """Fails if a group's piece is carried by its order rather than by its centre and measure; or
     carried where it is the same as none of Netgen's shapes, or as more than one, rather than
     refused naming it with its values; or a shape within the tolerance at the geometry's extent is
-    not the same, or one beyond it is (mesh.md § 3: "Each group is carried onto Netgen's shapes
-    from `groups.json` by its pieces' centre and measure, never by their order"; "A piece that
-    matches none, or more than one, is refused, naming it")."""
+    not the same, or one beyond it is."""
     from femkit.programs.stages import carry
     extent = 2 ** 0.5
     names, problems = carry.carried(SQUARE, NETGEN, 1e-9, extent)
@@ -410,9 +382,7 @@ def test_a_materials_properties_are_the_lists_each_value_a_quantity_naming_no_pa
     a dataset's value outside its property's dimension, one that does not read, one naming a
     definition — a material cites nothing — or a range whose unit does not read is not a finding
     at it; or if a range of other than two bounds under one unit passes, or its finding is at
-    another key than the range's (materials.md § 1: "only the property list names a material
-    property"; § 3; § 4: "every value's unit, read by the one unit grammar"; projects.md § 3;
-    core.md §§ 2, 11)."""
+    another key than the range's."""
     kit.rewrite(slab / LOW, "value = 1", 'value = {value = 1, unit = "m"}')
     (slab / LOW).write_text((slab / LOW).read_text() + '\n[properties.conductivity.mine]\n'
                             'value = 1\nconvention = "real"\nsource = "s"\nrange = "all"\n')
@@ -434,8 +404,7 @@ def test_a_materials_properties_are_the_lists_each_value_a_quantity_naming_no_pa
 
 def test_a_dataset_missing_a_stated_field_is_a_finding_at_that_fields_key(slab):
     """Fails if a dataset that does not state its convention, its source or its range is not a
-    finding at each missing key (materials.md § 3: "These are `stated` fields: a dataset being
-    written may lack them, a finding of `project check`")."""
+    finding at each missing key."""
     for line in ('convention = "real"\n', 'range = "all"\n'):
         kit.rewrite(slab / HIGH, line, "")
     kit.rewrite(slab / HIGH, 'source = "the layered capacitor', '# source = "the layered capacitor')

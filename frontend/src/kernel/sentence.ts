@@ -1,14 +1,14 @@
-// The server's sentences (web.md § 9.1): a refusal's and a finding's sentence comes as its template
-// and its values (core.md § 12) — each value drawn from its pieces, a piece set apart drawn as code,
-// never found by splitting the sentence on backticks — and a text of femkit's own, a word of femkit's
-// between backticks drawn as code: one renderer for every place that draws a sentence.
+// The server's sentences: a refusal's and a finding's sentence comes as its template and its values
+// — each value drawn from its pieces, a piece set apart drawn as code, never found by splitting the
+// sentence on backticks — and a text of femkit's own, a word of femkit's between backticks drawn as
+// code: one renderer for every place that draws a sentence.
 import bundle from "../generated/bundle.json";
 import type { Sentence } from "../generated/schemas";
 
 export interface Piece { code: boolean; text: string }
 
-/** A placeholder of the core's grammar, `{name}` (core.md § 2.1), as the bundle carries the server's
- *  grammar (web.md § 8.1): its name is the first group. */
+/** A placeholder of the core's grammar, `{name}`, as the bundle carries the server's grammar: its
+ *  name is the first group. */
 export const PLACEHOLDER = new RegExp(bundle.grammar.placeholder, "g");
 
 /** Words of femkit's own — a template's, a help's, a word of the declaration — each part between

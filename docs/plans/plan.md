@@ -163,7 +163,8 @@ The one list of what comes next. Updated at every step:
 an item done is struck from it the moment it lands; an item that waits names
 what it waits for. Each item's design stands in its entry below.
 
-1. [ ] **18b**, H, and **17**, slice 4; then **18**, slice 5; **18c**, the
+1. [ ] **16b**, the documents and the notes in code held to their rules;
+   then **18b**, H, and **17**, slice 4; then **18**, slice 5; **18c**, the
    science checks; **18d**, axisymmetric electrostatics.
 2. [ ] **19 J, 20 V, 21 G's remainder** (2 and 2b with it), then **R3**
    with 14m's drift.
@@ -291,6 +292,25 @@ has not given yet; such an item is built only after it.
       `test_person.py`'s observe and translate runners), where
       `test_elmer.py` takes it from the run layer's table.
     S.
+
+**The documents and the notes in code, held to their rules**
+
+16b. [ ] Every document held to `docs/README.md` §§ 2–3, above all D4, D5
+    and E1, one document at a time; among them, the documents naming the
+    earlier tool as an origin: `design.md`'s execution row and the index's
+    lines of the ADRs. With it, every note in code that states a tool's
+    behaviour without the tool's version is held to `conventions.md` § 3.
+    Among them:
+    - the `killed` notes of `elmer.toml` and `ngsolve.toml`, GCC's and
+      NVCC's words, and `test_bootstrap.py`'s `NVCC_KILLED`;
+    - the `killed` field's description and notes in
+      `definitions/models.py`;
+    - `elmer/parser.py`'s module note;
+    - `definitions/meshers.py`'s `keeps_shared`, and the converters
+      `elmergrid.toml` and `readgmsh.toml`;
+    - `stages/carry.py`;
+    - `programs.toml`'s timing of a definitions run.
+    M.
 
 **The translation, the rest (T)**
 
@@ -656,10 +676,8 @@ reaches read against its code by the review with nothing left differing.
   `envs.md` §§ 2.1 and 2.2, `projects.md` § 7's demo, project folder and
   trash entry, `web.md` § 4's server) and chapter 7's of the card words give way to
   them; `jobs.md` § 5.1's lists of a run's records, which the format pages
-  render; the contracts'
-  dated quotes of the person moved to the ADRs that record them (docs/README
-  D4); the "newest finished run" of ADRs 0022 and 0025's status lines brought
-  to the one wording, the newest run, which must be finished.
+  render; the "newest finished run" of ADRs 0022 and 0025's status lines
+  brought to the one wording, the newest run, which must be finished.
 - **The manual**, brought along by each slice: a field's formula and data,
   and chapter 2's templates with `charged_square` among them (slice 4);
   proving an engine on a fresh machine — `formulation verify`, the

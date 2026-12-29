@@ -8,9 +8,9 @@ import { Press } from "./Press";
 import { Sentence } from "./Sentence";
 import "./Issue.css";
 
-// An issue — a finding (web.md §§ 7.4, 9.2): its severity's icon and word, its sentence, where the
-// person opens it — its file, line and key — what would be right, or the choices, and its next
-// steps, each drawn as the action it is. A view that can lead from it to its node gives `OpenIssue`.
+// An issue — a finding: its severity's icon and word, its sentence, where the person opens it — its
+// file, line and key — what would be right, or the choices, and its next steps, each drawn as the
+// action it is. A view that can lead from it to its node gives `OpenIssue`.
 
 /** Where a view leads a finding when the person opens it — its node; none: it leads nowhere. */
 export const OpenIssue = createContext<((issue: schemas.Issue) => void) | null>(null);

@@ -1,4 +1,4 @@
-"""The pytest plugin that writes a tier run's progress log (testing.md § 4.2).
+"""The pytest plugin that writes a tier run's progress log.
 
 One record per result, and one as each test begins, written at once, so the
 log is current while the run goes. A log is emptied only when its last record
@@ -7,7 +7,7 @@ or killed run's records are never wiped. A record that cannot be written is
 counted, and `done` carries the count. A run spread over xdist workers has one
 writer: the process the runner started. Workers stay silent; their results are
 relayed to it, their IDs made plain before anything reads them, and each
-orders its collection from the one file the runner wrote (§ 4.6).
+orders its collection from the one file the runner wrote.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def pytest_addoption(parser):
     parser.addoption("--progress-file", action="store", default=None, help="the tier run's progress log")
     parser.addoption("--progress-run", action="store", default=None, help="the run's ID, given by the runner")
     parser.addoption("--progress-order", action="store", default=None,
-                     help="the recorded failures and durations a spread run is ordered by (testing.md § 4.6)")
+                     help="the recorded failures and durations a spread run is ordered by")
 
 
 def _write(record: dict) -> None:
@@ -101,7 +101,7 @@ def pytest_xdist_node_collection_finished(node, ids):
 
 
 def plain(nodeid: str) -> str:
-    """The ID without xdist's `@group` suffix, which pytest does not accept back (§ 4.6).
+    """The ID without xdist's `@group` suffix, which pytest does not accept back.
 
     The suffix follows the whole ID; an `@` inside a parameter ID (`test_x[a@b]`)
     is followed by its closing bracket and stays.
@@ -111,9 +111,9 @@ def plain(nodeid: str) -> str:
 
 
 def ordered(items: list, recorded: dict) -> list:
-    """The tests that tell most first (§ 4.6): those whose last record failed, then those with no
-    record, then the rest, slowest first. A group (`xdist_group`) is placed as one, by its tests'
-    total time, its tests in their order; ties keep the collection's order."""
+    """The tests that tell most first: those whose last record failed, then those with no record,
+    then the rest, slowest first. A group (`xdist_group`) is placed as one, by its tests' total
+    time, its tests in their order; ties keep the collection's order."""
     failed, durations = set(recorded.get("failed", ())), recorded.get("durations", {})
     units: dict[tuple, list] = {}
     for item in items:
@@ -147,7 +147,7 @@ def pytest_collection_modifyitems(session, config, items):
 
 
 def _reason(report) -> str:
-    """The first of pytest's `E` lines — the exception and its message — else the last line (§ 4.2)."""
+    """The first of pytest's `E` lines — the exception and its message — else the last line."""
     lines = [ln for ln in (report.longreprtext or "").splitlines() if ln.strip()]
     errors = [ln[1:].strip() for ln in lines if ln.startswith("E ")]
     return (errors[0] if errors else lines[-1] if lines else "")[:300]
@@ -179,7 +179,7 @@ def pytest_collectreport(report):
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_logreport(report):
     # A result relayed from a worker carries `node`; its ID loses xdist's group suffix here, first,
-    # so the terminal's summary and pytest's last-failed list read it plain too (§ 4.6).
+    # so the terminal's summary and pytest's last-failed list read it plain too.
     if getattr(report, "node", None) is not None:
         report.nodeid = plain(report.nodeid)
     # The call of every test; a setup that failed or skipped; a teardown that

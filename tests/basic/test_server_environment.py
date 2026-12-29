@@ -1,6 +1,6 @@
-"""The web server (web.md § 4): it runs on the `web` environment, refuses before anything starts
-what its child could not load, says where a server it cannot reach runs, and builds first a page
-older than its sources (§ 3)."""
+"""The web server: it runs on the `web` environment, refuses before anything starts what its
+child could not load, says where a server it cannot reach runs, and builds first a page older
+than its sources."""
 
 from __future__ import annotations
 
@@ -31,8 +31,7 @@ def free_port() -> int:
 def test_the_server_is_refused_while_the_activation_is_unset(verb):
     """Fails if `start` or `foreground` plans a server while `activation.preamble` or
     `activation.command` is unset — its child could not enter the web environment — instead of the
-    refusal every step needing a setting gives, offering `config init`, which asks for them (web.md
-    § 4; config.md § 3.2)."""
+    refusal every step needing a setting gives, offering `config init`, which asks for them."""
     from tests import kit
     from femkit.core.errors import Unstated
     kit.installed("web", outcomes=[])                                   # ready: it declares no check
@@ -45,7 +44,7 @@ def test_an_activation_the_managers_kind_has_no_form_of_is_refused_offering_its_
     """Fails if `serve start` plans a server whose child would enter the web environment by an
     `activation.command` the named manager's kind has no form of, instead of refusing it as `env
     bootstrap` and `study prep` do, offering each of the kind's forms as the `config set` that
-    writes it (web.md § 4; envs.md § 3.8)."""
+    writes it."""
     from tests import kit
     from femkit.core.errors import UsageError
     from femkit.envs.manager import resolve
@@ -64,9 +63,8 @@ A_SHADOW = "raise SystemExit('the person\\'s own package was imported in femkit\
 def test_femkits_own_program_imports_femkit_whatever_python_path_the_person_set(tmp_path):
     """Fails if femkit's own program — the server's supervisor, its child, a check program — started
     the one way femkit starts them, takes a module from the person's own `PYTHONPATH` in place of
-    femkit's; the `femkit` command exports no path, so nothing else keeps it out (envs.md § 5.5:
-    "the clean start with the checkout alone as its `PYTHONPATH`"). The same start with the
-    person's environment as it is shows the shadow would be taken."""
+    femkit's; the `femkit` command exports no path, so nothing else keeps it out. The same start
+    with the person's environment as it is shows the shadow would be taken."""
     import subprocess
     import sys
     from femkit.core import dirs
@@ -85,8 +83,7 @@ def test_femkits_own_program_imports_femkit_whatever_python_path_the_person_set(
 def test_a_project_layout_that_does_not_load_is_refused_before_the_server_starts(definitions):
     """Fails if `start` plans a server whose child could open no project, its layout not loading,
     instead of refusing at once, naming the layout and `schema check` — before it would ask for
-    the environment the child runs on (web.md § 4: "`start` refuses each of these before it detaches";
-    projects.md § 6)."""
+    the environment the child runs on."""
     layout = definitions / "project" / "layout.toml"
     rewrite(layout, 'folder = "physics"', 'folder = "studies"')       # two kinds on one folder
     op = registry.operations()["serve.start"]
@@ -98,8 +95,7 @@ def test_a_project_layout_that_does_not_load_is_refused_before_the_server_starts
 
 def test_a_server_whose_pidfile_another_host_wrote_is_shown_with_that_host():
     """Fails if `status` shows a server another host started as if it listened here — its state
-    read through the machine that observed it, never by its name's text (web.md § 4; core.md
-    § 7)."""
+    read through the machine that observed it, never by its name's text."""
     Pidfile(supervisor=identify(os.getpid()), child=None, host="other-host", listen=Listen(port=8000),
             foreground=False).write()
     row, = run("serve.status", port=8000).servers
@@ -109,8 +105,7 @@ def test_a_server_whose_pidfile_another_host_wrote_is_shown_with_that_host():
 def test_a_servers_pidfile_states_its_shape_and_one_stating_none_does_not_read():
     """Fails if the pidfile a server's supervisor writes does not state its shape, `schema`, or is read
     otherwise than by the one reader of a file femkit writes — one stating no shape, or another,
-    read as if it were this one (core.md § 4: "Every file femkit writes is read back by one reader";
-    "Every such file states its shape (`schema`)")."""
+    read as if it were this one."""
     from femkit.core import persist
     from femkit.server import protocol
     written = Pidfile(supervisor=identify(os.getpid()), child=None, host="h", listen=Listen(port=8000),
@@ -125,7 +120,7 @@ def test_a_servers_pidfile_states_its_shape_and_one_stating_none_does_not_read()
 def test_a_state_table_lacking_a_state_the_code_reads_is_refused_when_it_loads_and_by_schema_check(definitions):
     """Fails if a machine's table that loads by its own rules but lacks a state femkit's code reads
     by name — `m.states.elsewhere` — loads, so the code would first meet the lack while it runs, or
-    `schema check` passes it (core.md § 7: "Closed and total. These are checked when the machine loads")."""
+    `schema check` passes it."""
     table = definitions / "states" / "server.toml"
     for old in ('elsewhere = "', 'state = "elsewhere"', "elsewhere = []", "[actions.elsewhere]", "[refuses.elsewhere]"):
         rewrite(table, old, old.replace("elsewhere", "away"))
@@ -138,8 +133,7 @@ def test_a_state_table_lacking_a_state_the_code_reads_is_refused_when_it_loads_a
 def test_what_stop_does_to_a_stale_server_is_the_tasks_the_table_gives_it(definitions):
     """Fails if what `serve stop` does in a state comes from femkit's code naming the state instead
     of the tasks the server's table gives it — a stale server's files removed, a child it left
-    ended — so a table that gives the state another task changes nothing (core.md § 7: `[tasks]`,
-    `[does]`; web.md § 4)."""
+    ended — so a table that gives the state another task changes nothing."""
     Pidfile(identify(os.getpid()), None, dirs.host(), Listen(port=8000), False).write()   # no lock held: stale
     assert [s.id for s in planned("serve.stop", port=8000)[1].steps] == ["clean"]
     rewrite(definitions / "states" / "server.toml", '"generate", "clean", "listen"', '"generate", "listen"')
@@ -149,7 +143,7 @@ def test_what_stop_does_to_a_stale_server_is_the_tasks_the_table_gives_it(defini
 def test_a_servers_plan_and_refusals_say_what_its_table_says(definitions):
     """Fails if a step of a server's plan, or a state's refusal, is said in words written in code
     rather than its table's — `[tasks]` and `[refuses]`, each placeholder the server's own value —
-    so a table that says it otherwise changes nothing (core.md § 7; web.md § 4)."""
+    so a table that says it otherwise changes nothing."""
     table, clean = definitions / "states" / "server.toml", "clear what the server on {address} left"
     rewrite(table, 'describe = "remove what an ended server left: its files, and its web process"',
             f'describe = "{clean}"')
@@ -174,9 +168,7 @@ def test_serve_builds_a_page_older_than_its_sources_in_one_step_before_it_serves
     than its sources — its generated inputs, as `schema docs` gives them now, changed — so a server
     serves a page built from older sources, and after an update a restart leaves the page old; or
     builds it otherwise than in its first step, the server's task `build`, holding `web build`'s plan,
-    before it listens or restarts: that plan's steps spliced among its own (web.md §§ 3, 4, 12; api.md
-    § 3: "An operation run within another's (§ 2) runs in one step of the outer plan, a step that holds
-    the inner plan")."""
+    before it listens or restarts: that plan's steps spliced among its own."""
     from tests import kit
     from femkit.core.operations import Plan
     from femkit.server import protocol

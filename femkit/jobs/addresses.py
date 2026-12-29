@@ -1,15 +1,13 @@
-"""The jobs launched from this machine (jobs.md § 5.4): every launch leaves an address, one file per
-job in `<state>/jobs/` (config.md § 2), the way a server leaves its pidfile. It holds only where to
-ask whether the job still goes, never a state and never a run: a job's runs are read from its
-folders, its state from its stages' and its own newest start, with that start's end record
-(`folder.RunFolder.job`).
+"""The jobs launched from this machine: every launch leaves an address, one file per job in
+`<state>/jobs/`, the way a server leaves its pidfile. It holds only where to ask whether the job
+still goes, never a state and never a run: a job's runs are read from its folders, its state from
+its stages' and its own newest start, with that start's end record (`folder.RunFolder.job`).
 
 Whether the job an address names still goes is asked of the one test of a job going, handed the
-address (`runs.job_going`; jobs.md § 5.1): until a start record names the process it names, the job
-goes by the address; past that, its newest start with its end record or its cut-off record has
-ended, on every host, and only a start with neither is asked by its process, here; one launched on
-another host cannot be asked from here, and has ended once its start plus its wall has passed
-(`going`).
+address (`runs.job_going`): until a start record names the process it names, the job goes by the
+address; past that, its newest start with its end record or its cut-off record has ended, on every
+host, and only a start with neither is asked by its process, here; one launched on another host
+cannot be asked from here, and has ended once its start plus its wall has passed (`going`).
 
 When a folder that holds job folders moves — a project, a demo — each ended job's address under it
 is relocated, or forgotten for a folder moved to the trash (`moved`). Whether a job still goes under
@@ -29,15 +27,15 @@ from femkit.core.operations import Context
 from femkit.jobs import runs
 
 class How(StrEnum):
-    """How a job goes (jobs.md § 5): in the background; or waited on, in the foreground of a
-    terminal. The one enumeration of these words: every reader compares a member, never a text."""
+    """How a job goes: in the background; or waited on, in the foreground of a terminal. The one
+    enumeration of these words: every reader compares a member, never a text."""
 
     background = "background"
     waited_on = "waited on"
 
 
 class JobAddress(schema.Model):
-    """`<state>/jobs/<id>.json`: one job launched from this machine (jobs.md § 5.4)."""
+    """`<state>/jobs/<id>.json`: one job launched from this machine."""
 
     id: str = Field(description="`<host>-<pid>` for a job here: the file's name")
     how: How = Field(description="how it went: in the background, or waited on in the foreground")
@@ -61,7 +59,7 @@ def write(address: JobAddress) -> Path:
 
 
 def remove(job_id: str) -> None:
-    """An ended job's address removed: the one other write a read makes (api.md § 2)."""
+    """An ended job's address removed: the one other write a read makes."""
     persist.remove(path(job_id))
 
 
@@ -76,13 +74,13 @@ def find(job_id: str) -> schema.Read:
     return schema.read_record(path(job_id), JobAddress)
 
 
-# ------------------------------------------------------------------ under a folder (jobs.md § 5.4)
+# ------------------------------------------------------------------ under a folder
 
 def going(ctx: Context, a: JobAddress) -> bool | None:
     """Whether the job a launch started still goes, by the one test of a job going, handed its address
-    (`runs.job_going`; jobs.md §§ 5.1, 5.4): True, False, or None for one started on another host whose
-    start has no end record or cut-off record, its wall not passed, which cannot be asked from here.
-    What `job list` and a
+    (`runs.job_going`): True, False, or None for one started on another host whose start has no end
+    record or cut-off record, its wall not passed, which cannot be asked from here. What `job list`
+    and a
     move ask of a job launched from this home."""
     return runs.job_going(ctx, Path(a.folder), a.job).going
 
@@ -107,12 +105,13 @@ def under(folder: Path) -> list[JobAddress]:
 def moved(ctx: Context, folder: Path, to: Path, forget: bool = False) -> list[str]:
     """Each ended job's address whose job's folder lies under ``folder``, which moved to ``to``:
     rewritten to its new place under it — or, for a folder moved to the trash, ``to`` its trash entry,
-    forgotten, its address removed, where ``forget`` says so (jobs.md § 5.4) — a step of each move's
-    plan, made once the folder is moved. Whether a job ended is read where its folder lies once moved
-    (`going`), so one launched on another host whose start has its end record or its cut-off record is
-    relocated or forgotten too, and so is one whose wall has passed. A job still going is never
-    touched — a move of a folder one runs in is refused before — nor one launched on another host
-    whose start has neither, its wall not passed, which cannot be asked from here. The IDs of the addresses relocated or forgotten."""
+    forgotten, its address removed, where ``forget`` says so — a step of each move's plan, made once
+    the folder is moved. Whether a job ended is read where its folder lies once moved (`going`), so
+    one launched on another host whose start has its end record or its cut-off record is relocated or
+    forgotten too, and so is one whose wall has passed. A job still going is never touched — a move of
+    a folder one runs in is refused before — nor one launched on another host whose start has neither,
+    its wall not passed, which cannot be asked from here. The IDs of the addresses relocated
+    or forgotten."""
     folder = Path(folder)
 
     def place(path: str) -> str:

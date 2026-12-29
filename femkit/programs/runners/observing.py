@@ -1,24 +1,22 @@
-"""femkit's observe program (models.md §§ 5.2, 10.1): an observables part's `observe.py` run on one
-case's finished solve, in the environment its stage runs in (jobs.md § 1.3), as the observe
-stage's program:
+"""femkit's observe program: an observables part's `observe.py` run on one case's finished solve,
+in the environment its stage runs in, as the observe stage's program:
 
     python observing.py SCRIPT OBSERVE ATTRIBUTES DEFS VALUES RETURNED SHARED ROLE=PATH ...
 
 SCRIPT is the part's script, `observe.py`, which the stage brings, named by the name the project
-layout fixes for it, as the geometry's program is handed the component's (`{part_script}`, workflow.md
-§ 2.1). OBSERVE is the `observe` document folder writing wrote: what the part declares — each
-observable by its name, its function, its declared type and unit, and its `dims` — each set of the
-case's loop; the loop's dimensions, each coordinate on it, in order, with its values in SI; the
-folder of the solve it reads, as its request names it; and the file's provenance, the study and the
-engine among it, held there once as data (workflow.md § 4). ATTRIBUTES is the attributes document
-folder writing derived beside it: the one store's attributes of the file — its shape and its
-provenance, the case's point spelt in its file's form — of each observable and of each coordinate,
-each a table by the store's names (models.md § 3). DEFS is the run's copy of the stage's values document,
-`values.json`: at each set — one, unnamed, where it has none — what the script reads under `defs`
-(translation.md § 9). SHARED is the run's record of what it took, `shared.json`, by the name the run
-layer's catalogue gives it, a run fact handed as every run record is. Each ROLE=PATH is a file the run
-shares, by its role: `outputs.<role>`, the files the solve's form says it writes; `forms.<form>`, each
-standard form the part takes; `report`, the engine's mesh report the solve read.
+layout fixes for it, as the geometry's program is handed the component's (`{part_script}`). OBSERVE is
+the `observe` document folder writing wrote: what the part declares — each observable by its name, its
+function, its declared type and unit, and its `dims` — each set of the case's loop; the loop's
+dimensions, each coordinate on it, in order, with its values in SI; the folder of the solve it reads,
+as its request names it; and the file's provenance, the study and the engine among it, held there once
+as data. ATTRIBUTES is the attributes document folder writing derived beside it: the one store's
+attributes of the file — its shape and its provenance, the case's point spelt in its file's form — of
+each observable and of each coordinate, each a table by the store's names. DEFS is the run's copy of
+the stage's values document, `values.json`: at each set — one, unnamed, where it has none — what the
+script reads under `defs`. SHARED is the run's record of what it took, `shared.json`, by the name the
+run layer's catalogue gives it, a run fact handed as every run record is. Each ROLE=PATH is a file the
+run shares, by its role: `outputs.<role>`, the files the solve's form says it writes; `forms.<form>`,
+each standard form the part takes; `report`, the engine's mesh report the solve read.
 
 Of a solve that ran its case's loop, each file of a set is handed below it, `SET/ROLE=PATH`.
 
@@ -26,23 +24,23 @@ It adds what only the run knows: each group's `regions` under `defs.engine.group
 — and writes DEFS whole again, the values document its scripts read, a record of the run's own. It
 builds `case` for each set — `case.run`, the solve's run, from the run's `shared.json`, the set's
 folder in it where the case has a loop; `case.study`; `case.forms["<form>"]`, each standard form's
-file — puts each zip module of the project's the stage carries on Python's path (models.md § 2),
-imports the part's script once and calls each observable's function with `case` at each set,
-`project.definitions` bound to that set's values by the one binding function, each call within the
-time limit its entry in `programs.toml` states, which femkit's zip hands it — each by the one way
-femkit's runners run the person's Python (`binding`: `bound`, `loaded`, `within`) — held by
-the one check of a typed value (`store.checked`); then each observable over the loop's dimensions,
-then its own (models.md § 10.1), held to one set of coordinates along each dimension two of them lie
-over (`store.one_set`; models.md § 5.2). With none refused it writes VALUES through the one store's
-writer, each observable with its attributes and each of its coordinates with its own — the loop's
-first, in order, then its own — the file's attributes those its attributes document gives and the
-SHA-256 of the script it ran; it writes RETURNED, a `returned` document — each refusal, the observable and why,
-a sentence written whole (core.md § 12) — which the generic check of declared outputs reads.
-It exits 0 when it ran through, whatever its functions did; a malformed call exits 2.
+file — puts each zip module of the project's the stage carries on Python's path, imports the part's
+script once and calls each observable's function with `case` at each set, `project.definitions` bound
+to that set's values by the one binding function, each call within the time limit its entry in
+`programs.toml` states, which femkit's zip hands it — each by the one way femkit's runners run the
+person's Python (`binding`: `bound`, `loaded`, `within`) — held by the one check of a typed value
+(`store.checked`); then each observable over the loop's dimensions, then its own, held to one set of
+coordinates along each dimension two of them lie over (`store.one_set`). With none refused it writes
+VALUES through the one store's writer, each observable with its attributes and each of its
+coordinates with its own — the loop's first, in order, then its own — the file's attributes those its
+attributes document gives and the SHA-256 of the script it ran; it writes RETURNED, a `returned`
+document — each refusal, the observable and why, a sentence written whole — which the generic check
+of declared outputs reads. It exits 0 when it ran through, whatever its functions did; a malformed
+call exits 2.
 
 A program run in the stage's job with `documents.py`, `store.py`, the binding function and the
-message renderer, `sentence.py`, travelling with it (framework.md § 1): the standard library, what
-that environment provides, and those.
+message renderer, `sentence.py`, travelling with it: the standard library, what that environment
+provides, and those.
 """
 
 import os
@@ -57,14 +55,14 @@ from femkit.programs.runners import binding
 
 #: The time limit of each call into the person's functions, in seconds, as `programs.toml` states
 #: it for this program, its one home: handed with the run by femkit's zip, which starts this program
-#: with it as `TIME_LIMIT` (jobs.md § 1.1) — never by a document of its stage's, so an edit to it
-#: makes no observe stage anew (workflow.md § 4).
+#: with it as `TIME_LIMIT` — never by a document of its stage's, so an edit to it makes no
+#: observe stage anew.
 LIMIT = globals().get("TIME_LIMIT")
 
 
 def case_of(doc: dict, took: str, shared: dict[str, str], one: dict) -> types.SimpleNamespace:
-    """The one object each function is handed at the set ``one`` (models.md § 5.2): the solve's run,
-    read from the run's record of what it took, ``took``; the study; each standard form's file."""
+    """The one object each function is handed at the set ``one``: the solve's run, read from the
+    run's record of what it took, ``took``; the study; each standard form's file."""
     record = documents.read(took, documents.SHARED)
     solve_run = next((s["run"] for s in record["shares"] if s["folder"].endswith("/" + doc["solve"])), None)
     if solve_run is not None and one["name"]:
@@ -77,7 +75,7 @@ def case_of(doc: dict, took: str, shared: dict[str, str], one: dict) -> types.Si
 
 def regions(held: dict, shared: dict[str, str]) -> dict:
     """``held``, a set's values under `defs`, with each group's `regions` under `defs.engine.groups`
-    from the engine's mesh report the run shares (translation.md § 9): what only the run knows."""
+    from the engine's mesh report the run shares: what only the run knows."""
     groups = held.get(documents.ENGINE, {}).get("groups")
     if not groups or "report" not in shared:
         return held
@@ -89,10 +87,10 @@ def regions(held: dict, shared: dict[str, str]) -> dict:
 
 def over_loop(at_each: list, loop: list[dict], kind: str):
     """An observable's values at each set, in order, as one array over the loop's dimensions, then its
-    own (models.md § 10.1): each loop dimension's coordinates, in order; what a function returned at
-    one set, a number or an array over its own dimensions, at that set's place."""
+    own: each loop dimension's coordinates, in order; what a function returned at one set, a number
+    or an array over its own dimensions, at that set's place."""
     # inside: xarray only the environment a run enters provides; the basic tier runs this program on the
-    # control environment's Python (testing.md § 4)
+    # control environment's Python
     import numpy
     import xarray
     shape = [len(d["coordinates"][0]["values"]) for d in loop]
@@ -110,8 +108,8 @@ def over_loop(at_each: list, loop: list[dict], kind: str):
 def coordinates_of(doc: dict, o: dict, attributes: dict) -> dict:
     """Each coordinate of the observable ``o``, in order — each of the loop's, its dimensions' and each
     dimension's coordinates' order, then each of its own `dims` — with the one store's attributes of
-    it, as its attributes document holds them (models.md § 3): what the writer puts on each
-    coordinate, and writes as its `coordinates` in that order."""
+    it, as its attributes document holds them: what the writer puts on each coordinate, and
+    writes as its `coordinates` in that order."""
     names = [c["name"] for d in doc["loop"] for c in d["coordinates"]] + list(o.get("dims") or {})
     return {name: attributes["coordinates"][name] for name in names}
 

@@ -3,9 +3,9 @@
     python -P -m femkit.programs.engines.elmer.checks.mesh WORK
 
 Summary quantities, from ElmerGrid's `mesh.header`: nodes, elements, boundary_elements; its
-version entry, Elmer's, as `ElmerSolver -v` states it — the Elmer this check ran
-(envs.md § 6.4). Its time limit is its check's, stated once in the environment's file: no
-command it starts states one of its own.
+version entry, Elmer's, as `ElmerSolver -v` states it — the Elmer this check ran. Its
+time limit is its check's, stated once in the environment's file: no command it starts
+states one of its own.
 """
 
 from __future__ import annotations

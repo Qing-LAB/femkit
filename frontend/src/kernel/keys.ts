@@ -1,6 +1,6 @@
-// The keys (web.md §§ 8.1, 9.1, 11): each shortcut the declaration gives bound to the page's command it
-// runs, for whatever element is open, or has the keyboard's focus — a tab strip's arrows, a card's
-// Enter and Space — an element says what it does on a command, never which key it answers.
+// The keys: each shortcut the declaration gives bound to the page's command it runs, for whatever
+// element is open, or has the keyboard's focus — a tab strip's arrows, a card's Enter and Space — an
+// element says what it does on a command, never which key it answers.
 
 import * as React from "react";
 import type { Page } from "../generated/schemas";

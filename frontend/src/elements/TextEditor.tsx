@@ -36,18 +36,18 @@ import { Issues } from "./Issue";
 import { Key, written } from "./Key";
 import "./TextEditor.css";
 
-// A file's text (web.md § 9.2; ADR 0024): one element on CodeMirror 6, through this thin wrapper of
-// the page's own — read-only where the file is shown, editable where the person edits it, by the
-// save its file carries. Read in the language the declaration names for the file's name; its colours
-// the tokens'. Each finding the server gives is at its line and key: the key underlined, the line
-// marked by its severity, its sentence and what would be right beneath it — CodeMirror's diagnostics,
-// fed the findings as they are. Each key's help on hover, and the keys the file may hold and each
-// key's allowed values offered as the person types — all from the file's keys alone: a part's own
-// file its node's, a script its own, the names under `defs` it can read, at the chain written after
-// `defs.` (`chainAt`); nothing is typed for them, and the text is exactly what was typed. Search, line numbers, folding and the
-// keyboard are CodeMirror's own, and its undo while typing; femkit never undoes a saved file. The
-// save is the file's own action, carried through the action machine docked beside the workspaces:
-// its plan — the change's impact — shown first and marked on the diagrams, applied with its digest.
+// A file's text: one element on CodeMirror 6, through this thin wrapper of the page's own — read-only
+// where the file is shown, editable where the person edits it, by the save its file carries. Read in
+// the language the declaration names for the file's name; its colours the tokens'. Each finding the
+// server gives is at its line and key: the key underlined, the line marked by its severity, its
+// sentence and what would be right beneath it — CodeMirror's diagnostics, fed the findings as they are.
+// Each key's help on hover, and the keys the file may hold and each key's allowed values offered as the
+// person types — all from the file's keys alone: a part's own file its node's, a script its own, the
+// names under `defs` it can read, at the chain written after `defs.` (`chainAt`); nothing is typed for
+// them, and the text is exactly what was typed. Search, line numbers, folding and the keyboard are
+// CodeMirror's own, and its undo while typing; femkit never undoes a saved file. The save is the file's
+// own action, carried through the action machine docked beside the workspaces: its plan — the change's
+// impact — shown first and marked on the diagrams, applied with its digest.
 
 /** How a language finds its keys: where a key stands at a place in the text — the whole word with
  *  ``whole`` — among the file's ``keys``; and whether a place is a chain of names, which offers a table
@@ -312,7 +312,7 @@ export function TextEditor({ file, keys = [], issues, line }: {
   const typed = edit?.text;
   const begin = () => { setEditing(true); requestAnimationFrame(() => view.current?.focus()); };
   const reload = () => { forget(file.address); setEditing(true); changed(); };
-  // The save's one value to fill is the text (web.md § 2.2, `NodeFile.save`): what was typed, given it.
+  // The save's one value to fill is the text (`NodeFile.save`): what was typed, given it.
   const how = { values: Object.fromEntries((save?.fills ?? []).map((f) => [f.field, typed ?? ""])), docked: true,
                 done: (ok: boolean) => { if (ok) forget(file.address); } };
   return (

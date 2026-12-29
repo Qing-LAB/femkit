@@ -2,9 +2,9 @@ import { Fragment } from "react";
 import { Press } from "./Press";
 import "./Trail.css";
 
-// A trail of steps (web.md §§ 2.2, 9.2), a primitive — the breadcrumb's: each step that leads somewhere a
-// press back there, each other where the page stands, the last the page itself; the separator between
-// two. Its words are its owner's.
+// A trail of steps, a primitive — the breadcrumb's: each step that leads somewhere a press back
+// there, each other where the page stands, the last the page itself; the separator between two. Its
+// words are its owner's.
 
 export interface Step { key: string; label: string; title?: string; go?: () => void }
 

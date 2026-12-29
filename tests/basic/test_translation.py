@@ -1,8 +1,7 @@
-"""The translation, slice 1 (ADR 0027; workflow.md §§ 1, 2; models.md § 9.1; mesh.md §§ 1, 2, 3):
-every parser held to the one API by its declared fixtures; femkit's renderer of a form and its
-check, a miss femkit's defect; a converter's check, the one check of a report and of a shared piece;
-the generic check of declared outputs. On copies of the templates, and on the stage programs run as a job runs
-them."""
+"""The translation: every parser held to the one API by its declared fixtures; femkit's renderer of a
+form and its check, a miss femkit's defect; a converter's check, the one check of a report and of a
+shared piece; the generic check of declared outputs. On copies of the templates, and on the stage programs
+run as a job runs them."""
 
 from __future__ import annotations
 
@@ -32,7 +31,7 @@ from tests.kit import laplace, this_machine  # noqa: F401 -- fixtures
 
 def _parsers() -> list[tuple[str, object]]:
     """Each engine's parser, as its `engine.toml` names it and its one loader imports it, by the
-    engine (models.md § 9.1; translation.md § 3)."""
+    engine."""
     return sorted((engine, e.parser_module) for engine, e in kit.shipped("engines").items())
 
 
@@ -45,12 +44,12 @@ def _write_fixtures(given: str = "lines"):
 
 
 def _definition(engine: str):
-    """The engine ``engine``, as its one loader returns it (translation.md § 3)."""
+    """The engine ``engine``, as its one loader returns it."""
     return kit.shipped("engines")[engine]
 
 
 def _units() -> dict[str, str | None]:
-    """Each key femkit declares, with the unit of its value, as the load check reads them (translation.md § 4)."""
+    """Each key femkit declares, with the unit of its value, as the load check reads them."""
     from femkit.definitions.engines import declared
     keys = {t: k for t, k in kit.shipped("keys").items() if k.declared == "formulation"}
     formulation = kit.shipped("formulations")["electrostatics"]
@@ -115,7 +114,7 @@ MESHES = {"elmer": "mesh", "ngsolve": "mesh.vol"}
 def _written(engine: str, held: dict) -> tuple[form.WriterInput, form.Form, dict]:
     """What the match gives the engine's write for the case's lines ``held``, its mesh read by the name
     its route gives it, the form it writes, and the text femkit renders of it, checked — prep's own
-    calls (models.md § 9.1)."""
+    calls."""
     d = _definition(engine)
     h = kit.matched(engine, held, mesh=MESHES[engine]).writer_input
     f = d.parser_module.write(h)
@@ -147,14 +146,12 @@ def _named(f: form.Form, group: str) -> bool:
 @pytest.mark.parametrize("engine,fixture", _write_fixtures(),
                          ids=lambda v: v if isinstance(v, str) else v.given["lines"])
 def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
-    """Fails if a parser's `write`, handed what the match gives for the case its fixture states — the
-    one case every parser's write fixture names, held once, its mesh by the name the engine's route
-    gives it —
-    beside it the engine's fixed lines and declared defaults — returns a form femkit's check refuses,
-    or one whose sections lack an entry its fixture says they hold: for Elmer, `surface_charge`
-    written with the charge it is handed and `normal_flux` negated, as measured 2026-11-29 — Elmer's
-    `Surface Charge Density = s` holding n . D = -s (models.md § 9.1: "for `write`, a case's lines,
-    which the match gives the write, and the entries its form must hold"; § 6.1)."""
+    """Fails if a parser's `write`, handed what the match gives for the case its fixture states —
+    the one case every parser's write fixture names, held once, its mesh by the name the engine's
+    route gives it — beside it the engine's fixed lines and declared defaults — returns a form
+    femkit's check refuses, or one whose sections lack an entry its fixture says they hold: for
+    Elmer, `surface_charge` written with the charge it is handed and `normal_flux` negated, as
+    measured with Elmer 26.2 — Elmer's `Surface Charge Density = s` holding n . D = -s."""
     held = json.loads((Path(parsing.__file__).parent / "fixtures" / fixture.given["lines"]).read_text(encoding="utf-8"))
     _, f, _ = _written(engine, held)
     lines = {m.heading: [e.line for e in m.entries] for file in f.files.values() for m in file.members
@@ -171,9 +168,7 @@ def test_every_parser_gives_the_run_status_record_its_fixtures_say(engine, fixtu
     fixture says — the outcome, `finished`, `failed` or `not-converged`, whether each solve
     converged, the values used, and why it failed, a sentence's data — or if the check's verdict
     does not pass exactly a run that did not fail, carrying a failed one's reason whole: the one
-    generic test of every parser over its declared fixtures (models.md § 9.1: "femkit holds every
-    parser to it by one generic test of any parser over the fixtures it declares"; core.md § 12: a
-    program's sentence "reaches femkit's own process whole: its template and its values")."""
+    generic test of every parser over its declared fixtures."""
     from femkit.core.sentence import Sentence
     p = dict(_parsers())[engine]
     held, given = kit.parser_fixtures(engine), fixture.given
@@ -201,12 +196,8 @@ def test_every_parsers_reading_pass_read_on_part_by_part_says_where_the_run_is_a
     stopped, handed what that pass carried — leaves a record that says otherwise where the run is
     than one pass over the same bytes from the start: the solver phase underway, how many are done,
     the last done, the last iteration, the first error, whether it ended and ended well, when it
-    began and when it ended — or, read whole, other moments than its records' (models.md § 9.1: "so
-    the parts read one after another say where the run is as one pass over it does"; "when it began
-    and when it ended, by the times the engine's records hold, where they hold one, as the run's
-    messages do and Elmer's log does not"; jobs.md § 4.3: "Each pass reads only what each file
-    gained since, takes up the parser's reading where it stopped"). The files grow by a stride of
-    bytes, so most passes fall inside a line, as a wake falls."""
+    began and when it ended — or, read whole, other moments than its records'. The files grow by a
+    stride of bytes, so most passes fall inside a line, as a wake falls."""
     p, held, given = dict(_parsers())[engine], kit.parser_fixtures(engine), fixture.given
     names = {"log": "run.log", "messages": "messages.jsonl"}
     run = {k: (held / given[k]).read_bytes() for k in names if k in given}
@@ -245,7 +236,7 @@ def test_the_solves_check_finds_each_value_the_engine_used_by_the_one_key_its_ro
     spells its section and keyword as the input does — Elmer's `Boundary Condition 2`, `Potential`,
     which its echo reports lower-cased; NGSolve's tables' heading and key, which femkit's library
     reports in the run's messages: each side spells the one key by `parsing.used`, which alone
-    lower-cases (models.md § 9.1: "the one `used` key … holds for both engines")."""
+    lower-cases."""
     p = dict(_parsers())[engine]
     row = {"handle": "condition:right:value", "section": section, "keyword": keyword, "default": None, "asked": "1.0"}
     documents.write(str(tmp_path / "parameters.json"), "parameters", documents.make("parameters", rows=[row]))
@@ -258,8 +249,7 @@ def test_the_solves_check_finds_each_value_the_engine_used_by_the_one_key_its_ro
 
 def test_every_parser_declares_fixtures_of_each_of_its_functions():
     """Fails if a parser declares no fixture of its write, its status or its read — what it must
-    expose to the person unproven (models.md § 9.1: "for `write`, a handed case and the entries its
-    form must hold; for `status`, a log …; for `read`, result files …")."""
+    expose to the person unproven."""
     for engine, p in _parsers():
         assert {f.function for f in p.FIXTURES} >= {"write", "status", "read"}, engine
 
@@ -268,9 +258,8 @@ def test_every_parser_declares_fixtures_of_each_of_its_functions():
 
 def test_an_empty_route_is_refused_when_it_loads_at_its_key(definitions):
     """Fails if an engine's route to the mesh that holds no stage loads, or its refusal names another
-    key than the route's: each stage is its own, and no route places the mesh inside another
-    (definitions.md § 4: "A route has at least one stage. A route that is empty is refused when it
-    loads, at its key")."""
+    key than the route's: each stage is its own, and no route places the mesh
+    inside another."""
     kit.rewrite(definitions / "engines" / "elmer" / "engine.toml",
                 'stages = [{ kind = "mesh", tool = "gmsh" }, { kind = "convert", tool = "elmergrid" }]',
                 "stages = []")
@@ -285,8 +274,7 @@ def test_a_solves_record_keeps_every_key_of_the_case_whatever_the_person_named_i
     """Fails if a solve's record leaves out what the case names — a body the person named `origin`
     or `schema` — beside the sentence femkit writes beside each value and the form's schema, which it
     leaves out: that body's material would then be no part of the record, and a change to it would
-    make no solve anew, its old run used (workflow.md § 4: "its documents … with its whole content";
-    "no sentence of femkit's, and no … schema version of femkit's")."""
+    make no solve anew, its old run used."""
     eps = {"relative_permittivity": 2.0}
     held = form.recorded(_writer_input(bodies={"domain": eps, "origin": eps, "schema": eps}))
 
@@ -312,9 +300,7 @@ def _elmer():
 def test_the_rendered_input_writes_each_origin_directly_above_its_line_and_passes_the_check():
     """Fails if femkit's renderer does not write each handed value's origin as a comment directly
     above the line spelling it — one comment, each origin in turn, above a line spelling two values,
-    the element's family and its degree — or its check refuses an input rendered whole (models.md
-    § 9.1: "its origin written as a comment directly above it … one comment line, each value's
-    origin in turn where the line spells several")."""
+    the element's family and its degree — or its check refuses an input rendered whole."""
     d, p = _elmer()
     h = _writer_input()
     f = p.write(h)
@@ -330,9 +316,7 @@ def test_the_rendered_input_writes_each_origin_directly_above_its_line_and_passe
 
 
 def test_a_renderer_dropping_a_line_is_femkits_defect():
-    """Fails if a rendered text missing a line femkit's list holds passes the check (models.md
-    § 9.1: "a renderer's bug leaves no trace in what it failed to write, so only two sources
-    compared see a line dropped"; § 13: defect, exit 1)."""
+    """Fails if a rendered text missing a line femkit's list holds passes the check."""
     d, p = _elmer()
     h = _writer_input()
     f = p.write(h)
@@ -345,9 +329,7 @@ def test_a_renderer_dropping_a_line_is_femkits_defect():
 
 def test_a_writer_leaving_a_value_unspelled_or_stating_an_output_file_is_femkits_defect():
     """Fails if the check passes a form that spells no entry of a handed value it names, or one
-    stating an entry the engine's definition says no input states — Elmer's `Output File`
-    (models.md § 9.1: "Each parameter it handed … is spelled by an entry. None is dropped
-    silently"; "Every Elmer input sets `Results Directory "results"`, and sets no `Output File`")."""
+    stating an entry the engine's definition says no input states — Elmer's `Output File`."""
     d, p = _elmer()
     h = _writer_input()
     f = p.write(h)
@@ -369,8 +351,7 @@ def test_a_form_leaving_out_a_file_its_engine_declares_a_solve_writes_is_femkits
     """Fails if the check passes a form whose `writes` leaves out an artifact type the engine's
     definition declares a solve of its formulation writes: the graph wires a solve's outputs from
     that declaration, with no input written, so a form saying less would hand the solve's check a
-    file it never wrote (models.md § 9.1: "the files the form says the solve writes to those it
-    declares a solve of the formulation writes, each of them and none other"; workflow.md § 2.1)."""
+    file it never wrote."""
     d, p = _elmer()
     h = _writer_input()
     silent = dataclasses.replace(p.write(h), writes=())
@@ -394,9 +375,7 @@ def test_ngsolves_rendered_tables_parse_and_hold_each_value_where_its_parameters
     """Fails if NGSolve's tables, rendered by femkit's renderer from its parser's form, do not parse
     as TOML; if a parameters row's value is not held under its key in the section its row names, as
     the tables spell it — the key femkit's library reports it used by; or if a group's origin is not
-    written directly above the heading that names the group (models.md § 9.1: "Each parameters row
-    names its value by its section and its key"; "each value's origin written as a comment directly
-    above it")."""
+    written directly above the heading that names the group."""
     d, _, h, f = _ngsolve()
     rendered = solving.render(f, h)
     solving.check(h, f, rendered, d)
@@ -435,7 +414,7 @@ def _write(path: Path, kind: str, **fields) -> str:
 
 def _reason(work: Path) -> dict:
     """The reason a stage's check wrote into its run's `checked.json`: its code, and its sentence's
-    data, each value by its name (jobs.md § 5.1; core.md § 12)."""
+    data, each value by its name."""
     return json.loads((work / "checked.json").read_text(encoding="utf-8"))["reason"]
 
 
@@ -445,9 +424,9 @@ def _report(groups: dict) -> dict:
 
 def _converter_check(tool: str, work: Path, status: str = "0", **named: str) -> subprocess.CompletedProcess:
     """The converter ``tool``'s check run in ``work`` by the line its declaration gives
-    (`catalogue.converters`; mesh.md § 3): `{python}` the control python, `{zip}` femkit's zip as
-    a stage's job holds it (`kit.staged`), each other placeholder the file ``named`` names for it, its
-    command's exit status ``status``."""
+    (`catalogue.converters`): `{python}` the control python, `{zip}` femkit's zip as a stage's job
+    holds it (`kit.staged`), each other placeholder the file ``named`` names for it, its command's
+    exit status ``status``."""
     line = catalogue.converters(kit.ctx())[tool].check
     (program,) = [w for w in line if not w.startswith("{")]
     zip_, _ = kit.staged(program, work)
@@ -458,8 +437,8 @@ def _converter_check(tool: str, work: Path, status: str = "0", **named: str) -> 
 
 
 def _handed_document(tool: str, groups: dict, dimension: int = 2) -> dict:
-    """The `handed` document a conversion by ``tool`` is given (geometry.md § 5.1; mesh.md § 3): ``groups``,
-    and the levels its declaration keeps a shared piece at, `keeps_shared`."""
+    """The `handed` document a conversion by ``tool`` is given: ``groups``, and the levels its declaration
+    keeps a shared piece at, `keeps_shared`."""
     kept = catalogue.converters(kit.ctx())[tool].kept_shared(dimension)
     return documents.make("handed", dimension=dimension, groups=groups, keeps_shared=kept, tool=tool)
 
@@ -471,8 +450,7 @@ SQUARE = {name: g["pieces"] for name, g in kit.square_built(bottom_a=True)["grou
 
 def test_a_report_missing_a_handed_group_fails_the_conversion(tmp_path):
     """Fails if a converter's check passes a report that leaves out a handed group or holds no
-    element of it, or passes one whose command did not exit 0 (mesh.md § 2: "Every handed group
-    must be in the report, with at least one region and one element there")."""
+    element of it, or passes one whose command did not exit 0."""
     (tmp_path / "mesh").mkdir()
     (tmp_path / "mesh" / "mesh.names").write_text("$ left = 1\n")
     (tmp_path / "handed.json").write_text(json.dumps(_handed_document("elmergrid", {"left": 1, "right": 1})))
@@ -494,9 +472,9 @@ def test_a_report_missing_a_handed_group_fails_the_conversion(tmp_path):
     assert _converter_check("elmergrid", tmp_path, "1", **named).returncode == 1
 
 
-#: B1's cases (geometry.md § 5.1, item 3): the converter; the built geometry's groups; the groups the
-#: report holds, every handed one unless named; and what its check gives — passed, or the code, both
-#: groups, the shared piece as a message calls it by its level, and the converter.
+#: B1's cases: the converter; the built geometry's groups; the groups the report holds, every handed
+#: one unless named; and what its check gives — passed, or the code, both groups, the shared piece as
+#: a message calls it by its level, and the converter.
 HALVES = {"all": [kit.piece(2, 1, (0.25, 0.5), 0.5, [1, 2, 3, 4]), kit.piece(2, 2, (0.75, 0.5), 0.5, [2, 5, 6, 7])],
           "left_half": [kit.piece(2, 1, (0.25, 0.5), 0.5, [1, 2, 3, 4])],
           "right_half": [kit.piece(2, 2, (0.75, 0.5), 0.5, [2, 5, 6, 7])]}
@@ -516,10 +494,7 @@ SHARED_CASES = {
 def test_a_converters_check_fails_two_groups_it_keeps_sharing_a_piece_it_does_not_keep(case, tmp_path):
     """Fails if a converter's check, run as its declaration gives it, passes a mesh in which two groups
     it keeps share a piece at a level its `keeps_shared` leaves out, or fails one it keeps, rather than
-    failing `shared-not-kept` naming both groups, the level and the tool (geometry.md § 5.1, item 3:
-    "Where two groups it keeps share a piece, at a level its `keeps_shared` leaves out, the check
-    fails, `shared-not-kept`, naming both groups, the piece's level and the tool"; "A group that the
-    one rule fails too … is named once, by this")."""
+    failing `shared-not-kept` naming both groups, the level and the tool."""
     tool, groups, lost, gives = SHARED_CASES[case]
     converter = catalogue.converters(kit.ctx())[tool]
     keeps = converter.keeps["2"]
@@ -550,11 +525,11 @@ def test_a_converters_check_fails_two_groups_it_keeps_sharing_a_piece_it_does_no
         assert set(kit.apart(said)) == {*both, piece, tool}
 
 
-# ------------------------------------------------------------------ the solve's groups check (geometry.md § 5.1, item 4)
+# ------------------------------------------------------------------ the solve's groups check
 
-#: The layered capacitor's slab, as its geometry's check writes it (geometry.md § 5): its two layers,
-#: each with its faces — `low` x < 0.5, `high` beyond — its sides, the interface and the four edges of
-#: its top and bottom.
+#: The layered capacitor's slab, as its geometry's check writes it: its two layers, each with its
+#: faces — `low` x < 0.5, `high` beyond — its sides, the interface and the four edges of its top
+#: and bottom.
 SLAB_EDGES = {1: (0.25, 0.0), 2: (0.75, 0.0), 3: (1.0, 0.5), 4: (0.75, 1.0), 5: (0.25, 1.0), 6: (0.0, 0.5),
               7: (0.5, 0.5)}
 SLAB = {"low": [kit.piece(2, 1, (0.25, 0.5), 0.5, [1, 5, 6, 7])], "high": [kit.piece(2, 2, (0.75, 0.5), 0.5, [2, 3, 4, 7])],
@@ -623,12 +598,12 @@ def _all_filled(material: str, high_held: bool = False):
 def _groups_check(project: Path, edit, work: Path, engine: str = "elmer") -> dict:
     """``project`` changed by ``edit``, which returns its built geometry's `groups` document's groups,
     prepped for ``engine``; then its solve's `before`, as its request names it, run on the control python
-    as the solve's run runs it (jobs.md § 2, `before`), once for each set of a run of sets, else once,
-    each in a folder of its own below ``work``: `{zip}` femkit's zip as a job holds it, each file of the
-    stage folder its words name — a set's own from `sets/<name>/`, as its run copies it in, the
-    `on_groups` document as prep wrote it (jobs.md § 5.6) — and `{share:groups.json}` that typed
-    `groups` document. Its verdict, `before.json`, as read, by each set's name; None for the one run of a
-    case with no loop or of a loop the engine runs."""
+    as the solve's run runs it, once for each set of a run of sets, else once, each in a folder of its
+    own below ``work``: `{zip}` femkit's zip as a job holds it, each file of the stage folder its words
+    name — a set's own from `sets/<name>/`, as its run copies it in, the `on_groups` document as prep
+    wrote it — and `{share:groups.json}` that typed `groups` document. Its verdict, `before.json`, as
+    read, by each set's name; None for the one run of a case with no loop or of a loop the
+    engine runs."""
     from femkit.jobs import runs
     built = edit(project)
     issues = kit.run("project.check", project=project.name).issues
@@ -680,13 +655,9 @@ TWO_VALUES = {
 def test_the_groups_check_stops_two_groups_giving_one_piece_two_values(case, tmp_path, this_machine):
     """Fails if the solve's groups check, run as the solve's `before` on what prep wrote, lets two groups
     give one piece two values rather than stopping `two-values` naming both groups, what they set, both
-    values and the set, or stops where the values are equal or the piece is held (geometry.md § 5.1,
-    item 4: "`two-values`, where two groups give one piece two values of one thing at a set … It names
-    both groups, what they set, both values and the set. The same value on both stands"; "A piece some
-    group holds reads no property, so no property is compared there"); or if a set it stops stops
-    another, whose values hold (jobs.md § 5.6: "every set stands alone"); or, in a loop the engine
-    runs, lets the one run's check pass a set after the first that gives one piece two values
-    (geometry.md § 5.1, item 4: "at each set of the case's loop")."""
+    values and the set, or stops where the values are equal or the piece is held; or if a set it
+    stops stops another, whose values hold; or, in a loop the engine runs, lets the one run's check
+    pass a set after the first that gives one piece two values."""
     from femkit.core.sentence import Sentence
     from femkit.programs.documents import OWN_LOOP
     template, edit, engine, gives = TWO_VALUES[case]
@@ -721,10 +692,7 @@ UNASSIGNED = {
 def test_the_groups_check_stops_a_body_piece_no_group_fills_or_holds(case, tmp_path, this_machine):
     """Fails if the solve's groups check passes a body piece where the formulation reads a property that
     no group fills and none holds, rather than stopping `unassigned` naming its body groups and the
-    property, or stops a body group whose every piece another group fills (geometry.md § 5.1, item 4:
-    "`unassigned`, where a piece of a body group, in which the formulation reads a property, takes a
-    material from no group and is held by none. It names the body groups and the properties. So a body
-    group whose every piece another group fills needs no material of its own"; materials.md § 6)."""
+    property, or stops a body group whose every piece another group fills."""
     from femkit.core.sentence import Sentence
     change, gives = UNASSIGNED[case]
     project = kit.copy_template(tmp_path / "projects", "layered_capacitor", "p")
@@ -745,8 +713,8 @@ def test_the_groups_check_stops_a_body_piece_no_group_fills_or_holds(case, tmp_p
     assert (kit.apart(said, "groups"), kit.apart(said, "properties")) == (groups, properties)
 
 
-#: An observable's attributes in the one store, and its file's, as its attributes document hands them
-#: (models.md § 3).
+#: An observable's attributes in the one store, and its file's, as its attributes document
+#: hands them.
 SEEN = {"units": "V", "declared_unit": "V", "long_name": "seen"}
 FILE = {"schema": 3, "study": "s", "point": "", "engine": "elmer", "part": "observables:p"}
 
@@ -754,11 +722,8 @@ FILE = {"schema": 3, "study": "s", "point": "", "engine": "elmer", "part": "obse
 def test_the_observe_program_binds_defs_to_each_set_and_each_groups_regions_from_its_runs_report(tmp_path):
     """Fails if femkit's observe program, started from femkit's zip as a run starts it, does not bind
     `defs` to the set each call is at, or does not add each group's regions from the engine's mesh
-    report its run took under `defs.engine.groups`, writing them into its run's values document
-    (translation.md § 9: "femkit's program binds `defs` to each set's values before it calls a
-    function"; "The run adds what only the run knows ... the run writes the values document its
-    scripts read into its own run folder: prep's, with what the run adds"). The function says what it
-    read by refusing, so no value is written."""
+    report its run took under `defs.engine.groups`, writing them into its run's values document. The
+    function says what it read by refusing, so no value is written."""
     work = tmp_path / "observe"
     work.mkdir()
     started = kit.staged("programs/runners/observing.py", work)
@@ -788,9 +753,8 @@ def test_the_observe_program_binds_defs_to_each_set_and_each_groups_regions_from
 def test_the_observe_program_hands_a_standard_form_by_its_name_whose_name_holds_a_slash(tmp_path):
     """Fails if femkit's observe program, started as a run starts it and handed a standard form by its
     role, `forms.form/nodes` — a form's name holds a `/` — does not hand the person's function
-    `case.forms["form/nodes"]` at a case with no loop, but takes the form's name for a set's
-    (models.md § 5.2: `case.forms["<form>"]`; jobs.md § 5.6: a file below a set's folder is that
-    set's alone). The function says the forms it was handed by refusing, so no value is written."""
+    `case.forms["form/nodes"]` at a case with no loop, but takes the form's name for a set's. The
+    function says the forms it was handed by refusing, so no value is written."""
     work = tmp_path / "observe"
     work.mkdir()
     started = kit.staged("programs/runners/observing.py", work)
@@ -813,7 +777,7 @@ def test_the_observe_program_hands_a_standard_form_by_its_name_whose_name_holds_
 
 def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):
     """Fails if the generic check of declared outputs passes a run whose program's `returned` holds a
-    refusal, naming it (workflow.md § 2.1)."""
+    refusal, naming it."""
     (tmp_path / "nodes.nc").write_bytes(b"x")
     returned = _write(tmp_path / "returned.json", "returned", refused=[{"what": "potential_middle",
                                                                        "why": say("returned None").data()}])
@@ -826,7 +790,7 @@ def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):
                 env={documents.COMMAND_STATUS: "0"}).returncode == 0
 
 
-# ------------------------------------------------------------------ an engine's folder, loaded and checked (translation.md § 8)
+# ------------------------------------------------------------------ an engine's folder, loaded and checked
 
 def _refused(definitions: Path, load=catalogue.engines) -> dict[str, set[str]]:
     """The catalogue's refusal of what ``load`` loads under the test's own copy of the definitions,
@@ -842,11 +806,8 @@ ELMER_MAP, NGSOLVE_MAP = "engines/elmer/formulations/electrostatics.toml", "engi
 
 def test_a_map_no_environment_uses_is_refused_when_it_loads(definitions):
     """Fails if an engine's folder loads that the run layer's table gives no family of environments —
-    an engine whose map nothing would run — or its refusal names another file than its `engine.toml`
-    (translation.md § 8: "the run layer's table gives the engine a family of environments: a map no
-    environment uses is refused"; § 3: "An engine the table gives no family is a map no environment
-    uses, and it is refused when it loads"). NGSolve's row is taken out of the table, its folder kept
-    whole."""
+    an engine whose map nothing would run — or its refusal names another file than its `engine.toml`.
+    NGSolve's row is taken out of the table, its folder kept whole."""
     kit.toml_changed(definitions / "jobs" / "tools.toml", lambda t: t["engines"].pop("ngsolve"))
     assert _refused(definitions) == {"engines/ngsolve/engine.toml": {""}}
     (error,) = _errors(definitions)
@@ -876,16 +837,12 @@ def test_a_key_added_as_data_alone_is_asked_its_complete_rows_by_the_load_check(
     on; if, its rows added as data alone, a physics stating it on a face does not have its line written
     in each engine's input, in its row's section, placed for its face, as prep plans it; if a
     row at a level its kind does not stand on loads; or if a property's `body` row loads stating no
-    placeholder: the load check names each missing or wrong row by its file, its map key and its level
-    (translation.md § 4: "No module writes a key's name, so a new key is data alone"; § 8: "a key
-    that stands on a group, at each level it may stand on that some route of the engine keeps, and at
-    no other level"; "every property's `body` row states its `unspecified`"; § 11: "The load check
-    then asks for a row in every engine that solves its formulation, at each of those levels the
-    engine's routes keep")."""
+    placeholder: the load check names each missing or wrong row by its file, its map key and
+    its level."""
     formulation = definitions / "formulations" / "electrostatics.toml"
     formulation.write_text(formulation.read_text(encoding="utf-8") + FLOATING, encoding="utf-8")
-    # Elmer's routes keep a body and a boundary; NGSolve's, in 3-D, every level (mesh.md § 3); the
-    # kind stands on a boundary and two below.
+    # Elmer's routes keep a body and a boundary; NGSolve's, in 3-D, every level; the kind stands
+    # on a boundary and two below.
     levels = {ELMER_MAP: ("boundary",), NGSOLVE_MAP: ("boundary", "two_below")}
     assert _refused(definitions) == {file: {f"conditions.floating.value.{level}" for level in held}
                                      for file, held in levels.items()}
@@ -917,9 +874,8 @@ def test_a_key_added_as_data_alone_is_asked_its_complete_rows_by_the_load_check(
 def test_a_when_names_a_key_and_a_choice_that_exist_on_every_row(definitions):
     """Fails if a `when` naming a key femkit does not declare, or a choice its key has not, loads on
     any row that may carry one — a map's row, a formulation's default, an engine's default — or is
-    refused elsewhere than at its key, so a row could hold for a choice no case ever makes
-    (translation.md § 8: "its `when`, on every row that has one, names a key and a choice that
-    exist"; § 6.3: a fixed line and a default "may carry `when`")."""
+    refused elsewhere than at its key, so a row could hold for a choice no case
+    ever makes."""
     elmer = definitions / ELMER_MAP
     kit.rewrite(elmer, 'when = { "numerics.solver.kind" = "iterative" }\n',
                 'when = { "numerics.solver.kind" = "iterativ" }\n')                     # the tolerance's row
@@ -945,17 +901,15 @@ def test_a_row_writing_the_keyword_a_fixed_line_or_a_default_writes_in_one_secti
         definitions, file, old, new, at):
     """Fails if a map loads with a row writing the keyword a fixed line or a default writes in the same
     section — two values for one keyword, the engine taking one without a word — or is refused elsewhere
-    than at the row (translation.md § 8: "no row writes the keyword a fixed line or a default writes in
-    the same section, unless the two can never hold for one input … The load refuses it at the
-    row")."""
+    than at the row."""
     kit.rewrite(definitions / file, old, new)
     assert at in _refused(definitions).get(ELMER_MAP, set())
 
 
 def test_schema_check_holds_each_maps_numerics_to_the_studys_schema(definitions):
     """Fails if `schema check` passes a map whose numerics name a choice the study's schema does not
-    declare or leave one of its choices without a row — a choice no engine says what it does with
-    (translation.md § 8: "every key femkit declares … at every choice, has a row")."""
+    declare or leave one of its choices without a row — a choice no engine says what it
+    does with."""
     kit.rewrite(definitions / ELMER_MAP, '"lagrange/*" = { lacks', '"quadratic/*" = { lacks')
     result = kit.run("schema.check")
     found = {(i.subject, kit.apart(i.sentence, "at")[0]) for i in result.issues}
@@ -963,7 +917,7 @@ def test_schema_check_holds_each_maps_numerics_to_the_studys_schema(definitions)
     assert found == {(elmer, 'numerics.element."quadratic/*"'), (elmer, 'numerics.element."lagrange/*"')}, found
 
 
-# ------------------------------------------------------------------ a changed value changes the input (§ 8, test 2)
+# ------------------------------------------------------------------ a changed value changes the input
 
 #: The frame a group of a level below a face is drawn in, a cube: none lies there in a square.
 FRAME = {"two_below": 3, "three_below": 3}
@@ -972,7 +926,7 @@ VALUE = {"surface_charge": 1e-9, "normal_flux": 1e-9, "charge_density": 1e-9, "v
          "tolerance": 1e-10}
 TOLERANCE = ("numerics", "solver", "tolerance")
 #: The row of femkit's own value a value of yours changes: the coordinates' scaling, from the frame's
-#: unit (translation.md § 4, `femkit`).
+#: unit.
 SCALING = ("femkit", "scaling")
 
 
@@ -1045,7 +999,7 @@ def _stating(place: tuple[str, ...], times: int = 1, choice: str | None = None) 
 
 def _lines_of(f: form.Form, given: form.WriterInput, handles: set[str]) -> set[str]:
     """Each line femkit renders for an entry of ``f`` that spells one of ``handles`` — the entry's line
-    and the comment of its origins above it — and each parameters row's line of them (models.md § 9.1)."""
+    and the comment of its origins above it — and each parameters row's line of them."""
     origins = {v.handle: v.origin for v in given.values()}
     (file,) = f.files.values()
     out = set()
@@ -1072,17 +1026,14 @@ def _holding(f: form.Form, handle: str) -> form.Section:
 @pytest.mark.parametrize("engine, place, choices", _changed())
 def test_a_value_you_wrote_changed_changes_the_input_in_its_rows_line_alone(engine, place, choices):
     """Fails if a value you wrote, changed, changes the engine's input anywhere but its row's line, in
-    its row's section (translation.md § 8, test 2: "For each row that writes a line, a test changes
-    its key's value, under each `when` that enables the row. It holds that the engine's input changes
-    in that row's line, and nowhere else"). Each value is doubled, on a group of its row's level — beside its line, its entry in the
-    parameters block alone changes — its line in its row's section, placed for its group: NGSolve's
+    its row's section. Each value is doubled, on a group of its row's level — beside its line, its entry in
+    the parameters block alone changes — its line in its row's section, placed for its group: NGSolve's
     section the tables' layout heads for its step, physics and group; Elmer's Boundary Condition whose
-    `Name` is the group, or the Material or Body Force its Body links to (§ 6.2, `section`). A choice
-    switched changes its row's line and the lines of every row and default whose `when` names either
-    choice, read from the map — each written for its choice alone — and nothing else (§ 6.2: "A row
-    whose `when` does not hold for the case writes nothing"). The frame's unit, changed, changes the
-    coordinates' scaling's line alone (§ 4, `femkit.scaling`) — and, in an engine that takes lengths
-    `drawn`, the line of each value whose unit holds a metre (§ 6.4)."""
+    `Name` is the group, or the Material or Body Force its Body links to. A choice switched changes its
+    row's line and the lines of every row and default whose `when` names either choice, read from the map —
+    each written for its choice alone — and nothing else. The frame's unit, changed, changes the
+    coordinates' scaling's line alone — and, in an engine that takes lengths `drawn`, the line of each
+    value whose unit holds a metre."""
     d = _definition(engine)
     m = d.maps["electrostatics"]
     key = ".".join(place)
@@ -1137,9 +1088,8 @@ def test_a_value_you_wrote_changed_changes_the_input_in_its_rows_line_alone(engi
 def test_no_key_a_formulation_declares_is_one_every_engine_solving_it_leaves_unwritten():
     """Fails if a key a formulation declares — a constant, a property, a condition's or a source's
     parameter, a meaning, a step kind — has no row that writes its line, at any level or choice, in
-    any engine that solves the formulation: femkit would be asking you for something no engine uses
-    (translation.md § 8, test 3: "A key that every engine solving its formulation leaves out fails a
-    test")."""
+    any engine that solves the formulation: femkit would be asking you for something no
+    engine uses."""
     from femkit.definitions.engines import declared
     engines, keys = kit.shipped("engines"), kit.shipped("keys")
     formulations, properties = kit.shipped("formulations"), kit.shipped("properties")

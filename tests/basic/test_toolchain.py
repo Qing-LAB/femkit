@@ -1,5 +1,5 @@
 """The toolchain: declared by each environment, proven before any source is fetched, and every
-command in a prefix confined to it (envs.md §§ 3.3, 4.1, 5).
+command in a prefix confined to it.
 
 The program that runs inside an environment is exercised in the field tier
 (tests/field/test_toolchain_on_this_machine.py); here, femkit's side: the plan, the confinement, the judgement.
@@ -27,9 +27,7 @@ def test_each_engine_environments_create_solves_its_own_toolchain_and_its_librar
     chose — or its Fortran runtime held below the next major of the compiler its recipe pins, so a
     library built by a newer compiler ships module files this one refuses and the build dies at its
     `use` line; or, on MPI, lacks that MPI, or solves a library its recipe takes as the MPI's build
-    as another build, or names it twice: a serial library beside the MPI runs serially (envs.md
-    § 3.3: "its packages, its Fortran limit (below), and, on MPI, the MPI and the libraries taken as
-    its build"; "`gfortran_linux-64=14.4` gives `libgfortran5<15`")."""
+    as another build, or names it twice: a serial library beside the MPI runs serially."""
     apply("config.set", key="build.cuda_architectures", value=["80"])        # what a CUDA build is compiled for
     root = ctx().definitions
     built = [name for name, env in catalogue.environments(ctx()).items() if env.builds]
@@ -52,8 +50,8 @@ def test_each_engine_environments_create_solves_its_own_toolchain_and_its_librar
 
 
 def test_the_toolchain_is_proven_before_any_source_is_fetched(manager):
-    """Fails if the toolchain check is missing from an install, or comes after a download
-    (envs.md § 3.3: "Proven before any source is fetched"; § 4.1)."""
+    """Fails if the toolchain check is missing from an install, or comes after
+    a download."""
     ids = [s.id.split("/", 1)[1] for s in planned("env.install", names=["elmer"])[1].steps]
     assert ids.index("forbid") < ids.index("toolchain") < min(i for i, s in enumerate(ids) if s.startswith("fetch:"))
 
@@ -62,8 +60,7 @@ def test_the_toolchain_check_runs_its_two_ranks_by_the_environments_launch_line(
     """Fails if the toolchain step of an environment on MPI asks its program to run the MPI programs
     with anything but the launch line of the MPI its definition declares now, on two ranks, or with
     wrappers other than that MPI's: a launch line changed in the definition, and a check that does not
-    follow it (envs.md § 3.3: "a program built with each wrapper runs on two ranks, started by the
-    launch line"; § 4.1)."""
+    follow it."""
     file = definitions / "environments" / "ngsolve.toml"
     rewrite(file, 'launch = ["mpirun", "-np", "{ranks}"]', 'launch = ["mpirun", "--bind-to", "none", "-np", "{ranks}"]')
     made("ngsolve")                                                  # as its create left it
@@ -87,9 +84,7 @@ def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(mana
     own; if a command in the prefix enters it other than by the manager's own `run`, by the
     environment's name; if a program of femkit's there has any Python path but the checkout; or if
     an install's step there runs with a temporary folder outside the prefix, which removing the
-    environment would not remove (envs.md § 5: every process femkit starts for an environment
-    "begins from a clean start"; § 5.1: step variables "declared once, for every such step"; § 5.2;
-    § 5.5)."""
+    environment would not remove."""
     log = manager_doing('  "env list") @LISTS@ ;;\n  "info --json") @FOLDERS@ ;;\n'   # where its environments are,
                         '  "config --show-sources") @SETTINGS@ ;;\n'                # as it keeps them; the settings it read
                         '  *) exit 1 ;;')                                           # each command fails at once
@@ -159,7 +154,7 @@ BROKEN = {  # what the toolchain check exists to catch
 def test_the_toolchain_is_not_proven_by_anything_outside_the_prefix_or_a_program_that_does_not_run(tmp_path,
                                                                                                     broken):
     """Fails if a build tool, compiler, MPI wrapper or launcher outside the prefix, or a trivial
-    program that does not build or run, passes the toolchain check (envs.md § 3.3)."""
+    program that does not build or run, passes the toolchain check."""
     report = _report(tmp_path)
     assert not toolchain.judge(report, tmp_path).problems
     broken(report)
@@ -170,8 +165,8 @@ def test_the_toolchain_is_not_proven_by_anything_outside_the_prefix_or_a_program
 def test_a_program_that_cannot_start_is_a_finding_not_a_crash(tmp_path, monkeypatch, language):
     """Fails if a compiler the kernel cannot run, for any language a toolchain may name, or a
     launcher not on the confined PATH, crashes the toolchain program — losing every finding
-    already made — instead of being reported as a program that does not build or run
-    (envs.md § 4.1, envs.md § 3.3)."""
+    already made — instead of being reported as a program that does not build
+    or run."""
     from femkit.programs import toolchain as program
     broken = tmp_path / "cc"
     broken.write_text("#!/no/such/interpreter\n")

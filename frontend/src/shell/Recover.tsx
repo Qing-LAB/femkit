@@ -1,6 +1,6 @@
-// A view the page could not draw says so and offers to read the page again, never a blank window
-// (web.md § 9.1). Two causes are known: femkit rebuilt under an open page, so a piece of the old one
-// is gone from the server — which `main.tsx` answers by reading the page again once — and a defect.
+// A view the page could not draw says so and offers to read the page again, never a blank window.
+// Two causes are known: femkit rebuilt under an open page, so a piece of the old one is gone from
+// the server — which `main.tsx` answers by reading the page again once — and a defect.
 
 import { Component, type ReactNode } from "react";
 import { useControl, useSaying } from "../kernel/declared";

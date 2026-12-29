@@ -1,43 +1,42 @@
-"""The project as a graph (models.md § 11.2): derived from the parts as opened, the layout and the
-schemas, never stored — the vocabulary's one graph document (web.md § 7.6), its nodes, wires and
-boxes the vocabulary's.
+"""The project as a graph: derived from the parts as opened, the layout and the schemas, never
+stored — the vocabulary's one graph document, its nodes, wires and boxes the vocabulary's.
 
 One node per part, of the family `part`, in the reading order — by its kind's section, then rank,
 then the kind's place in the layout, then name (the layout's `reading`) — and one per object inside
 a loaded part, of the family `object`, as the layout's object types declare them, right after its
 part, in its part's place; each called by what a person calls it — a part by its name, an object by
-its key, an axis by its short name, as a case's label writes it (web.md § 7.6) — with its kind within
-its family, its section, the person's note on it where its file writes one — a part's, a
-definition's (web.md § 2.2) — the files it opens as — each with its text and SHA-256 as the project
-read it (`door.file`); an object none, the page showing its part's, which `part` names — a part's
-keys, every key its file may hold with its help and fragment, by the check frame's one builder
-(`checking.keys`; web.md § 8.3), and a script's file its own, the names under `defs` it can read
+its key, an axis by its short name, as a case's label writes it — with its kind within its family,
+its section, the person's note on it where its file writes one — a part's, a definition's — the files
+it opens as — each with its text and SHA-256 as the project read it (`door.file`); an object none,
+the page showing its part's, which `part` names — a part's keys, every key its file may hold with its
+help and fragment, by the check frame's one builder (`checking.keys`), and a script's file its own,
+the names under `defs` it can read
 for the study in view, from the one list (`defs.keys_of`) — its state and its block's word, its facts — those its operation
 builds, and an object's value as its file writes it, each key its object type says (`says`) — and
 the issues that name it. Its ports: its fields that name another part, `in`, typed by their `ref`
 annotations — the ones the checks read — each named by its key's last name; each group a field
 names, `in`, a port of its own on the object the key naming it makes, named by the group; and, on a
 component, each group its contract promises, `out`, typed `group`. No port names the node at a
-wire's other end: the wire says it (web.md § 7.6). The graph names the node heading it, the
-project's own part (`heads`).
+wire's other end: the wire says it. The graph names the node heading it, the project's own
+part (`heads`).
 
-Every wire runs one way, from what is named to what names it (web.md § 7.6): each name a field cites, to
-the port of that field; each definition a quantity names; each definition a part's script reads under
-`defs`, as femkit's static reader finds it (`scripts.chains`), to that part, its port and its key the
-chain read (models.md § 11.2); each axis of a study from what it varies — the node its address lies in —
-and each axis to each group of axes that step together naming it. A group is no node: a part that names
-the studies it reads — an observables part — has each group it or its script names wired from the
-component of each study it reads, and a translator each group its script names from the component of
-each study it serves; with a study in view, each group a part the study pairs names is wired
+Every wire runs one way, from what is named to what names it: each name a field cites, to the port of
+that field; each definition a quantity names; each definition a part's script reads under `defs`, as
+femkit's static reader finds it (`scripts.chains`), to that part, its port and its key the chain read;
+each axis of a study from what it varies — the node its address lies in — and each axis to each group of
+axes that step together naming it. A group is no node: a part that names the studies it reads — an
+observables part — has each group it or its script names wired from the component of each study it
+reads, and a translator each group its script names from the component of each study it serves; with a
+study in view, each group a part the study pairs names is wired
 from the component's port of that group to the port naming it, at the value that names it; with none,
 the groups a physics or a recipe names stay unwired. Each form a part takes that a translator of the
 project's gives is wired from that translator to the node holding the key that names it, typed by the
 form, as a file flows, naming no address and no key; its words the translator's row's, in the graph's
-`forms` (web.md § 7.6). The person's
+`forms`. The person's
 grouping folders are boxes around their parts. A global library's material the project names is a node
 too, its address `material:GLOBAL/<name>` and its box `GLOBAL`: the library's, said so; an assignment's
-wire comes from the material its name finds (materials.md § 4). A surface draws it all from this
-document and changes nothing; the command line writes it as its tables, or as Mermaid text, by the one
+wire comes from the material its name finds. A surface draws it all from this document and changes
+nothing; the command line writes it as its tables, or as Mermaid text, by the one
 renderer (`core/text.py`).
 """
 
@@ -66,9 +65,9 @@ from femkit.projects.schemas import note_of
 def _objects(opened: Opened, part: ProjectPart) -> list[tuple[Address, str, str | None, str, str | None, list[Fact]]]:
     """Each object inside a loaded part: its address, its object type, its type within that, what a
     person calls it — its key; of a type the layout declares `short`, an axis, its short name, as a
-    case's label writes it (`axes.short_names`; web.md § 7.6) — the person's note on it where its
-    schema takes one — a definition's (web.md § 2.2) — and its value as its file writes it, each key its
-    object type says (`says`), under that key."""
+    case's label writes it (`axes.short_names`) — the person's note on it where its schema takes one
+    — a definition's — and its value as its file writes it, each key its object type says (`says`),
+    under that key."""
     out = []
     for kind, o in opened.layout.objects.items():
         if o.part != part.address.kind or part.data is None:
@@ -85,10 +84,10 @@ def _objects(opened: Opened, part: ProjectPart) -> list[tuple[Address, str, str 
 
 
 def _written(value: object) -> str:
-    """An object's value, for a person to read (web.md § 7.6), formed by the message renderer (core.md
-    § 12): each value by the one writer of its form — a name as it is, a number by the one writer of
-    a number, a quantity its number and its unit as an axis value is said (`axes.value_said`), `0 V` —
-    and a list's items joined by its one joiner, `0.25 and 0.125`."""
+    """An object's value, for a person to read, formed by the message renderer: each value by the one
+    writer of its form — a name as it is, a number by the one writer of a number, a quantity its
+    number and its unit as an axis value is said (`axes.value_said`), `0 V` — and a list's items
+    joined by its one joiner, `0.25 and 0.125`."""
     def formed(held: object) -> object:
         if isinstance(held, schema.Measure):
             return axes.value_said(held)
@@ -97,16 +96,15 @@ def _written(value: object) -> str:
 
 
 def _files(opened: Opened, address: Address) -> list[NodeFile]:
-    """The files a part opens as (web.md § 7.6), as the project read them: its own file, and each
-    its kind fixes — a component's contract and its script."""
+    """The files a part opens as, as the project read them: its own file, and each its kind fixes
+    — a component's contract and its script."""
     return [file(opened, address), *(file(opened, Address(address.kind, address.name, file=f))
                                           for f in opened.layout.kinds[address.kind].files)]
 
 
 def _scripts(c: checking.Checking, address: Address, files: list[NodeFile], listed: list) -> list[NodeFile]:
     """``files``, each script among them carrying as its own keys the names under `defs` it can read,
-    from the one list, ``listed`` (`defs.keys_of`): a component's geometry script its own frame (web.md
-    §§ 7.6, 8.3; translation.md § 10)."""
+    from the one list, ``listed`` (`defs.keys_of`): a component's geometry script its own frame."""
     layout = c.opened.layout
     own = address.name if address.kind == layout.kind_of(component.KEY) else None
     held = {str(Address(address.kind, address.name, file=f)): f for f in layout.kinds[address.kind].files
@@ -124,9 +122,9 @@ def _groups(c: checking.Checking, part: ProjectPart) -> list[GraphPort]:
 
 def _named(opened: Opened, kind: str, name: str) -> str:
     """The node a name of ``kind`` refers to: a part of that kind, as the door finds it — a
-    material the project's own first, then the global library's, `<kind>:GLOBAL/<name>`
-    (materials.md § 4); or an object of the project file's — a definition — the one part whose
-    objects a name reaches without knowing a pairing."""
+    material the project's own first, then the global library's, `<kind>:GLOBAL/<name>`; or an
+    object of the project file's — a definition — the one part whose objects a name reaches
+    without knowing a pairing."""
     layout = opened.layout
     o = layout.objects.get(kind)
     if o is not None and o.part == layout.project_kind and o.named:
@@ -142,10 +140,10 @@ def _key(part: str, written: str) -> str:
 
 
 def _varied(opened: Opened, part: ProjectPart, addresses: list[str]) -> list[tuple[str, str, str]]:
-    """A study's wires of what its axes vary (models.md § 11.2): from the node an axis's address
-    lies in to the axis; and from each axis a group of axes that step together names to the group
-    — (source, target, the value that names it). An axis keyed by no address reaches nothing: its
-    finding says so."""
+    """A study's wires of what its axes vary: from the node an axis's address lies in to the
+    axis; and from each axis a group of axes that step together names to the group — (source,
+    target, the value that names it). An axis keyed by no address reaches nothing: its finding
+    says so."""
     if part.data is None or opened.layout.kinds[part.address.kind].schema_ != study.KEY:
         return []
     out = []
@@ -176,7 +174,7 @@ def _owner(addresses: list[str], written: str) -> str | None:
 
 def _boxes(opened: Opened, parts: list[ProjectPart]) -> list[Box]:
     """A box for each of the person's grouping folders, around the parts in it and the folders in
-    it (models.md § 11.2), each by its folder's path from its kind's: `studies/sweeps`."""
+    it, each by its folder's path from its kind's: `studies/sweeps`."""
     boxes: dict[str, Box] = {}
     for part in parts:
         name = part.address.name
@@ -198,8 +196,8 @@ Naming = tuple[str, str, str, str, str, str]
 def _wired(c: checking.Checking, study_part: ProjectPart, naming: dict[tuple[str, tuple[str, ...]], Naming],
            ports: dict[str, dict[tuple[str, str], GraphPort]], parts: set[str]) -> dict[tuple[str, str, str], Wire]:
     """Each group one of ``parts`` names, wired from the port of that group on the component
-    ``study_part`` solves to the port naming it (web.md § 7.6; models.md § 11.2); nothing for a study
-    whose component cannot be read."""
+    ``study_part`` solves to the port naming it; nothing for a study whose component cannot
+    be read."""
     holder = study.cites(c.opened, "component", study_part.data.component) if study_part.data is not None else None
     k = contract(c.opened, holder) if holder is not None else None
     if k is None:
@@ -215,11 +213,10 @@ def _wired(c: checking.Checking, study_part: ProjectPart, naming: dict[tuple[str
 
 def _paired(c: checking.Checking, study_part: ProjectPart | None, naming: dict[tuple[str, tuple[str, ...]], Naming],
             ports: dict[str, dict[tuple[str, str], GraphPort]]) -> list[Wire]:
-    """Each group a part names wired from the component that promises it (web.md § 7.6; models.md
-    § 11.2): a part naming the studies it reads — an observables part — through each study it reads,
-    and a translator through each study it serves (`translators.served`), its pairing its own, whatever
-    study is in view; and, with ``study_part`` in view, each group a part it pairs names — its physics,
-    its recipe."""
+    """Each group a part names wired from the component that promises it: a part naming the studies it
+    reads — an observables part — through each study it reads, and a translator through each study it
+    serves (`translators.served`), its pairing its own, whatever study is in view; and, with
+    ``study_part`` in view, each group a part it pairs names — its physics, its recipe."""
     kind = c.opened.layout.kind_of(study.KEY)
     reads: dict[str, set[str]] = {}
     for at, cited in references(c.opened):
@@ -326,9 +323,9 @@ def _formed(c: checking.Checking, parts: list[ProjectPart], addresses: list[str]
             ports: dict[str, dict[tuple[str, str], GraphPort]], wires: dict, by_address: Mapping[str, object]) -> None:
     """Each form a translator of the project's gives, wired from that translator to the port of each
     key taking it — another translator's `takes`, an observable's `takes.forms` — on the node holding
-    that key, typed by the form's type (models.md § 11.2; web.md § 7.6). A form flows as a file, so its
-    wire names no reference, neither an address nor a key (`Wire.address`). A form femkit declares,
-    `form/nodes`, is no part's, so no wire reaches it."""
+    that key, typed by the form's type. A form flows as a file, so its wire names no reference, neither
+    an address nor a key (`Wire.address`). A form femkit declares, `form/nodes`, is no part's, so no
+    wire reaches it."""
     given = translators.givers(c.opened, c.declared_forms)
     for part in parts:
         taken = getattr(part.data, "taken", None)
@@ -350,13 +347,13 @@ def _formed(c: checking.Checking, parts: list[ProjectPart], addresses: list[str]
 
 def _read(c: checking.Checking, parts: list[ProjectPart], naming: dict, ports: dict[str, dict[tuple[str, str], GraphPort]],
           wires: dict, by_address: Mapping[str, object]) -> None:
-    """What each part's script reads under `defs`, as femkit's static reader finds it (models.md § 11.2;
-    translation.md § 9), wired to that part, never from a list the person writes: each definition it
-    reads (`scripts.definitions_of`: `defs.<name>`, `defs.frame.<name>`, every length for `defs.frame`
-    whole), from the definition's node; each group it reads, a port of its own named by the group, which
-    the pairing wires from the component of each study the part reads (`_paired`). Each port its
-    part's, typed as the name read; each key the chain read. The project's own script reads the
-    definitions alone, among which no wire runs."""
+    """What each part's script reads under `defs`, as femkit's static reader finds it, wired to that
+    part, never from a list the person writes: each definition it reads (`scripts.definitions_of`:
+    `defs.<name>`, `defs.frame.<name>`, every length for `defs.frame` whole), from the definition's
+    node; each group it reads, a port of its own named by the group, which the pairing wires from the
+    component of each study the part reads (`_paired`). Each port its part's, typed as the name read;
+    each key the chain read. The project's own script reads the definitions alone, among which no
+    wire runs."""
     opened = c.opened
     project = opened.layout.objects.get(checking.DEFINITION)
     tables = opened.layout.defs.tables
@@ -388,7 +385,6 @@ def _read(c: checking.Checking, parts: list[ProjectPart], naming: dict, ports: d
 
 def heads(opened: Opened) -> str:
     """The address of the node that heads the project's graph: the project's own part, of the layout's
-    project kind (projects.md § 4), listed and never drawn, its facts heading what is drawn (web.md
-    §§ 2.2, 7.5, 7.6)."""
+    project kind, listed and never drawn, its facts heading what is drawn."""
     return str(Address(opened.layout.project_kind, None))
 

@@ -1,7 +1,7 @@
-"""The project as a graph (models.md § 11.2): a node per part and per object inside one, typed
-wires read from the schemas' `ref` annotations and the definitions a quantity uses, each finding on
-the node it names, each part's node with a field for every key its file may hold (web.md § 8.3) —
-read-only. On a copy of a template."""
+"""The project as a graph: a node per part and per object inside one, typed wires read from the
+schemas' `ref` annotations and the definitions a quantity uses, each finding on the node it names,
+each part's node with a field for every key its file may hold — read-only. On a copy of
+a template."""
 
 from __future__ import annotations
 
@@ -26,14 +26,8 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(t
     script reads under `defs`, as the static reader finds it, among them, to that part, its port and
     its key the chain read, a group a translator's script reads from the component of each study it
     serves among them — or a form a translator of the project's gives is no wire from that translator
-    to each key taking it, typed by the form, a file flowing, so no reference's address or key
-    (models.md § 11.2: "a wire runs from each definition and each group a script reads to the part
-    whose script reads it"; "the wire of a form a translator of the project's gives runs from that
-    translator to the node holding the key that takes it"; `Wire.address`: "none for a file flowing";
-    "Ports are typed by the schema"; "The loader reads the same annotation, so the graph and the
-    check cannot disagree"; web.md § 7.6: a wire "in one direction everywhere: from what gives or is
-    named to what takes or names it" — a study into the observables part reading it; "A port is named
-    by its group", a condition's on the condition the key that names it makes; web.md § 2.2)."""
+    to each key taking it, typed by the form, a file flowing, so no reference's address
+    or key."""
     laplace = translated
     kit.rewrite(laplace / "translators" / "line" / "translate.py", "    side = defs.side\n",
                 "    side = defs.side\n    left = defs.groups.left.name\n")
@@ -86,8 +80,7 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(t
 
 def test_each_finding_sits_on_the_node_it_names_and_one_on_no_part_stays_apart(laplace):
     """Fails if a finding is not among the issues of the most specific node its subject names — a
-    condition's, not its physics' — or one on a file that is no part's is on a node (models.md
-    § 11.2: "Each node carries the findings that name it"; web.md § 7.6: `issues`, one name)."""
+    condition's, not its physics' — or one on a file that is no part's is on a node."""
     kit.rewrite(laplace / "physics" / "electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"')
     (laplace / "notes.txt").write_text("")
     result = kit.run("project.graph", project="laplace_square")
@@ -101,8 +94,7 @@ def test_mermaid_prints_only_the_diagram_on_the_command_line(laplace):
     """Fails if `project graph --mermaid` on the command line prints anything but the Mermaid text —
     a tag such as `[project graph]` on its first line keeps it from being pasted as it is — or that
     text does not draw the one graph: a box for each part holding its objects, and each wire as one
-    plain arrow, none dotted (models.md § 11.1, `project graph [--study S] [--mermaid]`; web.md § 7.6:
-    a `Code` block is printed untouched, every wire one way)."""
+    plain arrow, none dotted."""
     from click.testing import CliRunner
     from femkit.cli import build
     out = CliRunner().invoke(build(), ["project", "graph", "--project", "laplace_square", "--mermaid"])
@@ -126,8 +118,7 @@ def test_the_parts_are_listed_by_section_in_the_sections_order_wherever_a_person
     `project graph`'s text and Mermaid text lists its parts in another order than the reading
     order — by section, Definitions, Component, Physics, Mesh, Study, Results, then rank, then the
     kind's place, then name — the observables parts under Results, after the studies they read; or a
-    part's or an object's node lacks its section, an object its part's (projects.md § 4; models.md
-    § 11.2)."""
+    part's or an object's node lacks its section, an object its part's."""
     graph = kit.run("project.graph", project="slab").graph
     assert [n.address for n in graph.nodes if n.part is None] == READING
     sections = {n.address: n.section for n in graph.nodes}
@@ -149,7 +140,7 @@ def test_the_parts_are_listed_by_section_in_the_sections_order_wherever_a_person
 def test_every_part_carries_one_word_and_one_with_an_error_needs_attention(slab):
     """Fails if a part's node carries no word of the vocabulary's closed list, or its word is not
     its state's as `part.toml` declares it — a part with an error *needs attention*, one checked
-    whole *up to date* — or an object carries one (projects.md § 8; web.md § 7.6)."""
+    whole *up to date* — or an object carries one."""
     with open(slab / "observables" / "layer_energies" / "observe.py", "a", encoding="utf-8") as f:
         f.write("\n\ndef higher():\n    return defs.groups.higher.name\n")
     nodes = {n.address: n for n in kit.run("project.graph", project="slab").graph.nodes}
@@ -163,9 +154,8 @@ def test_every_part_carries_one_word_and_one_with_an_error_needs_attention(slab)
 
 def test_each_axis_is_wired_to_what_it_varies_and_a_group_to_each_axis_it_steps(laplace):
     """Fails if a study's axis has no wire from the node of what it varies — the recipe whose value
-    it is, the definition — or a group of axes that step together none from each axis it names
-    (models.md § 11.2: "its axes, each wired to what it varies ... and its groups that step
-    together"; web.md § 7.6: from what is named to what names it)."""
+    it is, the definition — or a group of axes that step together none from each axis
+    it names."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", '# [together]\n',
                 '[axes."project:definitions.bias"]\nvalues = [1, 2, 3]\nunit = "V"\n\n'
                 '[together.paired]\naxes = ["mesh:uniform:size", "project:definitions.bias"]\n')
@@ -177,7 +167,7 @@ def test_each_axis_is_wired_to_what_it_varies_and_a_group_to_each_axis_it_steps(
             (bias, "study:potential_distribution:together.paired", "axis")} <= wires
 
 
-# ------------------------------------------------------------------ the graph's shape (web.md § 7.6)
+# ------------------------------------------------------------------ the graph's shape
 
 def test_each_file_a_node_opens_as_carries_its_text_and_digest_as_the_project_was_read(laplace):
     """Fails if a node's files are not each a `NodeFile` — its address, its text as the file holds it,
@@ -185,10 +175,7 @@ def test_each_file_a_node_opens_as_carries_its_text_and_digest_as_the_project_wa
     its script, a part's own file; or an object repeats its part's text rather than naming its part;
     or a file lacks the action that saves it — `project save` of its address and of the SHA-256 the
     project was read with, its new text the one value to fill — so the page would name an operation
-    or a field of its own to save a file (web.md § 7.6: "`files` is each file it opens as, a `File
-    {address, path, text, sha256, save}`" … "An object has no file of its own: the page shows its
-    part's, the node `part` names, so a file's text is sent once"; "Each file the graph gives a node
-    carries the action that saves it, `NodeFile.save`"; projects.md § 6)."""
+    or a field of its own to save a file."""
     nodes = {n.address: n for n in kit.run("project.graph", project="laplace_square").graph.nodes}
     folder = laplace / "components" / "square"
     held = {f.address: (f.text, f.sha256) for f in nodes["component:square"].files}
@@ -208,8 +195,7 @@ def test_each_file_a_node_opens_as_carries_its_text_and_digest_as_the_project_wa
 def test_each_finding_at_a_file_is_at_one_its_node_or_its_part_opens_as_by_its_path(slab):
     """Fails if a finding a node carries names a file — by its path, as the person opens it — that
     no file its node opens as, or its part's for an object, names by the same path, so the page could
-    not mark the finding at its line of that file's text (web.md § 2.2: "Below are the part's
-    findings"; core.md § 10)."""
+    not mark the finding at its line of that file's text."""
     kit.rewrite(slab / "components" / "slab" / "component.toml", 'material = "dielectric_2"',
                 'material = "dielectric_3"')
     kit.rewrite(slab / "physics" / "electrostatics.toml", 'kind = "insulating"', 'kind = "insulting"')
@@ -226,11 +212,7 @@ def test_a_studys_node_says_the_cases_it_makes_now_and_nothing_of_its_prep_or_an
     """Fails if a study's node does not carry, as a fact its operation builds, how many cases `study
     prep` makes now — or a part of another kind carries it — or a node says anything of the
     translation: how many cases a prep wrote, or an engine, the engines that can solve a study among
-    them — `case list`, `project check`, `study list` and the workflow view say those (web.md § 7.6:
-    "the cases a study's `study prep` makes now, or why it cannot. They are never how many are
-    written, which is prep's"; models.md § 11.2: "The graph carries no mark of the translation. No
-    engine is on a study, nor anything of its cases prepared or done"; the flowchart is the
-    structure, never the execution)."""
+    them — `case list`, `project check`, `study list` and the workflow view say those."""
 
     def facts() -> dict[str, list[tuple[str, str]]]:
         return {n.address: [(f.label, f.value) for f in n.facts]
@@ -246,9 +228,7 @@ def test_a_studys_node_says_the_cases_it_makes_now_and_nothing_of_its_prep_or_an
 def test_the_graph_names_the_node_that_heads_it_and_its_report_keeps_that_nodes_description(slab):
     """Fails if `project graph`'s report hands on a graph that does not name the node heading it — the
     project's own part, called by the project's name — or whose head does not say, as its fact, the
-    description the project file writes: the page's banner shows that node's facts (web.md § 7.6: "`heads`
-    is the node that heads it … The page's banner and its master list open with it"; § 2.2, the banner:
-    "its facts: its description, as its file writes it")."""
+    description the project file writes: the page's banner shows that node's facts."""
     project = slab / "project.toml"
     project.write_text(project.read_text().replace(
         "description = ", 'description = "two materials between two held sides"\n# was: description = ', 1))
@@ -270,10 +250,7 @@ def test_an_objects_node_says_its_value_as_its_file_writes_it(slab):
     """Fails if an object's node does not say, as its facts, its value as its file writes it — a
     definition's in the unit it declares, an axis's values, the material an assignment names, a
     condition's or a source's kind and value, each formed by the message renderer, a list's items by
-    its one joiner — or another object says one (web.md § 7.6: "In `project graph`, the facts are what
-    the project's files give: … a definition's value, in the unit it declares … an object's value, as
-    its file writes it: an axis's values, the material an assignment names, a condition's or a
-    source's kind and value"; core.md § 12: "One joiner")."""
+    its one joiner — or another object says one."""
     kit.rewrite(slab / "studies" / "potential_distribution.toml", *SIZE_AXIS)
     kit.rewrite(slab / "physics" / "electrostatics.toml", *CHARGE)
     said = {n.address: [f.value for f in n.facts]
@@ -292,9 +269,7 @@ def test_a_parts_note_and_a_definitions_note_reach_their_nodes_as_written_and_ch
     """Fails if a `note` written in a part's own file, or in a definition's table, is refused, or does
     not reach its node as written; or a node carries a note where none is written; or a part's node
     does not offer `note` among its keys, with the one help every part's shares; or a definition's
-    note changes the digest its values are kept by (web.md § 2.2, the person's note: "A part's file,
-    or a definition's table, may hold `note = "…"`. It is written like any key, and never by femkit.
-    It is the person's words, and no value rests on it"; § 7.6, `note`)."""
+    note changes the digest its values are kept by."""
     physics, project = slab / "physics" / "electrostatics.toml", slab / "project.toml"
     before = project.read_text()
     defined = definitions.digest(definitions.declared(kit.opened(slab), kit.ctx()))
@@ -316,9 +291,7 @@ def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_
     """Fails if a component's node lacks an `out` port for each group its contract promises — typed
     `group`, whatever its dimension — or a field naming a group is not an `in` port; or, with no
     study in view, a wire reaches a group's port a physics or a recipe names, which only a study's
-    pairing joins (web.md § 7.6: "A component's groups are its `out` ports. Every field naming a
-    group of the component a study pairs is an `in` port"; "Without a study, it is drawn
-    unwired")."""
+    pairing joins."""
     graph = kit.run("project.graph", project="slab").graph
     nodes = {n.address: n for n in graph.nodes}
     out = {p.name: (p.side, p.accepts) for p in nodes["component:slab"].ports if p.side == "out"}
@@ -328,14 +301,10 @@ def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_
 
 
 def test_each_group_a_script_reads_is_wired_from_the_component_of_the_studies_it_reads(slab):
-    """Fails if, with no study in view, each group an observables part's script reads under `defs` is
-    not wired, once, from the group's port on the component of the studies its part reads to a port of
-    the part of its own, named by the group, its key a chain that reads it: the part names its studies,
-    so its pairing is its own (models.md § 11.2: "a wire runs from each definition and each group a
-    script reads to the part whose script reads it, a group from the component of each study an
-    observables part reads, or a translator serves, one wire for each group a script reads"; "its `key`
-    is a chain that reads it"; web.md § 7.6; the person's page, 2026-11-27: the layered capacitor's
-    `energy_low` and `energy_high`)."""
+    """Fails if, with no study in view, each group an observables part's script reads under `defs`
+    is not wired, once, from the group's port on the component of the studies its part reads to a
+    port of the part of its own, named by the group, its key a chain that reads it: the part names
+    its studies, so its pairing is its own."""
     graph = kit.run("project.graph", project="slab").graph
     wired = [(w.source_port, w.target, w.target_port, w.key) for w in graph.wires
              if w.source == "component:slab" and w.target.startswith("observables:")]
@@ -351,10 +320,7 @@ def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
     """Fails if, with a study in view, a group its paired physics or recipe names, or an observables
     part reading it takes, is not wired from the component's port of that group to the port that
     names it — each on the object the key naming it makes, named by its group, a script's on its
-    part — at the value that names it, a script's at its file (web.md § 7.6: "A port is named by its
-    group"; "A group a physics or a recipe names is
-    wired through the study's pairing (`project graph --study S`, the page's study context)";
-    models.md §§ 5.1, 11.2)."""
+    part — at the value that names it, a script's at its file."""
     kit.rewrite(slab / "mesh" / "uniform.toml", "# growth = 0.5\n",
                 'growth = 0.5\n\n[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
     graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
@@ -369,7 +335,7 @@ def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
         *((g, potentials, g, f"{potentials}@observe.py") for g in ("low", "middle", "high"))}
 
 
-# ------------------------------------------------------------------ a node's keys (web.md §§ 7.3, 8.3)
+# ------------------------------------------------------------------ a node's keys
 
 def keys(project: str, address: str) -> dict[str, view.Field]:
     """The keys the node ``address`` of ``project``'s graph carries, by the key path each names."""
@@ -385,9 +351,7 @@ def test_each_part_node_carries_a_field_for_every_key_its_part_may_hold_from_the
     field's fragment is not the loader's own, joined with what the formulation declares — its
     families and kinds as `enum`, a parameter's unit, its dimension and the unit table's symbols for
     it, as for a quantity the schema itself declares, a recipe's `size` — or it misses whether it is required, its value as the file writes it, or where it is
-    explained (web.md § 8.3: "a `Field` for every key it may hold. One builder of fragments builds
-    them from the schema, and, for what a formulation or the property list declares, from those.
-    They are the very fragments the loader's schema states"; § 7.3)."""
+    explained."""
     held = keys("laplace_square", "physics:electrostatics")
     assert set(held) == {"schema", "note", "formulation", "meaning", "conditions", "sources",
                          "conditions.left.kind", "conditions.left.value", "conditions.right.kind",
@@ -423,11 +387,8 @@ def test_each_part_node_carries_a_field_for_every_key_its_part_may_hold_from_the
 def test_the_help_beside_each_key_is_the_help_its_templates_comment_shows(tmp_path, template):
     """Fails if, for any key of any part of a template that carries its help as the comment above
     it, the node's field for that key says another sentence than the comment: two builders of a
-    key's help, or a key whose help the field lacks (web.md § 8.3: "One builder of fragments builds
-    them"; projects.md § 7: "A key's help is the comment above it"; "No key's comment repeats" the
-    manual's chapter; core.md § 2: `help_text` "the one builder of a help"); or if a field links the manual
-    anywhere but a section of it (web.md § 7.1: "`?` opens the chapter in the document viewer, at
-    that section")."""
+    key's help, or a key whose help the field lacks; or if a field links the manual anywhere but a section
+    of it."""
     kit.copy_template(tmp_path / "projects", template)
     graph = kit.run("project.graph", project=template).graph
     kinds = layout.read(kit.ctx().definitions).kinds
@@ -452,8 +413,7 @@ def test_the_help_beside_each_key_is_the_help_its_templates_comment_shows(tmp_pa
 def test_a_key_the_property_list_or_the_step_kinds_declare_is_a_key_like_any_other(laplace):
     """Fails if a material's node lacks a field for each property of the property list — its
     sentence and unit the list's — or a written dataset's keys, or a study's step lacks its kind
-    among the step kinds its formulations support (web.md § 7.3: "a condition's parameters and a
-    material's properties are keys like any other"; § 8.3)."""
+    among the step kinds its formulations support."""
     held = keys("laplace_square", "material:vacuum")
     assert {"properties.relative_permittivity", "properties.refractive_index"} <= set(held)
     permittivity = held["properties.relative_permittivity"]
@@ -469,8 +429,7 @@ def test_a_key_the_property_list_or_the_step_kinds_declare_is_a_key_like_any_oth
 def test_a_part_that_does_not_load_still_carries_the_keys_its_text_names(laplace):
     """Fails if a part whose file does not load carries no keys, so the person fixing it in the
     page's editor is offered no help: what its schema fixes, and the keys of the entries its text
-    writes, are known from the text alone (web.md § 8.3; projects.md § 6: "A part that does not load
-    is a finding on that part")."""
+    writes, are known from the text alone."""
     kit.rewrite(laplace / "physics" / "electrostatics.toml", 'formulation = "electrostatics"', "formulation = 3")
     nodes = {n.address: n for n in kit.run("project.graph", project="laplace_square").graph.nodes}
     node = nodes["physics:electrostatics"]
@@ -484,7 +443,7 @@ def test_a_part_that_does_not_load_still_carries_the_keys_its_text_names(laplace
 def test_each_reference_wire_says_the_key_that_names_it_within_its_file_as_a_finding_does(laplace):
     """Fails if a wire for a reference does not carry the key that names it within the naming part's
     file, written as a finding writes its key — so the page would say a wire by its whole address, or
-    cut the address's grammar itself (web.md § 7.6, `Wire.key`; core.md § 10, `Issue.key`)."""
+    cut the address's grammar itself."""
     graph = kit.run("project.graph", project="laplace_square", study="potential_distribution").graph
     held = {(w.source, w.address): w.key for w in graph.wires if w.address}
     assert held[("project:definitions.bias", "physics:electrostatics:conditions.right.value")] == \

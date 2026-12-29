@@ -1,7 +1,7 @@
 """The workflow domain's request models: every input its operations take, apart from the code
-that runs them, so a next step can name one without importing that code (web.md § 7.2). The
-commands that read a study's run facts — `study prep`, `study flow`, `case show` — are the run
-layer's, `femkit/jobs/requests.py` (framework.md § 7.1)."""
+that runs them, so a next step can name one without importing that code. The commands that
+read a study's run facts — `study prep`, `study flow`, `case show` — are the run
+layer's, `femkit/jobs/requests.py`."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """The developer tools: an environment's opt-in records — test tooling a plain install leaves out —
 taken only with `--with-dev-tools`, their presence read off disk, said by `env list` and `doctor`
-and never counted against ready (envs.md §§ 2.1, 3.7, 4.1, 5, 7).
+and never counted against ready.
 
 Nothing is installed: the stand-in manager records each command and the variables it was handed,
 and runs none of them (tests/kit.py)."""
@@ -38,13 +38,13 @@ def holding(prefix: Path, *packages: str) -> None:
         (prefix / "lib" / "python3.12" / "site-packages" / f"{name.replace('-', '_')}-1.0.dist-info").mkdir(parents=True)
 
 
-#: The browser's step, by its words, as `env list` and doctor name it (envs.md § 7).
+#: The browser's step, by its words, as `env list` and doctor name it.
 BROWSER = "python -m playwright install chromium"
 
 
 def browser(prefix: Path) -> None:
     """``prefix`` holding a browser as Playwright leaves one whole: its folder, of whichever revision,
-    marked `INSTALLATION_COMPLETE` (envs.md § 3.7)."""
+    marked `INSTALLATION_COMPLETE`."""
     mark = prefix / "share" / "ms-playwright" / "chromium-1255" / "INSTALLATION_COMPLETE"
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.write_text("")
@@ -54,8 +54,7 @@ def test_a_plain_install_leaves_the_opt_in_records_out_of_its_solve_and_its_fing
     """Fails if a plain install of the web environment takes its test tooling — in its create's solve,
     or by a step of its own — if its plan does not name what it leaves out with the flag that puts it
     back, or if an opt-in record enters the install fingerprint, so declaring one would make every
-    installed environment `outdated` (envs.md § 3.7: "never in the create's solve, so the saved lock and
-    the install fingerprint stay" a plain install's; §§ 4.1, 6.1)."""
+    installed environment `outdated`."""
     plan = planned("env.install", names=[WEB])[1]
     create = next(s for s in plan.steps if s.id == f"{WEB}/create")
     assert not {"playwright", "pytest-playwright"} & set(create.argv)
@@ -77,7 +76,7 @@ def test_with_dev_tools_a_build_takes_the_tooling_after_its_audit_and_before_its
     """Fails if `env install web --with-dev-tools` on an environment not made yet leaves its test tooling
     out, takes it after the manifest — the commit point — or before the audit, installs a pip package by
     anything but the environment's own pip through the manager's `run`, or runs the browser's step by
-    other words than its definition's (envs.md § 3.7)."""
+    other words than its definition's."""
     plan = planned("env.install", names=[WEB], with_dev_tools=True)[1]
     ids = [s.id.split("/", 1)[1] for s in plan.steps]
     assert ids.index("audit") < ids.index("dev-tools-pip") < ids.index("dev-tools-step:1") < ids.index("manifest")
@@ -92,8 +91,7 @@ def test_with_dev_tools_a_build_takes_the_tooling_after_its_audit_and_before_its
 def test_with_dev_tools_an_installed_environment_takes_only_what_it_lacks_as_it_stands(manager):
     """Fails if `--with-dev-tools` on a ready web environment removes, creates, validates or writes its
     manifest again, or installs a package its prefix already holds; or if, every opt-in package there,
-    it does anything at all (envs.md § 3.7: the `dev-tools` task "runs only where an opt-in item is
-    absent"; "on a `ready` environment, alone, as it stands")."""
+    it does anything at all."""
     f = installed(WEB, outcomes=[])                                 # ready: it declares no check
     holding(f.prefix, "playwright")
     plan = planned("env.install", names=[WEB], with_dev_tools=True)[1]
@@ -110,7 +108,7 @@ def test_with_dev_tools_an_installed_environment_takes_only_what_it_lacks_as_it_
 def test_with_dev_tools_an_environment_declaring_none_is_refused_and_all_takes_each_that_does(manager):
     """Fails if `--with-dev-tools` naming an environment that declares no opt-in record is not refused
     before anything runs, naming those that declare some; or if `--all --with-dev-tools` is refused, or
-    gives a default environment, which declares none, anything a plain install would not (envs.md § 3.7)."""
+    gives a default environment, which declares none, anything a plain install would not."""
     with refused(UsageError, "no-opt-in", "gmsh") as caught:
         planned("env.install", names=["gmsh", WEB], with_dev_tools=True)
     assert [n.call.request for n in caught.value.next] == [{"names": [WEB], "with_dev_tools": True}]
@@ -120,7 +118,7 @@ def test_with_dev_tools_an_environment_declaring_none_is_refused_and_all_takes_e
 def test_all_with_dev_tools_says_which_environments_it_takes_none_for(manager):
     """Fails if `--all --with-dev-tools`, whose default environments declare no opt-in record, takes
     nothing and says nothing: its plan names those it takes none for, in the words the refusal of one
-    named uses, with the command that takes each environment's that declares some (envs.md § 3.7)."""
+    named uses, with the command that takes each environment's that declares some."""
     (note,) = [i for i in planned("env.install", all=True, with_dev_tools=True)[1].issues if i.code == "no-opt-in"]
     defaults = sorted(n for n, e in catalogue.environments(ctx()).items() if e.default)
     assert note.severity == "info" and set(defaults) <= set(kit.apart(note.sentence))
@@ -131,7 +129,7 @@ def test_all_with_dev_tools_says_which_environments_it_takes_none_for(manager):
 def test_opt_in_presence_is_read_off_disk_said_with_its_command_and_never_changes_the_state(manager):
     """Fails if whether each opt-in package is in the prefix is not read off disk — pip's `*.dist-info`
     by its normalised name — if `env list` does not say which are absent with `env install web
-    --with-dev-tools`, or if an absent one makes the environment less than ready (envs.md §§ 2.1, 7)."""
+    --with-dev-tools`, or if an absent one makes the environment less than ready."""
     f = installed(WEB, outcomes=[])
     listed = run("env.list")
     row = {r.name: r for r in listed.rows}[WEB]
@@ -149,7 +147,7 @@ def test_doctor_says_the_absent_tooling_with_its_reason_and_never_counts_it(mana
     """Fails if doctor has no `opt-in` row beside an installed environment declaring opt-in packages, if
     the row does not offer the command that adds them, or if it counts against the machine's
     readiness; or if the finding it says them by, `env list`'s, does not name each absent package
-    with its reason (envs.md § 7.2)."""
+    with its reason."""
     from femkit.core.sentence import Piece
     installed(WEB, outcomes=[])
     found = run("doctor")
@@ -168,8 +166,7 @@ def test_a_browser_step_that_never_finished_is_absent_and_the_flag_runs_it_again
     """Fails if, every opt-in package in the prefix but the browser's step never finished there — it
     failed, or never ran — `env install web --with-dev-tools` plans nothing, the very command a browser
     test names when it finds no browser; or if doctor and `env list` call the tooling whole then; or
-    if, Playwright's mark of a whole browser there too, the flag plans anything (envs.md § 3.7:
-    a step's `leaves`; envs.md §§ 2.1, 4.1, 7.2)."""
+    if, Playwright's mark of a whole browser there too, the flag plans anything."""
     f = installed(WEB, outcomes=[])
     holding(f.prefix, "playwright", "pytest-playwright")
     (f.prefix / "share" / "ms-playwright" / "chromium-1255").mkdir(parents=True)  # a download cut short
@@ -189,7 +186,7 @@ def test_the_tooling_is_installed_inside_the_prefix_its_step_run_with_its_hook_w
     `share/ms-playwright`, so the browser would land in the person's `~/.cache`; if its hook is not
     written where the manager runs hooks on entering the environment, naming the prefix by the variable
     the activation sets, so it holds whenever the environment is entered; or if the manifest is written
-    again (envs.md §§ 3.7, 4.1, 5)."""
+    again."""
     f = installed(WEB, outcomes=[])
     manifest = layout.manifest_file(f.prefix).read_bytes()
     outcome = apply("env.install", names=[WEB], with_dev_tools=True)
@@ -213,7 +210,7 @@ def test_an_opt_in_conda_package_is_delivered_by_the_managers_install_and_read_f
                                                                                                definitions):
     """Fails if an opt-in conda package is solved with a create, is not delivered by the manager's own
     `install` into the prefix as it stands from the declared channels, or is read as absent while
-    `conda-meta/` holds its record (envs.md §§ 2.1, 3.7, 4.1)."""
+    `conda-meta/` holds its record."""
     rewrite(definitions / "environments" / "web.toml", 'conda = ["flask>=3,<4", "nodejs=22.23.5"]',
             'conda = ["flask>=3,<4", "nodejs=22.23.5", { spec = "xvfb-run=1", opt_in = "test tooling: a display" }]')
     built = planned("env.install", names=[WEB], with_dev_tools=True)[1]
@@ -233,7 +230,7 @@ def test_an_opt_in_step_leaving_a_hook_is_refused_where_the_manager_kind_declare
                                                                                                    monkeypatch):
     """Fails if, under a manager whose kind declares no folder of activation hooks — mamba's, not
     measured — a step leaving a hook is planned, so its browser would land outside the prefix whenever
-    the environment is entered, instead of refused before anything runs (envs.md § 3.8)."""
+    the environment is entered, instead of refused before anything runs."""
     mamba = manager.parent / "stand-in" / "mamba"
     mamba.symlink_to(manager.parent / "stand-in" / "conda")
     monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(mamba))
@@ -243,8 +240,8 @@ def test_an_opt_in_step_leaving_a_hook_is_refused_where_the_manager_kind_declare
 
 def test_bootstrap_with_dev_tools_installs_each_environment_declaring_them_with_them(manager, workstation):
     """Fails if `env bootstrap --with-dev-tools` leaves out the web environment, which bootstrap otherwise
-    never installs, or installs it without its tooling; or if a plain bootstrap installs it
-    (envs.md § 7.3)."""
+    never installs, or installs it without its tooling; or if a plain bootstrap
+    installs it."""
     given = {"cuda_architectures": ["80"], "no_preamble": True,
              "command": "source activate"}
     plain = planned("env.bootstrap", **given)[1]
@@ -262,8 +259,7 @@ def test_bootstrap_with_dev_tools_installs_each_environment_declaring_them_with_
 def test_a_record_a_plain_install_would_take_outside_the_solve_does_not_load(change, at):
     """Fails if an environment loads that lists a pip package not opt-in — what a plain install never
     does: femkit installs nothing with pip but test tooling — or a step whose hook names anything but
-    the prefix (envs.md § 3.7: "A pip record without `opt_in` is refused"; a hook "naming the prefix by
-    `{prefix}` alone")."""
+    the prefix."""
     data = {"version": "1", "version_command": ["true"], "description": "a tool", **change}
     with pytest.raises(DefinitionError) as caught:
         validate(EnvironmentDefinition, data, "tool.toml")
@@ -273,7 +269,7 @@ def test_a_record_a_plain_install_would_take_outside_the_solve_does_not_load(cha
 @pytest.mark.parametrize("outside", ["/tmp/{prefix}", "{prefix}/../shared", "{prefix}"])
 def test_a_step_variable_outside_the_prefix_does_not_load(outside):
     """Fails if process.toml's step variables load naming a folder outside the prefix — elsewhere, out of
-    it by `..`, or the prefix itself — which removing the environment would not remove (envs.md § 5)."""
+    it by `..`, or the prefix itself — which removing the environment would not remove."""
     data = {"path": "/usr/bin", "passes": ["HOME"], "removes": [], "function": "BASH_FUNC_{name}%%",
             "step_variables": {"TMPDIR": outside}}
     with pytest.raises(DefinitionError) as caught:

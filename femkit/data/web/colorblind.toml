@@ -1,11 +1,11 @@
-# The colour-blind preset (web.md § 10.3): femkit's theme's own format, setting only the colours it
-# changes — every colour that tells things apart by its colour alone, the sets the page declaration
-# declares: each section's — which the stages made from it wear — what each wire carries, each
-# block's word. Each set's colours stay apart for a person with protanopia or deuteranopia, in both
-# schemes, as tests/basic/test_theme.py measures them; a section wears its wire's colour, as in
-# femkit's theme. `config init` writes it, under each colour's help, as
-# `<config>/theme-colorblind.toml.default` for the person to copy to theme.toml; femkit never reads
-# that copy. `schema check` loads this file laid over femkit's theme.
+# The colour-blind preset: femkit's theme's own format, setting only the colours it changes — every
+# colour that tells things apart by its colour alone, the sets the page declaration declares: each
+# section's — which the stages made from it wear — what each wire carries, each block's word. Each
+# set's colours stay apart for a person with protanopia or deuteranopia, in both schemes, as
+# tests/basic/test_theme.py measures them; a section wears its wire's colour, as in femkit's theme.
+# `config init` writes it, under each colour's help, as `<config>/theme-colorblind.toml.default`
+# for the person to copy to theme.toml; femkit never reads that copy. `schema check` loads this
+# file laid over femkit's theme.
 
 [color.named]
 

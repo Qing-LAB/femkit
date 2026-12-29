@@ -1,5 +1,5 @@
-"""Exact quantities: the unit table, one grammar of units, the one quantity form read, conversion
-(core.md § 11).
+"""Exact quantities: the unit table, one grammar of units, the one quantity form
+read, conversion.
 
 A value is written in one form — `{value, unit}`, a plain number where it has no unit, or, where a
 field may cite one, a definition's name, alone or in place of any number of a `{value, unit}` —
@@ -26,8 +26,8 @@ from femkit.core.sentence import Complex, Sentence, in_file, number_text, say, s
 
 class UnitError(ValueError):
     """A value or a unit not read: names what is written and what in it is wrong, its sentence with
-    its values (core.md § 12) — and, where one value would be right, that value, a plain one, as
-    the file would hold it (`right`)."""
+    its values — and, where one value would be right, that value, a plain one, as the file would
+    hold it (`right`)."""
 
     def __init__(self, sentence: Sentence, right: Any = None):
         super().__init__(sentence)
@@ -65,15 +65,14 @@ DIMENSION_NAME = re.compile(r"[a-z][a-z_]*")
 SYMBOL = re.compile(r"[^\W\d]\w*")          # a unit symbol or a name: a letter or `_`, then word characters
 PREFIX = re.compile(r"[^\W\d_]+")           # letters only
 
-#: The letter a memory amount's number is written with — a job request's `memory` (jobs.md § 2), and
-#: a scheduler's answer, as SLURM writes one (jobs.md § 9.1) — each the binary multiple of the byte
-#: the unit table names (`femkit/data/units.toml`), through which the amount is read and converted. A
-#: scheduler's reader takes it from here, the one module of femkit's it may read a quantity by
-#: (framework.md § 1).
+#: The letter a memory amount's number is written with — a job request's `memory`, and a scheduler's
+#: answer, as SLURM writes one — each the binary multiple of the byte the unit table names
+#: (`femkit/data/units.toml`), through which the amount is read and converted. A scheduler's reader
+#: takes it from here, the one module of femkit's it may read a quantity by.
 MEMORY_LETTERS = {"K": "KiB", "M": "MiB", "G": "GiB", "T": "TiB", "P": "PiB"}
-#: The one meaning of a megabyte in femkit (core.md § 11): the unit table's binary `MiB`, as a
-#: scheduler's `M` is — what `web.upload_max_mb`, `serve`'s `--log-max-mb` and every limit on what the
-#: page sends or is sent count in. Each such size is turned into bytes by `Units.megabytes`.
+#: The one meaning of a megabyte in femkit: the unit table's binary `MiB`, as a scheduler's `M` is —
+#: what `web.upload_max_mb`, `serve`'s `--log-max-mb` and every limit on what the page sends or is
+#: sent count in. Each such size is turned into bytes by `Units.megabytes`.
 MEGABYTE = "MiB"
 #: The canonical unit of `information`, the dimension memory and sizes are counted in.
 BYTE = "byte"
@@ -188,9 +187,9 @@ _SIGNED = re.compile(rf"[-+]?{NUMBER}")
 
 def number(text: str) -> Fraction:
     """A decimal number alone, a sign before it where it has one — `-0.25`, `1.602176634e-19` —
-    read exactly, never through a binary float: a cell of a material's table (materials.md § 3),
-    a number a source's file writes as text (§ 7); a `UnitError` naming the text for anything
-    else, a unit or an expression among it."""
+    read exactly, never through a binary float: a cell of a material's table, a number a
+    source's file writes as text; a `UnitError` naming the text for anything else, a unit or an
+    expression among it."""
     if not _SIGNED.fullmatch(text):
         raise UnitError(say("{text} is no decimal number", text=text))
     return Fraction(text)
@@ -355,7 +354,7 @@ class Units:
         """A unit alone — one of the table, or a product of them, `1` for a plain number (`nm`,
         `F/m`, `C^2/(N m^2)`, `1/s`): what one of it is, exactly. A `UnitError` naming the text
         for any other: one that does not read, or a number in it but a power's and the `1` of a
-        plain number or of `1/s`, or a sum — the one reading of a unit (core.md § 11)."""
+        plain number or of `1/s`, or a sum — the one reading of a unit."""
         if not isinstance(text, str):
             raise UnitError(say("{text} is not a unit: write a unit as text, in quotes", text=in_file(text)))
         found = _Parser(self._symbols, text).parse()
@@ -374,19 +373,19 @@ class Units:
         return found
 
     def shown(self, quantity: Quantity, display: Iterable[str] = (), declared: str | None = None) -> str:
-        """``quantity`` for a person (core.md § 11): in the unit `displayed` gives — the first of
-        ``display`` that measures its dimension, else its canonical unit as `coherent` spells it from
-        ``declared``, the unit it was declared in — written by the one writer of a number,
-        `sentence.number_text`: `5 nm`, `1/3 m`, a plain number bare. Which list each value is shown
-        with is models.md § 3's."""
+        """``quantity`` for a person: in the unit `displayed` gives — the first of ``display`` that
+        measures its dimension, else its canonical unit as `coherent` spells it from ``declared``,
+        the unit it was declared in — written by the one writer of a number, `sentence.number_text`:
+        `5 nm`, `1/3 m`, a plain number bare. Its caller says which list each value is
+        shown with."""
         unit = self.displayed(quantity.dimension, display, declared)
         return number_text(quantity.value / self.unit(unit).value, unit)
 
     def displayed(self, dimension: Dimension, display: Iterable[str] = (), declared: str | None = None) -> str:
-        """The unit a value of ``dimension`` shows in (core.md § 11): the first unit of ``display``
-        that measures it — a unit the table does not read passed by, the study's check saying so —
-        else its canonical unit as `coherent` spells it from ``declared``: `V` for a value declared in
-        volts or in millivolts, `1` for a plain number."""
+        """The unit a value of ``dimension`` shows in: the first unit of ``display`` that measures it
+        — a unit the table does not read passed by, the study's check saying so — else its canonical
+        unit as `coherent` spells it from ``declared``: `V` for a value declared in volts or in
+        millivolts, `1` for a plain number."""
         for unit in display:
             try:
                 one = self.unit(unit)
@@ -397,12 +396,12 @@ class Units:
         return self.coherent(declared, dimension)
 
     def coherent(self, declared: str | None, dimension: Dimension) -> str:
-        """The unit a value of ``dimension`` in SI is said in (core.md § 11): ``declared``, the unit its
-        declaration writes, with each SI prefix dropped from it where its unprefixed symbol is coherent,
-        where that is exactly one coherent SI unit of the dimension — `V` for `V` and for `mV`, `m` for
-        `nm`, `F/m` for `uF/m`, `kg` as it is; else the SI unit of the dimension, as `si` writes it; `1`
-        for a plain number. The one spelling of a value's SI unit: every `units` the one store writes,
-        a name under `defs`, and a value shown where no display unit measures it."""
+        """The unit a value of ``dimension`` in SI is said in: ``declared``, the unit its declaration
+        writes, with each SI prefix dropped from it where its unprefixed symbol is coherent, where that
+        is exactly one coherent SI unit of the dimension — `V` for `V` and for `mV`, `m` for `nm`, `F/m`
+        for `uF/m`, `kg` as it is; else the SI unit of the dimension, as `si` writes it; `1` for a plain
+        number. The one spelling of a value's SI unit: every `units` the one store writes, a name under
+        `defs`, and a value shown where no display unit measures it."""
         if declared is not None:
             bare = declared
             for token in reversed(_tokens(declared)):          # from the end, so each place stays where it was
@@ -420,7 +419,7 @@ class Units:
     def with_length(self, unit: str, length: str) -> str:
         """``unit`` with each metre written in it read as ``length``, a unit of length: `F/mm` for `F/m`
         in `mm`, `C/mm^2` for `C/m^2`, `V` as it is — what an engine that takes every value in your
-        drawn unit is given a value in (translation.md § 6.4)."""
+        drawn unit is given a value in."""
         metre = self.canonical(self.unit(length).dimension)
         out = unit
         for token in reversed(_tokens(unit)):                  # from the end, so each place stays where it was
@@ -430,7 +429,7 @@ class Units:
 
     def si(self, dimension: Dimension) -> str:
         """The SI unit of ``dimension`` as text — each base dimension's canonical unit with its
-        power, `kg^-1 m^-3 s^4 A^2`; `1` for a plain number (core.md § 11)."""
+        power, `kg^-1 m^-3 s^4 A^2`; `1` for a plain number."""
         return " ".join((self.canonical(((n, 1),)) or n) + ("" if p == 1 else f"^{p}") for n, p in dimension) or "1"
 
     def convert(self, quantity: Quantity, unit: str) -> Fraction:
@@ -444,27 +443,26 @@ class Units:
     def in_si(self, value: Fraction | Complex, unit: str) -> Fraction | Complex:
         """A number written in ``unit``, in its dimension's canonical units, exactly — a complex one,
         a `Complex`, part by part: the one conversion of a written number into SI where no quantity
-        form holds it, a definition's complex value among them (core.md § 11)."""
+        form holds it, a definition's complex value among them."""
         one = self.unit(unit).value
         return Complex(value.re * one, value.im * one) if isinstance(value, Complex) else Fraction(value) * one
 
     def nearest(self, quantity: Quantity, unit: str) -> float:
         """The quantity's value in ``unit`` (`convert`), as the nearest double: the one step that turns
         an exact value into the double a program is handed — a length a script reads in its frame's
-        unit among them (core.md § 11; geometry.md § 2)."""
+        unit among them."""
         return float(self.convert(quantity, unit))
 
     def nearest_in_base(self, quantity: Quantity, base: Mapping[str, str]) -> float:
         """The quantity's value in the base units ``base`` names (`in_base`), as the nearest double: the
-        one step from exact to double for a value an engine's write is handed in its base units (core.md
-        § 11)."""
+        one step from exact to double for a value an engine's write is handed in its base units."""
         return float(self.in_base(quantity, base))
 
     def between(self, value: Any, held: str, unit: str) -> float | complex:
-        """A number in the unit ``held``, in ``unit`` (core.md § 11): one the one store holds read
-        exactly by the one rule of a stored number (`sentence.stored`), an exact one — a fraction, a
-        `Complex`, a difference of two stored numbers (models.md § 11.1) — taken as it is; then
-        `nearest`, once; a complex one part by part."""
+        """A number in the unit ``held``, in ``unit``: one the one store holds read exactly by the
+        one rule of a stored number (`sentence.stored`), an exact one — a fraction, a `Complex`, a
+        difference of two stored numbers — taken as it is; then `nearest`, once; a complex one part
+        by part."""
         one = self.unit(held)
         exact = value if isinstance(value, (Fraction, Complex)) else stored(value)
         if isinstance(exact, Complex):
@@ -473,16 +471,15 @@ class Units:
         return self.nearest(Quantity(exact * one.value, one.dimension), unit)
 
     def megabytes(self, count: int) -> int:
-        """``count`` megabytes in bytes, the one meaning of a megabyte (`MEGABYTE`; core.md § 11): no
-        module multiplies by 1024 or by 1,000,000 itself."""
+        """``count`` megabytes in bytes, the one meaning of a megabyte (`MEGABYTE`): no module
+        multiplies by 1024 or by 1,000,000 itself."""
         return int(self.convert(self.unit(MEGABYTE) * Quantity(Fraction(count)), BYTE))
 
     def in_base(self, quantity: Quantity, base: Mapping[str, str]) -> Fraction:
         """The quantity's value in the base units ``base`` names for each base dimension — an
         engine's declared units — exactly: what a value an engine's parser's write is handed is
-        converted into where no row of the engine's map names its unit, by the one
-        rule of translation.md § 6.4. Refused where ``base`` names no unit for a dimension the quantity
-        has, or one of another dimension."""
+        converted into where no row of the engine's map names its unit. Refused where ``base``
+        names no unit for a dimension the quantity has, or one of another dimension."""
         value = quantity.value
         for name, power in quantity.dimension:
             if name not in base:
@@ -495,8 +492,8 @@ class Units:
         return value
 
     def measure(self, written: Any, names: Mapping[str, Quantity] | None = None, script: str | None = None) -> Any:
-        """A value written in the one quantity form, exactly (core.md § 11): `{value, unit}`, its
-        number times one of its unit — each of its numbers, for a range, as a
+        """A value written in the one quantity form, exactly: `{value, unit}`, its number times
+        one of its unit — each of its numbers, for a range, as a
         list of quantities; a plain number as itself, of no dimension; and, where ``names`` is
         given — the definitions a field of a kind that may cite one may name, each with its value —
         a definition's name, as its value, as the field's whole value, never among a `{value,

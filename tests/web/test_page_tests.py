@@ -1,6 +1,6 @@
-"""`web test`: the page's tests, run by the test runner inside the web environment (testing.md § 4.1).
-Here in the web tier, which `web test` starts on the page it built first where it was missing or older
-than its sources, so a `web test` planned here builds none, and its runner is what runs (web.md § 3)."""
+"""`web test`: the page's tests, run by the test runner inside the web environment. Here in the web
+tier, which `web test` starts on the page it built first where it was missing or older than its sources,
+so a `web test` planned here builds none, and its runner is what runs."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def test_the_runner_starts_in_the_web_environment_from_the_checkout_and_its_last
     root, which it runs from; if it asks the runner other than `run` and the tests named; or if what
     it says at its end is other than the runner's own last lines — its reading of its log, or why it did
     not run, as every step's log's last lines are shown, so femkit writes no line of the runner's — or a
-    failed run is told as done (testing.md § 4.1)."""
+    failed run is told as done."""
     seen = tmp_path / "runner.seen"
     printed = " ".join(shlex.quote(line) for line in RUNNER_SAID)
     manager_doing(f'  "run --no-capture-output") echo "$PWD" > {shlex.quote(str(seen))}; '

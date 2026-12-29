@@ -5,7 +5,7 @@ import { Button } from "./Button";
 import { Sentence } from "./Sentence";
 import "./Notifications.css";
 
-// The one stack (web.md § 9.2): what applied; what failed.
+// The one stack: what applied; what failed.
 
 export function Notifications() {
   const notes = useNotes();

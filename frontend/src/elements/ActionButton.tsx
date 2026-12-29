@@ -20,13 +20,13 @@ import { Report } from "./Report";
 import { Sentence } from "./Sentence";
 import "./ActionButton.css";
 
-// Any action (web.md §§ 7.2, 9.1, 9.2): one renderer of an `Action`, and one flow every action runs
-// through, in a dialog or in a view. Its words, its line, its effect and its values to fill are the
-// server's: a read is a quiet press, a change a primary one, a removal a danger one, at the press that
-// starts it and at the one that applies it — each banded by its operation's group's accent. What the
-// flow shows and the controls it offers are the action machine's states', as the declaration writes
-// them; an outcome stays, its report and next steps, until the person closes it. A shell line, or a
-// step for another machine (`on`), is no press: it is its line, to copy.
+// Any action: one renderer of an `Action`, and one flow every action runs through, in a dialog or in a
+// view. Its words, its line, its effect and its values to fill are the server's: a read is a quiet
+// press, a change a primary one, a removal a danger one, at the press that starts it and at the one
+// that applies it — each banded by its operation's group's accent. What the flow shows and the
+// controls it offers are the action machine's states', as the declaration writes them; an outcome
+// stays, its report and next steps, until the person closes it. A shell line, or a step for another
+// machine (`on`), is no press: it is its line, to copy.
 
 export function RefusalShown({ refusal }: { refusal: RefusalAnswer }) {
   const heading = useSaying("refused");
@@ -51,7 +51,7 @@ export function DefectShown({ defect }: { defect: DefectAnswer }) {
   );
 }
 
-/** What the machine's state shows (web.md § 9.1), from what it holds. */
+/** What the machine's state shows, from what it holds. */
 function Shows({ phase, given, setGiven, act }: {
   phase: Phase; given: Given; setGiven: (f: (g: Given) => Given) => void; act: Act;
 }) {
@@ -100,7 +100,7 @@ function Outcome({ result, ok }: { result: Shown; ok: boolean }) {
  *  the person — or docked beside the workspaces, so its plan's marks are seen on every diagram — or
  *  in a view, its form — an operation of the Operations workspace. ``values`` are those its holder
  *  gives — an editor's text — never asked; ``done`` is told how it ended. While its plan is shown,
- *  what its findings are about is marked on the diagrams (web.md § 2.4). */
+ *  what its findings are about is marked on the diagrams. */
 export function Flow({ act, onClose, inline, docked, head, values, done }: {
   act: Act; onClose?: () => void; inline?: boolean; docked?: boolean; head?: ReactNode; values?: Given;
   done?: (ok: boolean) => void;
@@ -108,8 +108,8 @@ export function Flow({ act, onClose, inline, docked, head, values, done }: {
   const { page } = useDeclared();
   const controls = page.controls;
   const [given, setGiven] = useState<Given>({});
-  // A run goes on to its end whether or not the page still reads (web.md § 1): one whose flow was
-  // closed before it ended says how it ended in the notification stack.
+  // A run goes on to its end whether or not the page still reads: one whose flow was closed
+  // before it ended says how it ended in the notification stack.
   const shut = useRef(false);
   useEffect(() => () => { shut.current = true; }, []);
   const { phase, start, fill, confirm, discard } = useAction((result, ok) => {
@@ -245,7 +245,7 @@ function Several({ actions }: { actions: Action[] }) {
 }
 
 /** Actions side by side, each banded by its group's accent; those of one label as one press with
- *  their count (web.md § 7.7), in the order the first of each stands. */
+ *  their count, in the order the first of each stands. */
 export function Actions({ actions }: { actions: Action[] }) {
   const byLabel = new Map<string, Action[]>();
   for (const a of actions) byLabel.set(a.label, [...(byLabel.get(a.label) ?? []), a]);

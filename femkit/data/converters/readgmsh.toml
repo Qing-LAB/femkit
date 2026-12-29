@@ -1,15 +1,14 @@
-# Netgen's reader of Gmsh's mesh (mesh.md § 3): a stage NGSolve's route composes after the
-# pass-through, for a mesh the component's script writes. Its program reads the pass-through's MSH 2.2
-# by `ReadGmsh`, as NGSolve's solve reads it when it runs, and writes the report of each handed group's
-# region and elements, by NGSolve's one count. It writes no mesh of its own: it gives the mesh it read
-# on, through its run, and the solve takes that very file. Its check holds every handed group to be in
-# the report, by the one check of a report, and two handed groups sharing a piece to the levels it
-# keeps a shared piece at, none, with the geometry's groups. It names no engine: NGSolve's route names
-# it.
+# Netgen's reader of Gmsh's mesh: a stage NGSolve's route composes after the pass-through, for a mesh
+# the component's script writes. Its program reads the pass-through's MSH 2.2 by `ReadGmsh`, as
+# NGSolve's solve reads it when it runs, and writes the report of each handed group's region and
+# elements, by NGSolve's one count. It writes no mesh of its own: it gives the mesh it read on,
+# through its run, and the solve takes that very file. Its check holds every handed group to be in the
+# report, by the one check of a report, and two handed groups sharing a piece to the levels it keeps a
+# shared piece at, none, with the geometry's groups. It names no engine: NGSolve's route names it.
 description = "Netgen's reader of Gmsh's MSH 2.2, ReadGmsh, and its report"
 keeps = { 2 = ["body", "boundary", "two_below"], 3 = ["body", "boundary", "two_below", "three_below"] }
 # A piece two groups share reaches NGSolve in one of them alone, at every level: ReadGmsh names an
-# element after the first group Gmsh lists on its piece (geometry.md § 5.1).
+# element after the first group Gmsh lists on its piece.
 keeps_shared = { 2 = [], 3 = [] }
 conversion = "Netgen's ReadGmsh reads the MSH 2.2 as NGSolve's solve reads it, every group by its name, to write the report; no mesh of its own is written, the MSH given on through the run"
 program = "programs/engines/ngsolve/convert.py"

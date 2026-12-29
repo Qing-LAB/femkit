@@ -1,6 +1,6 @@
-"""`serve start`, `foreground`, `status`, `restart`, `stop` (web.md § 4): each but `status` offered on
-the command line alone, since run from the page it would stop, replace or hold the very server the
-page talks to (api.md § 2, `surfaces`)."""
+"""`serve start`, `foreground`, `status`, `restart`, `stop`: each but `status` offered on the command
+line alone, since run from the page it would stop, replace or hold the very server the page talks
+to (`surfaces`)."""
 
 from __future__ import annotations
 
@@ -46,13 +46,13 @@ STOP_WAIT = process.GRACE + 5.0   # seconds `stop` waits for the supervisor to e
 
 def _socket_here(ctx: Context) -> bool:
     """Whether the server listens on a Unix socket where neither is asked: what the place this
-    process runs declares, `socket` in femkit/data/where.toml — a cluster's login node (web.md § 4)."""
+    process runs declares, `socket` in femkit/data/where.toml — a cluster's login node."""
     return catalogue.where(ctx)[place(catalogue.schedulers(ctx), ctx.env).where].socket
 
 
 def _target(req: TargetRequest | ServeStatusRequest, ctx: Context) -> protocol.Listen:
     """The server a request names: on the socket, or on its port (its schema refuses both); naming
-    neither, the one a start naming neither makes here (`_listen`, web.md § 4)."""
+    neither, the one a start naming neither makes here (`_listen`)."""
     if req.socket:
         return protocol.Listen.unix()
     if req.port is not None:
@@ -62,8 +62,8 @@ def _target(req: TargetRequest | ServeStatusRequest, ctx: Context) -> protocol.L
 
 def _holds(ctx: Context, listen: protocol.Listen) -> tuple[str, list[dict]]:
     """What the server's locks' files say holds them, and what ends the hold — the `stop` of the
-    running server's state, as its table gives it (api.md § 2.3) — as its JSON (core.md § 5):
-    written by `serve start` and handed to the supervisor, which writes it."""
+    running server's state, as its table gives it — as its JSON: written by `serve start` and
+    handed to the supervisor, which writes it."""
     m = machine(ctx)
     return (f"the web server on {listen.describe()}",
             [a.model_dump(mode="json") for a in m.next(m.states.running, facts(listen.name), "stop")])
@@ -71,9 +71,9 @@ def _holds(ctx: Context, listen: protocol.Listen) -> tuple[str, list[dict]]:
 
 def _listen(req: ServeRequest, ctx: Context, verb: actions.Verb) -> protocol.Listen:
     """Where ``verb``, `serve start` or `serve foreground`, listens: a Unix socket when asked, or,
-    unless TCP is asked, where the place this process runs declares it (`_socket_here`, web.md § 4).
-    A port stated beside `--socket` its schema refuses; one stated there without `--tcp` is refused
-    here, offering ``verb`` again over TCP."""
+    unless TCP is asked, where the place this process runs declares it (`_socket_here`). A port
+    stated beside `--socket` its schema refuses; one stated there without `--tcp` is refused here,
+    offering ``verb`` again over TCP."""
     if req.socket or (_socket_here(ctx) and not req.tcp):
         if req.port is not None:  # a port stated is never dropped
             raise UsageError(say("the server would listen on a Unix socket here, not on port {port}", port=req.port),
@@ -85,7 +85,7 @@ def _listen(req: ServeRequest, ctx: Context, verb: actions.Verb) -> protocol.Lis
 
 # ------------------------------------------------------------------ what start refuses
 
-SERVER = "server"   # the server's child, by its name in programs.toml: its module (envs.md § 5)
+SERVER = "server"   # the server's child, by its name in programs.toml: its module
 
 
 def _child(ctx: Context):
@@ -94,31 +94,29 @@ def _child(ctx: Context):
 
 
 def _child_environment(ctx: Context) -> str:
-    """The environment the server's child runs in, as the run layer's table says, `web` (jobs.md
-    § 1.3)."""
+    """The environment the server's child runs in, as the run layer's table says, `web`."""
     return catalogue.program_environment(ctx, SERVER)
 
 
 def _uses(ctx: Context) -> tuple[str, ...]:
-    """The environments a running server uses, each held shared for as long as it runs (web.md § 4):
-    the web environment, which runs its child, and the control environment, which runs its
-    supervisor — its subject the control environment's name (envs.md § 8.2)."""
+    """The environments a running server uses, each held shared for as long as it runs: the web
+    environment, which runs its child, and the control environment, which runs its supervisor — its
+    subject the control environment's name."""
     return (layout.subject(_child_environment(ctx)), dirs.CONTROL)
 
 
 def web_python(ctx: Context) -> str:
     """The Python of the environment the server's child runs in, `web`; refused where that
-    environment's state does not allow its use, with that state's own next steps (web.md § 4;
-    envs.md § 2.2)."""
+    environment's state does not allow its use, with that state's own next steps."""
     return str(layout.python(usable(ctx, _child_environment(ctx), "the web server").prefix))
 
 
 def _entering(ctx: Context, config: settings.UserConfig) -> str:
     """The lines that enter the web environment, as one text: the person's activation, its preamble
     then its command, taken by the one way every place takes them, `Manager.entry`, with the manager
-    in use (web.md § 4; envs.md §§ 5.4, 5.5). Refused while an activation key is unset, as every step
-    needing a setting is (`settings.unset_refusal`); refused where the manager's kind has no form of
-    the command (`manager.unusable`, envs.md § 3.8)."""
+    in use. Refused while an activation key is unset, as every step needing a setting is
+    (`settings.unset_refusal`); refused where the manager's kind has no form of the
+    command (`manager.unusable`)."""
     if unset := settings.unstated(config, settings.ACTIVATION):   # the keys a run script enters by too
         raise settings.unset_refusal(unset, say("{key} is unset: the web server enters its environment the way you "
                                                 "enter one", key=unset[0]))
@@ -133,11 +131,11 @@ def _why(exc: Exception):
 
 
 def _preflight(listen: protocol.Listen, ctx: Context) -> str:
-    """Everything `start` refuses, refused before it detaches (web.md § 4): first what a fresh
-    child meets first, config.toml, which everything after it reads; then each declared file the
-    child loads before it serves (`startup`) — the project layout, and the page's declaration the
-    registry handed this domain at femkit's start (web.md § 8.1); then the environment it runs in,
-    and how it enters it. Returns the lines that enter it (`_entering`)."""
+    """Everything `start` refuses, refused before it detaches: first what a fresh child meets
+    first, config.toml, which everything after it reads; then each declared file the child loads
+    before it serves (`startup`) — the project layout, and the page's declaration the registry
+    handed this domain at femkit's start; then the environment it runs in, and how it enters it.
+    Returns the lines that enter it (`_entering`)."""
     try:
         config = settings.load(ctx, fresh=True).config
     except (DefinitionError, OSError) as exc:
@@ -320,8 +318,8 @@ def _outcome(plan: Plan, status: str, where: Path, listen: protocol.Listen, toke
              brought: Sequence[Outcome] = ()) -> ServeOutcome:
     """What a start, a foreground run, a restart or a stop ends with. Where the step that brings the
     page up to date did not finish (``brought``, its outcome; a stop has none), the plan stopped there
-    — nothing started, or the running server left alone (web.md § 4) — and the outcome shows that
-    step's log, with what it found; otherwise the server's log."""
+    — nothing started, or the running server left alone — and the outcome shows that step's log,
+    with what it found; otherwise the server's log."""
     if brought and not brought[0].ok():
         return ServeOutcome(plan=plan, status="failed", log=brought[0].log, listen=listen.describe(),
                             issues=brought[0].issues)
@@ -369,8 +367,8 @@ def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
 
 
 def _step(m, f, task: str, argv=None) -> Step:
-    """The plan's step that does the server's task ``task``, by its name, its sentence the table's
-    (web.md § 4; core.md § 7)."""
+    """The plan's step that does the server's task ``task``, by its name, its sentence
+    the table's."""
     return Step(id=task, describe=str(m.said(task, f)), argv=tuple(argv) if argv is not None else None)
 
 
@@ -458,7 +456,7 @@ class ServeForeground:
         def announce(child: process.Identity) -> None:
             def wait() -> None:
                 ok, said = _wait_answer(listen, held["token"], lambda: True)
-                if ok:   # the report `start` ends with, written as every report is (web.md § 7.6)
+                if ok:   # the report `start` ends with, written as every report is
                     served = view.Report(blocks=_serving(listen.describe(), _forwarding(listen),
                                                          address(listen, held["token"])))
                     for line in text.report(served).splitlines():
@@ -513,7 +511,7 @@ def _child_locks(f, force: bool, verb: actions.Verb) -> None:
 
 
 def _signal(f, sig: int) -> process.Identity:
-    """Signal the supervisor the pidfile names, only when it is that process (core.md § 8)."""
+    """Signal the supervisor the pidfile names, only when it is that process."""
     who = f.pidfile.supervisor
     if not process.signal(who, sig):
         raise PlanStale(say("the server ended since the plan was made; plan again"), (actions.command(SERVE_STATUS),),
@@ -589,7 +587,7 @@ class ServeStop:
 
     def observe(self, req: TargetRequest, ctx: Context) -> dict:
         """The server's state: what a stop does depends on it — read under the lock it holds on a
-        stale server as under none (core.md § 5)."""
+        stale server as under none."""
         return {"state": machine(ctx).observe(facts(_target(req, ctx).name)).value}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> ServeOutcome:
@@ -608,7 +606,7 @@ class ServeStop:
                 _signal(f, signal.SIGTERM)
             elif step.id == GONE:
                 # Ended, and its lock free: each seen, since the kernel frees the lock as the process
-                # exits, a moment before it has ended (web.md § 4).
+                # exits, a moment before it has ended.
                 def going() -> bool:
                     return locks.is_held(protocol.subject(name)) or f.pidfile.supervisor.alive()
                 deadline = time.monotonic() + STOP_WAIT
@@ -631,7 +629,7 @@ class ServeStop:
 class ServerRow(Model):
     name: str = Field(description="the port, or `sock`")
     host: str = Field(description="the host it was started on")
-    state: str = Field(description="its state", json_schema_extra={"doc": "web.md § 4"})
+    state: str = Field(description="its state")
     listen: str | None = Field(default=None, description="where it listens")
     supervisor: int | None = Field(default=None, description="the server's process ID")
     child: int | None = Field(default=None, description="its web process's ID")
@@ -668,7 +666,7 @@ class StatusResult(Result):
 
 def _not_answering(ctx: Context, servers: list[ServerRow]) -> list[actions.Action]:
     """For each server up and not answering: the line that dumps its child's stacks into the stacks
-    log, and its restart, as its state's table gives it (web.md § 4)."""
+    log, and its restart, as its state's table gives it."""
     m, steps = machine(ctx), []
     for s in servers:
         if s.answers is False:

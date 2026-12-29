@@ -1,33 +1,33 @@
-# A project's layout (projects.md § 4): each part kind — its folder, whether each part is one
-# file or a folder holding its own, the files every part of its kind holds by a fixed name and
-# those it may hold, the schema it loads with, its place in the chain's order, the section a person finds it in, whether
-# the projects root holds a global library of it, and the chapter of the user manual that explains
-# it, which each of its files names at its head; each folder that holds no part, with its writer
-# and what the door forms inside it; and the object types inside the parts, each in its part's
-# place. The project file is fixed, `project.toml`. The door, the graph, the checks and the page
-# read this one declaration; `project new` copies what the person writes.
+# A project's layout: each part kind — its folder, whether each part is one file or a folder holding
+# its own, the files every part of its kind holds by a fixed name and those it may hold, the schema
+# it loads with, its place in the chain's order, the section a person finds it in, whether the
+# projects root holds a global library of it, and the chapter of the user manual that explains it,
+# which each of its files names at its head; each folder that holds no part, with its writer and
+# what the door forms inside it; and the object types inside the parts, each in its part's place.
+# The project file is fixed, `project.toml`. The door, the graph, the checks and the page read this
+# one declaration; `project new` copies what the person writes.
 
 # The files an editor keeps beside the one it edits — a backup, a swap file, a lock: no part, no
 # stray, and never copied.
 editor_files = ["*~", ".*.swp", ".*.swo", "#*#", ".#*"]
 
-# The kind whose parts `project list` names beside each project (web.md § 8.6).
+# The kind whose parts `project list` names beside each project.
 listed = "study"
 
-# The projects root's folder a removed project is moved to, never a project's name (projects.md § 4).
+# The projects root's folder a removed project is moved to, never a project's name.
 trash = ".trash"
 
 # What a sentence says of each writer of a project's files: of a file `project new --from` leaves
-# out, who writes it (projects.md § 4).
+# out, who writes it.
 writers = { person = "you write", femkit = "femkit writes", run = "a run writes" }
 
-# The projects root's folder that holds femkit's demos, which `project demos` alone places (projects.md § 4).
+# The projects root's folder that holds femkit's demos, which `project demos` alone places.
 demos = "demos"
 
-# The sections a person finds the parts in, read from what is shared to what is computed (ADR 0019): the
-# reading order is by section, then rank, then the kind's place in this file, then name; the
-# chain's order — what a part is made from first: loading, checking, the findings — by rank, then
-# the kind's place in this file, then name.
+# The sections a person finds the parts in, read from what is shared to what is computed: the reading
+# order is by section, then rank, then the kind's place in this file, then name; the chain's order —
+# what a part is made from first: loading, checking, the findings — by rank, then the kind's place in
+# this file, then name.
 sections = ["Definitions", "Component", "Physics", "Mesh", "Study", "Results"]
 
 # ------------------------------------------------------------------ the part kinds
@@ -84,9 +84,9 @@ rank = 4
 section = "Study"
 manual = "3-write-each-part.md"
 
-# An output translator of the person's turns one standard form into another (workflow.md § 2.4): its
-# own file, which declares the form it gives, and the script whose function computes it. It ranks
-# after the studies and before the observables parts that read what it gives (projects.md § 3).
+# An output translator of the person's turns one standard form into another: its own file, which
+# declares the form it gives, and the script whose function computes it. It ranks after the studies
+# and before the observables parts that read what it gives.
 [kinds.translator]
 folder = "translators"
 shape = "folder"
@@ -97,8 +97,8 @@ rank = 5
 section = "Results"
 manual = "3-write-each-part.md"
 
-# An observables part reads studies after they solve, so it ranks after them (ADR 0025): its own
-# file and the script whose functions compute its observables.
+# An observables part reads studies after they solve, so it ranks after them: its own file and
+# the script whose functions compute its observables.
 [kinds.observables]
 folder = "observables"
 shape = "folder"
@@ -112,16 +112,15 @@ manual = "3-write-each-part.md"
 
 # ------------------------------------------------------------------ what each script reads under `defs`
 #
-# The names femkit gives under `defs`, each a table (translation.md § 9): no definition of the
-# person's is named as one. And where each name can be read, beside each script's file: the tables it
-# reads — `definitions`, each of the person's definitions as `defs.<name>`, and each of femkit's —
-# and, where a script reads only some definitions as `defs.<name>`, the dimensions they may have,
-# `angle` or `number`, a real number never an array or a complex one (`real`). Beside it, whether
-# it may import any module of Python's standard library (the person, 2026-12-16; models.md § 2);
-# the modules of femkit's it may import, each by its full name, an entry of femkit's table of its
-# programs (`femkit`; translation.md § 9) — the store and its comparison, never in a geometry script,
-# whose environment, Gmsh's, declares neither netCDF4 nor xarray; and whether it holds only imports
-# and functions, each femkit's program calls (`functions`).
+# The names femkit gives under `defs`, each a table: no definition of the person's is named as one.
+# And where each name can be read, beside each script's file: the tables it reads — `definitions`,
+# each of the person's definitions as `defs.<name>`, and each of femkit's — and, where a script
+# reads only some definitions as `defs.<name>`, the dimensions they may have, `angle` or `number`, a
+# real number never an array or a complex one (`real`). Beside it, whether it may import any module
+# of Python's standard library (`stdlib`); the modules of femkit's it may import, each by its full
+# name, an entry of femkit's table of its programs (`femkit`) — the store and its comparison, never
+# in a geometry script, whose environment, Gmsh's, declares neither netCDF4 nor xarray; and whether
+# it holds only imports and functions, each femkit's program calls (`functions`).
 
 [defs]
 tables = ["frame", "constants", "materials", "groups", "conditions", "sources", "mesh", "numerics", "engine"]
@@ -150,10 +149,10 @@ stdlib = true
 femkit = ["femkit.programs.store", "femkit.programs.compare"]
 functions = true
 
-# Where each of femkit's tables under `defs` finds its names (translation.md §§ 4, 10): those femkit's
-# keys declare, each by the table of keys that declares them, read as the load check reads them; under
-# `engine`, each of femkit's tables whose values the engine is given, with the kind of value its lines
-# hand. A definition's sentence is the comment above it in the project file; a key's and a setting's,
+# Where each of femkit's tables under `defs` finds its names: those femkit's keys declare, each by the
+# table of keys that declares them, read as the load check reads them; under `engine`, each of
+# femkit's tables whose values the engine is given, with the kind of value its lines hand. A
+# definition's sentence is the comment above it in the project file; a key's and a setting's,
 # their declaration's.
 [defs.keys]
 constants = "constants"
@@ -194,7 +193,7 @@ writer = "person"
 moves = "yes"
 
 # The project's own Python modules, each a zip module, `modules/<name>.zip`, holding a module or a
-# package any script of the project may import by its name (models.md § 2).
+# package any script of the project may import by its name.
 [folders.modules]
 writer = "person"
 moves = "yes"
@@ -222,14 +221,14 @@ moves = "yes"
 # femkit's own folder in a project: in a demo, its record of the template; in every project, what
 # `project stubs` writes, `python/`, the folder a script run by hand and your own editor put on
 # Python's path: the module your scripts import and its stub, under `project/`, and the modules of
-# femkit's a script may import, under `femkit/` (translation.md §§ 9, 10).
+# femkit's a script may import, under `femkit/`.
 [folders.".femkit"]
 writer = "femkit"
 moves = "local"
 holds = { stubs = "python" }
 
-# In a demo: what each replacement moved aside, as it stood, one folder by its moment (projects.md § 7);
-# each holding the run folders as they stood, where a job going is found as in `runs/` (projects.md § 4).
+# In a demo: what each replacement moved aside, as it stood, one folder by its moment; each holding the
+# run folders as they stood, where a job going is found as in `runs/`.
 [folders.replaced]
 writer = "femkit"
 moves = "yes"

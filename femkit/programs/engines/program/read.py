@@ -1,6 +1,6 @@
-"""The read of a run of femkit's main loop (translation.md § 12.5; models.md § 9.1), a module of
-femkit's one program package, shared by every engine whose input is a program: its parser names it
-as its own `read`, so the read stage runs it through `parsing.py`'s one command line.
+"""The read of a run of femkit's main loop, a module of femkit's one program package, shared by
+every engine whose input is a program: its parser names it as its own `read`, so the read stage
+runs it through `parsing.py`'s one command line.
 
 It takes the export the engine's library wrote at the main loop's end, `nodes.npz`, of the type
 `NODES`, the package's — one file of one form for every such engine — and gives the standard form
@@ -10,7 +10,7 @@ group's regions as the engine's mesh report names them. NumPy, which the environ
 in provides, is imported in it.
 
 Standard library only at import: in a run it travels with the parser that names it, with
-`parsing.py` (framework.md § 1).
+`parsing.py`.
 """
 
 from __future__ import annotations
@@ -18,14 +18,14 @@ from __future__ import annotations
 from femkit.programs.engines import parsing
 
 #: The artifact type of the export the engine's library writes for the read, the package's: the one
-#: form every engine whose input is a program exports (translation.md § 12.5).
+#: form every engine whose input is a program exports.
 NODES = "solve/nodes-npz"
 
 
 def read(source: "parsing.Source"):
-    """`form/nodes` from the nodes the main loop exported (models.md § 9.1; workflow.md § 2.4)."""
-    # inside: a library the run's environment provides; femkit's own process imports this module at prep
-    # (framework.md § 1.1, rule 1)
+    """`form/nodes` from the nodes the main loop exported."""
+    # inside: a library the run's environment provides; femkit's own process imports this module
+    # at prep
     import numpy
 
     doc = source.read

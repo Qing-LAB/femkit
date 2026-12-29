@@ -1,7 +1,7 @@
-// The actions open in dialogs (web.md § 9.1): each held here, apart from the press that opened it, so
-// its outcome — its report and next steps — stays until the person closes it, though the change it made
-// redraws, or removes, the press. Drawn once, by the shell — in a dialog, or docked beside the
-// workspaces, so a plan's marks are seen on every diagram while it is shown (a save's impact, § 2.4).
+// The actions open in dialogs: each held here, apart from the press that opened it, so its outcome —
+// its report and next steps — stays until the person closes it, though the change it made redraws, or
+// removes, the press. Drawn once, by the shell — in a dialog, or docked beside the workspaces, so a
+// plan's marks are seen on every diagram while it is shown (a save's impact).
 
 import type { Act, Given } from "./action";
 import { store } from "./store";

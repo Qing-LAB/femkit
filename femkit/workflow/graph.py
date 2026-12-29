@@ -1,12 +1,11 @@
-"""A study's workflow graph (workflow.md § 3): derived for one engine, with no machine, from the
-opened project, the cases the study makes now — written by `study prep` or not, so a change shows at
-once — the declared stage kinds, the engine's route, its meshers, converters and parser; never
-stored. It is the design layer's view (workflow.md § 1), drawn only for an engine. Deriving it
-gives one of two answers: the stages, or why they cannot form — a `Refusal`, the one reason every
-reader says (`formed`). No machine enters here: the run layer lays a machine's run facts over the
-stages (`femkit/jobs/flow.py`; framework.md § 7.1).
+"""A study's workflow graph: derived for one engine, with no machine, from the opened project, the
+cases the study makes now — written by `study prep` or not, so a change shows at once — the declared
+stage kinds, the engine's route, its meshers, converters and parser; never stored. It is the design
+layer's view, drawn only for an engine. Deriving it gives one of two answers: the stages, or why
+they cannot form — a `Refusal`, the one reason every reader says (`formed`). No machine enters here:
+the run layer lays a machine's run facts over the stages (`femkit/jobs/flow.py`).
 
-For each case, `stages.toml`'s phases in their order (workflow.md § 2): each realised by
+For each case, `stages.toml`'s phases in their order: each realised by
 the kinds it names for every engine, or by the stages the engine's route composes for it — its route
 to the case's mesh, from the geometry or from the mesh the component's script writes, and the kind
 its solve names (`engines.composed`). Each kind's stages are as many as its `per` makes (`case`;
@@ -23,33 +22,32 @@ generic function, never a kind's, tool's or engine's name — `_inputs`, `_outpu
 role's name, where that stage writes a file of the role or its tool `gives` one, a file it read
 (`_gives_from`), taken from the run it took that file from, and not taken otherwise; `form`, its
 engine's — the files its engine's map declares a solve of its formulation writes, and the
-run-status record its check writes, never its parser's write, which prep alone runs
-(workflow.md § 4); `solve`, the files the solve it takes from gives; `brings`, the standard forms
-the part it brings declares it takes (`forms`), and the form a translator it brings gives. Each
-artifact type's row is femkit's, or, for a form a translator of the project's gives, that
-translator's (`translators.artifacts`). An input that `takes_from` another takes from the
-runs that input's stage took from, back to the stage that writes its type.
+run-status record its check writes, never its parser's write, which prep alone runs; `solve`, the
+files the solve it takes from gives; `brings`, the standard forms the part it brings declares it
+takes (`forms`), and the form a translator it brings gives. Each artifact type's row is femkit's,
+or, for a form a translator of the project's gives, that translator's (`translators.artifacts`).
+An input that `takes_from` another takes from the runs that input's stage took from, back to the
+stage that writes its type.
 
-Each stage's record is the one rule's (`identity.made`; ADR 0036, as ADR 0037 decision 1 amends
-it): its kind, what it takes from, its documents — built by identity's builders (`identity.built`),
-the very documents folder writing hands it, a solve's writer input among them — its tool
-(`identity.tool`), what it brings, and its engine — never its case's ID (workflow.md § 4); never
-where it runs, nor femkit's code. Where its tool runs and its folder are run facts: no stage holds
-them, and nothing here reads the run layer's table of where each tool runs; the run layer places
-each stage on a machine, the environment and the folder its own (`jobs.writing.Placed`;
-framework.md § 7.1).
+Each stage's record is the one rule's (`identity.made`): its kind, what it takes from, its
+documents — built by identity's builders (`identity.built`), the very documents folder writing
+hands it, a solve's writer input among them — its tool (`identity.tool`), what it brings, and its
+engine — never its case's ID; never where it runs, nor femkit's code. Where its tool runs and its
+folder are run facts: no stage holds them, and nothing here reads the run layer's table of where
+each tool runs; the run layer places each stage on a machine, the environment and the folder its
+own (`jobs.writing.Placed`).
 
-Each stage is a node of the vocabulary's one graph document (web.md § 7.6), of the family `stage` —
-its address, kind, called by its kind and, where its job holds several of its kind, what tells it
-apart (`_called`), typed ports that say no word, `record`, the parts and stages its record names and
-its study — a solve's physics and component among them, the parts its writer input is read from —
-each by what a person calls it, for a kind keyed by the engine, the engine,
+Each stage is a node of the vocabulary's one graph document, of the family `stage` — its address,
+kind, called by its kind and, where its job holds several of its kind, what tells it apart
+(`_called`), typed ports that say no word, `record`, the parts and stages its record names and its
+study — a solve's physics and component among them, the parts its writer input is read from — each
+by what a person calls it, for a kind keyed by the engine, the engine,
 and its design facts: each axis value on the first stage whose documents it changes, the loop on the
 solve, how many cases share a geometry, and a solve's outcomes (`graph`). A wire
 joins each output to the input it feeds. Where each stage lies is one rule (`boxed`): the study's
 geometries in its one shared box, `geometry`, every other stage in its case's box, named by the
-case's axis values; the boxes are the study's jobs (jobs.md § 1.2). Its run part — state, word,
-actions and its run's facts — is the run layer's to lay over it.
+case's axis values; the boxes are the study's jobs. Its run part — state, word, actions and its
+run's facts — is the run layer's to lay over it.
 """
 
 from __future__ import annotations
@@ -76,9 +74,9 @@ from femkit.projects.checking import Checking
 from femkit.projects.door import Opened, ProjectPart, case_file
 from femkit.workflow import identity
 
-NO_INPUT = "no-input"   # the study's mesh the engine has no route to (workflow.md § 2.2)
+NO_INPUT = "no-input"   # the study's mesh the engine has no route to
 #: The study's shared box's name, its geometries', shared by every case and every engine: its job's
-#: name too, the geometry job (web.md § 7.6; jobs.md § 1.2).
+#: name too, the geometry job.
 GEOMETRY = "geometry"
 
 
@@ -97,7 +95,7 @@ class Input:
 
     @property
     def first(self) -> "Made":
-        """The stage it is first taken from (jobs.md § 2): the one rule, `documents.first_taken`."""
+        """The stage it is first taken from: the one rule, `documents.first_taken`."""
         return documents.first_taken(self.source, self.takes_from)
 
 
@@ -106,8 +104,7 @@ class Made:
     """One stage, as the graph derives it: its kind and its slots filled; its record and its ID; the
     outputs it gives and the inputs it takes; what the person brings to it; its case, and every
     definition's value at its point; the parts and stages its record names; its engine, and its tool.
-    It holds no run fact: where its tool runs and its folder are the run layer's (framework.md
-    § 7.1)."""
+    It holds no run fact: where its tool runs and its folder are the run layer's."""
 
     kind: str
     declared: StageKind
@@ -120,7 +117,7 @@ class Made:
     gives: dict[str, str]                                     # each output it gives, by role: its type
     asked: dict[str, bool]                                    # each output it gives only when asked: given?
     gives_from: dict[str, str] = field(default_factory=dict)  # each role its tool `gives`, a file it read, by
-                                                              # the role it reads it by (workflow.md § 2.3)
+                                                              # the role it reads it by
     takes: dict[str, Input] = field(default_factory=dict)     # each input, by role
     brings: dict[str, bytes] = field(default_factory=dict)    # what the person brings, copied in by its name
     documents: dict[str, Any] = field(default_factory=dict)   # each document it is handed, by its kind
@@ -133,18 +130,18 @@ class Made:
     writer_input: list | None = None                           # for a kind whose tool is the engine: its writer
                                                                # input, at each set of its case's loop, in order
     matched: list | None = None                                # and each set matched against its engine's map: each
-                                                               # line with its row and its outcome (models.md § 6.2)
+                                                               # line with its row and its outcome
     part: ProjectPart | None = None                                   # the part it brings
     study: ProjectPart | None = None
     declaration: Any = None                                    # its tool's declaration, where the kind is not its own
     programs: dict[str, str] = field(default_factory=dict)     # each program its tool gives, by its placeholder:
-                                                               # its folder holds each (workflow.md § 2.1)
+                                                               # its folder holds each
     cut: list[str] | None = None                               # for the route's solve, the cut its route names
     sets: list[str] | None = None                              # the sets of its case's loop, by name, for the solve
                                                                # that runs them and each stage reading it; none
-                                                               # where the case has no loop (jobs.md § 5.6)
+                                                               # where the case has no loop
     loop: Loop | None = None                                   # for a solve of them, how its engine's route runs
-                                                               # them: `femkit` or `engine` (definitions.md § 4)
+                                                               # them: `femkit` or `engine`
     made_case: cases.MadeCase | None = None                    # its case, as the study makes it, its sets with it
 
     @property
@@ -154,13 +151,13 @@ class Made:
 
     @property
     def own_loop(self) -> bool:
-        """Whether its engine runs its case's loop itself, every set in one engine run (jobs.md § 5.6)."""
+        """Whether its engine runs its case's loop itself, every set in one engine run."""
         return self.loop == documents.OWN_LOOP
 
     @property
     def each_input(self) -> list[str | None]:
-        """The set each of its inputs is written for, in order (jobs.md § 5.6; models.md § 9.1): each set
-        of a run of sets; one input, of no set, where its case has no loop or its engine runs it."""
+        """The set each of its inputs is written for, in order: each set of a run of sets; one input, of
+        no set, where its case has no loop or its engine runs it."""
         return list(self.sets) if self.sets and not self.own_loop else [None]
 
 
@@ -169,8 +166,7 @@ class Derived:
     """A study's stages for one engine: each by its address, in the order its cases need them — a
     stage before every stage that takes from it; each case's stages; the engines that can solve it;
     the cases they are made for; and each artifact type its stages may take or give, with its row,
-    femkit's and each form a translator of the project's gives (`translators.artifacts`; workflow.md
-    § 2.2)."""
+    femkit's and each form a translator of the project's gives (`translators.artifacts`)."""
 
     opened: Opened
     study: ProjectPart
@@ -184,7 +180,7 @@ class Derived:
 
 @dataclass(frozen=True)
 class Tool:
-    """A stage's tool (workflow.md § 2.1): its name, and its declaration."""
+    """A stage's tool: its name, and its declaration."""
 
     name: str
     declaration: Any
@@ -194,7 +190,7 @@ class Tool:
 class Context_:
     """What deriving a study's stages reads beside the project: the stage declarations; the engine,
     as its one loader returns it, with its route; the artifact types; the programs; and each type of
-    shipped definition a kind's tools lie in, by its name (definitions.md § 2.2)."""
+    shipped definition a kind's tools lie in, by its name."""
 
     stages: Stages
     engine: str
@@ -205,14 +201,13 @@ class Context_:
 
     @property
     def route(self) -> Route:
-        """The engine's route (definitions.md § 4)."""
+        """The engine's route."""
         return self.definition.route
 
     def tool(self, kind: StageKind, named: str | None) -> Tool | None:
-        """A stage of ``kind``'s tool, found as the kind states it (workflow.md § 2.1): the engine the
-        request names, its declaration its `engine.toml`; the one the stage of the engine's route
-        names, ``named``, among the declarations of the type the kind names; none, where the kind is its
-        own tool."""
+        """A stage of ``kind``'s tool, found as the kind states it: the engine the request names, its
+        declaration its `engine.toml`; the one the stage of the engine's route names, ``named``, among
+        the declarations of the type the kind names; none, where the kind is its own tool."""
         if kind.tool is None:
             return None
         if kind.tool == ENGINE:
@@ -222,14 +217,14 @@ class Context_:
 
 def _from_tool(tool: Tool, slot: str) -> Any:
     """A slot its kind names its tool as the source of: the field of the tool's declaration it is
-    declared in (`TOOL_FIELDS`, workflow.md § 2.1)."""
+    declared in (`TOOL_FIELDS`)."""
     return getattr(tool.declaration, TOOL_FIELDS[slot])
 
 
 def _gives(kind: StageKind, tool: Tool | None) -> dict[str, str]:
     """Each program the engine gives a stage's argument lists, by the placeholder naming it —
     `{parser}`, and `{solve}`, the solve entry of an engine whose input is a program — with its path,
-    as its declaration names it; none for a kind whose tool is not the engine (workflow.md § 2.1)."""
+    as its declaration names it; none for a kind whose tool is not the engine."""
     return tool.declaration.parser.gives() if tool is not None and kind.tool == ENGINE else {}
 
 
@@ -244,8 +239,8 @@ def _given(template: list[str] | None, programs: Mapping[str, str]) -> list[str]
 def _program(kind: StageKind, tool: Tool | None) -> list[str] | None:
     """A stage's program, by its slot's source: the kind's own — its program given by its tool where
     it names one by a placeholder; its tool's program and arguments; none where it is its engine's
-    form's command, which prep's write gives (models.md § 9.1), and which names the programs its
-    tool gives by their placeholders (`Made.programs`)."""
+    form's command, which prep's write gives, and which names the programs its tool gives by
+    their placeholders (`Made.programs`)."""
     source = kind.sourced("program")
     if source == "tool":
         return ["{" + PYTHON + "}", "{" + ZIP + "}", _from_tool(tool, "program"), *tool.declaration.arguments]
@@ -254,14 +249,14 @@ def _program(kind: StageKind, tool: Tool | None) -> list[str] | None:
 
 def _gives_from(kind: StageKind, tool: Tool | None) -> dict[str, str]:
     """Each role a stage's tool `gives`, a file it read, by the role it reads that file by, where its
-    outputs are its tool's — a converter that writes no mesh of its own gives the one it read
-    (workflow.md § 2.3); none otherwise."""
+    outputs are its tool's — a converter that writes no mesh of its own gives the one it
+    read; none otherwise."""
     return tool.declaration.gives_from() if kind.sourced("outputs") == "tool" else {}
 
 
 def _check(kind: StageKind, tool: Tool | None) -> list[str]:
     """A stage's check, by its slot's source: the kind's own, its program given by its tool where it
-    names one by a placeholder; or its tool's (workflow.md § 2.3)."""
+    names one by a placeholder; or its tool's."""
     if kind.sourced("check") == "tool":
         return list(_from_tool(tool, "check"))
     return _given(kind.check, _gives(kind, tool))
@@ -270,7 +265,7 @@ def _check(kind: StageKind, tool: Tool | None) -> list[str]:
 def _stages(k: Context_, name: str, phase: Phase, given: bool) -> list[tuple[str, str | None]]:
     """The stages that realise the phase ``name``, each a kind with the name of the tool the route's
     stage names: its own kinds for every engine; or those the engine's route composes for it
-    (`engines.composed`; definitions.md § 4)."""
+    (`engines.composed`)."""
     return composed(k.route, name, given) if phase.route else [(kind, None) for kind in phase.kinds]
 
 
@@ -287,12 +282,11 @@ def _read_after(k: Context_, given: bool) -> set[str]:
 
 
 def _brought(c: Checking, study: ProjectPart, kind: StageKind, readers: list[ProjectPart]) -> list[ProjectPart | None]:
-    """The part each stage of ``kind`` brings (workflow.md § 2.1): one for each part whose reading
-    relation names the study, for a kind `per` reader; one for each translator of the project's the
-    chain holds from `form/nodes` to a form one of those parts takes, each after the one it takes from,
-    for a kind `per` translator (`translators.needed`; workflow.md § 2.4); else the part of the kind it
-    brings the study cites, by the study's field that refers to that kind; none for a kind that brings
-    none."""
+    """The part each stage of ``kind`` brings: one for each part whose reading relation names the
+    study, for a kind `per` reader; one for each translator of the project's the chain holds from
+    `form/nodes` to a form one of those parts takes, each after the one it takes from, for a kind `per`
+    translator (`translators.needed`); else the part of the kind it brings the study cites, by the
+    study's field that refers to that kind; none for a kind that brings none."""
     if "reader" in kind.per:
         return readers
     if "translator" in kind.per:
@@ -305,13 +299,13 @@ def _brought(c: Checking, study: ProjectPart, kind: StageKind, readers: list[Pro
 
 def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"],
             part: ProjectPart | None) -> dict[str, Input]:
-    """Each input of a stage, by role, from its source (workflow.md § 2.1): its tool's — each
-    artifact its declaration reads, from the latest stage before it that gives its type; or the
-    kind's roles, each from its own source — `tool`, each artifact its tool's declaration reads, by
-    the name it gives it, as above; `route`, the stage before it, the last stage of the route or the
-    geometry, by the role's name, where that stage writes a file of the role, or gives one it read,
-    taken as it took it, from the run its own run took it from (jobs.md § 2), and no input otherwise;
-    `solve`, each file the solve it takes from gives;
+    """Each input of a stage, by role, from its source: its tool's — each artifact its declaration
+    reads, from the latest stage before it that gives its type; or the kind's roles, each from its
+    own source — `tool`, each artifact its tool's declaration reads, by the name it gives it, as
+    above; `route`, the stage before it, the last stage of the route or the geometry, by the role's
+    name, where that stage writes a file of the role, or gives one it read, taken as it took it, from
+    the run its own run took it from, and no input otherwise; `solve`, each file the solve it takes
+    from gives;
     `brings`, each standard form the part it brings declares it takes (`forms`), where a stage
     before it gives it, the first of those stages in its case's order the one the others take from —
     or by its type, from the latest stage before it that gives it, taking from the run of the stage
@@ -374,13 +368,12 @@ def _inputs(k: Context_, kind: StageKind, tool: Tool | None, chain: list["Made"]
 
 def _outputs(k: Context_, kind: StageKind, tool: Tool | None, writer_input: Any,
              part: ProjectPart | None, read_after: set[str]) -> tuple[dict[str, str], dict[str, bool]]:
-    """Each output a stage gives, by role, and each it gives only when asked with whether it is
-    (workflow.md § 2.1): its tool's, what its declaration writes; its form's — each artifact
-    type its engine's definition declares a solve of its formulation writes, as it is handed them,
-    and the run-status record its check writes (`stages.toml`'s `status`, models.md § 9.1), no
-    input written; the part's it brings, the form a translator gives, by the role its type names; or
-    the kind's own, and each it gives when asked that the part it brings declares under `[outputs]` by
-    its role, or that a stage after it reads."""
+    """Each output a stage gives, by role, and each it gives only when asked with whether it is: its
+    tool's, what its declaration writes; its form's — each artifact type its engine's definition
+    declares a solve of its formulation writes, as it is handed them, and the run-status record its
+    check writes (`stages.toml`'s `status`), no input written; the part's it brings, the form a
+    translator gives, by the role its type names; or the kind's own, and each it gives when asked that
+    the part it brings declares under `[outputs]` by its role, or that a stage after it reads."""
     source = kind.sourced("outputs")
     if source == "tool":
         return dict(_from_tool(tool, "outputs")), {}
@@ -398,13 +391,12 @@ def _outputs(k: Context_, kind: StageKind, tool: Tool | None, writer_input: Any,
 def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_now: list[cases.MadeCase],
            engine: str) -> Derived:
     """The stages the cases ``study`` makes now need — written by `study prep` or not — for the
-    engine ``engine`` alone, with no machine (workflow.md §§ 3, 4): for each case, `stages.toml`'s
-    phases in order, each by the kinds that realise it for every engine or the stages the engine's
-    route composes for it, each kind's stages as its `per` makes them, each slot from its
-    declared source — no engine's input written, which prep alone writes (workflow.md § 4); refused,
-    the one reason why they cannot form, where a part of them cannot be made. Every part reading the
-    study brings its stages: one with an error has refused the cases already (`cases.ready`;
-    workflow.md § 6)."""
+    engine ``engine`` alone, with no machine: for each case, `stages.toml`'s phases in order, each
+    by the kinds that realise it for every engine or the stages the engine's route composes for
+    it, each kind's stages as its `per` makes them, each slot from its declared source — no
+    engine's input written, which prep alone writes; refused, the one reason why they cannot form,
+    where a part of them cannot be made. Every part reading the study brings its stages: one with
+    an error has refused the cases already (`cases.ready`)."""
     k = Context_(stages=catalogue.stages(ctx), engine=engine, definition=c.engines[engine],
                  artifacts=translators.artifacts(opened, catalogue.artifacts(ctx)), programs=catalogue.programs(ctx),
                  declared=lambda kind: catalogue.declared(ctx, kind))
@@ -487,12 +479,11 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
 
 def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[identity.Record, cases.Case], Any]:
     """What a solve's record would hold of its writer input for a case, at every set of its loop, as
-    prep builds it (models.md § 9.1; workflow.md § 4): for its engine, by its name, from the case
-    alone — the name its run reads its mesh by, and its mesh's report and the geometry's shapes where
-    it was handed them, as the record holds them, the geometry order of the case's mesh (`_order`), and
-    the groups its engine's mesh keeps, the route's — what `case show` and a save's impact find a case's
-    solves by, never its ID (`identity.of_case`). None where it cannot be built from the study as it is
-    now."""
+    prep builds it: for its engine, by its name, from the case alone — the name its run reads its mesh
+    by, and its mesh's report and the geometry's shapes where it was handed them, as the record holds
+    them, the geometry order of the case's mesh (`_order`), and the groups its engine's mesh keeps, the
+    route's — what `case show` and a save's impact find a case's solves by, never its ID
+    (`identity.of_case`). None where it cannot be built from the study as it is now."""
     def ref(field: str) -> str:
         return field_extras(Study.model_fields[field])["ref"]
 
@@ -530,8 +521,8 @@ def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[ide
 
 def _order(component: ProjectPart, study: ProjectPart, case: cases.Case) -> tuple[int, Address]:
     """The geometry order of a case's mesh, with the address of the field that states it: the mesh the
-    component's script writes, its contract's; else the study's recipe's, at the case (geometry.md
-    § 3; mesh.md § 1) — femkit's own `order`, which a solve is handed (translation.md § 4)."""
+    component's script writes, its contract's; else the study's recipe's, at the case — femkit's
+    own `order`, which a solve is handed."""
     declared = component.data.outputs.mesh
     if declared is not None:
         return declared.order, Address(component.address.kind, component.address.name, ("outputs", "mesh", "order"))
@@ -544,17 +535,17 @@ def stated_in(ctx: Context, origins: inputs.Origins, case: cases.Case, definitio
     """A case's lines, before any engine (`inputs.stated`), and the route its mesh takes in the engine
     of ``definition``, each stage with the levels it keeps in the case's frame (`route_of`) — what
     matching the case in an engine starts from, the one way `derive`, `writer_of` and `elsewhere`
-    each start it (models.md § 6.2)."""
+    each start it."""
     lines = inputs.stated(case, origins, catalogue.formulations(ctx), catalogue.units(ctx), catalogue.keys(ctx))
     return lines, route_of(definition, given, lines.dimension, lambda kind: catalogue.declared(ctx, kind),
                            catalogue.stages(ctx))
 
 
 def elsewhere(ctx: Context, c: Checking, derived: Derived, s: Made) -> list[str]:
-    """The other engines that can solve the case of the solve ``s`` (jobs.md § 5.5, row 1): each of
-    the study's `solvers` but its own engine whose map takes every line of the case, at each set of its
-    loop — the match of the case in that engine holding nothing back (`inputs.takes_every_line`), the
-    maps alone, no engine's `write` run."""
+    """The other engines that can solve the case of the solve ``s``: each of the study's `solvers` but
+    its own engine whose map takes every line of the case, at each set of its loop — the match of the
+    case in that engine holding nothing back (`inputs.takes_every_line`), the maps alone, no engine's
+    `write` run."""
     study = derived.study
     component = cites(c.opened, "component", study.data.component)
     origins = inputs.Origins(study=study, component=component, physics=_physics(c, study))
@@ -567,28 +558,27 @@ def elsewhere(ctx: Context, c: Checking, derived: Derived, s: Made) -> list[str]
 def route_of(engine: Engine, given: bool, frame: int, declared: Callable[[str], Mapping[str, Any]],
              stages: Stages) -> list[tuple[str, str, list[str]]]:
     """Each stage of the route a case's mesh takes in the engine, its kind and its tool, with the
-    levels of group it keeps in the case's frame (`engines.stages_kept`; translation.md § 5): those the
-    match holds each line's group to, a line on a level one drops `unsupported`, its reason naming the
-    stage (models.md § 9.1)."""
+    levels of group it keeps in the case's frame (`engines.stages_kept`): those the match holds each
+    line's group to, a line on a level one drops `unsupported`, its reason naming the stage."""
     return stages_kept(mesh_route(engine.route, given), stages, lambda t: declared(t) if t is not None else {}, frame)
 
 
 def formed(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, found: list[Issue], source: Any,
            engines: list[str]) -> tuple[list[Derived], Issue | None]:
-    """A study's stages in each of ``engines``, in their order, as every reader but prep forms them
-    (workflow.md § 3): the cases it makes now, made once, each computed definition as ``source`` keeps
-    it, then its stages in each engine — and what the cases resting on a computed value not kept say;
-    or why its stages cannot form, the one reason, a `Refusal` raised as the cases or the stages
-    refuse it, which every reader says the same way: prep and `study flow` refuse with it, a job's
-    next steps are its next steps, a save's impact says it and compares no stage."""
+    """A study's stages in each of ``engines``, in their order, as every reader but prep forms them:
+    the cases it makes now, made once, each computed definition as ``source`` keeps it, then its
+    stages in each engine — and what the cases resting on a computed value not kept say; or why its
+    stages cannot form, the one reason, a `Refusal` raised as the cases or the stages refuse it, which
+    every reader says the same way: prep and `study flow` refuse with it, a job's next steps are its
+    next steps, a save's impact says it and compares no stage."""
     made, waits = cases.makes(ctx, c, study, found, source)
     return [derive(ctx, opened, c, study, made, e) for e in engines], cases.waiting(c, study, waits)
 
 
 def _leading(start: Made, target: Made) -> list[Made]:
-    """The stages whose runs lead to the run an input takes from, where it takes from another's
-    (jobs.md § 2): the stage that other input comes from, then each stage on the chain of what it
-    took from back to — not including — ``target``."""
+    """The stages whose runs lead to the run an input takes from, where it takes from another's:
+    the stage that other input comes from, then each stage on the chain of what it took from back
+    to — not including — ``target``."""
     path: list[Made] = []
 
     def walk(s: Made) -> bool:
@@ -613,11 +603,11 @@ def _physics(c: Checking, study: ProjectPart) -> dict[str, ProjectPart]:
 # ------------------------------------------------------------------ the graph document
 
 def boxed(derived: Derived) -> list[tuple[str | None, list[str]]]:
-    """Where each stage lies, the one rule (workflow.md § 3): the study's geometries — the stages of
-    the kind keyed by no engine (`per`), which name no engine — in the study's one shared box, given
-    first, its case none; every other stage in the box of the first case that needs it, so no two
-    boxes of one kind overlap. Each box with its stages, in the order its cases need them. The boxes
-    are the study's jobs (jobs.md § 1.2): the shared box the geometry job, each case's box its job."""
+    """Where each stage lies, the one rule: the study's geometries — the stages of the kind keyed by
+    no engine (`per`), which name no engine — in the study's one shared box, given first, its case
+    none; every other stage in the box of the first case that needs it, so no two boxes of one kind
+    overlap. Each box with its stages, in the order its cases need them. The boxes are the study's
+    jobs: the shared box the geometry job, each case's box its job."""
     shared = [a for a, s in derived.stages.items() if s.engine is None]
     placed = set(shared)
     out: list[tuple[str | None, list[str]]] = [(None, shared)] if shared else []
@@ -629,10 +619,10 @@ def boxed(derived: Derived) -> list[tuple[str | None, list[str]]]:
 
 
 def box_label(c: Checking, derived: Derived, case_id: str | None) -> str:
-    """What a person calls a box, its job's name in the run layer's words (web.md § 7.6): the study's
-    geometries `geometry`; a case's box its axis values, as its label writes them, `size-0.05m`
-    (`axes.label`), or, for a study whose cases no axis makes, the engine, as its one job is named
-    (jobs.md § 1.2) — the same with a machine or without."""
+    """What a person calls a box, its job's name in the run layer's words: the study's geometries
+    `geometry`; a case's box its axis values, as its label writes them, `size-0.05m` (`axes.label`),
+    or, for a study whose cases no axis makes, the engine, as its one job is named — the same with a
+    machine or without."""
     if case_id is None:
         return GEOMETRY
     made = next(m for m in derived.made if m.id == case_id)
@@ -642,7 +632,7 @@ def box_label(c: Checking, derived: Derived, case_id: str | None) -> str:
 def _boxes(c: Checking, derived: Derived) -> list[Box]:
     """The graph's boxes, by the one rule of where a stage lies (`boxed`): each case a box, and the
     study's geometries in a box of kind `shared`, its address the case boxes' joined by `+`; each
-    called by `box_label` (web.md § 7.6)."""
+    called by `box_label`."""
     study = derived.study.address.name
     address = {case_id: case_file(derived.opened, study, case_id) for case_id, _ in derived.cases}
     return [Box(address="+".join(address.values()) if case_id is None else address[case_id],
@@ -651,10 +641,10 @@ def _boxes(c: Checking, derived: Derived) -> list[Box]:
 
 
 def _called(c: Checking, derived: Derived, boxes: list[Box]) -> dict[str, str]:
-    """What a person calls each stage, by its address (web.md § 7.6): its kind; where its box holds
-    several of its kind, with what its record tells it apart by, as its kind's `per` makes several —
-    the part it brings, one for each part reading the study or each translator; else the axis values
-    that reach it, as a case's label writes them — `observe midpoint_potential`, `translate line`,
+    """What a person calls each stage, by its address: its kind; where its box holds several of its
+    kind, with what its record tells it apart by, as its kind's `per` makes several — the part it
+    brings, one for each part reading the study or each translator; else the axis values that reach
+    it, as a case's label writes them — `observe midpoint_potential`, `translate line`,
     `geometry side-1m`."""
     out = {a: s.kind for a, s in derived.stages.items()}
     for box in boxes:
@@ -674,18 +664,17 @@ def _called(c: Checking, derived: Derived, boxes: list[Box]) -> dict[str, str]:
 
 
 def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
-    """Each stage's design facts, by its address (workflow.md § 3, "Where an axis enters"; web.md
-    § 7.6): in each case's stages, in the order they take from each other, each of its axis values on
-    the first stage whose documents hold the document that value changes (`axes.changes`), under the
-    axis's short name; the loop's axes and how many sets it runs on the first stage whose
-    documents hold the writer input, the solve, under the label ``shown`` gives it, said by the
-    message renderer, the axes joined by its one joiner (core.md § 12); on each of the study's
-    shared stages, its geometries, that two or more cases take from, how many, under ``shown``'s
-    label — one a single case takes from says nothing of it; and on each solve, each line its engine
-    lacks, read from its record and said by the one function `case show` says them by
-    (`identity.outcomes_said`; translation.md § 5), under ``shown``'s label. Read from the
-    documents, the records and the cases' chains alone, never from a kind's name; each fact once,
-    where several cases share a stage."""
+    """Each stage's design facts, by its address: in each case's stages, in the order they take from
+    each other, each of its axis values on the first stage whose documents hold the document that
+    value changes (`axes.changes`), under the axis's short name; the loop's axes and how many sets it
+    runs on the first stage whose documents hold the writer input, the solve, under the label
+    ``shown`` gives it, said by the message renderer, the axes joined by its one joiner; on each of
+    the study's shared stages, its geometries, that two or more cases take from, how many, under
+    ``shown``'s label — one a single case takes from says nothing of it; and on each solve, each line
+    its engine lacks, read from its record and said by the one function `case show` says them by
+    (`identity.outcomes_said`), under ``shown``'s label. Read from the documents, the records and the
+    cases' chains alone, never from a kind's name; each fact once, where several cases share
+    a stage."""
     study = derived.study
     keys = list(study.data.axes)
     names = axes.short_names(keys)
@@ -721,23 +710,22 @@ def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
 
 
 def named(ctx: Context, c: Checking, derived: Derived) -> dict[str, str]:
-    """What a person calls each stage in a text other than its card, by its address (web.md § 7.6): a
-    case's stage by its label and its case's job, in `[shown]`'s words, `mesh of size-0.05m`; a stage of
-    the study's shared box, a geometry the cases share, by its label alone — what is made from it and
-    what a run read say it by."""
+    """What a person calls each stage in a text other than its card, by its address: a case's stage by
+    its label and its case's job, in `[shown]`'s words, `mesh of size-0.05m`; a stage of the study's
+    shared box, a geometry the cases share, by its label alone — what is made from it and what a run
+    read say it by."""
     shown, boxes = catalogue.stages(ctx).shown, _boxes(c, derived)
     called, job = _called(c, derived, boxes), {m: b.label for b in boxes if b.kind == CASE for m in b.members}
     return {a: str(say(shown.of_job, stage=called[a], job=job[a])) if a in job else called[a] for a in derived.stages}
 
 
 def graph(ctx: Context, c: Checking, derived: Derived) -> Graph:
-    """The workflow graph's document (web.md § 7.6; workflow.md § 3): its stages drawn with no
-    machine — each node called by what a person calls it (`_called`), its design part, its ports, which
-    say no word — a wire's colour, the legend and the wire itself say what flows — its design facts
-    (`_facts`), what it is made from, each by what a person calls it, and its wires, and the boxes
-    (`_boxes`); and the words of each form a translator of the project's gives that a wire carries
-    (`translators.said`). A machine's run facts are laid over it by the run layer (`jobs.flow`), which reads it and
-    changes nothing of it."""
+    """The workflow graph's document: its stages drawn with no machine — each node called by what a person calls
+    it (`_called`), its design part, its ports, which say no word — a wire's colour, the legend and the wire
+    itself say what flows — its design facts (`_facts`), what it is made from, each by what a person calls it,
+    and its wires, and the boxes (`_boxes`); and the words of each form a translator of the project's gives that
+    a wire carries (`translators.said`). A machine's run facts are laid over it by the run layer (`jobs.flow`),
+    which reads it and changes nothing of it."""
     declared = catalogue.stages(ctx)
     shown = declared.shown
     facts, boxes = _facts(c, derived, shown), _boxes(c, derived)
@@ -748,7 +736,7 @@ def graph(ctx: Context, c: Checking, derived: Derived) -> Graph:
 
     def made_from(address: str) -> Named:
         """A part or a stage a stage's record names, by what a person calls it: a stage as any text but its
-        card calls it (`named`), a part by its kind and its name, as a card names a part (web.md § 7.6)."""
+        card calls it (`named`), a part by its kind and its name, as a card names a part."""
         part = parts.get(address)
         if address in of_job:
             return Named(address=address, label=of_job[address])
@@ -761,7 +749,7 @@ def graph(ctx: Context, c: Checking, derived: Derived) -> Graph:
         ports = [GraphPort(name=role, side=IN, accepts=[i.type]) for role, i in s.takes.items()]
         ports += [GraphPort(name=role, side=OUT, accepts=[ty]) for role, ty in s.gives.items()]
         nodes.append(GraphNode(address=s.address, family=STAGE, kind=s.kind, label=called[s.address],
-                               section=declared.kinds[s.kind].section,   # its card wears it (web.md § 7.6)
+                               section=declared.kinds[s.kind].section,   # its card wears it
                                ports=ports, facts=facts.get(s.address, []),
                                record=[made_from(a) for a in s.parts], engine=s.engine))
     return Graph(nodes=nodes, wires=wires, boxes=boxes,

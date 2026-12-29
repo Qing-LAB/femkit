@@ -1,24 +1,24 @@
-"""The message renderer (core.md § 12): a sentence a person reads — a refusal's, a finding's, a
-file's problem's, and femkit's own, read from its tables of words — held as its template and its
+"""The message renderer: a sentence a person reads — a refusal's, a finding's, a file's
+problem's, and femkit's own, read from its tables of words — held as its template and its
 values, kept apart, each value formed by its type, one form for each.
 
 ``say("{name} would lie inside the project {project}", name=name, project=inner.name)`` is the one
 way a sentence is made: the template holds its words, each value a placeholder of the core's grammar
-(`{name}`, core.md § 2.1, whose one reader, `parsed`, lies here), and each value is formed by its
-type into pieces, each a text set apart or not. `--json` and the page receive the template and the
-pieces as data; the sentence written whole, each set-apart piece between backticks, is what the
-command line prints and a log holds (`str`).
+(`{name}`, whose one reader, `parsed`, lies here), and each value is formed by its type into
+pieces, each a text set apart or not. `--json` and the page receive the template and the pieces as
+data; the sentence written whole, each set-apart piece between backticks, is what the command line
+prints and a log holds (`str`).
 
-Numbers are read and written here one way too (core.md § 12): the one exact complex number,
-`Complex`; the one reading of a number the store holds, `stored`; and the one writer of a number a
-person reads, `number_text` — never of a number in a file, which keeps each value in its own type
-(core.md § 4): a value on one line by `toml_line`, a number with its unit a file's text names by
-`file_number` — and the one plural of a count a person reads, `count`.
+Numbers are read and written here one way too: the one exact complex number, `Complex`; the one
+reading of a number the store holds, `stored`; and the one writer of a number a person reads,
+`number_text` — never of a number in a file, which keeps each value in its own type: a value on
+one line by `toml_line`, a number with its unit a file's text names by `file_number` — and the one
+plural of a count a person reads, `count`.
 
 Standard library alone, importing nothing of femkit's: it lies below every other module of the core,
 and travels beside every program a run carries (`programs.toml`'s `beside`), as `process` and `clock`
 do, so a stage program, an engine's parser and femkit itself form a value, and read and write a
-number, one way (framework.md § 1).
+number, one way.
 """
 
 from __future__ import annotations
@@ -35,9 +35,9 @@ from fractions import Fraction
 from pathlib import Path, PurePath
 from typing import Any, Iterable, Mapping
 
-#: The one cut length, in characters: half of the 120 one sentence may take (docs/README.md § 3.2,
-#: T2), so a cut value leaves its sentence room. A value from a file, or one a person's Python
-#: returned, that is longer is cut to it inside a sentence, its last character `CUT`.
+#: The one cut length, in characters: half of the 120 one sentence may take, so a cut value leaves
+#: its sentence room. A value from a file, or one a person's Python returned, that is longer is
+#: cut to it inside a sentence, its last character `CUT`.
 LONG = 60
 CUT = "…"
 #: The words a list is joined by: a list's last item after `and`, a choice's after `or`.
@@ -46,10 +46,10 @@ AND, OR, COMMA = " and ", " or ", ", "
 UNSET, NONE = "unset", "none"
 
 
-# ---------------------------------------------------------------- the grammar's one reader (core.md § 2.1)
+# ---------------------------------------------------------------- the grammar's one reader
 
 #: The grammar's placeholder, `{name}`, `{name:argument}`, `{name?}`, as its pattern's text: what the
-#: page reads a template by too (web.md § 8.1, the bundle's grammar).
+#: page reads a template by too (the bundle's grammar).
 PLACEHOLDER = r"\{([^{}:?]*)(\?)?(?::([^{}]*))?\}"
 _PLACEHOLDER = re.compile(PLACEHOLDER)
 
@@ -140,15 +140,15 @@ class Sentence:
     @classmethod
     def plain(cls, text: str) -> "Sentence":
         """A text no template of femkit's shapes, its words as they are, set apart nowhere: a
-        library's own words, kept where no sentence of femkit's fits (core.md § 2)."""
+        library's own words, kept where no sentence of femkit's fits."""
         return cls("{said}", {"said": (Piece(escaped(text), False),)}) if text else cls("", {})
 
 
 def say(template: str, /, **values: Any) -> Sentence:
-    """The one renderer (core.md § 12): ``template``'s placeholders each filled by the value of its
-    name, formed by its type — a name or a word as it is, set apart; a number by the one writer of a
-    number a person reads (`number_text`), set apart and cut; a value from a file, a table, `true` or
-    `false` as its file writes it, set apart and cut; a path from `~`, set apart;
+    """The one renderer: ``template``'s placeholders each filled by the value of its name, formed by
+    its type — a name or a word as it is, set apart; a number by the one writer of a number a person
+    reads (`number_text`), set apart and cut; a value from a file, a table, `true` or `false` as its
+    file writes it, set apart and cut; a path from `~`, set apart;
     none as `unset`; a list each item by its own type, joined by `and`; a sentence's part as it is.
     A placeholder without a value, or a value without its placeholder, is a defect here."""
     return Sentence(template, {name: _formed(value) for name, value in values.items()})
@@ -157,14 +157,14 @@ def say(template: str, /, **values: Any) -> Sentence:
 def say_from(template: str, values: Mapping[str, Any]) -> Sentence:
     """``template`` filled by `say` from ``values``, each placeholder it holds by the value of its
     name, the rest of ``values`` left: a sentence of a table of femkit's own words, filled from what
-    its subject gives (core.md § 2.1)."""
+    its subject gives."""
     return say(template, **{p.name: values[p.name] for p in parsed(template)})
 
 
 def lines(sentences: Iterable[Sentence], between: str = "\n") -> Sentence:
     """Several sentences as one, each kept whole, ``between`` them — one to a line, unless told
-    otherwise: a refusal's or a file's several problems, each its own sentence (core.md § 12); one
-    sentence alone is itself, each value by its own name."""
+    otherwise: a refusal's or a file's several problems, each its own sentence; one sentence alone
+    is itself, each value by its own name."""
     held = list(sentences)
     if len(held) == 1:
         return held[0]
@@ -207,7 +207,7 @@ def one_of(items: Iterable[Any]) -> _Marked:
 
 def numeral(value: Any, unit: str = "1") -> Sentence:
     """A number as words of a sentence, never set apart — a line's number, a count, a time — written
-    by the one writer of a number a person reads (`number_text`): a sentence's part (core.md § 12)."""
+    by the one writer of a number a person reads (`number_text`): a sentence's part."""
     return Sentence("{number}", {"number": (Piece(number_text(value, unit), False),)})
 
 
@@ -229,7 +229,7 @@ def spoken(name: str) -> Sentence:
 
 
 def _formed(value: Any) -> tuple[Piece, ...]:
-    """``value``'s pieces, by its type (core.md § 12's table)."""
+    """``value``'s pieces, by its type."""
     if isinstance(value, Sentence):
         return value.pieces()
     if isinstance(value, _Marked):
@@ -252,8 +252,7 @@ def _formed(value: Any) -> tuple[Piece, ...]:
         return (Piece(cut(escaped(number_text(value))), True),)
     if isinstance(value, (bool, dict, date, time)) or hasattr(value, "model_dump"):
         return (Piece(cut(escaped(toml_line(value))), True),)
-    raise TypeError(f"a value of type {type(value).__name__} has no form in a sentence: mark it by what it is "
-                    "(core.md § 12)")
+    raise TypeError(f"a value of type {type(value).__name__} has no form in a sentence: mark it by what it is")
 
 
 def _joined(items: list[tuple[Piece, ...]], last: str) -> tuple[Piece, ...]:
@@ -283,7 +282,7 @@ def escaped(text: str) -> str:
 
 # ---------------------------------------------------------------- the writers each form is written by
 
-#: A key TOML writes bare; any other it quotes (core.md § 2).
+#: A key TOML writes bare; any other it quotes.
 BARE = re.compile(r"[A-Za-z0-9_-]+")
 
 
@@ -328,19 +327,18 @@ def _toml_text(text: str) -> str:
 
 
 def file_number(value: Any, unit: str | None = None, gap: str = " ") -> str:
-    """A number, with its unit after ``gap`` where it has one, in a file's form (core.md § 4) — the
-    one writer of a number a file's text names, never as a person reads it: an exact number, a
-    `Decimal` among them, as its exact decimal, `0.00005`; a whole number in its digits; a double as
-    Python writes it; then its unit. A case's point in a file's provenance and a case's label are
-    written so (models.md § 3; workflow.md § 7)."""
+    """A number, with its unit after ``gap`` where it has one, in a file's form — the one writer of
+    a number a file's text names, never as a person reads it: an exact number, a `Decimal` among
+    them, as its exact decimal, `0.00005`; a whole number in its digits; a double as Python writes
+    it; then its unit. A case's point in a file's provenance and a case's label are written so."""
     held = value if isinstance(value, (float, Fraction)) else Fraction(value)
     return toml_line(held) + ("" if unit is None else gap + unit)
 
 
 def _exact_decimal(value: Fraction) -> str | None:
-    """An exact number's decimal, in a file's form (core.md § 4) — `1/40` is `0.025`, `-3/2` is
-    `-1.5`, `5` is `5` — what `persist.exact_number` reads back as the same number; None for one with
-    no decimal, whose denominator has a prime but 2 and 5, as 1/3: TOML has no `p/q`."""
+    """An exact number's decimal, in a file's form — `1/40` is `0.025`, `-3/2` is `-1.5`, `5` is `5`
+    — what `persist.exact_number` reads back as the same number; None for one with no decimal, whose
+    denominator has a prime but 2 and 5, as 1/3: TOML has no `p/q`."""
     places = _places(value)
     if places is None:
         return None
@@ -359,13 +357,13 @@ def _places(value: Fraction) -> int | None:
     return max(twos, fives) if rest == 1 else None
 
 
-# ---------------------------------------------------------------- numbers, read and written one way (core.md § 12)
+# ---------------------------------------------------------------- numbers, read and written one way
 
 @dataclass(frozen=True)
 class Complex:
-    """An exact complex number, the one in femkit (core.md § 12): its real and imaginary parts, each
-    a rational, with exact arithmetic — a material's complex data, a definition's complex value, a
-    complex number the store holds (`stored`)."""
+    """An exact complex number, the one in femkit: its real and imaginary parts, each a rational,
+    with exact arithmetic — a material's complex data, a definition's complex value, a complex
+    number the store holds (`stored`)."""
 
     re: Fraction
     im: Fraction = Fraction(0)
@@ -373,7 +371,7 @@ class Complex:
     @staticmethod
     def of(value: Any) -> "Complex":
         """``value`` as a `Complex`: a rational, a whole number or a decimal as itself. A binary
-        float is never taken — it is not exact (core.md § 11) — nor anything else: a `TypeError`."""
+        float is never taken — it is not exact — nor anything else: a `TypeError`."""
         if isinstance(value, Complex):
             return value
         if isinstance(value, bool) or not isinstance(value, (int, Fraction, Decimal)):
@@ -416,12 +414,12 @@ class Complex:
 
 
 def stored(value: int | float | complex) -> Fraction | Complex:
-    """A number the one store holds, read exactly, by the one rule (core.md § 12): a whole number as
-    itself; a double as its shortest decimal — the decimal Python's `repr` writes, which reads back as
-    the same double, so the double nearest 0.1 is 1/10, never its whole binary expansion; a complex
-    number part by part, as a `Complex`. numpy's numbers are read as Python's. It takes what the store
-    holds alone: anything else is a `TypeError`, an exact number among them, a fraction, which it would
-    round through a double."""
+    """A number the one store holds, read exactly, by the one rule: a whole number as itself; a double
+    as its shortest decimal — the decimal Python's `repr` writes, which reads back as the same double,
+    so the double nearest 0.1 is 1/10, never its whole binary expansion; a complex number part by
+    part, as a `Complex`. numpy's numbers are read as Python's. It takes what the store holds alone:
+    anything else is a `TypeError`, an exact number among them, a fraction, which it would round
+    through a double."""
     if isinstance(value, bool):
         raise TypeError(f"{value!r} is a truth value, which the store holds as no number")
     if isinstance(value, numbers.Integral):
@@ -438,15 +436,15 @@ def stored(value: int | float | complex) -> Fraction | Complex:
 
 #: The sizes a number that is not whole is written plain between: from 0.0001 up to below 10 000 —
 #: beyond a couple of thousands the eye no longer reads a plain decimal at first glance; outside,
-#: with an exponent (the person, 2026-12-17; core.md § 12).
+#: with an exponent.
 PLAIN = (Fraction(1, 10_000), Fraction(10_000))
 
 
 def number_text(value: Any, unit: str = "1") -> str:
-    """The one writer of a number a person reads (core.md § 12) — never of a number in a file: a
-    whole number by its type, an `int`, a count, in its plain digits at any size, `25000`; every other
-    number, a measured value, exactly, in its shortest form, by its size whatever its fractional part:
-    plain from 0.0001 up to below 10 000, `0.025`, `2000`, else with an exponent as Python writes one,
+    """The one writer of a number a person reads — never of a number in a file: a whole number by its
+    type, an `int`, a count, in its plain digits at any size, `25000`; every other number, a measured
+    value, exactly, in its shortest form, by its size whatever its fractional part: plain from 0.0001
+    up to below 10 000, `0.025`, `2000`, else with an exponent as Python writes one,
     `1.602176634e-19`, `2e+14`; one with no decimal as `p/q`, `1/3`; a double as `stored` reads it, its
     shortest decimal; a complex one its real part, then `+` or `-` and its imaginary part's size
     followed by `i`, `1.5 - 0.25i`, `(1/7)i` for a part with no decimal — then its unit after a space,

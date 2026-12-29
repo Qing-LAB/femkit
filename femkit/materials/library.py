@@ -1,13 +1,12 @@
-"""The global library's offer (materials.md § 4): femkit's shipped materials are copied into a new
-projects root's library by `project new`, and are the person's from then on; while femkit's
-shipped material no longer has the digest the library's record holds for its copy, and the
-person's copy differs from femkit's file as it is now, a project using that library material is
-told so — offered, never applied: femkit never writes the person's copy (projects.md § 7). Once
-the copy matches femkit's file, nothing is said. The check is declared here, beside the
-material's schema key, and registered at femkit's start after the material's own (projects.md
-§ 6; api.md § 6).
+"""The global library's offer: femkit's shipped materials are copied into a new projects root's
+library by `project new`, and are the person's from then on; while femkit's shipped material no
+longer has the digest the library's record holds for its copy, and the person's copy differs from
+femkit's file as it is now, a project using that library material is told so — offered, never
+applied: femkit never writes the person's copy. Once the copy matches femkit's file, nothing is
+said. The check is declared here, beside the material's schema key, and registered at femkit's
+start after the material's own.
 
-Its finding, on the library material the project uses (core.md § 10):
+Its finding, on the library material the project uses:
 - `shipped-changed` (info): the keys at which the person's copy and femkit's shipped file
   differ — some may be the person's own edits — and where femkit's file is.
 """

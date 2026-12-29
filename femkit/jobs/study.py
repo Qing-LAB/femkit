@@ -1,37 +1,35 @@
-"""The commands that read a study's stages on a machine, or write them (workflow.md § 7; jobs.md §§ 1.2,
-3), each reading both layers, so each lies in the run layer (framework.md § 7.1): `study flow`, a
-study's workflow graph for one engine, the design layer's, the run facts of the machine's run folder
-laid over it (`flow`), live while a job or a run of it goes (`_live`); `study prep`, the one step
-between a written study and its launch; `case show`; and `project save`, of the page alone, a file
-written exactly as the person typed it, its plan the change's impact — the design layer's comparisons
-(`workflow.impact`), each line said here with the run facts it reads: a built geometry's promise
-(`_promise`), each study's workflow in each engine its run folders hold stages of, whether a replaced
-stage's finished run is no longer used (`_workflow`), and a job still running a stage the change
-replaces (`_jobs`). Each opens the project once — `study prep`'s basis once more (`_basis`) — by its
-path from the projects root or by the folder the command runs in (projects.md § 1). An operation's
-docstring is its command's help, in the person's words.
+"""The commands that read a study's stages on a machine, or write them, each reading both layers, so
+each lies in the run layer: `study flow`, a study's workflow graph for one engine, the design layer's,
+the run facts of the machine's run folder laid over it (`flow`), live while a job or a run of it goes
+(`_live`); `study prep`, the one step between a written study and its launch; `case show`; and
+`project save`, of the page alone, a file written exactly as the person typed it, its plan the change's
+impact — the design layer's comparisons (`workflow.impact`), each line said here with the run facts it
+reads: a built geometry's promise (`_promise`), each study's workflow in each engine its run folders
+hold stages of, whether a replaced stage's finished run is no longer used (`_workflow`), and a job still
+running a stage the change replaces (`_jobs`). Each opens the project once — `study prep`'s basis once
+more (`_basis`) — by its path from the projects root or by the folder the command runs in. An
+operation's docstring is its command's help, in the person's words.
 
 `study prep`'s steps — definitions, cases, stages, each solve's input, machine, jobs — are one
-table, `PREP`, stated once, in the chain's order (framework.md § 7.3): its plan runs each in order,
-each deciding within what the ones before it fixed, every folder's preparation planned in memory
-(jobs.md § 3), so every refusal comes before anything is written; its plan holds a step for each
-thing it writes, and its apply writes each by the step of the table that planned it. Its plan rests
-on facts read and never computed, its basis (`_basis`): the files the study uses, its held-back
-record, its run folder's states and the machine's record — so one changed before its apply refuses
-the apply. The stages need no machine: only folder writing, the jobs step, waits for it,
-and a refusal of the machine step refuses prep, writing nothing. What it does to a stage is the
-stage table's own tasks (jobs.md § 5.5); the study's jobs — the geometry job and one for each
-case — and each job's request, its resources by § 1.2's one rule and the line it ends with, are
-folder writing's (`writing`): this module conducts them. The engine that solves is the request's,
-`--engine`, required and checked first (`chosen.engine`). Its outcome names the machine first,
-lists the folders of the machine's run folder the study's files no longer make, and its next steps
-are both ways to run each job whose state allows a launch, by the one function that composes them
-(`following`).
+table, `PREP`, stated once, in the chain's order: its plan runs each in order, each deciding within
+what the ones before it fixed, every folder's preparation planned in memory, so every refusal comes
+before anything is written; its plan holds a step for each thing it writes, and its apply writes
+each by the step of the table that planned it. Its plan rests on facts read and never computed, its
+basis (`_basis`): the files the study uses, its held-back record, its run folder's states and the
+machine's record — so one changed before its apply refuses the apply. The stages need no machine:
+only folder writing, the jobs step, waits for it, and a refusal of the machine step refuses prep,
+writing nothing. What it does to a stage is the stage table's own tasks; the study's jobs — the
+geometry job and one for each case — and each job's request — its resources (what its stages ask
+together) and the line it ends with — are folder writing's (`writing`): this module conducts them.
+The engine that solves is the request's, `--engine`, required and checked first (`chosen.engine`).
+Its outcome names the machine first, lists the folders of the machine's run folder the study's
+files no longer make, and its next steps are both ways to run each job whose state allows a launch,
+by the one function that composes them (`following`).
 
 The project's computed definitions are computed by prep's first step, which keeps their values for
-its study, `computed/<study>/definitions.nc`, each run once per plan by what it rests on (models.md
-§ 3); `study flow` takes them as prep keeps them, and a case resting on one not kept in sync waits
-for prep, said as a finding.
+its study, `computed/<study>/definitions.nc`, each run once per plan by what it rests on;
+`study flow` takes them as prep keeps them, and a case resting on one not kept in sync waits for
+prep, said as a finding.
 """
 
 from __future__ import annotations
@@ -71,15 +69,15 @@ from femkit.projects.requests import PROJECT_SAVE, SaveRequest
 from femkit.workflow import chosen, graph, held_back, identity, impact
 from femkit.workflow.requests import CASE_LIST
 
-#: The code of a stage that cannot be read: its `stage.json` (workflow.md §§ 4, 7).
+#: The code of a stage that cannot be read: its `stage.json`.
 UNREADABLE = "unreadable"
 
 
 def _recorded(ctx: Context, rf: folder.RunFolder, stage_folder: Path, kind: str) -> tuple[identity.StageFile | None, Issue | None]:
     """The record of the stage of ``kind`` in ``stage_folder``, as its `stage.json` says, read once by its
-    opened run folder ``rf`` (workflow.md § 4); where it says nothing that reads — no such file, one
-    that does not read in the shape femkit writes, or one naming another kind than its folder's — a
-    finding naming that file instead, so no stage is passed over unsaid."""
+    opened run folder ``rf``; where it says nothing that reads — no such file, one that does not
+    read in the shape femkit writes, or one naming another kind than its folder's — a finding naming
+    that file instead, so no stage is passed over unsaid."""
     file = identity.file(ctx, stage_folder)
     held = rf.record(stage_folder)
     if held.reads and held.value.kind == kind:
@@ -94,15 +92,15 @@ def _recorded(ctx: Context, rf: folder.RunFolder, stage_folder: Path, kind: str)
 
 def _unread(ctx: Context, rf: folder.RunFolder, placed: Mapping[str, writing.Placed]) -> dict[str, Issue]:
     """A finding for each stage ``placed`` places whose folder is there, in the machine's run
-    folder ``rf``, and whose `stage.json` does not read (workflow.md § 4), by the stage's address."""
+    folder ``rf``, and whose `stage.json` does not read, by the stage's address."""
     return {a: issue for a, pl in placed.items() if pl.folder.is_dir()
             for issue in [_recorded(ctx, rf, pl.folder, pl.stage.kind)[1]] if issue is not None}
 
 
 @dataclass(frozen=True)
 class FoundStage:
-    """A stage of a study as a run folder holds it (workflow.md § 4): the machine whose run folder
-    holds it, its kind, its ID, its folder, its record and its state."""
+    """A stage of a study as a run folder holds it: the machine whose run folder holds it, its
+    kind, its ID, its folder, its record and its state."""
 
     machine: str
     kind: str
@@ -117,10 +115,9 @@ class FoundStage:
 
 
 def _stages(ctx: Context, rf: folder.RunFolder, unread: list[Issue]) -> list[FoundStage]:
-    """A study's stages as its opened run folder ``rf`` holds them (workflow.md § 4): each found by the
-    layout's form and its `stage.json`, read by its model — never by forming an ID — with its record
-    and its state, seen by the run folder. A folder whose `stage.json` does not read adds its finding
-    to ``unread``."""
+    """A study's stages as its opened run folder ``rf`` holds them: each found by the layout's form and
+    its `stage.json`, read by its model — never by forming an ID — with its record and its state, seen
+    by the run folder. A folder whose `stage.json` does not read adds its finding to ``unread``."""
     out = []
     for (kind, id_), stage_folder in sorted(rf.stages().items()):
         held, issue = _recorded(ctx, rf, stage_folder, kind)
@@ -133,10 +130,10 @@ def _stages(ctx: Context, rf: folder.RunFolder, unread: list[Issue]) -> list[Fou
 
 def _case_stages(ctx: Context, staged: list[FoundStage], case: cases.Case,
                  writer: Any = None, whole: frozenset[str] = frozenset()) -> list[FoundStage]:
-    """Of a study's stages, each a case's (workflow.md § 4): those fed its values — by their records,
-    since no record names a case's ID, a solve's writer input among them, as ``writer`` gives it for
-    the case at each set of its loop (`identity.of_case`), ``whole`` each definition declared an `int`
-    — in each machine's run folder, in the study's order."""
+    """Of a study's stages, each a case's: those fed its values — by their records, since no record
+    names a case's ID, a solve's writer input among them, as ``writer`` gives it for the case at each
+    set of its loop (`identity.of_case`), ``whole`` each definition declared an `int` — in each
+    machine's run folder, in the study's order."""
     by = {f.key: f.held.record for f in staged}
     mine = identity.of_case(by, case, catalogue.units(ctx), lambda key, t: (key[0], t.kind, t.id), writer, whole)
     return [f for f in staged if f.key in mine]
@@ -151,15 +148,12 @@ class FlowResult(Result):
                                                           "stages; none where no machine can be read, a finding says "
                                                           "why")
     graph: view.Graph = Field(default_factory=view.Graph, description="each case's stages in a box, what flows "
-                              "between them, and the files their finished runs wrote", json_schema_extra={"doc": "workflow.md § 3"})
+                              "between them, and the files their finished runs wrote")
     unused_stages: list[str] = Field(default_factory=list, description="each stage folder of the machine's run "
-                                     "folder no current case uses, of this engine or none; femkit removes none",
-                                     json_schema_extra={"doc": "workflow.md § 4"})
+                                     "folder no current case uses, of this engine or none; femkit removes none")
     unused_jobs: list[str] = Field(default_factory=list, description="each job folder of the machine's run folder "
-                                   "holding no stage the study still makes; femkit removes none",
-                                   json_schema_extra={"doc": "jobs.md § 1.2"})
-    next: list[actions.Action] = Field(default_factory=list, description="the next steps its stages allow",
-                                       json_schema_extra={"doc": "workflow.md § 6"})
+                                   "holding no stage the study still makes; femkit removes none")
+    next: list[actions.Action] = Field(default_factory=list, description="the next steps its stages allow")
     heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
@@ -213,14 +207,13 @@ def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
 
 def _job_boxes(ctx: Context, rf: folder.RunFolder, drawn: view.Graph, planned: list[writing.PlannedJob],
                machine: actions.OtherMachine | None) -> tuple[view.Graph, list[states.Seen]]:
-    """Each box of the graph as the job it is (jobs.md § 1.2: "A study's jobs are the boxes of its
-    graph"): the job that holds its stages, both made by the one rule of where a stage lies
-    (`graph.boxed`), so the job holding its first stage — its state's word and its next steps, the line
-    it ends with among them once every stage finished, by the one function the job commands give them
-    by (`writing.job_steps`), as ``machine`` takes them; the box keeping what a person calls it, the
-    same with a machine or without (web.md § 7.6) — seen once by the opened run folder ``rf``, its
-    stages as it saw them; a job prep has not written yet, from its stages as placed; a box holding no
-    stage is left as it is. Beside the graph, each box's job as seen."""
+    """Each box of the graph as the job it is: the job that holds its stages, both made by the one rule
+    of where a stage lies (`graph.boxed`), so the job holding its first stage — its state's word and
+    its next steps, the line it ends with among them once every stage finished, by the one function the
+    job commands give them by (`writing.job_steps`), as ``machine`` takes them; the box keeping what a
+    person calls it, the same with a machine or without — seen once by the opened run folder ``rf``,
+    its stages as it saw them; a job prep has not written yet, from its stages as placed; a box holding
+    no stage is left as it is. Beside the graph, each box's job as seen."""
     holder = flow.job_of(planned)
     jobs: list[states.Seen] = []
 
@@ -236,12 +229,12 @@ def _job_boxes(ctx: Context, rf: folder.RunFolder, drawn: view.Graph, planned: l
 
 
 def _live(jobs: list[states.Seen], seen: Mapping[str, states.Seen]) -> bool:
-    """Whether what `study flow` draws may change with no action of the page's (api.md § 2.3), from its
-    run facts, never by a state's name: a job of its drawing goes, asked here by the one test of a job
-    going — its newest start and that start's end record or cut-off record, as the opened run folder saw
-    each box's job; one started on another host whose start has neither cannot be asked — or a run of
-    one of its stages has started, not ended and not passed its wall, by the run's own records, as a
-    stage run by hand does (`RunFacts.going`; jobs.md §§ 5.1, 5.2)."""
+    """Whether what `study flow` draws may change with no action of the page's, from its run facts,
+    never by a state's name: a job of its drawing goes, asked here by the one test of a job going — its
+    newest start and that start's end record or cut-off record, as the opened run folder saw each box's
+    job; one started on another host whose start has neither cannot be asked — or a run of one of its
+    stages has started, not ended and not passed its wall, by the run's own records, as a stage run by
+    hand does (`RunFacts.going`)."""
     return any(j.facts.going.going is True for j in jobs) or \
         any(s.facts.newest is not None and s.facts.newest.facts.going for s in seen.values())
 
@@ -249,27 +242,27 @@ def _live(jobs: list[states.Seen], seen: Mapping[str, states.Seen]) -> bool:
 # ------------------------------------------------------------------ study prep
 
 #: The code of prep's refusal of a study whose name has a step that is the machine's: its run folder
-#: would lie inside another study's (projects.md § 5).
+#: would lie inside another study's.
 MACHINE_IN_NAME = "machine-in-name"
 #: The code of the note prep says on each solve of a study asking several ranks of an engine whose
-#: input is a program, each rank solving it whole, never a refusal (models.md § 7).
+#: input is a program, each rank solving it whole, never a refusal.
 WHOLE_ON_EACH_RANK = "whole-on-each-rank"
-#: The warning of a line the engine cannot take, which holds back the solves it concerns (models.md
-#: § 7; workflow.md § 6): one for each such line, its subject the line's origin.
+#: The warning of a line the engine cannot take, which holds back the solves it concerns: one for
+#: each such line, its subject the line's origin.
 MATCH_OPEN = "match-open"
 
 
 class PrepCase(Model):
-    """One case `study prep` makes, as its report shows it (workflow.md § 7)."""
+    """One case `study prep` makes, as its report shows it."""
 
-    id: str = Field(description="the case, by its ID", title="case", json_schema_extra={"doc": "models.md § 5.3"})
+    id: str = Field(description="the case, by its ID", title="case")
     point: str = Field(description="its axis values, as the study writes them")
     written: str = Field(description="whether it is written now, or was before")
 
 
 class PrepValue(Model):
-    """The project's computed definitions at one set of its constants, as `study prep` keeps them
-    (models.md § 3)."""
+    """The project's computed definitions at one set of its constants, as `study prep`
+    keeps them."""
 
     at: str = Field(default="", description="the constants that differ between sets, at this set; none for a single "
                                             "set")
@@ -277,36 +270,32 @@ class PrepValue(Model):
 
 
 class PrepRow(Model):
-    stage: str = Field(description="the stage", json_schema_extra={"doc": "workflow.md § 4"})
-    shows: str = Field(default="", description="its state's word, as its card shows it",
-                       json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
-    does: list[str] = Field(default_factory=list, description="what `study prep` does to it",
-                            json_schema_extra={"doc": "workflow.md § 6"})
+    stage: str = Field(description="the stage")
+    shows: str = Field(default="", description="its state's word, as its card shows it")
+    state: str = Field(description="its state")
+    does: list[str] = Field(default_factory=list, description="what `study prep` does to it")
     describe: list[str] = Field(default_factory=list, description="the same, in words")
-    folder: str = Field(description="its folder, for the machine prepped for",
-                        json_schema_extra={"doc": "projects.md § 2"})
+    folder: str = Field(description="its folder, for the machine prepped for")
 
 
 class PrepInput(Model):
-    """One file of a solve's input as prep rendered it, shown before anything is written (models.md
-    § 9.6; workflow.md § 7): the first solve's whole, and each other case's what differs from it."""
+    """One file of a solve's input as prep rendered it, shown before anything is written: the first
+    solve's whole, and each other case's what differs from it."""
 
-    stage: str = Field(description="the solve", json_schema_extra={"doc": "workflow.md § 4"})
+    stage: str = Field(description="the solve")
     file: str = Field(description="the file of its input, by its name")
     text: str = Field(default="", description="for the first solve, the whole file, each value's origin in a "
-                      "comment above it",
-                      json_schema_extra={"doc": "models.md § 9.1"})
+                      "comment above it")
     against: str = Field(default="", description="for each other solve, the first solve, which it is compared with")
     differs: list[str] = Field(default_factory=list, description="for each other solve, the lines that differ from the "
                                "first's: `-` its line, `+` this one's")
 
 
 class PrepJob(Model):
-    """One of the study's jobs as prep leaves it (jobs.md § 1.2; workflow.md § 7): its folder, its
-    stages and its resources; whether prep writes it, or leaves it, a job going."""
+    """One of the study's jobs as prep leaves it: its folder, its stages and its resources;
+    whether prep writes it, or leaves it, a job going."""
 
-    job: str = Field(description="the job, by its folder", json_schema_extra={"doc": "jobs.md § 1.2"})
+    job: str = Field(description="the job, by its folder")
     stages: int = Field(default=0, description="how many stages it holds")
     resources: str = Field(default="", description="what it asks: its counts, its wall and its memory")
     written: str = Field(default="", description="what prep does to it: writes it, or leaves a job going")
@@ -315,45 +304,38 @@ class PrepJob(Model):
 class PrepOutcome(Outcome):
     project: str = Field(default="", description="the project, by its path under the projects root")
     study: str = Field(default="", description="the study, by its name")
-    engine: str | None = Field(default=None, description="the engine the study is prepped for",
-                               json_schema_extra={"doc": "workflow.md § 7"})
-    machine: str | None = Field(default=None, description="the machine the stages were prepared for",
-                               json_schema_extra={"doc": "workflow.md § 7"})
+    engine: str | None = Field(default=None, description="the engine the study is prepped for")
+    machine: str | None = Field(default=None, description="the machine the stages were prepared for")
     added: list[str] = Field(default_factory=list, description="each case written, or to write, by its ID")
     kept: list[str] = Field(default_factory=list, description="each case it makes that was written already")
     points: dict[str, str] = Field(default_factory=dict, description="each case it makes, by its ID, with its axis "
                                                                      "values")
     values: list[PrepValue] = Field(default_factory=list, description="the computed definitions at each set of "
-                                    "constants the study's sweep reaches", json_schema_extra={"doc": "models.md § 3"})
+                                    "constants the study's sweep reaches")
     stages: list[PrepRow] = Field(default_factory=list, description="each case's stages in the engine, each with "
                                                                     "its state, what was done to it and its folder")
     jobs: list[PrepJob] = Field(default_factory=list, description="each of the study's jobs, with its stages and "
                                                                   "its resources, and what prep does to it")
     inputs: list[PrepInput] = Field(default_factory=list, description="each solve's input: the first case's whole, "
-                                    "with each value's origin, and for the others what differs", json_schema_extra={"doc": "models.md § 9.6"})
+                                    "with each value's origin, and for the others what differs")
     next: list[actions.Action] = Field(default_factory=list, description="the next steps: both ways to run each job "
                                        "whose state allows a launch, here or on the machine prepared for; else `study "
-                                       "flow`",
-                                       json_schema_extra={"doc": "workflow.md § 7"})
+                                       "flow`")
     heading: str = Field(default="", description="the heading of its next steps")
     standing: list[str] = Field(default_factory=list, description="for each kind of stage: how many, in which state, "
-                                "in which job",
-                                json_schema_extra={"doc": "workflow.md § 7"})
+                                "in which job")
     unused_stages: list[str] = Field(default_factory=list, description="each stage folder of the machine's run "
-                                     "folder no current case uses, of this engine or none; femkit removes none",
-                                     json_schema_extra={"doc": "workflow.md § 4"})
+                                     "folder no current case uses, of this engine or none; femkit removes none")
     unused_jobs: list[str] = Field(default_factory=list, description="each job folder of the machine's run folder "
-                                   "holding no stage the study still makes; femkit removes none",
-                                   json_schema_extra={"doc": "jobs.md § 1.2"})
+                                   "holding no stage the study still makes; femkit removes none")
 
     @property
     def report(self) -> view.Report:
-        """Its first line names the machine it prepped for first (workflow.md § 7); then the engine
-        and what each kind of its stages stands at, from their states alone; then every value,
-        every stage with what prep does to it and its folder, every job with its folders, and the
-        folders the study no longer makes — what its plan shows before anything is written, where
-        the outcome is the one its plan foresees, `planned`, saying what is to write, never
-        written."""
+        """Its first line names the machine it prepped for first; then the engine and what each
+        kind of its stages stands at, from their states alone; then every value, every stage with
+        what prep does to it and its folder, every job with its folders, and the folders the study
+        no longer makes — what its plan shows before anything is written, where the outcome is the
+        one its plan foresees, `planned`, saying what is to write, never written."""
         written = [j for j in self.jobs if j.written]
         planned = self.status == "planned"
         now = "to write" if planned else "now"
@@ -401,9 +383,9 @@ class PrepOutcome(Outcome):
 
 @dataclass
 class JobPlan:
-    """One of the study's jobs as prep plans it (jobs.md §§ 1.2, 3): the job, its request and what
-    prep writes into its folder — none for a job going, which prep leaves — whether its folder is new,
-    and whether what prep writes differs from what it holds."""
+    """One of the study's jobs as prep plans it: the job, its request and what prep writes into its
+    folder — none for a job going, which prep leaves — whether its folder is new, and whether what
+    prep writes differs from what it holds."""
 
     job: writing.PlannedJob
     request: JobRequest | None
@@ -417,14 +399,14 @@ Row = tuple[graph.Made, states.Seen, list[str]]   # a stage, seen, and the tasks
 
 @dataclass
 class Prep:
-    """What `study prep` decides (workflow.md § 7), each step reading what the ones before it fixed
-    and adding its own answer: the request; the project, its check frame, the study and every
-    finding; the values at each point of the sweep; the cases it makes, those written, and those it
-    writes in place of a case whose materials' data changed; its stages for the engine alone; each
-    solve's input; the machine; each stage observed in the machine's run folder with the tasks prep
-    does to it, what it writes into each folder it writes or prepares, and the request and files of
-    each it writes whole; the study's jobs, each with what prep writes into it; the folders of the
-    run folder the study no longer makes; and every finding it carries."""
+    """What `study prep` decides, each step reading what the ones before it fixed and adding its
+    own answer: the request; the project, its check frame, the study and every finding; the values
+    at each point of the sweep; the cases it makes, those written, and those it writes in place of
+    a case whose materials' data changed; its stages for the engine alone; each solve's input; the
+    machine; each stage observed in the machine's run folder with the tasks prep does to it, what
+    it writes into each folder it writes or prepares, and the request and files of each it writes
+    whole; the study's jobs, each with what prep writes into it; the folders of the run folder the
+    study no longer makes; and every finding it carries."""
 
     req: PrepRequest
     opened: door.Opened
@@ -461,18 +443,17 @@ class Prep:
 
 
 def _writes(does: list[str]) -> bool:
-    """Whether prep writes into a stage's folder (workflow.md § 7: "a step for each thing it
-    writes"): it writes it, or prepares it."""
+    """Whether prep writes into a stage's folder: it writes it, or prepares it."""
     return bool({stages.WRITE, stages.PREPARE} & set(does))
 
 
 def _step_definitions(p: Prep, ctx: Context) -> None:
-    """Prep's first step (workflow.md § 7): the study ready to make cases — refused while a part it
-    uses does not load or has a finding — and every value resolved and validated at every point of
-    its sweep, its computed definitions computed in `model_prep` at each distinct set of the
-    constants, once per plan (models.md § 3): refused, `has-findings`, at a definition that does
-    not compute, its file and line said; where `model_prep`'s state does not allow its use, by its
-    one check, with that state's own next steps (envs.md § 2.2)."""
+    """Prep's first step: the study ready to make cases — refused while a part it uses does not
+    load or has a finding — and every value resolved and validated at every point of its sweep, its
+    computed definitions computed in `model_prep` at each distinct set of the constants, once per
+    plan: refused, `has-findings`, at a definition that does not compute, its file and line said;
+    where `model_prep`'s state does not allow its use, by its one check, with that state's own
+    next steps."""
     cases.ready(ctx, p.c, p.part, p.found)
     d = definitions.declared(p.opened, ctx)
     computed = definitions.study_axes(p.opened, d, p.req.study)          # each axis its function computes
@@ -485,8 +466,8 @@ def _step_definitions(p: Prep, ctx: Context) -> None:
 
 def _computed(p: Prep, ctx: Context) -> list[PrepValue]:
     """The project's computed definitions at each set of its constants the sweep reaches, as prep
-    computed them (models.md § 3): the constants that differ between the sets, and every computed
-    definition, each said in its declared unit; none where it computes none."""
+    computed them: the constants that differ between the sets, and every computed definition,
+    each said in its declared unit; none where it computes none."""
     ran = p.computing.ran if p.computing is not None else None
     if ran is None or ran.file is None:
         return []
@@ -500,9 +481,9 @@ def _computed(p: Prep, ctx: Context) -> list[PrepValue]:
 
 
 def _definitions_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
-    """One step where the study's kept values are not those just computed (models.md § 3): their
-    file written whole, every value said in its declared unit; none for a project with no computed
-    definition, or values kept as they are."""
+    """One step where the study's kept values are not those just computed: their file written
+    whole, every value said in its declared unit; none for a project with no computed definition,
+    or values kept as they are."""
     computed = _computed(p, ctx)
     held = definitions.Keeping(ctx, p.opened, p.computing.d, p.req.study).kept()
     if not computed or held is not None and held.digest() == _kept_digest(p, ctx):
@@ -512,20 +493,20 @@ def _definitions_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
 
 
 def _kept_digest(p: Prep, ctx: Context) -> str:
-    """The digest of the values the plan computed, as kept values are compared (models.md § 3)."""
+    """The digest of the values the plan computed, as kept values are compared."""
     ran = p.computing.ran
     return definitions.kept_digest(ran.values, definitions.attributes(ctx, p.computing.d, p.req.study,
                                                                       p.computing.axes), ran.axes)
 
 
 def _write_definitions(p: Prep, ctx: Context, key: str) -> None:
-    """The study's kept values, written whole from what the plan computed (models.md § 3)."""
+    """The study's kept values, written whole from what the plan computed."""
     door.copy_output(p.opened, door.definitions_file(p.opened, p.req.study), p.computing.ran.file)
 
 
 def _step_cases(p: Prep, ctx: Context) -> None:
     """Its second: each case the study makes now, every value final; those written already; and
-    each it writes in place of one whose materials' data changed (models.md § 5.3)."""
+    each it writes in place of one whose materials' data changed."""
     p.made, waits = cases.made(p.c, p.part, p.valued)
     if waits:
         raise inputs.Defect(f"{count(len(waits), 'point')} of {p.req.study} wait for computed values its "
@@ -536,10 +517,10 @@ def _step_cases(p: Prep, ctx: Context) -> None:
 
 def _step_stages(p: Prep, ctx: Context) -> None:
     """Its third: the study's stages for the engine alone, with no machine, every case as the cases
-    step fixed it (`graph.derive`; workflow.md §§ 3, 4); each solve a line of whose case the match gives
-    `unsupported` held back, with the other engines that can solve its case (`graph.elsewhere`), and
-    one warning, `match-open`, for each such line (`_holding`); and the note on the other solves where
-    the engine runs whole on each of several ranks (`_notes`)."""
+    step fixed it (`graph.derive`); each solve a line of whose case the match gives `unsupported` held
+    back, with the other engines that can solve its case (`graph.elsewhere`), and one warning,
+    `match-open`, for each such line (`_holding`); and the note on the other solves where the engine
+    runs whole on each of several ranks (`_notes`)."""
     p.derived = graph.derive(ctx, p.opened, p.c, p.part, p.made, p.req.engine)
     for s in p.derived.stages.values():
         lines = list(dict.fromkeys(m.line.origin for one in s.matched or () for m in one.unsupported))
@@ -553,9 +534,9 @@ def _step_stages(p: Prep, ctx: Context) -> None:
 
 
 def _holding(p: Prep) -> dict[str, Issue]:
-    """One warning, `match-open`, for each line the match gives `unsupported`, by its origin (models.md
-    § 7): its subject the line's origin, its message the line, its row's reason and each solve it holds
-    back; its next steps the held-back solves', laid on at the jobs step (`_step_jobs`)."""
+    """One warning, `match-open`, for each line the match gives `unsupported`, by its origin: its
+    subject the line's origin, its message the line, its row's reason and each solve it holds back; its
+    next steps the held-back solves', laid on at the jobs step (`_step_jobs`)."""
     why: dict[str, Sentence] = {}
     ids: dict[str, list[str]] = {}
     for address, (lines, _) in p.held_back.items():
@@ -576,17 +557,17 @@ def _holding(p: Prep) -> dict[str, Issue]:
 
 
 def _decided(p: Prep) -> dict[str, held_back.HeldStage]:
-    """What prep holds back in its engine, by each stage's ID (workflow.md § 6): its record, the
-    warnings that hold it back, and the other engines that can solve its case."""
+    """What prep holds back in its engine, by each stage's ID: its record, the warnings that
+    hold it back, and the other engines that can solve its case."""
     return {p.derived.stages[a].id: held_back.HeldStage(record=p.derived.stages[a].record,
                                                        findings=[p.holding[o] for o in lines], solvers=others)
             for a, (lines, others) in p.held_back.items()}
 
 
 def _held_record(p: Prep) -> tuple[str, dict, bool]:
-    """The study's held-back record as prep writes it (workflow.md § 6), from the project's folder:
-    its file, its data — every other engine's entry kept, this engine's as prep decided them — and
-    whether that differs from what is there."""
+    """The study's held-back record as prep writes it, from the project's folder: its file, its
+    data — every other engine's entry kept, this engine's as prep decided them — and whether that
+    differs from what is there."""
     rel = door.held_back_file(p.opened.layout, p.req.study)
     held = held_back.read(p.opened.project.path(rel))
     was = held_back.stages_of(held)
@@ -595,23 +576,23 @@ def _held_record(p: Prep) -> tuple[str, dict, bool]:
 
 
 def _held_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
-    """One step where the held-back record differs from what prep would write (workflow.md § 7, step
-    3): its file written whole."""
+    """One step where the held-back record differs from what prep would write: its file
+    written whole."""
     rel, now, differs = _held_record(p)
     return [("held_back", f"write {rel}: {count(len(p.held_back), 'stage')} held back in {p.req.engine}, "
                           f"{count(len(now['stages']), 'stage')} in all")] if differs else []
 
 
 def _write_held(p: Prep, ctx: Context, key: str) -> None:
-    """The study's held-back record, written whole (workflow.md § 6)."""
+    """The study's held-back record, written whole."""
     rel, now, _ = _held_record(p)
     door.write_output(p.opened, rel, now)
 
 
 def _notes(p: Prep, ctx: Context) -> list[Issue]:
     """The note on the solves of an engine whose input is a program — its parser names its solve entry
-    — where the study's solve asks more than one rank, never a refusal (models.md § 7): the main loop
-    runs whole on each, so each rank solves the whole problem and writes the same files."""
+    — where the study's solve asks more than one rank, never a refusal: the main loop runs whole on
+    each, so each rank solves the whole problem and writes the same files."""
     solves = [s for s in p.derived.stages.values() if s.writer_input is not None and s.address not in p.held_back]
     if not solves:
         return []
@@ -633,11 +614,11 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
 
 
 def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput]:
-    """A solve's input, in prep's plan (models.md § 9.1): one for each set of its case's loop, in
-    order — one where it has none, or where its engine runs the loop itself, its writer input every
-    set's (`inputs.engine_loop_input`) — its engine's parser's write handed the lines the match gave at that
-    set — run here once for each, and nowhere else (workflow.md § 4) — its form rendered by femkit
-    and checked against femkit's own list."""
+    """A solve's input, in prep's plan: one for each set of its case's loop, in order — one where it has
+    none, or where its engine runs the loop itself, its writer input every set's
+    (`inputs.engine_loop_input`) — its engine's parser's write handed the lines the match gave at that set
+    — run here once for each, and nowhere else — its form rendered by femkit and checked against femkit's
+    own list."""
     definition = p.c.engines[p.req.engine]
     handed = [inputs.engine_loop_input(s.sets, s.writer_input)] if s.own_loop else s.writer_input
     out = []
@@ -650,8 +631,8 @@ def _input(p: Prep, ctx: Context, s: graph.Made) -> list[writing.SolveInput]:
 
 
 def _step_inputs(p: Prep, ctx: Context) -> None:
-    """Its fourth: each solve's input, made in the plan (`_input`), with no machine (workflow.md
-    § 7) — none for a solve held back, whose grammar never runs (models.md § 7)."""
+    """Its fourth: each solve's input, made in the plan (`_input`), with no machine — none for a
+    solve held back, whose grammar never runs."""
     for s in p.derived.stages.values():
         if s.writer_input is not None and s.address not in p.held_back:
             p.inputs[s.address] = _input(p, ctx, s)
@@ -659,10 +640,10 @@ def _step_inputs(p: Prep, ctx: Context) -> None:
 
 def _step_machine(p: Prep, ctx: Context) -> None:
     """Its fifth: the machine and its run folder, chosen as every reader of run facts chooses it
-    (`prepare.machine`; jobs.md §§ 1, 3, step 2), and checked — the study's name has no step that is
-    the machine's (projects.md § 5), its run folder keeps no copy of another machine's record
-    (`machine-differs`, jobs.md § 1), and its record loads, is not stale, states its activation,
-    names a manager kind femkit has. A refusal refuses prep, which writes nothing (workflow.md § 7)."""
+    (`prepare.machine`), and checked — the study's name has no step that is the machine's, its run
+    folder keeps no copy of another machine's record (`machine-differs`), and its record loads, is
+    not stale, states its activation, names a manager kind femkit has. A refusal refuses prep, which
+    writes nothing."""
     t = prepare.choose(ctx, p.req.machine, lambda name: chosen.again(p.req, p.opened, STUDY_PREP, machine=name),
                        folder.of_study(ctx, p.opened, p.req.study))
     if t.name in names.steps(p.req.study):
@@ -689,20 +670,19 @@ def _disk(stage_folder: Path, input_names: list[str]) -> dict[str, bytes]:
 
 
 def _step_jobs(p: Prep, ctx: Context) -> None:
-    """Its sixth, folder writing, the one step that needs the machine (workflow.md § 7; jobs.md §§ 1.1,
-    1.2, 3): the stages on the machine (`flow.on_machine`) — each placed, its environment and its folder
-    in the machine's run folder; the study's jobs, the geometry job and one for each case; each stage
-    observed, its job the one that holds it — with the tasks the stage table gives each stage's state,
-    each where its guard holds (`stages.tasks`) — its folder written whole where it has none, its
-    prepared files where they differ from those this prep writes — each planned in memory
-    (`prepare.stage`); a finished stage's programs and its run script refreshed where they differ from
-    femkit's code now (`prepare.refresh`, § 3); a stage whose `stage.json` does not read left as it
-    is, with no task, and named as a warning (`unreadable`); the folders of the run folder the study's
-    files no longer make
-    (`flow.unused`); then each job written again whole from the study as it stands — its request, its
-    resources by § 1.2's one rule and the line it ends with (`writing.holds`, `writing.next_of`), its
-    `job.sh` — but one going, which prep leaves and names (§ 1.2). So every refusal of a folder's
-    preparation comes before anything is written."""
+    """Its sixth, folder writing, the one step that needs the machine: the stages on the machine
+    (`flow.on_machine`) — each placed, its environment and its folder in the machine's run folder; the
+    study's jobs, the geometry job and one for each case; each stage observed, its job the one that
+    holds it — with the tasks the stage table gives each stage's state, each where its guard holds
+    (`stages.tasks`) — its folder written whole where it has none, its prepared files where they differ
+    from those this prep writes — each planned in memory (`prepare.stage`); a finished stage's programs
+    and its run script refreshed where they differ from femkit's code now (`prepare.refresh`); a stage
+    whose `stage.json` does not read left as it is, with no task, and named as a warning (`unreadable`);
+    the folders of the run folder the study's files no longer make (`flow.unused`); then each job
+    written again whole from the study as it stands — its request, its resources (what its stages
+    ask together) and the line it ends with (`writing.holds`, `writing.next_of`), its `job.sh` — but
+    one going, which prep leaves and names. So every refusal of a folder's preparation comes before
+    anything is written."""
     derived = p.derived
     held_solves = {a: (tuple(p.holding[o] for o in lines), tuple(others))
                  for a, (lines, others) in p.held_back.items()}
@@ -718,7 +698,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
     unread = _unread(ctx, rf, p.placed)
     for s in derived.stages.values():                # a stage after every stage it takes from
         now, stage_folder = seen[s.address], p.placed[s.address].folder
-        if s.address in unread:                      # left as it is, named in the plan (workflow.md § 7)
+        if s.address in unread:                      # left as it is, named in the plan
             p.rows.append((s, now, []))
             continue
         does = stages.tasks(ctx, now, changed=True)
@@ -734,7 +714,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
             if _writes(does):
                 p.writings[stage_folder] = w
                 p.issues += issues
-        elif stages.REFRESH in does:            # finished: its programs and run script alone (jobs.md § 3)
+        elif stages.REFRESH in does:            # finished: its programs and run script alone
             r = prepare.refresh(ctx, p.machine, kind, rf, stage_folder)
             does = stages.tasks(ctx, now, changed=r is not None and prepare.refreshes(ctx, r))
             if stages.REFRESH in does:
@@ -765,11 +745,11 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
 
 
 def _case_jobs(p: Prep, ctx: Context, rf: folder.RunFolder) -> list[Path]:
-    """The case jobs the geometry job ends with the launch of (jobs.md § 1.2): each job of the study's
-    current cases in the machine's run folder that holds a stage taking from one of the geometry job's
-    stages — every prepped engine's, each job folder there named by a current case and an engine that
-    can solve the study, its stages read from its folder — never a job of a case the study no longer
-    makes, nor one whose stages take from another geometry stage, which an edit made anew."""
+    """The case jobs the geometry job ends with the launch of: each job of the study's current cases
+    in the machine's run folder that holds a stage taking from one of the geometry job's stages —
+    every prepped engine's, each job folder there named by a current case and an engine that can solve
+    the study, its stages read from its folder — never a job of a case the study no longer makes, nor
+    one whose stages take from another geometry stage, which an edit made anew."""
     geometry = {pl.folder.resolve() for j in p.planned if j.engine is None for pl in j.stages}
     job_names = {writing.job_name(p.c, p.part, m, e) for m in p.made for e in p.derived.engines}
     found = {j.folder for j in p.planned if j.engine is not None}
@@ -787,9 +767,9 @@ def _case_jobs(p: Prep, ctx: Context, rf: folder.RunFolder) -> list[Path]:
 
 def _job_stages(j: writing.PlannedJob, placed: Mapping[str, writing.Placed], held: Mapping[str, Any]
                 ) -> list[JobStage]:
-    """The stages of a job as its script runs them (jobs.md § 4.2): each stage's folder, its label,
-    the folder of each stage it takes from, each from the job's folder, and whether prep holds it
-    back, ``held``, so it has no folder and is not run."""
+    """The stages of a job as its script runs them: each stage's folder, its label, the folder of
+    each stage it takes from, each from the job's folder, and whether prep holds it back, ``held``,
+    so it has no folder and is not run."""
     out = []
     for pl in j.stages:
         s = pl.stage
@@ -804,10 +784,10 @@ def made_anew(ctx: Context, derived: graph.Derived, rf: folder.RunFolder, made: 
     """Prep's plan's line of each stage of ``new`` it makes anew in place of a stage folder of the
     machine's run folder ``rf`` no current case uses, of ``unused`` — paired as a save's impact pairs one,
     by kind, engine and a case point they share — naming each entry of its record that differs, and
-    whether that folder's finished run is no longer used, by the one reader of "finished" (workflow.md
-    §§ 4, 7; jobs.md § 5.2). An old stage's points are those of the study's ``written`` cases it is fed
-    the values of, by its record, as `case show` finds a case's stages (`identity.of_case`, § 4); a new
-    stage's, those of the cases ``made`` it serves now."""
+    whether that folder's finished run is no longer used, by the one reader of "finished". An old
+    stage's points are those of the study's ``written`` cases it is fed the values of, by its record,
+    as `case show` finds a case's stages (`identity.of_case`); a new stage's, those of the cases
+    ``made`` it serves now."""
     study_name = derived.study.address.name
     held: dict[tuple[str, str], tuple[Path, identity.Record]] = {}
     for (kind, sid), stage_folder in rf.stages().items():
@@ -853,8 +833,8 @@ def _case_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
 
 def _stage_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
     """One step for each stage it writes, prepares or refreshes the programs of, its state and what
-    prep does to it, in the stage table's sentences (jobs.md § 5.5; workflow.md § 7); a stage it uses
-    as it is, or leaves, has none."""
+    prep does to it, in the stage table's sentences; a stage it uses as it is, or leaves,
+    has none."""
     writes = (stages.WRITE, stages.PREPARE, stages.REFRESH)
     return [(s.address, f"{s.kind} {cases.short(s.id)}… {now.state.value}: "
              + ", ".join(stages.said(ctx, v) for v in does if v in writes))
@@ -863,7 +843,7 @@ def _stage_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
 
 def _job_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
     """One step for each job it writes, new or changed: its folder written whole again, its start
-    records and its log kept (jobs.md § 1.2)."""
+    records and its log kept."""
     return [(name, f"write the job {name} in {text.path(j.job.folder.parent)}, its "
                    f"{count(len(j.job.stages), 'stage')} for {p.machine.name}")
             for name, j in p.jobs.items() if j.writing is not None and j.changed]
@@ -874,9 +854,8 @@ def _write_case(p: Prep, ctx: Context, key: str) -> None:
 
 
 def _write_stage(p: Prep, ctx: Context, key: str) -> None:
-    """A stage's folder, by its tasks (jobs.md § 5.5): written whole with its prepared files where it
-    has none; its prepared files committed where they differ; a finished stage's programs refreshed
-    (§ 3)."""
+    """A stage's folder, by its tasks: written whole with its prepared files where it has none; its
+    prepared files committed where they differ; a finished stage's programs refreshed."""
     s, _, does = next(row for row in p.rows if row[0].address == key)
     stage_folder = p.placed[s.address].folder
     if stages.WRITE in does:
@@ -889,7 +868,7 @@ def _write_stage(p: Prep, ctx: Context, key: str) -> None:
 
 def _write_job(p: Prep, ctx: Context, key: str) -> None:
     """A job's folder, written whole: a new one by its one writer, one there by its commit — its start
-    records and its log kept (jobs.md §§ 1.1, 1.2)."""
+    records and its log kept."""
     j = p.jobs[key]
     if j.new:
         folders.write(ctx, j.job.folder, j.request, {}, prepared=prepare.files_of(ctx, j.writing))
@@ -899,7 +878,7 @@ def _write_job(p: Prep, ctx: Context, key: str) -> None:
 
 def _folder_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
     """The jobs step's steps: one for each stage folder it writes or prepares, then one for each job
-    folder it writes (workflow.md § 7, step 6)."""
+    folder it writes."""
     return [*_stage_steps(p, ctx), *_job_steps(p, ctx)]
 
 
@@ -911,9 +890,9 @@ def _write_folder(p: Prep, ctx: Context, key: str) -> None:
 
 @dataclass(frozen=True)
 class PrepStep:
-    """One step of prep (workflow.md § 7): its name; what it decides, in the plan, within what the
-    steps before it fixed; the plan's steps it adds, each by its key and its words — one for each
-    thing it writes; and what apply writes for each of them."""
+    """One step of prep: its name; what it decides, in the plan, within what the steps before it
+    fixed; the plan's steps it adds, each by its key and its words — one for each thing it writes;
+    and what apply writes for each of them."""
 
     name: str
     decides: Callable[[Prep, Context], None]
@@ -921,9 +900,9 @@ class PrepStep:
     writes: Callable[[Prep, Context, str], None] | None = None
 
 
-#: Prep's steps, in the chain's order, stated once (workflow.md § 7; framework.md § 7.3): its plan
-#: runs each, and its apply writes each plan step by the one that planned it. The stages and each
-#: solve's input need no machine; only folder writing, the jobs step, waits for it.
+#: Prep's steps, in the chain's order, stated once: its plan runs each, and its apply writes each
+#: plan step by the one that planned it. The stages and each solve's input need no machine; only
+#: folder writing, the jobs step, waits for it.
 PREP = (
     PrepStep("definitions", decides=_step_definitions, steps=_definitions_steps, writes=_write_definitions),
     PrepStep("cases", decides=_step_cases, steps=_case_steps, writes=_write_case),
@@ -939,9 +918,9 @@ def _engine(p: Prep, ctx: Context) -> None:
 
 
 def prepped(req: PrepRequest, ctx: Context) -> Prep:
-    """Everything `study prep` decides (workflow.md § 7), the engine it names checked first
-    (`_engine`), its steps run in order — once per invocation, so its apply writes what its plan
-    decided — or its refusal, which writes nothing, the machine step's among them."""
+    """Everything `study prep` decides, the engine it names checked first (`_engine`), its steps
+    run in order — once per invocation, so its apply writes what its plan decided — or its
+    refusal, which writes nothing, the machine step's among them."""
     def decided() -> Prep:
         opened, c, part, found = study_of(req, ctx, compute=True)
         p = Prep(req=req, opened=opened, c=c, part=part, found=found)
@@ -955,19 +934,18 @@ def prepped(req: PrepRequest, ctx: Context) -> Prep:
 
 def _next(p: Prep, ctx: Context) -> tuple[str, list[actions.Action]]:
     """What `study prep`'s outcome offers next, once its machine step went on, and the sentence it is
-    headed by (workflow.md § 7): the one function that gives each of the study's jobs' next steps
-    (`following`)."""
+    headed by: the one function that gives each of the study's jobs' next steps (`following`)."""
     return following(ctx, p.opened, p.machine, p.planned, p.req)
 
 
 def following(ctx: Context, opened: door.Opened, t: prepare.ChosenMachine, planned: list[writing.PlannedJob], req: StagesRequest
               ) -> tuple[str, list[actions.Action]]:
-    """The next steps of a study's jobs on one machine, read from their states alone (workflow.md
-    § 7; jobs.md §§ 1.2, 5.5): both ways to run each job whose state allows a launch (`ways`), its
-    folder as the machine takes it — never a launch the machine cannot make (`prepare.launches`) —
-    each as the machine takes it (`flow.there`); a job whose first open stage waits on another job's,
-    as its state says, that job's next steps; with no job left to launch and every job finished, the
-    closing step, the run layer's `[closing]`; otherwise `study flow`."""
+    """The next steps of a study's jobs on one machine, read from their states alone: both ways to
+    run each job whose state allows a launch (`ways`), its folder as the machine takes it — never a
+    launch the machine cannot make (`prepare.launches`) — each as the machine takes it
+    (`flow.there`); a job whose first open stage waits on another job's, as its state says, that
+    job's next steps; with no job left to launch and every job finished, the closing step, the run
+    layer's `[closing]`; otherwise `study flow`."""
     now = ctx.fresh()                      # read as the folders are now, after what was written
     m, words = stages.job_machine(now), layout.read_once(ctx).next
     rf = folder.opened(now, opened, req.study, t.name, req.engine)
@@ -1000,23 +978,22 @@ def following(ctx: Context, opened: door.Opened, t: prepare.ChosenMachine, plann
 
 
 def _basis(req: PrepRequest, ctx: Context) -> dict:
-    """What `study prep`'s plan rests on, its basis (workflow.md § 7; api.md § 3), read and never
-    computed — no process started, no input writer called, nothing of femkit's own code or shipped
-    definitions (ADR 0036) — each fact keyed by the file or folder it is about, so a stale apply names
-    it: each file of the parts that stop the study (`cases.stopping`): those it uses (models.md § 5.3),
-    each observables part reading it, each translator serving it (workflow.md § 2.4) and each part
-    reading studies that does not load — a part's own file and each its folder holds (`door.digests`),
-    and each zip module its script imports — by its SHA-256 as the door read it, which covers what the
-    kept values rest on (models.md § 3); the held-back record the plan reads, by its SHA-256
-    (workflow.md § 6); and, for the machine prep chooses (`prepare.choose`) — none where none can be
-    chosen, which the plan refuses — its record by its SHA-256, and, of the engine prep prepares and
-    of the geometry the engines share, each stage of the study's run folder for it, its state as it
-    lies, and whether each job there goes, by the one test of a job going, which needs no request
-    (jobs.md § 5.1): a stage's engine read from its record — one whose record does not read, and a job
-    whose request does not read, held all the same — never computed, so another engine's run ending
-    makes no apply stale (the person, 2026-12-17). Refused as the plan is where the project or the
-    study is not there. Read before the plan, in the plan's own context: the opened run folder holds a
-    stage as it lies apart from the stage prep places (`RunFolder.stage`)."""
+    """What `study prep`'s plan rests on, its basis, read and never computed — no process started, no
+    input writer called, nothing of femkit's own code or shipped definitions — each fact keyed by the
+    file or folder it is about, so a stale apply names it: each file of the parts that stop the study
+    (`cases.stopping`): those it uses, each observables part reading it, each translator serving it
+    and each part reading studies that does not load — a part's own file and each its folder holds
+    (`door.digests`), and each zip module its script imports — by its SHA-256 as the door read it,
+    which covers what the kept values rest on; the held-back record the plan reads, by its SHA-256;
+    and, for the machine prep chooses (`prepare.choose`) — none where none can be chosen, which the
+    plan refuses — its record by its SHA-256, and, of the engine prep prepares and of the geometry the
+    engines share, each stage of the study's run folder for it, its state as it lies, and whether each
+    job there goes, by the one test of a job going, which needs no request: a stage's engine read from
+    its record — one whose record does not read, and a job whose request does not read, held all the
+    same — never computed, so another engine's run ending makes no apply stale. Refused as the plan
+    is where the project or the study is not there. Read before the plan, in the plan's own context:
+    the opened run folder holds a stage as it lies apart from the stage prep places
+    (`RunFolder.stage`)."""
     opened = opened_of(req, ctx)
     part = named_study(opened, req.study)
     parts = [part, *(p for _, p in cases.stopping(opened, part))] if part.data is not None else [part]
@@ -1054,27 +1031,25 @@ class StudyPrep:
 
     def observe(self, req: PrepRequest, ctx: Context) -> dict:
         """The facts its plan rests on, read and never computed (`_basis`): so a file the study uses,
-        or a state of its run folder, changed between the plan and its apply refuses the apply (api.md
-        § 3)."""
+        or a state of its run folder, changed between the plan and its apply refuses the apply."""
         return _basis(req, ctx)
 
     def plan(self, req: PrepRequest, ctx: Context) -> Plan:
-        """A step for each thing prep writes, in its steps' order (workflow.md § 7): each case it
-        writes, each stage it writes into on its own account with its state and what it does to it,
-        each job it writes or states again — and nothing else: a prep with nothing to write has no
-        step. Its subjects: the project's, and every folder's it writes or prepares, so the runner
-        holds each; its findings, each prepare's among them."""
+        """A step for each thing prep writes, in its steps' order: each case it writes, each stage
+        it writes into on its own account with its state and what it does to it, each job it writes
+        or states again — and nothing else: a prep with nothing to write has no step. Its subjects:
+        the project's, and every folder's it writes or prepares, so the runner holds each; its
+        findings, each prepare's among them."""
         p = prepped(req, ctx)
         steps = [Step(id=f"{s.name}:{key}", describe=said) for s in PREP for key, said in s.steps(p, ctx)]
         return Plan(subjects=tuple(dict.fromkeys([p.opened.project.subject, *(runs.subject(f) for f in p.folders())])),
                     steps=tuple(steps), issues=list(p.issues))
 
     def outcome(self, plan: Plan, ctx: Context) -> PrepOutcome:
-        """The outcome its plan foresees, `planned` (api.md § 3): what its preview shows — every
-        value, every stage with what prep does to it, used and left ones included, every folder,
-        every job, each case and job to write — built as its apply builds its outcome (`_outcome`);
-        its next steps are read from the jobs' folders once they are written, so the preview offers
-        none."""
+        """The outcome its plan foresees, `planned`: what its preview shows — every value, every
+        stage with what prep does to it, used and left ones included, every folder, every job, each
+        case and job to write — built as its apply builds its outcome (`_outcome`); its next steps
+        are read from the jobs' folders once they are written, so the preview offers none."""
         return _outcome(prepped(PrepRequest.model_validate(plan.request), ctx), ctx, plan, "planned", None)
 
     def apply(self, plan: Plan, ctx: Context, observer) -> PrepOutcome:
@@ -1094,9 +1069,9 @@ class StudyPrep:
 
 def _outcome(p: Prep, ctx: Context, plan: Plan, status: str, log: str | None, heading: str = "",
              steps: list[actions.Action] | None = None) -> PrepOutcome:
-    """What prep decided, as its outcome (workflow.md § 7) — the one builder of it, for the plan's
-    preview, `planned`, and the apply alike: the engine it was given, the cases, each with its values, the computed
-    definitions' values, each stage with what prep does to it and its folder, each job with its
+    """What prep decided, as its outcome — the one builder of it, for the plan's preview, `planned`, and
+    the apply alike: the engine it was given, the cases, each with its values, the computed definitions'
+    values, each stage with what prep does to it and its folder, each job with its
     stages and its resources; the cases and jobs written — or, planned, to write — only where no step failed."""
     done = status != "failed"
     return PrepOutcome(
@@ -1119,9 +1094,9 @@ def _outcome(p: Prep, ctx: Context, plan: Plan, status: str, log: str | None, he
 
 
 def _inputs(p: Prep) -> list[PrepInput]:
-    """Each solve's input prep writes, each file as rendered (models.md § 9.6; ADR 0027 decision
-    16): the first solve's whole; each other's, and each other set's of a loop, what differs from
-    the first's file of its name, line by line (workflow.md § 7)."""
+    """Each solve's input prep writes, each file as rendered: the first solve's whole; each
+    other's, and each other set's of a loop, what differs from the first's file of its name, line
+    by line."""
     out: list[PrepInput] = []
     first: dict[str, tuple[str, str]] = {}
     written = {s.address for s, _, does in p.rows if stages.WRITE in does}
@@ -1153,9 +1128,8 @@ def _resources(r: Any) -> str:
 
 def _standing(p: Prep, ctx: Context) -> list[str]:
     """What each kind of the study's stages stands at, from their states alone, each said by the
-    stage table's word for it, and the job that holds them (workflow.md § 7; ADR 0027 decision 16):
-    `1 geometry stage: 1 needs update, in job geometry; 3 mesh stages: 3 waiting, each in its case's
-    job`."""
+    stage table's word for it, and the job that holds them: `1 geometry stage: 1 needs update, in
+    job geometry; 3 mesh stages: 3 waiting, each in its case's job`."""
     word = stages.machine(ctx).word
     holder = flow.job_of(p.planned)
     out = []
@@ -1177,8 +1151,7 @@ def _standing(p: Prep, ctx: Context) -> list[str]:
 
 class SaveOutcome(Outcome):
     project: str = Field(default="", description="the project, by its path under the projects root")
-    address: str = Field(default="", description="the file saved, as the page names it",
-                         json_schema_extra={"doc": "projects.md § 5"})
+    address: str = Field(default="", description="the file saved, as the page names it")
     file: str = Field(default="", description="the file: its path in the project, or its full path in your global "
                                               "library")
 
@@ -1192,8 +1165,8 @@ class SaveOutcome(Outcome):
 
 @dataclass(frozen=True)
 class Saving:
-    """What a save writes (projects.md § 7): the project, where the file lies — the project, or the
-    global library holding a part it names — the file's address, and the project as it is."""
+    """What a save writes: the project, where the file lies — the project, or the global library
+    holding a part it names — the file's address, and the project as it is."""
 
     project: Project
     home: Project | Library
@@ -1226,18 +1199,17 @@ class ProjectSave:
 
     def observe(self, req: SaveRequest, ctx: Context) -> dict:
         """The SHA-256 of every other file of the project, as opened: a change's impact rests on them,
-        so one changed between the plan and its apply refuses the apply as stale (api.md § 3); the
-        file saved is held to the SHA-256 the page opened it with, `file-changed` (projects.md § 7)."""
+        so one changed between the plan and its apply refuses the apply as stale; the file saved is
+        held to the SHA-256 the page opened it with, `file-changed`."""
         s = _saving(req, ctx)
         held = {**s.opened.sha256, **{f: h.sha256 for f, h in s.opened.held.items()}}
         return {"files": persist.canonical_sha256({f: sha for f, sha in held.items() if f != s.file})}
 
     def plan(self, req: SaveRequest, ctx: Context) -> Plan:
-        """One step, the file written exactly as typed; its findings, the change's impact
-        (workflow.md § 10), shown before it writes and decided by the person — never a refusal for
-        what the text says; refused, `file-changed`, where the file changed since the page opened it.
-        Its subjects: the project's — and a global library's, for a file of a part it holds
-        (materials.md § 4)."""
+        """One step, the file written exactly as typed; its findings, the change's impact, shown
+        before it writes and decided by the person — never a refusal for what the text says; refused,
+        `file-changed`, where the file changed since the page opened it. Its subjects: the project's
+        — and a global library's, for a file of a part it holds."""
         s = _saving(req, ctx)
         door.unchanged(ctx, s.home, s.address, req.sha256, s.opened)
         subjects = [s.project.subject, *([s.home.subject] if s.home is not s.project else [])]
@@ -1257,20 +1229,20 @@ class ProjectSave:
                            file=s.file)
 
 
-#: Each code of a save's line that reads the run layer, by the comparison that says it (workflow.md
-#: § 10): a built geometry's promise; a stage made anew, made impossible or no longer needed; a study's
-#: stages not compared; a job still running a stage the change replaces.
+#: Each code of a save's line that reads the run layer, by the comparison that says it: a built
+#: geometry's promise; a stage made anew, made impossible or no longer needed; a study's stages not
+#: compared; a job still running a stage the change replaces.
 PROMISE_NOT_HELD = "promise-not-held"
 MADE_ANEW, MADE_IMPOSSIBLE, NO_LONGER_NEEDED = "made-anew", "made-impossible", "no-longer-needed"
 NOT_COMPARED, JOB_GOING = "not-compared", "job-going"
 
 
 def _impact(ctx: Context, s: Saving, typed: str) -> list[Issue]:
-    """Every line of the impact of saving ``typed`` as the file ``s`` names (workflow.md § 10), in the
-    table's order: the design layer's comparisons (`workflow.impact`) — the file, the project's
-    findings — then each finished geometry's promise, each study's cases and each study's workflow,
-    each in every engine its run folders hold stages of, then each job still going that runs a stage
-    the change replaces or drops."""
+    """Every line of the impact of saving ``typed`` as the file ``s`` names, in the table's order: the
+    design layer's comparisons (`workflow.impact`) — the file, the project's findings — then each
+    finished geometry's promise, each study's cases and each study's workflow, each in every engine
+    its run folders hold stages of, then each job still going that runs a stage the change replaces
+    or drops."""
     before, after = impact.sides(ctx, s.opened, s.address, typed)
     lines = [*impact.findings(ctx, before, after, s.address), *_promise(ctx, s.opened, after, s.address)]
     pairs = impact.paired(before, after)
@@ -1285,26 +1257,25 @@ def _impact(ctx: Context, s: Saving, typed: str) -> list[Issue]:
 
 
 def _held(ctx: Context, opened: door.Opened, study_name: str) -> list[tuple[folder.RunFolder, str, str, Path]]:
-    """Each stage folder of a study, in each machine's run folder, opened once (jobs.md § 1): its run
-    folder, its kind, its ID and its folder, found by the layout's forms."""
+    """Each stage folder of a study, in each machine's run folder, opened once: its run folder, its
+    kind, its ID and its folder, found by the layout's forms."""
     return [(rf, kind, sid, stage_folder) for rf in folder.of_study(ctx, opened, study_name).values()
             for (kind, sid), stage_folder in sorted(rf.stages().items())]
 
 
 def _geometry(ctx: Context) -> str:
     """The kind of the stage that builds a case's geometry: the one whose outputs give the built
-    geometry's groups, the artifact type the geometry's reading takes (`GROUPS`;
-    workflow.md § 2.1)."""
+    geometry's groups, the artifact type the geometry's reading
+    takes (`GROUPS`)."""
     return next(name for name, kind in catalogue.stages(ctx).kinds.items()
                 if GROUPS in kind.stated_outputs().values())
 
 
 def _promise(ctx: Context, opened: door.Opened, after: impact.Side, address: Address) -> list[Issue]:
     """Each group the saved contract promises that a finished geometry stage of a study pairing it
-    holds not, as that stage's newest finished run's `groups.json` says (geometry.md § 5) — each
-    stage found by its `stage.json`, whichever machine's run folder of the project as it is,
-    ``opened``, holds it (workflow.md § 4), its newest finished run by the one reader of "finished"
-    (jobs.md § 5.2)."""
+    holds not, as that stage's newest finished run's `groups.json` says — each stage found by its
+    `stage.json`, whichever machine's run folder of the project as it is, ``opened``, holds it, its
+    newest finished run by the one reader of "finished"."""
     holder = after.opened.part(address)
     k = contract(after.opened, holder)
     if k is None:
@@ -1333,7 +1304,7 @@ def _promise(ctx: Context, opened: door.Opened, after: impact.Side, address: Add
 
 def _engines(ctx: Context, after: impact.Side, held: list[tuple[folder.RunFolder, str, str, Path]]) -> list[str]:
     """Each engine whose stages a study has, in any machine's run folder, ``held``, as each
-    `stage.json` names it (workflow.md § 4) — one of the engines that have a route."""
+    `stage.json` names it — one of the engines that have a route."""
     found = []
     for rf, _, _, stage_folder in held:
         record_ = rf.record(stage_folder)
@@ -1345,8 +1316,7 @@ def _engines(ctx: Context, after: impact.Side, held: list[tuple[folder.RunFolder
 
 def _stage_prep(ctx: Context, project: str, study_name: str, engine: str) -> tuple[actions.Action, ...]:
     """What a stage keyed by ``engine`` allows while it has no folder, the stage table's row for its
-    state — the study's prep carrying the engine, for no machine, as a save names none (jobs.md
-    § 5.5)."""
+    state — the study's prep carrying the engine, for no machine, as a save names none."""
     f = stages.StageFacts(project=project, study=study_name, machine=None, folder=Path(), there=False,
                                stage=study_name, engine=engine)
     m = stages.machine(ctx)
@@ -1355,13 +1325,13 @@ def _stage_prep(ctx: Context, project: str, study_name: str, engine: str) -> tup
 
 def _workflow(ctx: Context, opened: door.Opened, before: impact.Side, after: impact.Side, was: door.ProjectPart,
               now: door.ProjectPart) -> tuple[list[Issue], list[graph.Made]]:
-    """A study's workflow on both sides (workflow.md §§ 3, 10), for each engine whose stages it has
-    in any machine's run folder of the project as it is, ``opened``, compared by the design layer
-    (`impact.compared`): where its stages
+    """A study's workflow on both sides, for each engine whose stages it has in any machine's run
+    folder of the project as it is, ``opened``, compared by the design layer (`impact.compared`):
+    where its stages
     cannot form on either side, that one reason, `not-compared`, and no stage compared; else each
     stage made anew, `made-anew`, with the one it replaces and whether that one's finished run, in
     any machine's run folder, is no longer used; each one no longer the study's that none replaces,
-    made impossible where its mesh has no input (§ 2.2), `made-impossible`, else no longer needed,
+    made impossible where its mesh has no input, `made-impossible`, else no longer needed,
     `no-longer-needed`; and the stages replaced or dropped, for the jobs going."""
     name = now.address.name
     out: list[Issue] = []
@@ -1379,7 +1349,7 @@ def _workflow(ctx: Context, opened: door.Opened, before: impact.Side, after: imp
 
         def finished(s: graph.Made) -> bool:
             """Whether the stage's newest run finished, in any machine's run folder of the study, by
-            the one reader of "finished" (jobs.md § 5.2)."""
+            the one reader of "finished"."""
             return any(rf.finished(stage_folder) is not None
                        for rf, kind, sid, stage_folder in held if (kind, sid) == (s.kind, s.id))
 
@@ -1402,8 +1372,8 @@ def _workflow(ctx: Context, opened: door.Opened, before: impact.Side, after: imp
 
 @dataclass(frozen=True)
 class Replaced:
-    """The stage a stage made anew replaces (workflow.md § 4): its address, its ID, its record, and
-    whether its finished run is no longer used."""
+    """The stage a stage made anew replaces: its address, its ID, its record, and whether its
+    finished run is no longer used."""
 
     address: str
     id: str
@@ -1412,10 +1382,9 @@ class Replaced:
 
 
 def anew(s: graph.Made, replaced: Replaced | None, *next_: actions.Action) -> Issue:
-    """The line of a stage made anew, `made-anew` (workflow.md §§ 4, 10): about the stage it replaces,
-    where it replaces one, naming each entry of its record that differs, in the words its field
-    declares (`identity.differs`); about itself otherwise — what a save's impact and prep's plan
-    both say."""
+    """The line of a stage made anew, `made-anew`: about the stage it replaces, where it replaces one,
+    naming each entry of its record that differs, in the words its field declares
+    (`identity.differs`); about itself otherwise — what a save's impact and prep's plan both say."""
     what = say("the {kind} {stage} is made anew", kind=spoken(s.kind), stage=cases.short(s.id))
     if replaced is not None:
         why = identity.differs(replaced.record, s.record, s.declared.documents)
@@ -1426,15 +1395,15 @@ def anew(s: graph.Made, replaced: Replaced | None, *next_: actions.Action) -> Is
 
 
 def _stage_line(subject: str, code: str, severity: str, sentence: Sentence, *next_: actions.Action) -> Issue:
-    """A line about a stage, by its address: the stage diagram marks it there (web.md § 2.4)."""
+    """A line about a stage, by its address: the stage diagram marks it there."""
     return Issue(severity=severity, code=code, subject=subject, sentence=sentence, next=next_)
 
 
 def _jobs(ctx: Context, opened: door.Opened, dropped: list[tuple[str, graph.Made]]) -> list[Issue]:
     """Each job still going that holds a stage the change replaces or drops, its folder in any
-    machine's run folder of the study, by the one test of a job going (jobs.md §§ 5.1, 5.5): it runs on
-    with what it was given, and its result serves no case of the study as changed — with what the job
-    table's `running` row allows, its `job cancel` (workflow.md § 10)."""
+    machine's run folder of the study, by the one test of a job going: it runs on with what it was
+    given, and its result serves no case of the study as changed — with what the job table's `running`
+    row allows, its `job cancel`."""
     out, said = [], set()
     held = {name: _held(ctx, opened, name) for name in {n for n, _ in dropped}}
     m = stages.job_machine(ctx)
@@ -1461,38 +1430,32 @@ def _jobs(ctx: Context, opened: door.Opened, dropped: list[tuple[str, graph.Made
 class ShownRun(Model):
     stage: str = Field(description="the stage, by its kind and its ID's first digits")
     run: str = Field(description="the run, by its folder's name")
-    shows: str = Field(default="", description="its state's word, as its card shows it",
-                       json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.2"})
+    shows: str = Field(default="", description="its state's word, as its card shows it")
+    state: str = Field(description="its state")
     words: str = Field(default="", description="what its records say, a warning such as `not-converged` "
-                                               "among them", json_schema_extra={"doc": "jobs.md § 5.2"})
+                                               "among them")
     read: str = Field(default="", description="what it read: each file it took from an earlier stage, and "
-                                              "from which run",
-                      json_schema_extra={"doc": "jobs.md § 5.1"})
+                                              "from which run")
     outcome: str = Field(default="", description="for a solve, how it ended: its outcome, whether it converged, "
-                                                 "its result norm",
-                         json_schema_extra={"doc": "models.md § 9.1"})
+                                                 "its result norm")
 
 
 class ShownStage(Model):
     stage: str = Field(description="the stage, by its kind and its ID's first digits")
     engine: str = Field(default="", description="its engine, where it has one")
-    shows: str = Field(default="", description="its state's word, as its card shows it",
-                       json_schema_extra={"doc": "web.md § 7.6"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
+    shows: str = Field(default="", description="its state's word, as its card shows it")
+    state: str = Field(description="its state")
     prepared: str = Field(description="what it was prepared with: its environment, and for a solve, "
-                                      "its input's files", json_schema_extra={"doc": "workflow.md § 7"})
+                                      "its input's files")
     install: runs.RunInstall | None = Field(default=None, description="the install of its environment its newest "
                                                                       "run entered, from that run's start record; "
-                                                                      "empty where no run recorded one",
-                                            json_schema_extra={"doc": "workflow.md § 7"})
+                                                                      "empty where no run recorded one")
     outcomes: identity.Outcomes = Field(default_factory=identity.Outcomes, description="for a solve, what its lines "
-                                        "became, from its record", json_schema_extra={"doc": "models.md § 10.1"})
+                                        "became, from its record")
     progress: runs.RunProgress | None = Field(default=None, description="for a solve, where its newest run is or got "
-                                              "to, from that run's monitor's record; empty where it wrote none",
-                                              json_schema_extra={"doc": "workflow.md § 7"})
+                                              "to, from that run's monitor's record; empty where it wrote none")
     running: bool = Field(default=False, description="whether its newest run is running, so where it is is said as "
-                        "underway, or as not finished", json_schema_extra={"doc": "jobs.md § 4.3"})
+                        "underway, or as not finished")
     folder: str = Field(default="", description="its folder; none for a stage held back, which has none")
 
 
@@ -1510,8 +1473,7 @@ class CaseShow(Result):
     stages: list[ShownStage] = Field(default_factory=list, description="each stage of the case, in each engine")
     runs: list[ShownRun] = Field(default_factory=list, description="each run of each stage, what it read and how it "
                                                                    "ended")
-    next: list[actions.Action] = Field(default_factory=list, description="the next steps its stages allow",
-                                       json_schema_extra={"doc": "workflow.md § 6"})
+    next: list[actions.Action] = Field(default_factory=list, description="the next steps its stages allow")
     heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
@@ -1546,9 +1508,9 @@ def _install_said(install: runs.RunInstall) -> Sentence:
 
 
 def _run_outcome(ctx: Context, seen: runs.RunSeen) -> str:
-    """A solve run's run-status record in words (models.md § 9.1): its outcome, whether it
-    converged — in a loop the engine runs, every set's, as `study flow` says it (`flow.run_converged`)
-    — each result norm; nothing for a run that holds none."""
+    """A solve run's run-status record in words: its outcome, whether it converged — in a loop the
+    engine runs, every set's, as `study flow` says it (`flow.run_converged`) — each result norm;
+    nothing for a run that holds none."""
     held = runs.run_status(ctx, seen.run)
     if not held.there:
         return ""
@@ -1616,8 +1578,8 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
                                  running=newest.running if newest is not None else False,
                                  folder=str(f.folder) if f.seen.facts.there else ""))
         mine = [flow.there(opened, t, n) for n in f.seen.next]
-        steps |= {a.command: a for a in mine if a.command not in steps}   # as the machine takes each (jobs.md § 1)
-        unread += flow.held_findings(f.seen, mine)                     # what holds it back (workflow.md § 6)
+        steps |= {a.command: a for a in mine if a.command not in steps}   # as the machine takes each
+        unread += flow.held_findings(f.seen, mine)                     # what holds it back
         for r in rf.runs(f.folder) if f.seen.facts.there else []:   # each run, seen once by the run folder
             observed_ = rf.run(r)
             runs_.append(ShownRun(stage=_short(made.kind, f.id), run=r.name, shows=observed_.shows,
@@ -1637,6 +1599,6 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
 
 def _prepared_files(ctx: Context) -> set[str]:
     """The names of the files a stage folder's `prepared.json` records beside its inputs: the run
-    script, femkit's zip and the machine's record (jobs.md § 3, step 7)."""
+    script, femkit's zip and the machine's record."""
     files = layout.read_once(ctx)
     return {files.name("script"), files.name("zip"), files.name("machine")}

@@ -5,10 +5,9 @@ import { Report } from "./Report";
 import { Steps } from "./Steps";
 import "./Plan.css";
 
-// A plan (web.md §§ 7.7, 9.2): its steps, each with the command it runs, each heading once above the
-// steps under it, numbered on across headings (api.md § 3); what a person should know before agreeing;
-// and, where its operation foresees one, the report its outcome would show — the Preview, never shown
-// as done.
+// A plan: its steps, each with the command it runs, each heading once above the steps under it,
+// numbered on across headings; what a person should know before agreeing; and, where its operation
+// foresees one, the report its outcome would show — the Preview, never shown as done.
 
 export function Plan({ answer }: { answer: schemas.PlanAnswer }) {
   const plan = answer.plan;

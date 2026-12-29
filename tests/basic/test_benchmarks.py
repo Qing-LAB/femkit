@@ -1,5 +1,5 @@
-"""The formulation's benchmark set (models.md §§ 4.3, 6.3; docs/science/electrostatics.md § 9).
-Protected (testing.md § 3): a science test's design may change, its existence may not."""
+"""The formulation's benchmark set. Protected: a science test's design may change, its
+existence may not."""
 
 from __future__ import annotations
 
@@ -17,12 +17,10 @@ def test_the_layered_capacitor_reference_follows_from_its_own_template():
     """Fails if a reference value of `layered_capacitor` is not what the physics of its own template
     gives — the template's definitions `interface`, `length`, `height` and `bias`, the materials its
     component assigns to each layer, and, for each observable of its observables parts, where the
-    science document places it: a potential halfway up, in the middle of the first layer, on the
-    interface, in the middle of the second; an energy over the layer the table names — or names an
-    observable no part gives — so a slip in the declaration, or in the template, would make every
-    engine's proof fail, or pass wrongly (docs/science/electrostatics.md § 9.1; models.md § 2: "a
-    test computes the reference from the template itself"; § 4.3: the reference names the parts'
-    observables)."""
+    benchmark places it: a potential halfway up, in the middle of the first layer, on the
+    interface, in the middle of the second; an energy over its layer — or names an observable no
+    part gives — so a slip in the declaration, or in the template, would make every engine's proof
+    fail, or pass wrongly."""
     ctx = kit.ctx()
     f = catalogue.formulations(ctx)["electrostatics"]
     bench = f.benchmarks["layered_capacitor"]
@@ -42,8 +40,10 @@ def test_the_layered_capacitor_reference_follows_from_its_own_template():
     d = v / (a / eps["low"] + (length - a) / eps["high"])                 # D / eps_0, the same in both layers
     phi = lambda x: d * x / eps["low"] if x <= a else d * a / eps["low"] + d * (x - a) / eps["high"]  # noqa: E731
     width = {"low": a, "high": length - a}
-    where = {"potential_low": a / 2, "potential_middle": a, "potential_high": (a + length) / 2}   # § 9.1's table
-    layer = {"energy_low": "low", "energy_high": "high"}                  # § 9.1's table: the layer it integrates
+    # The benchmark's table of reference values: where it reads each potential, and the layer
+    # each energy integrates over.
+    where = {"potential_low": a / 2, "potential_middle": a, "potential_high": (a + length) / 2}
+    layer = {"energy_low": "low", "energy_high": "high"}
     observed = {name: o for p in opened.parts.values() if p.address.kind == "observables"
                 for name, o in p.data.observables.items()}
     expected = {}
@@ -70,7 +70,7 @@ def test_schema_check_refuses_a_benchmark_that_is_not_complete_or_misnames_its_r
                                                                                          new):
     """Fails if a benchmark whose template `project check` faults, or whose reference names no
     observable of an observables part reading its studies, or is in another dimension, passes
-    `schema check` (models.md § 4.3)."""
+    `schema check`."""
     kit.rewrite(definitions / file, old, new)
     result = kit.run("schema.check")
     assert not result.ok() and any(i.code == "benchmark-invalid"

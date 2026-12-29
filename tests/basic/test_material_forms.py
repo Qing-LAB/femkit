@@ -1,10 +1,10 @@
-"""A dataset's three forms and the lists they rest on (materials.md §§ 1–3, 6; models.md § 4.2):
-the variables and dispersion models of `femkit/data/dispersion.toml`, the step kinds of
-`femkit/data/step_kinds.toml` and the property list, each refused at load when it misstates
-itself; a value, a table or a model checked by `project check`, each finding at its key; a
-dataset held under an equivalent form answering the property a formulation reads; and a
-stationary step refusing a dataset that varies. On copies of the layered capacitor template, changed
-as their person would change them, and on the test's own copy of the definitions."""
+"""A dataset's three forms and the lists they rest on: the variables and dispersion models of
+`femkit/data/dispersion.toml`, the step kinds of `femkit/data/step_kinds.toml` and the property
+list, each refused at load when it misstates itself; a value, a table or a model checked by
+`project check`, each finding at its key; a dataset held under an equivalent form answering the
+property a formulation reads; and a stationary step refusing a dataset that varies. On copies of the
+layered capacitor template, changed as their person would change them, and on the test's own copy of
+the definitions."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ HIGH = "materials/dielectric_2/material.toml"
 GLASS = "materials/glass/material.toml"
 STUDY = "studies/potential_distribution.toml"
 ROWS = "wavelength,n,k\n0.5,1.5,0\n0.6,1.4,0.1\n"
-#: The permittivity's variables, the nearest `colour` first (core.md § 12).
+#: The permittivity's variables, the nearest `colour` first.
 VARIABLES = ('"photon_energy"', '"temperature"', '"frequency"', '"wavelength"')
 
 
@@ -104,11 +104,7 @@ def test_a_dispersion_list_that_misstates_itself_does_not_load(definitions, keys
     """Fails if dispersion.toml loads with a model written in no listed variable, giving no
     property of the list, or pointing to a section its science document lacks; a spectral
     variable whose unit is not of the dimension its relation to the frequency gives it, or that
-    names no declared constant; or a unit the unit table does not read (materials.md § 2: "The
-    dispersion models are a closed list"; each model states "the property it gives; the variable its
-    formula is written in; its parameters with their dimensions"; "the section of
-    `material-data.md` that states it"; the spectral variables "convert exactly into each other";
-    definitions.md § 2.2: loading fails when a reference names nothing)."""
+    names no declared constant; or a unit the unit table does not read."""
     path = _changed(definitions, "dispersion.toml", keys, value)
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
         catalogue.dispersion(kit.ctx())
@@ -118,10 +114,7 @@ def test_a_dispersion_list_that_misstates_itself_does_not_load(definitions, keys
 def test_a_dispersion_list_without_a_variable_for_a_condition_a_dataset_states_does_not_load(definitions):
     """Fails if dispersion.toml loads without a variable for each condition a dataset states —
     `CONDITIONS`, the one declaration a dataset's fields and an importer's conditions are made
-    from — so that a dataset's `temperature` would be read in no declared unit (materials.md § 2:
-    "The conditions a dataset states, today `temperature`, are declared once, beside the
-    conventions. Each must be a variable of the list. A condition that is not is refused when the
-    list loads")."""
+    from — so that a dataset's `temperature` would be read in no declared unit."""
     path = definitions / "dispersion.toml"
     data = tomllib.loads(path.read_text())
     for name in CONDITIONS:
@@ -135,9 +128,7 @@ def test_a_dispersion_list_without_a_variable_for_a_condition_a_dataset_states_d
 def test_a_property_or_a_step_kind_naming_no_variable_and_a_formulation_naming_no_kind_do_not_load(definitions):
     """Fails if the property list loads with a `depends_on` naming no variable of dispersion.toml,
     the step kinds with a `supplies` naming none, or a formulation with a kind the step kinds do
-    not declare (materials.md § 2: "A property's `depends_on` names the variables its datasets may
-    vary with. A step kind names the variable it supplies"; models.md § 4.2: "Each kind states, as
-    data … the variables it supplies")."""
+    not declare."""
     _changed(definitions, "formulations/electrostatics.toml", ("kinds",), ["stationary", "frequency"])
     with pytest.raises(catalogue.CatalogueError) as caught:
         catalogue.formulations(kit.ctx())
@@ -161,7 +152,7 @@ def test_a_table_is_its_file_with_its_digest_its_variable_and_a_range_within_its
     vary with not one at `variable.name` naming its property's; a unit not of its variable's
     dimension not one at `variable.unit` naming the units that are; a range reaching beyond its
     first and last rows, or given in no form of its variable, not one at `range` — while one
-    given in another form of it, inside them, is none (materials.md § 3)."""
+    given in another form of it, inside them, is none."""
     digest = f'"{hashlib.sha256(ROWS.encode()).hexdigest()}"'
     glass(slab, a_table(), measured_csv=ROWS)
     assert checked(slab, GLASS) == []
@@ -189,8 +180,7 @@ def test_a_tables_shape_is_found_before_its_digest(slab):
     """Fails if a table whose file does not read, and whose SHA-256 is not the one stated, is a
     finding at `sha256` — offering the digest of a file still to change — rather than at `table`
     alone; or if, once the file reads — blank lines at its end ignored — its digest is not then
-    the finding, the file's digest its right value (materials.md § 3: "A table's shape comes before
-    its digest, so the digest offered is that of a table that reads")."""
+    the finding, the file's digest its right value."""
     glass(slab, a_table(), measured_csv="0.5,1.5,0\n0.6,1.4,0.1\n")
     assert checked(slab, GLASS) == [("bad-table", GLASS, f"{AT}.table", None, ())]
     fixed = ROWS + "\n\n"
@@ -208,10 +198,8 @@ def test_a_tables_shape_is_found_before_its_digest(slab):
 def test_a_tables_range_runs_from_below_to_within_its_rows(slab, range_, code, right):
     """Fails if a table's range of `all` — which a table never holds, being never extrapolated —
     one whose first bound is not below its second, in the form it is written in, or one with no
-    unit is not a finding at `range` with its code — the range in its table's unit its right value
-    (materials.md § 3: "A table's range is `{value = [from, to], unit}`, with from below to, both
-    within the table's first and last rows. `all`, or a range beyond the rows, is a finding at
-    `range`")."""
+    unit is not a finding at `range` with its code — the range in its table's unit its
+    right value."""
     glass(slab, a_table(range_=range_), measured_csv=ROWS)
     assert checked(slab, GLASS) == [(code, GLASS, f"{AT}.range", right, ())]
 
@@ -227,9 +215,8 @@ METAL = "properties.relative_permittivity.metal.parameters"
 def test_a_models_parameter_is_in_the_dimension_its_model_declares_of_any_sign(slab):
     """Fails if a `drude_lorentz` model is a finding for its parameters' signs — a negative
     damping, an oscillator's negative strength — or if one whose plasma energy has no unit is not
-    a finding at its key, `wrong-dimension`, the value in the model's unit its right value
-    (materials.md § 3: "its `parameters`, each a quantity in its declared dimension"; "A loss of
-    either sign, or a parameter of any sign, is taken as written")."""
+    a finding at its key, `wrong-dimension`, the value in the model's unit its
+    right value."""
     glass(slab, DRUDE.replace('gamma0 = {value = 0.05, unit = "eV"}', 'gamma0 = {value = -0.05, unit = "eV"}')
           .replace("f = 0.5", "f = -0.5"))
     assert checked(slab, GLASS) == []
@@ -242,9 +229,7 @@ def test_a_model_is_one_of_the_list_with_its_parameters_in_their_dimensions_and_
     a square — is a finding; or if a model the list lacks, or one giving another property, is not
     a finding at `model` naming the models that give it; a parameter missing, one the model lacks,
     or one outside its dimensions not one at its key; or a convention other than its model's not
-    one at `convention` whose right value is the model's (materials.md § 2: "A model not on the list
-    is refused, naming the list"; § 3: "A model's dataset states the convention its model is written
-    in. Any other convention is a finding that names the model's")."""
+    one at `convention` whose right value is the model's."""
     glass(slab, MALITSON)
     assert checked(slab, GLASS) == []
     glass(slab, MALITSON.replace('model = "sellmeier"', 'model = "cauchy"'))
@@ -265,9 +250,8 @@ def test_a_model_is_one_of_the_list_with_its_parameters_in_their_dimensions_and_
 
 def test_one_dataset_name_under_a_property_and_under_its_equivalent_form_is_a_finding_naming_both(slab):
     """Fails if a material holding one dataset's name under `relative_permittivity` and under its
-    equivalent form `refractive_index` is not a finding on the material at the form's dataset
-    (materials.md § 1: "One dataset name held both under the property and under an equivalent is a
-    finding on the material, naming both")."""
+    equivalent form `refractive_index` is not a finding on the material at the
+    form's dataset."""
     glass(slab, a_table(name="same") + '[properties.relative_permittivity.same]\nvalue = 2\nconvention = "real"\n'
                                        'source = "s"\nrange = "all"\n', measured_csv=ROWS)
     assert checked(slab, GLASS) == [("dataset-twice", GLASS, "properties.refractive_index.same", None, ())]
@@ -289,9 +273,8 @@ FORM = ('[properties.refractive_index.johnson]\nvalue = 2\nconvention = "real"\n
 
 def test_an_assignment_names_a_dataset_held_under_an_equivalent_form_by_the_property_read(slab):
     """Fails if a dataset held under an equivalent form is not among those the assignment chooses
-    from for the property a formulation reads, cannot be named by it, or can be named by its form
-    (materials.md § 1: "An assignment names the dataset under the property the formulation reads";
-    § 5)."""
+    from for the property a formulation reads, cannot be named by it, or can be named by
+    its form."""
     (slab / HIGH).write_text((slab / HIGH).read_text() + "\n" + FORM)
     at = "assign.high.datasets"
     assert checked(slab, COMPONENT) == [("dataset-unchosen", COMPONENT, f"{at}.relative_permittivity", None,
@@ -313,8 +296,7 @@ VARIES = ("dataset-varies", COMPONENT, "assign.high.datasets.relative_permittivi
 def test_a_dataset_an_axis_names_in_a_stationary_study_is_refused_when_it_varies(slab):
     """Fails if a study whose axis takes a material's dataset in turn, one of them a table, under
     a `stationary` step, is not an error at the component's key for that dataset, while the
-    assignment's own names a value (materials.md § 5: "A study may vary a dataset as an axis"; § 6;
-    models.md § 5.1)."""
+    assignment's own names a value."""
     (slab / HIGH).write_text((slab / HIGH).read_text() + "\n" + a_table(ROWS, "relative_permittivity"))
     (slab / "materials/dielectric_2/measured.csv").write_text(ROWS)
     named(slab, "demo_value")
@@ -327,8 +309,8 @@ def test_a_dataset_an_axis_names_in_a_stationary_study_is_refused_when_it_varies
 def test_what_a_step_kind_supplies_is_its_declaration(definitions, tmp_path):
     """Fails if a step kind's declaration stating it supplies the wavelength does not let a table
     in the wavelength — or a model in the photon energy, another form of it — fill a body under
-    it, or lets one in the temperature: what a kind supplies is data, never its name
-    (models.md § 4.2: "Each kind states, as data … the variables it supplies")."""
+    it, or lets one in the temperature: what a kind supplies is data, never
+    its name."""
     _changed(definitions, "step_kinds.toml", ("stationary", "supplies"), ["wavelength"])
     slab = kit.copy_template(tmp_path / "projects", "layered_capacitor", "slab")
     _one(slab, a_table(ROWS, "relative_permittivity"), measured_csv=ROWS)

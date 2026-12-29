@@ -1,6 +1,6 @@
-"""The user manual held to femkit (docs/README.md § 3.1, M4; testing.md § 3): every example a
-chapter marks as run prints what the chapter shows, run as the person types it — through the
-`femkit` command, in the folder the session is in, in the chapter's order, in one session with a
+"""The user manual held to femkit: every example a chapter marks as run prints what the chapter
+shows, run as the person types it — through the `femkit` command, in the folder the session is
+in, in the chapter's order, in one session with a
 home folder and a projects root of its own; every command and option a code block of the manual names is one femkit
 has; every command femkit has is in a code block of the manual; every link of the manual resolves.
 How a chapter marks what runs, and the three things of femkit's output it shows otherwise than
@@ -54,9 +54,7 @@ def test_every_example_prints_what_the_manual_shows(chapter):
     chapter's order in one session, the files the story writes or changes changed between them —
     prints other than the chapter shows under it, a moment it prints among them — one moment the
     chapter shows under two names, or two under one, as a trash entry's name its removal and the
-    trash's list would give apart — or cannot run as the chapter writes it (docs/README.md § 3.1,
-    M4: "Every example marked as run is run in a temporary projects root, in its chapter's order, and
-    must print what the manual shows")."""
+    trash's list would give apart — or cannot run as the chapter writes it."""
     ran = manual.run(chapter, dict(os.environ))
     assert ran, f"{chapter.name} runs no example"
     wrong = [e for e in ran if not manual.same(e)]
@@ -69,16 +67,14 @@ def test_every_example_prints_what_the_manual_shows(chapter):
 def test_every_command_and_option_the_manual_names_is_one_femkit_has():
     """Fails if a code block of the manual — a typed line of a console block, or a line of a bash
     block, the install script's verb read as the `env` command it forwards to — names a command
-    femkit does not have, or an option its command does not take (docs/README.md § 3.1, M4:
-    "every command and option the manual names exists")."""
+    femkit does not have, or an option its command does not take."""
     wrong = [f"{name}:{n}: {problem}" for name, n, line, words in typed() if (problem := named(words)[1])]
     assert not wrong, "\n".join(wrong)
 
 
 def test_every_command_femkit_has_appears_in_the_manual():
     """Fails if a command femkit's command line has is named in no code block of the manual, so a
-    new command without its place in the manual is seen (docs/README.md § 3.1, M4: "every command
-    femkit has appears in it")."""
+    new command without its place in the manual is seen."""
     shown = {path for _, _, _, words in typed() if (path := named(words)[0])}
     missing = sorted(" ".join(c) for c in set(kit.commands()) - shown)
     assert not missing, "in no code block of docs/manual/: " + ", ".join(missing)
@@ -87,9 +83,7 @@ def test_every_command_femkit_has_appears_in_the_manual():
 def test_every_link_in_the_manual_resolves():
     """Fails if a link of the manual, outside its code, names a file of the repository that is not
     there — a link into the format pages' folder, which git keeps none of, a page `schema docs` does
-    not render — or a section by a `#` anchor, which a heading's change breaks unseen (docs/README.md
-    § 3.1, M4: "every link resolves. A link into `formats/` names a page `femkit schema docs` writes";
-    § 2, D6; testing.md § 3)."""
+    not render — or a section by a `#` anchor, which a heading's change breaks unseen."""
     from femkit import reference, registry
     registry.operations()                # femkit's start: what the format pages read of the registry, handed
     formats, rendered = reference.formats_dir().resolve(), {f"{name}.md" for name in reference.pages()}
@@ -116,9 +110,7 @@ def test_a_moment_is_one_name_and_a_line_types_back_the_one_femkit_printed(tmp_p
     place of the chapter's; or names a moment femkit prints as a time to read — `project list
     --trash`'s `removed` — as it names a moment in a name, so a chapter showing it in the other form
     passes, or types back a moment in a name with the one femkit printed as a time to read at that
-    place — a restore typing the `removed` column in place of the entry, refused (docs/README.md
-    § 3.1, M4: "compared as a name, in the form femkit printed it: one moment wherever the chapter
-    shows it, and the one a later line types back")."""
+    place — a restore typing the `removed` column in place of the entry, refused."""
     one, two = "20000101T000000.000001Z", "20000101T000000.000002Z"
     first, second = "femkit config set paths.projects ~/p --yes", "femkit config set build.jobs 2 --yes"
     chapter = tmp_path / "1-story.md"

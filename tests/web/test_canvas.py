@@ -1,15 +1,13 @@
-"""The canvas in a browser (web.md §§ 2.2, 7.6): copies of a card share out its node's wires by the
-person's rule — every wire on exactly one card at each end; a card carrying more than one of its
-node's wires only when its node has fewer cards than wires, every card one before any takes a second;
-of the assignments that keep to that, the one whose wires are shortest in all, chosen again as cards
-move; each card, the inspector's head, the master list and the job chooser say the words their
-node or box gives and add none of their own — no engine, job, state's name, address or digest; and a
-stage's card holds its words alone, with one connector each side, one wire joining two stages and a
-click on it saying each file it carries.
+"""The canvas in a browser: copies of a card share out its node's wires by one rule — every wire on
+exactly one card at each end; a card carrying more than one of its node's wires only when its node
+has fewer cards than wires, every card one before any takes a second; of the assignments that keep to
+that, the one whose wires are shortest in all, chosen again as cards move; each card, the inspector's
+head, the master list and the job chooser say the words their node or box gives and add none of their
+own — no engine, job, state's name, address or digest; and a stage's card holds its words alone, with
+one connector each side, one wire joining two stages and a click on it saying each file it carries.
 Checked on the page as `serve` serves it, in a headless chromium driven through Playwright and
 pytest-playwright — the web environment's opt-in test tooling, its browser inside the environment's
-prefix (testing.md § 1; envs.md § 3.7) — skipping, naming what to do, where the tooling cannot serve
-it."""
+prefix — skipping, naming what to do, where the tooling cannot serve it."""
 
 from __future__ import annotations
 
@@ -28,8 +26,8 @@ from femkit.core import paths, view
 from femkit.projects import door
 from femkit.core.schema import render
 
-#: The copied definition, and the cards whose scripts read it, each wired from it (models.md § 11.2):
-#: the component's, and the two observables parts'.
+#: The copied definition, and the cards whose scripts read it, each wired from it: the component's,
+#: and the two observables parts'.
 NODE, COMPONENT = "project:definitions.interface", "component:slab"
 POTENTIALS, ENERGIES = "observables:layer_potentials", "observables:layer_energies"
 
@@ -113,7 +111,7 @@ def card_of(cards: dict, address: str) -> str:
 def length(cards: dict, slots: dict, card: str, end: list[float], other: str) -> float:
     """How long a wire runs from ``card``'s out slot to its other end, ``end`` on card ``other``: the gap
     between the edges the two cards turn to each other, none where they overlap, and the rise between the
-    two slots (web.md § 2.2)."""
+    two slots."""
     p, q = cards[card], cards[other]
     l, r = (p, q) if p["left"] + p["right"] <= q["left"] + q["right"] else (q, p)
     return math.hypot(max(r["left"] - l["right"], 0), middle(slots[f"{card}#out"]) - end[1])
@@ -145,12 +143,8 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
     into no card's slot, or into slots of several cards, at either end; a card of the node stands idle
     while another carries two or more of its wires, or carries two while the node has cards enough; or
     the wires land other than on the assignment the rule names, the shortest in all — each copy taking
-    the card beside it
-    (web.md § 2.2, the person's rule: "Every wire attaches to exactly one card at each end. A card
-    carries more than one of its node's wires only when its node has fewer cards than wires. Then
-    every card carries at least one wire before any card takes a second. With enough cards, each card
-    carries one wire. Among the assignments that hold to that, the one whose wires are shortest in all
-    is chosen")."""
+    the card
+    beside it."""
     port, token = served
     opened(tab, port, token)
     declared = page.load(registry.offered(registry.operations(), "page"), paths.definitions())
@@ -213,7 +207,7 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
     assert drawn == pytest.approx(least, abs=1)
 
 
-# ------------------------------------------------------------------ what the page says of a node (web.md § 7.6)
+# ------------------------------------------------------------------ what the page says of a node
 
 #: Each card's text, by its node's address; each option of the chooser labelled ``label``; the inspector's
 #: head and its list of what the node is made from; and each master-list entry's text and hover — each as
@@ -249,10 +243,8 @@ def test_the_page_draws_each_nodes_words_and_adds_none(tab, this_machine, tmp_pa
     stage's or a case's ID; or if a card, a job's choice or a master-list entry says one, which its node
     or box does not give, or a card leaves out its node's word or a fact's value; or the inspector's
     head says other than the word with the state's name beside it, or names the node's address; or what
-    a stage is made from is listed by addresses (web.md § 7.6: "The server says what a card says. The
-    page draws it and adds nothing"; "No identifier stands in a text a person reads"; § 2.2: "No card
-    shows the engine or the job"; api.md § 4.4: the state's name "stands in the inspector alone, beside
-    the word"). Every identifier is one the API's own answer holds."""
+    a stage is made from is listed by addresses. Every identifier is one the API's own
+    answer holds."""
     project, study = "laplace_square", "potential_distribution"
     folder = copy_template(tmp_path / "projects", project)
     outcome = kit.apply("study.prep", project=project, study=study, engine="elmer")
@@ -337,7 +329,7 @@ return {cards, slots, wires};
 
 
 #: A wide screen's window: a job's stages in view whole at the readable size, so each wire can be
-#: clicked — in a narrower one the drawing opens at that size on its start, and the person pans (web.md § 2.2).
+#: clicked — in a narrower one the drawing opens at that size on its start, and the person pans.
 WIDE = {"width": 2560, "height": 900}
 
 
@@ -351,11 +343,7 @@ def test_a_stage_card_has_one_connector_each_side_and_one_wire_joins_two_stages(
     reads blank under its title; draws more than one connector on a side, or one no wire reaches, or one
     off its card; draws two wires between one pair of stages, or a wire its job does not have, or leaves
     one out; colours a wire carrying several types as one of them, or one carrying a single type other
-    than that type's; or a click on a wire carrying several files says fewer than one sentence for each
-    (web.md § 2.2: "one connector on each side at most"; "A side no wire reaches has none"; "One wire
-    joins two stages, however many files flow from one to the other"; "A click on it says each file it
-    carries"; "A curve that carries more than one type … is drawn in the plain wire colour"; the person,
-    2026-12-14, of a dot for each file, several wired to the same card: "this is confusing")."""
+    than that type's; or a click on a wire carrying several files says fewer than one sentence for each."""
     project, study = "laplace_square", "potential_distribution"
     copy_template(tmp_path / "projects", project)
     kit.apply("study.prep", project=project, study=study, engine="elmer")
@@ -416,10 +404,7 @@ return {area: box(document.querySelector('.graph__area')), cards};
 def test_each_job_is_a_drawing_of_its_own(tab, this_machine, tmp_path):
     """Fails if a job chosen in Runs that was not drawn before stands with a card out of view — the last
     job's view kept, not fitted; or, coming back to a job, a card the person moved stands elsewhere than
-    where they left it (web.md § 2.2: "A job chosen that was not drawn before is a first draw, so every
-    card of it stands in view. Coming back to a drawing finds its cards, its copies and its view where
-    the person left them"; the job chooser's choice drawn after the geometry's kept the geometry's view,
-    its cards past the canvas's edge)."""
+    where they left it."""
     project, study = "laplace_square", "potential_distribution"
     copy_template(tmp_path / "projects", project)
     kit.apply("study.prep", project=project, study=study, engine="elmer")

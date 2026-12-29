@@ -23,20 +23,19 @@ import { Breadcrumb, useBack } from "./Breadcrumb";
 import { SchemeSwitch } from "./SchemeSwitch";
 import "./Shell.css";
 
-// The shell (web.md § 9.4): it reads the declaration and the operations once, then draws the top bar
-// — the mark, the breadcrumb, the workspaces from the declaration, the scheme switch, the documents —
-// the workspace in view, and the notifications; and asks for the person's theme, which it wears (§ 10.3).
-// A workspace showing a document is drawn by the document workspace; one showing none, the registry
-// itself, by the Operations view (web.md § 8.1). The document viewer is the same bundle at /docs (§ 2.3).
-// A server that answers another digest than the bundle carries serves an older declaration than this
-// page was built from: the page draws nothing of it and says so, with the line the server answers that
-// restarts it, its own port or socket named, to copy (§ 9.1).
+// The shell: it reads the declaration and the operations once, then draws the top bar — the mark, the
+// breadcrumb, the workspaces from the declaration, the scheme switch, the documents — the workspace in
+// view, and the notifications; and asks for the person's theme, which it wears. A workspace showing a
+// document is drawn by the document workspace; one showing none, the registry itself, by the Operations
+// view. The document viewer is the same bundle at /docs. A server that answers another digest than the
+// bundle carries serves an older declaration than this page was built from: the page draws nothing of it
+// and says so, with the line the server answers that restarts it, its own port or socket named, to copy.
 
 type Lost = "token" | "unreachable" | "unreadable" | "older";
 
-/** Asking for the token (web.md § 5): before it, nothing the server declares can be read, so the gate's
- *  words, icon and mark are the bundle's own, generated beside the declaration — and what it says when
- *  the server does not answer, or answers what the page cannot read. */
+/** Asking for the token: before it, nothing the server declares can be read, so the gate's words, icon
+ *  and mark are the bundle's own, generated beside the declaration — and what it says when the server
+ *  does not answer, or answers what the page cannot read. */
 function TokenGate({ lost }: { lost: Exclude<Lost, "older"> }) {
   const [value, setValue] = useState("");
   const gate = bundle.gate;
@@ -53,9 +52,9 @@ function TokenGate({ lost }: { lost: Exclude<Lost, "older"> }) {
   );
 }
 
-/** A page newer than its server (web.md § 9.1): what the bundle says, in the declaration's words it was
- *  built with, and the line the server answers that restarts it, with its Copy control — where it
- *  answers one; nothing of the older server drawn. */
+/** A page newer than its server: what the bundle says, in the declaration's words it was built with,
+ *  and the line the server answers that restarts it, with its Copy control — where it answers one;
+ *  nothing of the older server drawn. */
 function Older({ line }: { line: string | null }) {
   return (
     <section className="shell__gate" role="alert">

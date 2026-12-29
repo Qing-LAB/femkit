@@ -1,7 +1,7 @@
-"""The reading pass and the status of a run of femkit's main loop (translation.md § 12.5; models.md
-§ 9.1), a module of femkit's one program package, shared by every engine whose input is a program:
-its parser names them as its own `progress` and `status`, so the monitor and the solve's check run
-them through `parsing.py`'s one command line.
+"""The reading pass and the status of a run of femkit's main loop, a module of femkit's one program
+package, shared by every engine whose input is a program: its parser names them as its own
+`progress` and `status`, so the monitor and the solve's check run them through `parsing.py`'s one
+command line.
 
 Its reading pass, `progress`, reads the run's messages as far as they go, from where its last pass
 stopped, which the main loop and the engine's library wrote through the reporting module: each step
@@ -13,7 +13,7 @@ and when it ended, by its records' times. Its status is that pass over the whole
 never reach their end failed, stopped before it.
 
 Standard library only: in a run it travels with the parser that names it, with `parsing.py`, the
-reporting module and the message renderer (framework.md § 1).
+reporting module and the message renderer.
 """
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ from femkit.programs.engines import parsing, reporting
 
 
 def progress(run: "parsing.Run", carry: dict | None = None) -> "parsing.Reading":
-    """A run of the main loop as far as its messages go, from where its last pass stopped (models.md
-    § 9.1): its reading pass. It carries on the step its messages left running, whose seconds a later
-    record holds and whose solve an iteration that names none is of."""
+    """A run of the main loop as far as its messages go, from where its last pass stopped: its
+    reading pass. It carries on the step its messages left running, whose seconds a later record
+    holds and whose solve an iteration that names none is of."""
     held = run.messages
     used, iterations, converged, norm = {}, [], {}, {}
     errors, done, ended_at, running = [], False, None, (carry or {}).get("running")
@@ -57,8 +57,8 @@ def progress(run: "parsing.Run", carry: dict | None = None) -> "parsing.Reading"
 
 
 def status(run: "parsing.Run") -> dict:
-    """The run-status record of a run of the main loop from its messages and its exit (models.md
-    § 9.1): its reading pass, ended with its exit."""
+    """The run-status record of a run of the main loop from its messages and its exit: its
+    reading pass, ended with its exit."""
     found = progress(run)
     exited = say(", and it exited {status}", status=run.exit) if run.exit not in (0, None) else say("")
     if not run.messages:

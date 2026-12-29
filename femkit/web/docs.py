@@ -1,6 +1,6 @@
-"""What the document viewer may show (web.md § 2): the repository's own Markdown files, and
-the images they show — a list made by walking those folders without following a link. A path
-is served only when it is on that list, so no spelling of a path reaches anything else."""
+"""What the document viewer may show: the repository's own Markdown files, and the images
+they show — a list made by walking those folders without following a link. A path is served
+only when it is on that list, so no spelling of a path reaches anything else."""
 
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ MARKDOWN = (".md",)
 IMAGES = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
           ".gif": "image/gif"}
 LIMIT_MB = 2   # megabytes, the core's one megabyte: a document or an image larger is not served
-# The repository's own documents at its root (PROJECT_CONTRACT.md § 2): named, never globbed,
-# so a local file beside them is never shown.
+# The repository's own documents at its root: named, never globbed, so a local file beside
+# them is never shown.
 ROOT_DOCUMENTS = ("README.md", "PROJECT_CONTRACT.md", "CONTRIBUTING.md", "SECURITY.md")
 
 
@@ -41,7 +41,7 @@ def listing(top: Path) -> list[str]:
 def read(top: Path, path: str, limit: int) -> tuple[str, bytes] | None:
     """The kind (`markdown` or an image's type) and bytes of a file listed of the repository at
     ``top``, of ``limit`` bytes at most — `LIMIT_MB`, as its caller turns it into bytes through the
-    core's units (core.md § 11); None otherwise."""
+    core's units; None otherwise."""
     if path not in listing(top):
         return None
     file = top / path

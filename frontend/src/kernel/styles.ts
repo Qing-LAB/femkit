@@ -1,6 +1,6 @@
-// A library's own styles, applied through the page's object model (web.md § 5: the page's policy
-// applies no style element; "styles a script sets through the page's object model are allowed"):
-// a diagram's styles, and the style element the text editor's library writes and rewrites as it goes.
+// A library's own styles, applied through the page's object model (the page's policy applies no
+// style element; styles a script sets through the page's object model are allowed): a diagram's
+// styles, and the style element the text editor's library writes and rewrites as it goes.
 
 const mirrored = new WeakMap<HTMLStyleElement, CSSStyleSheet>();
 

@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { beneath } from "../kernel/steps";
 import "./Steps.css";
 
-// Steps under their headings (web.md § 9.2; api.md § 3), the one way the page shows a list of steps —
-// a plan's and a run's alike: each heading said once, above the steps after it that share it, the
-// steps numbered on across headings. The caller gives its list's look and each step's line.
+// Steps under their headings, the one way the page shows a list of steps — a plan's and a run's
+// alike: each heading said once, above the steps after it that share it, the steps numbered on
+// across headings. The caller gives its list's look and each step's line.
 
 export function Steps<T>({ steps, under, list, item }: {
   steps: T[];

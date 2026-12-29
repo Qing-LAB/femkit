@@ -1,7 +1,7 @@
-"""Elmer's conversion and every parser's read, run inside the person's environments (mesh.md
-§§ 2, 3; models.md § 9.1; testing.md § 1): ElmerGrid's conversion of a second-order mesh, its report
-holding every handed group; and each parser's read on the read fixtures it declares, in the
-environment its engine's definition names for its read, giving the standard form they must give."""
+"""Elmer's conversion and every parser's read, run inside the person's environments: ElmerGrid's
+conversion of a second-order mesh, its report holding every handed group; and each parser's read on
+the read fixtures it declares, in the environment its engine's definition names for its read, giving
+the standard form they must give."""
 
 from __future__ import annotations
 
@@ -23,9 +23,7 @@ from tests.kit import ctx, disk, inside, mesh, parser_fixtures, shipped, staged
 def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_its_elements(tmp_path):
     """Fails if ElmerGrid's conversion of the unit disk meshed at order 2 fails, or its report
     leaves out a handed group or holds another number of its elements than the region map of the
-    mesh it converts (mesh.md § 2: "Every group must be there, at its dimension where the document
-    states one, with at least one element, and with a region where the document names them"; § 3:
-    "a converter can drop a group's name silently")."""
+    mesh it converts."""
     contract = disk(tmp_path)
     assert mesh(tmp_path, contract, size=0.2, order=2).ok
     kept = catalogue.converters(ctx())["elmergrid"].kept_shared(2)
@@ -51,8 +49,8 @@ class _Stored(Model):
 
 
 def _read_fixtures():
-    """Each parser's read fixtures, by its engine, its parser as the engine's one loader gives it
-    (translation.md § 3)."""
+    """Each parser's read fixtures, by its engine, its parser as the engine's one loader
+    gives it."""
     parsers = {engine: e.parser_module for engine, e in shipped("engines").items()}
     return [(engine, f) for engine, p in sorted(parsers.items()) for f in p.FIXTURES if f.function == "read"]
 
@@ -63,8 +61,7 @@ def test_every_parser_reads_its_fixtures_into_the_standard_form_they_must_give(e
     table gives the read, handed each result file its fixture declares by its role, the
     run-status record of the run that wrote them and each group's regions — refuses, or gives a
     standard form whose nodes, groups or a coordinate's least or greatest over a group's nodes are
-    not what its fixture says (models.md § 9.1: "for `read`: result files the engine wrote,
-    measured"; "It also holds the standard form they must give")."""
+    not what its fixture says."""
     d = catalogue.engine(ctx(), engine)
     tools = catalogue.tools(ctx())
     p, given = d.parser_module, fixture.given

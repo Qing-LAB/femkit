@@ -1,8 +1,8 @@
-"""`job probe` on this machine, with its real manager and scheduler (jobs.md § 9; testing.md § 1).
+"""`job probe` on this machine, with its real manager and scheduler.
 
 On a workstation it reads the host; on a cluster's login node it reads SLURM's own answers,
 which is where the scheduler readers are tested — their output names the site, so none is
-committed (jobs.md § 7). It writes only into the test's own configuration directory.
+committed. It writes only into the test's own configuration directory.
 """
 
 from __future__ import annotations
@@ -17,8 +17,7 @@ from femkit.jobs.record import MachineRecord
 def test_the_probe_reads_this_machine_and_its_record_survives_the_disk():
     """Fails if the probe cannot read this machine into a record that loads, cannot write it
     as `job probe --write` does, or — on a machine with a scheduler — reads no partition, no
-    node group, or a queue on a partition it did not read (jobs.md § 9.2; § 9.1; § 7: the
-    scheduler readers, tested on the cluster's own output)."""
+    node group, or a queue on a partition it did not read."""
     for request in ({"key": "activation.preamble", "no_preamble": True},       # a record needs them
                     {"key": "activation.command", "value": ["source activate"]}):
         apply("config.set", **request)            # each command its own context, as on the command line

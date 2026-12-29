@@ -3,7 +3,7 @@
 # copyright and related rights waived via CC0 1.0
 #
 # Malitson.yml with a SPECS block written for femkit's tests: a file of the source can say in
-# one that its wavelengths are in air, or its index relative to air (material-data.md § 4).
+# one that its wavelengths are in air, or its index relative to air.
 
 REFERENCES: |
     I. H. Malitson.

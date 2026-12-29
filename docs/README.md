@@ -129,9 +129,10 @@ someone changing it. Beyond the rules above:
   to femkit's real output. For the full list of a file's keys, the manual
   links the format pages.
 - **M5 — The person's help points here.** A command's help and a file
-  femkit gives the person name once the manual's chapter that explains
-  them, and none cites a contract or the plan; a message says what is not
-  built yet in plain words ([`contracts/core.md`](contracts/core.md) § 2).
+  femkit gives the person name once the manual's chapter that explains them
+  ([`contracts/core.md`](contracts/core.md) § 2), and cite nothing else
+  ([`process/conventions.md`](process/conventions.md) § 3). A message says
+  what is not built yet in plain words.
 - **M6 — Current.** A change to what the person types, writes or sees changes
   the manual in the same change
   ([`process/conventions.md`](process/conventions.md) § 1); what is not built

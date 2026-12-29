@@ -1,15 +1,15 @@
-"""The page's theme (web.md §§ 10.1, 10.3): every design value of the page under one model,
-`Theme`, and its one writer of the tokens as custom properties.
+"""The page's theme: every design value of the page under one model, `Theme`, and its one
+writer of the tokens as custom properties.
 
 The model reads femkit's shipped theme, `web/theme.toml`; the colour-blind preset, `web/colorblind.toml`,
 laid over it; and the person's `<config>/theme.toml`, laid over it key by key — the one declared
-overlay of a shipped file by a person's (ADR 0029). It lies here, below the `config` domain, which
-reads the person's file, and the page declaration, which binds its words to the tokens; each
-shipped file read under ``root``, the folder of definitions the operation's context holds
-(definitions.md § 2.2). Each named colour's help is the comment directly above it, read as a
-template's is (`persist.key_comments`); the two templates `config init` writes for the person to
-copy, `theme.toml.default` and `theme-colorblind.toml.default`, are written from the shipped files
-under those helps (`template`, `preset_template`), and femkit never reads them."""
+overlay of a shipped file by a person's. It lies here, below the `config` domain, which reads the
+person's file, and the page declaration, which binds its words to the tokens; each shipped file
+read under ``root``, the folder of definitions the operation's context holds. Each named colour's
+help is the comment directly above it, read as a template's is (`persist.key_comments`); the two
+templates `config init` writes for the person to copy, `theme.toml.default` and
+`theme-colorblind.toml.default`, are written from the shipped files under those helps (`template`,
+`preset_template`), and femkit never reads them."""
 
 from __future__ import annotations
 
@@ -34,15 +34,15 @@ from femkit.core.sentence import Sentence, number_text, numeral, say
 TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 #: A colour as the theme writes it: `#rrggbb`, or `#rrggbbaa` with its opacity.
 HEX = re.compile(r"#[0-9a-f]{6}(?:[0-9a-f]{2})?")
-#: The grid every space sits on, in px (web.md § 10.1: "Spacing is a 4px grid").
+#: The grid every space sits on, in px.
 GRID = 4
 #: WCAG 2.2's level AA contrast (https://www.w3.org/TR/WCAG22/): 4.5:1 for text against its
 #: surface (success criterion 1.4.3), 3:1 for a graphic or a part of a control that must be seen
 #: (1.4.11) — a block's word colour, a group's accent.
 AA = {"text": Decimal("4.5"), "graphic": Decimal("3")}
-#: The attribute of the document's root that names the scheme a person chose (web.md § 10.2): none
-#: while the system's is followed. The page reads its name from the generated bundle; "theme" names
-#: the design-value file alone.
+#: The attribute of the document's root that names the scheme a person chose: none while the
+#: system's is followed. The page reads its name from the generated bundle; "theme" names the
+#: design-value file alone.
 CHOSEN = "data-scheme"
 #: The namespace of the theme's opacities among its colour tokens: `--color-opacity-<name>`.
 OPACITY = "opacity"
@@ -52,8 +52,8 @@ NAMED: Key = ("color", "named")
 
 class Contrast(Model):
     """Each colour a person must read or see, with the surfaces it is drawn on: every pair meets
-    WCAG 2.2 AA in both schemes (web.md § 10.2) — refused in femkit's theme where it does not, a
-    warning in the person's (§ 10.3)."""
+    WCAG 2.2 AA in both schemes — refused in femkit's theme where it does not, a warning in
+    the person's."""
 
     text: dict[str, list[str]] = Field(default_factory=dict, description="each text colour with the surfaces it is "
                                                                           "read on: 4.5:1 (WCAG 2.2, 1.4.3)")
@@ -77,7 +77,7 @@ class Colors(Model):
 
 
 class Scheme(Model):
-    """One scheme of the page, light or dark (web.md § 10.2)."""
+    """One scheme of the page, light or dark."""
 
     scheme: Literal["light", "dark"] = Field(description="what the browser and the system call it")
 
@@ -140,8 +140,8 @@ class Layer(Model):
 
 
 class Theme(Model):
-    """`femkit/data/web/theme.toml`: every design value of the page, under its namespace (web.md § 10.1)
-    — and, in exactly its format, the colour-blind preset and the person's `theme.toml` (§ 10.3)."""
+    """`femkit/data/web/theme.toml`: every design value of the page, under its namespace — and, in
+    exactly its format, the colour-blind preset and the person's `theme.toml`."""
 
     schema_: Literal[3] = Field(alias="schema", description="the version of this file's format")
     schemes: dict[str, Scheme] = Field(min_length=1, description="the schemes, light and dark, by name, the first the "
@@ -199,7 +199,7 @@ class Theme(Model):
 @dataclass(frozen=True)
 class Low:
     """A pair of a colour and a surface under its WCAG AA contrast in one scheme, or not both opaque,
-    which no contrast holds (web.md § 10.2)."""
+    which no contrast holds."""
 
     at: Key            # the pair's place in `[color.contrast]`
     fore: str
@@ -248,7 +248,7 @@ def path(root: Path) -> Path:
 
 
 def preset_path(root: Path) -> Path:
-    """`web/colorblind.toml` under ``root``: the colour-blind preset (web.md § 10.3)."""
+    """`web/colorblind.toml` under ``root``: the colour-blind preset."""
     return root / "web" / "colorblind.toml"
 
 
@@ -274,7 +274,7 @@ def _refused(theme: Theme) -> list[tuple[str, Sentence]]:
 def load(root: Path) -> Theme:
     """femkit's theme under ``root``, refused at the key of each problem — a colour that does not resolve, a pair of a
     text and its surface under WCAG AA, a space off the grid, a colour the page names that says not
-    what it colours (web.md §§ 10.1–10.2)."""
+    what it colours."""
     file = path(root)
     text = _text(file)
     data = parse_text(text, file)
@@ -299,7 +299,7 @@ def _validated(data: dict, file: Path | str) -> Theme:
 def load_preset(root: Path) -> Theme:
     """femkit's theme under ``root`` with the colour-blind preset laid over it, refused where the preset sets what is no
     colour the theme names, where a value does not hold, or where a pair falls under its contrast: the
-    preset holds every contrast pair of the declaration (web.md § 10.3)."""
+    preset holds every contrast pair of the declaration."""
     file = path(root)
     shipped = parse_text(_text(file), file)
     preset_file = preset_path(root)
@@ -324,8 +324,8 @@ def _entries(data: Mapping[str, Any], shipped: Mapping[str, Any], at: Key = ()) 
     """Each entry ``data`` sets, by its path — a table the shipped theme holds read key by key, so one
     scheme of one colour is an entry of its own — and each name the shipped theme does not hold, with
     why, what it most likely meant, and the names its table may still take, the closest first, as an
-    unknown key of a model is said (core.md § 2): each the file does not set, or sets in part — a
-    colour given for one scheme may still take another."""
+    unknown key of a model is said: each the file does not set, or sets in part — a colour given
+    for one scheme may still take another."""
     entries: list[tuple[Key, Any]] = []
     unknown: list[tuple[Key, Sentence, tuple[str, ...]]] = []
     free = [k for k, v in shipped.items() if k not in data
@@ -372,8 +372,8 @@ def _owner(problem: str, entries: list[tuple[Key, Any]]) -> int | None:
 
 @dataclass(frozen=True)
 class Laid:
-    """The theme the page draws once the person's file is laid over femkit's (web.md § 10.3): the theme,
-    each entry taken, and each finding — an entry left out, or a pair under its contrast."""
+    """The theme the page draws once the person's file is laid over femkit's: the theme, each entry
+    taken, and each finding — an entry left out, or a pair under its contrast."""
 
     theme: Theme
     taken: list[tuple[Key, Any]] = field(default_factory=list)
@@ -382,10 +382,10 @@ class Laid:
 
 def laid(text: str, file: Path, root: Path) -> Laid:
     """``text``, the person's `theme.toml` at ``file``, laid over femkit's theme under ``root`` key by key and checked
-    by the one model (web.md § 10.3): a name femkit's theme does not hold, and a value the model
-    refuses, each a finding at its key and line with what would be right there — the names its table
-    may still take, the closest first; the one value, or the values, the model takes (core.md §§ 2,
-    10) — that entry left out and femkit's value kept there,
+    by the one model: a name femkit's theme does not hold, and a value the model refuses, each a
+    finding at its key and line with what would be right there — the names its table may still take,
+    the closest first; the one value, or the values, the model takes — that entry left out and
+    femkit's value kept there,
     every other entry taken; a text that is not TOML lays nothing; a pair the person's values put
     under its contrast a warning, the theme used as written."""
     shipped_file = path(root)
@@ -439,8 +439,8 @@ def laid(text: str, file: Path, root: Path) -> Laid:
 # ------------------------------------------------------------------ the tokens, as custom properties
 
 class Sheet(Model):
-    """A theme's tokens as data (web.md § 10.1), before they are written as CSS: each custom property
-    the same in every scheme, each scheme's colours, and the durations reduced motion empties."""
+    """A theme's tokens as data, before they are written as CSS: each custom property the same in
+    every scheme, each scheme's colours, and the durations reduced motion empties."""
 
     attribute: str = Field(description="the attribute naming the scheme chosen")
     default: str = Field(description="the scheme drawn while none is chosen and the system asks for no other")
@@ -487,9 +487,9 @@ class Sheet(Model):
 
 
 def sheet(theme: Theme) -> Sheet:
-    """A theme's tokens (web.md § 10.1): each value a custom property named by its namespace —
-    `--color-*`, `--space-*`, `--size-*`, `--type-*`, `--motion-*`, `--layer-*`, `--layout-*` — each
-    colour for each scheme, every duration none under reduced motion. The one writer of the tokens:
+    """A theme's tokens: each value a custom property named by its namespace — `--color-*`,
+    `--space-*`, `--size-*`, `--type-*`, `--motion-*`, `--layer-*`, `--layout-*` — each colour for
+    each scheme, every duration none under reduced motion. The one writer of the tokens:
     `schema docs` writes femkit's into `tokens.css`, and `config theme` what the person's changes."""
     def px(prefix: str, values: Mapping[str, int]) -> dict[str, str]:
         return {f"--{prefix}-{n}": f"{v}px" for n, v in values.items()}
@@ -520,7 +520,7 @@ def sheet(theme: Theme) -> Sheet:
 # ------------------------------------------------------------------ the templates the person copies
 
 #: The manual's chapter that explains the person's theme, by its file's name: each template's prose
-#: names it by its title, its first heading (`schema.pointer`, core.md § 2).
+#: names it by its title, its first heading (`schema.pointer`).
 MANUAL = "1-install.md"
 
 
@@ -539,9 +539,9 @@ def _written(item: Any, shown: bool) -> dict[str, Any]:
 
 
 def template(root: Path) -> str:
-    """`theme.toml.default` (web.md § 10.3): femkit's whole theme, every entry commented out under the
-    help femkit's theme gives it, as a template shows a key it leaves unset (projects.md § 7) — copied to
-    `theme.toml` it changes nothing, and each line uncommented changes that value alone."""
+    """`theme.toml.default`: femkit's whole theme, every entry commented out under the help femkit's
+    theme gives it, as a template shows a key it leaves unset — copied to `theme.toml` it changes
+    nothing, and each line uncommented changes that value alone."""
     text = _text(path(root))
     said = helps(text)
     return commented_text(_written(toml_document(text), shown=True), said.get,
@@ -549,8 +549,8 @@ def template(root: Path) -> str:
 
 
 def preset_template(root: Path) -> str:
-    """`theme-colorblind.toml.default` (web.md § 10.3): the colour-blind preset, each colour it sets under
-    the help femkit's theme gives it — copied to `theme.toml`, it is the theme the page draws."""
+    """`theme-colorblind.toml.default`: the colour-blind preset, each colour it sets under the help
+    femkit's theme gives it — copied to `theme.toml`, it is the theme the page draws."""
     said = helps(_text(path(root)))
     return commented_text(_written(toml_document(_text(preset_path(root))), shown=False), said.get,
                           prose=_prose(root, "preset"))
@@ -558,9 +558,8 @@ def preset_template(root: Path) -> str:
 
 def _prose(root: Path, template: str) -> str:
     """The prose at the head of the theme template ``template``, as the command line's declaration
-    under ``root`` gives it (`commandline.toml`'s `[templates]`, api.md § 4; definitions.md § 2.2):
-    each sentence both templates say written once there, and the chapter that explains the theme by
-    its title (`schema.pointer`)."""
+    under ``root`` gives it (`commandline.toml`'s `[templates]`): each sentence both templates say
+    written once there, and the chapter that explains the theme by its title (`schema.pointer`)."""
     words = commandline.load(root).templates
     return render(getattr(words, template), {"kept": words.kept, "back": words.back,
                                              "shows": render(words.shows, {"manual": pointer(MANUAL)})})

@@ -1,7 +1,7 @@
-"""The command groups (api.md § 6): one table of data, `femkit/data/groups.toml` — each group of
-operations by its name, in the order of work, with what the command line says of it and what the
-page draws it by. The command line and the page read it alike; `schema check` holds it to the
-operations one to one, which it is handed as its validation context (`operations`)."""
+"""The command groups: one table of data, `femkit/data/groups.toml` — each group of operations
+by its name, in the order of work, with what the command line says of it and what the page draws
+it by. The command line and the page read it alike; `schema check` holds it to the operations
+one to one, which it is handed as its validation context (`operations`)."""
 
 from __future__ import annotations
 
@@ -24,11 +24,10 @@ class CommandGroup(Model):
     title: str = Field(description="what the page bands it under")
     sentence: str = Field(description="its one sentence, as `femkit --help` lists it")
     manual: str = Field(description=f"the chapter of the user manual that explains the group, by its file's name in "
-                                    f"{MANUAL_DIR}/: what the group's help ends with",
-                        json_schema_extra={"doc": "api.md § 4"})
+                                    f"{MANUAL_DIR}/: what the group's help ends with")
     icon: str = Field(description="its icon on the page, by the icon set's name")
     accent: str = Field(description="the design token of its accent on the page, which sets it apart wherever it is "
-                                    "listed: a colour of the theme", json_schema_extra={"doc": "web.md § 10.1"})
+                                    "listed: a colour of the theme")
 
     @field_validator("manual")
     @classmethod
@@ -40,7 +39,7 @@ class CommandGroup(Model):
 
 
 class Groups(Model):
-    """`femkit/data/groups.toml`: every command group (api.md § 6). Its validation context may hold
+    """`femkit/data/groups.toml`: every command group. Its validation context may hold
     `operations`, the name of every registered operation — `schema check`'s — and is then held to
     them one to one: a group no operation has, or an operation of no group, refused."""
 

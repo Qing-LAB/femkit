@@ -1,10 +1,10 @@
-"""The flask application: the routes of web.md § 1, built from the registry.
+"""The flask application: the page's routes, built from the registry.
 
 Nothing here knows an operation: each is served from its declaration, as the
-command line serves it (api.md § 4). Each route's path, and every sentence it
-answers a refusal with, is the page declaration's (`addresses`, `door`; web.md
-§ 8.1). A read's answer carries the tag of what it rested on, and a read sent
-with a tag that still stands is answered `304`, no file opened (web.md § 1).
+command line serves it. Each route's path, and every sentence it answers a
+refusal with, is the page declaration's (`addresses`, `door`). A read's answer
+carries the tag of what it rested on, and a read sent with a tag that still
+stands is answered `304`, no file opened.
 """
 
 from __future__ import annotations
@@ -43,10 +43,10 @@ from femkit.server.protocol import CHECK, HEALTH_ROUTE, STREAM, TAG, TICK, TOKEN
 from femkit.web import access, docs
 
 STATIC = Path(__file__).parent / "static"
-STREAMS = 8              # open event streams at most, below the thread pool's size (web.md § 5; serving.py)
+STREAMS = 8              # open event streams at most, below the thread pool's size (serving.py)
 KEEPALIVE = 5.0          # seconds of quiet after which a stream sends an empty line
 
-REFUSAL_STATUS = HTTPStatus.CONFLICT   # a refusal's answer (api.md § 4.3)
+REFUSAL_STATUS = HTTPStatus.CONFLICT   # a refusal's answer
 DOWNLOAD_FOR = 300.0         # seconds a download's address is good for, once
 TAGS = 512                   # reads' tags whose times and sizes the server keeps, the oldest dropped first
 NONCE = (8, 128)             # the length of a health route's nonce, at least and at most
@@ -55,8 +55,8 @@ NONCE = (8, 128)             # the length of a health route's nonce, at least an
 class _Downloads:
     """The files outcomes are, each by a one-time token made for that outcome alone: good once, and
     for `DOWNLOAD_FOR` seconds, so the session's token never stands in an address a browser may keep
-    or log (web.md § 1). Each is held as its operation and its outcome — names and sizes, never
-    bytes — and made as it is sent."""
+    or log. Each is held as its operation and its outcome — names and sizes, never bytes — and
+    made as it is sent."""
 
     def __init__(self, addresses: Addresses) -> None:
         self.held: dict[str, tuple[Operation, FileOutcome, float]] = {}
@@ -84,11 +84,11 @@ class _Downloads:
 
 
 class _Tags:
-    """What each tag a read's answer carried stands for (web.md § 1): what that read rested on, its
-    files and folders with their times and sizes and its moments, kept in memory and shared by the
-    server's threads — never an answer, nothing read, and never read in place of a file: it only says
-    whether to read again. At most `TAGS` are kept, the oldest dropped first; a tag no longer kept, or
-    one from before a restart, costs one full read."""
+    """What each tag a read's answer carried stands for: what that read rested on, its files and
+    folders with their times and sizes and its moments, kept in memory and shared by the server's
+    threads — never an answer, nothing read, and never read in place of a file: it only says whether
+    to read again. At most `TAGS` are kept, the oldest dropped first; a tag no longer kept, or one
+    from before a restart, costs one full read."""
 
     def __init__(self) -> None:
         self.held: OrderedDict[str, reading.RestsOn] = OrderedDict()
@@ -96,7 +96,7 @@ class _Tags:
 
     def keep(self, rests: reading.RestsOn, operation: str, request_: dict) -> str | None:
         """The tag of the answer a read of ``operation`` for ``request_`` gave, kept with what it
-        rested on; none for a read no tag vouches for — one that started a process (api.md § 2.4)."""
+        rested on; none for a read no tag vouches for — one that started a process."""
         tag = rests.tag(operation, request_)
         if tag is not None:
             with self.lock:
@@ -108,29 +108,29 @@ class _Tags:
 
     def stands(self, tag: str, operation: str, request_: dict) -> bool:
         """Whether ``tag`` is one kept for ``operation`` and ``request_``, and all its read rested on
-        still stands — by times and sizes and the clock, no file opened (api.md § 2.4)."""
+        still stands — by times and sizes and the clock, no file opened."""
         with self.lock:
             rests = self.held.get(tag)
         return rests is not None and rests.tag(operation, request_) == tag and rests.still()
 
 
 def _sent_tags() -> set[str]:
-    """The tags a read was sent with to be checked, in the header the grammar names (web.md §§ 1, 8.1);
-    none for a read sent whole."""
+    """The tags a read was sent with to be checked, in the header the grammar names; none for a read
+    sent whole."""
     sent = request.headers.get(CHECK)
     return parse_etags(sent).as_set(include_weak=True) if sent else set()
 
 
 def _tagged(response: Response, tag: str | None) -> Response:
-    """A read's answer with its tag, weak, in the header the grammar names; none where it carries none
-    (web.md § 1)."""
+    """A read's answer with its tag, weak, in the header the grammar names; none where it
+    carries none."""
     if tag is not None:
         response.headers[TAG] = quote_etag(tag, weak=True)
     return response
 
 
 def _json(model) -> Response:
-    """A route's answer: one of the vocabulary's models (web.md § 7), as JSON."""
+    """A route's answer: one of the vocabulary's models, as JSON."""
     return jsonify(model.model_dump(mode="json", by_alias=True))
 
 
@@ -157,7 +157,7 @@ def _started(observer: "_Started") -> Iterator[str]:
 
 def _ended(kind: str, value) -> str:
     """The last line of an apply's answer: how it ended — its outcome, a refusal, or a defect, said
-    in the log as every defect is (web.md § 1)."""
+    in the log as every defect is."""
     if kind == "outcome":
         return _line(view.Ended(ok=value.ok(), outcome=value.model_dump(mode="json")))
     if isinstance(value, Refusal):
@@ -167,13 +167,13 @@ def _ended(kind: str, value) -> str:
 
 
 def _told(exc: BaseException) -> None:
-    """A defect's traceback, into the server's log, as every line of it is written (web.md § 4)."""
+    """A defect's traceback, into the server's log, as every line of it is written."""
     told("defect", "".join(traceback.format_exception(exc)))
 
 
 def _defect(exc: BaseException) -> Response:
-    """A defect: the reason and the operation's log, never a stack trace (web.md § 5); its traceback in
-    the server's log."""
+    """A defect: the reason and the operation's log, never a stack trace; its traceback in the
+    server's log."""
     _told(exc)
     response = _json(view.DefectAnswer.of(exc))
     response.status_code = HTTPStatus.INTERNAL_SERVER_ERROR
@@ -188,13 +188,13 @@ def _body(door: dict[str, str]) -> dict:
 
 
 class _BadBody(Exception):
-    """A body the route cannot take: refused at the door, code `body` (web.md § 5)."""
+    """A body the route cannot take: refused at the door, code `body`."""
 
 
 class _Started(SilentObserver):
     """Tells the route each run as it starts — its operation directory, and the steps it runs as its
-    own plan states them: an operation over several subjects runs once per subject (core.md § 6),
-    each run's steps named as its event log names them (web.md § 1)."""
+    own plan states them: an operation over several subjects runs once per subject, each run's
+    steps named as its event log names them."""
 
     def __init__(self) -> None:
         self.started: queue.Queue[Started] = queue.Queue()
@@ -215,12 +215,13 @@ def _operation_dir(subject: str, at: str) -> Path:
 
 def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], checkout: Path) -> Flask:
     """The application serving ``operations`` and the documents of ``checkout``, the repository the
-    viewer shows (web.md §§ 1, 2) — each handed by its caller, the server's child handing the
-    registry's and the checkout femkit runs from, never a default only a test overrides (testing.md
-    § 2.1). Each request's context is the process's (api.md § 2.4)."""
+    viewer shows — each handed by its caller, the server's child handing the registry's and
+    the checkout femkit runs from, never a default only a test overrides. Each request's
+    context is the process's."""
     app = Flask(__name__, static_folder=None)
     app.url_map.merge_slashes = False  # a path is taken as written, never rewritten into another
-    app.json.sort_keys = False         # an answer keeps its model's order: the declaration's groups in the person's (web.md § 8.1)
+    app.json.sort_keys = False         # an answer keeps its model's order: the declaration's groups in
+                                       # the person's
     ops = registry.offered(operations, "page")
     begun = Context.from_process()
     declared = load(ops, begun.definitions)
@@ -232,9 +233,9 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     tags = _Tags()
     documents, document_limit = checkout, catalogue.units(begun).megabytes(docs.LIMIT_MB)
     # The digest of the declaration and the schemas this server serves, as its own code gives them: a page
-    # built from others — femkit updated under a running server — says the server is older (web.md § 9.1).
+    # built from others — femkit updated under a running server — says the server is older.
     served = digest(declared, reference.page_schemas())
-    # The line that restarts this server, its own port or socket named: what such a page shows (§ 9.1).
+    # The line that restarts this server, its own port or socket named: what such a page shows.
     restarting = restart(declared, listen).command
     streams = threading.BoundedSemaphore(STREAMS)
     stopping = threading.Event()  # set when the server stops: every event stream ends
@@ -256,8 +257,8 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
 
     @app.errorhandler(Exception)
     def defect(exc: Exception):
-        """Whatever else a route meets, answered in JSON, never as an HTML page (web.md § 5): an
-        HTTP error the door has a code for is refused with it, anything else is a defect."""
+        """Whatever else a route meets, answered in JSON, never as an HTML page: an HTTP error
+        the door has a code for is refused with it, anything else is a defect."""
         if isinstance(exc, HTTPException) and exc.code in access.HTTP_ERRORS:
             code, message = access.http_error(declared, exc.code)
             return access.refusal(exc.code, code, request.path, message)
@@ -307,7 +308,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
 
     def outcome_of(op: Operation, value):
         """An apply's outcome as the route answers it: one naming a file carrying its one-time
-        download address (web.md § 1)."""
+        download address."""
         return downloads.give(op, value) if isinstance(value, FileOutcome) else value
 
     @app.post(_rule(addresses, "apply"))
@@ -316,7 +317,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         if not op.changes:
             abort(HTTPStatus.NOT_FOUND)
         upload = upload_field(op.request) is not None
-        # the body is the file itself, its request and digest in the query, by their names (web.md § 1)
+        # the body is the file itself, its request and digest in the query, by their names
         body = request.args.to_dict() if upload else _body(door)
         try:
             applying = Applying.model_validate(body)
@@ -325,13 +326,13 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         ctx = Context.from_process()
         req = op.request_from(applying.request, ctx)
         plan = op.plan(req, ctx)
-        if plan.digest() != applying.digest:   # the same request planned again, its next step (api.md § 3)
+        if plan.digest() != applying.digest:   # the same request planned again, its next step
             raise PlanStale(access.said_by(door["plan-differs"]),
                             (actions.command(op.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
                             code="plan-differs", subject=op.name)
         observer, done = _Started(), queue.Queue(maxsize=1)
 
-        def work(stream=None) -> None:  # runs to its end whether or not the page still reads (web.md § 1)
+        def work(stream=None) -> None:  # runs to its end whether or not the page still reads
             try:
                 applied = op.apply(plan, ctx, observer, upload=stream) if upload else op.apply(plan, ctx, observer)
                 done.put(("outcome", outcome_of(op, applied)))
@@ -380,12 +381,12 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
                 door["changes"], operation=op.name, plan=served["plan"], apply=served["apply"]))
         body = _body(door)
         reap()                          # a process this server started and that ended: gone before a check
-        for sent in _sent_tags():       # a check: its tag still stands, so the answer held stands (web.md § 1)
+        for sent in _sent_tags():       # a check: its tag still stands, so the answer held stands
             if tags.stands(sent, op.name, body):
                 return _tagged(Response(status=UNCHANGED), sent)
         ctx = Context.from_process()
         try:
-            with reading.recorded() as rests:          # what the read rests on, as it reads (api.md § 2.4)
+            with reading.recorded() as rests:          # what the read rests on, as it reads
                 req = op.request_from(body, ctx)
                 result = op.run(req, ctx)
                 answer = _json(view.RunAnswer(ok=result.ok(), result=result.model_dump(mode="json")))
@@ -398,7 +399,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         """The file an outcome is, made as it is sent — its operation's stream — and written nowhere
         here, its exact length its `Content-Length`, under its name: its token good once and for a
         short while; a source shorter than it was measured, or a cut connection, ends it short, and one
-        longer is sent cut at its measured size, named in the operation's log (web.md § 1)."""
+        longer is sent cut at its measured size, named in the operation's log."""
         held = downloads.take(token)
         if held is None:
             abort(HTTPStatus.NOT_FOUND)
@@ -424,7 +425,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
                 sent, quiet = None, 0.0
                 while not stopping.is_set():
                     folded = eventlog.fold(eventlog.EventLog.of(where).events())
-                    if folded != sent:          # the log's fold, each time it changes (core.md § 6)
+                    if folded != sent:          # the log's fold, each time it changes
                         yield _line(folded)
                         sent, quiet = folded, 0.0
                     if folded.ended or folded.interrupted:
@@ -481,7 +482,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     def static_file(name: str):
         return send_from_directory(STATIC, name)
 
-    # The document viewer and the bundle's files, at the addresses the declaration gives (web.md §§ 1, 8.1).
+    # The document viewer and the bundle's files, at the addresses the declaration gives.
     app.add_url_rule(addresses.documents, "docs_page", page, methods=["GET"])
     app.add_url_rule(addresses.bundle + "<path:name>", "static_file", static_file, methods=["GET"])
 

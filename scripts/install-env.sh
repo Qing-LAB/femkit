@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# scripts/install-env.sh: femkit's one shell program that runs on its own (docs/contracts/envs.md § 8);
-# the `femkit` command's template, femkit/data/launcher.sh, is the other shell written by hand. The
-# script exists because the control environment, femkit's own Python, must exist before Python can
-# run. So it
+# scripts/install-env.sh: femkit's one shell program that runs on its own; the `femkit` command's
+# template, femkit/data/launcher.sh, is the other shell written by hand. The script exists because the
+# control environment, femkit's own Python, must exist before Python can run. So it
 #   1. finds the package manager -- every one in reach of a kind femkit has -- and proposes the
-#      first; you choose, or --yes takes the proposal (§ 8.1);
+#      first; you choose, or --yes takes the proposal;
 #   2. finds the control environment where the manager lists it and judges the first three rules of
-#      its state: `bootstrap` creates or rebuilds it, every other verb needs it built (§§ 2.4, 8.2);
+#      its state: `bootstrap` creates or rebuilds it, every other verb needs it built;
 #   3. hands every argument, unchanged, to `femkit env` on the control environment's Python.
 # It reads nothing of femkit's but its data, scripts/install-env-data.sh, which `femkit schema docs`
 # writes from femkit's declarations, and the control environment's two lists. Every flag but its own
@@ -25,9 +24,9 @@ CHANNELS_TXT="$REPO_ROOT/${CONTROL_FILES[0]}"   # the channel order, one name a 
 CONTROL_TXT="$REPO_ROOT/${CONTROL_FILES[1]}"    # the control environment's packages
 printf -v START '%s\n' "${CLEAN_START[@]}"     # the clean start every manager command begins from
 # This script, by its absolute path in the checkout, as every line it prints names it, so the line
-# pastes from any folder (envs.md § 8.2).
+# pastes from any folder.
 SELF="bash $(printf '%q' "$SCRIPT_DIR/install-env.sh")"
-# The usual folders a manager is installed in, under $HOME, /opt and /usr/local (envs.md § 8.1).
+# The usual folders a manager is installed in, under $HOME, /opt and /usr/local.
 ROOTS=("$HOME/miniforge3" "$HOME/miniforge" "$HOME/mambaforge" "$HOME/miniconda3" "$HOME/anaconda3" "$HOME/conda"
        /opt/miniforge3 /opt/miniforge /opt/mambaforge /opt/miniconda3 /opt/anaconda3 /opt/conda
        /usr/local/miniforge3 /usr/local/miniconda3)
@@ -45,7 +44,7 @@ usage() {
     printf 'Needs a package manager femkit knows: %s. It lists every one it\n' "${KINDS[*]}"
     printf 'finds and proposes the first: choose one, or give --yes to take it.\n'
     printf '%s=conda (a name on PATH, or a path) puts that manager first.\n' "$MANAGER_VARIABLE"
-    # Each example names the script by its absolute path, as every line it prints does (envs.md § 8.2).
+    # Each example names the script by its absolute path, as every line it prints does.
     printf '\nFor example:\n'
     printf '    %s\n' \
         "$SELF bootstrap           # set up this machine: everything femkit needs" \
@@ -76,7 +75,7 @@ refuse()  {  # refuse REASON NEXT...: exit 2 with the commands to run instead, i
     exit 2
 }
 
-# ------------------------------------------------------------------ the manager (§ 8.1)
+# ------------------------------------------------------------------ the manager
 
 ENV_MGR=""    # the manager chosen, by its full path
 FOUND_BY=""   # how it was found
@@ -109,11 +108,11 @@ found_at() {  # found_at PATH HOW: PATH listed where it is an executable file
 }
 
 find_managers() {
-    # Every manager of a kind femkit has, in reach, in the order of envs.md § 8.1, the kinds in their
-    # order within each: its name on PATH -- the manager loaded in this shell, by a cluster's module
-    # for instance, is the one meant -- its kind's variable, which an old `conda init` may have left,
-    # the root above an active environment's prefix, the usual install folders. `type -P` finds
-    # files, never shell functions.
+    # Every manager of a kind femkit has, in reach, in this order, the kinds in their order within
+    # each: its name on PATH -- the manager loaded in this shell, by a cluster's module for instance,
+    # is the one meant -- its kind's variable, which an old `conda init` may have left, the root
+    # above an active environment's prefix, the usual install folders. `type -P` finds files, never
+    # shell functions.
     local kind variable path root
     for kind in "${KINDS[@]}"; do
         path="$(type -P "$kind" 2>/dev/null || true)"
@@ -173,10 +172,10 @@ changes_environments() {  # changes_environments VERB: VERB changes environments
 }
 
 require_manager() {
-    # One manager for everything after (envs.md § 8.1). Every manager found is listed, the one
-    # the manager variable names first, and the first of a kind femkit has is proposed: a verb that
-    # changes environments asks on a terminal, --yes takes the proposal. One named that
-    # femkit has no kind for is listed, with that reason, and never replaced silently.
+    # One manager for everything after. Every manager found is listed, the one the manager variable
+    # names first, and the first of a kind femkit has is proposed: a verb that changes environments
+    # asks on a terminal, --yes takes the proposal. One named that femkit has no kind for is
+    # listed, with that reason, and never replaced silently.
     local named="" blocked="" drivable=() entry answer="" ask=0
     if [[ -n "${!MANAGER_VARIABLE:-}" ]]; then
         named="$(named_manager)"
@@ -215,7 +214,7 @@ require_manager() {
     say "package manager: $ENV_MGR   # found by $FOUND_BY"
 }
 
-# ------------------------------------------------------------------ the kind's commands (§ 3.8)
+# ------------------------------------------------------------------ the kind's commands
 
 ARGV=()
 command_of() {  # command_of NAME: the kind's command NAME, its {exe} and {name} filled, into ARGV
@@ -247,17 +246,17 @@ names_channels() {  # names_channels COMMAND: the kind's COMMAND names the decla
     return 1
 }
 
-clean() {  # clean COMMAND...: COMMAND run from the clean start, in a shell of its own (envs.md § 5.1)
+clean() {  # clean COMMAND...: COMMAND run from the clean start, in a shell of its own
     ( eval "$START"; exec "$@" )
 }
 
-# ------------------------------------------------------------------ the control environment (§§ 2.4, 8.2)
+# ------------------------------------------------------------------ the control environment
 
 CONTROL=""   # its prefix, as the manager lists it; none while it lists none
 
 locate_control() {
-    # Where the manager keeps the control environment, by its name (envs.md § 3.1): the last word of
-    # the one row of the kind's plain listing whose first word is the name. Two are refused, naming both.
+    # Where the manager keeps the control environment, by its name: the last word of the one row of the
+    # kind's plain listing whose first word is the name. Two are refused, naming both.
     local listed row words=() found=()
     command_of LISTING
     listed="$(clean "${ARGV[@]}")" || refuse "the manager does not list its environments: \`${ARGV[*]}\` failed"
@@ -278,7 +277,7 @@ control_digest() {  # the SHA-256 of channels.txt then control.txt, as femkit's 
 control_state() {
     # The first three rules of femkit/data/states/control.toml, in its order, judged here by file
     # tests before femkit's Python can be trusted to import; nothing once they pass, where the last
-    # two, about the `femkit` command, are Python's (envs.md § 2.4).
+    # two, about the `femkit` command, are Python's.
     if [[ -z "$CONTROL" || ! -e "$CONTROL" ]]; then echo absent
     elif [[ ! -d "$CONTROL/${KIND_ENVIRONMENT[$KIND]}" || ! -x "$CONTROL/$CONTROL_PYTHON"
             || ! -f "$CONTROL/$CONTROL_STAMP" ]]; then echo broken
@@ -290,9 +289,9 @@ LOCK_FILE=""
 hold_alone() {
     # The core's lock on the subject `control`, <home>/<locks>/control.lock, held alone on fd 9 from
     # before a removal until the create after it has written its stamp; refused at once while
-    # another holds it -- a femkit that runs from the control environment holds it shared
-    # (envs.md § 8.2; core.md § 5). The home is femkit's home rule's: its variable -- an empty one
-    # unset, `~` expanded, a relative one refused -- else its default under the home folder.
+    # another holds it -- a femkit that runs from the control environment holds it shared. The
+    # home is femkit's home rule's: its variable -- an empty one unset, `~` expanded, a relative
+    # one refused -- else its default under the home folder.
     local home="${!HOME_VARIABLE:-}"
     if [[ -z "$home" ]]; then home="$HOME/$HOME_DEFAULT"; fi
     if [[ "$home" == "~" || "$home" == "~/"* ]]; then home="$HOME${home#\~}"; fi
@@ -338,7 +337,7 @@ create_control() {
     # The kind's `create` by the name, a channel for each line of channels.txt, its `from_file` for
     # control.txt; then, in the prefix the manager then lists, the `femkit` command and its link's
     # record carried across a removal, and the stamp, written last. Neither file is written here:
-    # envs/control.py is their one writer (envs.md § 8.3); the script copies them aside and back.
+    # envs/control.py is their one writer; the script copies them aside and back.
     say "creating the control environment $CONTROL_NAME, where ${ENV_MGR##*/} keeps environments, from ${CONTROL_FILES[1]}"
     command_of CREATE
     add_channels
@@ -387,7 +386,7 @@ recreate_control() {
     release
 }
 
-# ------------------------------------------------------------------ the forward (§§ 5.5, 8.2)
+# ------------------------------------------------------------------ the forward
 
 forward() {
     # femkit started as the `femkit` command starts it, never through `<manager> run`, which would
@@ -400,7 +399,7 @@ forward() {
     exec "$CONTROL/$CONTROL_PYTHON" "${START_FLAGS[@]}" "$REPO_ROOT/$ENTRY" "$GROUP" "$@"
 }
 
-# ------------------------------------------------------------------ main (§ 8.2)
+# ------------------------------------------------------------------ main
 
 for arg in "$@"; do
     case "$arg" in
@@ -419,7 +418,7 @@ fi
 if [[ "$1" == --help ]]; then usage; exit 0; fi
 # Only looking needs no consent, and never performs --clean's removal.
 if ((DRY_RUN || WANT_HELP)); then AUTO_YES=1; CLEAN=0; fi
-# The command as typed, each argument quoted, so every line that repeats it pastes (envs.md § 8.2).
+# The command as typed, each argument quoted, so every line that repeats it pastes.
 printf -v TYPED '%q ' "$@"
 TYPED="${TYPED% }"
 

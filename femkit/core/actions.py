@@ -1,4 +1,4 @@
-"""A next step, and the verbs it is made of (web.md § 7.2; api.md §§ 2, 6).
+"""A next step, and the verbs it is made of.
 
 Every next step any surface shows is an `Action`: an operation with its request, `Call`, or a shell
 line that is no operation, with each value it still needs, `Fill`, what it does, a help
@@ -7,10 +7,10 @@ computed from its operation's verb, by the command line's own mapping (core/comm
 command line writes it as the command a person types and the page draws it as a button. The makers
 of a step are `command`, `shell` and `at`, for another machine. Each `Verb` is an operation's name
 with its request model, its effect and its manual chapter; femkit's start hands every registered one
-down, `provide`, and a step names its operation's by `verb` (api.md § 6).
+down, `provide`, and a step names its operation's by `verb`.
 
 It lies below `issues`, `view` and every domain, which name a next step by it; a refusal holds its
-next steps by their type alone (core.md §§ 1, 9).
+next steps by their type alone.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ from femkit.core.schema import (MANUAL_DIR, PAIRS, Model, chapter_name, fragment
 from femkit.core.sentence import typed
 
 
-#: What an operation does when it runs (api.md § 2; web.md § 7.2): it only reads; or, planned and
-#: applied, it changes things, or removes them — what the page tones its button by.
+#: What an operation does when it runs: it only reads; or, planned and applied, it changes
+#: things, or removes them — what the page tones its button by.
 Effect = Literal["reads", "changes", "removes"]
 EFFECTS: tuple[str, ...] = Effect.__args__
 
@@ -41,20 +41,19 @@ class Verb:
     """An operation by its name, with its request model: declared once, beside the request,
     and read both by the operation's declaration and by every next step that names it. Each
     is known here as it is declared, so a surface writes an action from its call alone; a
-    second of one name with another request is a defect, refused where it is made (api.md § 2).
-    ``on_machine``: whether the operation acts on the machine it runs on — its environments, its
-    settings, its records, the jobs and servers started there: `job launch`, `env install`, `doctor`
-    — so a step of it for another machine carries that machine (`Action.on`; api.md § 2.2, web.md
-    § 7.2); any other — `study prep`, `study flow` — runs here for any machine, and stays an
-    operation. ``effect``: whether it reads, changes or removes (`EFFECTS`) — the one home of whether
-    it changes anything: one that does more than read is planned, shown and applied once the person
-    agrees (`Operation.changes`), and every action of it carries it, so the page tones its button by
-    it and asks before applying one whose effect is not `reads`, deciding neither (web.md § 7.2).
-    ``manual``: the chapter of the user manual that explains the command, by its file's name in
-    `docs/manual/` — what the command's help ends with, once; never a field's link, which is the
-    field's own `manual` (`explained`; core.md § 2; web.md § 7.1); none for a test's own verb,
-    as femkit's start refuses one of femkit's naming none (api.md § 6). Every verb declares all
-    three: none has a default (api.md § 2)."""
+    second of one name with another request is a defect, refused where it is made. ``on_machine``:
+    whether the operation acts on the machine it runs on — its environments, its settings, its
+    records, the jobs and servers started there: `job launch`, `env install`, `doctor` — so a step of
+    it for another machine carries that machine (`Action.on`); any other — `study prep`, `study flow`
+    — runs here for any machine, and stays an operation. ``effect``: whether it reads, changes or
+    removes (`EFFECTS`) — the one home of whether it changes anything: one that does more than read
+    is planned, shown and applied once the person agrees (`Operation.changes`), and every action of
+    it carries it, so the page tones its button by it and asks before applying one whose effect is
+    not `reads`, deciding neither. ``manual``: the chapter of the user manual that explains the
+    command, by its file's name in `docs/manual/` — what the command's help ends with, once; never a
+    field's link, which is the field's own `manual` (`explained`); none for a test's own verb, as
+    femkit's start refuses one of femkit's naming none. Every verb declares all three: none has
+    a default."""
 
     name: str
     request: type[BaseModel]
@@ -84,20 +83,20 @@ class Verb:
 #: Every verb declared in this process, one per name: what refuses a second of one name with another
 #: request where it is made, and what the registry checks against the operations at start.
 _DECLARED: dict[str, Verb] = {}
-#: The verbs femkit's start handed down (api.md § 6), by name: the one set a verb is looked up in by
-#: its name; None before the start.
+#: The verbs femkit's start handed down, by name: the one set a verb is looked up in by its name;
+#: None before the start.
 _HANDED: dict[str, Verb] | None = None
 
 
 def declared() -> list[Verb]:
     """Every verb declared in this process so far: what the registry, once every domain is imported,
-    checks against the operations it found (api.md § 6) — never a set to look a verb up in."""
+    checks against the operations it found — never a set to look a verb up in."""
     return list(_DECLARED.values())
 
 
 def provide(verbs: Iterable[Verb]) -> None:
-    """The verbs femkit's start hands down (api.md § 6), by `registry.register_verbs`: every name's
-    together, what every lookup by name reads from then on, replacing what was handed before."""
+    """The verbs femkit's start hands down, by `registry.register_verbs`: every name's together,
+    what every lookup by name reads from then on, replacing what was handed before."""
     global _HANDED
     _HANDED = {v.name: v for v in verbs}
 
@@ -105,19 +104,19 @@ def provide(verbs: Iterable[Verb]) -> None:
 def _handed() -> dict[str, Verb]:
     if _HANDED is None:
         raise RuntimeError("a verb is looked up by its name before femkit's start handed the verbs down "
-                           "(registry.operations, api.md § 6)")
+                           "(registry.operations)")
     return _HANDED
 
 
 def verb(name: str) -> Verb | None:
-    """The verb of the operation ``name`` among those femkit's start handed (api.md § 6); None for a
-    name no operation has — an action read back that names a withdrawn one. Asked before the start,
-    a defect: never an answer from what happens to be imported."""
+    """The verb of the operation ``name`` among those femkit's start handed; None for a name no
+    operation has — an action read back that names a withdrawn one. Asked before the start, a
+    defect: never an answer from what happens to be imported."""
     return _handed().get(name)
 
 
 def verbs() -> list[Verb]:
-    """Every verb femkit's start handed (api.md § 6); asked before the start, a defect."""
+    """Every verb femkit's start handed; asked before the start, a defect."""
     return list(_handed().values())
 
 
@@ -138,8 +137,8 @@ class Fill(Model):
     @classmethod
     def of(cls, request: type[BaseModel], name: str, *, choices: Iterable[str] | None = None,
            **given: Any) -> "Fill":
-        """The fill of ``request``'s field ``name`` — the one builder of a fill (web.md § 7.2): ``given``
-        what its maker says of it, the rest read from the field — its label its title, a table's column's
+        """The fill of ``request``'s field ``name`` — the one builder of a fill: ``given`` what its
+        maker says of it, the rest read from the field — its label its title, a table's column's
         (`schema.titled`), its help
         its description and its own place in the manual (`explained`), its schema fragment whole,
         whether it is required; with ``choices``, the names the field may take for the action's
@@ -163,9 +162,9 @@ class Action(Model):
     """Something a person may do: an operation with its request, or a shell line that is no
     operation — a shell's activation, a scheduler's interactive command — on this machine, or on
     another, `on`, where a surface writes it as a line for that machine and never runs it. Its
-    line and its effect are its operation's, computed from its call and serialized with it (web.md
-    § 7.2), never stored beside it: each is computed from the verb femkit's start handed under its
-    operation's name (`verb`), an action read back from a file femkit keeps as one just made."""
+    line and its effect are its operation's, computed from its call and serialized with it, never
+    stored beside it: each is computed from the verb femkit's start handed under its operation's
+    name (`verb`), an action read back from a file femkit keeps as one just made."""
 
     label: str = Field(description="what it says")
     note: str | None = Field(default=None, description="a remark the command line writes after it")
@@ -174,7 +173,7 @@ class Action(Model):
     fills: list[Fill] = Field(default_factory=list, description="each value still to fill, in the order asked")
     help: Help | None = Field(default=None, description="what it does")
     on: str | None = Field(default=None, description="the machine to type it on, by its record's name, its paths "
-                           "from the project's folder; none: this machine", json_schema_extra={"doc": "web.md § 7.2"})
+                           "from the project's folder; none: this machine")
 
     @model_validator(mode="before")
     @classmethod
@@ -185,8 +184,8 @@ class Action(Model):
         return {k: v for k, v in data.items() if k not in cls.model_computed_fields} if isinstance(data, dict) else data
 
     def verb(self) -> Verb | None:
-        """The verb its call runs, the one femkit's start handed under its operation's name (api.md
-        § 6) — none for a shell line. A name no verb was handed for is a defect where it is read:
+        """The verb its call runs, the one femkit's start handed under its operation's name — none
+        for a shell line. A name no verb was handed for is a defect where it is read:
         `schema check` and the maker's check refuse it first."""
         if self.call is None:
             return None
@@ -195,8 +194,7 @@ class Action(Model):
             raise KeyError(f"no operation is named {self.call.operation!r}")
         return found
 
-    @computed_field(description="the line to type, a value still to fill written as what it asks for",
-                    json_schema_extra={"doc": "web.md § 7.2"})
+    @computed_field(description="the line to type, a value still to fill written as what it asks for")
     @property
     def command(self) -> str:
         """The command a person types, written from the call by the command line's own mapping
@@ -207,16 +205,15 @@ class Action(Model):
         held = self.verb()
         return commandline.typed(commandline.words(held.name, held.request, self.call.request, filled(self.fills)))
 
-    @computed_field(description="whether its command reads, changes or removes; none for a shell line",
-                    json_schema_extra={"doc": "api.md § 2"})
+    @computed_field(description="whether its command reads, changes or removes; none for a shell line")
     @property
     def effect(self) -> Effect | None:
         return self.verb().effect if self.call is not None else None
 
     def named(self) -> str | None:
         """Its label, where it says more than its command — the words a state's table or the step's
-        maker gives it (web.md § 7.2: "what a person reads on it"); None where it is the command's
-        own words, as `command` and `shell` label a step that is given none."""
+        maker gives it, what a person reads on it; None where it is the command's own words, as
+        `command` and `shell` label a step that is given none."""
         if self.call is None:
             bare = _line(self.shell or "", self.fills)
         else:
@@ -225,10 +222,10 @@ class Action(Model):
         return None if self.label == bare else self.label
 
     def remarks(self) -> list[str]:
-        """What a command line writes after it, as help (web.md § 7.2): its note; for another machine,
-        where it is typed — on that machine, in the project's folder there where a path field of its
-        request is given; and each value still to fill's example, said as one, as words of a shell
-        line, one for each of its words, so it runs as typed."""
+        """What a command line writes after it, as help: its note; for another machine, where it is
+        typed — on that machine, in the project's folder there where a path field of its request is
+        given; and each value still to fill's example, said as one, as words of a shell line, one for
+        each of its words, so it runs as typed."""
         where = []
         if self.on is not None:
             given = self.call is not None and any(self.call.request.get(k) is not None
@@ -240,44 +237,44 @@ class Action(Model):
 
     def __str__(self) -> str:
         """The one line the command line writes for it, wherever it stands — under a next block's
-        heading, under a finding, in a table's cell (api.md § 4.4): its command, then after `#` its
-        label where it says more than the command (`named`), then its remarks."""
+        heading, under a finding, in a table's cell: its command, then after `#` its label where it
+        says more than the command (`named`), then its remarks."""
         said = [*filter(None, [self.named()]), *self.remarks()]
         return self.command + (f"   # {'; '.join(said)}" if said else "")
 
 
 def filled(fills: Iterable[Fill]) -> dict[str, str]:
     """Each value still to fill, as a command line writes it: what it asks for — the field, in
-    capitals, as the command line's help names it — never its example, which is said apart as help
-    (workflow.md § 7: "never an example written as if it were theirs")."""
+    capitals, as the command line's help names it — never its example, which is said apart
+    as help."""
     return {f.field: f.field.upper() for f in fills}
 
 
 def _line(line: str, fills: Iterable[Fill]) -> str:
     """A shell line as a person types it: each value still to fill, a placeholder of the core's
-    grammar (`{name}`, core.md § 2.1), written as what it asks for (`filled`)."""
+    grammar (`{name}`), written as what it asks for (`filled`)."""
     fills = list(fills)
     return render(line, filled(fills)) if fills else line
 
 
 @dataclass(frozen=True)
 class OtherMachine:
-    """The machine a step is for, where it is not the one the page or the command line runs on
-    (web.md § 7.2): its record's name, and the folder a line typed there starts in — the project's —
-    from which each path field of a step's request is given; none where a step names no path."""
+    """The machine a step is for, where it is not the one the page or the command line runs on: its
+    record's name, and the folder a line typed there starts in — the project's — from which each
+    path field of a step's request is given; none where a step names no path."""
 
     name: str
     folder: Path | None = None
 
 
 def at(action: Action, machine: OtherMachine | None) -> Action:
-    """``action`` as the machine ``machine`` takes it (web.md § 7.2; workflow.md § 7): for this
-    machine — no ``machine`` — as it is; for another, a step of an operation that acts on the machine it
-    runs on, as its verb declares it (`Verb.on_machine`), or a shell line, carrying that machine,
-    `on` — a line for that machine, never run here — each field its request's model declares names
-    a folder or a file (`path`), and no other, given by its path from ``machine.folder`` where it
-    lies there; any other operation runs here for any machine, and stays the operation it is. The one
-    way a step is made for another machine."""
+    """``action`` as the machine ``machine`` takes it: for this machine — no ``machine`` — as it is;
+    for another, a step of an operation that acts on the machine it runs on, as its verb declares it
+    (`Verb.on_machine`), or a shell line, carrying that machine, `on` — a line for that machine, never
+    run here — each field its request's model declares names a folder or a file (`path`), and no
+    other, given by its path from ``machine.folder`` where it lies there; any other operation runs
+    here for any machine, and stays the operation it is. The one way a step is made for
+    another machine."""
     if machine is None:
         return action
     if action.call is None:
@@ -304,7 +301,7 @@ def command(verb: Verb, *, label: str | None = None, note: str | None = None,
     is another's, as `at` takes it there: its command written once, by the command line's own
     mapping, a value still to fill shown as what it asks for (`filled`), the help of each field
     linking its own place in the manual (`explained`). Never `machine`: a request may hold a field
-    of that name, the machine whose run folder a command reads (jobs.md § 1)."""
+    of that name, the machine whose run folder a command reads."""
     operation, request = verb.name, verb.request
     fields = request.model_fields
     unknown = (set(values) | {f.field for f in fills}) - set(fields)
@@ -322,23 +319,23 @@ def shell(line: str, *, note: str | None = None, fills: Iterable[Fill] = (),
     """A line a person types that is no operation of femkit's — for the machine ``machine``, where it
     is another's — each value it still needs, one only the person knows, a placeholder of the core's
     grammar, `{name}`, with its fill: written as what it asks for, its example said apart as help,
-    never an example written into the line as if it were theirs (web.md § 7.2)."""
+    never an example written into the line as if it were theirs."""
     fills = list(fills)
     return at(Action(label=_line(line, fills), shell=line, note=note, fills=fills), machine)
 
 
-#: The shell's word that enters a folder: the line that opens a stage's folder (web.md § 7.6, `opens`).
+#: The shell's word that enters a folder: the line that opens a stage's folder (`opens`).
 ENTER = "cd"
 
 
 def entering(folder: str, machine: OtherMachine | None = None) -> Action:
     """The line that opens ``folder`` — a shell line entering it, `cd <folder>`, the folder quoted where
     the shell needs it — for the machine ``machine``, where it is another's, as every line for another
-    machine is written (`shell`; web.md §§ 7.2, 7.6): the one writer of it."""
+    machine is written (`shell`): the one writer of it."""
     return shell(shlex.join([ENTER, folder]), machine=machine)
 
 
 def entered(action: Action) -> str:
     """The folder the line `entering` wrote enters, as the shell splits the line: what the command line,
-    which has no inspector, writes as the folder's path (web.md § 7.6)."""
+    which has no inspector, writes as the folder's path."""
     return shlex.split(action.shell or "")[-1]

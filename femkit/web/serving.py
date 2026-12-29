@@ -1,6 +1,6 @@
-"""The HTTP server the child runs (web.md § 4): on the socket its supervisor opened, with
-a bounded pool of threads and a time limit for reading a request, so a slow or silent
-client can neither stall nor exhaust it. No debugger or reloader is ever served."""
+"""The HTTP server the child runs: on the socket its supervisor opened, with a bounded
+pool of threads and a time limit for reading a request, so a slow or silent client can
+neither stall nor exhaust it. No debugger or reloader is ever served."""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ READ_TIMEOUT = 15.0   # seconds a connection may take to send a request, and sta
 
 class _Handler(WSGIRequestHandler):
     """One line per request on stdout, which the supervisor writes to the log: method, path
-    without its query, status, time — never a header, a token or a body (web.md § 4). The
-    health route answered is not a line: `status` writes nothing, not even there."""
+    without its query, status, time — never a header, a token or a body. The health route
+    answered is not a line: `status` writes nothing, not even there."""
 
-    server_version = "femkit"  # no version string reaches a response (web.md § 5)
+    server_version = "femkit"  # no version string reaches a response
     sys_version = ""
 
     def version_string(self) -> str:
@@ -76,10 +76,9 @@ class BoundedServer(BaseWSGIServer):
 
     def __init__(self, listen: Listen, app, fd: int, *, threads: int, read_timeout: float) -> None:
         """The server on ``fd``, its configuration ``threads`` serving requests and ``read_timeout``,
-        the seconds a connection may take to send a request and stay idle (web.md §§ 4, 5) — each
-        handed by its caller, the server's child handing `THREADS` and `READ_TIMEOUT` (testing.md
-        § 2.1)."""
-        if STREAMS >= threads:  # each open stream holds a thread: requests would find none free (web.md § 5)
+        the seconds a connection may take to send a request and stay idle — each handed by its
+        caller, the server's child handing `THREADS` and `READ_TIMEOUT`."""
+        if STREAMS >= threads:  # each open stream holds a thread: requests would find none free
             raise RuntimeError(f"the cap on event streams, {STREAMS}, is not below the {threads} threads "
                                "that serve requests")
         self.listen_on, self.read_timeout = listen, read_timeout

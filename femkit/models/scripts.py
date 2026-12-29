@@ -1,32 +1,30 @@
-"""A script of the person's, read without running it (translation.md § 9; models.md §§ 2, 3, 5.2;
-geometry.md § 2; workflow.md § 2.4): `definitions.py` at the project's top, a component's
-`geometry.py`, an observables part's `observe.py`, a translator's `translate.py` — each the file the
-layout declares beside its part kind (`Layout.script`), with what it reads under `defs`
+"""A script of the person's, read without running it: `definitions.py` at the project's top, a
+component's `geometry.py`, an observables part's `observe.py`, a translator's `translate.py` — each
+the file the layout declares beside its part kind (`Layout.script`), with what it reads under `defs`
 (`layout.defs.scripts`).
 
 - **The project's own modules** (`own`): each module of each zip module in the project's folder of
   them (`Layout.modules`), read by the one reader of a zip (`persist.zip_members`), by the name a script
   imports it by — a `<name>.py` at the zip's top by its name, a package by its folder's, `pkg.sub` for
-  `pkg/sub.py` — the first zip by its name giving a name two give (models.md § 2).
+  `pkg/sub.py` — the first zip by its name giving a name two give.
 - **Read** (`read`): by the one static reader (`core/python.py`), handed the module femkit
   gives every script, `project.definitions` as `defs`, with its fault's code (`GIVEN`), what it may import — its environment's
   modules, its project's packages and own modules, and, where the layout lets it, any module of
-  Python's standard library and the modules of femkit's its row names (translation.md § 9) — and
-  whether it holds only imports and functions; each of the project's own modules it imports read the
-  same way, a relative import in a package's module against its package. A module no package
-  brings, one every run already holds (`HELD`), is said with no package to add.
+  Python's standard library and the modules of femkit's its row names — and whether it holds only
+  imports and functions; each of the project's own modules it imports read the same way, a relative
+  import in a package's module against its package. A module no package brings, one every run
+  already holds (`HELD`), is said with no package to add.
 - **What it reads** (`chains`): every chain of names under `defs` the file reads, and each module of
   the project's own it imports in turn — what its stage is handed, and what its stage's record holds
-  the values of (workflow.md § 4); **the zip modules it imports** (`zips`), which its stage carries
-  under its folder of them (`carried`) and its record holds by their SHA-256; **the modules of
-  femkit's it imports** (`imports`), which its stage's request names and its zip carries
-  (jobs.md §§ 1.1, 2); **the definitions a chain reads** (`definitions_of`,
-  `definitions_read`), the one answer every reader of the reads takes: `defs.<name>` one,
-  `defs.frame.<name>` one, `defs.frame` every length.
+  the values of; **the zip modules it imports** (`zips`), which its stage carries under its folder
+  of them (`carried`) and its record holds by their SHA-256; **the modules of femkit's it imports**
+  (`imports`), which its stage's request names and its zip carries; **the definitions a chain
+  reads** (`definitions_of`, `definitions_read`), the one answer every reader of the reads takes:
+  `defs.<name>` one, `defs.frame.<name>` one, `defs.frame` every length.
 - **The check of its reads** (`held_to`): each chain held to where each name can be read, the
   layout's row of the script, and to the names each study it reads gives (`defs.tables`, which
   `defs.check` hands it): `read-not-here`, `no-such-definition`, `not-promised`, `no-such-name` —
-  each at its line, or at the zip holding the module that reads it (translation.md § 9).
+  each at its line, or at the zip holding the module that reads it.
 - **Its faults as findings** (`faults`): each at its line, of the file — its subject the file's
   address — or of a module of the project's own, at the zip that holds it, naming the module's path
   inside it. **A zip module a run would never import** (`reserved`): one named as a module the run
@@ -55,31 +53,30 @@ from femkit.projects.checking import at_line
 from femkit.projects.door import Held, Opened, ProjectPart
 from femkit.projects.layout import DEFINITIONS, ScriptReads
 
-#: The module femkit gives every script of the person's, and the name it is imported as (translation.md
-#: § 9).
+#: The module femkit gives every script of the person's, and the name it is imported as.
 MODULE, ALIAS = "project.definitions", "defs"
 #: Its package, `project`: what `project stubs` writes it under, and a name every run holds.
 MODULE_PACKAGE = MODULE.split(".")[0]
 #: That module as the static reader takes it: with the code of a use of it that is no chain of names
-#: written out (translation.md § 9).
+#: written out.
 GIVEN = python.Given(MODULE, ALIAS, "defs-not-a-chain")
-#: Where a chain names a group, under one of femkit's tables: a group's name follows these
-#: (translation.md § 9).
+#: Where a chain names a group, under one of femkit's tables: a group's name
+#: follows these.
 GROUPED = (("groups",), ("conditions",), (ENGINE, "groups"), (ENGINE, "conditions"))
 #: The dimension of each kind of definition a script reads only some of as `defs.<name>`, by the word
-#: the layout names it by (`layout.DIMENSIONS`; geometry.md § 2).
+#: the layout names it by (`layout.DIMENSIONS`).
 DIMENSIONS = {"angle": (("angle", 1),), "number": ()}
 #: The module names a run of a script holds beside the standard library, whatever runs: the package of
 #: the module every script imports, and femkit's, inside which every module of femkit's a run carries
-#: lies (models.md § 2; framework.md § 1).
+#: lies.
 HELD = (MODULE_PACKAGE, PACKAGE)
 
 
 @dataclass(frozen=True)
 class Module:
-    """A module of the project's own (models.md § 2): its name, as a script imports it; the zip module
-    holding it, by its path in the project; its path inside the zip; its text; and whether it is a
-    package's own module."""
+    """A module of the project's own: its name, as a script imports it; the zip module holding it, by
+    its path in the project; its path inside the zip; its text; and whether it is a package's
+    own module."""
 
     name: str
     zip: str
@@ -162,22 +159,22 @@ def read(opened: Opened, part: ProjectPart, *, modules: Iterable[str] = (), alwa
 
 def chains(opened: Opened, part: ProjectPart) -> dict[str, int]:
     """Every chain of names under `defs` ``part``'s script reads, and each module of the project's own
-    it imports in turn, with its first line (translation.md § 9); none for a part holding no script."""
+    it imports in turn, with its first line; none for a part holding no script."""
     found = read(opened, part)
     return found.written.every() if found is not None else {}
 
 
 def group_of(chain: str) -> str | None:
     """The group a chain of names under `defs` names: the name that follows one of femkit's tables a
-    group's name follows (`GROUPED`; translation.md § 9); none for any other chain."""
+    group's name follows (`GROUPED`); none for any other chain."""
     names = chain.split(".")
     return next((names[len(g)] for g in GROUPED if tuple(names[:len(g)]) == g and len(names) > len(g)), None)
 
 
 def groups_read(opened: Opened, part: ProjectPart) -> list[str]:
     """Each group ``part``'s script reads under `defs`, once, in the order of the chains naming it
-    (`chains`, `group_of`; translation.md § 9): the groups whose mesh `result compare` shows beside
-    each engine's values (models.md § 11.1)."""
+    (`chains`, `group_of`): the groups whose mesh `result compare` shows beside each
+    engine's values."""
     return list(dict.fromkeys(g for chain in chains(opened, part) if (g := group_of(chain)) is not None))
 
 
@@ -197,11 +194,11 @@ def called(functions: Mapping[str, python.Function], script: str, name: str, arg
            faults: Iterable[python.Fault] = ()) -> Miscalled | None:
     """What is wrong with the function ``name`` of the script ``script``, its ``functions`` as the one
     static reader found them, that femkit calls with ``arguments`` arguments — a computed definition's
-    or an axis's with none (models.md § 3), an observable's with `case`, a translator's with `source`
-    (models.md § 5.2; workflow.md § 2.4): `no-such-function`, the script holds none, unless its file is
-    no Python, which its own fault among ``faults`` says; `takes-arguments`, it takes other than
-    ``arguments``, ``rule`` saying how many. None where it is right. The one check of a function femkit
-    calls, its finding each caller's to place at its own key."""
+    or an axis's with none, an observable's with `case`, a translator's with `source`:
+    `no-such-function`, the script holds none, unless its file is no Python, which its own fault among
+    ``faults`` says; `takes-arguments`, it takes other than ``arguments``, ``rule`` saying how many.
+    None where it is right. The one check of a function femkit calls, its finding each caller's to
+    place at its own key."""
     f = functions.get(name)
     if f is None:
         if any(x.code == "not-python" for x in faults):
@@ -218,7 +215,7 @@ def called(functions: Mapping[str, python.Function], script: str, name: str, arg
 
 def zips(opened: Opened, part: ProjectPart) -> list[str]:
     """The zip modules of the project's own ``part``'s script imports, each by its path in the project,
-    in order (models.md § 2): what its stage carries, and its record holds by their SHA-256."""
+    in order: what its stage carries, and its record holds by their SHA-256."""
     found = read(opened, part)
     held = own(opened)
     return sorted({held[n].zip for n in found.written.within} if found is not None else set())
@@ -227,8 +224,8 @@ def zips(opened: Opened, part: ProjectPart) -> list[str]:
 def imports(opened: Opened, part: ProjectPart) -> list[str]:
     """The modules of femkit's ``part``'s script imports, or a module of the project's own it imports
     in turn, each by its path in femkit's table of its programs, in the order its row of the layout
-    names them (translation.md § 9): what its stage's request names, `imports`, and its zip carries
-    (jobs.md §§ 1.1, 2); none for a part holding no script."""
+    names them: what its stage's request names, `imports`, and its zip carries; none for a part
+    holding no script."""
     found = read(opened, part)
     if found is None:
         return []
@@ -239,7 +236,7 @@ def imports(opened: Opened, part: ProjectPart) -> list[str]:
 def carried(opened: Opened, paths: Iterable[str]) -> dict[str, bytes]:
     """The zip modules ``paths``, each by its path in the project, as a stage carries them: each under
     the stage's folder of them (`documents.MODULES`), by its file's name, which femkit's program for the
-    script puts on Python's path (`binding.put_on_path`; models.md § 2)."""
+    script puts on Python's path (`binding.put_on_path`)."""
     return {f"{MODULES}/{PurePosixPath(p).name}": opened.modules[p] for p in paths}
 
 
@@ -247,8 +244,8 @@ def carried(opened: Opened, paths: Iterable[str]) -> dict[str, bytes]:
 
 def definitions_of(chain: str, tables: Iterable[str], lengths: Iterable[str]) -> list[str]:
     """The project's definitions the chain ``chain`` reads under `defs`, of ``tables`` femkit's and
-    ``lengths`` the definitions that are lengths (translation.md § 9): `<name>`, that one;
-    `frame.<name>`, that one; `frame` whole, every length; one of femkit's other tables, none."""
+    ``lengths`` the definitions that are lengths: `<name>`, that one; `frame.<name>`, that one;
+    `frame` whole, every length; one of femkit's other tables, none."""
     names = chain.split(".")
     if names[0] == FRAME:
         return [names[1]] if len(names) > 1 else sorted(lengths)
@@ -259,7 +256,7 @@ def definitions_read(read: Iterable[str], tables: Iterable[str], lengths: Iterab
     """Each project definition the chains ``read`` read, with how a geometry script is handed it: a
     length in the frame's unit, under `frame`; any other as `defs.<name>` (`definitions_of`) — the one
     answer of what a script reads, which a component's case, its axes, its graph and a stage's values
-    take (translation.md § 9; models.md § 5.3)."""
+    take."""
     tables, lengths = list(tables), set(lengths)
     out: dict[str, str] = {}
     for chain in read:
@@ -270,10 +267,10 @@ def definitions_read(read: Iterable[str], tables: Iterable[str], lengths: Iterab
 
 # ------------------------------------------------------------------ what a script can read
 
-#: Why a script cannot read a name under `defs` (translation.md § 9's table, the layout's
-#: `[defs.scripts]`): its table is none it reads; a name under `frame` that is no length; a length
-#: read as `defs.<name>` where lengths are the frame's; a definition of another dimension than those it
-#: reads; a complex one where it reads real numbers alone.
+#: Why a script cannot read a name under `defs` (the layout's `[defs.scripts]`): its table is none it
+#: reads; a name under `frame` that is no length; a length read as `defs.<name>` where lengths are the
+#: frame's; a definition of another dimension than those it reads; a complex one where it reads real
+#: numbers alone.
 TABLE, NOT_A_LENGTH, IN_METRES, NOT_ITS_DIMENSION, COMPLEX = (
     "table", "not-a-length", "in-metres", "not-its-dimension", "complex")
 
@@ -282,8 +279,8 @@ def refusal(rule: ScriptReads, table: str, *, dimension: Any = None, complex_: b
     """Why the script whose row of the layout is ``rule`` cannot read a name under ``table`` — the
     person's definitions, `DEFINITIONS`; the frame, `FRAME`; or another of femkit's tables — of a
     definition of ``dimension``, complex where ``complex_``; none where it can: the one rule of where
-    each name can be read, which the check words at the line and the list of names reads
-    (translation.md §§ 9, 10)."""
+    each name can be read, which the check words at the line and the list of
+    names reads."""
     if table not in rule.reads:
         return TABLE
     if table == FRAME:
@@ -317,8 +314,8 @@ def held_to(opened: Opened, found: Script, *, defined: Iterable[str], dimensions
             named: Iterable[tuple[str, Mapping[str, Any]]] = ()) -> Iterator[Issue]:
     """Each chain ``found`` reads, held to where each name can be read — its row of the layout's
     `[defs.scripts]` — and to what each study it reads names, ``named``, each study's name with its
-    names (`defs.tables`), at its line (translation.md § 9): the project's definitions ``defined``, of
-    ``dimensions`` and ``complexes``, where ``known`` — the project file loads."""
+    names (`defs.tables`), at its line: the project's definitions ``defined``, of ``dimensions`` and
+    ``complexes``, where ``known`` — the project file loads."""
     tables, rule = opened.layout.defs.tables, found.rule
     defined, complexes, named = sorted(defined), frozenset(complexes), list(named)
     for chain in found.written.every():
@@ -448,8 +445,8 @@ def faults(opened: Opened, found: Script) -> Iterator[Issue]:
 
 def reserved(opened: Opened) -> Iterator[Issue]:
     """Each module of the project's own zip modules named as a module a run of a script already holds —
-    Python's standard library and `HELD` — `reserved-name` at the zip, naming the module (models.md
-    § 2): a run would import the module it holds in its place."""
+    Python's standard library and `HELD` — `reserved-name` at the zip, naming the module: a run
+    would import the module it holds in its place."""
     taken = {*sys.stdlib_module_names, *HELD}
     for module in own(opened).values():
         top = module.name.split(".")[0]
@@ -461,7 +458,7 @@ def reserved(opened: Opened) -> Iterator[Issue]:
 
 def in_zip(module: Module, line: int | None, code: str, sentence: Sentence, right: str | None = None) -> Issue:
     """A finding in a module of the project's own: at the zip module holding it, naming the module's
-    path inside it, and its line (translation.md § 9)."""
+    path inside it, and its line."""
     return Issue(severity="error", code=code, subject=module.zip, file=module.zip, line=line, right=right,
                  sentence=say("{member}: {sentence}", member=module.member, sentence=sentence))
 

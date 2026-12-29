@@ -1,5 +1,5 @@
 """The models domain's request models: every input its operations take, apart from the code
-that runs them, so a next step can name one without importing that code (web.md § 7.2)."""
+that runs them, so a next step can name one without importing that code."""
 
 from __future__ import annotations
 
@@ -20,42 +20,41 @@ if TYPE_CHECKING:
 
 
 #: The code of the refusal of a command that names who solves and names no engine: every such
-#: command refuses it one way, the field's (models.md § 11.1).
+#: command refuses it one way, the field's.
 ENGINE_UNCHOSEN = "engine-unchosen"
-#: The code of the refusal of a name no engine's folder declares (models.md § 11.1).
+#: The code of the refusal of a name no engine's folder declares.
 NO_SUCH_ENGINE = "no-such-engine"
-#: The code of the refusal of a command comparing two engines' solves that names one engine twice
-#: (models.md §§ 11.1, 13).
+#: The code of the refusal of a command comparing two engines' solves that names one
+#: engine twice.
 SAME_ENGINE = "same-engine"
 #: How many engines a command comparing two engines' solves names, `result compare`: a list of the
-#: field of this length, each engine once (models.md § 11.1).
+#: field of this length, each engine once.
 PAIR = 2
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 ENGINE_SECTION = "5-studies-and-cases.md#the-engine-that-solves-them----engine"
 GRAPH_SECTION = "4-check-it.md#the-project-as-a-graph--project-graph"
 DEFS_SECTION = "3-write-each-part.md#the-names-your-scripts-read--project-defs-and-project-stubs"
 
 
 def engine(description: str = "the engine that solves the study", *, pair: bool = False, **extra) -> Any:
-    """The one request field every command that names who solves takes (models.md § 11.1; ADR 0027
-    decision 14): its help, its choices — the catalogue's engines — and what its absence means,
-    declared with it once. Required, and unset in the model, so a command naming none is refused
-    one way, `engine-unchosen`, with each way of completing it from the engines that can solve the
-    study as a next step (`completions`, `unchosen`), never as any missing field is; a name no
-    engine's folder declares is refused by `unknown`, `no-such-engine`. Given ``pair``, the field of
-    a command comparing two engines' solves, held in a list: at most `PAIR` engines, each required
-    and different, one named twice refused by `same`, `same-engine`. Its place in the manual: the
-    section on the engine."""
-    extras = {"doc": "models.md § 11.1", "choices": "engines", "manual": ENGINE_SECTION, **extra}
+    """The one request field every command that names who solves takes: its help, its choices — the
+    catalogue's engines — and what its absence means, declared with it once. Required, and unset in
+    the model, so a command naming none is refused one way, `engine-unchosen`, with each way of
+    completing it from the engines that can solve the study as a next step (`completions`,
+    `unchosen`), never as any missing field is; a name no engine's folder declares is refused by
+    `unknown`, `no-such-engine`. Given ``pair``, the field of a command comparing two engines'
+    solves, held in a list: at most `PAIR` engines, each required and different, one named twice
+    refused by `same`, `same-engine`. Its place in the manual: the section on the engine."""
+    extras = {"choices": "engines", "manual": ENGINE_SECTION, **extra}
     return Field(default=None, description=f"{description} (required)", json_schema_extra=extras,
                  **({"max_length": PAIR} if pair else {}))
 
 
 def taken(request: type[BaseModel]) -> int:
     """How many engines ``request``'s field names, as its declaration says (`engine`): `PAIR` for a list
-    of the field, one otherwise (models.md § 11.1)."""
+    of the field, one otherwise."""
     return PAIR if spelling("engine", request.model_fields["engine"]).many else 1
 
 
@@ -67,12 +66,12 @@ def named(value: str | list[str] | None) -> list[str]:
 
 def completions(request: type[BaseModel], value: str | list[str] | None, can: list[str]) -> list[str | list[str]]:
     """Each way of completing ``request``'s engine field from the engines ``can``, those that can solve
-    the study in the order their definitions list them (models.md § 11.1): for a field of one engine,
-    each of them; for a list of the field, each pair of different engines — each engine named in
-    ``value`` that can solve the study kept in the place it was named, the first time it was named,
-    each other place filled from the engines of ``can`` not named, in their order — none where none is
-    left to fill a place: a lone `ngsolve`, `[ngsolve, elmer]`; `[elmr, ngsolve]`, `[elmer,
-    ngsolve]`; none named, each pair in ``can``'s order."""
+    the study in the order their definitions list them: for a field of one engine, each of them; for a
+    list of the field, each pair of different engines — each engine named in ``value`` that can solve
+    the study kept in the place it was named, the first time it was named, each other place filled
+    from the engines of ``can`` not named, in their order — none where none is left to fill a place: a
+    lone `ngsolve`, `[ngsolve, elmer]`; `[elmr, ngsolve]`, `[elmer, ngsolve]`; none named, each pair
+    in ``can``'s order."""
     if taken(request) == 1:
         return list(can)
     given = named(value)
@@ -89,10 +88,10 @@ def completions(request: type[BaseModel], value: str | list[str] | None, can: li
 
 def unchosen(study: str, request: type[BaseModel], steps: tuple, can: list[str]) -> UsageError:
     """The refusal of a command that names who solves and names no engine, or, for a list of the
-    field, fewer than `PAIR` (models.md § 11.1), its option as the command line spells the
-    ``request``'s field: ``steps``, each way of completing the field (`completions`) — for a list of
-    the field where fewer than two engines, ``can``, can solve the study, none, one sentence naming
-    those that can, or none."""
+    field, fewer than `PAIR`, its option as the command line spells the ``request``'s field:
+    ``steps``, each way of completing the field (`completions`) — for a list of the field where
+    fewer than two engines, ``can``, can solve the study, none, one sentence naming those that can,
+    or none."""
     option = spelling("engine", request.model_fields["engine"]).flag
     if taken(request) == 1:
         sentence = say("no engine is named for the study {study}: choose the one that solves it with {option}",
@@ -107,27 +106,27 @@ def unchosen(study: str, request: type[BaseModel], steps: tuple, can: list[str])
 
 
 def same(name: str, request: type[BaseModel], steps: tuple) -> UsageError:
-    """The refusal of a list of the engine field naming the engine ``name`` twice (models.md §§ 11.1,
-    13), so an engine is never compared with itself, at its option as the command line spells the
-    ``request``'s field: ``steps``, each way of completing the field (`completions`)."""
+    """The refusal of a list of the engine field naming the engine ``name`` twice, so an engine is
+    never compared with itself, at its option as the command line spells the ``request``'s field:
+    ``steps``, each way of completing the field (`completions`)."""
     option = spelling("engine", request.model_fields["engine"]).flag
     return UsageError(say("{option} names {engine} twice: a comparison takes two different engines", option=option,
                           engine=name), steps, code=SAME_ENGINE, subject=option)
 
 
 def unknown(name: str, request: type[BaseModel], steps: tuple, ctx: "Context") -> UsageError:
-    """The refusal of `--engine` naming an engine no engine's folder declares (models.md § 11.1):
-    the one sentence for a name none of the engine field's choices (`schema.none_of`), of the
-    ``request`` that holds it, with the one closest it may mean among the engines ``ctx``'s
-    definitions declare; ``steps``, the command again with each way of completing the field from the
-    engines that can solve the study (`completions`) — for a list of the field, each engine named
-    that can solve it kept in the place it was named, `--engine elmr --engine ngsolve` offered back as
-    `--engine elmer --engine ngsolve` — the engines named there, never in the sentence again."""
+    """The refusal of `--engine` naming an engine no engine's folder declares: the one sentence for a
+    name none of the engine field's choices (`schema.none_of`), of the ``request`` that holds it, with
+    the one closest it may mean among the engines ``ctx``'s definitions declare; ``steps``, the
+    command again with each way of completing the field from the engines that can solve the study
+    (`completions`) — for a list of the field, each engine named that can solve it kept in the place
+    it was named, `--engine elmr --engine ngsolve` offered back as `--engine elmer --engine ngsolve` —
+    the engines named there, never in the sentence again."""
     return UsageError(none_of(name, request, "engine", ctx), steps, code=NO_SUCH_ENGINE, subject=name)
 
 
 class GraphRequest(ProjectRequest):
-    """A project as a graph (models.md § 11.2)."""
+    """A project as a graph."""
 
     study: str | None = Field(default=None, description="a study, to wire each group its parts name from the component "
                                                         "that promises it",
@@ -137,7 +136,7 @@ class GraphRequest(ProjectRequest):
 
 
 class DefsRequest(ProjectRequest):
-    """The names a project's scripts read under `defs` (translation.md § 10)."""
+    """The names a project's scripts read under `defs`."""
 
     study: str | None = Field(default=None, description="a study, to add the names of its physics, its materials, its "
                                                         "groups, its mesh, its numerics and its engine",
@@ -152,12 +151,11 @@ class StudyRequest(ProjectRequest):
 
 # ------------------------------------------------------------------ the operations these requests are for
 #
-# `project check` and `project graph` run the one check (models.md § 11.1) and read no stage, so
-# both are implemented in this domain (`femkit/models/operations.py`), as are `project defs` and
-# `project stubs`, which read the one list of the names under `defs` (translation.md § 10); `project
-# check`'s verb stands
-# beside its request, the projects domain's one request of a project (`femkit/projects/requests.py`),
-# so `project new` and `material import`, below this domain, name it as their next step.
+# `project check` and `project graph` run the one check and read no stage, so both are implemented in
+# this domain (`femkit/models/operations.py`), as are `project defs` and `project stubs`, which read
+# the one list of the names under `defs`; `project check`'s verb stands beside its request, the
+# projects domain's one request of a project (`femkit/projects/requests.py`), so `project new` and
+# `material import`, below this domain, name it as their next step.
 
 PROJECT_GRAPH = Verb("project.graph", GraphRequest, on_machine=False, effect="reads", manual="4-check-it.md")
 STUDY_LIST = Verb("study.list", ProjectRequest, on_machine=False, effect="reads", manual="5-studies-and-cases.md")

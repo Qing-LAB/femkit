@@ -1,6 +1,6 @@
-"""What a script of the person's reads under `defs` (translation.md §§ 9, 10): the one tree of
-femkit's names, the one list of every name, the check of each chain a script reads, and the values
-each stage that runs a script is handed.
+"""What a script of the person's reads under `defs`: the one tree of femkit's names, the one list
+of every name, the check of each chain a script reads, and the values each stage that runs a
+script is handed.
 
 - **The names** (`tables`): of a study — the names of femkit's tables under `defs` for it, the layout's
   `[defs] tables`, each a table of names down to a value, a `Leaf` holding what declares it: `frame`,
@@ -12,8 +12,8 @@ each stage that runs a script is handed.
   recipe's schema; `engine`, the same for every engine, each table whose values it was given (`[defs]
   given`). Each table holds first femkit's own names that no other declaration states, which the
   layout's `[defs] names` declares under any of its tables (`_fixed`). A name whose declaration the
-  check refuses is none of them. The one builder of these names, which the list of them builds on
-  (translation.md § 10).
+  check refuses is none of them. The one builder of these names, which the list of them
+  builds on.
 - **The list** (`listed`): every name under `defs` on that tree — the project's definitions, each
   length again under `frame` in each component's frame's unit, and a study's names — each with what
   it holds, its unit (`units.coherent`; each engine's for what an engine was given, as the match gives
@@ -24,10 +24,10 @@ each stage that runs a script is handed.
   where each name can be read and to each study's names (`scripts.held_to`): with the static reader's
   own faults, the check of a component's `geometry.py` — registered for the component's schema — of
   `observe.py`, which the observables part's check runs, and of a translator's `translate.py`, held
-  to the studies it serves, with its one function, `translate`, taking one argument (`translator`;
-  workflow.md § 2.4) — registered for the translator's schema; a function femkit calls, an
-  observable's or a translator's, held to that by one check (`called`). A zip module named as a module a run
-  already holds, `reserved-name` at the zip (`scripts.reserved`), registered for the project file.
+  to the studies it serves, with its one function, `translate`, taking one argument (`translator`) —
+  registered for the translator's schema; a function femkit calls, an observable's or a translator's, held
+  to that by one check (`called`). A zip module named as a module a run already holds, `reserved-name` at
+  the zip (`scripts.reserved`), registered for the project file.
 - **The values** (`valued`, `engine`, `chosen`): a case's values at one set, by the same names, femkit's
   own names the layout's `[defs] names` declares among them, each from the one reading of it — each
   definition by its declared type, in SI, a complex one `{"complex": [real, imaginary]}`; a length in
@@ -35,10 +35,10 @@ each stage that runs a script is handed.
   resolves it (`inputs.valued`); each value of a case a number in SI, a word as itself — and what its
   engine was given, each value as the engine was given it, in its row's unit with its row's sign, each
   group's and each line's section the heading of the input's section holding it; and of those, the
-  names a script reads alone: its stage's values document, and what its record holds (workflow.md
-  § 4). A value no single number stands for there — a material's table or model, one material with two
-  values in the case, two materials of one name — is `NoSingleValue`, which prep refuses where a script
-  reads it, `no-single-value`, naming the chain (`no_single_value`).
+  names a script reads alone: its stage's values document, and what its record holds. A value no single
+  number stands for there — a material's table or model, one material with two values in the case, two
+  materials of one name — is `NoSingleValue`, which prep refuses where a script reads it,
+  `no-single-value`, naming the chain (`no_single_value`).
 """
 
 from __future__ import annotations
@@ -75,11 +75,11 @@ INT, FLOAT, COMPLEX, WORD, LIST, TABLE = HOLDS
 BY_JSON = {json: word for word, (json, _) in reversed(list(HOLDS.items()))}
 #: The table of the groups under `defs`, its names — each group's dimension and the material filling it,
 #: which the component's fields declare, and the names the layout's `[defs] names` declares, which
-#: `valued` builds — and those fields (translation.md § 9).
+#: `valued` builds — and those fields.
 GROUPS, DIMENSION, MATERIAL, NAME, ASSIGN = "groups", "dimension", "material", "name", "assign"
-#: The table of the mesh recipe's settings under `defs` (translation.md § 9).
+#: The table of the mesh recipe's settings under `defs`.
 MESH = "mesh"
-#: A plain number's unit, as the unit table writes it (core.md § 11).
+#: A plain number's unit, as the unit table writes it.
 PLAIN = "1"
 
 
@@ -93,7 +93,7 @@ class NoSingleValue:
 
 def material_name(name: str) -> str:
     """A material as `defs.materials` names it: its own name alone, its library's `GLOBAL/` and its
-    grouping folder left out (translation.md § 9)."""
+    grouping folder left out."""
     return last(bare(name))
 
 
@@ -174,9 +174,9 @@ def tables(c: Checking, study: ProjectPart) -> dict[str, Any]:
 
 
 def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mapping[str, Any]) -> dict[str, Any]:
-    """The names of a table femkit's keys declare, the table of keys ``key`` (translation.md § 4), read
-    as the load check reads it: a formulation's entries through `engines.declared` — each entry a name;
-    a property under each material filling a group the physics reads it in (`reads`), at the
+    """The names of a table femkit's keys declare, the table of keys ``key``, read as the load check
+    reads it: a formulation's entries through `engines.declared` — each entry a name; a property under
+    each material filling a group the physics reads it in (`reads`), at the
     levels of those groups; a kind with parameters, each of the physics' entries of it, by its own name,
     its schema's fields and its kind's declared parameters, at its group's level — or a part's schema
     fields by `engines.schema_keys`."""
@@ -223,7 +223,7 @@ def _declared_table(c: Checking, st: Studied, key: str, t: Any, promised: Mappin
 
 def settings(model: type) -> tuple[str, ...]:
     """A part schema's own settings: its fields, but those every part's file has — the mesh recipe's,
-    under `mesh` (translation.md § 9)."""
+    under `mesh`."""
     return tuple(f for f in model.model_fields if f not in PartFile.model_fields)
 
 
@@ -304,8 +304,8 @@ def _given_only(tree: Any) -> Any:
 # ------------------------------------------------------------------ the one list of the names
 
 class Name(schema.Model):
-    """One name under `defs`, as the one list of them gives it (translation.md § 10): its chain, what it
-    holds, its unit, the scripts that can read it, and its sentence."""
+    """One name under `defs`, as the one list of them gives it: its chain, what it holds, its unit, the
+    scripts that can read it, and its sentence."""
 
     name: str = Field(description="its chain under `defs`, as a script reads it after `defs.`: `frame.side`")
     type: Literal[tuple(HOLDS)] = Field(description="what it holds: a number of its type (`int`, `float`, "
@@ -323,14 +323,14 @@ class Name(schema.Model):
 
 
 def listed(c: Checking, study: ProjectPart | None = None) -> list[Name]:
-    """The one list of the names under `defs` (translation.md § 10), built on the one tree (`tables`):
-    each definition of the project's, `defs.<name>`, in SI; each length of them under `frame`, in each
-    component's frame's unit; and, for ``study``, the names of its physics, its materials, its groups,
-    its mesh, its numerics and what an engine is given — each value an engine is given once, with each
-    engine's unit, as the match gives it (`inputs.given_in`), at the first level of its groups where the
-    engine's map writes it. Each with what it holds, its unit (`units.coherent`), the scripts that can
-    read it, as the layout declares where each name can be read (`scripts.refusal`), and its sentence:
-    a definition's the comment above it in the project file, a key's or a field's its declaration's."""
+    """The one list of the names under `defs`, built on the one tree (`tables`): each definition of the
+    project's, `defs.<name>`, in SI; each length of them under `frame`, in each component's frame's
+    unit; and, for ``study``, the names of its physics, its materials, its groups, its mesh, its
+    numerics and what an engine is given — each value an engine is given once, with each engine's unit,
+    as the match gives it (`inputs.given_in`), at the first level of its groups where the engine's map
+    writes it. Each with what it holds, its unit (`units.coherent`), the scripts that can read it, as
+    the layout declares where each name can be read (`scripts.refusal`), and its sentence: a
+    definition's the comment above it in the project file, a key's or a field's its declaration's."""
     layout = c.opened.layout
     said = layout.defs.said
     project_part = c.opened.parts.get(layout.project_kind)
@@ -393,7 +393,7 @@ def _given(c: Checking, leaf: Leaf, si: str | None, kept: Mapping[str, list[str]
 
 def frames_of(c: Checking) -> dict[str, str]:
     """Each component of the project, by its name, with its frame's unit: what a length under `frame`
-    is in, for the geometry script of each (translation.md § 9)."""
+    is in, for the geometry script of each."""
     kind = c.opened.layout.kind_of(component.KEY)
     out: dict[str, str] = {}
     for part in sorted(c.opened.parts.values(), key=lambda p: p.address.name or ""):
@@ -458,7 +458,7 @@ def _model_in(annotation: Any) -> type | None:
 
 
 #: The package and the module every script of the person's imports, by their paths from `femkit/`:
-#: what `project stubs` writes into the project, under `project/`, beside the stub (translation.md § 9).
+#: what `project stubs` writes into the project, under `project/`, beside the stub.
 STUB_PROGRAMS = ("programs/runners/project/__init__.py", "programs/runners/project/definitions.py")
 
 
@@ -479,10 +479,10 @@ def said_of(name: Name, component_name: str | None = None) -> str:
 
 
 def stub(names: Iterable[Name]) -> str:
-    """The Python stub of `project.definitions` (translation.md § 10): each name of ``names`` declared
-    with its type, each of femkit's tables a class of the names under it, each name followed by its
-    sentence (`said_of`) — what an editor that reads Python stub files completes `defs.` names from. A
-    name that is no Python identifier is left out: no chain can read it."""
+    """The Python stub of `project.definitions`: each name of ``names`` declared with its type, each
+    of femkit's tables a class of the names under it, each name followed by its sentence (`said_of`) —
+    what an editor that reads Python stub files completes `defs.` names from. A name that is no Python
+    identifier is left out: no chain can read it."""
     tree: dict[str, Any] = {}
     for n in names:
         steps = n.name.split(".")
@@ -519,12 +519,12 @@ def _quoted(text: str) -> str:
 
 def keys_of(names: Iterable[Name], script: str, units: Units, component_name: str | None = None,
             manual: str | None = None) -> list[view.Field]:
-    """The keys a script's file carries (web.md §§ 7.6, 8.3): each name of ``names`` the script ``script``
-    can read, its frame the component's ``component_name`` alone where it is one's, and each table above a
-    name — what its editor offers after `defs.` and shows on hover — each built by the one builder of a
-    key (`view.Field.named`): its label as a script writes it, `defs.<chain>`; its fragment's type, its
-    unit where it is one, and its dimension's; and its sentence with its unit, ``manual`` the manual's
-    place of the names (translation.md § 10)."""
+    """The keys a script's file carries: each name of ``names`` the script ``script`` can read, its frame
+    the component's ``component_name`` alone where it is one's, and each table above a name — what its
+    editor offers after `defs.` and shows on hover — each built by the one builder of a key
+    (`view.Field.named`): its label as a script writes it, `defs.<chain>`; its fragment's type, its unit
+    where it is one, and its dimension's; and its sentence with its unit, ``manual`` the manual's place of
+    the names."""
     out: dict[str, view.Field] = {}
     for n in names:
         if script not in n.scripts:
@@ -556,12 +556,11 @@ def check(c: Checking, found: scripts.Script, read: list[ProjectPart]) -> Iterat
 
 def script(c: Checking, part: ProjectPart, read: list[ProjectPart]):
     """A part's script — a component's `geometry.py`, an observables part's `observe.py`, a translator's
-    `translate.py` (geometry.md § 2; models.md § 5.2; workflow.md § 2.4; translation.md § 9) — read by
-    the one static reader, allowed what its environment provides, its project's packages and own
-    modules, and, where the layout lets it, the standard library and the modules of femkit's its row
-    names: each of its faults, and each chain it reads held to where each name can be read and to the
-    studies ``read``; it gives the script as read, none where it is not there. A generator: its
-    findings, then the script."""
+    `translate.py` — read by the one static reader, allowed what its environment provides, its
+    project's packages and own modules, and, where the layout lets it, the standard library and the
+    modules of femkit's its row names: each of its faults, and each chain it reads held to where each
+    name can be read and to the studies ``read``; it gives the script as read, none where it is not
+    there. A generator: its findings, then the script."""
     project_part = c.opened.parts.get(c.opened.layout.project_kind)
     running = c.running.get(part.address.kind)
     packages = project.modules(project_part.data) if running is not None and project_part is not None \
@@ -581,10 +580,10 @@ def _component(c: Checking, part: ProjectPart) -> Iterator[Issue]:
 
 
 def translator(c: Checking, part: ProjectPart) -> Iterator[Issue]:
-    """A translator's `translate.py` (workflow.md § 2.4): its script's check (`script`), what it reads
-    held to the studies it serves (`translators.served`); then its one function, `translate`, there,
-    taking one argument, `source` (`scripts.called`) — at the script and the function's line, as the static
-    reader's faults are."""
+    """A translator's `translate.py`: its script's check (`script`), what it reads held to the studies it
+    serves (`translators.served`); then its one function, `translate`, there, taking one argument,
+    `source` (`scripts.called`) — at the script and the function's line, as the static reader's
+    faults are."""
     found = yield from script(c, part, translators.served(c.opened, part))
     if found is None:
         return                                                # the door says it is missing
@@ -715,8 +714,8 @@ def engine(name: str, units: Mapping[str, str], writer_input: form.WriterInput |
     group's section, the heading of the section of its input ``made`` that names it — `regions` the run
     adds, from the mesh's report — each line of its input, with the heading of the section holding it;
     and each table whose values it is given, each value as ``writer_input`` holds it, in its row's unit with
-    its row's sign. Of a solve held back, which no input was written for, its name and units alone
-    (workflow.md § 4). A name the layout declares that no value is built for is femkit's defect."""
+    its row's sign. Of a solve held back, which no input was written for, its name and units alone.
+    A name the layout declares that no value is built for is femkit's defect."""
     built: dict[str, Any] = {"name": name, "units": dict(units)}
     if writer_input is not None:
         built["groups"] = {g: {"section": heading(made, [inputs.handle("group", g)])} for g in case.component.groups}
@@ -750,8 +749,8 @@ def engine(name: str, units: Mapping[str, str], writer_input: form.WriterInput |
 
 
 def signed(value: Any, sign: int | None) -> Any:
-    """A value as the engine was given it (translation.md § 9): in its row's unit, as handed, with its
-    row's sign, which the engine's grammar writes it with; a word as itself."""
+    """A value as the engine was given it: in its row's unit, as handed, with its row's sign, which
+    the engine's grammar writes it with; a word as itself."""
     if sign is not None and isinstance(value, (int, float, complex)) and not isinstance(value, bool):
         value = value * sign
     return plain(value)
@@ -773,7 +772,7 @@ def heading(made: form.Form | None, handles: Iterable[str]) -> str | None:
 def chosen(values: Mapping[str, Any], read: Iterable[str]) -> dict[str, Any]:
     """Of ``values``, the names a script reads alone, ``read``, each a chain: a table whole where it
     reads the table, a value where its chain reaches one; a name its chain names that ``values`` lacks
-    left out, so its read fails at once, naming it (translation.md § 9)."""
+    left out, so its read fails at once, naming it."""
     out: dict[str, Any] = {}
     for chain in read:
         names, held, into = chain.split("."), values, out

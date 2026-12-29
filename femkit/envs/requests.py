@@ -1,5 +1,5 @@
 """The envs domain's request models: every input its operations take, apart from the code
-that runs them, so a next step can name one without importing that code (web.md § 7.2)."""
+that runs them, so a next step can name one without importing that code."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ from femkit.core.commandline import ARGUMENT
 from femkit.core.schema import Model
 from pydantic import Field
 
-#: An argument naming environments, by their names in the definitions (core.md § 2, `choices`).
+#: An argument naming environments, by their names in the definitions (`choices`).
 ENVIRONMENTS = {**ARGUMENT, "choices": "environments"}
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 ENVIRONMENTS_SECTION = "1-install.md#the-environments--env"
 DEV_TOOLS_SECTION = "1-install.md#developer-tools----with-dev-tools"
 GPU_SECTION = "1-install.md#the-gpu-checks----gpu"
@@ -47,7 +47,7 @@ class InstallRequest(Model):
                         json_schema_extra={"manual": ENVIRONMENTS_SECTION})
     with_dev_tools: bool = Field(default=False, description="also install its developer tools, which a plain install "
                                  "leaves out",
-                                 json_schema_extra={"doc": "envs.md § 3.7", "manual": DEV_TOOLS_SECTION})
+                                 json_schema_extra={"manual": DEV_TOOLS_SECTION})
 
 
 class ValidateRequest(Model):

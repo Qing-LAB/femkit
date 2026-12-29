@@ -15,6 +15,7 @@ for code and configuration, and working practice;
 | What varies between engines, managers and schedulers is data under a schema, read by generic code | 2 |
 | The web page is built framework first, from one vocabulary and one declaration, with one element for each need, driven by data and state machines, and nothing handcrafted or written twice | 2.1 |
 | Every fact has one home and one reader; the core is the only way to write a file, start a process or take a lock | 2, 3 |
+| Code cites no document: a note states directly what the code is about or what it does | 3 |
 | The repository holds no user, machine or environment data | 4 |
 | Environment changes, cluster submissions and history are the person's decisions | 6 |
 | A step's work runs in series: its contract first where it changes, its test design, one builder in its own worktree, one review at its end; nothing edits a checkout a running check reads | 6 |
@@ -241,6 +242,27 @@ These hold for every change; a review checks each.
   environment enters it as [`envs.md`](../contracts/envs.md) § 5 says, and
   never sets `PATH` or a library path by hand; femkit itself runs on the
   control environment's own `python` ([`envs.md`](../contracts/envs.md) § 5.5).
+- **Code cites no document.** A note, a docstring, a comment, a message and
+  a field's annotations state directly what the code is about or what it
+  does. None cites a document or a section of one, a science document
+  included, the person's words, or another project or its source: a note
+  says what the code does, never where it was decided, where it came from or
+  when. A tool's behaviour a note relies on is stated with the tool and its
+  version, and *not measured* where it was not run, never with a date
+  ([`../README.md`](../README.md) § 2, D4). The pointers code keeps are data
+  it reads, never a note: a help's chapter of the manual, `manual`
+  ([`core.md`](../contracts/core.md) § 2); the science document a
+  formulation or the dispersion declaration names, `science`, whose sections
+  loading checks ([`definitions.md`](../contracts/definitions.md) § 2.2;
+  [`materials.md`](../contracts/materials.md) § 2); and a material dataset's
+  `source`, the reference its values come from
+  ([`materials.md`](../contracts/materials.md) § 3). A path or a section the
+  code reads as data, as a test reads the map of
+  [`framework.md`](../contracts/framework.md) § 1, is no citation; that map
+  is where the contract owning a piece is found. This holds for every file
+  of code and data the repository keeps: femkit's code and data, its tests,
+  the page's sources and build files, `tools/`, `scripts/` and
+  `pyproject.toml`.
 
 ## 4. Configuration and data
 

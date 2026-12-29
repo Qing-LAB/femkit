@@ -1,9 +1,9 @@
-# The web surface (web.md): femkit's server and the tool its page is built with — a tool
-# environment (envs.md § 3.6), installed when a machine serves the page or a person
-# changes it: `env install web`. The control environment holds neither (ADR 0009). It is the
-# environment the web tier runs in (testing.md § 1), so it holds that tier's test tooling, opt-in:
-# Playwright, pytest-playwright and a headless chromium inside its prefix, taken only with
-# `env install web --with-dev-tools` (envs.md § 3.7).
+# The web surface: femkit's server and the tool its page is built with — a tool
+# environment, installed when a machine serves the page or a person changes it:
+# `env install web`. The control environment holds neither. It is the environment the web
+# tier runs in, so it holds that tier's test tooling, opt-in: Playwright, pytest-playwright
+# and a headless chromium inside its prefix, taken only
+# with `env install web --with-dev-tools`.
 description = "the web page: femkit's server, and Node.js to build the page"
 version = "v22.23.5"
 version_command = ["node", "--version"]
@@ -11,7 +11,7 @@ control_packages = true
 
 [packages]
 conda = ["flask>=3,<4", "nodejs=22.23.5"]
-# Playwright from conda does not work (the person, 2026-11-29): both by the environment's own pip.
+# Playwright and its pytest plugin come by the environment's own pip, never by conda.
 pip = [
   { spec = "playwright", opt_in = "for femkit's browser tests: drives a headless Chromium" },
   { spec = "pytest-playwright", opt_in = "for femkit's browser tests: drives a headless Chromium" },
@@ -22,8 +22,8 @@ pip = [
 # variable set, and the hook keeps it set whenever the environment is entered. `playwright
 # install-deps`, which installs the system's packages as root, is never run: a system library the
 # browser lacks is a host prerequisite. Playwright marks a browser's folder `INSTALLATION_COMPLETE` once
-# it is downloaded and unpacked whole, and its install skips a browser so marked (Playwright 1.65.2's
-# browserFetcher, read; seen in a web environment, 2026-11-30): what tells the step ran, any revision.
+# it is downloaded and unpacked whole, and its install skips a browser so marked (Playwright 1.65.2,
+# seen in a web environment): what tells the step ran, any revision.
 [[steps]]
 argv = ["python", "-m", "playwright", "install", "chromium"]
 hook = { PLAYWRIGHT_BROWSERS_PATH = "{prefix}/share/ms-playwright" }

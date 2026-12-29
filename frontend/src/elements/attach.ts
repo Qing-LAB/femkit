@@ -1,6 +1,5 @@
 // Which card of each of its ends every wire attaches to, where a node stands as several cards — its
-// copies (web.md § 2.2; the person, 2026-11-29: "multiple connection is only needed when we have a
-// short of one side"):
+// copies:
 //
 // 1. every wire attaches to exactly one card at each end;
 // 2. a card carries more than one of its node's wires only when its node has fewer cards than wires —

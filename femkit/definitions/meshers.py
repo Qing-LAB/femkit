@@ -1,19 +1,17 @@
-"""`femkit/data/meshers/<id>.toml` and `femkit/data/converters/<id>.toml` (workflow.md § 2.3;
-mesh.md § 3): the tools of an engine's route to the mesh.
+"""`femkit/data/meshers/<id>.toml` and `femkit/data/converters/<id>.toml`: the tools of an
+engine's route to the mesh.
 
-A mesher is the tool of a mesh stage and a converter of a convert stage, each declared once
-(definitions.md § 1): its program and arguments, its check, the artifacts it reads and writes — each
-by the name its program calls it — and the levels of group it keeps in each frame's dimension
-(`keeps`, by the level words of the stage programs' documents module, translation.md §§ 4, 5): a
-level names how far below its frame a group lies, so
-what a tool keeps is said for each frame — never where it runs, which is the run layer's one table's
-(jobs.md § 1.3). Each may give on, through its run, a file it read, `gives`: Netgen the
-geometry's shapes beside its mesh, a converter that writes no mesh of its own the mesh it read
-(workflow.md § 2.3). A mesher's program maps the mesh recipe's settings onto its tool's own
-(mesh.md § 1). A converter says how it converts; a conversion is the same whatever the solve's
-process count, since the solve's own run cuts the mesh where the engine's route names a cut
-(mesh.md § 3). Neither names an engine, and none is a default: an engine's route names them
-(`definitions/engines.py`).
+A mesher is the tool of a mesh stage and a converter of a convert stage, each declared once: its
+program and arguments, its check, the artifacts it reads and writes — each by the name its program
+calls it — and the levels of group it keeps in each frame's dimension (`keeps`, by the level words
+of the stage programs' documents module): a level names how far below its frame a group lies, so
+what a tool keeps is said for each frame — never where it runs, which is the run layer's one
+table's. Each may give on, through its run, a file it read, `gives`: Netgen the geometry's shapes
+beside its mesh, a converter that writes no mesh of its own the mesh it read. A mesher's program
+maps the mesh recipe's settings onto its tool's own. A converter says how it converts; a conversion
+is the same whatever the solve's process count, since the solve's own run cuts the mesh where the
+engine's route names a cut. Neither names an engine, and none is a default: an engine's route names
+them (`definitions/engines.py`).
 """
 
 from __future__ import annotations
@@ -27,16 +25,16 @@ from femkit.core.sentence import Sentence, one_of, parsed, say
 from femkit.definitions.engines import Level
 from femkit.definitions.stages import ArtifactType, Role, arguments_problem, ran, reserved
 
-Order = Literal[1, 2]   # a geometry order (mesh.md § 1)
-FRAMES = (2, 3)         # a geometry's dimensions: 2, drawn in the x-y plane, or 3 (geometry.md § 3)
+Order = Literal[1, 2]   # a geometry order
+FRAMES = (2, 3)         # a geometry's dimensions: 2, drawn in the x-y plane, or 3
 
 
 class ToolDefinition(Model):
-    """A tool of a route's stage to the mesh, declared once (definitions.md § 1): its program and
-    check, what it reads, writes and gives, and the levels it keeps — never where it runs. What it
-    names of other files is checked between files (`references`), which its validation context may
-    give: `artifacts`, `programs` — femkit's programs a stage runs, by their paths — and `documents`,
-    those the stage whose tool it is is handed."""
+    """A tool of a route's stage to the mesh, declared once: its program and check, what it reads,
+    writes and gives, and the levels it keeps — never where it runs. What it names of other files is
+    checked between files (`references`), which its validation context may give: `artifacts`,
+    `programs` — femkit's programs a stage runs, by their paths — and `documents`, those the stage
+    whose tool it is is handed."""
 
     description: str = Field(description="one line")
     program: str = Field(description="its program, by its path in `programs.toml`, run on its environment's own python")
@@ -51,18 +49,17 @@ class ToolDefinition(Model):
                                                                        "program and its check call it")
     keeps: dict[Literal["2", "3"], list[Level]] = Field(
         description="the levels of group it keeps in a frame of each dimension, by their names: those whose name the "
-                    "mesh it gives holds there; a frame of both dimensions", json_schema_extra={"doc": "translation.md § 5"})
+                    "mesh it gives holds there; a frame of both dimensions")
     gives: dict[Role, ArtifactType] = Field(default_factory=dict, description="what it gives on through its run, "
-                                            "a file it read: of a type it reads once, by a role it does not write",
-                                            json_schema_extra={"doc": "workflow.md § 2.3"})
+                                            "a file it read: of a type it reads once, by a role it does not write")
 
     def kept(self, frame: int) -> list[str]:
         """The levels it keeps in a frame of dimension ``frame``."""
         return self.keeps.get(str(frame), [])
 
     def gives_from(self) -> dict[str, str]:
-        """Each role it `gives`, by the role it reads that file by: the one it reads of the same type
-        (workflow.md § 2.3)."""
+        """Each role it `gives`, by the role it reads that file by: the one it reads of the
+        same type."""
         return {role: next(r for r, t in self.reads.items() if t == ty) for role, ty in self.gives.items()}
 
     @model_validator(mode="after")
@@ -101,12 +98,12 @@ class ToolDefinition(Model):
 
     def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where it
-        gives none (definitions.md § 2.2): the `artifacts` and femkit's `programs` a stage runs, and
-        the `documents` the stage whose tool it is is handed, and the files it takes by its kind's own
-        roles, `taken`, as the catalogue loaded them."""
+        gives none: the `artifacts` and femkit's `programs` a stage runs, and the `documents` the
+        stage whose tool it is is handed, and the files it takes by its kind's own roles, `taken`, as
+        the catalogue loaded them."""
         artifacts = context.get("artifacts")
         programs, documents = context.get("programs"), context.get("documents")
-        fixed = context.get("placeholders") or ()        # `stages.toml`'s closed list (workflow.md § 2.1)
+        fixed = context.get("placeholders") or ()        # `stages.toml`'s closed list
         problems: list[tuple[tuple, Sentence]] = []
         for field, program in (("program", self.program), ("check", ran(self.check) if len(self.check) > 1 else "")):
             if programs is not None and program not in programs:
@@ -138,36 +135,32 @@ class ToolDefinition(Model):
 
 
 class MesherDefinition(ToolDefinition):
-    """One mesher, the tool of a mesh stage (workflow.md § 2.3)."""
+    """One mesher, the tool of a mesh stage."""
 
     dimensions: list[Literal[FRAMES]] = Field(min_length=1, description="the dimensions it meshes")
     options: str | None = Field(default=None, description="the help of the recipe's table named after it, which its "
                                 "program hands its tool as written, after femkit's own settings: in one plain line; "
-                                "none where it takes no options of its own",
-                                json_schema_extra={"doc": "mesh.md § 1"})
+                                "none where it takes no options of its own")
 
 
 class ConverterDefinition(ToolDefinition):
-    """One converter, the tool of a convert stage (mesh.md § 3): it turns a mesh into the
-    engine's own, or reads it as it is, and writes its report; and the levels at which a piece two of
-    its groups share reaches the engine in each of them, as measured (`keeps_shared`, geometry.md
-    § 5.1), each among the levels it keeps."""
+    """One converter, the tool of a convert stage: it turns a mesh into the engine's own, or reads it
+    as it is, and writes its report; and the levels at which a piece two of its groups share reaches
+    the engine in each of them, as measured (`keeps_shared`), each among the levels it keeps."""
 
     conversion: str = Field(description="how the mesh becomes the engine's, in words")
     keeps_shared: dict[Literal["2", "3"], list[Level]] = Field(
         description="the levels at which a piece two of its groups share reaches the engine's solve in each of them, "
-                    "in a frame of each dimension: each a level it keeps; a frame of both dimensions",
-        json_schema_extra={"doc": "geometry.md § 5.1"})
+                    "in a frame of each dimension: each a level it keeps; a frame of both dimensions")
 
     def kept_shared(self, frame: int) -> list[str]:
         """The levels at which a piece two of its groups share reaches the engine in each, in a frame
-        of dimension ``frame`` (geometry.md § 5.1)."""
+        of dimension ``frame``."""
         return self.keeps_shared.get(str(frame), [])
 
     @model_validator(mode="after")
     def _kept_shared(self) -> "ConverterDefinition":
-        """Its `keeps_shared` states each frame's dimension, each level one it keeps there (geometry.md
-        § 5.1)."""
+        """Its `keeps_shared` states each frame's dimension, each level one it keeps there."""
         problems = [(("keeps_shared",), say("names the levels it keeps a shared piece at in a frame of dimension "
                                             "{frame}", frame=str(f))) for f in FRAMES if str(f) not in self.keeps_shared]
         problems += [(("keeps_shared", frame), say("{level} is no level it keeps in a frame of dimension {frame}",

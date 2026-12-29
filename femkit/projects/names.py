@@ -1,8 +1,8 @@
-"""The name rule (projects.md § 3): a part's name is its path inside its kind's folder, each
-step matching `[a-z][a-z0-9_]*`, the steps joined by `/`; a global material's opens with
-`GLOBAL/`. One rule for every name a request takes, a folder holds or `new` makes; for a name the
-rule refuses, what in it breaks the rule and the name it would be (`broken`, `mended`); a
-project's name as one step, its `/` each a `.` (`flat`); and a name
+"""The name rule: a part's name is its path inside its kind's folder, each step matching
+`[a-z][a-z0-9_]*`, the steps joined by `/`; a global material's opens with `GLOBAL/`. One rule
+for every name a request takes, a folder holds or `new` makes; for a name the rule refuses, what
+in it breaks the rule and the name it would be (`broken`, `mended`); a project's name as one
+step, its `/` each a `.` (`flat`); and a name
 compared by its whole and by its last step (`whole_or_last`), a form the core's one reading of
 what a name most likely meant compares it by (`schema.nearest`)."""
 
@@ -15,11 +15,10 @@ from femkit.core.sentence import Sentence, in_file, say
 
 STEP = r"[a-z][a-z0-9_]*"
 NAME = re.compile(rf"{STEP}(?:/{STEP})*")
-GLOBAL = "GLOBAL/"   # opens a name that means the global library's (materials.md § 4)
+GLOBAL = "GLOBAL/"   # opens a name that means the global library's
 
-#: A folder part's other file, by its path from the part's folder (projects.md § 6, geometry.md
-#: § 3): steps of letters, digits, `.`, `_` and `-`, none starting with `.` or `-` — so none is
-#: `..` or hidden — joined by `/`.
+#: A folder part's other file, by its path from the part's folder: steps of letters, digits,
+#: `.`, `_` and `-`, none starting with `.` or `-` — so none is `..` or hidden — joined by `/`.
 FILE_STEP = r"[A-Za-z0-9_][A-Za-z0-9._-]*"
 FILE = re.compile(rf"{FILE_STEP}(?:/{FILE_STEP})*")
 
@@ -43,8 +42,8 @@ def steps(name: str) -> list[str]:
 
 def flat(name: str) -> str:
     """A project's name written as one step, each `/` a `.` — no step of a name holds a `.`, so it
-    reads back (`unflat`): what a project's lock subject and its trash entry are named by
-    (core.md § 5; projects.md § 7)."""
+    reads back (`unflat`): what a project's lock subject and its trash entry are
+    named by."""
     return check(name, what="a project's name").replace("/", ".")
 
 
@@ -64,8 +63,8 @@ def last(name: str) -> str:
 
 
 def bare(name: str) -> str:
-    """A name as its library holds it, `GLOBAL/` left out: what a case holds a material by
-    (materials.md § 6)."""
+    """A name as its library holds it, `GLOBAL/` left out: what a case holds a
+    material by."""
     return name.removeprefix(GLOBAL)
 
 
@@ -73,14 +72,14 @@ def bare(name: str) -> str:
 
 def whole_or_last(name: str) -> tuple[str, ...]:
     """A name compared by its whole name and by its last step, `GLOBAL/` aside — `metals/gold`
-    is what `gold` most likely meant (materials.md § 4)."""
+    is what `gold` most likely meant."""
     held = bare(name)
     return (held, last(held))
 
 
 def broken(name: str) -> Sentence | None:
     """What in ``name`` breaks the name rule, `GLOBAL/` allowed before it, as a plain sentence;
-    None for a name that keeps it (materials.md § 4: "says what in it breaks the rule")."""
+    None for a name that keeps it."""
     for i, step in enumerate(bare(name).split("/")):
         if re.fullmatch(STEP, step):
             continue

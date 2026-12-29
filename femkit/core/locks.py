@@ -1,4 +1,4 @@
-"""Per-subject locks (core.md § 5): held alone or shared, non-blocking, released by the kernel."""
+"""Per-subject locks: held alone or shared, non-blocking, released by the kernel."""
 
 from __future__ import annotations
 
@@ -17,16 +17,16 @@ from femkit.core.process import Identity, identify
 from femkit.core.sentence import say
 
 #: A subject's name — `env-ngsolve`, `machine-Sol`, `server-<host>-8000` — which its lock file and its
-#: operations' folder are called (core.md § 5).
+#: operations' folder are called.
 SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 LOCK = ".lock"   # a lock file's ending, after its subject's name
 
 
 def lock_name(subject: str) -> str:
     """The name of the subject ``subject``'s lock file in the locks folder: what the install script
-    holds the control environment's by, from its data (envs.md § 8.2)."""
+    holds the control environment's by, from its data."""
     if not SUBJECT.fullmatch(subject):
-        raise ValueError(f"{subject!r} is no subject (core.md § 5)")
+        raise ValueError(f"{subject!r} is no subject")
     return subject + LOCK
 
 
@@ -39,7 +39,7 @@ def is_held(subject: str) -> bool:
     never decided from the file's text. A shared hold is a use, and leaves this False; this
     process's own hold is no other's: what it observes under its own lock reads as free. The kernel
     answers it, and no time shows it: a read that asks it rests on what no event shows, and gives
-    no tag (api.md § 2.4)."""
+    no tag."""
     path = lock_path(subject)
     if subject in _held:
         return False
@@ -91,7 +91,7 @@ def _label(fd: int, by: str | None = None, next: Iterable[dict] = ()) -> None:
 def _busy(subject: str, fd: int) -> Busy:
     """Busy naming the holders the file names that still run — each one's last line — and
     offering the commands that end their holds; what the file says only names, never decides."""
-    # here, not at the top: the supervisor imports this module and loads neither (web.md § 4)
+    # here, not at the top: the supervisor imports this module and loads neither
     from pydantic import ValidationError
     from femkit.core.actions import Action
     said: dict[object, dict] = {}
@@ -120,7 +120,7 @@ def _busy(subject: str, fd: int) -> Busy:
 @contextmanager
 def subject_lock(subject: str, *, shared: bool = False) -> Iterator[None]:
     """The subject's lock, held alone — to change the subject — or ``shared``, to use it while
-    others may use it too (core.md § 5)."""
+    others may use it too."""
     if subject in _held:                                   # this process holds it already: one hold, kept
         yield
         return

@@ -14,7 +14,7 @@
   text-transform: uppercase; color: var(--color-text-muted);
 }
 .inspector__label { margin: 0; font-size: var(--type-size-lg); font-weight: var(--type-weight-bold); overflow-wrap: anywhere; }
-/* The state's name beside its word: the one place the page says it (api.md § 4.4). */
+/* The state's name beside its word: the one place the page says it. */
 .inspector__state { font-family: var(--type-mono); font-size: var(--type-size-2xs); color: var(--color-text-muted); }
 .inspector__section { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-bottom: var(--size-hairline) solid var(--color-line); }
 .inspector__heading {

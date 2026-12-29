@@ -1,4 +1,4 @@
-"""Environment operations (envs.md § 7)."""
+"""Environment operations."""
 
 from __future__ import annotations
 
@@ -31,18 +31,16 @@ from femkit.envs.requests import ENV_CLEAN, ENV_INSTALL, ENV_LIST, ENV_LOG, ENV_
 
 class EnvRow(Model):
     name: str = Field(description="the environment")
-    state: str = Field(description="its state", json_schema_extra={"doc": "envs.md § 2.1"})
-    gpu: Gpu | None = Field(description="whether its GPU checks passed; none unless it is ready or failing",
-                            json_schema_extra={"doc": "envs.md § 6.5"})
+    state: str = Field(description="its state")
+    gpu: Gpu | None = Field(description="whether its GPU checks passed; none unless it is ready or failing")
     description: str = Field(description="what it holds")
     default: bool = Field(description="whether `env bootstrap` and `env install --all` install it")
-    managed: str = Field(description="its name in the package manager's list", title="manager's name",
-                         json_schema_extra={"doc": "envs.md § 3.1"})
+    managed: str = Field(description="its name in the package manager's list", title="manager's name")
     prefix: str | None = Field(default=None, description="the folder it is installed in; none when it is not")
     deliver: list[str] = Field(default_factory=list, description="packages your projects add that it lacks; "
-                               "`env install` adds them", json_schema_extra={"doc": "envs.md § 4.1"})
+                               "`env install` adds them")
     opt_in: dict[str, bool] = Field(default_factory=dict, description="each of its developer tools, and whether it is "
-                                    "installed; never needed for ready", json_schema_extra={"doc": "envs.md § 2.1"})
+                                    "installed; never needed for ready")
 
 
 class ListResult(Result):
@@ -77,8 +75,8 @@ def env_list(req: EnvListRequest, ctx: Context) -> ListResult:
 def opt_in_absent(ctx: Context, f: EnvFacts) -> Issue | None:
     """That an installed environment's prefix lacks opt-in items of its definition — a package, or a
     step's result — in the one sentence that says it (`EnvFacts.opt_in_lacking`), with the step their
-    table's row gives (`tools_steps`; envs.md § 7): said, never a defect — none where it holds them
-    all, or where it is not installed, which its state says."""
+    table's row gives (`tools_steps`): said, never a defect — none where it holds them all, or
+    where it is not installed, which its state says."""
     lacking = f.opt_in_lacking
     return None if lacking is None else Issue(severity="info", code="opt-in-absent", subject=f.name, sentence=lacking,
                                               next=tools_steps(ctx, f.name, True))
@@ -100,8 +98,8 @@ class EnvClean:
     """Remove an environment. Its saved package list is kept, so `env install` builds it again as it was."""
 
     def plan(self, req: CleanRequest, ctx: Context) -> Plan:
-        """Its `remove` task, where its table gives the state one (envs.md § 2.2): the install's own
-        `remove` step, the task alone, so its sentence the task's (§ 4.2; core.md § 7)."""
+        """Its `remove` task, where its table gives the state one: the install's own `remove` step,
+        the task alone, so its sentence the task's."""
         f, state = observe(ctx, req.name)
         require(ctx, f, state, "clean")
         m = machine(ctx)
@@ -117,7 +115,7 @@ class EnvClean:
 
     def apply(self, plan: Plan, ctx: Context, observer) -> CleanOutcome:
         """Its step through the install's one door, `run_step`: a removal ended by SIGKILL is
-        `killed` (envs.md §§ 2.3, 7)."""
+        `killed`."""
         req = CleanRequest.model_validate(plan.request)
 
         def do(step: Step, where: Path):
@@ -161,10 +159,10 @@ def env_log(req: LogRequest, ctx: Context) -> LogResult:
 # ------------------------------------------------------------------ env install
 
 def last_install(name: str) -> tuple[str | None, frozenset[str]]:
-    """What a resume continues (envs.md § 2.3): the newest install's fingerprint, and every step
-    that finished in the unbroken run of unfinished installs with that fingerprint — each resume
-    continues the one before it. A validate between them is no install and breaks no run; an
-    install that ended done ends the run, and leaves nothing to resume."""
+    """What a resume continues: the newest install's fingerprint, and every step that finished
+    in the unbroken run of unfinished installs with that fingerprint — each resume continues the
+    one before it. A validate between them is no install and breaks no run; an install that
+    ended done ends the run, and leaves nothing to resume."""
     fingerprint, finished = None, set()
     for run in reversed(operations_of(name)):
         state = fold(EventLog(run).events())
@@ -180,7 +178,7 @@ def last_install(name: str) -> tuple[str | None, frozenset[str]]:
 
 def _requested(req: InstallRequest, ctx: Context) -> list[str]:
     """The environments the request names — every default one, for `all` — each once, in order;
-    the request's door refuses both and neither (`operations.paired`, api.md § 4.1)."""
+    the request's door refuses both and neither (`operations.paired`)."""
     return default_environments(ctx) if req.all else list(dict.fromkeys(req.names))
 
 
@@ -189,9 +187,8 @@ class EnvResult(Model):
     status: Literal["done", "failed", "nothing to do", "not reached", "planned"] = Field(
         description="how its install ended; `not reached` when an earlier one failed; `planned` before it runs")
     state: str | None = Field(default=None, description="its state afterwards — before, while planned; none when not "
-                                                        "reached", json_schema_extra={"doc": "envs.md § 2.1"})
-    does: list[str] = Field(default_factory=list, description="what the install does to it, by its table's tasks",
-                            json_schema_extra={"doc": "envs.md § 2.2"})
+                                                        "reached")
+    does: list[str] = Field(default_factory=list, description="what the install does to it, by its table's tasks")
     describe: list[str] = Field(default_factory=list, description="each of those in words", title="what it does")
     log: str | None = Field(default=None, description="the folder of its install's log")
     validation: str | None = Field(default=None, description="the folder of its checks' log, when they ran")
@@ -204,8 +201,8 @@ class InstallOutcome(Outcome):
 
     @property
     def report(self) -> view.Report:
-        """Each environment's row headed by what the install does to it, in its tasks' sentences
-        (envs.md § 2.2)."""
+        """Each environment's row headed by what the install does to it, in its
+        tasks' sentences."""
         said = "planned" if self.status == "planned" else "installed" if self.ok() else \
             "failed" if self.status == "failed" else "not_ready"
         blocks = [view.Text(text=reports.line(ENV_INSTALL, said)), view.Table.of(
@@ -218,7 +215,7 @@ class InstallOutcome(Outcome):
 
 def _failed_checks(name: str, outcomes: list[CheckOutcome], ids: frozenset[str]) -> list[Issue]:
     """One finding for each of the checks ``ids`` that failed: its reason, and its log as the
-    file the person opens (core.md § 10)."""
+    file the person opens."""
     return [Issue(severity="error", code="check-failed", subject=name,
                   sentence=say("check {check} failed: {why}", check=o.id, why=Sentence.plain(o.reason or "")), file=o.log)
             for o in outcomes if o.outcome == "failed" and o.id in ids]
@@ -226,10 +223,9 @@ def _failed_checks(name: str, outcomes: list[CheckOutcome], ids: frozenset[str])
 
 def _killed(ctx: Context, name: str, steps: list[str]) -> Issue:
     """A step ended by SIGKILL, with what to do about where it ran, in the words its place's row of
-    `where.toml` gives (envs.md § 7.3): the install again, as the environment table's row gives it
-    for the state the killed step left it in — one source of a next step (framework.md § 3) —
-    inside an allocation first, at a place whose row names one, where the scheduler kind declares
-    its `interactive` command."""
+    `where.toml` gives: the install again, as the environment table's row gives it for the state
+    the killed step left it in — one source of a next step — inside an allocation first, at a
+    place whose row names one, where the scheduler kind declares its `interactive` command."""
     here = place(catalogue.schedulers(ctx), ctx.env)
     words = catalogue.where(ctx)[here.where]
     again = step(ctx, name, observe(ctx, name)[1], INSTALL)
@@ -271,9 +267,9 @@ def _install_basis(ctx: Context, name: str) -> dict:
 
 @dataclass(frozen=True)
 class Planned:
-    """What `install` does to one environment (envs.md §§ 2.2, 4.2): its tasks, by their names in its
-    table, each where its guard holds — the head of its part of the plan — their steps, and the
-    findings its plan carries."""
+    """What `install` does to one environment: its tasks, by their names in its table, each where its
+    guard holds — the head of its part of the plan — their steps, and the findings its
+    plan carries."""
 
     does: tuple[str, ...] = ()
     steps: tuple[Step, ...] = ()
@@ -282,12 +278,12 @@ class Planned:
 
 def _env_steps(ctx: Context, name: str, clean: bool, dev_tools: bool = False) -> Planned:
     """What `install` (or `install --clean`) does in the environment's state, where its table allows
-    it there (envs.md § 2.2): the tasks the table's `[does]` gives the state, each where its guard
-    holds over the facts the install observes — asked `--clean`, its last install resumable for this
-    fingerprint (§ 2.3), a package the projects declare that it lacks, asked ``dev_tools`` with an
-    opt-in item missing from the prefix the install leaves (core.md § 7) — each task's steps built by
-    its one function (`install.TASKS`, § 4.2). With them, the findings its plan carries: a build
-    without the flag naming the opt-in items it leaves out and the flag that puts them back."""
+    it there: the tasks the table's `[does]` gives the state, each where its guard holds over the
+    facts the install observes — asked `--clean`, its last install resumable for this fingerprint, a
+    package the projects declare that it lacks, asked ``dev_tools`` with an opt-in item missing from
+    the prefix the install leaves — each task's steps built by its one function (`install.TASKS`).
+    With them, the findings its plan carries: a build without the flag naming the opt-in items it
+    leaves out and the flag that puts them back."""
     f, state = observe(ctx, name)
     require(ctx, f, state, "install --clean" if clean else "install")
     fingerprint, finished = last_install(name)
@@ -308,7 +304,7 @@ def _env_steps(ctx: Context, name: str, clean: bool, dev_tools: bool = False) ->
 def left_out_of(ctx: Context, name: str) -> Issue:
     """That a build of ``name`` without `--with-dev-tools` leaves out its opt-in test tooling, each item
     named with its reason, and the step their table's row gives the tools such a build leaves, which
-    lack every one (`tools_steps`; envs.md § 3.7)."""
+    lack every one (`tools_steps`)."""
     items = opt_in_present(None, definition(ctx, name), frozenset(), frozenset())   # each item, as a prefix's are said
     return Issue(severity="info", code="opt-in-left-out", subject=name,
                  sentence=say("{name} is built without its developer tools: {items}", name=name,
@@ -319,7 +315,7 @@ def left_out_of(ctx: Context, name: str) -> Issue:
 def no_opt_in(ctx: Context, names: list[str]) -> UsageError | None:
     """What `--with-dev-tools` says of the environments ``names`` whose definitions declare no opt-in
     record, naming those that declare some, each with the step their tools' table gives them as they
-    stand (`tools_steps`; envs.md § 3.7): a
+    stand (`tools_steps`): a
     refusal for one named, a note of `--all`'s plan; none where each declares some."""
     envs = catalogue.environments(ctx)
     plain = [n for n in names if n in envs and not envs[n].opted_in]
@@ -339,7 +335,7 @@ def row(ctx: Context, name: str, plan: Plan, status: str, state: str | None) -> 
 
 
 @operation(ENV_INSTALL, result=InstallOutcome, subject="plan",
-           surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
+           surfaces=CLI_ALONE)   # it reads the shell it is typed in (`surfaces`)
 class EnvInstall:
     """Install environments, by name or with --all. An interrupted install resumes where it stopped; one already
     ready is left alone unless --clean."""
@@ -347,12 +343,12 @@ class EnvInstall:
     def plan(self, req: InstallRequest, ctx: Context) -> Plan:
         names = _requested(req, ctx)
         none = no_opt_in(ctx, names) if req.with_dev_tools else None
-        if none is not None and not req.all:       # with `all`, each that declares some takes them (§ 3.7)
+        if none is not None and not req.all:       # with `all`, each that declares some takes them
             raise none
         planned = {name: _env_steps(ctx, name, req.clean, req.with_dev_tools and definition(ctx, name).opted_in)
                    for name in names}
         under = {name: f"{name}: {'; '.join(sentences(ctx, name, planned[name].does))}" for name in names
-                 if planned[name].steps}   # each environment's steps beneath what is done to it (envs.md § 2.2)
+                 if planned[name].steps}   # each environment's steps beneath what is done to it
         steps = [s.model_copy(update={"id": f"{name}/{s.id}", "under": under[name]})
                  for name in names for s in planned[name].steps]
         validated = {s.id.split("/", 1)[0] for s in steps if s.id.endswith(f"/{install.VALIDATE}")}
@@ -368,8 +364,8 @@ class EnvInstall:
                     steps=tuple(steps), issues=[*unread, *said, *left_out])   # what each validate runs, shown with the plan
 
     def outcome(self, plan: Plan, ctx: Context) -> InstallOutcome:
-        """The outcome its plan foresees, `planned` (api.md § 3): each environment's row headed by what
-        the install does to it, in its tasks' sentences, its state as it is (envs.md § 2.2)."""
+        """The outcome its plan foresees, `planned`: each environment's row headed by what the install
+        does to it, in its tasks' sentences, its state as it is."""
         return InstallOutcome(plan=plan, status="planned", environments=[
             row(ctx, name, plan, "planned" if plan.holds["does"][name] else "nothing to do", basis["state"])
             for name, basis in plan.basis.items()])
@@ -394,13 +390,13 @@ class EnvInstall:
 
                 def do(step, where):
                     nonlocal outcomes, validated, t
-                    if step.id == install.VALIDATE:  # envs.md § 4.1: its own operation, shown under this step
+                    if step.id == install.VALIDATE:  # its own operation, shown under this step
                         ran, validated, outcomes = validation(
                             ctx, name, False, tuple(Step.model_validate(s) for s in plan.holds["checks"][name]),
                             observer)
                         return ran, validated  # done once every check ran, whatever its verdict
                     outcome, log = install.run_step(t, step, where, observer.note, observer.step_log)
-                    if step.id in install.MAKES:    # where the environment is now, asked of the manager (envs.md § 4.1)
+                    if step.id in install.MAKES:    # where the environment is now, asked of the manager
                         t = install.target(ctx, name)
                     if outcome == install.KILLED:
                         killed.append(step.id)
@@ -421,7 +417,7 @@ class EnvInstall:
 
 def failed_steps(e: "EnvResult") -> tuple[actions.Action, ...]:
     """What an install that failed offers for its environment, whatever state it left it in: the
-    command that reads what it did, step by step — a situation no state of its table is (api.md § 2.3)."""
+    command that reads what it did, step by step — a situation no state of its table is."""
     return (actions.command(ENV_LOG, name=e.name),)
 
 
@@ -430,8 +426,8 @@ def failed_steps(e: "EnvResult") -> tuple[actions.Action, ...]:
 def validation(ctx: Context, name: str, gpu: bool, plan_steps: tuple[Step, ...], observer
                ) -> tuple[str, Path, list[CheckOutcome]]:
     """The planned checks of the environment ``name`` run as their own operation
-    (`checks.run_validation`; envs.md § 6.5), against its check fingerprint and the results its
-    prefix holds as it starts."""
+    (`checks.run_validation`), against its check fingerprint and the results its prefix holds
+    as it starts."""
     f = facts(ctx, name)
     return checks.run_validation(ctx, checks.runner(ctx, name, definition(ctx, name)), f.check_fingerprint,
                                  f.checks, gpu, plan_steps, observer)
@@ -439,9 +435,8 @@ def validation(ctx: Context, name: str, gpu: bool, plan_steps: tuple[Step, ...],
 
 class ValidateOutcome(Outcome):
     name: str = Field(default="", description="the environment")
-    state: str | None = Field(default=None, description="its state afterwards", json_schema_extra={"doc": "envs.md § 2.1"})
-    gpu: Gpu | None = Field(default=None, description="whether its GPU checks passed, afterwards",
-                            json_schema_extra={"doc": "envs.md § 6.5"})
+    state: str | None = Field(default=None, description="its state afterwards")
+    gpu: Gpu | None = Field(default=None, description="whether its GPU checks passed, afterwards")
     outcomes: list[CheckOutcome] = Field(default_factory=list, description="each check's result")
 
     @property
@@ -456,7 +451,7 @@ class ValidateOutcome(Outcome):
 
 
 @operation(ENV_VALIDATE, result=ValidateOutcome, subject=lambda req: [layout.subject(req.name)],
-           surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
+           surfaces=CLI_ALONE)   # it reads the shell it is typed in (`surfaces`)
 class EnvValidate:
     """Run an environment's checks. Records whether it is ready on this machine."""
 
@@ -469,10 +464,10 @@ class EnvValidate:
         f, state = observe(ctx, req.name)
         env = definition(ctx, req.name)
         chosen = checks.selected(env, req.gpu)
-        if req.gpu and not any(c.device for c in chosen):  # envs.md § 6.5: nothing to run, whatever its state
-            family = catalogue.families(ctx).get(req.name)    # a plain environment's family (envs.md § 3.5)
+        if req.gpu and not any(c.device for c in chosen):  # nothing to run, whatever its state
+            family = catalogue.families(ctx).get(req.name)    # a plain environment's family
             gpu = family.gpu if family is not None else None
-            # each step as its environment's state allows it, else that state's install (envs.md § 2.2)
+            # each step as its environment's state allows it, else that state's install
             if gpu is not None:
                 gpu_state = observe(ctx, gpu)[1]
                 raise UsageError(say("{name} is built without CUDA; its GPU environment is {gpu}", name=req.name,
@@ -482,7 +477,7 @@ class EnvValidate:
             raise UsageError(say("{name} has no GPU check", name=req.name),
                              step(ctx, req.name, state, "validate") or step(ctx, req.name, state, INSTALL),
                              code="no-gpu-check", subject=req.name)
-        require(ctx, f, state, VALIDATE_GPU if req.gpu else "validate")  # envs.md § 2.2
+        require(ctx, f, state, VALIDATE_GPU if req.gpu else "validate")
         alone(req.name)
         return Plan(steps=tuple(checks.steps(checks.runner(ctx, req.name, env), chosen)))
 

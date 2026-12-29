@@ -1,4 +1,4 @@
-"""The `server` domain: serving the web application as a supervised process (web.md § 4).
+"""The `server` domain: serving the web application as a supervised process.
 
 It never imports the web package, as no domain imports a surface: the supervisor
 starts it as a child process, `python -m femkit.web`.

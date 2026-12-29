@@ -1,11 +1,11 @@
-# The page's design values (web.md § 10.1): every colour for both schemes, space, size, type, motion,
-# layer and layout value, each under its namespace. `schema docs` writes them into the page's
-# `tokens.css` as custom properties — `--color-*`, `--space-*`, `--size-*`, `--type-*`,
-# `--motion-*`, `--layer-*`, `--layout-*` — and no stylesheet or page code holds a value of these
-# kinds of its own. This is the one place a value changes; `schema check` loads it, and refuses a
-# colour that does not resolve, a pair of a text and its surface under WCAG AA, a space off the grid,
-# and a colour the page names that says not what it colours in the comment directly above it, its
-# help. A person's theme.toml is written in exactly this format and laid over it (web.md § 10.3).
+# The page's design values: every colour for both schemes, space, size, type, motion, layer and
+# layout value, each under its namespace. `schema docs` writes them into the page's `tokens.css`
+# as custom properties — `--color-*`, `--space-*`, `--size-*`, `--type-*`, `--motion-*`,
+# `--layer-*`, `--layout-*` — and no stylesheet or page code holds a value of these kinds of its
+# own. This is the one place a value changes; `schema check` loads it, and refuses a colour that
+# does not resolve, a pair of a text and its surface under WCAG AA, a space off the grid, and a
+# colour the page names that says not what it colours in the comment directly above it, its help.
+# A person's theme.toml is written in exactly this format and laid over it.
 
 # the version of this file's format
 schema = 3
@@ -191,7 +191,7 @@ info = { light = "blue-700", dark = "blue-300" }
 # a step done, and what went well
 ok = { light = "green-700", dark = "green-300" }
 
-# each block word's colour (web.md § 7.6): a block is coloured by its word alone
+# each block word's colour: a block is coloured by its word alone
 
 # a block whose word is up to date: nothing to do
 block-up-to-date = { light = "emerald-700", dark = "emerald-300" }
@@ -206,7 +206,7 @@ block-running = { light = "violet-700", dark = "violet-300" }
 # a block whose word is failed
 block-failed = { light = "red-700", dark = "red-300" }
 
-# each group of operations' accent (web.md §§ 8.1, 10.2): the groups read as separate bands
+# each group of operations' accent: the groups read as separate bands
 
 # the band of the project commands
 group-project = { light = "indigo-600", dark = "indigo-400" }
@@ -233,9 +233,8 @@ group-schema = { light = "rose-700", dark = "rose-300" }
 # the band of femkit's top-level commands: doctor
 group-femkit = { light = "teal-700", dark = "teal-300" }
 
-# each section's colour, worn on the title of a block of a part in it and of a stage made from it
-# (web.md § 7.6): the parts read as groups by colour, apart from the block words' hues a state badge
-# shows
+# each section's colour, worn on the title of a block of a part in it and of a stage made from it:
+# the parts read as groups by colour, apart from the block words' hues a state badge shows
 
 # a card of the Definitions section: a definition, a material
 section-definitions = { light = "amber-700", dark = "amber-300" }
@@ -250,7 +249,7 @@ section-study = { light = "indigo-600", dark = "indigo-400" }
 # a card of the Results section: an observables part, and the read and observe stages
 section-results = { light = "lime-700", dark = "lime-300" }
 
-# what a wire carries, its colour and its slots' (web.md § 7.6)
+# what a wire carries, its colour and its slots'
 
 # a wire carrying the project, and its slots
 wire-project = { light = "slate-500", dark = "slate-400" }
@@ -279,7 +278,7 @@ wire-solve = { light = "amber-700", dark = "amber-300" }
 # a wire carrying a solve's values in a standard form, or a translator, and its slots
 wire-form = { light = "emerald-700", dark = "emerald-300" }
 
-# the colours a box's tag takes on the blocks it holds, in turn (web.md § 7.6)
+# the colours a box's tag takes on the blocks it holds, in turn
 
 # the first box's tag on the blocks it holds: a case's
 tag-1 = { light = "indigo-600", dark = "indigo-400" }

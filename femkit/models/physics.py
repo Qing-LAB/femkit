@@ -1,7 +1,7 @@
-"""A physics, `physics/<p>.toml` (models.md § 3): a formulation family, what each dimension
-means for it, and the conditions and sources on named groups — the `models.physics` part schema
-and its check. A condition's and a source's parameters are the keys its kind lists in the
-formulation (models.md § 4.3), so their help is the formulation's: `keys` states them.
+"""A physics, `physics/<p>.toml`: a formulation family, what each dimension means for it, and
+the conditions and sources on named groups — the `models.physics` part schema and its check. A
+condition's and a source's parameters are the keys its kind lists in the formulation, so their
+help is the formulation's: `keys` states them.
 
 Its findings, each at the physics' key (what a study's pairing with a component finds at its keys
 is the study's check, `study.py`):
@@ -14,13 +14,13 @@ is the study's check, `study.py`):
 - `missing-parameter` (error), at the parameter: one its kind lists that is not stated;
 - `bad-quantity`, `wrong-dimension` (error), at the parameter: its value does not read — a text
   that names no definition, the table to write where it reads as one — or is not in its unit's
-  dimension (core.md § 11);
+  dimension;
 - and each name it cites that names no part (`parts.cited`).
 
 Which conditions fix the unknown itself (`fixes`), and which bodies a physics holds — such a condition
-standing on a body — are derived here once (`held`, models.md § 4.3); a group's level as a file writes its dimension
+standing on a body — are derived here once (`held`); a group's level as a file writes its dimension
 (`level`), none for one the frame holds no group of; and a group as a message calls it, in words
-(`called`, the stage programs' documents module's, translation.md § 4).
+(`called`, the stage programs' documents module's).
 """
 
 from __future__ import annotations
@@ -42,13 +42,13 @@ from femkit.projects.door import ProjectPart
 from femkit.projects.schemas import PartFile
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 PHYSICS_SECTION = "3-write-each-part.md#the-physics--physicsnametoml"
 
 
 class PhysicsCondition(Parameterized):
     """The condition on one group: its kind, one its formulation allows, and the parameters that
-    kind lists (models.md § 3)."""
+    kind lists."""
 
     kind: str = Field(description="which condition holds on the group",
                       json_schema_extra={"manual": PHYSICS_SECTION})
@@ -56,7 +56,7 @@ class PhysicsCondition(Parameterized):
 
 class PhysicsSource(Parameterized):
     """One source: its kind, one its formulation allows, the group it acts in or on, and the
-    parameters that kind lists (models.md § 3)."""
+    parameters that kind lists."""
 
     kind: str = Field(description="which source it is")
     on: str = as_reference("the group it acts in or on, by name", "group")
@@ -64,13 +64,13 @@ class PhysicsSource(Parameterized):
 
 class Physics(PartFile):
     """`physics/<p>.toml`: the physics stated on named groups, never on a component, so it serves
-    every component whose contract promises the groups it names (models.md § 3)."""
+    every component whose contract promises the groups it names."""
 
     formulation: str = Field(description="which equations it states",
-                             json_schema_extra={"doc": "models.md § 4", "manual": PHYSICS_SECTION})
+                             json_schema_extra={"manual": PHYSICS_SECTION})
     meaning: dict[str, str] = Field(default_factory=dict, description="what each dimension of a component means for "
                                     "it, keyed by the dimension",
-                                    json_schema_extra={"doc": "models.md § 3", "manual": PHYSICS_SECTION})
+                                    json_schema_extra={"manual": PHYSICS_SECTION})
     conditions: dict[str, PhysicsCondition] = as_reference(
         "the condition on each group that has one, keyed by its group", {"key": "group"}, default_factory=dict,
         extra={"manual": PHYSICS_SECTION})
@@ -91,21 +91,21 @@ def kinds(f: FormulationDefinition, table: str) -> dict[str, KindSpec]:
 
 def fixes(kind: str, f: FormulationDefinition) -> bool:
     """Whether a condition of ``kind`` fixes the unknown of ``f`` itself: its `defines` names the
-    unknown's symbol as its quantity (models.md § 4.3). Read from the formulation's declaration alone:
-    the one reading of which groups fix the unknown, which the bodies a physics holds (`held`) and the
-    solve's groups check take (geometry.md § 5.1, item 4)."""
+    unknown's symbol as its quantity. Read from the formulation's declaration alone: the one reading
+    of which groups fix the unknown, which the bodies a physics holds (`held`) and the solve's groups
+    check take."""
     declared = f.conditions.get(kind)
     return declared is not None and declared.defines.quantity == f.unknown.symbol
 
 
 def held(conditions: Mapping[str, Any], f: FormulationDefinition, groups: Mapping[str, Any],
          frame: Any) -> list[str]:
-    """The bodies a physics holds (models.md § 4.3; materials.md § 6), in the order its conditions
-    name them: each group of ``conditions`` — a physics' conditions by their groups, as its file or a
-    case holds them — whose kind fixes the unknown itself (`fixes`), and which is a body: a group of
-    ``groups``, each with its dimension, of the dimension of ``frame``. None where the frame's
-    dimension is not known. Read from the formulation's declaration alone: the one answer the
-    material findings, the cases and the writer input take."""
+    """The bodies a physics holds, in the order its conditions name them: each group of
+    ``conditions`` — a physics' conditions by their groups, as its file or a case holds them — whose
+    kind fixes the unknown itself (`fixes`), and which is a body: a group of ``groups``, each with
+    its dimension, of the dimension of ``frame``. None where the frame's dimension is not known. Read
+    from the formulation's declaration alone: the one answer the material findings, the cases and the
+    writer input take."""
     if frame is None:
         return []
     return [group for group, c in conditions.items()
@@ -120,13 +120,13 @@ def whole(dimension: Any) -> int:
 def level(dimension: Any, frame: Any) -> str | None:
     """The level of a group of ``dimension``, as a file or a case writes it, in a frame of ``frame``'s
     dimension (`documents.placed`): none for a dimension the frame holds no group of, which the
-    component's own finding names (`impossible-dimension`, geometry.md § 3)."""
+    component's own finding names (`impossible-dimension`)."""
     return documents.placed(whole(dimension), whole(frame))
 
 
 def called(dimension: Any, frame: Any) -> Sentence:
     """A group of ``dimension`` in a frame of ``frame``'s, as a message calls it, in words
-    (`documents.called`, translation.md § 4)."""
+    (`documents.called`)."""
     return Sentence.plain(documents.called(whole(dimension), whole(frame)))
 
 
@@ -140,14 +140,14 @@ def standing(kind: KindSpec, frame: Any) -> list[Sentence]:
 
 
 def keys(formulations: Mapping[str, FormulationDefinition], text: str) -> list[DeclaredKey]:
-    """The keys a physics' text holds that a declaration states, not its schema (core.md § 2; web.md
-    § 8.3): `formulation`, one of the declared families; and, for the formulation the text names,
-    each condition's and source's `kind`, one of its formulation's kinds, and each parameter its
-    kind lists, as the formulation states it — the page's help of a key linking its field's own
-    place in the manual, where it has one (`explained`). A kind is read from the text as it
-    writes it — set, or shown commented out — so an entry shown as an example has its keys too; an
-    entry whose kind the text does not write, or writes as none of the formulation's, holds each
-    parameter every kind listing it agrees on, if they do."""
+    """The keys a physics' text holds that a declaration states, not its schema: `formulation`, one
+    of the declared families; and, for the formulation the text names, each condition's and source's
+    `kind`, one of its formulation's kinds, and each parameter its kind lists, as the formulation
+    states it — the page's help of a key linking its field's own place in the manual, where it has
+    one (`explained`). A kind is read from the text as it writes it — set, or shown commented out —
+    so an entry shown as an example has its keys too; an entry whose kind the text does not write,
+    or writes as none of the formulation's, holds each parameter every kind listing it agrees on, if
+    they do."""
     written = written_keys(text)
     field = Physics.model_fields["formulation"]
     out = [DeclaredKey(("formulation",), field.description, values=tuple(formulations), required=field.is_required(),
@@ -179,7 +179,7 @@ def _stated(c: Checking, text: str) -> list[DeclaredKey]:
 
 
 def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
-    """The physics' own rules and its formulation's (models.md §§ 3–4)."""
+    """The physics' own rules and its formulation's."""
     data: Physics = part.data
     yield from cited(c, part)
     f = c.formulations.get(data.formulation)
@@ -230,5 +230,5 @@ def _entry(c: Checking, part: ProjectPart, at: tuple[str, str], noun: str, entry
                              f"in the dimension of {parameter.unit}", unit=parameter.unit)[1]
 
 
-KEY = "models.physics"   # the key the layout names this schema by (projects.md § 4)
+KEY = "models.physics"   # the key the layout names this schema by
 REGISTERS = Registration(schemas={KEY: Physics}, checks={KEY: check}, keys={KEY: _stated})

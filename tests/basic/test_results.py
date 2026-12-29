@@ -1,6 +1,6 @@
-"""`result show`'s report as a person reads it (models.md § 11.1): every case's results a row for each
-case, its observables columns, and one case's a row for each observable. Its values — a complex one,
-an array whole — are tested through the operation itself, in tests/basic/test_jobs.py."""
+"""`result show`'s report as a person reads it: every case's results a row for each case, its
+observables columns, and one case's a row for each observable. Its values — a complex one, an array
+whole — are tested through the operation itself, in tests/basic/test_jobs.py."""
 
 from __future__ import annotations
 
@@ -15,10 +15,7 @@ def test_every_cases_results_are_a_row_for_each_case_its_observables_columns_and
     """Fails if `result show` without a case shows a row for each observable of each case, rather than
     a row for each case — each observable a column of its own named by it, in the reading order, the
     cell under it written so it reads back as that case's value — or, for one case, anything but a
-    row for each of its observables (models.md § 11.1: "Without a case, it holds a row for each case
-    of the study the engine has solved: its point, as data, and each observable as a column named by
-    it, whose cell holds the observable's value in its unit"; web.md § 7.5: "A cell holds text its
-    report wrote ... each number is written by the one writer of a number")."""
+    row for each of its observables."""
     a, b = "a" * 64, "b" * 64
     held = {a: {"potential_centre": 0.5, "field_centre": 1.25}, b: {"potential_centre": 12345.5, "field_centre": 2e-05}}
     units = {"potential_centre": "V", "field_centre": "V/m"}
@@ -42,9 +39,7 @@ def test_every_cases_results_are_a_row_for_each_case_its_observables_columns_and
 def test_a_cell_holds_the_text_its_report_wrote_with_no_mark_of_the_command_lines_own():
     """Fails if a cell of `result show`'s tables — an array's dimensions in its value's place, a
     case's finding that its observables do not read — holds a value set apart in the command line's
-    own way, its backticks, which the page would show as they are (web.md § 7.5: "A cell holds text
-    its report wrote, or an `Action` ... No renderer writes a cell its own way: the command line
-    prints the text as it is, and the page draws it")."""
+    own way, its backticks, which the page would show as they are."""
     from femkit.core.issues import Issue
     from femkit.core.sentence import say
     a = "a" * 64

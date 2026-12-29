@@ -10,8 +10,8 @@ import { Sentence } from "../elements/Sentence";
 import * as documents from "../kernel/documents";
 import "./Documents.css";
 
-// The document viewer (web.md § 2.3), in a tab of its own: the repository's documents as a tree of
-// folders that open and close, and the one chosen, rendered. It only arranges: the tree and the
+// The document viewer, in a tab of its own: the repository's documents as a tree of folders
+// that open and close, and the one chosen, rendered. It only arranges: the tree and the
 // document are the server's.
 
 interface Folder { name: string; path: string; folders: Map<string, Folder>; files: string[] }

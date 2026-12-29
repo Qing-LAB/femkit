@@ -1,4 +1,4 @@
-"""The engine environment state machine and its operations' plans (envs.md §§ 2, 6.1, 7)."""
+"""The engine environment state machine and its operations' plans."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def passed(id_: str) -> CheckOutcome:
 
 def test_absent_and_incomplete_are_observed_from_the_managers_list_and_disk(tmp_path):
     """Fails if an environment the manager does not list, or one it lists without a readable
-    manifest, reads as anything but absent or incomplete (envs.md §§ 3.1, 2.1)."""
+    manifest, reads as anything but absent or incomplete."""
     assert state() == "absent" and facts(ctx(), NAME).prefix is None
     prefix = made(NAME)
     assert state() == "incomplete" and facts(ctx(), NAME).prefix == prefix
@@ -55,8 +55,8 @@ def test_absent_and_incomplete_are_observed_from_the_managers_list_and_disk(tmp_
 
 def test_a_manifest_in_a_prefix_the_manager_lists_that_is_no_manager_environment_is_broken():
     """Fails if a manifest alone makes wreckage look installed: a prefix the manager lists that holds
-    no folder a manager kind marks its environments with is the earlier tool's BROKEN, which femkit
-    never installs into nor removes, naming the folder for the person (envs.md § 2.1)."""
+    no folder a manager kind marks its environments with is `broken`: femkit never installs into it
+    nor removes it, naming the folder for the person."""
     wreck = kit.manager_root() / "envs" / "femkit-ngsolve"
     kit.listed(wreck)
     write_json(layout.manifest_file(wreck), {"install_fingerprint": "x", "lock_sha256": "0" * 64, "manager_kind": "conda",
@@ -80,8 +80,8 @@ def test_a_manifest_in_a_prefix_the_manager_lists_that_is_no_manager_environment
 ], ids=["outdated", "unchecked", "stale-checks", "cpu-never-ran", "failing", "gpu-failed", "gpu-not-run", "ready"])
 def test_installed_states_follow_the_fingerprints_and_every_cpu_check(setup, expected, gpu):
     """Fails if a changed definition, missing, stale or partial CPU check results, or a failed
-    CPU check do not decide the state as envs.md § 2.1 rules 7–10 say, or a device check —
-    failed or never asked for — makes an environment unusable (§ 6.5)."""
+    CPU check do not decide the state as the environment table's rules say, or a device
+    check — failed or never asked for — makes an environment unusable."""
     installed(CUDA, **setup)
     assert state(CUDA) == expected
     if expected in ("failing", "ready"):
@@ -92,7 +92,7 @@ def test_an_environment_is_looked_at_through_the_manager_named_and_as_the_manage
                                                                                                 tmp_path):
     """Fails if looking at an environment with no manager named does anything but refuse, naming the
     install script — no manager, no place to look — writes anything, or reads one built by a manager
-    as out of date because another is named now (envs.md §§ 6.1, 2.1, 8.1)."""
+    as out of date because another is named now."""
     installed(NAME, outcomes=[passed("cpu")])
     conda = Path(os.environ[manager_module.VARIABLE])
     kinds = catalogue.managers(ctx()).values()
@@ -113,7 +113,7 @@ def test_an_environment_is_looked_at_through_the_manager_named_and_as_the_manage
 def test_a_held_lock_reads_busy_and_refuses_every_action_naming_its_holder(manager):
     """Fails if a second command can act on an environment another holds, or is refused as a state
     that allows nothing instead of by the lock — `Busy`, naming the command that holds it and what
-    ends its hold (envs.md § 2.1 rule 1, § 2.2; core.md §§ 5, 9)."""
+    ends its hold."""
     other = hold(layout.subject(NAME), "alone")                     # another command, changing it
     try:
         assert state() == "busy"
@@ -130,7 +130,7 @@ def test_a_held_lock_reads_busy_and_refuses_every_action_naming_its_holder(manag
 def test_an_environment_in_use_stays_ready_and_refuses_what_needs_it_alone(manager):
     """Fails if a program holding an environment's lock shared — as a running web server holds
     `web`'s — makes it read busy, or lets install, clean or validate run under it instead of
-    refusing with what ends that use (envs.md § 2.1, web.md § 4)."""
+    refusing with what ends that use."""
     from femkit.core.errors import Busy
     user = hold(layout.subject(NAME), "shared")
     try:
@@ -149,7 +149,7 @@ def test_an_environment_in_use_stays_ready_and_refuses_what_needs_it_alone(manag
 
 def test_changing_the_cuda_targets_makes_a_cuda_build_outdated():
     """Fails if build.cuda_architectures does not enter the install fingerprint of an
-    environment with a CUDA build, or enters one without (envs.md § 6.1)."""
+    environment with a CUDA build, or enters one without."""
     installed(CUDA, outcomes=[passed("cpu"), passed("gpu")])
     installed(NAME, outcomes=[passed("cpu")])
     apply("config.set", key="build.cuda_architectures", value=["90"])
@@ -158,8 +158,7 @@ def test_changing_the_cuda_targets_makes_a_cuda_build_outdated():
 
 def test_install_never_discards_a_failing_build_on_its_own(manager):
     """Fails if `install` is planned for an environment whose CPU check failed, so a working build
-    would be discarded on its own, instead of refused, offering validate and install --clean
-    (envs.md § 2.2: "In `failing` it is refused, and offers `validate` and `install --clean`")."""
+    would be discarded on its own, instead of refused, offering validate and install --clean."""
     installed(NAME, outcomes=[CheckOutcome(id="cpu", outcome="failed")])
     assert state() == "failing"
     with refused(Refused, "not-allowed", NAME) as caught:
@@ -171,7 +170,7 @@ def test_install_never_discards_a_failing_build_on_its_own(manager):
 
 def test_clean_removes_the_environment_by_its_name_through_the_manager_while_holding_its_lock(manager):
     """Fails if clean's apply mistakes its own lock for another holder, or removes the environment
-    other than by the manager's declared command, by its name with the manager (envs.md §§ 3.1, 2.2, 7)."""
+    other than by the manager's declared command, by its name with the manager."""
     f = installed(NAME, outcomes=[passed("cpu")])
     outcome = apply("env.clean", name=NAME)
     assert outcome.status == "done" and not f.prefix.exists()
@@ -183,7 +182,7 @@ def test_clean_removes_the_environment_by_its_name_through_the_manager_while_hol
 def test_a_change_made_while_a_plan_is_read_is_seen_though_the_command_read_it_before(manager, tmp_path):
     """Fails if core checks a plan's basis again through the reads its invocation cached — what the
     manager listed of its environments among them: the environment moved while the person read the
-    plan, and clean would act on the old place (api.md § 3)."""
+    plan, and clean would act on the old place."""
     import shutil
     f = installed(NAME, outcomes=[passed("cpu")])
     op, plan, c = planned("env.clean", name=NAME)                  # the command line, waiting at "Proceed?"
@@ -197,7 +196,7 @@ def test_with_no_manager_handed_the_kinds_variables_are_read_in_the_kinds_declar
                                                                                          definitions):
     """Fails if femkit, handed no FEMKIT_ENV_MANAGER in a shell where both kinds' hooks set their
     variable, takes the manager by another order than the kinds' declared `order` — mamba first —
-    so a kind file that moves its place changes nothing (envs.md § 8.1)."""
+    so a kind file that moves its place changes nothing."""
     from femkit.envs.manager import named
     monkeypatch.delenv("FEMKIT_ENV_MANAGER")
     monkeypatch.setenv("MAMBA_EXE", "/opt/forge/bin/mamba")
@@ -210,8 +209,8 @@ def test_with_no_manager_handed_the_kinds_variables_are_read_in_the_kinds_declar
 def test_what_install_does_in_a_state_is_the_tasks_the_table_gives_it(definitions, manager):
     """Fails if what `install` does in a state comes from femkit's code, or from a next step's row
     run as code, instead of the tasks the environment's table gives that state, each where its
-    guard holds — in `unchecked`, validate; with `--clean`, discard the saved lock and build
-    (core.md § 7: `[tasks]`, `[does]`; envs.md § 2.2)."""
+    guard holds — in `unchecked`, validate; with `--clean`, discard the saved lock
+    and build."""
     installed(NAME)                                                               # unchecked
 
     def steps(**request) -> list[str]:
@@ -233,9 +232,7 @@ def test_what_install_does_to_an_environment_is_said_in_its_tables_sentences(def
     among them, in `env clean`'s plan too — is written in code rather than the environment table's
     `[tasks]` sentences, each `{name}` in one the environment's value, so a table that words them
     otherwise changes nothing; or if each environment's steps do not stand under those sentences
-    after its name — the words of its row — said once, none of its steps naming it again (core.md
-    § 7: "A plan's step that is one of these tasks reads its sentence here, never in code"; envs.md
-    §§ 2.2, 4.2; api.md § 3)."""
+    after its name — the words of its row — said once, none of its steps naming it again."""
     installed(NAME)                                                               # unchecked
     table = definitions / "states" / "environment.toml"
     for said, new in (("validate it: run its {checks} and record the results", "checks {name} here"),
@@ -243,7 +240,7 @@ def test_what_install_does_to_an_environment_is_said_in_its_tables_sentences(def
                       ("remove it, build it again, then validate it", "makes it anew"),
                       ("remove {managed}, at {folder}", "takes {managed} away")):
         rewrite(table, f'describe = "{said}"', f'describe = "{new}"')
-    checks, removal = f"checks `{NAME}` here", f"takes `femkit-{NAME}` away"   # each value set apart (core.md § 12)
+    checks, removal = f"checks `{NAME}` here", f"takes `femkit-{NAME}` away"   # each value set apart
     plan = planned("env.install", names=[NAME])[1]
     assert [(s.under, s.describe) for s in plan.steps] == [(f"{NAME}: {checks}", checks)]
     clean = planned("env.install", names=[NAME], clean=True)[1]
@@ -263,7 +260,7 @@ def test_what_install_does_to_an_environment_is_said_in_its_tables_sentences(def
 def test_a_removal_env_clean_runs_that_the_system_killed_is_killed(manager_doing):
     """Fails if `env clean` removes an environment outside the install's one door — its own command,
     its own run — so a removal ended by SIGKILL reads as an ordinary failure, rather than planning the
-    install's `remove` step and running it through `run_step` (envs.md §§ 2.3, 7)."""
+    install's `remove` step and running it through `run_step`."""
     manager_doing('  "remove --all") kill -9 $$ ;;')
     installed(NAME, outcomes=[passed("cpu")])                                     # ready
     outcome = apply("env.clean", name=NAME)
@@ -275,9 +272,7 @@ def test_what_clean_does_in_a_state_is_the_tasks_the_table_gives_it(definitions,
     """Fails if what `env clean` does in a state is read from the row that allows it there — whether
     the row names an operation — instead of the tasks the environment's table gives that state: its
     prefix removed where the state lists `remove`, nothing done where it does not, though the row
-    still allows the request (core.md § 7: "neither: the action is allowed, and asks nothing of a
-    person … what is done there is the machine's `[does]`"; "What code does in a state is never an
-    action"; envs.md § 2.2)."""
+    still allows the request."""
     installed(NAME, outcomes=[passed("cpu")])                                     # ready
     assert [s.id for s in planned("env.clean", name=NAME)[1].steps] == ["remove"]
     rewrite(definitions / "states" / "environment.toml",
@@ -295,9 +290,8 @@ def test_where_an_environment_may_not_be_used_each_step_offered_is_one_its_table
     prep` — goes on where that environment's state does not allow its use, or offers there a step
     its own table refuses in that state: anything but the install that makes an `absent` one ready,
     an `env install` written by hand for a `failing` one, whose working build install never
-    discards on its own, or any step of it for a `busy` one, which another command holds alone
-    (envs.md § 2.2: "One check, `envs.state.usable`, refuses any other state with that state's own
-    next steps"; web.md § 4; models.md § 3)."""
+    discards on its own, or any step of it for a `busy` one, which another command
+    holds alone."""
     name = "model_prep" if user in ("project.check", "study.prep") else "web"
     give_checks(name, [CPU])
     if name == "model_prep":                          # a computed definition: the project runs femkit's program there
@@ -335,8 +329,7 @@ def test_where_an_environment_may_not_be_used_each_step_offered_is_one_its_table
 def test_a_manager_and_its_environments_are_known_by_what_its_kind_file_declares(definitions, manager, monkeypatch):
     """Fails if femkit knows a prefix for a manager's environment, asks the manager where its
     environments are, or finds the manager in a shell where it is initialised, by a name of its own
-    code instead of what the manager's kind file declares (envs.md §§ 2.1, 3.1, 3.8,
-    8.1)."""
+    code instead of what the manager's kind file declares."""
     installed(NAME, outcomes=[passed("cpu")])                                     # it holds conda-meta/
     assert state() == "ready"
     for kind in catalogue.managers(ctx()):
@@ -360,7 +353,7 @@ def test_a_manager_and_its_environments_are_known_by_what_its_kind_file_declares
 
 def test_an_environment_is_observed_though_a_definition_of_another_kind_does_not_load(definitions):
     """Fails if a shipped definition that observing an environment does not need — a formulation —
-    makes every environment command refuse when it does not load (envs.md § 2.1)."""
+    makes every environment command refuse when it does not load."""
     (definitions / "formulations" / "broken.toml").write_text("this is = not TOML [")
     assert {r.name: r.state for r in run("env.list").rows}[NAME] == "absent"
 
@@ -387,8 +380,7 @@ def test_the_check_fingerprint_holds_no_file_of_femkits_code(manager, definition
     """Fails if femkit's code a check program travels with — the chain of modules its entry in
     `programs.toml` names, or the key a `command` check names its program by, each of which a newer
     femkit changes — enters an environment's check fingerprint, so the environment reads `unchecked`
-    after an update: femkit's code is kept by git, never fingerprinted (envs.md § 6.1: "A `command`
-    check is held without its program's key, which names femkit's code. No file of femkit's")."""
+    after an update: femkit's code is kept by git, never fingerprinted."""
     def fingerprints() -> dict[str, str]:
         return {name: facts(ctx(), name).check_fingerprint for name in ("gmsh", "elmer")}
 
@@ -399,7 +391,7 @@ def test_the_check_fingerprint_holds_no_file_of_femkits_code(manager, definition
 
 def test_whether_an_environment_provides_python_enters_its_install_fingerprint(definitions, manager):
     """Fails if a change to what an install's create solves — a tool environment that stops
-    providing Python, so its create adds no Python — leaves it read as built (envs.md § 6.1)."""
+    providing Python, so its create adds no Python — leaves it read as built."""
     before = facts(ctx(), "gmsh").install_fingerprint
     rewrite(definitions / "environments" / "gmsh.toml", 'executables = ["python", "gmsh"]', 'executables = ["gmsh"]')
     assert facts(ctx(), "gmsh").install_fingerprint != before
@@ -409,8 +401,7 @@ def test_a_pin_is_written_once_and_each_recipe_naming_its_list_follows_it(defini
     """Fails if Gmsh's pin is written in more than one recipe — Elmer's holding Gmsh by a copy of it —
     so moving it in `gmsh.toml` leaves `elmer` or its GPU environment solving the old one; or if
     moving it leaves their install fingerprints as they were, or moves that of an environment whose
-    recipe names no such list, `ngsolve`'s (envs.md § 3.2: "A pin is written once … moving a pin
-    rebuilds every environment that names the list")."""
+    recipe names no such list, `ngsolve`'s."""
     apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
     names = ("elmer", "elmer-cuda", "ngsolve")
     before = {n: facts(ctx(), n).install_fingerprint for n in names}
@@ -426,7 +417,7 @@ def test_a_pin_is_written_once_and_each_recipe_naming_its_list_follows_it(defini
 def test_the_launch_line_enters_the_check_fingerprint_of_an_environment_on_mpi(definitions, manager):
     """Fails if a change to the launch line of the MPI an environment runs on leaves its check
     results counting: the line starts each of its `command` checks on several ranks, so it decides
-    their verdicts (envs.md §§ 3.3, 6.1)."""
+    their verdicts."""
     before = facts(ctx(), NAME).check_fingerprint
     rewrite(definitions / "environments" / f"{NAME}.toml", 'launch = ["mpirun", "-np", "{ranks}"]',
             'launch = ["mpirun", "--bind-to", "none", "-np", "{ranks}"]')
@@ -439,7 +430,7 @@ def test_each_environment_is_the_managers_own_by_its_name_and_its_prefix_the_one
     manager keeps environments; if its prefix is formed, or taken from a listed prefix the manager
     does not name so — one made by its path elsewhere, whose last step only happens to be the name —
     whether the manager says its own name for each or only where it keeps them; or if two it names
-    so are taken for either (envs.md § 3.1)."""
+    so are taken for either."""
     plan = planned("env.install", names=["gmsh"])[1]
     (create,) = [s for s in plan.steps if s.id == "gmsh/create"]
     assert create.argv[1:5] == ("create", "-y", "-n", "femkit-gmsh") and "-p" not in create.argv
@@ -462,8 +453,8 @@ def test_each_environment_is_the_managers_own_by_its_name_and_its_prefix_the_one
 
 
 def started_clean(env: dict[str, str]) -> None:
-    """``env`` begins as the clean start declares (envs.md § 5): the person's own kept, nothing of
-    the outside, `PATH` the system's, no user site-packages, none of the manager's own variables set
+    """``env`` begins as the clean start declares: the person's own kept, nothing of the outside,
+    `PATH` the system's, no user site-packages, none of the manager's own variables set
     by femkit."""
     assert kit.kept(env), env
     assert not set(kit.POLLUTED) & set(env), kit.leaked(env)
@@ -475,7 +466,7 @@ def test_the_managers_own_commands_start_clean_and_run_as_the_person_set_it_up(m
     environments are — sees another active environment, outside Python, injected libraries or an
     outside toolchain, any `PATH` but the system's, or runs anywhere but as the person set the
     manager up: their home, their `.condarc`, their package cache, their list of environments, a
-    proxy they set (envs.md § 5)."""
+    proxy they set."""
     kit.polluted(monkeypatch)
     apply("env.install", names=["gmsh"])
     apply("env.clean", name="gmsh")
@@ -489,8 +480,7 @@ def test_the_persons_script_starts_clean_through_the_one_door(manager_doing, mon
                                                               tmp_path):
     """Fails if the person's `definitions.py`, run by femkit's program in `model_prep` for `project
     check`, starts with anything of the shell femkit was typed in but what the clean start passes,
-    or enters `model_prep` other than by the manager's own `run`, by its name (envs.md § 5;
-    models.md § 3)."""
+    or enters `model_prep` other than by the manager's own `run`, by its name."""
     seen = tmp_path / "definitions.env"
     log = manager_doing(f'  "run --no-capture-output") env > {seen}; echo \'{{"failures": [{{"definition": "half", '
                   '"point": null, "line": null, "reason": {"template": "the stand-in computes nothing", '
@@ -509,13 +499,13 @@ def test_the_persons_script_starts_clean_through_the_one_door(manager_doing, mon
     assert any(line.startswith("run --no-capture-output -n femkit-model_prep ") for line in log.read_text().splitlines())
 
 
-# ------------------------------------------------------------------ the earlier tool's presence states (envs.md § 2)
+# ------------------------------------------------------------------ the manager's list and its folders disagreeing
 
 def test_a_folder_of_its_name_the_manager_does_not_list_is_an_orphan_femkit_never_makes_over(manager):
     """Fails if a folder of an environment's name where the manager keeps environments, which it does
     not list as one — where its create would make it, and where its `run` would find it — reads as
     absent, so an install makes the environment over it; or if femkit says so without the folder and
-    its remedy (envs.md § 2; the earlier tool's ORPHAN)."""
+    its remedy."""
     folder = kit.manager_root() / "envs" / "femkit-ngsolve"
     folder.mkdir(parents=True)                                      # no conda-meta/: the manager lists none
     assert state() == "orphan" and facts(ctx(), NAME).orphan == folder
@@ -533,7 +523,7 @@ def test_a_folder_of_its_name_the_manager_does_not_list_is_an_orphan_femkit_neve
 def test_a_listed_folder_that_is_gone_is_a_ghost_made_afresh_only_when_asked(manager):
     """Fails if an environment the manager lists at a folder that is not there reads as absent or
     installed, if a plain install acts on it, or if `install --clean` removes before it makes it
-    afresh (envs.md § 2; the earlier tool's GHOST)."""
+    afresh."""
     gone = kit.listed(kit.manager_root() / "envs" / "femkit-gmsh")
     gone.rmdir()
     assert state("gmsh") == "ghost"
@@ -544,7 +534,7 @@ def test_a_listed_folder_that_is_gone_is_a_ghost_made_afresh_only_when_asked(man
     assert "gmsh/create" in steps and "gmsh/remove" not in steps
 
 
-# ------------------------------------------------------------------ the recipe decides (envs.md § 5)
+# ------------------------------------------------------------------ the recipe decides
 
 def condarc(settings: dict) -> Path:
     """The person's own settings, as the stand-in manager reads them (`kit.answering`): its file."""
@@ -559,8 +549,7 @@ def test_the_persons_settings_that_change_what_goes_in_are_set_aside_and_recorde
     channel alias or custom channels able to change what goes into an environment — each set aside
     by the kind's own flags, the channels exactly those `channels.txt` declares, in its order, each
     by its full address — or if what its manifest records does not say which of them were found,
-    and where (envs.md § 5.3: "Conda manages, the recipe decides"; "every channel is named by its
-    full address")."""
+    and where."""
     file = condarc({"pinned_packages": ["numpy<2"], "channel_alias": "https://mirror.example/conda",
                     "custom_channels": {"conda-forge": "https://mirror.example"}, "channels": ["defaults"]})
     plan = planned("env.install", names=["gmsh"])[1]
@@ -577,7 +566,7 @@ def test_a_setting_nothing_sets_aside_refuses_an_install_before_any_create(manag
     """Fails if an install goes on while a setting of the person's that nothing femkit's commands
     carry sets aside holds — conda refusing `--override-channels`, by which femkit names its own
     channels — instead of refusing before any create, naming the setting, its file and what to
-    change; or refuses one set harmlessly (envs.md § 5)."""
+    change; or refuses one set harmlessly."""
     file = condarc({"override_channels_enabled": held})
     if refuses:
         with refused(Refused, "setting-refused", str(file)) as caught:
@@ -589,7 +578,7 @@ def test_a_setting_nothing_sets_aside_refuses_an_install_before_any_create(manag
     assert not manager.exists() or not [l for l in manager.read_text().splitlines() if l.startswith("create")]
 
 
-# ------------------------------------------------------------------ a project's packages (envs.md § 3.6)
+# ------------------------------------------------------------------ a project's packages
 
 def test_a_project_package_femkits_recipe_holds_is_never_delivered_and_said_at_its_entry(manager, laplace):
     """Fails if a project's entry naming a package femkit's recipe declares or pins for an environment
@@ -597,8 +586,7 @@ def test_a_project_package_femkits_recipe_holds_is_never_delivered_and_said_at_i
     is delivered there, so a project could change femkit's environment; or if it is not said at that
     entry of the project file, an error for a version, which the recipe decides; or if an entry one
     environment's recipe holds — netCDF4, `toolbox`'s — is held back from another that takes the
-    list, `gmsh` (models.md § 2: "Such an entry is never delivered where a recipe holds it … It is
-    still delivered to each other environment that takes the list"; envs.md §§ 3.6, 5)."""
+    list, `gmsh`."""
     kit.packages_listed(laplace, '["numpy<2", "python", "scikit-image", "netcdf4"]')
     installed("toolbox", outcomes=[])
     installed("gmsh", outcomes=[])
@@ -616,8 +604,7 @@ def test_a_project_package_femkits_recipe_holds_is_never_delivered_and_said_at_i
 def test_env_list_and_doctor_say_what_a_project_added_is_to_be_delivered(manager, laplace):
     """Fails if, after a project adds a package, `env list` and `doctor` say nothing of it — the
     environment reads ready though a project's script would not find its module — or name another
-    step than `env install` of that environment, from the one answer of what it lacks (envs.md § 4.1,
-    6.1)."""
+    step than `env install` of that environment, from the one answer of what it lacks."""
     installed("toolbox", outcomes=[])
     assert {r.name: r.deliver for r in run("env.list").rows}["toolbox"] == []
     kit.packages_listed(laplace, '["scikit-image"]')

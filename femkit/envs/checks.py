@@ -1,10 +1,10 @@
-"""The generic check runner (envs.md §§ 6.2, 6.5).
+"""The generic check runner.
 
 It runs a check inside its environment, hands the output to the check's
 reader, compares the quantities with what the check expects, and judges the
 agreement groups. It knows no engine: a reader that understands one engine's
 output is that engine's, registered by its adapter, which the definitions'
-catalogue loads with the engine (`Engine.readers`; translation.md § 11).
+catalogue loads with the engine (`Engine.readers`).
 """
 
 from __future__ import annotations
@@ -37,10 +37,9 @@ LISTING = "ctest-list"  # the program that lists a `ctest` check's test (program
 @dataclass(frozen=True)
 class Runner:
     """Everything a check needs that is not in the check itself: the environment it runs in,
-    entered through the one door (envs.md § 5), and femkit's programs, `programs.toml`, by which
-    every check runs: a command check's own program by its key, a `ctest` or `pytest` check's run by
-    its kind's name, and CTest's listing of one test (envs.md §§ 5.2, 6.2); and the readers its checks
-    read by, each by its ID."""
+    entered through the one door, and femkit's programs, `programs.toml`, by which every check runs:
+    a command check's own program by its key, a `ctest` or `pytest` check's run by its kind's name,
+    and CTest's listing of one test; and the readers its checks read by, each by its ID."""
 
     name: str
     env: EnvironmentDefinition
@@ -52,7 +51,7 @@ class Runner:
     @property
     def prefix(self) -> Path:
         """Its prefix as the manager lists it, or — in a plan made before the environment exists —
-        `<prefix of femkit-NAME>`, which each check runs with the listed one in place of (envs.md § 4.1)."""
+        `<prefix of femkit-NAME>`, which each check runs with the listed one in place of."""
         return self.inside.prefix or layout.unmade(self.inside.managed)
 
 
@@ -60,7 +59,7 @@ def runner(ctx: Context, name: str, env: EnvironmentDefinition) -> Runner:
     """What runs the checks of the environment ``name``, defined as ``env``: entered as the manager
     lists it now; its checks read by the generic readers, then by those the adapter of the engine
     whose family it is of registers, as the catalogue loaded them — a tool environment has no engine,
-    and its checks name generic readers only (envs.md §§ 3.5, 3.6, 6.4; jobs.md § 1.3)."""
+    and its checks name generic readers only."""
     engine = catalogue.engine_in(ctx, name)
     own = catalogue.engines(ctx)[engine].readers if engine is not None else {}
     return Runner(name=name, env=env, engine=engine, readers={**own, **GENERIC}, inside=entered(ctx, name),
@@ -70,9 +69,9 @@ def runner(ctx: Context, name: str, env: EnvironmentDefinition) -> Runner:
 # ------------------------------------------------------------------ which checks
 
 def selected(env: EnvironmentDefinition, gpu: bool) -> list[Check]:
-    """What the user asked for (envs.md § 6.5): without ``gpu``, the checks without device = true;
-    with it, the device checks and every check sharing an agreement group with one, so each
-    group can be judged. Nothing here asks what the machine has."""
+    """What the user asked for: without ``gpu``, the checks without device = true; with it, the
+    device checks and every check sharing an agreement group with one, so each group can be
+    judged. Nothing here asks what the machine has."""
     if not gpu:
         return [c for c in env.checks if not c.device]
     groups = {c.agree for c in env.checks if c.device and c.agree}
@@ -89,7 +88,7 @@ def command(r: Runner, check: Check) -> tuple[str, ...]:
 
 
 def steps(r: Runner, checks: list[Check]) -> list[Step]:
-    """Each check with the command it runs and the step that records the verdicts (envs.md § 6.5)."""
+    """Each check with the command it runs and the step that records the verdicts."""
     out = [Step(id=f"check:{c.id}", describe=_describe(c), argv=command(r, c)) for c in checks]
     out.append(Step(id="record", describe="compare the checks that must agree, and record the results"))
     return out
@@ -105,8 +104,8 @@ def _describe(c: Check) -> str:
 # ------------------------------------------------------------------ running one check
 
 def _declared(r: Runner, check: Check) -> dict[str, str]:
-    """What a check runs with beside the clean start and the checkout (envs.md § 5): its
-    environment's declared thread and fixed variables."""
+    """What a check runs with beside the clean start and the checkout: its environment's
+    declared thread and fixed variables."""
     return {**{v: str(check.threads) for v in r.env.thread_variables}, **r.env.fixed_variables}
 
 
@@ -138,15 +137,15 @@ def _pytest_root(r: Runner, check: Check) -> tuple[Path, list[str]]:
 
 
 def _argv(r: Runner, check: Check, work: Path) -> list[str]:
-    """What a check runs, by its program in `programs.toml` (envs.md §§ 5.2, 6.2): a command check's
-    own, by its key, started as femkit starts its own programs (`dirs.femkit_argv`) — through the
-    launch line of the MPI its environment runs on, on several ranks (envs.md § 3.3); a `ctest`
-    check's test, or a `pytest` check's nodes, by its kind's run."""
+    """What a check runs, by its program in `programs.toml`: a command check's own, by its key,
+    started as femkit starts its own programs (`dirs.femkit_argv`) — through the launch line of the
+    MPI its environment runs on, on several ranks; a `ctest` check's test, or a `pytest` check's
+    nodes, by its kind's run."""
     if check.kind == "command":
         values = {"prefix": str(r.prefix), "work": str(work), "ranks": str(check.ranks), "threads": str(check.threads)}
         argv = dirs.femkit_argv(check.run[0], module_of(check.run[RUNS]),
                                 *(render(a, values) for a in check.run[RUNS + 1:]))
-        if check.ranks > 1:   # an environment on MPI alone loads with such a check (envs.md § 3.3)
+        if check.ranks > 1:   # an environment on MPI alone loads with such a check
             argv = [*toolchain.launch(r.env, check.ranks), *argv]
         return argv
     runs = r.programs[check.kind]
@@ -161,7 +160,7 @@ def _argv(r: Runner, check: Check, work: Path) -> list[str]:
 def run_check(r: Runner, check: Check, argv: tuple[str, ...], work: Path) -> CheckOutcome:
     """Run one check — the command its step carries, in its folder ``work`` — and judge it:
     passed, or failed with the reason. A device check where no GPU is allocated runs too, and
-    its own failure says so (envs.md § 6.5)."""
+    its own failure says so."""
     persist.make_folder(work)
     log = work / "check.log"
 
@@ -184,7 +183,7 @@ def run_check(r: Runner, check: Check, argv: tuple[str, ...], work: Path) -> Che
 
     def written(pattern: str) -> dict[str, bytes]:
         """What the check wrote in this run, read here for its reader: each file matching
-        ``pattern`` where it writes, no older than its start (envs.md § 6.4)."""
+        ``pattern`` where it writes, no older than its start."""
         found = sorted(p for p in outputs.glob(pattern) if p.is_file() and p.name != START_MARKER
                        and p.stat().st_mtime >= started)
         return {p.name: held for p in found if (held := persist.read_bytes(p)) is not None}
@@ -207,10 +206,9 @@ def _is_number(v) -> bool:
 
 
 def ran_as_asked(check: Check, quantities: dict) -> list[str]:
-    """Every way the run the reader reports differs from the one the check asks for, in words
-    (envs.md § 6.3): the ranks and threads it reports must be the check's own, and a check
-    on more than one must have them reported — its outcome proves what was asked ran
-    (framework.md § 4)."""
+    """Every way the run the reader reports differs from the one the check asks for, in
+    words: the ranks and threads it reports must be the check's own, and a check on more than
+    one must have them reported — its outcome proves what was asked ran."""
     problems = []
     for name in RUN_QUANTITIES:
         asked, reported = getattr(check, name), quantities.get(name)
@@ -222,7 +220,7 @@ def ran_as_asked(check: Check, quantities: dict) -> list[str]:
 
 
 def judge(expect: dict[str, Expectation], quantities: dict) -> list[str]:
-    """Every expectation the quantities break, in words; a missing quantity breaks it (envs.md § 6.3)."""
+    """Every expectation the quantities break, in words; a missing quantity breaks it."""
     problems = []
     for name, e in expect.items():
         if name not in quantities:
@@ -247,7 +245,7 @@ def _difference(a, b) -> float | None:
 
 
 def agree(env: EnvironmentDefinition, outcomes: dict[str, CheckOutcome]) -> dict[str, CheckOutcome]:
-    """Judge each agreement group among the checks in ``outcomes`` (envs.md § 6.3).
+    """Judge each agreement group among the checks in ``outcomes``.
 
     A group is judged when every member passed. A disagreement fails the group's device
     members when it has any — the CPU path is the reference — and every member otherwise.
@@ -290,9 +288,8 @@ def agree(env: EnvironmentDefinition, outcomes: dict[str, CheckOutcome]) -> dict
 def run_validation(ctx: Context, r: Runner, check_fingerprint: str, held: ChecksRecord | None, gpu: bool,
                    plan_steps: tuple[Step, ...], observer) -> tuple[str, Path, list[CheckOutcome]]:
     """Run the planned checks of ``r``'s environment as their own operation (its own event log),
-    then judge the agreement groups and write the check results (envs.md §§ 4.3, 6.5):
-    ``check_fingerprint`` its current check fingerprint, ``held`` the results its prefix holds, as
-    the caller observed them.
+    then judge the agreement groups and write the check results: ``check_fingerprint`` its current
+    check fingerprint, ``held`` the results its prefix holds, as the caller observed them.
 
     Every check runs, whatever the one before it gave, so the record covers them all: a
     check that fails is a finished step, its verdict in the results. The outcomes of the
@@ -318,7 +315,7 @@ def run_validation(ctx: Context, r: Runner, check_fingerprint: str, held: Checks
                 check_fingerprint=check_fingerprint, outcomes=recorded,
                 time=clock.stamp(ctx.now())).model_dump())
             return "done", None
-        check = by_id[step.id.split(":", 1)[1]]   # with the prefix the manager lists now (envs.md § 4.1)
+        check = by_id[step.id.split(":", 1)[1]]   # with the prefix the manager lists now
         outcome = run_check(r, check, command(r, check), where / check.id)
         ran[check.id] = outcome
         observer.note(f"verdict: {outcome.outcome}" + (f" -- {outcome.reason}" if outcome.reason else ""))

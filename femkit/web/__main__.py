@@ -1,6 +1,6 @@
-"""`python -m femkit.web`: the supervisor's child (web.md § 4). Started only by the
-supervisor, never by a person: it serves on the socket the supervisor opened, reads its
-token from the token file, and ends when its supervisor does."""
+"""`python -m femkit.web`: the supervisor's child. Started only by the supervisor,
+never by a person: it serves on the socket the supervisor opened, reads its token from
+the token file, and ends when its supervisor does."""
 
 from __future__ import annotations
 

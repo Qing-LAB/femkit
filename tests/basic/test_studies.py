@@ -1,7 +1,7 @@
-"""A study's cases (models.md § 5.3): one `case.json` per axis point, complete and exact, in the
-study's own folder, named by the SHA-256 of its canonical JSON — so two spellings of one value are
-one case of the study, and two studies never share one; refused while a part the study uses does
-not load or has a finding; listed
+"""A study's cases: one `case.json` per axis point, complete and exact, in the study's own folder,
+named by the SHA-256 of its canonical JSON — so two spellings of one value are one case of the
+study, and two studies never share one; refused while a part the study uses does not load or has a
+finding; listed
 under the study that made them, with whether `study prep` can make each study's cases now and why
 not. On copies of the templates."""
 
@@ -54,16 +54,16 @@ def written(folder: Path, study: str = "potential_distribution") -> dict[str, di
 
 def prepped(name: str = "laplace_square", study: str = "potential_distribution"):
     """`study prep` of the study for Elmer, on the machine `this_machine` records: its cases, its
-    stages and its solves' inputs written (workflow.md § 7)."""
+    stages and its solves' inputs written."""
     return kit.apply("study.prep", engine="elmer", project=name, study=study)
 
 
 def test_prep_writes_one_complete_case_per_point_named_by_its_content(laplace, this_machine):
     """Fails if `study prep` does not write the Laplace study's three cases in the study's own
-    folder, each `case.json` in the shape models.md § 5.3 states — every quantity exact, every
+    folder, each `case.json` in the one shape a case is written in — every quantity exact, every
     other number its exact text, every default written, nothing of the study's own beyond its
     numerics and each engine's own options — under the SHA-256 of its canonical JSON; or writes one
-    again (models.md § 5.3)."""
+    again."""
     outcome = prepped()
     cases_there = written(laplace)
     assert outcome.ok() and sorted(outcome.added) == sorted(cases_there) and len(cases_there) == 3
@@ -97,9 +97,8 @@ def test_prep_writes_one_complete_case_per_point_named_by_its_content(laplace, t
 
 def test_one_length_in_two_units_gives_one_case(tmp_path, this_machine):
     """Fails if a length an axis gives in nanometres and the same length another gives in
-    micrometres make two cases — a value held as it is spelled, or read through a binary float
-    (models.md § 2: "`{value = 500, unit = "nm"}` and `{value = 0.5, unit = "µm"}` give the same
-    ID"; core.md § 11)."""
+    micrometres make two cases — a value held as it is spelled, or read through a
+    binary float."""
     made = []
     for name, values, unit in (("a", "[500]", "nm"), ("b", "[0.5]", "µm")):
         folder = kit.copy_template(tmp_path / "projects", "laplace_square", name)
@@ -111,8 +110,7 @@ def test_one_length_in_two_units_gives_one_case(tmp_path, this_machine):
 
 def test_two_studies_of_one_content_each_write_their_own_cases(laplace, this_machine):
     """Fails if two studies whose cases have the same content share a case folder, or if
-    prepping one keeps, rather than writes, a case the other wrote (models.md § 5.3: "femkit never
-    shares a case between studies, so two studies of the same content each write their own")."""
+    prepping one keeps, rather than writes, a case the other wrote."""
     (laplace / "studies" / "again.toml").write_text((laplace / "studies" / "potential_distribution.toml").read_text())
     kit.rewrite(laplace / "project.toml", 'studies = ["potential_distribution"]',
                 'studies = ["potential_distribution", "again"]')
@@ -126,9 +124,8 @@ def test_two_studies_of_one_content_each_write_their_own_cases(laplace, this_mac
 
 def test_a_number_written_two_ways_gives_one_case_and_an_observable_none(tmp_path, this_machine):
     """Fails if a number's spelling — `0.5` or `5e-1`, a material's `1` or `1.0` —
-    changes a case's ID, if adding an observable does, or if a material's value does not
-    (models.md § 5.3: "So adding an observable changes no case ID"; "So `-1` and `-1.0` are one
-    value"; a material's value is among "The quantities")."""
+    changes a case's ID, if adding an observable does, or if a material's value
+    does not."""
     a = kit.copy_template(tmp_path / "projects", "laplace_square", "a")
     b = kit.copy_template(tmp_path / "projects", "laplace_square", "b")
     kit.rewrite(a / "mesh" / "uniform.toml", "# growth = 0.5", "growth = 0.5")
@@ -167,16 +164,7 @@ def test_a_study_with_findings_or_not_named_is_refused_and_nothing_is_written(re
     while a part the study uses, an observables part that reads it, or a translator serving it through
     another, or giving a form it needs beside another, has an error, or the project file does not name
     the study; or if a part that does not load, the project file and an observables part among them, is
-    refused otherwise than the one way the door refuses one (models.md § 5.3: "Prep is refused, naming
-    the part, while a part the study uses does not load, or `project check` has an error on one";
-    workflow.md § 7: "a part the study uses, an observables part that reads it, or a translator of the
-    project's that serves it (§ 2.4), has an error"; § 2.4: "It serves each study read by an
-    observables part that takes the form it gives"; models.md § 5.2: "An observables part whose file
-    does not load names no study it reads, since it names them in that file. So prep of every study
-    is refused while it does not load"; projects.md
-    § 3: "A component or study that the project file does not name is a finding: it is inert, and
-    never loaded into a case"; models.md § 13: "`UsageError` · `unloadable`, the door's one
-    refusal")."""
+    refused otherwise than the one way the door refuses one."""
     folder = request.getfixturevalue(project)
     kit.rewrite(folder / file, old, new)
     with kit.refused(UsageError if code == "unloadable" else Refused, code, subject):
@@ -199,13 +187,7 @@ def test_a_study_using_a_part_with_a_problem_needs_attention_naming_it_until_it_
     that part keeps its own state and its error; if `study list` and `case list` say `study prep` can
     make its cases, or say nothing of why not; if the study's card carries the part's error, or its
     state offers `study prep`; or if fixing the part does not give the study its own state back, with
-    its prep (models.md § 5.1: "A study that uses a broken part reads *needs attention*, and offers no
-    prep"; projects.md § 8: "`uses_errors`: it is a study, and a part it uses, an observables part
-    that reads it, or a translator of the project's that serves it, has an error on it"; models.md
-    § 5.2: "Each such study reads *needs attention*
-    meanwhile"; "An observables part whose file does not load names no study it reads"; projects.md § 8: "The error
-    stays on the part that has it, on that part's own card, and the study carries no copy of it. Once
-    the part is fixed, the study is in its own state again")."""
+    its prep."""
     folder = request.getfixturevalue(project)
     name, study = folder.name, "study:potential_distribution"
     text = (folder / file).read_text()
@@ -230,7 +212,7 @@ def test_case_list_shows_each_studys_cases_their_point_and_a_study_whose_cases_p
     """Fails if `case list` does not show each written case under its study, with its point and
     whether the study makes it now — one it no longer makes kept, with its point as its file holds
     it, exactly, its decimal where it has one, so the same value reads the same — or a study whose
-    cases `study prep` cannot make now, and why (models.md § 5.3, § 11.1; core.md § 11)."""
+    cases `study prep` cannot make now, and why."""
     prepped()
     study = by_name(kit.run("case.list", project="laplace_square"))["potential_distribution"]
     assert (study.name, study.makes, study.cases) == ("potential_distribution", True, 3)
@@ -252,7 +234,7 @@ def test_case_list_orders_a_studys_cases_by_their_point_as_the_study_lists_it(la
     """Fails if `case list` orders a study's cases otherwise than by their point — axis by axis as
     the study declares its axes, each value where the study lists it, neither by ID nor by value —
     those the study makes now first, then those it no longer makes in that order, a value it no
-    longer lists after those it does, by its value (models.md § 5.3)."""
+    longer lists after those it does, by its value."""
     size, side = "mesh:uniform:size", "project:definitions.side"
     study = laplace / "studies" / "potential_distribution.toml"
     kit.rewrite(study, f'[axes."{size}"]',                             # declared first, though it sorts last
@@ -277,8 +259,7 @@ def test_case_list_orders_a_studys_cases_by_their_point_as_the_study_lists_it(la
 
 def test_an_axis_value_out_of_its_recipes_range_is_a_finding_and_prep_makes_nothing(laplace, this_machine):
     """Fails if an axis giving a recipe's size a value its recipe's own rules refuse — 0 m — passes
-    `project check` and `study prep`, to fail only once the mesh step runs (models.md § 5.1: a
-    recipe's value "checked again by its own rules at that key"; mesh.md § 1)."""
+    `project check` and `study prep`, to fail only once the mesh step runs."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0]")
     issues = kit.run("project.check", project="laplace_square").issues
     assert [(i.code, i.label) for i in issues if i.severity == "error"] == [("bad-axis-value", "0 m")]
@@ -289,8 +270,7 @@ def test_an_axis_value_out_of_its_recipes_range_is_a_finding_and_prep_makes_noth
 def test_femkit_reads_and_writes_its_outputs_only_in_a_folder_the_layout_says_it_writes(laplace):
     """Fails if the door reads or writes one of femkit's own outputs outside the folders the
     layout declares femkit writes — over a file the person wrote — or writes one otherwise than
-    whole, as JSON (projects.md §§ 6, 7: "only this package ... opens a project's file, or writes
-    one"; "No file the person wrote")."""
+    whole, as JSON."""
     opened = kit.opened(laplace)
     assert door.read_output(opened, "cases/x/case.json") is None
     door.write_output(opened, "cases/x/case.json", {"b": 1, "a": [2]})
@@ -305,7 +285,7 @@ def test_femkit_reads_and_writes_its_outputs_only_in_a_folder_the_layout_says_it
     assert kit.tree(laplace) == before
 
 
-# ------------------------------------------------------------------ axes that step together (models.md § 5.1)
+# ------------------------------------------------------------------ axes that step together
 
 #: Two axes the Laplace study steps together, three values each: the side as built and the bias it
 #: was measured at.
@@ -327,8 +307,7 @@ def test_axes_that_step_together_make_as_many_cases_as_each_has_values_crossed_a
     """Fails if two axes a group steps together are crossed — nine cases where the n-th case takes
     each one's n-th value — or the group is not crossed as one axis with the others, at its first
     axis's place in the cases' order, which `case list` shows; the bias, which only the solve is
-    handed, making cases with the side the script reads (models.md § 5.1: "An axis that steps
-    together with one that makes cases makes cases too"; § 5.3)."""
+    handed, making cases with the side the script reads."""
     step_together(laplace, TOGETHER.replace("[together", '[axes."mesh:uniform:size"]\nvalues = [0.1, 0.2]\n'
                                                      'unit = "m"\n\n[together'))
     assert not [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]
@@ -351,7 +330,7 @@ def test_axes_that_step_together_make_as_many_cases_as_each_has_values_crossed_a
 def test_a_group_breaking_its_rule_is_a_finding_at_its_key_and_prep_makes_nothing(laplace, text, code, this_machine):
     """Fails if a group of axes stepping together that names an address no axis of the study has,
     an axis an earlier group names, or axes holding different numbers of values is not an error at
-    the group's key, `together.<name>`, which `study prep` refuses (models.md §§ 5.1, 13)."""
+    the group's key, `together.<name>`, which `study prep` refuses."""
     step_together(laplace, text)
     found = [(i.code, i.key) for i in kit.run("project.check", project="laplace_square").issues if i.code == code]
     assert found and found[0][1].startswith("together.")
@@ -359,7 +338,7 @@ def test_a_group_breaking_its_rule_is_a_finding_at_its_key_and_prep_makes_nothin
         prepped()
 
 
-# ------------------------------------------------------------------ an axis's values and its unit (models.md § 5.1)
+# ------------------------------------------------------------------ an axis's values and its unit
 
 def test_an_axis_states_its_values_as_plain_numbers_and_its_unit_once(laplace, this_machine):
     """Fails if an axis's values — plain numbers, its `unit` stated once — do not reach each case
@@ -367,10 +346,7 @@ def test_an_axis_states_its_values_as_plain_numbers_and_its_unit_once(laplace, t
     and 100.0 one case; a definition in its unit's dimension, a dimensionless numerics field as
     itself and a dataset by its name, none of which the geometry or the mesh is handed, each in the
     case's loop's sets, in order; or if `case list` does not show each size with its axis's unit
-    beside how many sets its case's loop holds (models.md § 5.1: "Its values are plain numbers, with
-    its `unit` stated once on the axis"; "Every other axis is its case's loop";
-    "femkit converts the values to what the varied field reads"; § 5.3: "So `-1` and `-1.0` are one
-    value"; core.md § 11)."""
+    beside how many sets its case's loop holds."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml",
                 f'values = [0.1, 0.05, 0.025]\n# {described(Axis.model_fields["unit"])}\nunit = "m"',
                 'values = [100, 100.0, 50]\nunit = "mm"\n\n[axes."project:definitions.bias"]\n'
@@ -398,10 +374,7 @@ def test_an_axis_states_its_values_as_plain_numbers_and_its_unit_once(laplace, t
 def test_an_axis_whose_unit_or_value_does_not_fit_what_it_varies_is_a_finding_at_its_key(laplace, axis, right):
     """Fails if an axis varying a length states a unit of another dimension — or gives a value as a
     text — and `project check` does not say so at its key, the unit what it varies is written in its
-    right value (models.md § 5.1: a recipe's value is "compared with the dimension of what the key
-    holds now"; core.md § 11: "No quantity is written as a text"; "A text where a quantity belongs
-    is a finding"). Neither code, `bad-axis-unit` nor `bad-axis-value`, is in models.md § 13's table
-    yet."""
+    right value."""
     study = laplace / "studies" / "potential_distribution.toml"
     text = study.read_text()
     start = text.index("values = [0.1")
@@ -416,8 +389,7 @@ def test_an_axis_whose_unit_or_value_does_not_fit_what_it_varies_is_a_finding_at
 
 def test_a_refusal_on_findings_carries_every_finding_it_rests_on(laplace, this_machine):
     """Fails if `study prep`, refused while parts its study uses have findings, carries only the first
-    of them, or none, so the person learns of them one at a time (core.md § 9: `Refusal.issues`, "the
-    findings it rests on")."""
+    of them, or none, so the person learns of them one at a time."""
     kit.rewrite(laplace / "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"')
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0]")
     errors = [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]

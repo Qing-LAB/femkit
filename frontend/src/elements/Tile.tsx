@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 import "./Tile.css";
 
-// A card to press (web.md § 9.2), a primitive: its icon, its name and the word beside it, its detail
-// beneath — pressed whole, or, where it carries what more may be done (`foot`, its actions), by its
-// head alone, those at its foot. `dashed`: one that starts something new.
+// A card to press, a primitive: its icon, its name and the word beside it, its detail beneath —
+// pressed whole, or, where it carries what more may be done (`foot`, its actions), by its head
+// alone, those at its foot. `dashed`: one that starts something new.
 
 export function Tile({ icon, name, word, detail, title, onPress, dashed, foot }: {
   icon?: string; name: ReactNode; word?: ReactNode; detail?: ReactNode; title?: string; onPress?: () => void;

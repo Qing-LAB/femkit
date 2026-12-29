@@ -1,4 +1,4 @@
-"""Where projects are, and how a command names one (projects.md § 1)."""
+"""Where projects are, and how a command names one."""
 
 from __future__ import annotations
 
@@ -43,8 +43,7 @@ def root(tmp_path) -> Path:
 def test_an_unset_root_is_refused_naming_the_setting_and_how_to_state_it(tmp_path):
     """Fails if, with `paths.projects` unset, finding or naming a project guesses a root instead of
     refusing as unstated, or the refusal does not offer the step its field's declaration chooses:
-    `config init`, which asks for it, since the key declares its question (projects.md § 1;
-    config.md § 3.2)."""
+    `config init`, which asks for it, since the key declares its question."""
     registry.operations()                # femkit's start: the verbs a settings step is built from, handed
     for call in (lambda c: location.root(c), lambda c: location.projects(c),
                  lambda c: location.locate(c, "bowtie", tmp_path), lambda c: location.locate(c, None, tmp_path)):
@@ -56,9 +55,7 @@ def test_an_unset_root_is_refused_naming_the_setting_and_how_to_state_it(tmp_pat
 def test_a_root_that_is_no_folder_is_refused_naming_project_new(tmp_path):
     """Fails if a projects root that does not exist, or is a file, is taken by `project list` as a
     root with no projects instead of refused, or the refusal does not name `project demos`, first,
-    and `project new`, which make the root, before the `config set` that states another (projects.md
-    § 1: "Every other command refuses a root that is no folder, and names both commands. `project
-    list`'s refusal offers `project demos` first")."""
+    and `project new`, which make the root, before the `config set` that states another."""
     (tmp_path / "a-file").write_text("")
     for stated in (tmp_path / "absent", tmp_path / "a-file"):
         set_root(stated)
@@ -72,7 +69,7 @@ def test_a_root_that_is_no_folder_is_refused_naming_project_new(tmp_path):
 def test_the_projects_are_listed_by_name_with_grouped_ones_and_nothing_else(root):
     """Fails if the listing misses a project in a group folder, names one otherwise than by its path
     from the root, or takes for a project the global library, a `.`-folder, a group with none, or a
-    project file inside another project's folder (projects.md § 1)."""
+    project file inside another project's folder."""
     (root / "My Project").mkdir()                                  # a name the rule cannot name: none to list,
     (root / "My Project" / "project.toml").write_text("")           # and no reason to refuse the others
     listed = location.projects(ctx())
@@ -83,8 +80,8 @@ def test_the_projects_are_listed_by_name_with_grouped_ones_and_nothing_else(root
 def test_the_folders_holding_a_global_library_are_the_layouts(root, definitions):
     """Fails if which folder at the root holds a global library — and so no project — is known
     otherwise than from the layout's kinds declared with a library: a library's folder renamed in
-    the layout is passed by under its new name, and the old one is a folder like any other
-    (projects.md §§ 1, 4: "The root's search for projects passes that folder by")."""
+    the layout is passed by under its new name, and the old one is a folder like
+    any other."""
     rewrite(definitions / "project" / "layout.toml", 'folder = "materials"', 'folder = "library"')
     make(root / "library" / "kept")
     assert [p.name for p in location.projects(ctx())] == ["bowtie", "groups/deep/er", "groups/dimer", "materials/old"]
@@ -92,7 +89,7 @@ def test_the_folders_holding_a_global_library_are_the_layouts(root, definitions)
 
 def test_a_project_is_named_by_its_path_from_the_root(root, tmp_path):
     """Fails if a project named by its path from the root, in a group or not, is not found there
-    — wherever the command runs (projects.md § 1)."""
+    — wherever the command runs."""
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     assert location.locate(ctx(), "bowtie", elsewhere) == Project(root, "bowtie")
@@ -102,7 +99,7 @@ def test_a_project_is_named_by_its_path_from_the_root(root, tmp_path):
 def test_with_none_named_the_project_is_the_folder_the_command_runs_in(root):
     """Fails if, with no project named, the project is not found from its own folder, from a folder
     deep inside it, or from a group's project; or if a project file inside a project's folder is
-    taken for a project of its own (projects.md § 1)."""
+    taken for a project of its own."""
     for cwd, name in [(root / "bowtie", "bowtie"), (root / "bowtie/studies/sweeps", "bowtie"),
                       (root / "bowtie/inner", "bowtie"), (root / "groups/deep/er", "groups/deep/er")]:
         assert location.locate(ctx(), None, cwd) == Project(root, name), cwd
@@ -110,9 +107,7 @@ def test_with_none_named_the_project_is_the_folder_the_command_runs_in(root):
 
 def test_a_root_stated_through_a_link_finds_the_project_a_command_runs_in(root, tmp_path):
     """Fails if a root stated through a symbolic link misses the project a command runs in — the
-    folder a process runs in is its real path (projects.md § 1: "A root stated through a link, as a
-    cluster's file systems often are, is compared by its real path, since the folder a command runs
-    in is one")."""
+    folder a process runs in is its real path."""
     link = tmp_path / "link"
     link.symlink_to(root)
     set_root(link)
@@ -123,8 +118,7 @@ def test_a_folder_in_no_project_is_refused(root, tmp_path):
     """Fails if, with no project named, a folder in no project — the root itself, a group, the
     global library, a `.`-folder, a folder the name rule cannot name, a folder outside the root —
     yields a project, or another refusal, instead of a refusal naming that folder and offering the
-    projects there, `project list` (projects.md §§ 1, 3: a project is named by its path from the
-    root; § 8: "the door's refusals carry theirs (`project list`)")."""
+    projects there, `project list`."""
     outside = tmp_path / "outside"
     make(outside)
     make(root / "groups" / "My Project")
@@ -138,8 +132,7 @@ def test_a_folder_in_no_project_is_refused(root, tmp_path):
 def test_a_name_with_no_project_is_refused(root):
     """Fails if a name that is no project — none there, a group, the global library, a project
     file inside another project's folder — yields a project instead of a refusal naming it and
-    offering the projects there, `project list` (projects.md § 1; § 8: "the door's refusals carry
-    theirs (`project list`)")."""
+    offering the projects there, `project list`."""
     for name in ("nothing", "groups", "materials", "materials/old", "bowtie/inner"):
         with refused(UsageError, "no-such-project", name) as caught:
             location.locate(ctx(), name, root)
@@ -148,7 +141,7 @@ def test_a_name_with_no_project_is_refused(root):
 
 def test_a_name_breaking_the_name_rule_is_refused(root):
     """Fails if a project's name that breaks the name rule — capitals, a step out of the root — is
-    looked for instead of refused (projects.md §§ 1, 3)."""
+    looked for instead of refused."""
     make(root / "Bowtie")
     make(root.parent / "escaped")
     for name in ("Bowtie", "../escaped"):
@@ -158,7 +151,7 @@ def test_a_name_breaking_the_name_rule_is_refused(root):
 
 def test_a_path_in_a_project_is_relative_and_stays_inside(root):
     """Fails if a path in a project is formed from an absolute path or one stepping out with `..`
-    — a project holding such a path would not move whole (projects.md § 1)."""
+    — a project holding such a path would not move whole."""
     project = location.locate(ctx(), "bowtie", root)
     assert project.path("studies/sweeps/gap_sweep.toml") == root / "bowtie/studies/sweeps/gap_sweep.toml"
     for bad in ("/etc/hosts", "../groups/dimer/project.toml", "studies/../../groups"):

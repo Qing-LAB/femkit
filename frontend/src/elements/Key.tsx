@@ -6,10 +6,10 @@ import { ManualPlace } from "./ManualPlace";
 import { Sentence } from "./Sentence";
 import "./Key.css";
 
-// One key a file may hold (web.md §§ 7.3, 8.3, 9.2): a `Field` of its node's keys — its path, its
-// sentence, whether it must be stated, its choices and units as its schema fragment states them, and
-// the manual's chapter and section that explain it — never a contract — as the text editor shows it
-// on hover and beside a suggestion. Its words are the server's.
+// One key a file may hold: a `Field` of its node's keys — its path, its sentence, whether it must
+// be stated, its choices and units as its schema fragment states them, and the manual's chapter and
+// section that explain it — never a contract — as the text editor shows it on hover and beside a
+// suggestion. Its words are the server's.
 
 /** A value of a fragment's closed list, as the file writes it. */
 export function written(v: unknown): string {

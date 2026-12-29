@@ -1,17 +1,17 @@
-# The states of one run (jobs.md § 5.2), observed from the facts femkit/jobs/runs.py, the run door,
-# gathers and names — the earlier tool's order of evidence: `ended_ok`, ended.json reading with
-# status 0; `ended_not_ok`, ended.json with another status, or not reading; `checked_passed`,
-# checked.json reading and passed; `checked_not_passed`, checked.json failed or not reading;
-# `checked`, checked.json there; `check_stated`, the run's own job.toml states a check (or does not
-# read); `outputs_exact`, outputs.json reading and recording exactly the outputs the run's own
-# job.toml lists, a folder by the files under it, one at least; `job_over`, the job's word says it is
-# over — gone.json, read or not; or, for a run started on another host, the start of its job it ran
-# in has ended: its end record or cut-off record, read or not, or its wall passed; `monitor_closed`,
-# the monitor's closing record in monitor.log; `wall_passed`, started with a wall, and its newest own write older than it. Silence is not death:
-# a run no rule above says is over is running. The first rule that holds gives the state. The rule of
-# `finished` is rule 1 of jobs.md § 5.2, whose one reader, the stage program
-# femkit/programs/stages/finished.py, codes it again for a run on its own; a basic test holds the two
-# to the same answers.
+# The states of one run, observed from the facts femkit/jobs/runs.py, the run door, gathers and names
+# — the evidence in the order the rules below weigh it: `ended_ok`, ended.json reading with status 0;
+# `ended_not_ok`, ended.json with another status, or not reading; `checked_passed`, checked.json
+# reading and passed; `checked_not_passed`, checked.json failed or not reading; `checked`,
+# checked.json there; `check_stated`, the run's own job.toml states a check (or does not read);
+# `outputs_exact`, outputs.json reading and recording exactly the outputs the run's own job.toml
+# lists, a folder by the files under it, one at least; `job_over`, the job's word says it is over —
+# gone.json, read or not; or, for a run started on another host, the start of its job it ran in has
+# ended: its end record or cut-off record, read or not, or its wall passed; `monitor_closed`, the
+# monitor's closing record in monitor.log; `wall_passed`, started with a wall, and its newest own
+# write older than it. Silence is not death: a run no rule above says is over is running. The first
+# rule that holds gives the state. The rule of `finished` has one reader, the stage program
+# femkit/programs/stages/finished.py, which codes it again for a run on its own; a basic test holds
+# the two to the same answers.
 
 [states]
 finished = "it ended with status 0 and passed its check, if it has one, which recorded exactly its outputs"
@@ -42,16 +42,15 @@ when = "wall_passed"
 state = "running"
 when = "otherwise"
 
-# Each state's word, the one its block shows (jobs.md § 5.5; web.md § 7.6).
+# Each state's word, the one its block shows.
 [shows]
 finished = "up to date"
 failed = "failed"
 running = "running"
 
-# What each state allows (jobs.md § 5.3): a stage runs again when its job is launched again — what
-# finished is kept, the rest runs — `{job}` the job folder that holds the run's stage, as the run's
-# own `prepared.json` names it; a run going, its job's cancel. Each run's stage folder, `{dir}`, shows
-# its runs.
+# What each state allows: a stage runs again when its job is launched again — what finished is kept,
+# the rest runs — `{job}` the job folder that holds the run's stage, as the run's own `prepared.json`
+# names it; a run going, its job's cancel. Each run's stage folder, `{dir}`, shows its runs.
 [actions.finished]
 status = { describe = "its runs and the files each left", operation = "job.status", request = { dir = "{dir}" } }
 

@@ -1,5 +1,5 @@
-# The states of a demo in the projects root, `demos/<template>` (projects.md § 7), observed from the
-# facts femkit/projects/demos.py gathers and names over its folder and its record, `.femkit/demo.json`:
+# The states of a demo in the projects root, `demos/<template>`, observed from the facts
+# femkit/projects/demos.py gathers and names over its folder and its record, `.femkit/demo.json`:
 # `there`, something is at its place; `recorded`, its record of femkit's copy reads, naming its
 # template; `edited`, a file in a place the layout declares as yours changed, added or gone since it
 # was placed — femkit's own outputs never counted; `stale`, femkit's template differs from the one
@@ -35,12 +35,12 @@ when = "stale"
 state = "current"
 when = "otherwise"
 
-# What each state allows (projects.md § 7): a demo placed is checked, copied, archived and uploaded
-# into as any project, and never renamed or removed — `project demos` alone places and replaces it; beside them
-# its own state's next step: `project demos` for one missing or out of date, `project demos
-# <template>` for one changed, which only naming it replaces. A folder that is no demo is yours, as
-# any project of yours: renamed out of the way, or moved to the trash. Each row is its state's own: a
-# table has no row for every state (core.md § 7).
+# What each state allows: a demo placed is checked, copied, archived and uploaded into as any project,
+# and never renamed or removed — `project demos` alone places and replaces it; beside them its own
+# state's next step: `project demos` for one missing or out of date, `project demos <template>` for one
+# changed, which only naming it replaces. A folder that is no demo is yours, as any project of yours:
+# renamed out of the way, or moved to the trash. Each row is its state's own: a table has no row for
+# every state.
 [actions.missing]
 place = { describe = "place the missing demos", operation = "project.demos" }
 
@@ -72,8 +72,8 @@ archive = { describe = "write it as one zip", operation = "project.archive", req
 upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
 check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
-# What a state says to what it does not allow (core.md § 7), its next steps the state's: a demo is
-# never renamed or removed. A folder that is no demo, yours, is never placed over or replaced: what
+# What a state says to what it does not allow, its next steps the state's: a demo is never renamed
+# or removed. A folder that is no demo, yours, is never placed over or replaced: what
 # `project demos` says of it, its next steps moving it out of the way.
 [refuses.not_a_demo]
 code = "not-a-demo"

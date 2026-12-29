@@ -9,11 +9,11 @@ import { drawnScheme } from "../kernel/scheme";
 import { renderer, RenderEnv } from "./markdown";
 import "./Document.css";
 
-// One of the repository's documents (web.md § 2.3), rendered as GitHub does — tables, code, math,
-// Mermaid diagrams — its links followed within the viewer, nothing able to reach beyond the
-// documents the server lists. A diagram's and a formula's styles reach the page through its object
-// model, never as inline style text (§ 5); one that cannot be drawn says so in the declaration's
-// words, `broken`, the drawing library's own message after them.
+// One of the repository's documents, rendered as GitHub does — tables, code, math, Mermaid
+// diagrams — its links followed within the viewer, nothing able to reach beyond the documents the
+// server lists. A diagram's and a formula's styles reach the page through its object model, never
+// as inline style text; one that cannot be drawn says so in the declaration's words, `broken`,
+// the drawing library's own message after them.
 
 async function decorate(root: HTMLElement, broken: string): Promise<void> {
   root.querySelectorAll<HTMLElement>(".math").forEach((el) => {

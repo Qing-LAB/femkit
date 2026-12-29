@@ -1,5 +1,4 @@
-"""femkit's home, `FEMKIT_HOME`, and every folder derived from it: one root (config.md § 2; core.md
-§§ 3, 5).
+"""femkit's home, `FEMKIT_HOME`, and every folder derived from it: one root.
 
 The install script's reading of the same rule is held to this one in tests/basic/test_entry.py.
 """
@@ -21,7 +20,7 @@ def test_every_folder_of_femkits_derives_from_its_one_home(tmp_path, monkeypatch
     """Fails if a folder femkit writes on its own account — settings, locks, cache, logs, a server's
     runtime files — is chosen apart from the home, so one femkit's folders could be split between two
     places again; if an empty `FEMKIT_HOME` is not taken as unset, the default not
-    `~/.local/share/femkit`, or `~` not expanded (config.md § 2; ADR 0028 decision 1)."""
+    `~/.local/share/femkit`, or `~` not expanded."""
     def held(home: Path) -> None:
         assert dirs.home() == home
         for folder in (dirs.config_dir(), dirs.locks_dir(), dirs.cache_dir(), dirs.state_dir(),
@@ -38,7 +37,7 @@ def test_every_folder_of_femkits_derives_from_its_one_home(tmp_path, monkeypatch
 
 def test_a_relative_home_is_refused_naming_its_variable(monkeypatch):
     """Fails if `FEMKIT_HOME` naming a relative path is taken from the folder a command runs in, so
-    two commands typed in two folders would write two homes (config.md § 2: `dirs.folder_from`)."""
+    two commands typed in two folders would write two homes."""
     monkeypatch.setenv("FEMKIT_HOME", "relative/home")
     with refused(UsageError, "not-absolute", "FEMKIT_HOME"):
         run("config.path")
@@ -49,7 +48,7 @@ def test_a_relative_home_is_refused_naming_its_variable(monkeypatch):
 ])
 def test_schema_check_holds_the_home_rule_to_its_model_at_its_key(definitions, old, new, where, said):
     """Fails if `schema check` passes a home rule that breaks its model — a folder of the home
-    missing — so a command would first meet it while it reads the home (config.md § 2; core.md § 3)."""
+    missing — so a command would first meet it while it reads the home."""
     from tests import kit
     kit.rewrite(definitions / homerule.FILE, old, new)
     result = run("schema.check")
@@ -62,8 +61,7 @@ def test_schema_check_holds_the_home_rule_to_its_model_at_its_key(definitions, o
 def test_git_keeps_out_every_folder_of_a_home_pointed_into_the_checkout():
     """Fails if a folder of femkit's home, as `home.toml` names it, is not ignored by git where
     `FEMKIT_HOME` points into the checkout — a server's access token in `run/`, a lock, a setting
-    or a log would become a source file (PROJECT_CONTRACT.md § 2: `.gitignore` owns "the folders
-    of femkit's home as `femkit/data/home.toml` names them")."""
+    or a log would become a source file."""
     import subprocess
     places = dirs.rule().folders.model_dump().values()
     found = subprocess.run(["git", "check-ignore", "--stdin", "-v", "-n"], cwd=paths.checkout(), capture_output=True,
@@ -77,9 +75,7 @@ def test_git_keeps_none_of_what_femkit_generates_but_the_install_scripts_data():
     """Fails if git would keep a file femkit writes again from its own source where it is used —
     a format page, one of the page's generated inputs, the built page — so a copy older than its
     source could be committed and mislead; or if it ignores the install script's data, which the
-    script reads before femkit can write it, and which git alone puts on a new machine
-    (testing.md § 3: "A test asks git whether it ignores every path femkit generates but the install
-    script's data, so none is kept by mistake"; framework.md § 5; PROJECT_CONTRACT.md § 2)."""
+    script reads before femkit can write it, and which git alone puts on a new machine."""
     import subprocess
     from femkit import reference, registry
     from femkit.envs.control import SCRIPT_DATA

@@ -1,8 +1,8 @@
 """CUDA helpers for device check programs, through NVIDIA's runtime bindings.
 
 They report the device a check ran on and prove its data lived there. They
-decide nothing about whether a check runs: that is the user's request
-(envs.md § 6.5).
+decide nothing about whether a check runs: that is the
+user's request.
 """
 
 from __future__ import annotations

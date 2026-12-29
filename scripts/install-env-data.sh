@@ -1,4 +1,4 @@
-# What scripts/install-env.sh reads of femkit's declarations (envs.md § 8), written by
+# What scripts/install-env.sh reads of femkit's declarations, written by
 # `femkit schema docs` from them; a basic test fails when it is not what they give now.
 
 # The variable that hands femkit the manager found.
@@ -51,7 +51,7 @@ KIND_1_CHANNEL=(-c 'https://conda.anaconda.org/{channel}')
 KIND_1_FROM_FILE=(--file '{file}')
 KIND_1_REMOVE=('{exe}' remove --all -y -n '{name}' --override-channels)
 KIND_1_CHANNELS_NAMED=(create_from_lock remove)
-# The clean start every manager command begins from (envs.md § 5.1), a line each.
+# The clean start every manager command begins from, a line each.
 CLEAN_START=(
     'for exported in $(compgen -e); do'
     '  case "$exported" in'
@@ -70,7 +70,7 @@ CLEAN_START=(
     'export PYTHONNOUSERSITE=1'
     'export PYTHONDONTWRITEBYTECODE=1'
 )
-# What femkit's own process sheds of the shell it is typed in (envs.md § 5.5), a line each.
+# What femkit's own process sheds of the shell it is typed in, a line each.
 FEMKIT_SHEDS=(
     'unset LD_PRELOAD 2>/dev/null || true'
 )

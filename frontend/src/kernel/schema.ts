@@ -1,5 +1,5 @@
-// Reading a JSON schema fragment, as the server writes it (web.md § 7.3): what kind of input a
-// value takes. One home for the operation forms and the model's fields alike.
+// Reading a JSON schema fragment, as the server writes it: what kind of input a value takes.
+// One home for the operation forms and the model's fields alike.
 
 export type Schema = Record<string, any>;
 
@@ -28,8 +28,8 @@ export function optional(schema: Schema, root: Schema = {}): { inner: Schema; op
 export type Kind = "fixed" | "choice" | "boolean" | "integer" | "number" | "text" | "list" | "record" | "map" | "json"
   | "upload";
 
-/** What input a value takes: a file the person picks (an upload, api.md § 2.3), held (a const), a choice
- *  of a closed list, a number, a text, a list of these, a record of fields, or JSON as the last resort. */
+/** What input a value takes: a file the person picks (an upload), held (a const), a choice of a closed
+ *  list, a number, a text, a list of these, a record of fields, or JSON as the last resort. */
 export function kindOf(schema: Schema, root: Schema = {}): Kind {
   const s = resolve(schema, root);
   if (s.upload === true) return "upload";

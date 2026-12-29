@@ -1,15 +1,15 @@
-"""Launching a job (jobs.md § 5), and cancelling one (§ 5.4), on a machine without a scheduler; a
-scheduler's submission, query and cancel are plan § 4, M4.
+"""Launching a job, and cancelling one, on a machine without a scheduler; a scheduler's
+submission, query and cancel are not built yet.
 
-A job is the unit you launch (§ 5.3): `job launch JOB` names a job folder, asks the job's state
-table what its launch does there — refused in its state's words where it allows none — and starts
-the job's own script, `job.sh`, from the clean start (envs.md § 5.1), which passes femkit's own
-variables: in the background, in a session of its own, or waited on, in the launch's own process
-group. It fills no run: each stage's run script opens its own run, and the opener links what it
-takes (§§ 4, 4.1). `--wall` restates the job's wall for this launch alone, as `FEMKIT_WALL_S` in
-`job.sh`'s environment; `--from RUN` and `--cold` are passed on to `job.sh`. Then the launch writes
-the job's address (§ 5.4). Everything is decided first (`launching`, `cancelling`) and done after,
-so a refusal leaves every folder as it was.
+A job is the unit you launch: `job launch JOB` names a job folder, asks the job's state table
+what its launch does there — refused in its state's words where it allows none — and starts the
+job's own script, `job.sh`, from the clean start, which passes femkit's own variables: in the
+background, in a session of its own, or waited on, in the launch's own process group. It fills no
+run: each stage's run script opens its own run, and the opener links what it takes. `--wall`
+restates the job's wall for this launch alone, as `FEMKIT_WALL_S` in `job.sh`'s environment;
+`--from RUN` and `--cold` are passed on to `job.sh`. Then the launch writes the job's address.
+Everything is decided first (`launching`, `cancelling`) and done after, so a refusal leaves every
+folder as it was.
 """
 
 from __future__ import annotations
@@ -33,16 +33,15 @@ from femkit.jobs.request import JobRequest, wall_seconds
 from femkit.jobs.requests import JOB_LIST, JOB_STATUS, LOCAL, CancelRequest, LaunchRequest
 
 #: How long a launch waited on and stopped at its terminal waits for the job to close: twice the
-#: run script's own wait for its monitor (jobs.md § 5).
+#: run script's own wait for its monitor.
 CLOSE = 2 * MONITOR_CLOSE
 
 
 def requested(ctx: Context, named: str, job: bool = True) -> tuple[Path, JobRequest, folder.RunFolder]:
-    """The folder ``named`` names, its request and its opened run folder (jobs.md § 1): a job's
-    folder, where ``job`` asks one, else a stage's or a job's; refused, `no-request`, where there is
-    none there — for a job, a stage's folder among them: a stage is launched by its job (jobs.md §§ 5,
-    5.3, 5.4). The one refusal of a folder with no request, which `job launch`, `job cancel` and `job
-    status` share."""
+    """The folder ``named`` names, its request and its opened run folder: a job's folder, where
+    ``job`` asks one, else a stage's or a job's; refused, `no-request`, where there is none there —
+    for a job, a stage's folder among them: a stage is launched by its job. The one refusal of a
+    folder with no request, which `job launch`, `job cancel` and `job status` share."""
     named_folder = Path(named).resolve()
     files = layout.read_once(ctx)
     rf = folder.of(ctx, named_folder)
@@ -70,8 +69,8 @@ class Launching:
 
 def taken_from(rf: folder.RunFolder, job_folder: Path) -> list[Path]:
     """Each stage folder the job in ``job_folder`` takes from, by its full path: the first folder each share
-    of each of its stages takes from (jobs.md § 2), each request as its opened run folder ``rf`` read
-    it; a `DefinitionError` where one does not load."""
+    of each of its stages takes from, each request as its opened run folder ``rf`` read it; a
+    `DefinitionError` where one does not load."""
     out: list[Path] = []
     for s in rf.request(job_folder).stages or ():
         stage = (job_folder / s).resolve()
@@ -84,9 +83,9 @@ def taken_from(rf: folder.RunFolder, job_folder: Path) -> list[Path]:
 
 
 def launching(ctx: Context, req: LaunchRequest) -> Launching:
-    """What `job launch` starts for the job ``req.job`` (jobs.md § 5), refused whole before anything
-    is written: no job folder there; a state whose table allows no launch — with `--cold`, none with
-    it, a job every stage of which finished allowing one — in its own words; a
+    """What `job launch` starts for the job ``req.job``, refused whole before anything is written:
+    no job folder there; a state whose table allows no launch — with `--cold`, none with it, a job
+    every stage of which finished allowing one — in its own words; a
     scheduler femkit does not know, or one it cannot submit to yet; another machine's job; `--from`
     naming no run of a stage the job takes from — one not finished is a warning."""
     job_folder, prepared, rf = requested(ctx, req.job)
@@ -128,7 +127,7 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
                              subject=option)
         out.frm = frm
         named = folder.of(ctx, frm.parent).run(frm)
-        if not named.finished:                       # the one reader of "finished" (jobs.md § 5.2)
+        if not named.finished:                       # the one reader of "finished"
             out.warnings.append(Issue(severity="warning", code="from-unfinished", subject=option,
                                       sentence=say("{run} is {state}, not finished: its files are taken as it is",
                                                    run=frm, state=named.state.value)))
@@ -144,8 +143,8 @@ def argv(ctx: Context, l: Launching) -> list[str]:
 
 
 def environment(ctx: Context, l: Launching) -> dict[str, str]:
-    """What `job.sh` is started in: the clean start (envs.md § 5.1), which passes femkit's own
-    variables, with the wall restated for this launch alone, `FEMKIT_WALL_S` (jobs.md § 5)."""
+    """What `job.sh` is started in: the clean start, which passes femkit's own variables, with
+    the wall restated for this launch alone, `FEMKIT_WALL_S`."""
     env = clean(ctx)
     if l.wall is not None:
         env[WALL] = str(wall_seconds(l.wall))
@@ -163,7 +162,7 @@ class LaunchStarted:
 
 def start(ctx: Context, l: Launching, foreground: bool) -> LaunchStarted:
     """The job's script started in its folder — in the background in a session of its own, or waited
-    on in this launch's own process group — then the job's address (jobs.md § 5.4)."""
+    on in this launch's own process group — then the job's address."""
     child = None
     if foreground:
         child = process.Child.start(argv(ctx, l), env=environment(ctx, l), cwd=l.folder, own_group=False)
@@ -181,7 +180,7 @@ def waited(ctx: Context, s: LaunchStarted, job_folder: Path) -> tuple[Context, s
     """A job waited on, to its end: the context it was read in, the job seen once, by its opened run
     folder in that context, whether it closed, and whether every stage finished. Stopped at its
     terminal, it waits up to twice the run script's 10 seconds for the job to close; a job not
-    closed by then keeps its address for `job list` (jobs.md § 5)."""
+    closed by then keeps its address for `job list`."""
     closed = True
     try:
         s.child.wait()
@@ -197,7 +196,7 @@ def waited(ctx: Context, s: LaunchStarted, job_folder: Path) -> tuple[Context, s
     return now, seen, closed, seen.facts.all_finished
 
 
-# ------------------------------------------------------------------ cancel (jobs.md § 5.4)
+# ------------------------------------------------------------------ cancel
 
 @dataclass
 class Cancelling:
@@ -211,13 +210,13 @@ class Cancelling:
 
 
 def cancelling(ctx: Context, req: CancelRequest) -> Cancelling:
-    """The job the job folder ``req.job`` names, by the one test of a job going (jobs.md §§ 5.1,
-    5.4): its newest start record, or, before that is written, the address its launch wrote. Refused
-    for no job folder there; a job not going, in its state's words — one whose newest start has its
-    end record or its cut-off record among them, wherever it was started, or, started on another host,
-    whose wall has passed; one started on another host, whose newest start has neither, its wall not
-    passed; one waited on, stopped at its terminal; a start record that does
-    not read; a process that is not the one its start record names."""
+    """The job the job folder ``req.job`` names, by the one test of a job going: its newest start
+    record, or, before that is written, the address its launch wrote. Refused for no job folder there;
+    a job not going, in its state's words — one whose newest start has its end record or its cut-off
+    record among them, wherever it was started, or, started on another host, whose wall has passed;
+    one started on another host, whose newest start has neither, its wall not passed; one waited on,
+    stopped at its terminal; a start record that does not read; a process that is not the one its
+    start record names."""
     job_folder, request, rf = requested(ctx, req.job)
     g = folder.going(ctx, job_folder)
     if g.file is not None and g.started is None and not g.ended:

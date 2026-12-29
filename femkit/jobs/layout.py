@@ -1,9 +1,9 @@
-"""The one catalogue of every file of a stage folder, a job folder and a run (jobs.md § 1.1):
+"""The one catalogue of every file of a stage folder, a job folder and a run:
 `femkit/data/jobs/files.toml`, read here and nowhere else, once per invocation through its context
 (`read_once`). Every name the jobs domain writes or reads — the request, the run script, `job.sh`,
 each record of a run and each start of a job — is the catalogue's, looked up by its role; nothing
 here or in the domain spells one a second time. Beside the files it holds what the scripts say when
-they stop (`[stops]`), and the lines a job ends with (`[next]`, `[closing]`, jobs.md § 1.2).
+they stop (`[stops]`), and the lines a job ends with (`[next]`, `[closing]`).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from femkit.core.schema import DefinitionError, Model, key_path, load_toml, refu
 from femkit.core.sentence import parsed, say
 from femkit.programs import documents
 
-FILE = Path("jobs") / "files.toml"   # under the shipped definitions (definitions.md § 1)
+FILE = Path("jobs") / "files.toml"   # under the shipped definitions
 WHERE = Literal["stage", "job", "run"]
 #: How the catalogue writes a numbered file's name — a run's folder, a job's start: each `N` one digit
 #: of its number.
@@ -39,13 +39,12 @@ class FileRow(Model):
     copied: bool = Field(default=False, description="whether a run takes a copy of it from its stage's folder as "
                                                     "it opens")
     document: str | None = Field(default=None, description="for a record a stage's check writes, the kind of "
-                                                           "document it holds", json_schema_extra={
-                                                               "doc": "jobs.md § 5.1"})
+                                                           "document it holds")
     says: str = Field(description="what it holds")
 
 
 class Offered(Model):
-    """What prep offers next, and the words it says it in (jobs.md § 1.2; workflow.md § 7)."""
+    """What prep offers next, and the words it says it in."""
 
     launch: str = Field(description="the heading of the launch of each job not launched yet")
     here: str = Field(description="what such a launch says where it runs on this machine")
@@ -55,7 +54,7 @@ class Offered(Model):
 
 
 class Closing(Model):
-    """The step a case's job ends with, as data (jobs.md § 1.2)."""
+    """The step a case's job ends with, as data."""
 
     operation: str = Field(description="the command, by its registered name")
     request: dict[str, templated("project", "study", "engine", "machine")] = Field(
@@ -73,17 +72,16 @@ class RunCatalogue(Model):
 
     files: dict[str, FileRow] = Field(description="each file by its role, the name the jobs domain looks it up by")
     stops: dict[str, str] = Field(description="what the run script and job.sh say when they stop, each by its reason; "
-                                              "each `{name}` a value the script fills", json_schema_extra={
-                                                  "doc": "jobs.md § 4"})
-    next: Offered = Field(description="what prep offers next, in its words", json_schema_extra={"doc": "jobs.md § 1.2"})
-    closing: Closing = Field(description="the step a case's job ends with", json_schema_extra={"doc": "jobs.md § 1.2"})
+                                              "each `{name}` a value the script fills")
+    next: Offered = Field(description="what prep offers next, in its words")
+    closing: Closing = Field(description="the step a case's job ends with")
     _source: Path = PrivateAttr(default=FILE)   # the file it was read from, which a refusal of it names
 
     @model_validator(mode="after")
     def _stops(self) -> "RunCatalogue":
         """Each sentence in the grammar of placeholders, each a value the script fills by its name
-        alone: none optional, none with an argument (core.md § 2.1). Which values it may name are
-        those it names (`stop`)."""
+        alone: none optional, none with an argument. Which values it may name are those it
+        names (`stop`)."""
         refuse("RunCatalogue", [(("stops", r), say("{written} is no value the run script fills: write {name}",
                                                    written=said[p.span[0]:p.span[1]], name="{%s}" % p.name))
                              for r, said in self.stops.items() for p in parsed(said)
@@ -91,9 +89,9 @@ class RunCatalogue(Model):
         return self
 
     def stop(self, reason: str, given: Iterable[str]) -> str:
-        """What the run script says when it stops for ``reason``, as the catalogue words it (jobs.md
-        § 4): refused, a `DefinitionError` at its key, where the catalogue says nothing for that
-        reason, or its sentence names a value the script does not give there, ``given``."""
+        """What the run script says when it stops for ``reason``, as the catalogue words it:
+        refused, a `DefinitionError` at its key, where the catalogue says nothing for that reason,
+        or its sentence names a value the script does not give there, ``given``."""
         said = self.stops.get(reason)
         if said is None:
             raise DefinitionError(self._source, [(key_path(("stops", reason)), say("the run script stops for this "
@@ -109,7 +107,7 @@ class RunCatalogue(Model):
     @model_validator(mode="after")
     def _closing(self, info: ValidationInfo) -> "RunCatalogue":
         """The closing step's operation registered, its request holding each field it fills, as a
-        state table's action is (core.md § 7) — where the context gives the operations."""
+        state table's action is — where the context gives the operations."""
         operations = (info.context or {}).get("operations")
         if operations is None:
             return self
@@ -147,22 +145,22 @@ class RunCatalogue(Model):
 
     def copied(self) -> list[str]:
         """The role of each file a run takes a copy of from its stage's folder as it opens, in the
-        catalogue's order (jobs.md § 1.1)."""
+        catalogue's order."""
         return [role for role, r in self.files.items() if r.copied]
 
     def own(self) -> frozenset[str]:
-        """The names of the files a run writes of its own while it runs (jobs.md § 5.2, rule 6)."""
+        """The names of the files a run writes of its own while it runs."""
         return frozenset(r.name for r in self.files.values() if r.own and self._named(r))
 
     def documents(self) -> dict[str, str]:
         """Each record a stage's check writes into its run in the shape of a stage program's document,
-        by that document's kind, with its file's name: what a stage kind's check names them by
-        (jobs.md § 5.1; workflow.md § 2.1)."""
+        by that document's kind, with its file's name: what a stage kind's check names
+        them by."""
         return {r.document: r.name for r in self.files.values() if r.document is not None}
 
     def record(self, kind: str) -> str:
         """The name of the file holding the record a stage's check writes of ``kind`` — one of
-        `documents.FILED`, the one place they are named (jobs.md § 5.1)."""
+        `documents.FILED`, the one place they are named."""
         return self.documents()[kind]
 
     def reserved(self) -> frozenset[str]:
@@ -202,7 +200,7 @@ class RunCatalogue(Model):
 
 
 def file(root: Path) -> Path:
-    """The catalogue's file under ``root``, the folder of definitions read (definitions.md §§ 1, 2.2)."""
+    """The catalogue's file under ``root``, the folder of definitions read."""
     return root / FILE
 
 
@@ -215,13 +213,12 @@ def read(root: Path, operations: Mapping[str, type] | None = None) -> RunCatalog
 
 
 def read_once(ctx: Context) -> RunCatalogue:
-    """The catalogue under the context's definitions, read once per invocation (jobs.md § 1.1; api.md
-    § 2.4): every name the jobs domain writes or reads is looked up in it."""
+    """The catalogue under the context's definitions, read once per invocation: every name the jobs
+    domain writes or reads is looked up in it."""
     return ctx.cached("jobs/files", lambda: read(ctx.definitions))
 
 
 def reserved(ctx: Context) -> frozenset[str]:
-    """Every name a request's file may not take (jobs.md § 2): each the catalogue gives a file
-    itself, femkit's zip among them, which holds every file of femkit's code a run has (jobs.md
-    § 1.1)."""
+    """Every name a request's file may not take: each the catalogue gives a file itself,
+    femkit's zip among them, which holds every file of femkit's code a run has."""
     return read_once(ctx).reserved()

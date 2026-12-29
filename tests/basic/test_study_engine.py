@@ -1,9 +1,9 @@
-"""A study is the problem's design and names no engine; its observables come after it (ADR 0025;
-models.md §§ 2, 5.1, 5.2, 11; projects.md § 4): a file writing `engine` not loading; a tool's own
-options in a table named after no tool that takes them, or an engine's in a place it has not or beside
-its groups, a finding; a recipe's key a mesher's table could hold, one finding at its key; the engines
-that can solve a study shown as a fact, and alone offered as the engine its prep asks for; a part's
-file stating another shape not loading; a mesh recipe writing `mesher` not loading;
+"""A study is the problem's design and names no engine; its observables come after it: a file writing
+`engine` not loading; a tool's own options in a table named after no tool that takes them, or an
+engine's in a place it has not or beside its groups, a finding; a recipe's key a mesher's table could
+hold, one finding at its key; the engines that can solve a study shown as a fact, and alone offered as
+the engine its prep asks for; a part's file stating another shape not loading; a mesh recipe writing
+`mesher` not loading;
 the observables part — a folder, its file and its script read without running it, ranked after
 the studies it reads, the wire from each study to it. On copies of the templates."""
 
@@ -45,10 +45,7 @@ def state(result, part: str) -> str:
 def test_a_study_or_recipe_naming_who_solves_or_meshes_does_not_load_its_finding_at_the_key(laplace, file, old, key,
                                                                                            part):
     """Fails if a study's file that writes `engine`, or a recipe's that writes `mesher`, loads, or is
-    not one finding at that key: neither names who solves or meshes, chosen at prep (models.md § 5.1:
-    "A study's file that writes `engine` does not load: it is an unknown key, with the finding at
-    it"; mesh.md § 1: "A file that writes `mesher` does not load: it is an unknown key, refused
-    at the key"; ADR 0025 decision 1)."""
+    not one finding at that key: neither names who solves or meshes, chosen at prep."""
     kit.rewrite(laplace / file, old, f'{old}\n{key} = "elmer"')
     assert at(checked(), "unloadable", file, key)
     assert kit.opened(laplace).parts[part].data is None
@@ -56,8 +53,7 @@ def test_a_study_or_recipe_naming_who_solves_or_meshes_does_not_load_its_finding
 
 def test_an_engines_own_options_in_a_section_it_has_not_are_a_finding_at_the_key_naming_its_sections(laplace):
     """Fails if `[elmer.solvr]` in a study is not one finding at `elmer.solvr` naming each section of
-    Elmer's input, `solver` its closest choice (models.md § 5.1: "a place the engine has not,
-    `no-such-place`, naming the places it has")."""
+    Elmer's input, `solver` its closest choice."""
     with (laplace / STUDY).open("a") as f:
         f.write('\n[elmer.solvr]\n"Linear System Max Iterations" = 500\n')
     (found,) = at(checked(), "no-such-place", STUDY, "elmer.solvr")
@@ -75,10 +71,7 @@ RECIPE = "mesh/uniform.toml"
 def test_a_table_of_own_options_named_after_no_tool_that_takes_them_is_one_finding_at_it(laplace, file, table, key,
                                                                                         tool):
     """Fails if a table of a tool's own options named after no tool that takes them, in a recipe or a
-    study, is not one finding at its key, `no-such-tool`, the closest tool its first choice (models.md
-    § 13: "a table of a tool's own options, in a mesh recipe or a study, named after no tool that
-    takes them"; mesh.md § 1: "A table named after no mesher that takes options is a finding at its
-    key")."""
+    study, is not one finding at its key, `no-such-tool`, the closest tool its first choice."""
     with (laplace / file).open("a") as f:
         f.write(f"\n{table}\n")
     (found,) = at(checked(), "no-such-tool", file)
@@ -92,9 +85,7 @@ def test_a_table_of_own_options_named_after_no_tool_that_takes_them_is_one_findi
 ], ids=["a group's section", "a section of no group"])
 def test_an_engines_option_beside_its_sections_groups_is_one_finding_at_it(laplace, table, code, key):
     """Fails if an entry of a section Elmer writes for each group that is no group's table, or a group's
-    table in a section it writes for no group, is not one finding at its key (models.md § 5.1: "an
-    entry of a place written for each group that is no group's table, `group-needed`; and a group's
-    table in any other place, `no-group-here`")."""
+    table in a section it writes for no group, is not one finding at its key."""
     with (laplace / STUDY).open("a") as f:
         f.write(f"\n{table}\n")
     assert [i.key for i in at(checked(), code, STUDY)] == [key]
@@ -102,9 +93,7 @@ def test_an_engines_option_beside_its_sections_groups_is_one_finding_at_it(lapla
 
 def test_a_misspelt_recipe_key_a_meshers_table_could_hold_is_one_finding_at_it_naming_the_key(laplace):
     """Fails if `szie` beside a missing `size` in a recipe, whose value a mesher's table could hold, is
-    not one finding at `szie` naming `size` (core.md § 2: "where it most nearly spells a missing key
-    beside it: `szie = 0.1`, or `szie = {value = 0.1, unit = "m"}` beside a missing `size`, is no key
-    here")."""
+    not one finding at `szie` naming `size`."""
     kit.rewrite(laplace / RECIPE, 'size = {value = 0.1, unit = "m"}', 'szie = {value = 0.1, unit = "m"}')
     (found,) = at(checked(), "unloadable", RECIPE)
     assert found.key == "szie" and found.choices[0] == "size", (found.key, found.choices)
@@ -112,8 +101,7 @@ def test_a_misspelt_recipe_key_a_meshers_table_could_hold_is_one_finding_at_it_n
 
 def test_a_meshers_option_whose_dotted_name_toml_reads_as_a_table_is_one_finding_at_it(laplace):
     """Fails if `Mesh.Algorithm = 6`, unquoted in a recipe's `[gmsh]`, which TOML reads as a table
-    `Mesh`, is not one finding at `gmsh.Mesh`, the key its file writes (core.md § 2: "a wrong value
-    inside it is one problem at the key its file writes")."""
+    `Mesh`, is not one finding at `gmsh.Mesh`, the key its file writes."""
     with (laplace / RECIPE).open("a") as f:
         f.write("\n[gmsh]\nMesh.Algorithm = 6\n")
     (found,) = at(checked(), "unloadable", RECIPE)
@@ -124,8 +112,7 @@ def test_the_engines_that_can_solve_a_study_are_a_fact_of_project_check_and_stud
     """Fails if `project check` and `study list` do not show, for each study, the engines that can
     solve it — each an engine with a route to the study's mesh: with NGSolve's route from a
     component's own mesh left out, Elmer alone for a component writing its own — or if an engine that
-    cannot is a finding, since no engine is chosen in the file (models.md §§ 5.1, 11.1; workflow.md
-    § 2.2; definitions.md § 4)."""
+    cannot is a finding, since no engine is chosen in the file."""
     def engines():
         rows = {r.part: r for r in checked().parts}
         listed = {s.name: s for s in kit.run("study.list", project="laplace_square").studies}
@@ -144,9 +131,7 @@ def test_the_prep_a_study_offers_asks_for_one_of_the_engines_that_can_solve_it(l
     it, a fill of the request's `engine` which may be left unset, its choices the engines that can
     solve the study, by the one rule `study.solvers` — Elmer alone, for a component writing its own
     mesh with NGSolve's route from one left out — never every engine femkit declares, which the
-    command line would refuse (workflow.md § 7:
-    "its choices are the engines that can solve the study, by the one rule `solvers` … So the page offers
-    no engine that the command line would refuse"; core.md § 7; web.md § 7.2)."""
+    command line would refuse."""
     def offered() -> list[list[str] | None]:
         (prep,) = checked().next
         (listed,) = kit.run("study.list", project="laplace_square").next
@@ -170,8 +155,7 @@ def test_the_prep_a_study_offers_asks_for_one_of_the_engines_that_can_solve_it(l
 def test_a_part_file_stating_another_shape_is_one_finding_at_schema_naming_the_one_femkit_reads(laplace):
     """Fails if a study's file stating an earlier shape than its kind's — `schema = 2`, before its
     shape lost keys — loads, or is not one finding at `schema` whose right value is the shape femkit
-    reads (models.md § 2: "A file stating another number does not load. It gets the finding every
-    file that does not match its schema gets, at `schema`, naming the number femkit reads")."""
+    reads."""
     kit.rewrite(laplace / STUDY, "schema = 3", "schema = 2")
     (found,) = at(checked(), "unloadable", STUDY, "schema")
     assert (found.right, found.choices) == ("3", ())
@@ -198,10 +182,7 @@ def test_an_observables_part_is_checked_before_anything_runs(laplace, file, old,
     """Fails if an observables part naming a study the project lacks, an observable whose function
     `observe.py` lacks or that takes other than one argument, whose unit does not read or an `int`'s
     that is not `1`, or an `observe.py` running a statement at its top level, is not a finding at its
-    key or line — `observe.py` read without running it (models.md § 5.2: "a study `studies` names that
-    the project does not have"; "a `function` that `observe.py` lacks, or one that does not take one
-    argument"; "a `type` or `unit` a typed value could not have"; "A statement at its top level that
-    is neither an import nor a function is a finding"; § 3: "an `int` takes `"1"` alone")."""
+    key or line — `observe.py` read without running it."""
     kit.rewrite(laplace / file, old, new)
     assert at(checked(), code, *where), [(i.code, i.file, i.key) for i in checked().issues]
 
@@ -222,10 +203,8 @@ LOOPED = ('[axes."mesh:uniform:size"]', '[axes."project:definitions.bias"]\nvalu
 def test_a_dimension_of_an_observables_part_has_one_unit_and_is_none_of_a_loops(laplace, edits, code, key):
     """Fails if `project check` lets a dimension two observables of one part lie over take two units,
     or an observable's `dims` name a dimension of the loop of a study its part reads, rather than
-    saying each as an error at the later observable's `dims.<dimension>` (models.md § 5.2: "a later
-    observable whose `dims` gives a dimension another unit than an earlier one gave it is an error,
-    `dimension-two-units`"; "a `dims` dimension named as a loop dimension of a study the part reads is
-    an error too, `dimension-of-loop`"). The first names the earlier unit as its right value."""
+    saying each as an error at the later observable's `dims.<dimension>`. The first names the
+    earlier unit as its right value."""
     for file, old, new in edits:
         kit.rewrite(laplace / file, old, new)
     (found,) = at(checked(), code, OBSERVABLES, key)
@@ -247,12 +226,9 @@ def test_a_script_may_import_what_its_environment_provides_its_project_declares_
     module neither its environment provides, nor a package its project lists, nor a zip module of its
     project's `modules/` folder holds, nor Python's standard library — a finding at its line — or may
     not import one of them: one its project lists, by the name the project states it is imported by;
-    a module a zip module holds; any module of the standard library (models.md §§ 2, 5.2; geometry.md
-    § 2: "An import of anything else is `bad-import`, a finding of `project check` at its line";
-    ADR 0037 decision 3, amended by the person, 2026-12-16); or may not import femkit's store and
-    comparison by their full names where translation.md § 9 lets it, `observe.py` and never
-    `geometry.py`, or may import any other module of femkit's (translation.md § 9: "An import of any
-    other module of femkit's is `bad-import` at its line")."""
+    a module a zip module holds; any module of the standard library; or may not import femkit's store
+    and comparison by their full names where it may, `observe.py` and never `geometry.py`, or may
+    import any other module of femkit's."""
     imports = ("import skimage\nimport example_tool\nimport json\nimport itertools\nimport shapes\n"
                "import femkit.programs.compare as compare\nfrom femkit.programs import store\n"
                "from femkit.programs import documents\nimport femkit.results.readings as readings\n")
@@ -272,9 +248,8 @@ def test_a_forbidden_import_in_observe_py_says_what_would_be_right(laplace):
     be right — its package named in the project file's one `packages` list, with the line to write —
     or a module of Python's own standard library `definitions.py` may not import, which no package
     brings, or a package for a script whose environment takes no project's packages,
-    `definitions.py`, is told so (models.md §§ 2, 3, 5.2; core.md § 10: a finding says what would be
-    right); or if a module of femkit's it may not import is told to be added as a package
-    (translation.md § 9: "and names no package to add: no project lists femkit")."""
+    `definitions.py`, is told so; or if a module of femkit's it may not import is told to be added
+    as a package."""
     kit.rewrite(laplace / SCRIPT, "def potential_centre(case):",
                 "import skimage.filters\nimport femkit.results.readings\n\n\ndef potential_centre(case):")
     found, femkit = sorted(at(checked(), "bad-import", SCRIPT), key=lambda i: i.line)
@@ -287,7 +262,7 @@ def test_a_forbidden_import_in_observe_py_says_what_would_be_right(laplace):
 
 def test_two_parts_reading_one_study_name_an_observable_once(laplace):
     """Fails if two observables parts reading one study that give an observable the same name are
-    not one finding, at the later part's observable in the reading order (models.md § 5.2)."""
+    not one finding, at the later part's observable in the reading order."""
     import shutil
     shutil.copytree(laplace / PART, laplace / "observables" / "second")
     (found,) = at(checked(), "observable-twice")
@@ -297,8 +272,8 @@ def test_two_parts_reading_one_study_name_an_observable_once(laplace):
 def test_an_observables_part_comes_after_the_studies_it_reads(laplace):
     """Fails if an observables part does not come after the studies it reads in the chain's order —
     an error of its own said after a study's, the studies checked first — and in the reading order —
-    `project check`'s table, the graph's nodes — so a person reads it where the work puts it
-    (projects.md § 4; ADR 0025)."""
+    `project check`'s table, the graph's nodes — so a person reads it where the work
+    puts it."""
     kit.rewrite(laplace / OBSERVABLES, 'unit = "V"', 'unit = "Volt"')
     kit.rewrite(laplace / STUDY, 'display = ["m", "V", "V/m"]', 'display = ["Vx"]')
     assert [i.file for i in checked().issues if i.code == "bad-unit"] == [STUDY, OBSERVABLES]
@@ -310,8 +285,7 @@ def test_an_observables_part_comes_after_the_studies_it_reads(laplace):
 
 def test_the_wire_runs_from_each_study_into_the_observables_part_that_reads_it(laplace):
     """Fails if the graph's wire between a study and the observables part reading it does not run
-    from the study to the part, by the data itself — the part's `studies` naming it (models.md
-    § 11.2; web.md § 2.2)."""
+    from the study to the part, by the data itself — the part's `studies` naming it."""
     graph = kit.run("project.graph", project="laplace_square").graph
     wired = {(w.source, w.target, w.target_port) for w in graph.wires if w.target == "observables:midpoint_potential"}
     assert ("study:potential_distribution", "observables:midpoint_potential", "studies") in wired
@@ -320,7 +294,7 @@ def test_the_wire_runs_from_each_study_into_the_observables_part_that_reads_it(l
 def test_a_finding_in_observe_py_is_its_parts(laplace):
     """Fails if a finding in an observables part's `observe.py` — an import it may not make — is not
     counted by the part's state, which reads `errors`, and held by its node in the graph: a file of
-    a part, `<part>@<file>`, is the part's (projects.md §§ 5, 8; core.md § 10)."""
+    a part, `<part>@<file>`, is the part's."""
     kit.rewrite(laplace / SCRIPT, "def potential_centre(case):", "import skimage\n\n\ndef potential_centre(case):")
     result = checked()
     (found,) = at(result, "bad-import", SCRIPT)
@@ -334,9 +308,7 @@ def test_a_finding_in_observe_py_is_its_parts(laplace):
 def test_an_observables_check_is_one_finding_per_line_and_code_naming_every_study_it_reads(laplace):
     """Fails if a group `observe.py` reads under `defs` that the component of the studies the part
     reads does not promise — two studies — is said more than once at its line, or its one message
-    does not name each study (core.md § 10: "One problem is one finding. A check says it once per key
-    and code"; translation.md § 9: "Each names every study where the chain names nothing"; models.md
-    § 5.2; the person, 2026-11-27)."""
+    does not name each study."""
     (laplace / "studies" / "second.toml").write_text((laplace / STUDY).read_text())
     for file in ("project.toml", OBSERVABLES):
         kit.rewrite(laplace / file, 'studies = ["potential_distribution"]',
@@ -352,9 +324,7 @@ def test_an_observables_check_is_one_finding_per_line_and_code_naming_every_stud
 
 def test_a_second_step_is_refused_until_steps_are_built(laplace, this_machine):
     """Fails if a study holding a second step is not an error at its steps, so `study prep` refuses
-    it (models.md § 5.1: "A study holds one step
-    until several are built …: each step after the first is an error, `not-built`, at its key, and
-    the error refuses prep")."""
+    it."""
     kit.rewrite(laplace / STUDY, "[numerics]", '[steps.again]\nphysics = "electrostatics"\nkind = "stationary"\n\n'
                                                "[numerics]")
     (found,) = at(checked(), "not-built", STUDY, "steps.again")

@@ -1,7 +1,6 @@
-"""The check frame (projects.md § 6; models.md §§ 3, 11.1): what each part kind's check is handed,
-the project's definitions resolved once, a finding made at its part's file and key, and the run in
-the chain's order — on a copy of a template, with checks of the test's own registered as a
-package's are."""
+"""The check frame: what each part kind's check is handed, the project's definitions resolved
+once, a finding made at its part's file and key, and the run in the chain's order — on a copy of a
+template, with checks of the test's own registered as a package's are."""
 
 from __future__ import annotations
 
@@ -22,10 +21,7 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
     not come the errors first, then the warnings, then the notes, each part by part in the chain's
     order — by rank, then the kind's place, then name — those on no part last; or if a check's
     finding does not carry its part's file, its key and what would be right as the file writes it,
-    or a part's state is moved by a warning or a note (models.md § 11.2: "`project check` gives errors
-    first, then warnings, then notes, each group in the chain's order"; projects.md § 4: "The chain's
-    order: by rank, then the kind's place in this file, then name"; § 8: a warning or a note "changes
-    no part's state"; core.md § 10)."""
+    or a part's state is moved by a warning or a note."""
     (slab / "mesh/uniform.toml").write_text("size = \n")                        # unloadable
     (slab / "notes.txt").write_text("")                                         # a stray
     seen: list[str] = []
@@ -79,10 +75,8 @@ def test_every_finding_at_a_key_of_a_toml_part_names_the_line_its_key_stands_at(
     """Fails if a finding at a key of a part's TOML file — a check's, or the door's for a key its
     schema does not allow — does not carry the line that key stands at, read from the file's own
     text as a Python file's line is, or carries one for a finding at no key; or if the finding on a
-    part whose file is not TOML carries no line, though tomllib says where it stopped reading it
-    (core.md § 10: `line`, "Every finding at a key has it, in a TOML file as in a Python file; the
-    door reads it from the file's text"; § 2: "Why a text is not TOML is said in plain words at its
-    line"; web.md § 7.4)."""
+    part whose file is not TOML carries no line, though tomllib says where it stopped
+    reading it."""
     physics = slab / "physics/electrostatics.toml"
     mesh = slab / "mesh/uniform.toml"
     mesh.write_text(mesh.read_text() + "\nszie = 1\n")
@@ -113,9 +107,7 @@ def test_a_refusal_becomes_a_finding_one_way_placed_where_the_person_opens_its_p
     or its sentence — its values among it — where no other sentence is given, or keeps its own where
     one is; or — about a part or a value in it — is not placed where the person opens it: the part's
     file, the key and the line it stands at, read by the door; or one about no part is given a
-    file; or one naming no subject becomes a finding at all (core.md § 10: `Issue.of`, "its code,
-    subject, next and sentence kept, unless another sentence is given: the one way, never by hand";
-    § 9: every refusal names its subject; projects.md § 6)."""
+    file; or one naming no subject becomes a finding at all."""
     from femkit.core.errors import Refused, Unstated
     from femkit.projects.requests import PROJECT_CHECK
     opened = kit.opened(slab)
@@ -150,9 +142,7 @@ def test_project_check_offers_the_first_error_as_its_next_step_and_else_the_part
     """Fails if `project check` offers, as its next steps, a warning's or a note's — a warning or a
     note is never the next step — or the parts' next steps beside an error standing, rather than the
     first error's; or the first error's while no error stands; or counts its findings otherwise than
-    as errors, warnings and notes (models.md § 11.2: "The first is the project's next step. While an
-    error stands, the parts' next steps are not offered beside it"; projects.md § 8; web.md § 8.4:
-    "first error in the chain's order, else the parts' next steps")."""
+    as errors, warnings and notes."""
     from collections import Counter
     for file, text in changes:
         (slab / file).write_text(text)
@@ -168,8 +158,7 @@ def test_the_next_steps_follow_the_findings_in_the_text_a_person_reads(slab):
     """Fails if `project check`, while only notes stand, does not offer the parts' next steps — a
     study's prep — or offers them otherwise than in its report's next block, after every other: the
     one renderer writes the findings after a report's other blocks and before its next blocks
-    (`text.report`), so they follow the findings (models.md § 11.2: "With none, the parts' next steps
-    follow the findings"; web.md § 7.7; api.md § 4.4)."""
+    (`text.report`), so they follow the findings."""
     from femkit.core import view
     with kit.own_parts(checks={"models.study": a_note}):
         result = kit.run("project.check", project="slab")
@@ -184,8 +173,7 @@ def test_a_part_modules_name_registered_again_replaces_what_it_registered_and_no
     """Fails if registering a name again does not replace what that name registered — a module of
     parts' schemas and checks, with the door and the check frame — or touches what another name
     registered: a test's own, taken back by its name registered with nothing, would stay for every test
-    its process runs after it, or take femkit's own with it (api.md § 6: "the same name registered
-    again replaces what it registered"; testing.md § 2.1)."""
+    its process runs after it, or take femkit's own with it."""
     registry.operations()
     femkits = checking.registered()
 

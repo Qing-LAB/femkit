@@ -1,12 +1,12 @@
-"""What a read rests on, observed as it runs (api.md § 2.4).
+"""What a read rests on, observed as it runs.
 
 `recorded()` notes what the block reads, for the thread it runs in alone — a read answered at the same
 time in another thread records its own. It takes the interpreter's own audit events, the ones a test
-counts reads by (testing.md § 2.1): `open`, where it opens to read, and `os.scandir` and `os.listdir`.
-At each, before the read goes on, it notes a file opened with its time and its size, or that it is not
-there; a folder listed with its time; and the folder that holds each file opened, with its time, so a
-file that comes beside one opened is seen by its folder. Everything outside code is noted. A module
-Python imports is code, loaded once and held, so an event the import system raises is left out.
+counts reads by: `open`, where it opens to read, and `os.scandir` and `os.listdir`. At each, before
+the read goes on, it notes a file opened with its time and its size, or that it is not there; a folder
+listed with its time; and the folder that holds each file opened, with its time, so a file that comes
+beside one opened is seen by its folder. Everything outside code is noted. A module Python imports is
+code, loaded once and held, so an event the import system raises is left out.
 
 Each is noted with its inode too, so a file replaced whole by a rename is a change. A path noted as
 not there carries the time of its nearest folder that is there, so a path made later, at any depth,
@@ -19,8 +19,8 @@ a process, or asks the kernel whether a lock is held (`unseen`), rests on what n
 such a read gives no tag.
 
 `RestsOn.still()` says whether all of it still stands, by times, sizes and inodes alone and the
-clock: it opens no file and lists no folder. The audit hook is installed at the first recording, never at import
-(core.md § 1); an audit hook is never removed, and the one hook serves every thread.
+clock: it opens no file and lists no folder. The audit hook is installed at the first recording, never at
+import; an audit hook is never removed, and the one hook serves every thread.
 """
 
 from __future__ import annotations
@@ -51,8 +51,8 @@ WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 IMPORTING = frozenset({"_frozen_importlib", "_frozen_importlib_external", "importlib._bootstrap",
                        "importlib._bootstrap_external", "zipimport"})
 
-#: The kernel's coarse real-time clock, whose tick a file system stamps a write's time by: its number in
-#: `linux/time.h`, `CLOCK_REALTIME_COARSE`, which Python's `time` does not name (api.md § 2.4).
+#: The kernel's coarse real-time clock, whose tick a file system stamps a write's time by: its number,
+#: Linux's `CLOCK_REALTIME_COARSE`, which Python's `time` does not name.
 COARSE = getattr(time, "CLOCK_REALTIME_COARSE", 5)
 
 #: A file's or a folder's time, in nanoseconds, its size and its inode, as they were seen; none: not there.
@@ -99,7 +99,7 @@ class RestsOn:
     def _noted(self, kept: dict[str, Seen], path: str) -> None:
         """``path`` noted in ``kept`` the first time, as it is now: not there — and then its nearest
         folder that is there, so a path made later at any depth is a change — or its time, size and
-        inode, the whole unsure where that time lies within one tick of this moment (api.md § 2.4)."""
+        inode, the whole unsure where that time lies within one tick of this moment."""
         if path in kept:
             return
         at = time.time_ns()
@@ -121,9 +121,9 @@ class RestsOn:
                 and (not self.moments or clock.now() < min(self.moments)))
 
     def tag(self, operation: str, request: dict) -> str | None:
-        """The tag of the answer a read of ``operation`` for ``request`` gave, resting on this (web.md
-        § 1): the digest of the operation, its request and all it rested on, so two reads of an
-        unchanged world give one tag; none where the read rested on what no event shows."""
+        """The tag of the answer a read of ``operation`` for ``request`` gave, resting on this: the
+        digest of the operation, its request and all it rested on, so two reads of an unchanged world
+        give one tag; none where the read rested on what no event shows."""
         if self.unseen:
             return None
         files, folders = ({p: list(seen) if seen is not None else None for p, seen in held.items()}
@@ -191,7 +191,7 @@ def _hooked() -> None:
 def recorded() -> Iterator[RestsOn]:
     """What the block reads, for this thread alone, as the interpreter's audit events report it: each
     file opened to read and each folder listed, with their times and sizes, noted before the read goes
-    on (api.md § 2.4)."""
+    on."""
     _hooked()
     rests = RestsOn()
     held = getattr(_THREAD, "open", None)
@@ -207,7 +207,7 @@ def recorded() -> Iterator[RestsOn]:
 def looked(path: Path) -> None:
     """A path a reader decided by its time or its size, or by whether it is there, looked at without
     opening it: added to what each read this thread records rests on, as it is now — not there, where
-    it is not (api.md § 2.4)."""
+    it is not."""
     at = os.path.abspath(path)
     for r in _open():
         r._noted(r.files, at)
@@ -215,13 +215,13 @@ def looked(path: Path) -> None:
 
 def unseen() -> None:
     """The read this thread records rests on what no event shows — the kernel's answer whether a lock
-    is held: it gives no tag (api.md § 2.4)."""
+    is held: it gives no tag."""
     for r in _open():
         r.unseen = True
 
 
 def until(moment: datetime) -> None:
     """A moment past which an answer changes by the clock alone: added to what each read this thread
-    records rests on (api.md § 2.4)."""
+    records rests on."""
     for r in _open():
         r.moments.append(moment)

@@ -1,11 +1,10 @@
 """The one check of a project above the door, which the models' operations and every domain that
-reads a study share (models.md § 11.1): the project opened and checked (`checked`) — its computed
-definitions computed by `project check`, `project graph` and `study prep` alone, every other reader
-taking them as `study prep` keeps them (`kept`; models.md § 3) — each study and whether `study
-prep` can make its cases now (`studies`), each part's state, its word and its next steps (`seen`),
-one study by its name (`study_of`, `named_study`), and the very check `project check` and `project
-graph` run (`check`). A library module: the operations module serves the surfaces alone (api.md
-§ 2)."""
+reads a study share: the project opened and checked (`checked`) — its computed definitions computed
+by `project check`, `project graph` and `study prep` alone, every other reader taking them as
+`study prep` keeps them (`kept`) — each study and whether `study prep` can make its cases now
+(`studies`), each part's state, its word and its next steps (`seen`), one study by its name
+(`study_of`, `named_study`), and the very check `project check` and `project graph` run (`check`).
+A library module: the operations module serves the surfaces alone."""
 
 from __future__ import annotations
 
@@ -37,7 +36,7 @@ def checked(req: ProjectRequest, ctx: Context, *, compute: bool = False
             ) -> tuple[Opened, checking.Checking, list[Issue]]:
     """The project opened, its check frame, and every finding, in the chain's order. With
     ``compute``, its computed definitions computed for the constants as written, in `model_prep` —
-    `project check`'s and `study prep`'s alone (models.md § 3)."""
+    `project check`'s and `study prep`'s alone."""
     opened = opened_of(req, ctx)
     c = checking.Checking.of(opened, ctx, definitions.defined(opened, ctx, compute=compute))
     return opened, c, checking.findings(c)
@@ -54,13 +53,12 @@ class StudyRow(Model):
     makes: bool = Field(description="whether `study prep` can make its cases now", title="prep can make its cases")
     cases: int = Field(default=0, description="how many cases it makes")
     why: str | None = Field(default=None, description="why `study prep` cannot make them now", title="why not")
-    engines: list[str] | None = Field(default=None, description=SOLVERS, title="engines that can solve it",
-                                      json_schema_extra={"doc": "models.md § 5.1"})
+    engines: list[str] | None = Field(default=None, description=SOLVERS, title="engines that can solve it")
 
 
 def kept(ctx: Context, opened: Opened, name: str) -> definitions.Keeping:
     """A study's computed definitions as `study prep` keeps them: what every reader but `project
-    check` and `study prep` takes them from (models.md § 3)."""
+    check` and `study prep` takes them from."""
     return definitions.Keeping(ctx, opened, definitions.declared(opened, ctx), name)
 
 
@@ -91,14 +89,13 @@ def studies(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issu
 def seen(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue],
          listed: list[Listed] | None = None, filtered: bool = True
          ) -> dict[str, states.Seen]:
-    """Each part's state, its word and its next steps, as its state's table gives them (projects.md
-    § 8): a study whose cases `study prep` can make now offering its prep, the engine it asks for
-    one of those that can solve the study (`study.solvers`; workflow.md § 7) — told here, the layer
-    that reads a study's cases (``listed``, `studies`, where it is at hand), as is each loaded study
-    a part it uses, an observables part reading it or a translator serving it has an error on, or that
-    an observables part that does not load stops (`cases.broken`, what refuses its prep too; models.md
-    §§ 5.2, 5.3) — and,
-    ``filtered``, none while an error stands anywhere in the project (`state.observe`)."""
+    """Each part's state, its word and its next steps, as its state's table gives them: a study
+    whose cases `study prep` can make now offering its prep, the engine it asks for one of those
+    that can solve the study (`study.solvers`) — told here, the layer that reads a study's cases
+    (``listed``, `studies`, where it is at hand), as is each loaded study a part it uses, an
+    observables part reading it or a translator serving it has an error on, or that an observables
+    part that does not load stops (`cases.broken`, what refuses its prep too) — and, ``filtered``,
+    none while an error stands anywhere in the project (`state.observe`)."""
     listed = studies(ctx, opened, c, found) if listed is None else listed
     kind = opened.layout.kind_of(study.KEY)
     broken = [str(p.address) for p in opened.parts.values()
@@ -133,9 +130,9 @@ def study_of(req: StudyRequest, ctx: Context, *, compute: bool = False
 
 @dataclass
 class Checked:
-    """The project as `project check` checks it (models.md § 11.1): opened once, its check frame,
-    every finding — its computed definitions computed — each study with whether `study prep` can
-    make its cases now, and each part's state, its word and its next steps — none while an error
+    """The project as `project check` checks it: opened once, its check frame, every finding —
+    its computed definitions computed — each study with whether `study prep` can make its cases
+    now, and each part's state, its word and its next steps — none while an error
     stands (`seen`)."""
 
     opened: Opened
@@ -146,10 +143,9 @@ class Checked:
 
 
 def check(req: ProjectRequest, ctx: Context) -> Checked:
-    """The very check `project check` runs, which `project graph` runs too (models.md § 11.1): the
-    project opened, its computed definitions computed in `model_prep` for the constants as written,
-    every finding, each study's cases and each part's state — one function, run once per
-    invocation."""
+    """The very check `project check` runs, which `project graph` runs too: the project opened, its
+    computed definitions computed in `model_prep` for the constants as written, every finding, each
+    study's cases and each part's state — one function, run once per invocation."""
     opened, c, found = checked(req, ctx, compute=True)
     listed = studies(ctx, opened, c, found)
     return Checked(opened, c, found, listed, seen(ctx, opened, c, found, listed))

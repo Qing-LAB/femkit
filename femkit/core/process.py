@@ -1,4 +1,4 @@
-"""The one process runner (core.md § 8).
+"""The one process runner.
 
 Every external command — manager, CMake, compiler, check, scheduler, engine, the web
 server's child — starts here, as a `Child`: an argument vector, never a shell string; an
@@ -6,9 +6,9 @@ explicit environment and working directory; a session of its own, so the whole g
 makes is stopped together, by one escalation with one grace.
 
 This module imports the standard library alone: a check program running inside an
-environment imports it, and nothing else of femkit's (framework.md § 1). So it opens a
-child's output file itself rather than through `persist`, whose TOML library the
-environment does not hold.
+environment imports it, and nothing else of femkit's. So it opens a child's output
+file itself rather than through `persist`, whose TOML library the environment does
+not hold.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterator, Literal, Sequence
 
-TAIL_LINES = 40   # a log's last lines, as every surface shows a step's or a server's (core.md § 8)
+TAIL_LINES = 40   # a log's last lines, as every surface shows a step's or a server's
 GRACE = 5.0       # seconds between SIGTERM and SIGKILL, for every process femkit stops
 LOOK = 0.05       # seconds between two looks at a process being stopped
 CHUNK = 65536     # bytes read at a time from a child's output
@@ -89,7 +89,7 @@ def _owned(pid: int) -> bool:
 
 @dataclass(frozen=True)
 class Identity:
-    """One process: its ID and start time on one boot (core.md § 8)."""
+    """One process: its ID and start time on one boot."""
 
     pid: int
     start: int
@@ -164,10 +164,10 @@ def _fresh_output(path: Path) -> int:
 # ------------------------------------------------------------ the one block that owns a child
 
 class Child:
-    """A process femkit started, and owns until it is reaped (core.md § 8): in a session of
-    its own, so stopping it reaches every process it made in its group — but a run waited on,
-    kept in its starter's group, so Ctrl-C at its launch and a stop sent to a sequence's walk
-    reach it; stdin closed; its output to a file, to the caller as it comes, or discarded."""
+    """A process femkit started, and owns until it is reaped: in a session of its own, so
+    stopping it reaches every process it made in its group — but a run waited on, kept in its
+    starter's group, so Ctrl-C at its launch and a stop sent to a sequence's walk reach it;
+    stdin closed; its output to a file, to the caller as it comes, or discarded."""
 
     def __init__(self, proc: subprocess.Popen, own_group: bool = True) -> None:
         self._proc = proc
@@ -231,7 +231,7 @@ class Child:
         """``SIGTERM`` to its whole process group, ``SIGKILL`` to what of it still runs after
         ``grace`` seconds; its exit status. Its group is signalled only while it is not reaped:
         till then its ID cannot name another process's group. A child kept in its starter's
-        group leads none: it is stopped alone, by the same escalation (core.md § 8)."""
+        group leads none: it is stopped alone, by the same escalation."""
         if self._proc.returncode is None:
             if self._own_group:
                 group = self.identity.pid
@@ -282,7 +282,7 @@ _REAPING = threading.Lock()  # a web server starts and reaps from several thread
 def reap() -> None:
     """Each process started detached that has ended, reaped: until then its entry under `/proc` stays,
     its time and size as they were. The web server reaps before every check of what a read rested on,
-    so a process it started that ended is gone, a change (api.md § 2.4)."""
+    so a process it started that ended is gone, a change."""
     with _REAPING:
         _unreaped[:] = [c for c in _unreaped if c.poll() is None]
 
@@ -305,7 +305,7 @@ def start_detached(
 
 
 def _leads_its_group(identity: Identity) -> None:
-    """Refuse a group named through a process that does not lead it (core.md § 8)."""
+    """Refuse a group named through a process that does not lead it."""
     fields = _stat(identity.pid)
     if fields is None or int(fields[GROUP]) != identity.pid:
         raise ValueError(f"process {identity.pid} leads no process group: only a group's leader names it")
@@ -335,9 +335,8 @@ def end(identity: Identity, *, grace: float = GRACE, group: bool = False) -> boo
 
 def signal(identity: Identity, sig: int, *, group: bool = False) -> bool:
     """One signal, never escalated, to a process this command did not start — a run launched
-    earlier, which its own handler ends (core.md § 8; jobs.md § 5.4): to it alone, or with
-    ``group`` to the process group it leads. Only while it is ``identity``; False when it was not
-    running."""
+    earlier, which its own handler ends: to it alone, or with ``group`` to the process group it
+    leads. Only while it is ``identity``; False when it was not running."""
     if not identity.alive():
         return False
     if group:

@@ -1,13 +1,13 @@
-"""`material import` (materials.md § 7; models.md § 11.1; projects.md § 7): a new material from
-another source's file — refractiveindex.info's, declared in `femkit/data/importers/` — in a
-template copy's project or a test root's global library: Johnson and Christy's gold, a table, and
-Malitson's silica, a Sellmeier model, each passing `project check` and giving the science
-document's values; the file written as a person's own; every key a file holds mapped or the file
-refused; never over or into a material there; the plan resting on the file's digest, holding the
-lock of what it writes into and saying when the project's material will be found before the
-library's; each refusal told apart by its code and subject, and offering what to do instead. The
-files are tests/basic/data/refractiveindex_info/: two from refractiveindex.info's database (CC0
-1.0), cut short, and two made from them — an older file's `COMMENTS`, and a `SPECS` block."""
+"""`material import`: a new material from another source's file — refractiveindex.info's,
+declared in `femkit/data/importers/` — in a template copy's project or a test root's global
+library: Johnson and Christy's gold, a table, and Malitson's silica, a Sellmeier model, each
+passing `project check` and giving the science checks' values; the file written as a person's
+own; every key a file holds mapped or the file refused; never over or into a material there; the
+plan resting on the file's digest, holding the lock of what it writes into and saying when the
+project's material will be found before the library's; each refusal told apart by its code and
+subject, and offering what to do instead. The files are tests/basic/data/refractiveindex_info/:
+two from refractiveindex.info's database (CC0 1.0), cut short, and two made from them — an older
+file's `COMMENTS`, and a `SPECS` block."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def cells(table: str) -> list[list[str]]:
 
 DATA = Path(__file__).resolve().parent / "data" / "refractiveindex_info"
 SOURCE = "refractiveindex_info"
-LIBRARY = "materials"                       # the global library's folder at the root (materials.md § 4)
+LIBRARY = "materials"                       # the global library's folder at the root
 #: The two materials, each by the name it is imported as, its file, the property its dataset is
 #: held under and the dataset's name.
 GOLD = ("metals/gold", "Johnson.yml", "refractive_index", "johnson")
@@ -52,7 +52,7 @@ SILICA = ("silica", "Malitson.yml", "relative_permittivity", "malitson")
 
 def into(where: str, project: Path) -> dict:
     """Where an import goes, as its request says it: ``where`` `project`, the project ``project``;
-    `library`, the global library of its root (materials.md § 7)."""
+    `library`, the global library of its root."""
     return {"library": True} if where == "library" else {"project": project.name}
 
 
@@ -68,7 +68,7 @@ def written(folder: Path) -> dict:
 
 
 def q(value: str, unit: str) -> Quantity:
-    """``value`` in ``unit``, exactly, as the one quantity form reads it (core.md § 11)."""
+    """``value`` in ``unit``, exactly, as the one quantity form reads it."""
     return catalogue.units(kit.ctx()).measure(Measure[Number](value=Decimal(value), unit=unit))
 
 
@@ -93,10 +93,8 @@ def test_gold_and_silica_imported_pass_project_check_and_give_the_science_docume
     """Fails if Johnson and Christy's gold or Malitson's silica, imported from refractiveindex.info's
     files into a project or into the global library — named there by `GLOBAL/<name>` — is other
     than a material `project check` finds nothing on, or, taken by `femkit.materials.data`, does
-    not give material-data.md § 8's values: gold at 0.5821 µm eps = -8.112669 + 1.66054i under
-    exp(-iwt), exactly; silica n = 1.4585 at 0.5876 µm, to four decimals (materials.md § 7; plan
-    § 4, E: "imported from their refractiveindex.info files into new materials that pass `project
-    check`, and evaluated to the science document's check values"). Science: protected."""
+    not give the science checks' values: gold at 0.5821 µm eps = -8.112669 + 1.66054i under
+    exp(-iwt), exactly; silica n = 1.4585 at 0.5876 µm, to four decimals. Science: protected."""
     prefix = "GLOBAL/" if where == "library" else ""
     for name, file, _, _ in (GOLD, SILICA):
         assert importing(slab, name, file, where).ok()
@@ -116,8 +114,8 @@ def test_gold_and_silica_imported_pass_project_check_and_give_the_science_docume
 
 def keys_of(value: dict, at: tuple = ()) -> set[tuple]:
     """Every key a TOML text sets, by its path as `key_comments` gives it — a list's tables' keys
-    under the list's own path; a quantity's `{value, unit}` one value, written on its key's line
-    (core.md § 11)."""
+    under the list's own path; a quantity's `{value, unit}` one value, written on its
+    key's line."""
     out = set()
     for key, held in value.items():
         quantity = isinstance(held, dict) and set(held) == {"value", "unit"}
@@ -137,11 +135,7 @@ def test_the_written_material_carries_each_keys_help_as_a_template_does(laplace,
     the dispersion list gives no help, a key its schema does not allow, a key written inside an
     inline table, where no help stands above it, or a key of a table it writes neither set nor shown
     commented out; or if the range the source does not state is not shown commented out under its
-    help (materials.md § 7: "Each key stands under its help, as in a template: a model's parameters
-    stand under the help the dispersion list gives them, and its terms are each a table of their
-    own; a key the import cannot fill, such as a range, a temperature or an uncertainty the source
-    does not state, is shown commented out under its help"; projects.md § 7; core.md § 2,
-    `help_findings`)."""
+    help."""
     ctx = kit.ctx()
     shipped = layout.read(kit.ctx().definitions)
     manual = shipped.kinds[shipped.kind_of(material.KEY)].manual
@@ -174,10 +168,7 @@ def test_a_table_record_becomes_a_table_dataset_and_its_file_the_numbers_as_the_
     its emphasis gone and its DOI kept, `exp(-iwt)`, its range the table's first and last rows
     with their unit, each number as the source wrote it, its notes the material's — whose file is a
     first row naming the wavelength, n and k, then each row of the source, each number as the source
-    wrote it, under the SHA-256 the dataset states (materials.md § 7: "`tabulated nk` and `tabulated
-    n` to `refractive_index` tables"; "`REFERENCES` becomes the dataset's `source`. Its links are
-    reduced to their text, and their DOIs are kept"; "a table's first and last rows, becomes its
-    `range`, each number as the source wrote it"; § 3)."""
+    wrote it, under the SHA-256 the dataset states."""
     importing(laplace, GOLD[0], GOLD[1])
     folder = laplace / "materials" / GOLD[0]
     held = written(folder)
@@ -204,7 +195,7 @@ def test_a_formula_record_becomes_a_sellmeier_model_its_coefficients_as_material
     C1 and each term's B and C the next two coefficients, C a resonance wavelength in µm, its
     range the record's, its temperature the file's condition in K, every DOI of its citation kept;
     or if `formula 2`, the same coefficients with each pole stated as its square in µm², does not
-    give the same permittivity exactly (materials.md § 7; material-data.md §§ 6.1, 8)."""
+    give the same permittivity exactly."""
     importing(laplace, SILICA[0], SILICA[1])
     dataset = written(laplace / "materials" / SILICA[0])["properties"]["relative_permittivity"]["malitson"]
     assert {k: v for k, v in dataset.items() if k != "source"} == {
@@ -231,7 +222,7 @@ def test_a_formula_record_becomes_a_sellmeier_model_its_coefficients_as_material
 
 def test_a_record_of_real_values_becomes_a_real_table(laplace, tmp_path):
     """Fails if `tabulated n` does not become a `refractive_index` table of `real` data whose file's
-    first row names the wavelength and n alone, passing `project check` (materials.md § 7)."""
+    first row names the wavelength and n alone, passing `project check`."""
     (tmp_path / "Own-2026.yml").write_text("REFERENCES: |\n    A test's own table.\nDATA:\n  - type: tabulated n\n"
                                            "    data: |\n        0.5 1.50\n        0.6 1.49\n", encoding="utf-8")
     before = kit.run("project.check", project=laplace.name).issues
@@ -247,8 +238,7 @@ def test_a_record_of_real_values_becomes_a_real_table(laplace, tmp_path):
 def test_an_older_files_comments_become_the_materials_notes(laplace):
     """Fails if `COMMENTS`, the name older files of refractiveindex.info give their notes, is
     refused or dropped instead of becoming the material's `[notes]` under the dataset's name, as
-    `NOTES` does (materials.md § 7: "`NOTES`, or `COMMENTS` as older files call it, becomes the
-    material's `[notes]`, under the dataset's name")."""
+    `NOTES` does."""
     assert importing(laplace, "gold", "Johnson-comments.yml").ok()
     assert written(laplace / "materials" / "gold")["notes"] == {"johnson_comments": "Room temperature"}
 
@@ -259,8 +249,7 @@ def test_an_import_is_never_made_over_or_into_a_material_or_over_anything_there(
     """Fails if `material import` writes where a material already is — a second import of one name,
     or the library's seeded `vacuum` — into a material's folder, over a group of materials, or
     along a file, instead of refusing `Refused` with code `exists` or `inside-part`, naming the
-    name, and writing nothing (materials.md § 7: "The import never writes over a material that is
-    there, and never into one"; projects.md § 7)."""
+    name, and writing nothing."""
     root = laplace.parent
     importing(laplace, GOLD[0], GOLD[1])
     (laplace / "materials" / "notes").write_text("mine\n")
@@ -278,9 +267,7 @@ def test_an_import_refused_over_a_material_offers_itself_under_a_free_name(lapla
     """Fails if an import refused because a material is there — the project's, or the library's
     seeded `vacuum` — offers no way forward: the same import, its source, file and destination
     kept, its name to give again, with a name free there as its example — or if that name is not
-    free, so the import under it is refused too (materials.md § 7: "Every refusal says what to do
-    instead: for an import over a material that is there: import it under another name, and copy its
-    lines"; core.md § 9)."""
+    free, so the import under it is refused too."""
     importing(laplace, GOLD[0], GOLD[1])
     with kit.refused(Refused, "exists", name) as caught:
         importing(laplace, name, SILICA[1], where)
@@ -294,7 +281,7 @@ def test_an_import_refused_over_a_material_offers_itself_under_a_free_name(lapla
 
 def test_a_material_made_between_plan_and_apply_is_never_written_over(laplace):
     """Fails if an import planned while its name was free writes over a material made there before
-    it is applied, instead of refusing, naming it (materials.md § 7; api.md § 3)."""
+    it is applied, instead of refusing, naming it."""
     op, plan, c = kit.planned("material.import", source=SOURCE, file=str(DATA / GOLD[1]), name="gold",
                               project=laplace.name)
     importing(laplace, "gold", SILICA[1])
@@ -308,7 +295,7 @@ def test_a_material_made_between_plan_and_apply_is_never_written_over(laplace):
 
 def test_a_file_changed_between_plan_and_apply_is_refused_as_stale_and_nothing_is_written(laplace, tmp_path):
     """Fails if the import goes ahead when the source's file changed after its plan was shown, so
-    the person would get other than what they agreed to (materials.md § 7; api.md § 3)."""
+    the person would get other than what they agreed to."""
     file = tmp_path / "Johnson.yml"
     file.write_bytes((DATA / GOLD[1]).read_bytes())
     op, plan, c = kit.planned("material.import", source=SOURCE, file=str(file), name="gold", project=laplace.name)
@@ -323,9 +310,7 @@ def test_a_file_changed_between_plan_and_apply_is_refused_as_stale_and_nothing_i
 def test_the_import_holds_the_lock_of_what_it_writes_into(laplace, where):
     """Fails if an import's plan does not hold the lock of what it writes into — the global
     library's, or the project's — or it is applied while another process holds that lock,
-    writing anything (materials.md § 4: "A write to the global library, such as the seeding above or
-    an import (§ 7), holds the library's lock. It is shown as its plan before it is applied";
-    projects.md § 7; core.md § 5)."""
+    writing anything."""
     root = laplace.parent
     subject = Library(root, LIBRARY).subject if where == "library" else Project(root, laplace.name).subject
     op, plan, c = kit.planned("material.import", source=SOURCE, file=str(DATA / GOLD[1]), name="gold",
@@ -347,9 +332,7 @@ def test_an_import_into_a_project_of_a_name_the_library_has_says_the_projects_is
     """Fails if the plan of an import into a project, under the name of a material the global
     library holds — the seeded `vacuum` — does not say, as a warning `found-first` about the new
     material, that the project's will be found first for every assignment naming it; or says so
-    for a name the library does not hold (materials.md § 7: "An import whose name a library
-    material also has says, in its plan, as a warning `found-first`, that the project's material will
-    be found first"; § 4)."""
+    for a name the library does not hold."""
     found = {}
     for name in ("vacuum", "silica"):
         _, plan, _ = kit.planned("material.import", source=SOURCE, file=str(DATA / SILICA[1]), name=name,
@@ -393,11 +376,7 @@ def test_a_file_that_cannot_become_one_dataset_with_its_source_is_refused_and_no
     file's top or in its record the declaration does not map — `SPECS` among them, which can say
     the wavelengths are in air — the notes under both their names, or a file whose name gives no
     dataset's name, is imported, instead of refused as a `UsageError` with its code, about the
-    file, nothing written (materials.md § 7: "A key the declaration does not map, at the file's
-    top or in a record, is refused, naming it: `unmapped-key`. Nothing a file says is dropped";
-    "A record that maps onto no form … is refused, naming it. A record without a source is refused.
-    A file holding several records is refused, naming them, because one import is one dataset";
-    core.md § 9)."""
+    file, nothing written."""
     file = tmp_path / name
     file.write_text(text, encoding="utf-8")
     before = kit.tree(laplace.parent)
@@ -410,8 +389,7 @@ def test_an_import_naming_neither_the_library_nor_a_project_from_inside_a_projec
                                                                                             monkeypatch):
     """Fails if an import that gives neither `--library` nor `--project`, typed inside a project's
     folder, takes that project as where the new material goes, or writes anything, rather than being
-    refused (materials.md § 7: "The project is named by its path under the projects root. It is never
-    taken from the folder the command runs in"; framework.md § 4)."""
+    refused."""
     monkeypatch.chdir(laplace)
     before = kit.tree(laplace.parent)
     with kit.refused(UsageError, "option-unchosen", "material.import"):
@@ -422,8 +400,7 @@ def test_an_import_naming_neither_the_library_nor_a_project_from_inside_a_projec
 def test_a_source_with_no_importer_is_refused_offering_each_declared_one(laplace):
     """Fails if `material import` reads a file for a source femkit declares no importer for, instead
     of refusing, naming it, and offering the import of the same file as each declared source's —
-    and no other (materials.md § 7: "Each source is declared as data"; "Every refusal says what to
-    do instead: … for an unknown source: the sources there are")."""
+    and no other."""
     request = {"file": str(DATA / GOLD[1]), "name": "gold", "project": laplace.name}
     with kit.refused(UsageError, "no-such-source", "elsewhere") as caught:
         kit.apply("material.import", source="elsewhere", **request)
@@ -434,9 +411,7 @@ def test_a_source_with_no_importer_is_refused_offering_each_declared_one(laplace
 def test_an_import_into_a_root_with_no_library_yet_is_refused_offering_project_new(laplace):
     """Fails if an import into the global library of a projects root that holds none yet writes
     anything, or is refused other than as `Refused` `no-library` about the library's folder,
-    offering `project new`, which makes it (materials.md § 7: "An import into the library of a root
-    that has no library is refused. The refusal says that the next `project new` or `project demos`
-    makes it"; § 4)."""
+    offering `project new`, which makes it."""
     root = laplace.parent
     shutil.rmtree(root / LIBRARY)
     before = kit.tree(root)
@@ -453,9 +428,7 @@ def test_a_source_is_read_by_its_declaration_and_a_new_source_is_a_new_file(defi
     record types, its names in the property list — so that a new source's file, declared as
     data with other keys and its name for the refractive index, is not read as its declaration
     says, or a file of the one source is read by the other's instead of refused for the key its
-    declaration does not know (materials.md § 7: "Each source is declared as data"; "A key the
-    declaration does not map, at the file's top or in a record, is refused"; § 1: "A new source is a
-    key here, not code"; framework.md § 1, rule 5; conventions.md § 2)."""
+    declaration does not know."""
     shipped = (definitions / "importers" / f"{SOURCE}.toml").read_text(encoding="utf-8")
     table = '[records."tabulated nk"]\nproperty = "nk"\ndata = "data"\ncolumns = ["n", "k"]'
     assert shipped.count(table) == 1
@@ -495,10 +468,8 @@ def test_an_importer_that_misstates_itself_does_not_load(definitions, old, new, 
     parameter in a unit of a dimension the model does not allow or leaves one out, names a
     property the property list's `names` do not give the source, gives complex data one column,
     or maps a condition onto a variable no dataset states the value of — the wavelength, which a
-    dataset states by its variable and range — so the import would write a key no material holds
-    (materials.md § 7: "A condition the declaration maps must be a field a dataset states. One that
-    is not is refused when the declaration loads"; §§ 1, 2, 3; definitions.md § 2.2: loading
-    "fails when a reference names nothing")."""
+    dataset states by its variable and range — so the import would write a key no
+    material holds."""
     path = definitions / "importers" / f"{SOURCE}.toml"
     text = path.read_text(encoding="utf-8")
     assert text.count(old) == 1, old

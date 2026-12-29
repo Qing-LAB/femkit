@@ -1,5 +1,4 @@
-"""The solve's groups check (geometry.md § 5.1, item 4; workflow.md § 2.1), run in the solve's run
-before the engine starts (`before`, jobs.md § 2; § 4, block 11):
+"""The solve's groups check, run in the solve's run before the engine starts (`before`):
 
     python check_groups.py ON_GROUPS GROUPS BEFORE
 
@@ -11,8 +10,7 @@ document, from the run the solve's mesh was made from: each group's pieces, and 
 faces. BEFORE is where its verdict goes, its run's `before.json` (`documents.before_judged`).
 
 At each set it holds, in order — in a run of sets, each set's run holds its own, that set alone, so a
-set it stops stops alone (jobs.md § 5.6) — it stops the run before the engine, naming the groups,
-where:
+set it stops stops alone — it stops the run before the engine, naming the groups, where:
 
 - `two-values`: two groups give one piece two values of one thing. Each fixes an unknown, at
   different values, on a piece both cover — a group covers its pieces, and a body it holds its faces
@@ -26,8 +24,8 @@ where:
 
 It exits 0 when it passed, otherwise 1, its last line the reason; a document not of its shape, or a
 call of other arguments, fails it, `malformed`, exit 2. A program run in the stage's job with
-`documents.py`, `mesh_report.py` and the message renderer, `sentence.py`, travelling with it (framework.md § 1):
-the standard library and those alone.
+`documents.py`, `mesh_report.py` and the message renderer, `sentence.py`, travelling with it: the
+standard library and those alone.
 """
 
 import sys
@@ -35,7 +33,7 @@ import sys
 from femkit.core.sentence import number_text, say
 from femkit.programs import documents, mesh_report
 
-#: The codes it stops a run with (geometry.md § 5.1, item 4).
+#: The codes it stops a run with.
 TWO_VALUES, UNASSIGNED = "two-values", "unassigned"
 USAGE = "python check_groups.py ON_GROUPS GROUPS BEFORE"
 

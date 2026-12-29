@@ -1,12 +1,11 @@
-"""What the models package reads of a project's parts and checks in each alike (models.md §§ 3, 5).
+"""What the models package reads of a project's parts and checks in each alike.
 
 A component's contract, a material's properties and a recipe's sizes are read through the
-layout's object types (projects.md § 4) — `layout.held` on whatever schema loaded the part — so
-a study is paired from the contracts before anything runs (geometry.md § 3). Every part kind of
-this package checks alike each part its fields cite (projects.md § 3); a value written as a
-quantity is read by the check frame (`Checking.measure`, projects.md § 6). `quantities` is the
-one walk of a part's quantities, by the `quantity` annotation (core.md § 2) and the parameters a
-declaration lists.
+layout's object types — `layout.held` on whatever schema loaded the part — so a study is paired
+from the contracts before anything runs. Every part kind of this package checks alike each part
+its fields cite; a value written as a quantity is read by the check frame (`Checking.measure`).
+`quantities` is the one walk of a part's quantities, by the `quantity` annotation and the
+parameters a declaration lists.
 """
 
 from __future__ import annotations
@@ -33,14 +32,14 @@ from femkit.models import scripts
 #: The object types this package reads of other parts, by their names in the layout, beside those
 #: the materials package reads of a component and a material (`femkit/materials/assign.py`).
 FRAME, SIZE = "frame", "size"
-DIMENSION = "dimension"               # the frame's key stating the geometry's dimension (geometry.md § 3)
-SYMMETRY, AXIS = "symmetry", "axis"   # the frame's axis of revolution, as its file writes it (geometry.md § 3)
+DIMENSION = "dimension"               # the frame's key stating the geometry's dimension
+SYMMETRY, AXIS = "symmetry", "axis"   # the frame's axis of revolution, as its file writes it
 
 
 class Parameterized(Model):
     """A model whose keys beyond its fields are the parameters a declaration lists for its kind —
-    a condition's or a source's, as its formulation lists them (models.md § 3) — each a quantity
-    in the one form (core.md § 11)."""
+    a condition's or a source's, as its formulation lists them — each a quantity in the
+    one form."""
 
     model_config = ConfigDict(extra="allow", frozen=True)
     __pydantic_extra__: dict[str, Measured] = Field(init=False)
@@ -75,8 +74,8 @@ def objects(opened: Opened, part: ProjectPart, kind: str) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Assigned:
-    """One group's assignment (materials.md § 5): its material by name, and the dataset each
-    property uses where its material holds several."""
+    """One group's assignment: its material by name, and the dataset each property uses
+    where its material holds several."""
 
     material: str | None
     datasets: dict[str, str]
@@ -84,7 +83,7 @@ class Assigned:
 
 @dataclass(frozen=True)
 class Contract:
-    """A component's contract as its file states it (geometry.md § 3), with its assignment."""
+    """A component's contract as its file states it, with its assignment."""
 
     part: ProjectPart
     frame: Any                    # the frame, as loaded
@@ -92,7 +91,7 @@ class Contract:
     axis: str | None              # the axis it is revolved about, for an axisymmetric physics
     groups: dict[str, int]        # each promised group, with its dimension
     inputs: dict[str, int]        # each chain its script reads under `defs`, with its first line; which
-                                  # definitions they read, `scripts.definitions_read` (translation.md § 9)
+                                  # definitions they read, `scripts.definitions_read`
     assign: dict[str, Assigned]   # each assigned group's material
 
 
@@ -112,17 +111,17 @@ def contract(opened: Opened, part: ProjectPart) -> Contract | None:
 
 
 def material(opened: Opened, name: str) -> ProjectPart | None:
-    """The material ``name`` names, loaded (materials.md § 4): `GLOBAL/<name>` the global
-    library's; any other the project's own first, then the library's. None for one in neither, or
-    one that does not load."""
+    """The material ``name`` names, loaded: `GLOBAL/<name>` the global library's; any other the
+    project's own first, then the library's. None for one in neither, or one that does
+    not load."""
     found = named(opened, opened.layout.objects[PROPERTY].part, name)
     return found if found is not None and found.data is not None else None
 
 
 def datasets(c: Checking, part: ProjectPart) -> dict[str, dict[str, Answer]]:
     """A loaded material's datasets, by the property each answers and then by name, each with the
-    property it is held under — the one it answers, or an equivalent form of it (materials.md
-    §§ 1, 3; `material.answering`)."""
+    property it is held under — the one it answers, or an equivalent form of
+    it (`material.answering`)."""
     return answering(c.properties, {prop: table(sets) for prop, sets in objects(c.opened, part, PROPERTY).items()})
 
 
@@ -132,7 +131,7 @@ def called(address: Address) -> Sentence | str:
     """A part as a sentence names it, a value for `say`: `the project file`, in words; any other by
     its address, set apart, as a person names it in a command and `project check` lists it —
     `` `observables:layer_energies` `` — so a kind named in the plural, as an observables part's is,
-    never reads as many (projects.md § 5)."""
+    never reads as many."""
     if address.name is None:
         return say("the project file")
     return str(address)
@@ -143,7 +142,7 @@ class Missing:
     """A name a part cites, by a field's `ref`, that names no part of the project."""
 
     location: tuple               # where it is written, a list's index included
-    held: str                     # how: `key`, `value` or `item` (core.md § 2, `references`)
+    held: str                     # how: `key`, `value` or `item` (`references`)
     name: str
     kind: str                     # the part kind it names
     there: list[str]              # the names of that kind the project holds
@@ -156,7 +155,7 @@ class Missing:
 
 def missing(c: Checking, part: ProjectPart) -> Iterator[Missing]:
     """Each name a field of ``part`` cites, by its `ref`, that names no part — of the project, or
-    of the global library of a kind with one (projects.md § 3; materials.md § 4)."""
+    of the global library of a kind with one."""
     layout = c.opened.layout
     for location, ref, name, how in references(part.data):
         if ref not in layout.kinds or named(c.opened, ref, name) is not None:
@@ -166,10 +165,10 @@ def missing(c: Checking, part: ProjectPart) -> Iterator[Missing]:
 
 
 def cited(c: Checking, part: ProjectPart) -> Iterator[Issue]:
-    """Each name a field of ``part`` cites that names no part (projects.md § 3): a finding at the
-    key — its right value, where one name it may give is close, the value with that name put in
-    place; else the names it may give its choices: the project's parts of that kind, and, of a
-    kind with a global library, the library's, `GLOBAL/<name>` (materials.md § 4)."""
+    """Each name a field of ``part`` cites that names no part: a finding at the key — its right
+    value, where one name it may give is close, the value with that name put in place; else the
+    names it may give its choices: the project's parts of that kind, and, of a kind with a global
+    library, the library's, `GLOBAL/<name>`."""
     for m in missing(c, part):
         right: Any = None
         if m.near is not None and m.held == "value":

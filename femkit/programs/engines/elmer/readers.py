@@ -1,7 +1,7 @@
-"""What the Elmer adapter registers (translation.md § 11), which the definitions' catalogue imports by
-the engine's name: its readers, `READERS`, and its version reader, `read_version` (envs.md § 3.2).
+"""What the Elmer adapter registers, which the definitions' catalogue imports by the engine's name:
+its readers, `READERS`, and its version reader, `read_version`.
 
-The `elmer-solver-log` reader: what an Elmer CTest case's own log says (envs.md § 6.4).
+The `elmer-solver-log` reader: what an Elmer CTest case's own log says.
 
 Elmer's test harness writes `test-stdout_<ranks>.log` (an MPI build) or
 `test-stdout.log`, and a `TEST.PASSED*` marker, into the test's working directory;
@@ -52,7 +52,7 @@ _ADAPTIVE_DEPTH_LIMITED = re.compile(r"Max adaptive depth reached")
 
 def read_version(stdout: str, stderr: str) -> str | None:
     """`major.minor` from the `Version: 26.2-…` line that `ElmerSolver -v`, the environment's
-    version command, prints on either stream: no last line it prints is the version (envs.md § 3.2)."""
+    version command, prints on either stream: no last line it prints is the version."""
     found = VERSION.search(stdout) or VERSION.search(stderr)
     return found.group(1) if found else None
 
@@ -104,5 +104,5 @@ def solver_log(output: Output) -> dict:
     return quantities
 
 
-#: Elmer's readers of its own output, each under the ID an environment's check names it by (envs.md § 6.4).
+#: Elmer's readers of its own output, each under the ID an environment's check names it by.
 READERS = {"elmer-solver-log": solver_log}

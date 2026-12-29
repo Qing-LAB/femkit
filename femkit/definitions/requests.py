@@ -1,8 +1,8 @@
-"""The requests of the operations over the shipped definitions, `schema check` and `schema docs`
-(definitions.md § 2.3): declared beside the definitions they check, so a refusal about them
-names its next step without reaching above this domain (web.md § 7.2). Beside `schema docs`' verb
-lies the one slot the operation itself is handed down by, to the operations that run its plan
-within their own (`provide_docs`, api.md §§ 2, 6)."""
+"""The requests of the operations over the shipped definitions, `schema check` and
+`schema docs`: declared beside the definitions they check, so a refusal about them names its
+next step without reaching above this domain. Beside `schema docs`' verb lies the one slot the
+operation itself is handed down by, to the operations that run its plan within their
+own (`provide_docs`)."""
 
 from __future__ import annotations
 
@@ -32,19 +32,19 @@ DOCS_SUBJECT = "schema-docs"   # held alone by `schema docs` while it writes, an
 
 #: The operation `schema docs`, as the registry handed it at femkit's start: it lies in `reference.py`,
 #: above every domain, so the operations that run its plan within their own — `env bootstrap`
-#: (`jobs/setup.py`) and the page's (`server/build.py`) — read it here, the one slot (api.md § 6).
+#: (`jobs/setup.py`) and the page's (`server/build.py`) — read it here, the one slot.
 _DOCS: list[Operation] = []
 
 
 def provide_docs(docs: Operation) -> None:
-    """Hand down the operation `schema docs` (api.md § 6): the registry's binding, made once, at
+    """Hand down the operation `schema docs`: the registry's binding, made once, at
     femkit's start."""
     _DOCS[:] = [docs]
 
 
 def schema_docs() -> Operation:
     """The operation `schema docs`, as femkit's start handed it, for an operation that runs its plan
-    within its own (api.md §§ 2, 3); asked before it, a defect."""
+    within its own; asked before it, a defect."""
     if not _DOCS:
-        raise RuntimeError("`schema docs` is asked before femkit's start handed it (registry.operations, api.md § 6)")
+        raise RuntimeError("`schema docs` is asked before femkit's start handed it (registry.operations)")
     return _DOCS[0]

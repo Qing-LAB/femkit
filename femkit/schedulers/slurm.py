@@ -1,4 +1,4 @@
-"""SLURM: the commands that measure a machine, and the readers of their answers (jobs.md § 7, § 9.1).
+"""SLURM: the commands that measure a machine, and the readers of their answers.
 
 Nodes are read one by one (`scontrol show node`), so node groups are exact and carry their
 architecture, never a `48+` range; each QOS column is its own query beside the QOS name,
@@ -7,9 +7,8 @@ not a queue; and no queue is named or preferred.
 
 Every reader returns plain data shaped like the record's parts, validated by the record
 model (`femkit/jobs/record.py`). A fact that could not be read is ``{"unknown": reason}``;
-a limit the scheduler states as none is ``"unlimited"`` (jobs.md § 9.1). A memory amount is read
-and converted by the unit table, the one reader of a quantity (core.md § 11; framework.md § 1,
-rule 3), which the probe hands the readers.
+a limit the scheduler states as none is ``"unlimited"``. A memory amount is read and converted
+by the unit table, the one reader of a quantity, which the probe hands the readers.
 """
 
 from __future__ import annotations
@@ -92,9 +91,9 @@ def count(text: str | None) -> Any:
         return unknown(str(say("not a number: {text}", text=text.strip())))
 
 
-#: The unit of a memory amount SLURM writes with no suffix, as SLURM reads one (jobs.md § 7) — not
-#: measured, as core.md § 11 says; a suffix is one of the unit table's letters (`MEMORY_LETTERS`). A
-#: record keeps memory in whole MiB (jobs.md § 9.1).
+#: The unit of a memory amount SLURM writes with no suffix, as SLURM reads one — not measured; a
+#: suffix is one of the unit table's letters (`MEMORY_LETTERS`). A record keeps memory in
+#: whole MiB.
 BARE = "MiB"
 KEPT = "MiB"
 
@@ -145,7 +144,7 @@ def read_cluster(text: str) -> str | None:
 
 
 def read_partitions(text: str) -> dict[str, dict]:
-    """`scontrol show partition -o` -> each partition's policy (jobs.md § 9.1)."""
+    """`scontrol show partition -o` -> each partition's policy."""
     out: dict[str, dict] = {}
     for line in text.splitlines():
         kv = key_values(line)
@@ -166,7 +165,7 @@ def read_partitions(text: str) -> dict[str, dict]:
 
 def read_nodes(text: str) -> dict[str, list[dict]]:
     """`scontrol show node -o` -> each partition's node groups: nodes alike in cores,
-    memory, GPUs and architecture, counted (jobs.md § 9.1)."""
+    memory, GPUs and architecture, counted."""
     groups: dict[str, dict[str, int]] = {}
     for line in text.splitlines():
         kv = key_values(line)
@@ -240,13 +239,13 @@ def tres_caps(text: str, units: Units) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ the probe
 
-#: The probe roles this reader reads, which the kind file names (jobs.md § 7): scontrol for the
-#: cluster's name, partitions and nodes; sacctmgr for the QOS limits and the account's associations.
+#: The probe roles this reader reads, which the kind file names: scontrol for the cluster's name,
+#: partitions and nodes; sacctmgr for the QOS limits and the account's associations.
 PROBES = ("control", "accounts")
 
 
 def probe(paths: dict[str, Any], user: str, units: Units) -> dict:
-    """Run SLURM's probe commands and read them into the record's parts (jobs.md § 9.1).
+    """Run SLURM's probe commands and read them into the record's parts.
 
     ``paths``: the kind's located commands by role (`control` = scontrol, `accounts` =
     sacctmgr), each a path or ``{"unknown": why}``; ``units``, the unit table a memory amount is

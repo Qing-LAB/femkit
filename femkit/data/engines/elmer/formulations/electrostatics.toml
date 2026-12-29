@@ -1,21 +1,19 @@
-# Elmer's map of electrostatics (translation.md § 6.1): a row for every key of the formulation, and of
-# its meaning, step kind and numerics, at each level of group a key may stand on that Elmer's routes
-# keep — a body and a boundary, ElmerGrid keeping no other (mesh.md § 3) — and each choice that can
-# be built. A condition or a source kind has rows at the levels its formulation declares alone
-# (models.md § 4.3): a kind on a group of another level is an error of `project check`, never a row;
-# so is an element family that cannot build the potential's space, H1 (models.md § 6.4). A row writes
-# its line, or says why Elmer lacks it (`lacks`).
+# Elmer's map of electrostatics: a row for every key of the formulation, and of its meaning, step kind
+# and numerics, at each level of group a key may stand on that Elmer's routes keep — a body and a
+# boundary, ElmerGrid keeping no other — and each choice that can be built. A condition or a source
+# kind has rows at the levels its formulation declares alone: a kind on a group of another level is an
+# error of `project check`, never a row; so is an element family that cannot build the potential's
+# space, H1. A row writes its line, or says why Elmer lacks it (`lacks`).
 #
 # Elmer's `Potential = v` holds phi = v; its `Surface Charge Density = s` holds n . D = -s, n outward,
 # so surface_charge, n . D = -sigma, takes sigma as femkit states it, and normal_flux, n . D = q, takes
 # -q; a section naming an interface alone leaves phi and n . D continuous across it. `Relative
 # Permittivity = e` takes the value as femkit states it, neither scaled by eps0 nor negated. A body held
-# at a potential is its Body Force's `Potential = v`, a Dirichlet condition for a body (ElmerSolver
-# Manual § 8.1).
+# at a potential is its Body Force's `Potential = v`, a Dirichlet condition for a body.
 schema = 1
 writes = ["solve/elmer-vtu"]    # beside the run-status record every solve's check writes (stages.toml)
-# The lines every input of electrostatics states (translation.md § 6.3): Elmer's electrostatics solver,
-# its variable, and neither its field nor its energy computed.
+# The lines every input of electrostatics states: Elmer's electrostatics solver, its variable, and
+# neither its field nor its energy computed.
 fixed = [
   { section = "solver", keyword = "Equation", value = "Electrostatics", why = "Elmer's electrostatics solver" },
   { section = "solver", keyword = "Procedure", value = ["StatElecSolve", "StatElecSolver"], why = "the module and routine of that solver" },
@@ -40,8 +38,8 @@ keyword = "Permittivity Of Vacuum"
 sign = 1
 unit = "F/m"
 
-# In a body the physics holds, where electrostatics reads no permittivity, its placeholder (translation.md
-# § 6.2): that body's Material section alone, marked unspecified above it.
+# In a body the physics holds, where electrostatics reads no permittivity, its placeholder: that body's
+# Material section alone, marked unspecified above it.
 [properties.relative_permittivity]
 boundary = { lacks = "Elmer reads a material on a body alone" }
 

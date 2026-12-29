@@ -1,5 +1,5 @@
 """The config domain's request models: every input its operations take, apart from the code
-that runs them, so a next step can name one without importing that code (web.md § 7.2)."""
+that runs them, so a next step can name one without importing that code."""
 
 from __future__ import annotations
 
@@ -31,13 +31,13 @@ if len(OPTION_KEYS) != len(settings.keys()):  # a defect of femkit's own: two ke
     raise TypeError("config key names must be unique across sections: each is one `config init` option")
 
 #: Each key a flag of `config init`'s and `config set`'s states empty, by that flag's field, as the
-#: key's field declares it (`empty`, config.md § 3.2).
+#: key's field declares it (`empty`).
 EMPTIES = {k.empty[0]: k for k in settings.keys() if k.empty is not None}
 
 
 def _empty_flags() -> dict:
     """The field of each flag stating a key's list empty (`EMPTIES`), as both requests take it: what
-    the flag says its help (config.md § 3.2)."""
+    the flag says its help."""
     return {flag: (bool, Field(default=False, description=settings.empty_said(k),
                                json_schema_extra={"manual": settings.SETTINGS_SECTION}))
             for flag, k in EMPTIES.items()}
@@ -50,7 +50,7 @@ SetRequest = create_model(
     key=(Literal[tuple(k.dotted for k in settings.keys())],    # the keys config.toml has, and no other
          Field(description="a dotted key, e.g. build.jobs",
                json_schema_extra={**ARGUMENT, "manual": settings.SETTINGS_SECTION})),
-    # its words and a flag stating a list empty contradict each other (config.md § 3.2)
+    # its words and a flag stating a list empty contradict each other
     value=(list[str], Field(default_factory=list, description="its value: one word, or one for each item of a list",
                             json_schema_extra={**WORDS, "manual": settings.SETTINGS_SECTION,
                                                "contradicts": list(EMPTIES)})),
@@ -62,7 +62,7 @@ InitRequest = create_model(
     "InitRequest",
     __base__=Model,
     __doc__="Values for the keys config.toml lacks; a key not given may be proposed from what is measured here.",
-    # a key's values and the flag stating it empty contradict each other (config.md § 3.2)
+    # a key's values and the flag stating it empty contradict each other
     **{name: (k.annotation, Field(default=None, description=f"{k.dotted}: {k.description}",
                                   json_schema_extra={**{a: k.extras[a] for a in ("cli", "manual") if a in k.extras},
                                                      **({"contradicts": k.empty[0]} if k.empty else {})}

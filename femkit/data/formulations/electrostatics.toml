@@ -2,9 +2,9 @@
 # document; each description here is the one sentence a person reads beside the choice —
 # a tooltip, a hint, a line of a format page — and `section` points to where it is defined.
 description = "the electrostatic potential: -div(eps grad phi) = rho"
-kinds = ["stationary"]                           # the step kinds it supports (models.md § 4.2)
+kinds = ["stationary"]                           # the step kinds it supports
 science = "docs/science/electrostatics.md"
-unknown = { name = "potential", symbol = "phi", space = "H1", unit = "V" }   # models.md §§ 4.3, 6.4
+unknown = { name = "potential", symbol = "phi", space = "H1", unit = "V" }
 meanings = { 2 = ["per unit depth", "axisymmetric"], 3 = ["full"] }
 conventions = []
 
@@ -13,23 +13,23 @@ description = "eps_0, the vacuum permittivity (CODATA 2022), given to every engi
 section = "1-terms-and-symbols"
 value = {value = 8.8541878188e-12, unit = "F/m"}
 
-# Each property it reads, by its name in the property list (materials.md § 1), whose sentence and
-# unit are the list's: what this formulation adds, its section, and whether it allows complex values.
+# Each property it reads, by its name in the property list, whose sentence and unit are the list's:
+# what this formulation adds, its section, and whether it allows complex values.
 [properties.relative_permittivity]
 note = "eps_r: a real, positive number"
 section = "1-terms-and-symbols"
 complex = false
 
-# Each condition and source kind states the levels of group it stands on — `levels`, where its
-# science document gives it a meaning (science § 3.2); on a group of any other level it is an error
-# of `project check` (models.md § 4.3) — and what it fixes in femkit's convention — `defines`: the
-# quantity, the normal it is taken along, and the sign its value takes (quantity = sign × value,
-# zero for a kind with no parameter) — the one statement every engine's translation starts from
-# (each engine's map, models.md § 9.1); its science document's section says why.
+# Each condition and source kind states the levels of group it stands on — `levels`, where what it
+# states has a meaning; on a group of any other level it is an error of `project check` — and what
+# it fixes in femkit's convention — `defines`: the quantity, the normal it is taken along, and the
+# sign its value takes (quantity = sign × value, zero for a kind with no parameter) — the one
+# statement every engine's translation starts from (each engine's map). Its `section` is where its
+# science document says why.
 # A face kind's `n.D`, taken `outward`, is the flux leaving the bodies that touch the face: on an
-# outer face one body touches it; on a face between two bodies, the sum over both (science § 3).
+# outer face one body touches it; on a face between two bodies, the sum over both.
 # A kind whose `defines` names the unknown's symbol fixes the unknown itself: on a body it holds
-# the body whole, and the physics reads no property there (science § 3.1).
+# the body whole, and the physics reads no property there.
 
 [conditions.potential]
 description = "the face or the body is held at a potential (a Dirichlet condition)"
@@ -91,14 +91,14 @@ description = "w = E . D / 2, the field's energy per unit volume"
 section = "7-derived-quantities"
 unit = "J/m^3"
 
-# The benchmark set (models.md § 4, § 6.3): problems with known answers, each one of femkit's
-# project templates by its bare name, and the exact value each observable of its study must reproduce.
+# The benchmark set: problems with known answers, each one of femkit's project templates by its bare
+# name, and the exact value each observable of its study must reproduce.
 [benchmarks.layered_capacitor]
 description = "two materials in series between two held potentials, a named interface between them"
 section = "91-layered_capacitor-two-dielectrics-in-series"
 project = "layered_capacitor"
 exercises = ["potential", "insulating", "interface", "relative_permittivity"]
-tolerance = 1e-9     # relative: first-order elements reproduce the piecewise-linear solution (§ 9)
+tolerance = 1e-9     # relative: first-order elements reproduce the piecewise-linear solution
 
 [benchmarks.layered_capacitor.reference]
 potential_low = {value = 0.4, unit = "V"}               # 2/5 V

@@ -1,11 +1,10 @@
-// The client (web.md § 9.1): the only code that talks to the server, and the one reader of its
-// answers. Every answer comes back as one outcome — ok, refused, defect, token, unreachable,
-// unreadable, and, to a read sent with the tag of the answer held, unchanged — and is never painted
-// as data. The token is taken once from the address's fragment and kept in this tab; it is sent in
-// the header the server names, never a cookie. An upload's apply streams the file as its body, its
-// request and digest in the query; a file an outcome names is taken through its one-time address,
-// never the session's token, each read by the field the declaration names (web.md §§ 1, 5, 8.1;
-// api.md § 2.3). Every route, the token's key and
+// The client: the only code that talks to the server, and the one reader of its answers. Every
+// answer comes back as one outcome — ok, refused, defect, token, unreachable, unreadable, and, to a
+// read sent with the tag of the answer held, unchanged — and is never painted as data. The token is
+// taken once from the address's fragment and kept in this tab; it is sent in the header the server
+// names, never a cookie. An upload's apply streams the file as its body, its request and digest in
+// the query; a file an outcome names is taken through its one-time address, never the session's
+// token, each read by the field the declaration names. Every route, the token's key and
 // header, the apply's fields, a stream's media type and the keys of its lines, the headers a read's
 // tag travels in and the status that says it stands are the server's, by the grammar the bundle
 // carries (`addresses`, `grammar`), and each operation's routes are those `GET /api/operations` gives
@@ -27,7 +26,7 @@ export type Outcome<T> =
   | { kind: "unreadable"; status: number };
 
 /** A read's outcome: one of the server's answers or, to a read sent with the tag of the answer held,
- *  unchanged — all that answer rested on still stands (web.md § 1). */
+ *  unchanged — all that answer rested on still stands. */
 export type Checked<T> = Outcome<T> | { kind: "unchanged" };
 
 /** A read's outcome and the tag its answer carries; none where it carries none. */
@@ -41,7 +40,7 @@ export type ApplyLine =
   | { kind: "defect"; defect: DefectAnswer };
 
 const KEY = "femkit-token";          // where this tab keeps the token
-const said = bundle.grammar;         // the server's grammar, as the bundle carries it (web.md § 8.1)
+const said = bundle.grammar;         // the server's grammar, as the bundle carries it
 
 /** The token the address's fragment holds, by the key the server writes it under; none where it holds
  *  none. */
@@ -106,7 +105,7 @@ export function viewerAddress(place: Place = {}): string {
 }
 
 async function send(path: string, body?: unknown, more: Record<string, string> = {}): Promise<Response | Outcome<never>> {
-  // A file is sent as itself, streamed, under its own type (web.md § 5); any other body as JSON.
+  // A file is sent as itself, streamed, under its own type; any other body as JSON.
   const file = body instanceof Blob ? body : null;
   const type = file ? file.type || "application/octet-stream" : "application/json";
   try {
@@ -123,12 +122,12 @@ async function send(path: string, body?: unknown, more: Record<string, string> =
   }
 }
 
-/** Whether ``data``, a line or an answer the server sent, is of the kind its key tells (web.md § 1). */
+/** Whether ``data``, a line or an answer the server sent, is of the kind its key tells. */
 function is(data: unknown, key: string): boolean {
   return !!data && typeof data === "object" && key in data;
 }
 
-/** A JSON answer read once, by the one rule every route's answer follows (web.md § 1). */
+/** A JSON answer read once, by the one rule every route's answer follows. */
 function read<T>(status: number, data: any): Outcome<T> {
   if (status === 401) return { kind: "token" };
   if (is(data, said.lines.refused)) return { kind: "refused", refusal: data };
@@ -181,10 +180,10 @@ async function* jsonLines(response: Response): AsyncGenerator<any> {
 }
 
 type Route = keyof typeof bundle.addresses.routes;
-const PART = /\{([^{}:?]+)(?::[^{}]*)?\}/g;     // a part a request fills, `{name}` or `{name:path}` (core.md § 2.1)
+const PART = /\{([^{}:?]+)(?::[^{}]*)?\}/g;     // a part a request fills, `{name}` or `{name:path}`
 
-/** The route ``name`` of the API (web.md § 1), as the bundle carries its grammar, each part filled by its
- *  name from ``values``. */
+/** The route ``name`` of the API, as the bundle carries its grammar, each part filled by its name
+ *  from ``values``. */
 function route(name: Route, values: Record<string, string> = {}): string {
   return bundle.addresses.api + bundle.addresses.routes[name].replace(PART, (_, part: string) => values[part]);
 }
@@ -197,11 +196,11 @@ function directory(address: string): Record<string, string> {
 
 /** The declaration, the digest of the declaration and schemas the server serves, which it answers with
  *  it in the answer's `ETag`, and the line that restarts that server, in the header the bundle names —
- *  none from a server that answers none (web.md § 9.1). */
+ *  none from a server that answers none. */
 export interface Served { page: Page; digest: string | null; restart: string | null }
 
 /** The file an outcome names for the person to take away, its one-time address and its name read by
- *  the fields the declaration names (`download`; api.md § 2.3); none for any other outcome. */
+ *  the fields the declaration names (`download`); none for any other outcome. */
 export function fileOf(outcome: Shown, download: Page["download"]): Taken | null {
   const held = outcome as unknown as Record<string, unknown>;
   const address = held[download.address], name = held[download.name];
@@ -224,9 +223,9 @@ export function take(address: string, name: string): void {
 /** One line of an event stream: the log's fold as it changes, or the stream lost before the run ended. */
 export type EventLine = { kind: "state"; state: LogState } | { kind: "lost"; why: "unreachable" | "unreadable" };
 
-/** A read-only operation's answer and the tag it carries, none where it carries none (web.md §§ 1, 9.1).
- *  Sent with ``tag``, the tag of the answer held, it is a check, answered unchanged while all that answer
- *  rested on still stands; sent with none, a whole read, which is never unchanged. */
+/** A read-only operation's answer and the tag it carries, none where it carries none. Sent with ``tag``,
+ *  the tag of the answer held, it is a check, answered unchanged while all that answer rested on still
+ *  stands; sent with none, a whole read, which is never unchanged. */
 function readOperation(op: OperationInfo, request: unknown): Promise<{ outcome: Outcome<RunAnswer>; tag: string | null }>;
 function readOperation(op: OperationInfo, request: unknown, tag: string | null): Promise<Answered<RunAnswer>>;
 async function readOperation(op: OperationInfo, request: unknown, tag: string | null = null): Promise<Answered<RunAnswer>> {
@@ -248,7 +247,7 @@ export const server = {
 
   /** An apply's answer: each run as it starts, then how it ended — or, before any run, a refusal; a
    *  stream that ends before saying how the run ended is lost. An operation that takes an upload is
-   *  sent ``file`` as its body, its request and digest in the query (web.md § 1). */
+   *  sent ``file`` as its body, its request and digest in the query. */
   async *apply(op: OperationInfo, request: unknown, digest: string, file?: File): AsyncGenerator<ApplyLine | Outcome<never>> {
     const path = op.routes.apply, body = { [said.apply.request]: request, [said.apply.digest]: digest };
     const response = file
@@ -274,8 +273,8 @@ export const server = {
     if (!ended) yield { kind: "unreachable" };
   },
 
-  /** An operation's event log, folded, as it changes (core.md § 6); a stream refused, or one that ends
-   *  before its run did, said as lost. */
+  /** An operation's event log, folded, as it changes; a stream refused, or one that ends before its
+   *  run did, said as lost. */
   async *events(address: string): AsyncGenerator<EventLine> {
     const response = await send(route("events", directory(address)));
     if (!(response instanceof Response)) { yield { kind: "lost", why: "unreachable" }; return; }

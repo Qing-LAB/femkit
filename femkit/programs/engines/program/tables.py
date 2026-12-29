@@ -1,9 +1,9 @@
-"""The layout of the case's tables, `tables.toml` (translation.md § 12.1), a module of femkit's one
-program package: its schema number, its sections — the closed list, each with what it is written
-for — the keys an engine's library and the main loop read in each, where each section's table lies,
-and how the tables spell a value. Its one home: an engine's parser's `write` places each section
-and spells each value by it, at prep, in femkit's own process; the main loop and the engine's
-library find each section by it, in a run.
+"""The layout of the case's tables, `tables.toml`, a module of femkit's one program package: its
+schema number, its sections — the closed list, each with what it is written for — the keys an
+engine's library and the main loop read in each, where each section's table lies, and how the
+tables spell a value. Its one home: an engine's parser's `write` places each section and spells
+each value by it, at prep, in femkit's own process; the main loop and the engine's library find
+each section by it, in a run.
 
     [case]                                       the case: the schema, the mesh's file, the mesh
                                                  report's file, the dimension, the coordinates'
@@ -34,13 +34,12 @@ So a physics is never named as a key or a section of its step: `kind`, `physics`
 `numerics` (`taken`).
 
 What each section is written for is a word of the one closed list the form of an engine's input
-holds (`form.WRITTEN_FOR`, translation.md § 6.4), read there.
+holds (`form.WRITTEN_FOR`), read there.
 
 Standard library only, and no import of femkit's but the message renderer, `sentence`, by which it
 says a section the tables lack, and the form, `form`, whose words of what a section is written for
 it reads: it travels with the main loop in a run, and the main loop and femkit's own process import
-it by one name, `femkit.programs.engines.program.tables` (framework.md §§ 1, 1.1). It imports no solver
-library.
+it by one name, `femkit.programs.engines.program.tables`. It imports no solver library.
 """
 
 from __future__ import annotations
@@ -56,7 +55,7 @@ from femkit.programs.engines import form
 SCHEMA = 2
 
 #: The sections, the closed list, each with what it is written for, in the order the tables hold
-#: them (translation.md §§ 6.4, 12.1): the one home of an engine's sections whose input is a program.
+#: them: the one home of an engine's sections whose input is a program.
 CASE, CONSTANTS, STEP, NUMERICS, PHYSICS = "case", "constants", "step", "numerics", "physics"
 FIXED, FLUX, SOURCE, COEFFICIENT, NATURAL = "fixed", "flux", "source", "coefficient", "natural"
 SECTIONS = {CASE: form.CASE, CONSTANTS: form.CASE, STEP: form.STEP, NUMERICS: form.STEP, PHYSICS: form.PHYSICS,
@@ -67,8 +66,8 @@ STEPS = "steps"
 
 #: The keys the engine's library and the main loop read, by section. A `coefficient` section's keys
 #: are the properties, by their names in the property list, and `[constants]`' the constants, by the
-#: formulation's names; `natural` holds none. `[case]`'s shapes stand where the route gives them
-#: (translation.md § 12.1).
+#: formulation's names; `natural` holds none. `[case]`'s shapes stand where the route
+#: gives them.
 SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, GEOMETRY_ORDER, SHAPES, STEPS_KEY, EXPORT, SETS_KEY = (
     "schema", "mesh", "report", "dimension", "scaling", "order", "shapes", "steps", "export", "sets")
 KIND, PHYSICS_KEY, TAKES_FROM = "kind", "physics", "takes_from"
@@ -83,12 +82,12 @@ KEYS = {CASE: (SCHEMA_KEY, MESH, REPORT, DIMENSION, SCALING, GEOMETRY_ORDER, SHA
 #: What a physics is never named, since its step's table holds them.
 taken = frozenset({*KEYS[STEP], NUMERICS})
 
-#: The table of your own options, a table for each call of the engine's library by the call's name
-#: (translation.md § 12.1): beside the sections, never one of them, since no row of a map writes in it.
+#: The table of your own options, a table for each call of the engine's library by the call's name:
+#: beside the sections, never one of them, since no row of a map writes in it.
 OPTIONS = "options"
 
 #: The table of a loop the engine runs, a table for each set by the set's name, each holding the set's
-#: entries that differ from the first set's, each under its own table's heading (translation.md § 12.1).
+#: entries that differ from the first set's, each under its own table's heading.
 SETS = "sets"
 
 #: A key TOML writes bare.
@@ -120,8 +119,7 @@ def path(section: str, step: str | None = None, physics: str | None = None, grou
 
 def heading(section: str, step: str | None = None, physics: str | None = None, group: str | None = None) -> str:
     """The heading of ``section``'s table as the tables write it, each name as `named` writes it:
-    `steps.potential.electrostatics.fixed.right`. The section of a value's `used` key (models.md
-    § 9.1)."""
+    `steps.potential.electrostatics.fixed.right`. The section of a value's `used` key."""
     return ".".join(named(name) for name in path(section, step, physics, group))
 
 
@@ -150,7 +148,7 @@ def groups(case: dict, section: str, step: str, physics: str) -> dict[str, dict]
 
 def options_heading(call: str) -> str:
     """The heading of your own options for ``call`` as the tables write it, `options.inverse`: the
-    section of each one's `used` key (models.md § 9.1)."""
+    section of each one's `used` key."""
     return ".".join(named(name) for name in (OPTIONS, call))
 
 
@@ -167,9 +165,9 @@ def set_heading(name: str, heading_: str) -> str:
 
 
 def at_set(case: dict, name: str) -> dict:
-    """The tables ``case`` at the set ``name`` of a loop the engine runs, one `[case] sets` names
-    (translation.md §§ 12.1, 12.2): the set's own table laid over the tables as read, table by table,
-    each of its values in the place of the one it differs from; the sets' table left out."""
+    """The tables ``case`` at the set ``name`` of a loop the engine runs, one `[case] sets` names:
+    the set's own table laid over the tables as read, table by table, each of its values in the place
+    of the one it differs from; the sets' table left out."""
     return laid({k: v for k, v in case.items() if k != SETS}, _at(case, (SETS, name)) or {})
 
 
@@ -192,7 +190,7 @@ def spell(value) -> str:
     """``value`` as the tables spell it, in TOML: a truth `true` or `false`; a whole number as
     written; a number as Python writes it back exactly; a text quoted, its escapes TOML's; a list
     and a table inline. The one speller of a value of the tables, what was asked and what was
-    used alike (models.md § 9.1)."""
+    used alike."""
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, int):

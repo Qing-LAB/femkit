@@ -1,19 +1,18 @@
-"""The layout, declared as data (projects.md § 4): `project/layout.toml` among the definitions an
-operation reads (`ctx.definitions`, definitions.md § 2.2) declares each part kind, each folder that
-holds no part, and the object types inside the parts. The door, the graph, the checks and the page read
-this one declaration; adding a part kind is an entry there and its schema, registered at start
-(projects.md § 6).
+"""The layout, declared as data: `project/layout.toml` among the definitions an operation reads
+(`ctx.definitions`) declares each part kind, each folder that holds no part, and the object types
+inside the parts. The door, the graph, the checks and the page read this one declaration; adding a
+part kind is an entry there and its schema, registered at start.
 
 It is read two ways: by its own rules alone (`read`) — what finding projects, `project new`'s
 names and `schema check` need — and bound to the part schemas the registry registered (`load`),
 a key no package registered refused — what opening a project needs. An operation reads it each
-way once per invocation, through its context (`read_once`, `load_once`; api.md § 2.4).
+way once per invocation, through its context (`read_once`, `load_once`).
 
-Its two orders are each one function here, every caller reading it (projects.md § 4): the
-chain's order, `chain` — by rank, then the kind's place in the layout's file, then name: loading,
-checking, the order of the findings — and the reading order, `reading` — by section, then rank,
-then the kind's place, then name: everything a person reads lists parts so. An object type takes
-its part kind's rank, section and place."""
+Its two orders are each one function here, every caller reading it: the chain's order, `chain` —
+by rank, then the kind's place in the layout's file, then name: loading, checking, the order of
+the findings — and the reading order, `reading` — by section, then rank, then the kind's place,
+then name: everything a person reads lists parts so. An object type takes its part kind's rank,
+section and place."""
 
 from __future__ import annotations
 
@@ -65,8 +64,7 @@ class PartKind(Model):
     moves: Moves = Field(default="yes", description="whether it moves with the project, is regenerated, or stays local")
     reads: str | None = Field(default=None, description="the field of its schema naming the parts of another kind it "
                                                        "reads, by their names — an observables part's `studies`: the "
-                                                       "reading relation a stage kind's `per = reader` reads",
-                                                       json_schema_extra={"doc": "workflow.md § 2.1"})
+                                                       "reading relation a stage kind's `per = reader` reads")
     manual: str | None = Field(default=None, description="for a kind you write, the chapter of the user "
                                                          "manual that explains it, by its file's name in "
                                                          "`docs/manual/`, `6-materials.md`: each of its files names it "
@@ -102,22 +100,20 @@ class PartKind(Model):
         return self.shape != "single"
 
 
-#: What the door forms inside a folder that holds no part (projects.md §§ 2, 6), each by what it is,
-#: with the steps its path is formed from: a stage's folder, by its study, the machine whose run
-#: folder holds it, its kind and its ID (workflow.md § 4; jobs.md § 1); a job's folder, by its study,
-#: its machine and its name (jobs.md § 1.2); a case's
-#: file, by its study and its ID (models.md § 5.3); a study's computed definitions' values, kept,
-#: by its study (models.md § 3); a study's held-back record, by its study (workflow.md § 6); in a
-#: demo, what one replacement moved aside, by its moment (projects.md § 7). The layout declares each
-#: once.
+#: What the door forms inside a folder that holds no part, each by what it is, with the steps its
+#: path is formed from: a stage's folder, by its study, the machine whose run folder holds it, its
+#: kind and its ID; a job's folder, by its study, its machine and its name; a case's
+#: file, by its study and its ID; a study's computed definitions' values, kept, by its study; a
+#: study's held-back record, by its study; in a demo, what one replacement moved aside, by its
+#: moment. The layout declares each once.
 FORMED = {"stage": ("study", "machine", "kind", "id"), "job": ("study", "machine", "name"), "case": ("study", "id"),
           "definitions": ("study",), "held_back": ("study",), "moment": ("moment",), "stubs": ()}
 
 
 class Folder(Model):
-    """A folder that holds no part (projects.md § 4): what femkit or a run writes — cases, runs,
-    results, `.femkit` — or the person's own, `custom`. Its files are never read as parts, and
-    none is a stray finding."""
+    """A folder that holds no part: what femkit or a run writes — cases, runs, results,
+    `.femkit` — or the person's own, `custom`. Its files are never read as parts, and none is a
+    stray finding."""
 
     writer: Writer = Field(description="who writes it: femkit, a run, or you")
     moves: Moves = Field(description="whether it moves with the project, is regenerated, or stays local")
@@ -129,11 +125,10 @@ class Folder(Model):
                                   json_schema_extra={"placeholders": sorted({s for f in FORMED.values() for s in f})})
     modules: str | None = Field(default=None, description="for the person's folder of the project's own zip "
                                 "modules, the pattern of a zip module's name in it, `*.zip`: each a module any script "
-                                "may import; none for any other folder", json_schema_extra={"doc": "models.md § 2"})
+                                "may import; none for any other folder")
     copies: list[str] = Field(default_factory=list, description="the project's folders each folder it forms holds as "
                               "they stood — in a demo's `replaced/`, each replacement's folder holding the run folders, "
-                              "`runs` — their forms holding inside each copy as at the project's top",
-                              json_schema_extra={"doc": "projects.md § 4"})
+                              "`runs` — their forms holding inside each copy as at the project's top")
 
 
 def _formed_problems(what: str, path: str) -> list[Sentence]:
@@ -161,9 +156,9 @@ def _formed_problems(what: str, path: str) -> list[Sentence]:
 
 
 class ObjectType(Model):
-    """A type of object inside a part (projects.md § 4): a condition of a physics, a promised group
-    of a component, an axis of a study — where it lives, whether it is named and what holds its
-    type; its place in both orders is its part kind's."""
+    """A type of object inside a part: a condition of a physics, a promised group of a component,
+    an axis of a study — where it lives, whether it is named and what holds its type; its place in
+    both orders is its part kind's."""
 
     part: str = Field(description="the part kind whose file holds it")
     table: str = Field(description="the table it lives in, as the part's file writes its keys: `conditions`, "
@@ -172,11 +167,10 @@ class ObjectType(Model):
                                     "at `table`")
     typed: str | None = Field(default=None, description="the key of an entry holding its type: a condition's `kind`")
     says: list[str] = Field(default_factory=list, description="the keys of an entry whose values its node says, each "
-                            "as its file writes it: a condition's `kind` and `value`; none: it says none",
-                            json_schema_extra={"doc": "web.md § 7.6"})
+                            "as its file writes it: a condition's `kind` and `value`; none: it says none")
     short: bool = Field(default=False, description="whether its node is called by its key's short name — its last "
                         "name, one more before it while two share it — as a case's label writes it: an axis, keyed by "
-                        "the address it varies; else by its key", json_schema_extra={"doc": "web.md § 7.6"})
+                        "the address it varies; else by its key")
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -203,55 +197,52 @@ def held(value: Any, key: str) -> Any:
     return value.get(key) if isinstance(value, dict) else None
 
 
-#: The dimensions a definition read as `defs.<name>` may have where a script reads only some
-#: (translation.md § 9), by the word the layout names each by.
+#: The dimensions a definition read as `defs.<name>` may have where a script reads only
+#: some, by the word the layout names each by.
 DIMENSIONS = ("angle", "number")
 #: The table of the person's own definitions, as a script's reads name it.
 DEFINITIONS = "definitions"
 
 
 class ScriptReads(Model):
-    """What one script reads under `defs` (translation.md § 9): the tables it reads — `definitions`,
-    each of the person's, and each of femkit's — and, where it reads only some definitions as
-    `defs.<name>`, their dimensions, and whether only real numbers; whether it may import Python's
-    standard library, and which modules of femkit's it may import; and whether its top level holds
-    only imports and functions."""
+    """What one script reads under `defs`: the tables it reads — `definitions`, each of the
+    person's, and each of femkit's — and, where it reads only some definitions as `defs.<name>`,
+    their dimensions, and whether only real numbers; whether it may import Python's standard
+    library, and which modules of femkit's it may import; and whether its top level holds only
+    imports and functions."""
 
     reads: list[str] = Field(description="the tables it reads: `definitions`, each of yours, and femkit's own")
     dimensions: list[Literal[DIMENSIONS]] | None = Field(default=None, description="the dimensions of a definition it "
                                                          "reads as `defs.<name>`; none: any")
     real: bool = Field(default=False, description="whether a definition it reads is a real number alone, never an "
                                                   "array nor a complex one")
-    stdlib: bool = Field(default=False, description="whether it may import any module of Python's standard library",
-                         json_schema_extra={"doc": "models.md §§ 2, 5.2"})
+    stdlib: bool = Field(default=False, description="whether it may import any module of Python's standard library")
     femkit: list[Annotated[str, matching(programs.MODULE)]] = Field(
         default_factory=list, description="the modules of femkit's it may import, each by its full name, as a script "
-                                          "imports it", json_schema_extra={"doc": "translation.md § 9"})
+                                          "imports it")
     functions: bool = Field(default=False, description="whether it holds only imports and functions, each femkit's "
-                                                       "program calls: no statement runs as the file is read",
-                            json_schema_extra={"doc": "models.md §§ 3, 5.2"})
+                                                       "program calls: no statement runs as the file is read")
 
 
-#: What a name under `defs` holds, as the list of the names says it (translation.md § 10) — a number of
-#: its type, a word, a list, or a table of names — each with its JSON schema type, as a key's fragment
-#: writes it (web.md § 8.3), and its Python type, as a stub writes it: the one table of them. A
-#: definition's type is one of the numbers (`NUMBERS`; models.md § 3).
+#: What a name under `defs` holds, as the list of the names says it — a number of its type, a word, a
+#: list, or a table of names — each with its JSON schema type, as a key's fragment writes it, and its
+#: Python type, as a stub writes it: the one table of them. A definition's type is one of the
+#: numbers (`NUMBERS`).
 HOLDS = {"int": ("integer", "int"), "float": ("number", "float"), "complex": ("number", "complex"),
          "word": ("string", "str"), "list": ("array", "list"), "table": ("object", "dict")}
 NUMBERS = ("int", "float", "complex")
 
 
 class Named(Model):
-    """One of femkit's own names under `defs` that no declaration of a key states (translation.md § 10):
-    what it holds, and its sentence."""
+    """One of femkit's own names under `defs` that no declaration of a key states: what it holds, and
+    its sentence."""
 
     type: Literal[tuple(HOLDS)] = Field(description="what it holds: a number of its type, a word, a list or a table")
     sentence: str = Field(description="what it is, in one plain sentence")
 
 
 class Said(Model):
-    """The words the list of the names under `defs` adds to a declaration's sentence (translation.md
-    § 10)."""
+    """The words the list of the names under `defs` adds to a declaration's sentence."""
 
     definition: str = Field(description="a definition's sentence, where no comment above it in the project file says "
                                         "what it is")
@@ -260,10 +251,10 @@ class Said(Model):
 
 
 class Defs(Model):
-    """What the scripts read under `defs` (translation.md §§ 9, 10): the names femkit gives, each a
-    table; beside each script's file, where each name can be read — the one declaration the static
-    reader's check and the names' list read; and what the list says of femkit's own names that no
-    declaration of a key states, each by its chain, `*` standing for a group's name."""
+    """What the scripts read under `defs`: the names femkit gives, each a table; beside each
+    script's file, where each name can be read — the one declaration the static reader's check and
+    the names' list read; and what the list says of femkit's own names that no declaration of a key
+    states, each by its chain, `*` standing for a group's name."""
 
     tables: list[str] = Field(default_factory=list, description="the names femkit gives under `defs`, each a table: "
                                                                 "no definition is named as one")
@@ -281,14 +272,14 @@ class Defs(Model):
 
 class Layout(Model):
     """`project/layout.toml`: every part kind, every folder that holds no part, and the object types
-    inside the parts (projects.md § 4). Its validation context may hold `schemas`, the keys the
-    packages registered (projects.md § 6): given, each kind's schema is one of them; and `modules`,
-    each module of femkit's table of its programs by its full name (`schema check`'s): given, each
-    module of femkit's a script may import is one of them."""
+    inside the parts. Its validation context may hold `schemas`, the keys the packages
+    registered: given, each kind's schema is one of them; and `modules`, each module of femkit's
+    table of its programs by its full name (`schema check`'s): given, each module of femkit's a
+    script may import is one of them."""
 
     sections: list[str] = Field(min_length=1, description="the sections a person finds the parts in, in their "
                                 "order, from what is shared to what is computed: Definitions, Component, Physics, "
-                                "Mesh, Study, Results", json_schema_extra={"doc": "projects.md § 4"})
+                                "Mesh, Study, Results")
     kinds: dict[str, PartKind] = Field(description="each part kind by the name addresses give it")
     folders: dict[str, Folder] = Field(default_factory=dict, description="each folder that holds no part, by its "
                                                                          "name at the project's top")
@@ -298,18 +289,16 @@ class Layout(Model):
                                     "the one it edits — a backup, a swap file, a lock — each a pattern, `*~`: such a "
                                     "file is no part and no stray, and a copy leaves it out")
     listed: str | None = Field(default=None, description="the part kind whose parts `project list` names beside each "
-                                                         "project, its studies; none: no part is named",
-                                                         json_schema_extra={"doc": "web.md § 8.6"})
+                                                         "project, its studies; none: no part is named")
     trash: str = Field(description="the projects root's folder a removed project is moved to, `.trash`: one step the "
                                    "name rule cannot write, so it is never a project's name, and the root's search for "
-                                   "projects passes it by", json_schema_extra={"doc": "projects.md § 4"})
+                                   "projects passes it by")
     demos: str = Field(description="the projects root's folder that holds femkit's demos, `demos`: one step of the "
-                                   "name rule, where `project demos` alone places a project",
-                       json_schema_extra={"doc": "projects.md § 4"})
+                                   "name rule, where `project demos` alone places a project")
     writers: dict[Writer, str] = Field(description="what a sentence says of each writer — who writes a file a copy "
-                                                   "leaves out", json_schema_extra={"doc": "projects.md § 4"})
+                                                   "leaves out")
     defs: Defs = Field(default_factory=Defs, description="the names femkit gives under `defs`, and where each "
-                       "script reads them", json_schema_extra={"doc": "translation.md § 9"})
+                       "script reads them")
 
     @model_validator(mode="after")
     def _whole(self, info: ValidationInfo) -> "Layout":
@@ -399,15 +388,15 @@ class Layout(Model):
         return self.kinds[self.part_kind(kind)]
 
     def chain(self, kind: str, name: str | None) -> tuple[int, int, str]:
-        """A part's place — or an object's, its part's — in the chain's order (projects.md § 4):
-        by its kind's rank, then the kind's place in the layout's file, then its name. What a part
-        is made from comes before it: loading, checking, and the order of the findings."""
+        """A part's place — or an object's, its part's — in the chain's order: by its kind's rank,
+        then the kind's place in the layout's file, then its name. What a part is made from comes
+        before it: loading, checking, and the order of the findings."""
         return self.kind(kind).rank, list(self.kinds).index(self.part_kind(kind)), name or ""
 
     def reading(self, kind: str, name: str | None) -> tuple[int, int, int, str]:
-        """A part's place — or an object's, its part's — in the reading order (projects.md § 4): by
-        its kind's section, in the sections' order, then its rank, then the kind's place in the
-        layout's file, then its name. Everything a person reads lists parts so."""
+        """A part's place — or an object's, its part's — in the reading order: by its kind's
+        section, in the sections' order, then its rank, then the kind's place in the layout's file,
+        then its name. Everything a person reads lists parts so."""
         return self.sections.index(self.kind(kind).section), *self.chain(kind, name)
 
     @property
@@ -415,9 +404,9 @@ class Layout(Model):
         return next(k for k, v in self.kinds.items() if v.shape == "single")
 
     def kind_of(self, schema: str) -> str:
-        """The part kind loaded with the schema registered as ``schema`` (projects.md § 4): how a
-        package names the kind its own schema is, by its key, never by the kind's name. A
-        `KeyError` for a key no kind loads with, a defect."""
+        """The part kind loaded with the schema registered as ``schema``: how a package names the
+        kind its own schema is, by its key, never by the kind's name. A `KeyError` for a key no
+        kind loads with, a defect."""
         found = [k for k, v in self.kinds.items() if v.schema_ == schema]
         if len(found) != 1:
             raise KeyError(f"{len(found)} part kinds load with the schema {schema!r}, not one")
@@ -441,7 +430,7 @@ class Layout(Model):
 
     def made(self) -> frozenset[str]:
         """The folders holding no part that femkit or a run writes — never the person's, never
-        counted as their change, taken by an archive only with its runs (projects.md §§ 4, 7)."""
+        counted as their change, taken by an archive only with its runs."""
         return frozenset(f for f, v in self.folders.items() if v.writer != "person")
 
     def local(self) -> frozenset[str]:
@@ -453,9 +442,9 @@ class Layout(Model):
         return {k: v.named for k, v in self.kinds.items()}
 
     def address(self, text: str, made: bool = False) -> addresses.Address | addresses.Made:
-        """``text`` read as an address against these kinds (projects.md § 5): a part, a value in
-        it, or a folder part's file; with ``made``, or what femkit makes — a stage, a
-        job's folder. Refused, `bad-address`, otherwise."""
+        """``text`` read as an address against these kinds: a part, a value in it, or a folder
+        part's file; with ``made``, or what femkit makes — a stage, a job's folder. Refused,
+        `bad-address`, otherwise."""
         found = addresses.parse(text, self.named(), self.libraries(),
                                 {k: v.file for k, v in self.kinds.items() if v.shape == "folder"})
         if not made and not isinstance(found, addresses.Address):
@@ -465,16 +454,16 @@ class Layout(Model):
 
     def scripts(self) -> dict[str, str | None]:
         """Each part kind, with its script (`script`), none for one holding none: what a stage kind's
-        `brings` is held to, and a kind naming `{part_script}`, the part it brings holding one
-        (definitions.md § 2.3)."""
+        `brings` is held to, and a kind naming `{part_script}`, the part it brings
+        holding one."""
         return {k: self.script(k) for k in self.kinds}
 
     def script(self, kind: str) -> str | None:
-        """The file of the person's Python a part of ``kind`` holds, by its fixed name (framework.md
-        § 6): the one its kind holds that the layout says what it reads of (`defs.scripts`) —
-        `definitions.py` for the project, `geometry.py` for a component, `observe.py` for an
-        observables part, what its check reads and the stage bringing it runs (projects.md § 4) —
-        else the one file its row fixes beside its own; none for a kind holding no script."""
+        """The file of the person's Python a part of ``kind`` holds, by its fixed name: the one its
+        kind holds that the layout says what it reads of (`defs.scripts`) — `definitions.py` for the
+        project, `geometry.py` for a component, `observe.py` for an observables part, what its check
+        reads and the stage bringing it runs — else the one file its row fixes beside its own; none
+        for a kind holding no script."""
         k = self.kinds[kind]
         declared = [f for f in (*k.files, *k.optional) if f in self.defs.scripts]
         if declared:
@@ -483,12 +472,12 @@ class Layout(Model):
 
     def modules(self) -> tuple[str, str] | None:
         """The person's folder of the project's own zip modules, with the pattern of a zip module's
-        name in it (models.md § 2); none where the layout declares none."""
+        name in it; none where the layout declares none."""
         return next(((f, v.modules) for f, v in self.folders.items() if v.modules is not None), None)
 
     def libraries(self) -> dict[str, str]:
         """Each kind the projects root holds a global library of, and that library's folder at the
-        root (projects.md §§ 1, 4)."""
+        root."""
         return {k: v.folder for k, v in self.kinds.items() if v.library}
 
 
@@ -499,22 +488,22 @@ def file(root: Path) -> Path:
 
 def read(root: Path, modules: Iterable[str] | None = None) -> Layout:
     """The layout under ``root`` by its own rules: what finding projects, `project new`'s names
-    and `schema check` read, before or whether any part schema is registered (projects.md § 4); given
-    ``modules`` — each module of femkit's table of its programs, by its full name, as `schema check`
-    gives them — each module of femkit's a script may import one of them."""
+    and `schema check` read, before or whether any part schema is registered; given ``modules`` —
+    each module of femkit's table of its programs, by its full name, as `schema check` gives them —
+    each module of femkit's a script may import one of them."""
     return load_toml(file(root), Layout, None if modules is None else {"modules": frozenset(modules)})
 
 
 def load(root: Path) -> Layout:
-    """The layout under ``root`` bound to the part schemas registered at start (projects.md § 6):
-    what opening a project reads. A `DefinitionError` names each problem at its key path — a schema
-    no package registered among them."""
+    """The layout under ``root`` bound to the part schemas registered at start: what opening a
+    project reads. A `DefinitionError` names each problem at its key path — a schema no package
+    registered among them."""
     return load_toml(file(root), Layout, {"schemas": frozenset(schemas.registered())})
 
 
 def read_once(ctx: Context) -> Layout:
     """The layout by its own rules (`read`), under the context's definitions, read once per
-    invocation (api.md § 2.4)."""
+    invocation."""
     return ctx.cached("project/layout", lambda: read(ctx.definitions))
 
 

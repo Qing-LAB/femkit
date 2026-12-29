@@ -1,8 +1,9 @@
 import { Icon } from "./Icon";
 import "./Switch.css";
 
-// One of a few choices, each an icon (web.md § 9.2), a primitive: one radio group in a pill, the chosen
-// one raised; its words and each choice's its owner's.
+// One of a few choices, each an icon, a primitive: one
+// radio group in a pill, the chosen one raised; its
+// words and each choice's its owner's.
 
 export interface Option { key: string; icon: string; label: string }
 

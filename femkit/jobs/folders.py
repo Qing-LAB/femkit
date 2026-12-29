@@ -1,11 +1,11 @@
-"""Stage folders and job folders (jobs.md §§ 1, 1.1, 3): the one writer of one, and what prep leaves
-in it, `prepared.json`, the one record of a folder's preparation.
+"""Stage folders and job folders: the one writer of one, and what prep leaves in it,
+`prepared.json`, the one record of a folder's preparation.
 
 femkit writes a folder through `write` alone — the request, its inputs and a stage's record — before
-its first prep, with the files prep writes there, whole (jobs.md § 3); nothing else writes into it
-but prep, which commits its prepared files into a folder there (`prepare.commit`), a run's script,
-the opener and a run's records, and a job's script (jobs.md § 1.1). A request's text is
-`request_text`'s, whoever writes it, so a prep records the SHA-256 of the very text written.
+its first prep, with the files prep writes there, whole; nothing else writes into it but prep,
+which commits its prepared files into a folder there (`prepare.commit`), a run's script, the
+opener and a run's records, and a job's script. A request's text is `request_text`'s, whoever
+writes it, so a prep records the SHA-256 of the very text written.
 """
 
 from __future__ import annotations
@@ -25,8 +25,8 @@ from femkit.programs import documents
 
 
 class Prepared(schema.Model):
-    """`prepared.json`, written last by prep (jobs.md § 3, step 7): the one record of a folder's
-    preparation, and, in a run's copy, of what the run ran."""
+    """`prepared.json`, written last by prep: the one record of a folder's preparation, and, in
+    a run's copy, of what the run ran."""
 
     machine: str = Field(description="the machine record it was prepared for, by name")
     request: str = Field(description="the SHA-256 of job.toml as prepared: the opener refuses a run of one changed "
@@ -36,16 +36,15 @@ class Prepared(schema.Model):
     resources: Resources = Field(description="the resources resolved")
     files: dict[str, str] = Field(description="each other file a run copies from the folder — each input, the run "
                                               "script and femkit's zip — and machine.toml, by its name there, with "
-                                              "its SHA-256: the opener refuses a run of any changed since",
-                                  json_schema_extra={"doc": "jobs.md § 4.1"})
+                                              "its SHA-256: the opener refuses a run of any changed since")
     job: str | None = Field(default=None, description="for a stage, the job folder that holds it, by its path from "
-                                                      "here", json_schema_extra={"doc": "jobs.md § 3"})
+                                                      "here")
 
 
 def request_text(ctx: Context, request: JobRequest) -> str:
     """The text of ``request`` as its folder holds it, `job.toml`: checked by the request's schema,
-    its names held to the catalogue's (jobs.md § 2) — the one text, whoever writes it, so a prepare
-    planned in memory records its SHA-256 before it is written (jobs.md § 3)."""
+    its names held to the catalogue's — the one text, whoever writes it, so a prepare planned in
+    memory records its SHA-256 before it is written."""
     named = layout.read_once(ctx)
     req = schema.validate(JobRequest, request.model_dump(mode="json", exclude_defaults=True), named.name("request"),
                    context(layout.reserved(ctx)))
@@ -54,13 +53,13 @@ def request_text(ctx: Context, request: JobRequest) -> str:
 
 def write(ctx: Context, folder: Path, request: JobRequest, files: Mapping[str, bytes],
           prepared: Mapping[str, bytes] | None = None) -> Path:
-    """The one writer of a stage folder or a job folder (jobs.md § 1.1): a new folder at ``folder``,
-    written whole — its request, its inputs and a stage's record, each by its path from the folder
-    with its bytes — and, given ``prepared``, the files its prep writes, by their names, with them
-    (jobs.md § 3: "each folder and its prepared files are written together"). An input the request
-    lists that ``files`` does not hold, or a file of ``files`` taking a name a folder or a run holds
-    of femkit's own, is a defect of its caller, folder writing; so is a folder there already. A stage's record, named
-    as the workflow declares it — `stage.json` — is written as any other."""
+    """The one writer of a stage folder or a job folder: a new folder at ``folder``, written whole —
+    its request, its inputs and a stage's record, each by its path from the folder with its bytes —
+    and, given ``prepared``, the files its prep writes, by their names, with them. An input the
+    request lists that ``files`` does not hold, or a file of ``files`` taking a name a folder or a
+    run holds of femkit's own, is a defect of its caller, folder writing; so is a folder there
+    already. A stage's record, named as the workflow declares it — `stage.json` — is written as
+    any other."""
     named = layout.read_once(ctx)
     text = request_text(ctx, request)
     held = {Path(p).parts[0] for p in files}
@@ -74,23 +73,23 @@ def write(ctx: Context, folder: Path, request: JobRequest, files: Mapping[str, b
 
 
 def prepared(ctx: Context, folder: Path) -> schema.Read:
-    """``folder``'s `prepared.json`, or a run's copy of it (jobs.md § 3, step 7): there or not, and,
-    where it does not read, why."""
+    """``folder``'s `prepared.json`, or a run's copy of it: there or not, and, where it does not
+    read, why."""
     return schema.read_record(folder / layout.read_once(ctx).name("prepared"), Prepared)
 
 
 def copies(ctx: Context, inputs: list[str]) -> list[str]:
     """What the opener copies from a stage folder into each run, by their names in the folder: each
-    file the catalogue marks `copied` (jobs.md § 1.1), femkit's zip among them — its stand-in for the
-    request's inputs being ``inputs``."""
+    file the catalogue marks `copied`, femkit's zip among them — its stand-in for the request's
+    inputs being ``inputs``."""
     names = layout.read_once(ctx)
     return [name for role in names.copied() for name in (inputs if role == "inputs" else [names.name(role)])]
 
 
 def own_files(ctx: Context, run: Path, request: JobRequest | None) -> list[str]:
-    """The files a run left (jobs.md § 5.1): everything in it but what the opener copied in
-    (`copies`), as its own copy of its request, ``request``, says — none where it does not read —
-    and the links it made."""
+    """The files a run left: everything in it but what the opener copied in (`copies`), as its
+    own copy of its request, ``request``, says — none where it does not read — and the links
+    it made."""
     copied = {documents.copied_in_run(name) for name in copies(ctx, list(request.inputs) if request is not None else [])}
     if not run.is_dir():
         return []

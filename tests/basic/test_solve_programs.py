@@ -1,8 +1,7 @@
-"""The programs a solve of an engine whose input is a program runs with (translation.md § 12): the run's
-messages, written and read by the reporting module; the layout of the case's tables, by which an
-engine's parser's write places each section and spells each value and its library finds them; and
-femkit's main loop, run with an engine of the test's own. Each driven through its own functions,
-with no solver."""
+"""The programs a solve of an engine whose input is a program runs with: the run's messages, written and
+read by the reporting module; the layout of the case's tables, by which an engine's parser's write
+places each section and spells each value and its library finds them; and femkit's main loop, run with
+an engine of the test's own. Each driven through its own functions, with no solver."""
 
 from __future__ import annotations
 
@@ -29,9 +28,7 @@ def test_each_message_is_one_line_with_its_kind_and_moment_as_the_event_logs_wri
     """Fails if a record of the run's messages lacks its `kind`, or its moment, `time`, as femkit's
     event logs write it; if a step's record does not hold the seconds the step before it took, the
     end's those of the last step; or a value used is held otherwise than as text by its section and
-    key (translation.md § 12.4: "each record's `kind`, the moment it was written, then its fields. A
-    step's record holds the seconds the step before it took"; `values`: "each spelled as the tables
-    spell it")."""
+    key."""
     file = str(tmp_path / "messages.jsonl")
     reporting.start("ngsolve", file)
     reporting.step("mesh")
@@ -58,8 +55,7 @@ def test_each_message_is_one_line_with_its_kind_and_moment_as_the_event_logs_wri
 def test_a_last_line_cut_short_is_dropped_and_every_complete_record_kept(tmp_path):
     """Fails if the reader of the run's messages breaks on, or returns, a last line a run stopped
     while writing it; drops a complete record; reads a run that wrote no file as anything but none;
-    or reads messages of another schema as its own (translation.md § 12.4: "A last line cut short, by a
-    run stopped while writing it, is dropped")."""
+    or reads messages of another schema as its own."""
     file = tmp_path / "messages.jsonl"
     reporting.start("ngsolve", str(file))
     reporting.step("mesh")
@@ -82,15 +78,10 @@ NAMES = {"step": "potential", "physics": "electrostatics"}
 
 
 def test_each_section_lies_at_its_level_and_each_value_reads_back_as_the_tables_spell_it():
-    """Fails if a section's heading is not where translation.md § 12.1 places it at its level, or a value
-    or a group's name the tables spell — a number written back exactly, a truth, a text with quotes,
-    a backslash, a line break or letters beyond ASCII, a list, a table — does not read back through
-    Python's `tomllib` as the same value at the same place, or the library's readers of the layout
-    do not find it there (translation.md § 12.1: the layout is "the one home of the tables'
-    sections, the level each lies at"; `[case]`, `[constants]`, `[steps.<step>]`,
-    `[steps.<step>.numerics]`, `[steps.<step>.<physics>]`,
-    `[steps.<step>.<physics>.<section>.<group>]`; "the value's `used` key,
-    `steps.potential.electrostatics.fixed.right :: value`")."""
+    """Fails if a section's heading does not lie at its level, or a value or a group's name the tables
+    spell — a number written back exactly, a truth, a text with quotes, a backslash, a line break or
+    letters beyond ASCII, a list, a table — does not read back through Python's `tomllib` as the same
+    value at the same place, or the library's readers of the layout do not find it there."""
     assert [tables.heading("case"), tables.heading("constants"), tables.heading("step", "potential"),
             tables.heading("numerics", "potential"), tables.heading("physics", **NAMES),
             tables.heading("fixed", **NAMES, group="right")] == [
@@ -163,11 +154,7 @@ def test_the_main_loop_runs_the_engine_handed_and_takes_each_physics_parts_from_
     rather than by the formulation the tables name for it; does not solve the step by the library's
     one call with those parts and export the fields it returned, ending with `done`; or, where the
     finder finds no module of that formulation, does not end the run with its error recorded, exit
-    1, nothing exported (translation.md § 12.2: "The entry hands it the engine's name, the engine's
-    library, and its modules, each by the name of its formulation"; "An exception that ends it is
-    recorded by `error()`, and the run fails"; § 12.3: "The main loop finds it by the formulation the
-    tables name for the physics, among the modules the engine's solve entry handed it, never by the
-    physics' own name")."""
+    1, nothing exported."""
     (tmp_path / "tables.toml").write_text(CASE, encoding="utf-8")
     module = SimpleNamespace(parts=lambda case, step, physics, mesh, fields: [f"{physics}'s part on {mesh}"])
     library, messages = _Library(), str(tmp_path / "messages.jsonl")
@@ -190,9 +177,7 @@ def test_a_solve_entry_whose_modules_fail_to_import_ends_its_run_with_that_error
     """Fails if NGSolve's solve entry, started from femkit's zip as a run starts it, where NGSolve's
     own module fails to import — as on a machine whose libraries it cannot load, here a stand-in that
     refuses to load — ends otherwise than with exit 1 and the run's messages, opened under the
-    engine's name, ending with an error record in the import error's own words (translation.md
-    § 12.2: "An exception that ends it is recorded by `error()`, and the run fails"; § 12.4:
-    `error(message)`, "The main loop records it when an exception ends the run")."""
+    engine's name, ending with an error record in the import error's own words."""
     refusing = tmp_path / "stand-in" / "ngsolve"
     refusing.mkdir(parents=True)
     (refusing / "__init__.py").write_text('raise ImportError("libngsolve.so: cannot open shared object file")\n',
@@ -209,16 +194,16 @@ def test_a_solve_entry_whose_modules_fail_to_import_ends_its_run_with_that_error
     assert held[-1]["kind"] == "error" and "libngsolve.so: cannot open shared object file" in held[-1]["message"]
 
 
-# ------------------------------------------------------------------ a loop the engine runs (translation.md § 12.2)
+# ------------------------------------------------------------------ a loop the engine runs
 
 #: Two axes that make no case, in place of the Laplace study's mesh sizes: the bias and the element's
-#: degree, each with two values, which the case's loop crosses into four sets (models.md § 5.1).
+#: degree, each with two values, which the case's loop crosses into four sets.
 CROSSED = ('[axes."project:definitions.bias"]\nvalues = [1, 2]\nunit = "V"\n\n'
            '[axes."study:potential_distribution:numerics.element.degree"]\nvalues = [1, 2]')
 #: The point at which the test's own library raises: 1 V at degree 2, the set `RAISED`.
 RAISES = (1.0, 2)
-#: Each set of `CROSSED`, named by its values (jobs.md § 5.6), with the right side's value and the
-#: element's degree it is solved at; `RAISED`, the one at `RAISES`.
+#: Each set of `CROSSED`, named by its values, with the right side's value and the element's
+#: degree it is solved at; `RAISED`, the one at `RAISES`.
 AT = {"bias-1V-degree-1": (1.0, 1), "bias-2V-degree-1": (2.0, 1), "bias-1V-degree-2": (1.0, 2),
       "bias-2V-degree-2": (2.0, 2)}
 RAISED = "bias-1V-degree-2"
@@ -254,9 +239,9 @@ class _Looped(_Library):
 def _looped_run(laplace: Path, process: kit.Identity | None = None) -> tuple[int, Path, Path, list[str]]:
     """The Laplace study, its loop `CROSSED`, prepped for NGSolve; its solve's next run made as its
     opener makes it — the request, `prepared.json` and the prepared files copied in — with a start
-    record naming ``process`` on this host, else the test's own, as the run script writes it (jobs.md
-    § 4, block 3), and femkit's main loop run there on its tables with the test's own library: its
-    exit, the solve's stage folder, the run, and the sets its tables name."""
+    record naming ``process`` on this host, else the test's own, as the run script writes it, and
+    femkit's main loop run there on its tables with the test's own library: its exit, the solve's
+    stage folder, the run, and the sets its tables name."""
     from femkit.core import dirs, process as processes
     from femkit.jobs import runs
     from femkit.programs import documents
@@ -288,10 +273,7 @@ def test_the_main_loop_solves_each_set_of_a_loop_the_engine_runs_at_its_own_valu
         laplace, this_machine):
     """Fails if femkit's main loop, on tables prep wrote for a loop the engine runs, solves a set at
     another set's values, exports a set's fields outside that set's own folder, or stops at a set whose
-    steps raise instead of going on and failing the run (translation.md § 12.2: "lays that set's entries
-    over the tables … exports the fields into the set's own folder"; "A set whose steps raise ends that
-    set … The run fails where any set failed"; models.md § 9.1, "Where it says `engine`": "The one form
-    holds every set")."""
+    steps raise instead of going on and failing the run."""
     exit, _, run, names = _looped_run(laplace)
     assert exit == 1
     exported = {n: tuple(json.loads((run / n / "nodes.npz").read_text())) for n in names
@@ -303,12 +285,9 @@ def test_the_status_of_a_loop_the_engine_runs_gives_each_set_its_record_and_fail
         laplace, this_machine):
     """Fails if the status of a loop the engine runs, run as the solve's check from femkit's zip, does
     not give each set a record of its own in its folder, with that set's outcome, reason and values
-    used, or does not fail the run naming the failed set in a run of sets' words (translation.md
-    § 12.5: "it gives a record for each set, from that set's messages, with the values the run's own
-    report for every set, its mesh's, in the set's folder, and the run's own from the run's, which
-    fails where a set is short of done, said in the words of a run of sets"; models.md § 9.1; jobs.md
-    § 5.6); or if a set's record lacks a value the run's own messages report for every set, as the
-    mesh's geometry order (models.md § 9.1: "from that set's messages and the values it used")."""
+    used, or does not fail the run naming the failed set in a run of sets' words; or if a set's
+    record lacks a value the run's own messages report for every set, as the mesh's
+    geometry order."""
     from femkit.core.sentence import Sentence
     from femkit.jobs import runs
     from femkit.programs import documents
@@ -340,9 +319,7 @@ def test_a_set_of_a_loop_the_engine_runs_reads_as_its_messages_say_until_the_run
     """Fails if a set of a loop the engine runs reads otherwise than its messages say until the run's
     check writes its record — done where they reached their end without an error, failed where they
     hold one, running while the run goes and failed once it is over — or otherwise than that record once
-    written, a set that finished without its output failed (jobs.md § 5.6: "a set the engine finished
-    reads done before the run's check"; "no set of a run that is over reads running"; the person,
-    2026-12-23: "done, your recommendation, go ahead")."""
+    written, a set that finished without its output failed."""
     from femkit.core.sentence import Sentence
     from femkit.jobs import runs
     from femkit.programs import documents
@@ -370,5 +347,5 @@ def test_a_set_of_a_loop_the_engine_runs_reads_as_its_messages_say_until_the_run
         checked = documents.read(str(run / kit.files().record("checked")), documents.CHECKED)
         named, word = kit.apart(Sentence.of(checked["reason"]["sentence"]), "set", "word")
         assert (named, word) == (cut, "failed")
-        # the run door's word for the set the check names, by the same rows (framework.md § 5)
+        # the run door's word for the set the check names, by the same rows
         assert runs.set_word(kit.ctx(), run / named, runs.request_of(kit.ctx(), run)).value == word

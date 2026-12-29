@@ -1,7 +1,7 @@
-"""femkit's demos in the projects root (projects.md §§ 1, 7; ADR 0028): each of its project templates
-placed as an ordinary project, `<projects>/demos/<template>`, the same copy `project new --from
-<template>` makes, with femkit's record of it written last, `.femkit/demo.json` — the one record of a
-copy femkit placed from its shipped data (`placed`).
+"""femkit's demos in the projects root: each of its project templates placed as an ordinary project,
+`<projects>/demos/<template>`, the same copy `project new --from <template>` makes, with femkit's
+record of it written last, `.femkit/demo.json` — the one record of a copy femkit placed from its
+shipped data (`placed`).
 
 A demo's state is observed, never stored, by `femkit/data/states/demo.toml` over the facts gathered
 here (`facts`): whether anything is at its place; whether its record reads; whether a file in a place
@@ -30,7 +30,7 @@ from femkit.projects import door, placed
 from femkit.projects.layout import Layout
 from femkit.projects.project import Project
 
-#: femkit's record of a demo, by its path from the demo's folder (projects.md § 2).
+#: femkit's record of a demo, by its path from the demo's folder.
 RECORD = ".femkit/demo.json"
 
 
@@ -84,9 +84,9 @@ class DemoFacts:
         return self.copy is not None and self.copy.digest != self.shipped
 
 
-#: The actions code reads by name: a demo's own `project demos` step, which `project list` names
-#: (projects.md § 7); and the project's check, what an operation that writes a project's files — a
-#: demo's placing among them — ends with (projects.md § 8).
+#: The actions code reads by name: a demo's own `project demos` step, which `project list` names;
+#: and the project's check, what an operation that writes a project's files — a demo's placing
+#: among them — ends with.
 PLACE, REPLACE, CHECK = "place", "replace", "check"
 
 BINDING = states.Binding("demo", {
@@ -187,8 +187,8 @@ def record_of(fresh: Template) -> dict[str, placed.Copy]:
 
 def place(project: Project, fresh: Template) -> None:
     """A missing demo placed: the template's files and the record, one folder written whole, never
-    over anything there, by the one copy of a template's files `project new` makes too (core.md
-    § 4) — so no demo stands without its record."""
+    over anything there, by the one copy of a template's files `project new` makes too — so no
+    demo stands without its record."""
     persist.copy_tree(fresh.folder, project.folder, only=fresh.files,
                       beside={RECORD: placed.text(record_of(fresh)).encode("utf-8")})
 
@@ -196,10 +196,10 @@ def place(project: Project, fresh: Template) -> None:
 def replace(project: Project, layout: Layout, fresh: Template, moved: Aside, moment: str,
             relocated: Callable[[Path, Path], list[str]]) -> Path:
     """A demo replaced (module docstring): what ``moved`` names moved, as it stood, into
-    `replaced/<moment>/`, ``moment`` the replacement's own, taken as it runs — never its plan's
-    (api.md § 3) — each folder whole, each ended job's address under it relocated by the run layer's
-    answer ``relocated`` (`state.JobsAnswer.moved`), and no folder of yours left that the move
-    emptied; then the shipped example's files placed afresh, and the record written last. Where it
+    `replaced/<moment>/`, ``moment`` the replacement's own, taken as it runs — never its plan's —
+    each folder whole, each ended job's address under it relocated by the run layer's answer
+    ``relocated`` (`state.JobsAnswer.moved`), and no folder of yours left that the move emptied;
+    then the shipped example's files placed afresh, and the record written last. Where it
     moved them."""
     to = project.path(replaced_at(layout, moment))
     for top in moved.folders:

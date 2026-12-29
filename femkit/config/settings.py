@@ -1,4 +1,4 @@
-"""User configuration — `<config>/config.toml` (config.md § 3).
+"""User configuration — `<config>/config.toml`.
 
 Choices for this machine, set by the person. The model below is the one home
 of every key, its type, its help, what its absence means and the question
@@ -30,33 +30,32 @@ from femkit.definitions.catalogue import shipped, templates_dir, units
 FILE_NAME = "config.toml"
 #: The two operations that write it, by their names: `config init` and `config set`. Their verbs are
 #: declared with their requests (`config/requests.py`); a step stating a key takes each from
-#: femkit's start by its name (api.md § 6).
+#: femkit's start by its name.
 INIT = "config.init"
 SET = "config.set"
 
 #: The chapter of the user manual that explains the settings file, by its file's name in
-#: `docs/manual/`: its template's first comment names it, once (core.md § 2; projects.md § 7).
+#: `docs/manual/`: its template's first comment names it, once.
 MANUAL = "1-install.md"
 #: The section of that chapter that explains each setting: where the page's help of a setting, and
-#: of `config set`'s words, links the manual (core.md § 2).
+#: of `config set`'s words, links the manual.
 SETTINGS_SECTION = f"{MANUAL}#your-settings--config"
 #: The section of that chapter on the install. It explains two settings the install asks for or
 #: proposes: the GPU architectures, and how a shell enters an environment. The page's help of each
-#: links it, and the settings section sends the reader there (core.md § 2).
+#: links it, and the settings section sends the reader there.
 INSTALL_SECTION = f"{MANUAL}#install"
 #: The section that explains the projects root, in the chapter on starting a project: where the
-#: page's help of `paths.projects` links the manual (core.md § 2).
+#: page's help of `paths.projects` links the manual.
 PROJECTS_ROOT_SECTION = "2-start-a-project.md#your-projects-root"
 
 
 def _unset(when_unset: str, **more: Any) -> dict:
-    """A key's annotations (config.md § 3.1): ``when_unset``, what its absence means — its default, or
-    what it blocks; ``ask``, the question `config init` asks while it is unset; ``beside``, what is
-    measured here and shown beside that question; ``propose``, what `config init` proposes it from;
-    ``cli``, the option `config init` takes it by where its name is not that; ``empty``, for a list
-    stated empty by a flag of `config init`'s and `config set`'s — and by the answer `none` to its
-    question — that flag's field and what an empty list says (config.md § 3.2); ``manual``, its
-    place in the manual (core.md § 2); ``doc``."""
+    """A key's annotations: ``when_unset``, what its absence means — its default, or what it blocks;
+    ``ask``, the question `config init` asks while it is unset; ``beside``, what is measured here and
+    shown beside that question; ``propose``, what `config init` proposes it from; ``cli``, the option
+    `config init` takes it by where its name is not that; ``empty``, for a list stated empty by a
+    flag of `config init`'s and `config set`'s — and by the answer `none` to its question — that
+    flag's field and what an empty list says; ``manual``, its place in the manual."""
     return {"unset": when_unset, **more}
 
 
@@ -67,7 +66,7 @@ EMPTY = "empty"
 
 def _absolute(path: Path) -> Path:
     """`~` is expanded; anything else relative is refused: no place is taken from
-    the working directory (config.md § 2)."""
+    the working directory."""
     path = path.expanduser()
     if not path.is_absolute():
         raise ValueError(say("{path} is relative; give an absolute path", path=path))
@@ -91,7 +90,7 @@ class Paths(ConfigSection):
         examples=["/path/to/projects"],
         json_schema_extra=_unset("no project can be listed, made or opened",
                                  ask="Which folder holds your projects and your global library?",
-                                 doc="projects.md § 1", manual=PROJECTS_ROOT_SECTION),
+                                 manual=PROJECTS_ROOT_SECTION),
     )
 
 
@@ -121,7 +120,7 @@ class Activation(ConfigSection):
                                  ask="Which shell lines must a job here run before it enters an environment?",
                                  beside="loaded-modules", empty={"field": "no_preamble",
                                                                  "says": "this machine needs none"},
-                                 doc="config.md § 3.1", manual=SETTINGS_SECTION),
+                                 manual=SETTINGS_SECTION),
     )
     command: str | None = Field(
         default=None,
@@ -129,7 +128,7 @@ class Activation(ConfigSection):
         examples=["source activate"],
         json_schema_extra=_unset("`job probe --write` and `serve start` are refused",
                                  ask="How does a shell here enter an environment, after those lines?",
-                                 cli="--activation", doc="config.md § 3.1", manual=INSTALL_SECTION),
+                                 cli="--activation", manual=INSTALL_SECTION),
     )
 
 
@@ -138,13 +137,12 @@ class Web(ConfigSection):
         default=None,
         description="the largest file, in MB, you may upload from the page",
         examples=[200],
-        json_schema_extra=_unset("uploads from the page are refused", doc="config.md § 3.1",
-                                 manual=SETTINGS_SECTION),
+        json_schema_extra=_unset("uploads from the page are refused", manual=SETTINGS_SECTION),
     )
 
 
 class UserConfig(Model):
-    """`<config>/config.toml` — choices for this machine (config.md § 3)."""
+    """`<config>/config.toml` — choices for this machine."""
 
     paths: Paths = Field(default_factory=Paths, description="folders")
     build: BuildChoices = Field(default_factory=BuildChoices, description="how environments are built")
@@ -157,7 +155,7 @@ class UserConfig(Model):
 @dataclass(frozen=True)
 class Key:
     """One key of config.toml and its field: the one home of its help, of what its absence
-    means and of the question `config init` asks for it (config.md § 3.1)."""
+    means and of the question `config init` asks for it."""
 
     section: str
     name: str
@@ -174,23 +172,23 @@ class Key:
     @property
     def many(self) -> bool:
         """Whether it holds a list: `config set` takes a word for each item, `config init` its
-        option once for each (config.md § 3.2)."""
+        option once for each."""
         return unwrap(self.annotation)[1]
 
     @property
     def fragment(self) -> dict[str, Any]:
-        """The JSON schema fragment of the words `config set` takes for the key (web.md § 7.2): texts —
-        exactly one for a key of one value, one or more for a list — each one of the key's closed
-        list where it has one."""
+        """The JSON schema fragment of the words `config set` takes for the key: texts — exactly one
+        for a key of one value, one or more for a list — each one of the key's closed list where it
+        has one."""
         values = closed(unwrap(self.annotation)[0])
         word = Literal[tuple(values)] if values else str
         return TypeAdapter(Annotated[list[word], Field(min_length=1, max_length=None if self.many else 1)]).json_schema()
 
     def typed(self, words: list[str]) -> Any:
         """The value ``words`` give the key — a word for each item of a list, one for any other value
-        — typed by its field as `config init` types its options (config.md § 3.2): a number's text a
-        number, a path a path, `~` read; as plain Python. Words its field does not take are given as
-        typed, for the check of the whole file to refuse at the key (`with_values`)."""
+        — typed by its field as `config init` types its options: a number's text a number, a path a
+        path, `~` read; as plain Python. Words its field does not take are given as typed, for the
+        check of the whole file to refuse at the key (`with_values`)."""
         given = list(words) if self.many else words[0]
         try:
             return plain(TypeAdapter(self.annotation).validate_python(given))
@@ -203,7 +201,7 @@ class Key:
 
     @property
     def help(self) -> str:
-        """Its help, as the template's comment above it reads (core.md § 2)."""
+        """Its help, as the template's comment above it reads."""
         return described(self.field)
 
     @property
@@ -226,8 +224,7 @@ class Key:
     @property
     def empty(self) -> tuple[str, str] | None:
         """For a list a flag of `config init`'s and `config set`'s states empty, that flag's request
-        field and what an empty list says, as the key's field declares them (config.md § 3.2); None
-        for any other."""
+        field and what an empty list says, as the key's field declares them; None for any other."""
         held = field_extras(self.field).get(EMPTY)
         return (held["field"], held["says"]) if held else None
 
@@ -237,8 +234,8 @@ class Key:
         return self.field.examples[0] if self.field.examples else None
 
     def shown(self, value: Any) -> str:
-        """A value the key holds, as a person reads it (api.md § 4.4): read by the key's type, so a
-        path is written from `~` where it lies under the home folder; unset in words."""
+        """A value the key holds, as a person reads it: read by the key's type, so a path is
+        written from `~` where it lies under the home folder; unset in words."""
         return text.show(TypeAdapter(self.annotation).validate_python(value))
 
 
@@ -259,11 +256,11 @@ def key(dotted: str) -> Key:
                      subject=dotted)
 
 
-#: How a job's shell gets ready on a machine and enters an environment, by their keys (config.md § 3.1).
+#: How a job's shell gets ready on a machine and enters an environment, by their keys.
 PREAMBLE = "activation.preamble"
 COMMAND = "activation.command"
 #: Both, in that order: what every entry into an environment needs stated, and what a machine record
-#: copies of config.toml (jobs.md § 9.1).
+#: copies of config.toml.
 ACTIVATION = (PREAMBLE, COMMAND)
 PROJECTS = "paths.projects"
 UPLOAD_LIMIT = "web.upload_max_mb"
@@ -271,7 +268,7 @@ UPLOAD_LIMIT = "web.upload_max_mb"
 def person_states(among: Iterable[str] | None = None) -> list[str]:
     """The keys only the person states, of ``among`` or of every key: their field declares the
     question `config init` asks (`ask`), and nothing is in effect while they are unset (`IN_EFFECT`)
-    — read from the declarations, never a list of names (config.md §§ 3.1, 3.2)."""
+    — read from the declarations, never a list of names."""
     among = None if among is None else set(among)
     return [k.dotted for k in keys() if k.ask and k.dotted not in IN_EFFECT and (among is None or k.dotted in among)]
 
@@ -285,10 +282,10 @@ def unstated(values: Any, among: Iterable[str] | None = None) -> list[str]:
 def steps(dotted: list[str], note: str | None = None, machine: actions.OtherMachine | None = None
           ) -> tuple[actions.Action, ...]:
     """The step that states each of these keys — for the machine ``machine``, where it is another's —
-    chosen from its field's declaration (config.md § 3.2): a key `config init` asks for (`ask`) is
-    `config init`, which asks for it in words (`asking`), once for all of them; any other — one
-    `config init` proposes (`propose`) but cannot here — `config set`, its value to fill
-    (`setting`). The one builder of a setting's step, wherever another command needs a key."""
+    chosen from its field's declaration: a key `config init` asks for (`ask`) is `config init`,
+    which asks for it in words (`asking`), once for all of them; any other — one `config init`
+    proposes (`propose`) but cannot here — `config set`, its value to fill (`setting`). The one
+    builder of a setting's step, wherever another command needs a key."""
     asked = [d for d in dotted if key(d).ask]
     return (*asking(asked, machine), *setting([d for d in dotted if d not in asked], note, machine))
 
@@ -296,17 +293,16 @@ def steps(dotted: list[str], note: str | None = None, machine: actions.OtherMach
 def asking(unset: list[str], machine: actions.OtherMachine | None = None) -> tuple[actions.Action, ...]:
     """The step for the keys `config init` asks for, ``unset`` — bare `config init`, which asks for
     each in words — for the machine ``machine``, where it is another's; none where none is unset —
-    never an example written as if it were the person's (config.md § 3.2; workflow.md § 7)."""
+    never an example written as if it were the person's."""
     return (actions.command(actions.verb(INIT), note=f"asks for {' and '.join(unset)}", on=machine),) if unset else ()
 
 
 def setting(dotted: list[str], note: str | None = None, machine: actions.OtherMachine | None = None
             ) -> tuple[actions.Action, ...]:
     """Each form of `config set` for each of these keys, one step for each — for the machine
-    ``machine``, where it is another's (config.md § 3.2): its value to fill, the words the key takes,
-    carrying the key's help, its place in the manual and its example as help (config.md § 3.1),
-    never written as if it were the person's (workflow.md § 7); and, for a list its field declares
-    a flag stating empty (`empty`), that flag."""
+    ``machine``, where it is another's: its value to fill, the words the key takes, carrying the
+    key's help, its place in the manual and its example as help, never written as if it were the
+    person's; and, for a list its field declares a flag stating empty (`empty`), that flag."""
     out: list[actions.Action] = []
     for k in map(key, dotted):
         example = None if k.example is None else as_words(k.example)
@@ -326,8 +322,8 @@ def unset_refusal(dotted: list[str], said: Sentence, machine: actions.OtherMachi
                   more: Iterable[actions.Action] = ()) -> Unstated:
     """The refusal of a step that needs these keys while they are unset — `Unstated` · `setting-unset`,
     about the first of them, one key, never several joined — its next steps each key's (`steps`), for
-    the machine ``machine`` where it is another's, then ``more`` (config.md § 3.2): the one refusal
-    of an unset setting, which every step needing one raises."""
+    the machine ``machine`` where it is another's, then ``more``: the one refusal of an unset
+    setting, which every step needing one raises."""
     return Unstated(said, (*steps(dotted, machine=machine), *more), code=UNSET, subject=dotted[0])
 
 
@@ -335,14 +331,14 @@ def setting_to(dotted: str, values: list[Any], machine: actions.OtherMachine | N
                ) -> tuple[actions.Action, ...]:
     """`config set` of the key ``dotted`` to each of ``values`` — for the machine ``machine``, where it
     is another's (`_stating`): values that would do here, where the one set does not, or one given
-    that is not the one set (config.md § 3.2), never an example written as if it were the person's."""
+    that is not the one set, never an example written as if it were the person's."""
     return tuple(actions.command(actions.verb(SET), on=machine, **_stating(key(dotted), v)) for v in values)
 
 
 def _stating(k: Key, value: Any) -> dict[str, Any]:
-    """The request of `config set` that states ``value``, plain, for the key ``k`` (config.md § 3.2):
-    its words; for an empty list, the flag its field declares stating it empty — no words never
-    state one, and a key that declares no such flag is never stated empty, a defect where asked."""
+    """The request of `config set` that states ``value``, plain, for the key ``k``: its words; for an
+    empty list, the flag its field declares stating it empty — no words never state one, and a key
+    that declares no such flag is never stated empty, a defect where asked."""
     if value != []:
         return {"key": k.dotted, "value": as_words(value)}
     if k.empty is None:
@@ -352,10 +348,10 @@ def _stating(k: Key, value: Any) -> dict[str, Any]:
 
 def options(dotted: list[str], note: str | None = None) -> tuple[actions.Action, ...]:
     """Each form of `config init`'s option for each of these keys, one step for each form, each read
-    from the key's field (config.md § 3.2): its value to fill, carrying its help and its place in the
-    manual; the alternatives of a closed list one step, their choices said beside it; and, for a list
-    its field declares a flag stating empty (`empty`), that flag. A value to fill is written as what
-    it asks for, its example only as help (workflow.md § 7)."""
+    from the key's field: its value to fill, carrying its help and its place in the manual; the
+    alternatives of a closed list one step, their choices said beside it; and, for a list its field
+    declares a flag stating empty (`empty`), that flag. A value to fill is written as what it asks
+    for, its example only as help."""
     out: list[actions.Action] = []
     for k in map(key, dotted):
         values, many = closed(k.annotation), k.many
@@ -370,7 +366,7 @@ def options(dotted: list[str], note: str | None = None) -> tuple[actions.Action,
 
 
 def empty_said(k: Key) -> str:
-    """What the flag stating ``k``'s list empty says, as its field declares it (config.md § 3.2)."""
+    """What the flag stating ``k``'s list empty says, as its field declares it."""
     return f"{k.dotted} = []: {k.empty[1]}"
 
 
@@ -378,10 +374,10 @@ def config_file() -> Path:
     return dirs.config_dir() / FILE_NAME
 
 
-#: What is in effect while a key is unset, where something is (config.md § 3.1): the one home of
-#: each such rule, beside the model that states it — `build.jobs`, the CPUs this process may use, its
-#: CPU affinity: on a cluster, the allocation's share, never the whole login node. A key not here has
-#: nothing in effect while unset.
+#: What is in effect while a key is unset, where something is: the one home of each such rule, beside
+#: the model that states it — `build.jobs`, the CPUs this process may use, its CPU affinity: on a
+#: cluster, the allocation's share, never the whole login node. A key not here has nothing in effect
+#: while unset.
 IN_EFFECT: dict[str, Callable[[], Any]] = {
     "build.jobs": lambda: len(os.sched_getaffinity(0)),
 }
@@ -432,9 +428,9 @@ class UploadLimit:
 
 def upload_limit(ctx: Context) -> UploadLimit | None:
     """The largest file one upload may send: `web.upload_max_mb`, its MB the core's one megabyte,
-    turned into bytes through the core's units (core.md § 11) — the one reader of it, for the
-    operation's refusal and the web adapter's cap on an upload's body alike (config.md § 3.1); none
-    while it is unset, which the operation refuses."""
+    turned into bytes through the core's units — the one reader of it, for the operation's
+    refusal and the web adapter's cap on an upload's body alike; none while it is unset,
+    which the operation refuses."""
     limit = load(ctx).config.web.upload_max_mb
     return None if limit is None else UploadLimit(limit, units(ctx).megabytes(limit))
 
@@ -462,8 +458,7 @@ def as_planned(ctx: Context, values: dict[str, Any]) -> Context:
 
 def template_text(root: Path) -> str:
     """The settings file's template, `templates/config.toml` under ``root``, the folder of
-    definitions read, where the catalogue's one list places the templates (definitions.md § 2.1,
-    2.2)."""
+    definitions read, where the catalogue's one list places the templates."""
     return shipped(templates_dir(root) / FILE_NAME)
 
 
@@ -473,7 +468,7 @@ def with_values(values: dict[str, Any], ctx: Context) -> TOMLDocument:
     model rejects is a request that does not validate: `UsageError`, said as the file's problem is
     said, its next steps `config set` of each such key to each value that would do where the
     problem names them — the one that is right, or its choices, closest first — and each form of
-    `config set` for every other key given (config.md § 3.2)."""
+    `config set` for every other key given."""
     path = config_file()
     doc = read_document(path, empty=template_text(ctx.definitions))
     for dotted, value in values.items():

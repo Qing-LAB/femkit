@@ -1,9 +1,9 @@
-"""femkit's own report lines (web.md § 7.7): the words of each line a result's report says of its
-own, and of each heading its next steps stand under, read from `femkit/data/reports.toml` — keyed by
-operation, beside the command line's `commandline.toml` — by its model, `Reports`, from the checkout
-once, when first asked (`declared`): a result's report is built from its fields with no context
-handed. Each line is a template of the core's grammar (core.md § 2.1), its values filled by the
-message renderer, each formed by its type (core.md § 12). No line is written by hand in code.
+"""femkit's own report lines: the words of each line a result's report says of its own, and of each
+heading its next steps stand under, read from `femkit/data/reports.toml` — keyed by operation,
+beside the command line's `commandline.toml` — by its model, `Reports`, from the checkout once, when
+first asked (`declared`): a result's report is built from its fields with no context handed. Each
+line is a template of the core's grammar, its values filled by the message renderer, each formed by
+its type. No line is written by hand in code.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ FILE = "reports.toml"
 
 def _template(text: str) -> str:
     """A report's line as its table writes it: a template whose every placeholder is a name alone, the
-    value the message renderer fills (core.md §§ 2.1, 12)."""
+    value the message renderer fills."""
     for p in parsed(text):
         if p.optional or p.argument is not None:
             raise ValueError(say("{written}: a report line's placeholder is a name alone, {name}",
@@ -37,17 +37,16 @@ Line = Annotated[str, AfterValidator(_template)]
 
 
 class Reports(Model):
-    """`femkit/data/reports.toml`: femkit's own report lines, keyed by operation (web.md § 7.7). Its
-    validation context may hold `operations`, each registered operation by its name, as `schema
-    check` gives them: given, each table names one; and `results`, each operation's result model by
-    its name: given, each field of a model its result holds that declares `column` — a column for
-    each name it holds — names a line of that operation's (web.md § 7.5)."""
+    """`femkit/data/reports.toml`: femkit's own report lines, keyed by operation. Its validation
+    context may hold `operations`, each registered operation by its name, as `schema check` gives
+    them: given, each table names one; and `results`, each operation's result model by its name:
+    given, each field of a model its result holds that declares `column` — a column for each name it
+    holds — names a line of that operation's."""
 
     schema_: Literal[1] = Field(alias="schema", description="this file's shape; raised when it changes")
     lines: dict[str, dict[str, Line]] = Field(description="each operation's own lines, by the operation's name, "
                                                           "`project.graph`: each line by its key, a template whose "
-                                                          "values the message renderer fills",
-                                              json_schema_extra={"doc": "web.md § 7.7"})
+                                                          "values the message renderer fills")
 
     @model_validator(mode="after")
     def _operations(self, info: ValidationInfo) -> "Reports":
@@ -65,13 +64,13 @@ class Reports(Model):
 
 
 #: What a field declares where it holds many names, each a column of its own: the key of its columns'
-#: help among its operation's lines (web.md § 7.5).
+#: help among its operation's lines.
 COLUMN = "column"
 
 
 def columns(model: type) -> list[tuple[type, str, str]]:
     """Each field of ``model``, and of each model its fields hold, that declares `column`: the model,
-    the field's name and the line's key (web.md § 7.5)."""
+    the field's name and the line's key."""
     out, seen, walking = [], set(), [model]
     while walking:
         held = walking.pop()
@@ -93,7 +92,7 @@ def _types(annotation: Any) -> list[Any]:
 
 def load(root: Path, context: dict[str, Any] | None = None) -> Reports:
     """The report lines in the folder of definitions ``root``, by their model, through the one TOML
-    reader (core.md § 2): what `declared` reads, and the catalogue for `schema check`."""
+    reader: what `declared` reads, and the catalogue for `schema check`."""
     return load_toml(root / FILE, Reports, context)
 
 
@@ -106,12 +105,12 @@ def declared() -> Reports:
 
 def said(operation: Any, key: str, /, **values: Any) -> Any:
     """The line ``key`` of ``operation`` — a verb, or its name — as a sentence, each of ``values``
-    formed by its type by the message renderer (core.md § 12)."""
+    formed by its type by the message renderer."""
     name = getattr(operation, "name", operation)
     return say(declared().lines[name][key], **values)
 
 
 def line(operation: Any, key: str, /, **values: Any) -> str:
     """The line ``key`` of ``operation``, written whole, each set-apart value between backticks: what a
-    report's `Text` holds, and what a heading of its next steps says (web.md § 7.7)."""
+    report's `Text` holds, and what a heading of its next steps says."""
     return str(said(operation, key, **values))

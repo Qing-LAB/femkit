@@ -1,10 +1,10 @@
-"""The schema of femkit's home rule, `femkit/data/home.toml` (config.md § 2; core.md § 3): one model,
-loaded by the core's one TOML reader — by `dirs.rule` from the checkout, when the rule is first
-asked, and by the catalogue under a context's definitions, for `schema check` and the format pages.
+"""The schema of femkit's home rule, `femkit/data/home.toml`: one model, loaded by the core's one
+TOML reader — by `dirs.rule` from the checkout, when the rule is first asked, and by the catalogue
+under a context's definitions, for `schema check` and the format pages.
 
 `dirs` imports this module where it first reads the rule, never at its top: the web server's
-supervisor imports `dirs` (web.md § 4). The install script reads what it needs of the rule from its
-generated data (envs.md § 8)."""
+supervisor imports `dirs`. The install script reads what it needs of the rule from its
+generated data."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ class InsideFolders(Model):
 
 
 class HomeRule(Model):
-    """`femkit/data/home.toml`: femkit's home, and every folder derived from it (config.md § 2)."""
+    """`femkit/data/home.toml`: femkit's home, and every folder derived from it."""
 
     variable: str = matching(VARIABLE, description="the variable that names femkit's home")
     default: str = Field(description="the home where the variable is unset: this folder under the home folder")
@@ -67,6 +67,6 @@ class HomeRule(Model):
 
 
 def load(root: Path) -> HomeRule:
-    """The home rule in the folder of definitions ``root``, by its model, through the one TOML reader
-    (core.md § 2)."""
+    """The home rule in the folder of definitions ``root``, by its model, through the one
+    TOML reader."""
     return load_toml(root / FILE, HomeRule)

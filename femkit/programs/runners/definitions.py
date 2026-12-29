@@ -1,7 +1,6 @@
-"""femkit's program for a project's `definitions.py` (models.md § 3; ADR 0021), run in
-`model_prep`: a project's computed definitions, each computed by its function in the project's
-`definitions.py`, at each set of the constants femkit hands it, and their values kept in one file
-of the one store.
+"""femkit's program for a project's `definitions.py`, run in `model_prep`: a project's computed
+definitions, each computed by its function in the project's `definitions.py`, at each set of the
+constants femkit hands it, and their values kept in one file of the one store.
 
     python -P -m femkit.programs.runners.definitions DOCUMENT VALUES
 
@@ -9,22 +8,22 @@ DOCUMENT is the JSON document femkit writes for one run, in the shape `document`
 one home of that shape, which femkit's control side builds it by: its `schema`; `file`, the
 person's `definitions.py`, as femkit read it, copied beside the document; `definitions`, each
 definition by its name — its `type` (`int`, `float` or `complex`) and its `attributes`, the table
-the one store's writer puts on it, by the store's names (`store.UNITS` and the rest; models.md § 3,
-"One vocabulary"), and, for a computed one, `function`, the function that computes it, its `line` in
-the file, and `needs`, the computed definitions it reads, through any function it calls; `order`,
-the computed ones in the order their reads give; `sets`, each set of the constants, every constant
-by its name with its value in SI — a number of its type, a complex one `[real, imaginary]`; `axes`,
-each axis whose `function` returns its values, by its key — its function, its `line`, `needs`, the
-computed definitions it reads, and its `attributes`, as a definition's — and `written`, the constants as written, which those functions are called at, before any point is
-formed (models.md §§ 3, 5.1); and `attributes`, the file's provenance — the study, the SHA-256 of `definitions.py`,
-the script that computes them, of the project file's `[definitions]` table, and the environment
-with its install fingerprint — which VALUES carries as its own attributes, beside its `schema`.
+the one store's writer puts on it, by the store's names (`store.UNITS` and the rest), and, for a computed
+one, `function`, the function that computes it, its `line` in the file, and `needs`, the computed definitions
+it reads, through any function it calls; `order`, the computed ones in the order their reads give; `sets`,
+each set of the constants, every constant by its name with its value in SI — a number of its type, a complex
+one `[real, imaginary]`; `axes`, each axis whose `function` returns its values, by its key — its function,
+its `line`, `needs`, the computed definitions it reads, and its `attributes`, as a definition's — and
+`written`, the constants as written, which those functions are called at, before any point is formed; and
+`attributes`, the file's provenance — the study, the SHA-256 of `definitions.py`, the script that computes
+them, of the project file's `[definitions]` table, and the environment with its install fingerprint — which
+VALUES carries as its own attributes, beside its `schema`.
 
-For each set it binds `project.definitions` by the one binding function (`binding.bind`,
-translation.md § 9) to every constant of the set, then each computed definition as its function
-returns it, in their order — each zip module of the project's own the file imports, copied beside
-the document under `modules/`, on Python's path (models.md § 2) — imports the person's file once, and
-calls each function. Each axis's function is called once, at the constants as written,
+For each set it binds `project.definitions` by the one binding function (`binding.bind`) to every
+constant of the set, then each computed definition as its function returns it, in their order —
+each zip module of the project's own the file imports, copied beside the document under
+`modules/`, on Python's path — imports the person's file once, and calls each function. Each
+axis's function is called once, at the constants as written,
 with every computed definition it reads there; what it returns is held as a list of finite numbers,
 never empty. Each result is held to its definition's type by the one check of a
 typed value (`store.checked`), as the project file's check holds a value written. Every value
@@ -33,16 +32,15 @@ written is in SI, as the function returned it; femkit converts it into its decla
 It prints, as it goes, one JSON line before each call — `{"computing": <name>, "point": <n>}` — so
 a run stopped past its time limit names the call it was in; and, at its end, one JSON line holding
 every failure, `{"failures": [...]}`, each with the definition, the point, the line of the person's
-file it failed at and why — a sentence written whole, its template and its values (`Sentence.data`,
-core.md § 12), which femkit reads back whole; a definition reading one that failed at a point is not
-called there.
+file it failed at and why — a sentence written whole, its template and its values (`Sentence.data`),
+which femkit reads back whole; a definition reading one that failed at a point is not called there.
 Those keys are named here alone (`COMPUTING`, `POINT`, `FAILURES`), which femkit reads them by.
 With no failure it writes VALUES whole, through the one store's writer (`store.write`), and exits
 0; otherwise it writes nothing and exits 1.
 
-VALUES (models.md § 3, "The kept values"): along one dimension, `set`, one entry per set; one
-variable per constant and per computed definition, of its declared type — a complex one by
-netCDF4's complex convention — each with its metadata; one variable per computed axis, by its key,
+VALUES: along one dimension, `set`, one entry per set; one variable per constant and per computed
+definition, of its declared type — a complex one by netCDF4's complex convention — each with its
+metadata; one variable per computed axis, by its key,
 along a dimension of its own, its values in SI, each with the attributes the document hands it; the file's `schema`, `SHAPE`, the
 document's attributes, as its own, and `date_created`, when it computed them, as femkit writes a
 moment (`clock.stamp`): provenance alone, never compared.
@@ -68,10 +66,10 @@ from femkit.programs import store
 from femkit.programs.runners import binding
 
 DOCUMENT = 4                   # the shape of the document femkit hands it
-SHAPE = 7                      # the shape of the file of values, its `schema` (models.md § 2)
+SHAPE = 7                      # the shape of the file of values, its `schema`
 DIMENSION = "set"
 #: The attribute saying when the values were computed, by the name the ACDD conventions give it:
-#: provenance alone, never compared (models.md § 3).
+#: provenance alone, never compared.
 CREATED = "date_created"
 #: The keys of what it says, one JSON object a line: before each call, the definition it computes and
 #: the point; at its end, every failure.
@@ -210,8 +208,8 @@ def failed_at(exc: BaseException, file: str, line: int | None) -> dict:
 
 
 def listed(value, line: int | None) -> list[float]:
-    """An axis's values as its function returned them (models.md § 5.1): a list of finite numbers,
-    never empty, each held as a computed definition's result is, as a `float`; else `Failed`."""
+    """An axis's values as its function returned them: a list of finite numbers, never empty, each
+    held as a computed definition's result is, as a `float`; else `Failed`."""
     if not isinstance(value, (list, tuple)) or not value:
         raise store.Failed(line, say("returned {value}, which is no list of numbers holding one at least",
                                value=returned(value)))

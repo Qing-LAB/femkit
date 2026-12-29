@@ -1,21 +1,20 @@
-"""Preparing a study's folders for a machine (jobs.md § 3): what `study prep` decides for each stage
-folder and each job folder it writes, in its plan, before anything is written — the request, its
-files and the machine's record given, never read from disk — so every refusal comes first, and each
-folder and its prepared files are written together.
+"""Preparing a study's folders for a machine: what `study prep` decides for each stage folder and
+each job folder it writes, in its plan, before anything is written — the request, its files and the
+machine's record given, never read from disk — so every refusal comes first, and each folder and its
+prepared files are written together.
 
 The machine's record is the folder's own copy, `machine.toml`, taken at its first prep; a later prep
-reads this machine's record of the folder's machine, and the copy only where it keeps none (jobs.md
-§ 3, step 2). Every missing statement, and one that contradicts the record,
+reads this machine's record of the folder's machine, and the copy only where it keeps none. Every
+missing statement, and one that contradicts the record,
 is refused; what the record says of the request — an environment not installed there, a request no
-node holds — is shown as a warning, and the folder is prepared as asked (framework.md § 4). Nothing
-here probes, and only `commit` and `folders.write` write: `stage` and `job` return what prep writes,
-so a refusal writes nothing. What every job on a machine needs of its record, whatever it runs — its
-activation stated, a manager kind femkit has — is `record_checked`, the step prep checks the machine
-by before anything else. What writes this machine's record is said from one source, `record_steps`,
-which `doctor` and the machine's refusals read — `config init` first while a key the person states
-is unset, by config's one builder of that step (`settings.steps`, config.md § 3.2). The codes of the
-machine's refusals are exported here, where they are raised, so a reader tells them apart by kind
-and code (core.md § 9).
+node holds — is shown as a warning, and the folder is prepared as asked. Nothing here probes, and
+only `commit` and `folders.write` write: `stage` and `job` return what prep writes, so a refusal
+writes nothing. What every job on a machine needs of its record, whatever it runs — its activation
+stated, a manager kind femkit has — is `record_checked`, the step prep checks the machine by before
+anything else. What writes this machine's record is said from one source, `record_steps`, which
+`doctor` and the machine's refusals read — `config init` first while a key the person states is
+unset, by config's one builder of that step (`settings.steps`). The codes of the machine's refusals
+are exported here, where they are raised, so a reader tells them apart by kind and code.
 """
 
 from __future__ import annotations
@@ -46,13 +45,13 @@ from femkit.models.study import JOB, QUEUE, SCHEDULER, Resources
 from femkit.projects.door import Opened
 from femkit.workflow import chosen
 
-#: How a refusal names the option that chooses the machine (jobs.md §§ 1, 3): every command's is the
-#: one field `requests.machine` makes, spelt as the command line spells it.
+#: How a refusal names the option that chooses the machine: every command's is the one field
+#: `requests.machine` makes, spelt as the command line spells it.
 MACHINE = spelling("machine", StagesRequest.model_fields["machine"]).flag
-#: The codes of the machine's refusals (jobs.md §§ 1, 3, step 2): another machine's record there, or
-#: two run folders of this machine's, and none named; no record of the machine — the one `--machine`
-#: names, or this machine's; this machine's record stale; a run folder whose copy of its machine's
-#: record is another machine's (jobs.md § 1).
+#: The codes of the machine's refusals: another machine's record there, or two run folders of this
+#: machine's, and none named; no record of the machine — the one `--machine` names, or this
+#: machine's; this machine's record stale; a run folder whose copy of its machine's record is
+#: another machine's.
 MACHINE_UNCHOSEN, NO_RECORD, STALE, MACHINE_DIFFERS = "machine-unchosen", "no-record", "stale", "machine-differs"
 
 
@@ -68,7 +67,7 @@ class ChosenMachine:
 
     @property
     def machine(self) -> actions.OtherMachine | None:
-        """The machine a step for this machine's choice is for, where it is not this one (web.md § 7.2): what
+        """The machine a step for this machine's choice is for, where it is not this one: what
         `actions.command` takes a step there by."""
         return None if self.here else actions.OtherMachine(self.name)
 
@@ -90,10 +89,10 @@ class Writing:
 
 def probe(ctx: Context, name: str) -> actions.Action:
     """The probe that writes the record ``name``, run on the machine it describes, as the record's
-    table declares it for its state (jobs.md § 9.3) — observed without comparing its settings, which
-    only a record of this machine has: every state's, a current one's measuring it again — on that
-    machine, for any record not this machine's (`record.of_this_machine`): on a cluster, its own
-    record `cluster-a` is probed there, where the step is typed."""
+    table declares it for its state — observed without comparing its settings, which only a record
+    of this machine has: every state's, a current one's measuring it again — on that machine, for
+    any record not this machine's (`record.of_this_machine`): on a cluster, its own record
+    `cluster-a` is probed there, where the step is typed."""
     m = record.machine(ctx)
     f = record.facts(record.path(name), None)
     step = m.allowed(m.observe(f))[record.PROBE].next(f)
@@ -101,11 +100,10 @@ def probe(ctx: Context, name: str) -> actions.Action:
 
 
 def record_steps(ctx: Context, name: str) -> tuple[actions.Action, ...]:
-    """What writes this machine's record ``name`` (envs.md § 7.2; workflow.md § 7) — the one source
-    `doctor`'s row and the machine step's refusals read: `config init` first, asking each key the person
-    states that is unset, since the probe is refused until then (jobs.md § 9.2); then the steps the
-    record machine's table gives its state — a current record's, measuring it again where its
-    environments changed since (jobs.md § 9.3)."""
+    """What writes this machine's record ``name`` — the one source `doctor`'s row and the machine step's
+    refusals read: `config init` first, asking each key the person states that is unset, since the probe
+    is refused until then; then the steps the record machine's table gives its state — a current
+    record's, measuring it again where its environments changed since."""
     config = settings.load(ctx).config
     record_state, _, f = record.status(ctx, record.path(name), config)
     return (*settings.steps(settings.unstated(config, settings.ACTIVATION)), *record.machine(ctx).next(record_state, f))
@@ -115,19 +113,18 @@ def record_steps(ctx: Context, name: str) -> tuple[actions.Action, ...]:
 
 def choose(ctx: Context, asked: str | None, again: Callable[[str], actions.Action],
            run_folders: Mapping[str, folder.RunFolder] = {}) -> ChosenMachine:
-    """The record a first prepare takes (jobs.md § 3, step 2) — the jobs domain's one choice of a
-    machine, whose run folder a study's stages are written in (jobs.md § 1): the one `--machine`
-    names; with none, the one whose run folder, among the study's ``run_folders`` — each machine's
-    folders, by its name — keeps a copy of its machine's record naming this machine's identity
-    (`mine`), whatever the record is named here, refused, `machine-unchosen`, where two do, each with
-    its step; with none such, `local` when no record of another machine is there — another machine's
-    being one whose identity of the host is not this machine's (`record.of_this_machine`), or one
-    that does not load, whose machine cannot be told — refused, `machine-unchosen`, when one is: each
-    step ``again``, the command typed again naming it; a machine with no record, or a record of this
-    machine that is `stale`, refused. A run folder of this machine's, found so or named, is read by
-    this machine's record of that identity (`_found_record`), never refused for want of a record file
-    by the run folder's name, which this machine need not keep (§ 1: "whatever its own record is
-    named")."""
+    """The record a first prepare takes — the jobs domain's one choice of a machine, whose run folder
+    a study's stages are written in: the one `--machine` names; with none, the one whose run folder,
+    among the study's ``run_folders`` — each machine's folders, by its name — keeps a copy of its
+    machine's record naming this machine's identity (`mine`), whatever the record is named here,
+    refused, `machine-unchosen`, where two do, each with its step; with none such, `local` when no
+    record of another machine is there — another machine's being one whose identity of the host is
+    not this machine's (`record.of_this_machine`), or one that does not load, whose machine cannot be
+    told — refused, `machine-unchosen`, when one is: each step ``again``, the command typed again
+    naming it; a machine with no record, or a record of this machine that is `stale`, refused. A run
+    folder of this machine's, found so or named, is read by this machine's record of that identity
+    (`_found_record`), never refused for want of a record file by the run folder's name, which this
+    machine need not keep."""
     held = mine(ctx, run_folders)
     named = list(held) if asked is None else [asked] if asked in held else []
     if len(named) > 1:
@@ -161,9 +158,9 @@ def choose(ctx: Context, asked: str | None, again: Callable[[str], actions.Actio
 
 def mine(ctx: Context, run_folders: Mapping[str, folder.RunFolder]) -> dict[str, tuple[Path, record.MachineRecord]]:
     """Each machine, by its name, whose run folder — each of ``run_folders``, opened — keeps a copy of
-    its machine's record naming this machine's identity (jobs.md § 1; `record.of_this_machine`), in
-    order, with that copy's file and its record: what a command not given `--machine` reads on the
-    machine a run folder was prepared for. A run folder's copy is its first folder's that holds one
+    its machine's record naming this machine's identity (`record.of_this_machine`), in order, with
+    that copy's file and its record: what a command not given `--machine` reads on the machine a
+    run folder was prepared for. A run folder's copy is its first folder's that holds one
     (`RunFolder.copy`); one that does not load names no machine here, and is refused once its run
     folder is chosen (`same_machine`)."""
     name = layout.read_once(ctx).name("machine")
@@ -176,13 +173,12 @@ def mine(ctx: Context, run_folders: Mapping[str, folder.RunFolder]) -> dict[str,
 
 
 def _found_record(ctx: Context, name: str, copy: Path, held: record.MachineRecord) -> Path:
-    """The record a run folder of this machine's, found by its machine's identity, is read by (jobs.md
-    § 1): the record of its name, where this machine keeps one; else this machine's own record,
-    where it names the identity the run folder's copy names; else that copy itself — so a study
-    prepared on a workstation for a cluster and copied there is that cluster's run folder, whatever
-    its record is named there. The copy is never checked for drift: a prep that reads the copy asks
-    nothing more of the record (§ 3, step 2). Each record, looked at for whether it is there, is added
-    to what the read rests on (api.md § 2.4)."""
+    """The record a run folder of this machine's, found by its machine's identity, is read by: the
+    record of its name, where this machine keeps one; else this machine's own record, where it names
+    the identity the run folder's copy names; else that copy itself — so a study prepared on a
+    workstation for a cluster and copied there is that cluster's run folder, whatever its record is
+    named there. The copy is never checked for drift: a prep that reads the copy asks nothing more of
+    the record. Each record, looked at for whether it is there, is added to what the read rests on."""
     reading.looked(record.path(name))
     if record.path(name).is_file():
         return record.path(name)
@@ -200,8 +196,7 @@ def same_machine(t: ChosenMachine, rf: folder.RunFolder) -> None:
     """Refused, `machine-differs`, naming both, where a folder of the machine's run folder ``rf`` —
     each of its stage and job folders — keeps a copy of its machine's record whose identity is not
     the one the record ``t`` names here: a project moved whole, with its runs, to another machine is
-    never read there as that machine's (jobs.md § 1). A copy that does not load is refused with its
-    reason (jobs.md § 3, step 2)."""
+    never read there as that machine's. A copy that does not load is refused with its reason."""
     for held_folder in [*rf.stages().values(), *rf.jobs().values()]:
         copy = rf.copy_of(held_folder)
         if isinstance(copy, DefinitionError):
@@ -216,11 +211,11 @@ def same_machine(t: ChosenMachine, rf: folder.RunFolder) -> None:
 # ------------------------------------------------------------------ the machine a reader of run facts takes
 
 #: The refusals of prep's machine step, each by its kind and its code — each code exported by the
-#: code that raises it (workflow.md § 7; core.md § 9): another machine's record there and none named,
-#: no record of this machine, this machine's record stale, a run folder whose copy of its machine's
-#: record is another machine's (jobs.md §§ 1, 3). Each refuses prep, writing nothing; `study flow`
-#: carries it as a warning and draws the stages all the same. A `--machine` naming no record, the
-#: person's slip, `UsageError` · `no-record`, is none of them.
+#: code that raises it: another machine's record there and none named, no record of this machine,
+#: this machine's record stale, a run folder whose copy of its machine's record is another machine's.
+#: Each refuses prep, writing nothing; `study flow` carries it as a warning and draws the stages all
+#: the same. A `--machine` naming no record, the person's slip, `UsageError` · `no-record`, is none
+#: of them.
 MACHINE_STEP: frozenset[tuple[type[Refusal], str]] = frozenset({
     (Unstated, MACHINE_UNCHOSEN), (Unstated, NO_RECORD), (Refused, STALE), (Refused, MACHINE_DIFFERS)})
 
@@ -231,9 +226,9 @@ def machine_step(exc: Refusal) -> bool:
 
 
 def machine(req: Any, ctx: Context, opened: Opened, study_name: str, verb: actions.Verb) -> ChosenMachine:
-    """The machine the request names, chosen as prep chooses it (jobs.md §§ 1, 3, step 2) — with none
-    named, the one whose run folder of the study names this machine's identity — each refusal's next
-    step ``verb`` typed again with each machine, and its run folder held to it (`held_to`)."""
+    """The machine the request names, chosen as prep chooses it — with none named, the one whose run
+    folder of the study names this machine's identity — each refusal's next step ``verb`` typed again
+    with each machine, and its run folder held to it (`held_to`)."""
     t = choose(ctx, req.machine, lambda name: chosen.again(req, opened, verb, machine=name),
                folder.of_study(ctx, opened, study_name))
     held_to(ctx, opened, study_name, t)
@@ -242,7 +237,7 @@ def machine(req: Any, ctx: Context, opened: Opened, study_name: str, verb: actio
 
 def held_to(ctx: Context, opened: Opened, study_name: str, t: ChosenMachine) -> None:
     """Refused, `machine-differs`, naming both, where the study's run folder for the machine ``t``
-    keeps a copy of another machine's record in any of its folders (jobs.md § 1)."""
+    keeps a copy of another machine's record in any of its folders."""
     same_machine(t, folder.opened(ctx, opened, study_name, t.name))
 
 
@@ -270,19 +265,19 @@ def kind_of(ctx: Context, t: ChosenMachine) -> SchedulerKind:
 
 def sends(kind: SchedulerKind) -> bool:
     """Whether a launch outside a job can send a job to a machine of the scheduler kind ``kind``: one
-    with no scheduler; submitting through one is not built yet (jobs.md §§ 5, 7; plan § 4, M4)."""
+    with no scheduler; submitting through one is not built yet."""
     return not kind.commands
 
 
 def launches(ctx: Context, t: ChosenMachine) -> bool:
     """Whether a launch can send a job to the machine ``t`` (`sends`): what prep offers as a next
-    step, never a launch the machine cannot make (workflow.md § 7)."""
+    step, never a launch the machine cannot make."""
     return sends(kind_of(ctx, t))
 
 
 def _activation(ctx: Context, t: ChosenMachine) -> None:
-    """Refused as an unset setting (`settings.unset_refusal`): a record whose activation is unset
-    (jobs.md § 3, step 3)."""
+    """Refused as an unset setting (`settings.unset_refusal`): a record whose activation
+    is unset."""
     unset = settings.unstated(t.record.settings, settings.ACTIVATION)
     if unset:
         raise settings.unset_refusal(unset, say("the record {name} holds no {key}, which every run script needs to "
@@ -291,19 +286,17 @@ def _activation(ctx: Context, t: ChosenMachine) -> None:
 
 
 def record_checked(ctx: Context, t: ChosenMachine) -> None:
-    """What every job on the machine ``t`` needs of its record, whatever it runs (jobs.md § 3, steps 3, 6;
-    workflow.md § 7, the machine step): its activation stated, and a manager kind femkit has —
-    each refused as prep refuses it."""
+    """What every job on the machine ``t`` needs of its record, whatever it runs (the machine step): its
+    activation stated, and a manager kind femkit has — each refused as prep refuses it."""
     _activation(ctx, t)
     _manager(ctx, t.name, t.record)
 
 
 def statements(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequest, where: str) -> list[Issue]:
     """Refused: a resource the machine needs stated nowhere, a queue the record does not list, a
-    record whose activation is unset, or one process with more than one rank (jobs.md § 3, step 3).
-    What is not read is said, at each key a machine without a scheduler does not read (jobs.md
-    § 2). A stage's request states its own counts alone; its job's, the queue, the wall and the
-    memory a scheduler reads (jobs.md § 1.2)."""
+    record whose activation is unset, or one process with more than one rank. What is not read is
+    said, at each key a machine without a scheduler does not read. A stage's request states its own
+    counts alone; its job's, the queue, the wall and the memory a scheduler reads."""
     r, res = t.record, req.resources
     _activation(ctx, t)
     if req.one_process and res.ranks != 1:
@@ -350,7 +343,7 @@ def _queue(partition: str | None, qos: str | None):
 def mebibytes(ctx: Context, memory: str) -> int:
     """A request's memory in whole MiB, rounded up, as a record keeps memory: its number and its
     letter's unit — the binary multiple it means (`MEMORY_LETTERS`) — read and converted by the unit
-    table, the one reader of a quantity (core.md § 11; framework.md § 1, rule 3)."""
+    table, the one reader of a quantity."""
     units = catalogue.units(ctx)
     held = units.measure(Measure[Number](value=int(memory[:-1]), unit=MEMORY_LETTERS[memory[-1]]))
     return math.ceil(units.convert(held, record.MEBIBYTE))
@@ -358,7 +351,7 @@ def mebibytes(ctx: Context, memory: str) -> int:
 
 def _over_queue(ctx: Context, q: record.Queue, res: Resources) -> list[Sentence]:
     """Each limit of the queue the request is over, with its numbers; a limit not stated, or
-    stated `unlimited` or unknown, is not counted (jobs.md § 3, step 5)."""
+    stated `unlimited` or unknown, is not counted."""
     over = []
     asked = wall_seconds(res.wall or "")
     limit = wall_seconds(q.max_time) if isinstance(q.max_time, str) else None
@@ -379,7 +372,7 @@ def _queue_fit(ctx: Context, q: record.Queue, res: Resources) -> Sentence:
 
 def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, where: str) -> list[Issue]:
     """How the request sits on the record, one node holding all of it: a misfit is a warning,
-    never a refusal, and the request is never changed (jobs.md § 3, step 5)."""
+    never a refusal, and the request is never changed."""
     r, name = t.record, t.name
     cores, gpus = res.cores, res.gpus
     asked = say("{ranks} × {threads} = {cores}, {gpus}", ranks=res.ranks, threads=res.threads,
@@ -415,7 +408,7 @@ def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, whe
                 and g.memory_mib < memory
                 else []) + \
                ([say(count(sum(g.gpus.values()), "GPU"))] if gpus and isinstance(g.gpus, dict)
-                and sum(g.gpus.values()) < gpus else [])   # GPUs the record could not read are no limit (framework.md § 4)
+                and sum(g.gpus.values()) < gpus else [])   # GPUs the record could not read are no limit
         total += g.count
         holding += 0 if lack else g.count
         lacks += [say("{nodes} with only {lack}", nodes=say(count(g.count, "node")), lack=lack)] if lack else []
@@ -433,13 +426,13 @@ def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, whe
 # ------------------------------------------------------------------ step 4: the environment
 
 def environment(ctx: Context, t: ChosenMachine, req: JobRequest, where: str) -> list[Issue]:
-    """What the record says of the environment the run enters (jobs.md § 3, step 4) — the one its
-    request names, its job's of its tool's family, which folder writing chose and this step never
-    chooses again (jobs.md § 1.3) — never a reason to stop, read through the record's one reader of
-    its environments (`record.listed`): not listed — not
+    """What the record says of the environment the run enters — the one its request names, its
+    job's of its tool's family, which folder writing chose and this step never chooses again —
+    never a reason to stop, read through the record's one reader of its environments
+    (`record.listed`): not listed — not
     installed there — or listed in a state that does not allow its use, or not GPU-qualified where
     GPUs are asked, each a warning with the next steps the environment's own table gives that state
-    — the last, its row that validates the GPU checks — on that machine (envs.md § 2.2)."""
+    — the last, its row that validates the GPU checks — on that machine."""
     r, name = t.record, t.name
     env = req.environment
     state.definition(ctx, env)     # refused when femkit has no such environment
@@ -463,7 +456,7 @@ def environment(ctx: Context, t: ChosenMachine, req: JobRequest, where: str) -> 
                             sentence=say("{env}'s GPU checks are {gpu} on {name}", env=env,
                                          gpu=held.snapshot.gpu or say("not run"), name=name),
                             next=state.step(ctx, env, held.state, state.VALIDATE_GPU, there)))
-    try:   # where no manager is named here, there is no place to look: the record alone is shown (envs.md § 2.1)
+    try:   # where no manager is named here, there is no place to look: the record alone is shown
         now = state.observe(ctx, env)[1] if t.here else None
     except Unstated:
         now = None
@@ -480,14 +473,14 @@ def environment(ctx: Context, t: ChosenMachine, req: JobRequest, where: str) -> 
 
 def script_target(t: ChosenMachine, kind: SchedulerKind) -> script.ScriptMachine:
     """What a script needs of the machine ``t``'s record: its name, its scheduler kind, and its
-    identity, the cluster a start under its scheduler records (jobs.md § 4.2)."""
+    identity, the cluster a start under its scheduler records."""
     identity = t.record.identity if isinstance(t.record.identity, str) else t.name
     return script.ScriptMachine(name=t.name, kind=kind, identity=identity)
 
 
 def _manager(ctx: Context, name: str, r: record.MachineRecord) -> manager.Manager:
     """The manager the record ``name`` names, of a kind femkit has a file for (`manager.recorded`);
-    refused, `manager-unknown`, where femkit has none for it (jobs.md § 3)."""
+    refused, `manager-unknown`, where femkit has none for it."""
     kind_name = r.manager.kind
     if isinstance(kind_name, record.NotMeasured) or kind_name not in catalogue.managers(ctx):
         why = Sentence.plain(kind_name.unknown) if isinstance(kind_name, record.NotMeasured) else \
@@ -501,9 +494,8 @@ def _manager(ctx: Context, name: str, r: record.MachineRecord) -> manager.Manage
 def target_environment(ctx: Context, name: str, r: record.MachineRecord, env: str) -> script.Environment:
     """How a job on the machine ``name`` enters the environment ``env`` — an engine's or a tool's, or
     femkit's control one (`dirs.CONTROL`): its record's preamble, then its activation of the
-    environment by its name with the manager there (envs.md § 3.1), by its manager's kind
-    (envs.md § 3.8; jobs.md § 4, block 7), taken by `Manager.entry`; where it lies there is
-    the manager's, asked by the activation."""
+    environment by its name with the manager there, by its manager's kind, taken by
+    `Manager.entry`; where it lies there is the manager's, asked by the activation."""
     entered = _manager(ctx, name, r).entry(ctx, env, r.settings.activation.preamble or (),
                                            r.settings.activation.command, where=say("in the record {name}, ",
                                                                                      name=name),
@@ -519,8 +511,8 @@ def target_environment(ctx: Context, name: str, r: record.MachineRecord, env: st
 def runs_with(ctx: Context, named: Iterable[str]) -> list[str]:
     """Each file of femkit's a folder that runs the programs ``named``, or the modules a script of the
     person's there imports, holds, by its path in `programs.toml` (`programs.holds`: each and every
-    module its chain reaches, then those every such program has; jobs.md § 1.1; workflow.md §§ 2.1,
-    4); refused, `no-such-program`, for a path `programs.toml` does not hold."""
+    module its chain reaches, then those every such program has); refused, `no-such-program`, for a
+    path `programs.toml` does not hold."""
     programs, named = catalogue.programs(ctx), list(named)
     for path in named:
         if not (is_path(path) and path in programs):
@@ -533,28 +525,27 @@ def femkit_code(ctx: Context, named: Iterable[str]) -> list[str]:
     """Every file of femkit's code the zip of a folder that runs the programs ``named``, or whose
     script imports the modules among them, holds, by its path in `programs.toml`: those it runs or
     imports (`runs_with`), then the programs every run carries, each by its role — the opener, the
-    reader of "finished", the run of sets and the monitor — with every module their chains reach
-    (jobs.md §§ 1.1, 4.1, 4.3, 5.2, 5.6; workflow.md § 2.1)."""
+    reader of "finished", the run of sets and the monitor — with every module their
+    chains reach."""
     programs = catalogue.programs(ctx)
     return list(dict.fromkeys([*runs_with(ctx, named), *reached(programs, carried(ctx).values())]))
 
 
 def carried(ctx: Context) -> dict[str, str]:
     """The programs every run carries, each by its role, at its path in `programs.toml`: the one
-    entry stating it (jobs.md § 1.1). No stage names them; the run script names each by its role."""
+    entry stating it. No stage names them; the run script names each by its role."""
     programs = catalogue.programs(ctx)
     return {one: role(programs, one) for one in ROLES}
 
 
-#: The zip's own program, at its top: it starts the entry its first argument names (jobs.md § 1.1).
+#: The zip's own program, at its top: it starts the entry its first argument names.
 MAIN = "__main__.py"
 #: Its text, `{entries}` each program the zip holds, by its path in `programs.toml`, `{limits}` each
-#: entry's time limit where its entry in `programs.toml` states one (jobs.md § 1.1), so a program is
-#: handed its time limit with its run, never in a document of its stage's (workflow.md § 4), and
-#: `{package}` the package every module of femkit's lies in (`programs.PACKAGE`). It starts an entry
-#: by `module_of`'s rule, written out: it is standard library only, and runs before any module of
-#: femkit's is imported.
-MAIN_TEXT = '''"""femkit's programs, as a run holds them: one zip (jobs.md § 1.1), written by prep. Started as
+#: entry's time limit where its entry in `programs.toml` states one, so a program is handed its time
+#: limit with its run, never in a document of its stage's, and `{package}` the package every module
+#: of femkit's lies in (`programs.PACKAGE`). It starts an entry by `module_of`'s rule, written out:
+#: it is standard library only, and runs before any module of femkit's is imported.
+MAIN_TEXT = '''"""femkit's programs, as a run holds them: one zip, written by prep. Started as
 `python <this zip> <entry> [arguments]`, it starts the program at <entry>, its path in femkit's table of
 its programs, by its module's name, with this zip alone on Python's path: each module lies at its path
 under `femkit/` and imports by its full name, as in femkit's own process."""
@@ -589,11 +580,11 @@ sys.exit(main())
 
 def zipped(ctx: Context, named: Iterable[str]) -> bytes:
     """femkit's zip of a folder that runs the programs ``named``, or whose script imports the modules
-    among them (jobs.md § 1.1): each file of `femkit_code` at its path under `femkit/`, with the
-    `__init__.py` of each package on its way, taken from the paths alone (`catalogue.program_files`),
-    and a small standard-library `__main__.py` that starts the entry named, `{python} {zip} <entry>
-    [arguments]` — written by the core's one zip writer, so the same files make the same bytes, and a
-    prep writes a zip again only where a file of it changed (jobs.md § 3)."""
+    among them: each file of `femkit_code` at its path under `femkit/`, with the `__init__.py` of
+    each package on its way, taken from the paths alone (`catalogue.program_files`), and a small
+    standard-library `__main__.py` that starts the entry named, `{python} {zip} <entry> [arguments]`
+    — written by the core's one zip writer, so the same files make the same bytes, and a prep writes
+    a zip again only where a file of it changed."""
     held, programs = femkit_code(ctx, named), catalogue.programs(ctx)
     limits = {p: programs[p].timeout for p in held if getattr(programs[p], "timeout", None) is not None}
     main = MAIN_TEXT.replace("{entries}", persist.json_text(held).rstrip("\n")) \
@@ -604,17 +595,16 @@ def zipped(ctx: Context, named: Iterable[str]) -> bytes:
 
 def stage_zip(ctx: Context, req: JobRequest) -> bytes:
     """femkit's zip of a stage folder (`zipped`): of the programs its request names, then the modules
-    of femkit's the person's script it brings imports, `imports` (jobs.md §§ 1.1, 2; translation.md
-    § 9) — the one way a stage's zip is made from its request, at its prep and its refresh (jobs.md
-    § 3)."""
+    of femkit's the person's script it brings imports, `imports` — the one way a stage's zip is
+    made from its request, at its prep and its refresh."""
     return zipped(ctx, [*req.programs, *req.imports])
 
 
-# ------------------------------------------------------------------ a stage's folder and a job's (jobs.md § 3)
+# ------------------------------------------------------------------ a stage's folder and a job's
 
 def _copy(ctx: Context, t: ChosenMachine, prepared_folder: Path) -> tuple[Path | None, str]:
     """The record a first prep of ``prepared_folder`` copies, none where the folder holds its copy; and the
-    SHA-256 of the copy the folder holds then (jobs.md § 3, steps 2, 7)."""
+    SHA-256 of the copy the folder holds then."""
     held = prepared_folder / layout.read_once(ctx).name("machine")
     if held.is_file():
         return None, persist.sha256(held)
@@ -623,11 +613,11 @@ def _copy(ctx: Context, t: ChosenMachine, prepared_folder: Path) -> tuple[Path |
 
 
 def run_script(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequest, env: str) -> str:
-    """A stage's run script, `run.sh` (jobs.md § 4): its request ``req`` rendered for the machine
-    ``t``, whose scheduler is of the kind ``kind``, entering the environment ``env`` — the one
-    rendering of it, by which prep prepares a stage (`stage`) and refreshes a finished one
-    (`refresh`), so a stage folder's run script and femkit's programs it runs are of one femkit
-    (§ 3). A loop the engine runs is one engine run, run as any run is, never a run of sets (§ 5.6)."""
+    """A stage's run script, `run.sh`: its request ``req`` rendered for the machine ``t``, whose
+    scheduler is of the kind ``kind``, entering the environment ``env`` — the one rendering of it, by
+    which prep prepares a stage (`stage`) and refreshes a finished one (`refresh`), so a stage folder's
+    run script and femkit's programs it runs are of one femkit. A loop the engine runs is one engine
+    run, run as any run is, never a run of sets."""
     return script.render(script.StageScript(
         name=req.name, target=script_target(t, kind), files=layout.read_once(ctx), resources=req.resources,
         environment=target_environment(ctx, t.name, t.record, env), definition=state.definition(ctx, env),
@@ -640,9 +630,9 @@ def run_script(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequ
 
 def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, stage_folder: Path, named: str, req: JobRequest,
           inputs: Mapping[str, bytes], job: Path) -> tuple[Writing, list[Issue]]:
-    """A stage folder prepared for the machine ``t`` (jobs.md § 3): its statements refused, its fit and
-    its environment shown, its run script rendered (`run_script`); and what `prepared.json` records —
-    the SHA-256 of each file a run copies, each input among them as ``inputs`` holds it, and of
+    """A stage folder prepared for the machine ``t``: its statements refused, its fit and its
+    environment shown, its run script rendered (`run_script`); and what `prepared.json` records — the
+    SHA-256 of each file a run copies, each input among them as ``inputs`` holds it, and of
     `machine.toml`; the job that holds it, ``job``."""
     env = req.environment
     issues = [*statements(ctx, t, kind, req, named), *environment(ctx, t, req, named)]
@@ -667,10 +657,10 @@ def stage(ctx: Context, t: ChosenMachine, kind: SchedulerKind, stage_folder: Pat
 
 def job(ctx: Context, t: ChosenMachine, kind: SchedulerKind, job_folder: Path, named: str, req: JobRequest,
         stages: list[script.JobStage], next_lines: list[script.NextLine]) -> tuple[Writing, list[Issue]]:
-    """A job folder prepared for the machine ``t`` (jobs.md §§ 3, 4.2, 4.4): its statements refused —
-    the queue, the wall and the memory a scheduler reads — its fit shown; its `job.sh` rendered, which
-    names every folder it prints from its own as it runs (§ 1), and, on a machine with a scheduler,
-    its `submit.sh`; and what `prepared.json` records of them."""
+    """A job folder prepared for the machine ``t``: its statements refused — the queue, the wall and
+    the memory a scheduler reads — its fit shown; its `job.sh` rendered, which names every folder it
+    prints from its own as it runs, and, on a machine with a scheduler, its `submit.sh`; and what
+    `prepared.json` records of them."""
     issues = statements(ctx, t, kind, req, named)
     issues += fit(ctx, t, kind, req.resources, named)
     files = layout.read_once(ctx)
@@ -688,9 +678,8 @@ def job(ctx: Context, t: ChosenMachine, kind: SchedulerKind, job_folder: Path, n
 
 
 def once(issues: list[Issue]) -> list[Issue]:
-    """Each finding of a prep once (jobs.md § 3): the same finding of several folders — each stage's
-    fit, alike within one table — said once, with how many folders it is of; every other as it is,
-    in order."""
+    """Each finding of a prep once: the same finding of several folders — each stage's fit, alike
+    within one table — said once, with how many folders it is of; every other as it is, in order."""
     by: dict[tuple, list[Issue]] = {}
     for i in issues:
         by.setdefault((i.severity, i.code, i.message), []).append(i)
@@ -702,9 +691,9 @@ def once(issues: list[Issue]) -> list[Issue]:
 
 @dataclass
 class Refreshing:
-    """A finished stage's programs refreshed to femkit's code now (jobs.md § 3): its folder, femkit's
-    zip of the programs and the modules its own request names (`stage_zip`), its run script rendered
-    from that request, and its `prepared.json` recording both — nothing else of the folder written."""
+    """A finished stage's programs refreshed to femkit's code now: its folder, femkit's zip of the
+    programs and the modules its own request names (`stage_zip`), its run script rendered from that
+    request, and its `prepared.json` recording both — nothing else of the folder written."""
 
     folder: Path
     zip: bytes
@@ -713,16 +702,15 @@ class Refreshing:
 
 
 def refresh(ctx: Context, t: ChosenMachine, kind: SchedulerKind, rf: folder.RunFolder, stage_folder: Path) -> Refreshing | None:
-    """A finished stage's programs as femkit's code makes them now (jobs.md § 3, § 5.5's `refresh`):
-    the zip of the programs and modules its own request names (`stage_zip`); its run script,
-    rendered from that request for the machine ``t``, whose scheduler is of the kind ``kind``, and the
-    environment its `prepared.json` names, by prep's one rendering of it (`run_script`) — the run
-    script and the programs it runs refreshed together, so they always fit; and its `prepared.json`
-    with both new SHA-256s — its request, its inputs, its machine's copy and its job as prep wrote
-    them, each as its opened run folder ``rf`` read it. None where its request or its `prepared.json`
-    does not read, or either file can no longer be made from its request — a program or a module
-    femkit holds no more, a refusal of its run script: it is left as it is, zip and run script
-    together."""
+    """A finished stage's programs as femkit's code makes them now (the stage table's `refresh`): the
+    zip of the programs and modules its own request names (`stage_zip`); its run script, rendered from
+    that request for the machine ``t``, whose scheduler is of the kind ``kind``, and the environment
+    its `prepared.json` names, by prep's one rendering of it (`run_script`) — the run script and the
+    programs it runs refreshed together, so they always fit; and its `prepared.json` with both new
+    SHA-256s — its request, its inputs, its machine's copy and its job as prep wrote them, each as its
+    opened run folder ``rf`` read it. None where its request or its `prepared.json` does not read, or
+    either file can no longer be made from its request — a program or a module femkit holds no more, a
+    refusal of its run script: it is left as it is, zip and run script together."""
     held = rf.prepared(stage_folder)
     if not held.reads or held.value.environment is None:
         return None
@@ -755,7 +743,7 @@ def refreshes(ctx: Context, r: Refreshing) -> bool:
 
 def commit_refresh(ctx: Context, r: Refreshing) -> None:
     """A refresh written into its folder: femkit's zip, the run script, then `prepared.json`, last —
-    the commit (core.md § 4). Each earlier run keeps its own copies (jobs.md § 3)."""
+    the commit. Each earlier run keeps its own copies."""
     for name, data in refreshed_files(ctx, r).items():
         persist.write_stream(r.folder / name, [data])
 
@@ -781,8 +769,8 @@ def files_of(ctx: Context, w: Writing) -> dict[str, bytes]:
 
 
 def changed(ctx: Context, w: Writing) -> bool:
-    """Whether what prep writes into a folder there differs from what it holds (jobs.md § 5.5, the
-    stage table's `prepare`): its request, or a prepared file, or one not there."""
+    """Whether what prep writes into a folder there differs from what it holds (the stage table's
+    `prepare`): its request, or a prepared file, or one not there."""
     files = layout.read_once(ctx)
     held = {files.name("request"): w.request.encode("utf-8"), **files_of(ctx, w)}
     held.pop(files.name("machine"), None)      # the record's copy is the folder's own, never written again
@@ -791,9 +779,9 @@ def changed(ctx: Context, w: Writing) -> bool:
 
 
 def commit(ctx: Context, w: Writing) -> None:
-    """A prep written into its folder, there already (jobs.md § 3, step 7): the record's copy on a
-    first prep, the request, femkit's zip, the scripts, then `prepared.json`, last — the commit
-    (core.md § 4). A job's start and end records, its words and its log are kept."""
+    """A prep written into its folder, there already: the record's copy on a first prep, the
+    request, femkit's zip, the scripts, then `prepared.json`, last — the commit. A job's start and
+    end records, its words and its log are kept."""
     files = layout.read_once(ctx)
     held = files_of(ctx, w)
     prepared = held.pop(files.name("prepared"))

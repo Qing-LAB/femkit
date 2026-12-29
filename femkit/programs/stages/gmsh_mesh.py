@@ -1,27 +1,26 @@
-"""Gmsh's mesher (workflow.md § 2.3; mesh.md §§ 1, 2), the mesh stage's program in the `gmsh`
-environment:
+"""Gmsh's mesher, the mesh stage's program in the `gmsh` environment:
 
     python gmsh_mesh.py RECIPE GEOMETRY MESH REGIONS
 
 A program run in the stage's job with `documents.py` and the message renderer, `sentence.py`, travelling
-with it (framework.md § 1): it imports the standard library, Gmsh's Python module and those only.
+with it: it imports the standard library, Gmsh's Python module and those only.
 
 RECIPE is a `recipe` document, GEOMETRY the geometry stage's shapes, `geometry.xao`. It meshes them
-as the recipe says, in Gmsh's terms (mesh.md § 1) — then sets each of the recipe's own options of Gmsh's, by
-Gmsh's own name, as written: a number or a truth by `gmsh.option.setNumber`, any other value by
+as the recipe says, in Gmsh's terms — then sets each of the recipe's own options of Gmsh's, by Gmsh's
+own name, as written: a number or a truth by `gmsh.option.setNumber`, any other value by
 `gmsh.option.setString`, so yours win over femkit's settings, and an option Gmsh refuses stops it
 with Gmsh's words — and writes MESH as the type its definition writes,
 `mesh/msh-2.2` — Gmsh's MSH 2.2, as text, where Gmsh's own default is MSH 4.1 — every promised
 group the geometry holds a named group of it, and no other group. It also writes REGIONS, a
 `regions` document, the region map (`documents.py` defines both). The map gives each group's
 dimension and the number of elements of that dimension it holds. A promised group the geometry
-lacks is left out of both. Gmsh answers for its mesh's elements; femkit does not measure them
-(mesh.md § 2).
+lacks is left out of both. Gmsh answers for its mesh's elements; femkit does not
+measure them.
 
-The one mesh check reads the region map (`check_mesh.py`, mesh.md § 2). This program exits 0
-when MESH and REGIONS are written; 1 when the geometry is not there, does not open, or Gmsh cannot
-mesh it, its last line the reason; 2 for a malformed call or RECIPE. What a recipe's value may be
-is `project check`'s; this program checks only the document's shape.
+The one mesh check reads the region map (`check_mesh.py`). This program exits 0 when MESH and
+REGIONS are written; 1 when the geometry is not there, does not open, or Gmsh cannot mesh it, its
+last line the reason; 2 for a malformed call or RECIPE. What a recipe's value may be is
+`project check`'s; this program checks only the document's shape.
 """
 
 import math
@@ -54,7 +53,7 @@ def main(argv: list[str]) -> int:
         return documents.stop(say("there is no geometry at {file}", file=geometry))
 
     # No option file of the person's is read, so a mesh depends on the geometry and the recipe
-    # alone (mesh.md § 2); Gmsh's messages go to the run's log.
+    # alone; Gmsh's messages go to the run's log.
     gmsh.initialize(readConfigFiles=False)
     try:
         gmsh.option.setNumber("General.Terminal", 1)
@@ -86,8 +85,8 @@ def locate(promised: dict) -> dict:
 
 
 def mesh(recipe: dict, located: dict, mesh_file: str) -> dict:
-    """Mesh the open geometry as the recipe says, in Gmsh's terms (mesh.md § 1), write it, and return
-    each group's dimension and its number of elements."""
+    """Mesh the open geometry as the recipe says, in Gmsh's terms, write it, and return each group's
+    dimension and its number of elements."""
     dimension, order = recipe["dimension"], recipe["order"]
     # The largest size anywhere, and no size taken from points, curvature or the boundary, so the
     # recipe alone sets it.
@@ -120,11 +119,11 @@ def mesh(recipe: dict, located: dict, mesh_file: str) -> dict:
 
 
 def size_fields(recipe: dict, located: dict) -> None:
-    """Each of the recipe's `sizes` as a size field (mesh.md § 1): one that starts at its group — the
-    distance from a point, an edge or a face group, or a constant size inside a body group and the
-    distance from that body — and grows at `growth` until it reaches `size`; the smallest of them
-    applies where they meet. A group the geometry lacks, or that holds nothing, has none: the
-    check refuses it, naming it."""
+    """Each of the recipe's `sizes` as a size field: one that starts at its group — the distance from
+    a point, an edge or a face group, or a constant size inside a body group and the distance from
+    that body — and grows at `growth` until it reaches `size`; the smallest of them applies where
+    they meet. A group the geometry lacks, or that holds nothing, has none: the check refuses it,
+    naming it."""
     size, made = recipe["size"], []
     for name, small in sorted(recipe["sizes"].items()):
         if small >= size or not located.get(name, (0, []))[1]:  # never finer than everywhere: nothing to refine

@@ -1,9 +1,9 @@
-// The action machine (web.md § 9.1; framework.md § 3): one state machine for every action, in every
-// view — its states and moves the declaration's table (`page.action`), run here as they are written:
-// told an event, the machine moves where the table says from the state it is in, and nowhere else. What
-// each state shows and the controls it offers are the table's too. What an action does is its own
-// `effect`, the server's; its values to fill are the server's fills; a plan's questions (`asks`) become
-// values to fill and the plan is made again with them (api.md § 3.1).
+// The action machine: one state machine for every action, in every view — its states and moves the
+// declaration's table (`page.action`), run here as they are written: told an event, the machine moves
+// where the table says from the state it is in, and nowhere else. What each state shows and the
+// controls it offers are the table's too. What an action does is its own `effect`, the server's; its
+// values to fill are the server's fills; a plan's questions (`asks`) become values to fill and the plan
+// is made again with them.
 
 import { useCallback, useRef, useState } from "react";
 import type {
@@ -37,15 +37,15 @@ export function actOf(action: Action, operations: Map<string, OperationInfo>): A
   return { operation, request: action.call.request, fills: action.fills, label: action.label };
 }
 
-/** An operation as a form (web.md § 2.1): the request the context gives, and each other field of its
- *  request a value to fill, as the server builds it. */
+/** An operation as a form: the request the context gives, and each other field of its request a
+ *  value to fill, as the server builds it. */
 export function actFor(operation: OperationInfo, given: Record<string, unknown>): Act {
   return { operation, request: given, fills: operation.fills.filter((f) => !(f.field in given)),
            label: operation.words.join(" ") };
 }
 
-/** Whether a value a document holds is an action — a table's cell holds a value or one (web.md
- *  § 7.5): an action is written with every field it has, its line among them. */
+/** Whether a value a document holds is an action — a table's cell holds a value or one: an
+ *  action is written with every field it has, its line among them. */
 export function isAction(v: unknown): v is Action {
   return typeof v === "object" && v !== null && "label" in v && "command" in v && "fills" in v;
 }
@@ -109,7 +109,7 @@ export function useAction(onDone?: (result: Shown, ok: boolean) => void) {
     // An upload's file streamed as the body; a file the outcome names taken as the browser's download.
     const body = uploaded(a.operation, request.current);
     for await (const line of server.apply(a.operation, request.current, answer.digest, body)) {
-      if (line.kind === "started") {   // its steps as its own run names them (web.md § 1)
+      if (line.kind === "started") {   // its steps as its own run names them
         const run: Run = { address: line.started.operation, label: a.label, steps: line.started.steps };
         send("started", { runs: [...at.current.runs, run] });
         started(run);
@@ -173,6 +173,6 @@ export function useAction(onDone?: (result: Shown, ok: boolean) => void) {
   return { phase, start, fill, confirm, discard };
 }
 
-/** The tone of a press that runs an action, by its effect (web.md § 7.2): a read quiet, a change
- *  primary, a removal danger — the one rule, for every press. */
+/** The tone of a press that runs an action, by its effect: a read quiet, a change primary, a
+ *  removal danger — the one rule, for every press. */
 export const TONE: Record<Effect, "quiet" | "primary" | "danger"> = { reads: "quiet", changes: "primary", removes: "danger" };

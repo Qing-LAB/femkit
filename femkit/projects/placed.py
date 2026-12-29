@@ -1,13 +1,13 @@
-"""The one record of a copy femkit placed from its shipped data (projects.md § 7; materials.md § 4):
-a demo's, `<demo>/.femkit/demo.json`, and the global library's seed, `materials/.femkit/shipped.json`
-— one shape, one reader and one writer, here.
+"""The one record of a copy femkit placed from its shipped data: a demo's,
+`<demo>/.femkit/demo.json`, and the global library's seed, `materials/.femkit/shipped.json` — one
+shape, one reader and one writer, here.
 
 It holds what was copied, by its name — a template's, a material's — each with the digest of
 femkit's files it came from (`digest`: the canonical SHA-256 of each file the copy takes, by its
 path from the copy's folder, with that file's SHA-256) and each placed file's SHA-256, by the same
 path. Nothing else: what a replacement moved aside is observed in the demo's folder, never listed
 here. Its shape is 2: one stating another does not read, as no record femkit wrote of another
-shape does (`schema.read_record`, core.md § 4).
+shape does (`schema.read_record`).
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def text(copied: Mapping[str, Copy]) -> str:
 
 
 def write(path: Path, copied: Mapping[str, Copy]) -> Path:
-    """The record written at ``path``, whole (core.md § 4)."""
+    """The record written at ``path``, whole."""
     return persist.write_json(path, record(copied))
 
 

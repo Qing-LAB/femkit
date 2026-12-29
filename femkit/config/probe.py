@@ -1,7 +1,7 @@
-"""Measurements of this machine: what `config init` proposes from (config.md § 3.2), which
-scheduler kind it is, and where this process runs on it (jobs.md § 9.1; envs.md § 7.3).
+"""Measurements of this machine: what `config init` proposes from, which scheduler kind it
+is, and where this process runs on it.
 
-The machine probe itself is `femkit/jobs/probe.py` (jobs.md § 9); it uses these too.
+The machine probe itself is `femkit/jobs/probe.py`; it uses these too.
 """
 
 from __future__ import annotations
@@ -52,9 +52,9 @@ def gpu_architectures() -> tuple[list[str] | None, str]:
 
 
 def detect_scheduler(kinds: dict[str, SchedulerKind], submit_declared: bool = False) -> tuple[str | None, Sentence]:
-    """The kind whose submit command is found, or declared (jobs.md § 9.2) — a declared one
-    stands for every kind with commands; a kind without commands when none is — with why, as a
-    sentence (core.md § 12). A login node may lack the kind's other commands; they are located apart."""
+    """The kind whose submit command is found, or declared — a declared one stands for every kind with
+    commands; a kind without commands when none is — with why, as a sentence. A login node may lack the
+    kind's other commands; they are located apart."""
     found = [name for name, kind in kinds.items()
              if kind.commands and (submit_declared or shutil.which(kind.commands["submit"]))]
     if len(found) > 1:
@@ -80,7 +80,7 @@ def where(kind: SchedulerKind, env: Mapping[str, str]) -> Where:
 
 @dataclass(frozen=True)
 class ProcessPlace:
-    """Where this process runs, with the scheduler kind detected here (envs.md § 7.3)."""
+    """Where this process runs, with the scheduler kind detected here."""
 
     where: Where
     scheduler: str | None = None
@@ -97,8 +97,8 @@ def place(kinds: dict[str, SchedulerKind], env: Mapping[str, str]) -> ProcessPla
 
 @dataclass(frozen=True)
 class Measurement:
-    """One measurement a settings key's field names (config.md § 3.1): what was measured — None where
-    nothing here says — and, in words, what it is or where it came from."""
+    """One measurement a settings key's field names: what was measured — None where nothing here says
+    — and, in words, what it is or where it came from."""
 
     value: Any
     said: str
@@ -114,7 +114,7 @@ def _loaded_modules(ctx: Context) -> Measurement:
     return Measurement(loaded or None, "loaded modules: " + (loaded or "none listed by this shell"))
 
 
-#: Each measurement a settings key's field names, by that name, each written once (config.md § 3.1):
-#: what `config init` shows beside a key's question (`beside`), the words, or proposes a key from
+#: Each measurement a settings key's field names, by that name, each written once: what
+#: `config init` shows beside a key's question (`beside`), the words, or proposes a key from
 #: (`propose`), the value and where it came from.
 MEASURED = {"gpu-architectures": _gpu_architectures, "loaded-modules": _loaded_modules}

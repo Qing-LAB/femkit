@@ -1,20 +1,19 @@
-"""How femkit's runners run the person's Python, its one home (framework.md § 6): the one function
-that binds `project.definitions` (translation.md § 9), each zip module of the project's a stage
-carries put on Python's path (models.md § 2), each standard form's file handed by its type, a script
-loaded once as a module, and a call to one of its functions within its program's time limit. Each
-of femkit's programs that run a script of the person's uses what it needs of it: the definitions'
-at prep binds the module, puts the project's modules on the path and loads the script; the
-geometry's binds it, the project's modules on the path, before the script runs; the observe and
-translate programs bind it to each set's values in turn, load the script, hand it the forms and call
-each function within the time limit, what a call raised said as what ended any program's work
-(`documents.ended`). The definitions' program says what a definition's function, or the script's
-import, raised in its own finding, at its line. It is no name of the module, which holds the names
-under `defs` alone.
+"""How femkit's runners run the person's Python, its one home: the one function that binds
+`project.definitions`, each zip module of the project's a stage carries put on Python's path, each
+standard form's file handed by its type, a script loaded once as a module, and a call to one of its
+functions within its program's time limit. Each of femkit's programs that run a script of the
+person's uses what it needs of it: the definitions' at prep binds the module, puts the project's
+modules on the path and loads the script; the geometry's binds it, the project's modules on the
+path, before the script runs; the observe and translate programs bind it to each set's values in
+turn, load the script, hand it the forms and call each function within the time limit, what a call
+raised said as what ended any program's work (`documents.ended`). The definitions' program says
+what a definition's function, or the script's import, raised in its own finding, at its line. It is
+no name of the module, which holds the names under `defs` alone.
 
 Standard library only, and the message renderer: it travels with those programs in femkit's zip, and
-runs in femkit's checkout for the definitions' program, imported by one name in both (framework.md
-§§ 1, 1.1). It binds femkit's module under the name every script imports, `project.definitions`, so
-no copy of it lies at the zip's root.
+runs in femkit's checkout for the definitions' program, imported by one name in both. It binds
+femkit's module under the name every script imports, `project.definitions`, so no copy of it lies
+at the zip's root.
 """
 
 import importlib.util
@@ -29,10 +28,10 @@ from femkit.programs import documents
 from femkit.programs.runners import project
 from femkit.programs.runners.project import definitions
 
-#: The module's name, as every script of the person's imports it (translation.md § 9).
+#: The module's name, as every script of the person's imports it.
 MODULE = "project.definitions"
 #: The roles of the standard forms a stage's part takes begin with this, then the form's type
-#: (workflow.md § 2.1, `brings`).
+#: (`brings`).
 FORMS = "forms."
 
 
@@ -48,7 +47,7 @@ def bind(values: dict) -> None:
 
 def put_on_path(folder: str) -> None:
     """Each zip module of the person's project a stage carries, `modules/<name>.zip` in ``folder``, on
-    Python's path, so a script imports it by the name of the module it holds (models.md § 2)."""
+    Python's path, so a script imports it by the name of the module it holds."""
     held = os.path.join(folder, documents.MODULES)
     if os.path.isdir(held):
         sys.path[:0] = [os.path.join(held, n) for n in sorted(os.listdir(held)) if n.endswith(".zip")]
@@ -64,8 +63,7 @@ def bound(sets: list[dict], folder: str) -> None:
 
 def forms(shared: dict[str, str]) -> dict[str, pathlib.Path]:
     """Each standard form's file a run shares, by its type, from its role, `forms.<type>`: what a
-    function of the person's reads as `case.forms` or `source.forms` (models.md § 5.2; workflow.md
-    § 2.4)."""
+    function of the person's reads as `case.forms` or `source.forms`."""
     return {role[len(FORMS):]: pathlib.Path(path) for role, path in shared.items() if role.startswith(FORMS)}
 
 
@@ -88,8 +86,8 @@ class TooLong(Exception):
 
 def within(limit: float | None, function, *arguments):
     """What ``function`` returns, called with ``arguments``, `TooLong` raised past ``limit`` seconds:
-    the time limit of its program's entry in `programs.toml`, which femkit's zip hands its run
-    (jobs.md § 1.1); none, no limit."""
+    the time limit of its program's entry in `programs.toml`, which femkit's zip hands its
+    run; none, no limit."""
     def alarm(signum, frame):
         raise TooLong(limit)
 

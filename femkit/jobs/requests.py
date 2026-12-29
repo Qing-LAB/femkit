@@ -1,5 +1,5 @@
 """The jobs domain's request models: every input its operations take, apart from the code
-that runs them, so a next step can name one without importing that code (web.md § 7.2)."""
+that runs them, so a next step can name one without importing that code."""
 
 from __future__ import annotations
 
@@ -20,15 +20,15 @@ from typing import Annotated, Any
 from pydantic import Field, field_validator
 
 #: A machine record's name: `local`, this machine's own, or a file name in machines/, nothing more,
-#: and a lock subject's name (`machine-<name>`, core.md § 5) — the subjects' own grammar (jobs.md § 9.2).
+#: and a lock subject's name (`machine-<name>`) — the subjects' own grammar.
 MACHINE_NAME = f"^{SUBJECT.pattern}$"
-#: What `--set` may declare: where a scheduler command is, never a measured fact (jobs.md § 9.2).
+#: What `--set` may declare: where a scheduler command is, never a measured fact.
 DECLARATION = r"^scheduler\.(commands|probe)\.[a-z_]+=.+$"
-#: The record of the machine a command runs on, always (jobs.md § 9.3): the probe's own, never named.
+#: The record of the machine a command runs on, always: the probe's own, never named.
 LOCAL = "local"
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 PROBING_SECTION = "1-install.md#this-machines-record--job"
 MACHINE_SECTION = "7-run-a-study.md#a-record-of-this-machine"
 FROM_SECTION = "7-run-a-study.md#a-stage-from-another-run----from"
@@ -40,7 +40,7 @@ class ProbeRequest(Model):
     """What to measure, and where to write it."""
 
     write: bool = Field(default=False, description="save the record",
-                        json_schema_extra={"doc": "jobs.md § 9.2", "manual": PROBING_SECTION})
+                        json_schema_extra={"manual": PROBING_SECTION})
     name: str | None = Field(default=None, pattern=MACHINE_NAME,
                              description="save it as machines/NAME.toml, to copy to another machine; default: "
                                          "machine.toml, this machine's own",
@@ -55,7 +55,7 @@ class ProbeRequest(Model):
     @field_validator("name")
     @classmethod
     def _not_local(cls, name: str | None) -> str | None:
-        """`local` is this machine's own record, the probe's without a name (jobs.md § 9.2)."""
+        """`local` is this machine's own record, the probe's without a name."""
         if name == LOCAL:
             flag = spelling("name", cls.model_fields["name"]).flag
             raise ValueError(f"this machine's own record, which the probe writes without {flag}")
@@ -69,31 +69,30 @@ class MachinesRequest(Model):
                                                                             "record", json_schema_extra=ARGUMENT)
 
 
-# A stage's or a job's folder, as a command names it (jobs.md § 8): each request its own field.
+# A stage's or a job's folder, as a command names it: each request its own field.
 def folder() -> Any:
     return as_path("the stage's or job's folder, by its path from where you are", "folder",
-                   extra={**ARGUMENT, "doc": "jobs.md § 1"})
+                   extra=ARGUMENT)
 
 
-#: Which record a command takes where it names none (jobs.md §§ 1, 3, step 2): the rule every
-#: request field naming a machine states in its help, written once here.
+#: Which record a command takes where it names none: the rule every request field naming a
+#: machine states in its help, written once here.
 MACHINE_RULE = ("default: the run folder this machine's record names, else `local` while you keep no other "
                 "record")
 
 
 def machine(what: str, more: str = "", **extra: Any) -> Any:
     """The one request field naming the machine ``what`` is for, `jobs.requests.machine`, by its
-    record's name (jobs.md § 1; framework.md § 7.2): its help that and the one rule a machine is chosen
-    by where it names none (`MACHINE_RULE`), then ``more``; its place in the manual the section on a
-    machine's record."""
+    record's name: its help that and the one rule a machine is chosen by where it names none
+    (`MACHINE_RULE`), then ``more``; its place in the manual the section on a machine's record."""
     return Field(default=None, pattern=MACHINE_NAME, description=f"{what}; {MACHINE_RULE}{more}",
                  json_schema_extra={"manual": MACHINE_SECTION, **extra})
 
 
 def job() -> Any:
-    """A job's folder, as a job command names it (jobs.md §§ 5, 5.4)."""
+    """A job's folder, as a job command names it."""
     return as_path("the job's folder, by its path from where you are: `runs/<study>/<machine>/jobs/<job>`",
-                   "folder", extra={**ARGUMENT, "doc": "jobs.md § 1.2"})
+                   "folder", extra=ARGUMENT)
 
 
 class LaunchRequest(Model):
@@ -102,48 +101,42 @@ class LaunchRequest(Model):
     job: str = job()
     run: str | None = as_path("a run of a stage the job takes from, taken in place of that stage's newest finished "
                               "run, by its path", "folder",
-                              extra={"doc": "jobs.md § 2", "cli": "--from", "manual": FROM_SECTION}, default=None)
+                              extra={"cli": "--from", "manual": FROM_SECTION}, default=None)
     wall: str | None = Field(default=None, pattern=whole(WALL.pattern),
                              description="the job's wall for this launch alone, `[D-]HH:MM:SS`, in place of the one "
-                                         "prep wrote", json_schema_extra={"doc": "jobs.md § 5"})
+                                         "prep wrote")
     foreground: bool = Field(default=False, description="wait here until the job ends, Ctrl-C to stop it; exits 0 "
                                                         "if every stage finished, else 1",
-                             json_schema_extra={"doc": "jobs.md § 5", "manual": FOLLOWING_SECTION})
+                             json_schema_extra={"manual": FOLLOWING_SECTION})
     cold: bool = Field(default=False, description="run every stage and every set of the job anew, finished ones "
-                                                  "included, with the programs prep wrote",
-                       json_schema_extra={"doc": "jobs.md § 5"})
+                                                  "included, with the programs prep wrote")
 
 
 # ------------------------------------------------------------------ a study's stages and jobs
 
 class StagesRequest(StudyRequest):
     """One study's stages, for one engine and one machine: the engine whose plan composes them, and
-    the machine whose run folder holds their folders, which no stage is made from (workflow.md
-    §§ 4, 7; jobs.md § 1) — femkit's own options, never a value of the calculation (api.md § 4). The
-    engine is required: every stage instance is an engine's translation's, so a command naming none
-    is refused, `engine-unchosen`."""
+    the machine whose run folder holds their folders, which no stage is made from — femkit's own
+    options, never a value of the calculation. The engine is required: every stage instance is an
+    engine's translation's, so a command naming none is refused, `engine-unchosen`."""
 
-    machine: str | None = machine("the machine the stages are prepared for", doc="workflow.md § 7",
-                                  context="machine")
+    machine: str | None = machine("the machine the stages are prepared for", context="machine")
     engine: str | None = engine(context="engine")
 
 
 class PrepRequest(StagesRequest):
-    """One study's prep, for one machine and the engine that solves it (workflow.md § 7): which
-    party solves — the person's decision, never a value of the calculation (api.md § 4; ADR 0025
-    decision 1)."""
+    """One study's prep, for one machine and the engine that solves it: which party solves — the
+    person's decision, never a value of the calculation."""
 
 
 class CaseShowRequest(ProjectRequest):
-    """One case in full (workflow.md § 7): by its ID or a unique prefix of it; its study where that
-    prefix names cases of several; and the machine whose run folder its stages are read from
-    (framework.md § 7.2)."""
+    """One case in full: by its ID or a unique prefix of it; its study where that prefix names
+    cases of several; and the machine whose run folder its stages are read from."""
 
     case: str = Field(description="the case, by its ID or a unique start of it", json_schema_extra=ARGUMENT)
     study: str | None = Field(default=None, description="the case's study, where that start matches cases of several "
                                                         "studies", json_schema_extra={"context": "study"})
-    machine: str | None = machine("the machine whose run folder its stages are read from", doc="workflow.md § 7",
-                                  context="machine")
+    machine: str | None = machine("the machine whose run folder its stages are read from", context="machine")
 
 
 class JobStatusRequest(Model):
@@ -172,14 +165,14 @@ class BootstrapRequest(InitRequest):
 
     bin: AbsolutePath | None = Field(default=None, description="the folder of the `femkit` link, kept for later "
                                      f"runs; without it, the folder it was linked in last, else ~/{LINK_FOLDER}",
-                                     json_schema_extra={"doc": "envs.md § 8.3", "manual": EVERY_DAY_SECTION})
+                                     json_schema_extra={"manual": EVERY_DAY_SECTION})
 
     clean: bool = Field(default=False, description="remove and rebuild every environment it installs; through the "
                         "install script, the control environment too",
-                        json_schema_extra={"doc": "envs.md § 8.2", "manual": ENVIRONMENTS_SECTION})
+                        json_schema_extra={"manual": ENVIRONMENTS_SECTION})
     with_dev_tools: bool = Field(default=False, description="also install every environment that has developer tools "
                                  "(`web` among them), with its tools",
-                                 json_schema_extra={"doc": "envs.md § 7.3", "manual": DEV_TOOLS_SECTION})
+                                 json_schema_extra={"manual": DEV_TOOLS_SECTION})
 
 
 # ------------------------------------------------------------------ the operations these requests are for

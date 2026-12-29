@@ -1,9 +1,8 @@
-"""NGSolve's solve entry (translation.md §§ 12, 12.2): the program NGSolve's solve runs, which its
-definition names, `[parser] solve`. It joins NGSolve's part to femkit's one program package: it
-imports femkit's main loop, femkit's library for NGSolve and the module of each formulation NGSolve
-solves, and hands the main loop the engine's name and what the engine brings, its library and its
-modules, each found by the name of its formulation, with the command's two arguments, the tables
-and the run's messages:
+"""NGSolve's solve entry: the program NGSolve's solve runs, which its definition names,
+`[parser] solve`. It joins NGSolve's part to femkit's one program package: it imports femkit's main
+loop, femkit's library for NGSolve and the module of each formulation NGSolve solves, and hands the
+main loop the engine's name and what the engine brings, its library and its modules, each found by
+the name of its formulation, with the command's two arguments, the tables and the run's messages:
 
     python solve.py TABLES MESSAGES
 
@@ -14,9 +13,8 @@ fails to import — NGSolve's own, on a machine whose libraries it cannot load �
 error recorded there.
 
 Which formulations it solves is said once, by NGSolve's map, and its modules travel by this entry's
-`modules` in `programs.toml`, which loading holds to the map (definitions.md § 2.2): the finder
-imports the module of the formulation's name, under `formulations/`, by its one full name, in a run as
-in femkit's tree (framework.md §§ 1, 1.1).
+`modules` in `programs.toml`, which loading holds to the map: the finder imports the module of the
+formulation's name, under `formulations/`, by its one full name, in a run as in femkit's tree.
 """
 
 from __future__ import annotations
@@ -30,7 +28,7 @@ from femkit.programs.engines.program import main
 ENGINE = "ngsolve"
 
 
-#: The package of NGSolve's module for each formulation (translation.md § 12.3).
+#: The package of NGSolve's module for each formulation.
 FORMULATIONS = "femkit.programs.engines.ngsolve.formulations"
 
 

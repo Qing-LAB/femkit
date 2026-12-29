@@ -1,10 +1,10 @@
 import type { Field } from "../generated/schemas";
 import type { KeyPlace } from "./toml";
 
-// Where a script of yours reads a name under `defs` (translation.md §§ 9, 10): the chain written after
-// the module's name at a place in its text — what the text editor offers and shows of a script's own
-// keys, as it does a TOML file's by its key's place (`keyAt`). The module's name is the server's: each
-// of a script's keys is labelled as a script writes it, `defs.<chain>`.
+// Where a script of yours reads a name under `defs`: the chain written after the module's name at a
+// place in its text — what the text editor offers and shows of a script's own keys, as it does a TOML
+// file's by its key's place (`keyAt`). The module's name is the server's: each of a script's keys is
+// labelled as a script writes it, `defs.<chain>`.
 
 /** The name a script reads its names under, as its keys' labels write it: a label less its chain. */
 export function aliasOf(keys: Field[]): string | null {

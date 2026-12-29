@@ -122,7 +122,7 @@ def classes(annotation), keys_of(annotation), values_of(annotation), items_of(an
 def optional(annotation) -> bool                        # whether it allows None, through Annotated and unions
 def described(field, ctx=None) -> str                  # its help: its description, then `: one of` and its closed
                                                         # values, and a declaration's names under `ctx` (`choices`).
-                                                        # Never a chapter of the manual, and never its `doc`
+                                                        # Never a chapter of the manual
 def titled(name, field) -> str                          # a field's short name where it declares no `title`: its
                                                         # key, spaces for underscores; every `Model` field's title
                                                         # is made by it, the label of a form's field, a table's
@@ -246,13 +246,6 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
     link never goes stale.
   - A settings key's request field, in `config init`, `config set` and
     `env bootstrap`, carries its key's `manual`.
-- **`doc` is the developer's.** A field's `doc` annotation names the
-  contract's section where the field is defined, for whoever reads the code.
-  No text a person reads cites it: not a help, a template's comment, a
-  message, or the format pages ([`definitions.md`](definitions.md)
-  § 2.3). None of those cites the plan either. `doc` decides nothing a
-  person sees. A test reads it, and holds each `doc` to a section the
-  repository has.
 - **A template's comment above a key is that key's help**
   ([`projects.md`](projects.md) § 7). `persist.key_comments` reads a
   template's keys with the comments above them (§ 4), and `help_findings`
@@ -292,7 +285,6 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   | `placeholders` | the names a templated field accepts (§ 2.1) |
   | `ref` | the type of object the field refers to by name. The cross-reference check and the project graph both read it ([`models.md`](models.md) § 11.2). `as_reference` makes such a field |
   | `quantity` | a value written as a quantity (§ 11). `as_quantity` makes such a field. `QUANTITIES` is the one table of the kinds: what each reads, its fixed dimension and its sentence. The loaders, the cases, the forms' units and the format pages read that table |
-  | `doc` | where the field is defined: a document and its section, so that the description holds its sentence and nothing else. It is the developer's (above) |
   | `manual` | where the manual explains the field beyond its sentence: a chapter and its section's anchor. It is the person's (above) |
   | `context` | the page's context that a request field takes: `project`, `study`, `engine` or `machine` ([`web.md`](web.md) § 8.1) |
   | `contradicts` | the field, or the list of fields, that this field clashes with. Both given, each a value other than its default, the request is refused at its one door, `Operation.request_from`, once every field reads, by the one check `operations.paired`, in the sentence of `commandline.contradicting`, with no next step ([`api.md`](api.md) § 4.1). No request writes that check of its own. A verb whose request names a field it has none of is refused where it is declared (`Verb`) |

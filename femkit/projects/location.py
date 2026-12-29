@@ -1,10 +1,10 @@
-"""Where projects are (projects.md § 1): one projects root, `paths.projects` in config.toml,
-holding the global library of each kind the layout declares with one (`materials/`) and the
-projects. A command names a project as a whole: by its path from the root, or, with none named,
-by the folder it runs in, when that folder is the project or lies inside it. A project is the
-folder holding `project.toml`; every path inside it is relative, so it moves whole. The first
-`project demos` or `project new` makes the root; every other command refuses a root that is no
-folder, naming it.
+"""Where projects are: one projects root, `paths.projects` in config.toml, holding the global
+library of each kind the layout declares with one (`materials/`) and the projects. A command
+names a project as a whole: by its path from the root, or, with none named, by the folder it
+runs in, when that folder is the project or lies inside it. A project is the folder holding
+`project.toml`; every path inside it is relative, so it moves whole. The first `project demos`
+or `project new` makes the root; every other command refuses a root that is no folder,
+naming it.
 
 Paths in a project are formed by `Project.path` alone.
 """
@@ -27,7 +27,7 @@ from femkit.projects.requests import PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW, P
 
 def _change_root() -> actions.Action:
     """The step that states another root in place of one stated: `config set`, its value to fill —
-    `config init` never replaces a value (config.md § 3.2)."""
+    `config init` never replaces a value."""
     return settings.setting([settings.PROJECTS], note="the folder that holds your projects")[0]
 
 
@@ -62,21 +62,21 @@ def root(ctx: Context) -> Path:
 
 def libraries(ctx: Context) -> frozenset[str]:
     """The folders at the root that hold no project: a global library, one for each kind the layout
-    declares with one, and the trash (projects.md §§ 1, 4)."""
+    declares with one, and the trash."""
     layout = read_once(ctx)
     return frozenset({*layout.libraries().values(), layout.trash})
 
 
 def _holds_none(steps: tuple[str, ...], held: frozenset[str]) -> bool:
     """A folder, by its steps from the root, that holds no project: a global library at the root,
-    or a `.`-folder (projects.md § 1)."""
+    or a `.`-folder."""
     return (len(steps) == 1 and steps[0] in held) or steps[-1].startswith(".")
 
 
 def project_at(top: Path, name: str) -> Project | None:
     """The project ``name`` names under ``top`` — a projects root, or femkit's templates — when its
-    folder holds the project file, what makes a folder a project (projects.md § 2); None when it
-    does not, or ``name`` breaks the name rule. The one test of whether a folder is a project."""
+    folder holds the project file, what makes a folder a project; None when it does not, or
+    ``name`` breaks the name rule. The one test of whether a folder is a project."""
     if not names.valid(name):
         return None
     candidate = Project(top, name)

@@ -1,8 +1,8 @@
-// The person's theme (web.md § 10.3): what their theme.toml changes of femkit's, asked once the page
-// holds its token of the read-only operation the declaration names (`theme`), and applied as a sheet of
-// its own after the page's tokens — the custom properties the page already uses, so nothing is rebuilt
-// and no element knows it. Its findings are said in the notice stack. A token given anew asks again,
-// the one sheet replaced.
+// The person's theme: what their theme.toml changes of femkit's, asked once the page holds its token
+// of the read-only operation the declaration names (`theme`), and applied as a sheet of its own after
+// the page's tokens — the custom properties the page already uses, so nothing is rebuilt and no
+// element knows it. Its findings are said in the notice stack. A token given anew asks again, the one
+// sheet replaced.
 
 import type { OperationInfo, Page } from "../generated/schemas";
 import { server } from "./client";

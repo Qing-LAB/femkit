@@ -1,12 +1,12 @@
-# The states of a project folder under the projects root (projects.md § 7), observed from the facts
+# The states of a project folder under the projects root, observed from the facts
 # femkit/projects/state.py gathers and names: `in_job`, a job still runs in it, or one started on
 # another host that shares this home, whose newest start has no end record and no cut-off record,
 # which cannot be asked from here — the run layer's one containment test, handed to it through the
-# registry (jobs.md § 5.4); `demo`, it is a demo's place, `demos/<template>`. The first rule that
-# holds gives the state; past them, a demo is in its own state (`demo.toml`), with that table's
-# actions and refusals — a folder of yours in a demo's place renamed or moved to the trash as any
-# project of yours. What may be done to a project folder is read here alone: its row in `project
-# list`, its card on the page and every refusal of a move or an upload.
+# registry; `demo`, it is a demo's place, `demos/<template>`. The first rule that holds gives the
+# state; past them, a demo is in its own state (`demo.toml`), with that table's actions and
+# refusals — a folder of yours in a demo's place renamed or moved to the trash as any project of
+# yours. What may be done to a project folder is read here alone: its row in `project list`, its
+# card on the page and every refusal of a move or an upload.
 past = "demo"
 
 [states]
@@ -24,7 +24,7 @@ when = "not demo"
 # What each state allows: a project no job runs in is copied, renamed, archived, uploaded into and
 # moved to the trash; one a job runs in is archived — the running run left out — and its job may be
 # cancelled, every move and upload refused until it ends; every project is checked, last, what
-# writing its files ends with (projects.md § 8).
+# writing its files ends with.
 [actions.in_job]
 archive = { describe = "write it as one zip, without the running run", operation = "project.archive", request = { project = "{project}" } }
 cancel = { describe = "stop the job that runs in it", operation = "job.cancel", request = { job = "{job}" } }
@@ -38,16 +38,16 @@ upload = { describe = "upload a file into it", operation = "project.upload", req
 remove = { describe = "move it to the trash", operation = "project.remove", request = { project = "{project}" } }
 check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
-# What a state says to what it does not allow (core.md § 7): a folder a job runs in, each job named —
-# one started on another host with where to ask — its next steps the state's: its archive, and the
-# cancel of its job here. A demo's states say theirs in its own table.
+# What a state says to what it does not allow: a folder a job runs in, each job named — one started
+# on another host with where to ask — its next steps the state's: its archive, and the cancel of its
+# job here. A demo's states say theirs in its own table.
 [refuses.in_job]
 code = "job-running"
 describe = "{project} cannot be moved or uploaded into while a job runs in it: {jobs}"
 
-# What `project demos` does to a demo's place (projects.md § 7), each task with the word its plan and
-# its outcome say, and its guard over the folder's facts: `named`, the request names its demo;
-# `edited`, a file of yours in it changed, added or gone since it was placed.
+# What `project demos` does to a demo's place, each task with the word its plan and its outcome say,
+# and its guard over the folder's facts: `named`, the request names its demo; `edited`, a file of
+# yours in it changed, added or gone since it was placed.
 [tasks.place]
 describe = "placed"
 

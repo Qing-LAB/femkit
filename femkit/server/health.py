@@ -1,4 +1,4 @@
-"""Does the server at an address answer, as itself? (web.md § 5, the health route.)
+"""Does the server at an address answer, as itself? (the health route.)
 
 The client sends a fresh nonce and checks the HMAC the server answers with, keyed
 by the server's token: an answer from another program on the address is told
@@ -18,7 +18,7 @@ from femkit.core.sentence import number_text
 from femkit.server.protocol import HEALTH_ROUTE, LOOPBACK, Listen
 
 NONCE_BYTES = 16   # random bytes in a nonce, written as twice as many hexadecimal digits: within the route's
-                   # least and most (web.md § 5)
+                   # least and most
 ASK_WAIT = 5.0     # seconds an ask waits for its answer, where its caller gives no other
 
 

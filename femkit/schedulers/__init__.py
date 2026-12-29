@@ -1,9 +1,10 @@
-"""Readers of each scheduler kind's answers (jobs.md § 7): one module per kind with commands.
+"""Readers of each scheduler kind's answers: one module per kind with commands.
 
 A kind's module is named after its kind file (`femkit/data/schedulers/<kind>.toml`) and
 exports ``PROBES``, the probe roles it reads, and ``probe(paths, user, units)``, which runs that
-kind's probe commands and reads their answers into the parts of a machine record (jobs.md § 9.1)
-as plain data, a quantity read by the unit table it is handed (core.md § 11). The kind file is checked against it when it loads. Nothing here runs at import.
+kind's probe commands and reads their answers into the parts of a machine record as plain data, a
+quantity read by the unit table it is handed. The kind file is checked against it when it loads.
+Nothing here runs at import.
 
 A fact that could not be read is written in one form, `unknown`, by every kind's readers and by the
 probe alike.
@@ -17,8 +18,8 @@ from types import ModuleType
 
 
 def unknown(reason: str) -> dict:
-    """A fact of a machine's record that could not be read, with its reason: ``{"unknown": reason}``
-    (jobs.md § 9.1)."""
+    """A fact of a machine's record that could not be read, with its reason:
+    ``{"unknown": reason}``."""
     return {"unknown": reason}
 
 

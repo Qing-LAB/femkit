@@ -44,7 +44,7 @@ unit = "1"
 values = "complex"                 # real | complex
 shape = "scalar"                   # scalar | tensor (3 x 3, in the component's frame)
 depends_on = ["wavelength", "frequency", "photon_energy", "temperature"]   # the variables (§ 2) a dataset may vary with
-equivalents = ["refractive_index"] # forms convertible to it, by material-data.md § 3
+equivalents = ["refractive_index"] # forms convertible to it, each exactly
 
 [refractive_index]
 description = "the complex refractive index"

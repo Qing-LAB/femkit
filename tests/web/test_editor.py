@@ -1,8 +1,8 @@
-"""The text editor in a browser (web.md §§ 8.3, 9.2): in a script, the names under `defs` it offers as
-the person types are the script's file's own keys — the names that script can read, from the one list
-(translation.md § 10) — and a part's file keeps its node's. Checked on the page as `serve` serves it,
-in a headless chromium driven through Playwright — the web environment's opt-in test tooling, skipping,
-naming what to do, where it cannot serve it (testing.md § 1)."""
+"""The text editor in a browser: in a script, the names under `defs` it offers as the person types are
+the script's file's own keys — the names that script can read, from the one list — and a part's file
+keeps its node's. Checked on the page as `serve` serves it, in a headless chromium driven through
+Playwright — the web environment's opt-in test tooling, skipping, naming what to do, where it cannot
+serve it."""
 
 from __future__ import annotations
 
@@ -26,9 +26,7 @@ def test_a_script_is_offered_the_names_it_can_read_as_its_files_keys(tab, tmp_pa
     """Fails if, in a component's geometry script, typing `defs.` does not offer the frame, unasked, or
     offers a length in metres or a voltage, which a geometry script cannot read; or if `defs.frame.` does
     not offer the frame's lengths: the editor's suggestions for a script are its file's own keys, the
-    names it can read, offered as soon as `defs.` and each dot after it is typed (web.md § 8.3: "A
-    script's file carries them as its own keys ... So the editor's suggestions are still a file's keys
-    and nothing else"; translation.md § 10)."""
+    names it can read, offered as soon as `defs.` and each dot after it is typed."""
     copy_template(tmp_path / "projects", "laplace_square")
     port, token = server_started()
     tab.goto(f"http://127.0.0.1:{port}/#token={token}")

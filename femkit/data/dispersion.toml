@@ -1,11 +1,11 @@
-# The variables a material's data may vary with, and the dispersion models (materials.md § 2):
-# two closed lists. A property's `depends_on` names its variables (materials.md § 1), a step kind
-# the variables it supplies (models.md § 4.2), a table the variable its first column is written in,
-# and a model's dataset its model (materials.md § 3). What each means is the science document
-# below; a model joins the list with its section there and its checks (material-data.md § 8).
+# The variables a material's data may vary with, and the dispersion models: two closed lists. A
+# property's `depends_on` names its variables, a step kind the variables it supplies, a table the
+# variable its first column is written in, and a model's dataset its model. What each means is the
+# science document below; a model joins the list with its section there and its checks, the
+# values its code must give exactly.
 science = "docs/science/material-data.md"
 
-# The exact constants the spectral variables are converted by (material-data.md § 1; SI 2019).
+# The exact constants the spectral variables are converted by, as SI 2019 defines them.
 [constants.speed_of_light]
 description = "c0, the speed of light in vacuum, exact"
 section = "1-terms-and-symbols"
@@ -16,9 +16,9 @@ description = "h, the Planck constant, exact"
 section = "1-terms-and-symbols"
 value = {value = 6.62607015e-34, unit = "J s"}
 
-# The variables (materials.md § 2), each with a unit of its dimension. The three spectral ones
-# state one spectral position three ways: each is a constant times the frequency raised to a
-# power, so each converts to the others exactly (material-data.md § 4).
+# The variables, each with a unit of its dimension. The three spectral ones state one spectral
+# position three ways: each is a constant times the frequency raised to a power, so each
+# converts to the others exactly.
 [variables.wavelength]
 description = "the vacuum wavelength"
 unit = "m"
@@ -38,10 +38,10 @@ spectral = { constant = "planck", power = 1 }              # E = h nu; 1 eV = e 
 description = "the temperature"
 unit = "K"
 
-# The dispersion models (materials.md § 2): each with its sentence, its section of the science
-# document — its formula — the property it gives, the variable its formula is written in, the
-# convention it is written in, its parameters with a unit of each dimension each may have, and
-# each list of terms it sums, by the key a dataset writes the list under.
+# The dispersion models: each with its sentence, its section of the science document — its
+# formula — the property it gives, the variable its formula is written in, the convention it
+# is written in, its parameters with a unit of each dimension each may have, and each list of
+# terms it sums, by the key a dataset writes the list under.
 [models.sellmeier]
 description = "a transparent material's permittivity, from the poles it lies between: eps = 1 + A + sum of B lambda^2 / (lambda^2 - C)"
 section = "61-sellmeier"

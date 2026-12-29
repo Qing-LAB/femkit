@@ -1,4 +1,4 @@
-"""Planning an install: steps, resume, the saved lock, CMake options (envs.md §§ 3.4, 4)."""
+"""Planning an install: steps, resume, the saved lock, CMake options."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def cuda():
 
 def test_a_cuda_build_is_refused_until_its_architectures_are_configured(manager):
     """Fails if a CUDA build is planned with no GPU architectures to target, or refused as
-    anything but a setting not stated (config.md § 3.1, core.md § 9)."""
+    anything but a setting not stated."""
     with refused(Unstated, "setting-unset", "build.cuda_architectures"):
         plan()
     set_key("build.cuda_architectures", ["89"])
@@ -48,7 +48,7 @@ def test_a_cuda_build_is_refused_until_its_architectures_are_configured(manager)
 
 def test_resume_skips_only_the_steps_the_last_install_finished_for_this_fingerprint(manager, cuda, definitions):
     """Fails if a failed install restarts from scratch, skips a step that did not finish, or
-    resumes an install made for another fingerprint (envs.md § 2.3)."""
+    resumes an install made for another fingerprint."""
     apply("env.install", names=[NAME])          # created; its lock fails: the stand-in lists no package
     assert [(s.id, s.outcome) for s in run("env.log", name=NAME).steps] == [("create", "done"), ("lock", "failed")]
     resumed = ids(plan())
@@ -60,7 +60,7 @@ def test_resume_skips_only_the_steps_the_last_install_finished_for_this_fingerpr
 
 def test_the_saved_lock_is_reused_and_clean_discards_it(manager, cuda):
     """Fails if an install ignores the exact package list saved for its fingerprint, or
-    --clean reuses it (envs.md §§ 4.1, 4.3)."""
+    --clean reuses it."""
     lock = layout.lock_file(NAME, facts(ctx(), NAME).install_fingerprint)
     lock.parent.mkdir(parents=True)
     lock.write_text("@EXPLICIT\n")
@@ -73,9 +73,8 @@ def test_the_saved_lock_is_reused_and_clean_discards_it(manager, cuda):
 
 def test_declared_options_reach_cmake_typed_and_rendered(manager, cuda):
     """Fails if a declared option loses its type or placeholder, or the CUDA targets do not
-    reach a CUDA build (envs.md § 3.4); or if `{prefix}` is any but the prefix the
-    manager lists for the environment — `<prefix of femkit-NAME>` in a plan made before it exists
-    (envs.md §§ 3.1, 4.1)."""
+    reach a CUDA build; or if `{prefix}` is any but the prefix the manager lists for
+    the environment — `<prefix of femkit-NAME>` in a plan made before it exists."""
     argv = next(s for s in plan().steps if s.id.endswith("/configure:ngsolve")).argv
     assert f"-DNETGEN_DIR:STRING=<prefix of femkit-{NAME}>/lib/cmake/netgen" in argv
     prefix = made(NAME)                                                       # listed by the manager now
@@ -90,7 +89,7 @@ def test_declared_options_reach_cmake_typed_and_rendered(manager, cuda):
 def test_a_second_resume_skips_what_every_earlier_attempt_finished(manager_doing, cuda, tmp_path):
     """Fails if a resume forgets the steps an earlier attempt with the same fingerprint
     finished, and restarts from create on a prefix that already holds them — or skips the
-    toolchain check, which proves the machine the resume runs on (envs.md § 2.3)."""
+    toolchain check, which proves the machine the resume runs on."""
     listed = tmp_path / "packages-listed"           # from the second attempt on, the stand-in lists a package
     manager_doing(f'  "list --explicit") [ -e {shlex.quote(str(listed))} ] && '
                   "printf '@EXPLICIT\\nhttps://conda.anaconda.org/conda-forge/linux-64/xz-5.8.1-h0_0.conda\\n' ;;")
@@ -104,8 +103,8 @@ def test_a_second_resume_skips_what_every_earlier_attempt_finished(manager_doing
 
 def test_the_cpu_environment_installs_with_no_cuda_target_and_no_cuda_part(manager):
     """Fails if a default environment needs build.cuda_architectures, or plans a build only the
-    CUDA environment has or a CUDA compile target: the CPU builds install on any machine
-    (envs.md § 3.5)."""
+    CUDA environment has or a CUDA compile target: the CPU builds install on
+    any machine."""
     steps = planned("env.install", names=["ngsolve", "elmer"])[1].steps
     assert steps and not [s for s in steps if "amgx" in s.id]
     assert not [a for s in steps if s.argv for a in s.argv if a.startswith("-DCMAKE_CUDA_ARCHITECTURES")]
@@ -113,7 +112,7 @@ def test_the_cpu_environment_installs_with_no_cuda_target_and_no_cuda_part(manag
 
 def test_a_steps_command_keeps_the_full_path_under_the_home_directory(manager, cuda, monkeypatch):
     """Fails if a step's command, under the home directory, loses the full path a person pastes —
-    written from `~`, as the line a person reads writes it (api.md § 4.4)."""
+    written from `~`, as the line a person reads writes it."""
     home = Path(os.environ["FEMKIT_HOME"]).parent
     monkeypatch.setenv("HOME", str(home))
     installed(NAME)                                    # where the stand-in keeps it: under the home
@@ -126,10 +125,9 @@ URL = "https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.con
 
 def test_the_saved_lock_is_the_list_every_manager_creates_from():
     """Fails if a manager's own header reaches the saved lock: mamba 2's is not a comment, and its
-    create reads it as a constraint and fails (envs.md § 4.1 `lock`: "`@EXPLICIT` and one package URL a
-    line, the form every manager's `create --file` reads"). mamba 2.9.0's own header, as measured: the
-    field tier's manager on this machine cannot produce it (testing.md § 2.1); conda's own export is
-    held there, by tests/field/test_toolchain_on_this_machine.py."""
+    create reads it as a constraint and fails. mamba 2.9.0's own header, as measured: the field tier's
+    manager on this machine cannot produce it; conda's own export is held there,
+    by tests/field/test_toolchain_on_this_machine.py."""
     from femkit.envs.install import explicit
     listing = f'List of packages in environment: "/p"\n\n{URL}\n'          # mamba 2.9.0's own header
     assert explicit(listing) == f"@EXPLICIT\n{URL}\n"
@@ -137,7 +135,7 @@ def test_the_saved_lock_is_the_list_every_manager_creates_from():
 
 def test_a_manager_whose_version_does_not_read_leaves_no_manifest(manager_doing, tmp_path):
     """Fails if an install's manifest records a manager version that did not read — the stand-in
-    prints none — instead of its step failing, its log saying why (envs.md § 4.3)."""
+    prints none — instead of its step failing, its log saying why."""
     from femkit.envs import install
     # web's version probe, run in its prefix, answers the definition's own version: a tool's, no manager's
     version = catalogue.environments(ctx())["web"].version
@@ -155,7 +153,7 @@ def test_an_engine_environments_version_is_what_its_declared_command_states(mana
     """Fails if the manifest step runs a version command of the engine's code instead of the one
     the environment's definition declares, or reads what it prints by anything but its last line
     where the engine registers no reader of its own: the manifest it writes would not hold the
-    pinned version (envs.md § 3.2: "What it states is the last non-empty line it prints")."""
+    pinned version."""
     import json
     from femkit.envs import install
     rewrite(definitions / "environments" / "ngsolve.toml",
@@ -179,8 +177,7 @@ def test_an_engine_environments_version_is_what_its_declared_command_states(mana
 def test_an_install_that_fails_on_an_installed_environment_offers_its_log(name, request_, left, manager_doing, laplace):
     """Fails if an install whose step fails on an environment already installed — web's developer
     tools' pip, leaving it ready; gmsh's delivery of a package a project adds, before its validate,
-    leaving it unchecked — offers anything but `env log` for it, as a failed build does (api.md
-    § 2.3: "an install that failed offers its log"; envs.md §§ 3.6, 3.7)."""
+    leaving it unchecked — offers anything but `env log` for it, as a failed build does."""
     manager_doing('  "run --no-capture-output"|"install "*) exit 1 ;;')
     installed("web", outcomes=[])                                  # web declares no check: ready
     installed("gmsh")                                              # its check not run: unchecked
@@ -192,8 +189,8 @@ def test_an_install_that_fails_on_an_installed_environment_offers_its_log(name, 
 
 def test_an_install_that_ended_done_leaves_nothing_to_resume(manager):
     """Fails if an install resumes from one that ended done — its prefix broken since — and
-    skips steps over what is no longer there, instead of removing it and installing again
-    (envs.md § 2.3)."""
+    skips steps over what is no longer there, instead of removing it and
+    installing again."""
     f = installed("web")                                           # installed, its validate not yet run
     assert apply("env.install", names=["web"]).ok()                # the validate it lacked: the install ends done
     layout.manifest_file(f.prefix).unlink()                        # broken since: incomplete
@@ -205,8 +202,7 @@ def test_an_install_refuses_its_plan_when_a_saved_lock_appeared_since(since, man
     """Fails if an install applies after a fact its plan rests on changed meanwhile, instead of
     refusing before any step: a lock saved for its fingerprint, so it would create from what the
     plan did not show; or a resume's steps finished by another attempt, so it would run again what
-    the plan said was left (api.md § 3: "When the facts differ from `plan.basis`, it refuses with
-    `PlanStale`"; envs.md § 2.3)."""
+    the plan said was left."""
     listed = tmp_path / "packages-listed"
     manager_doing(f'  "list --explicit") [ -e {shlex.quote(str(listed))} ] && '
                   "printf '@EXPLICIT\\nhttps://conda.anaconda.org/conda-forge/linux-64/xz-5.8.1-h0_0.conda\\n' ;;")
@@ -226,8 +222,7 @@ def test_an_install_refuses_its_plan_when_a_saved_lock_appeared_since(since, man
 
 def test_the_audit_fails_an_environment_whose_module_does_not_import_inside_the_prefix(manager_doing, definitions):
     """Fails if a module the environment provides does not import inside its prefix and the audit
-    passes it, so an install ends done that the first program needing the module fails in (envs.md
-    § 4.1 `audit`: "every `provides` executable and module is found inside the prefix"). Every
+    passes it, so an install ends done that the first program needing the module fails in. Every
     executable it provides is there — the stand-in's create makes `python` alone — so the module is
     what fails it."""
     rewrite(definitions / "environments" / "web.toml", 'executables = ["python", "node", "npm"]', 'executables = ["python"]')

@@ -1,12 +1,12 @@
-"""The toolchain's own program, run inside an environment (envs.md §§ 3.3, 4.1).
+"""The toolchain's own program, run inside an environment.
 
 It measures and reports; femkit judges the report. Like every program under `femkit/programs/`,
-it imports only what framework.md § 1 admits — the documents' `documents.write_bytes` the one
-writer of every file it makes. Its two documents, each `{"schema": SCHEMA, …}`, are defined here
-alone (framework.md § 5, "a document crossing into an environment"): what it is asked, built by
-`spec`, which the control side writes; and what it reports, `KEYS` and the rest, which the one
-writer of such a report, `femkit.programs.outputs.report`, prints whole as its last line, and the control
-side reads by `persist.json_value` (`envs/inside.py`, `reported`).
+it imports only the standard library and its own layer — the documents' `documents.write_bytes` the
+one writer of every file it makes. Its two documents, each `{"schema": SCHEMA, …}`, are defined
+here alone: what it is asked, built by `spec`, which the control side writes; and what it reports,
+`KEYS` and the rest, which the one writer of such a report, `femkit.programs.outputs.report`,
+prints whole as its last line, and the control side reads by `persist.json_value`
+(`envs/inside.py`, `reported`).
 
     python -m femkit.programs.toolchain check SPEC WORK
         before any source is fetched: where each tool and compiler resolves, and whether a
@@ -16,7 +16,7 @@ side reads by `persist.json_value` (`envs/inside.py`, `reported`).
          "launcher": argv, its ranks filled in | null, "tools": [executable]}
 
 Nothing it starts has a limit of its own: the limit `programs.toml` declares for the program bounds
-the whole proof (envs.md § 4.1).
+the whole proof.
 """
 
 from __future__ import annotations

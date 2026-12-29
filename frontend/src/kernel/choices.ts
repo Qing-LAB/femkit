@@ -1,15 +1,15 @@
-// A context's choices (web.md § 8.1): the read-only operation the declaration names, run for the
-// context chosen so far, its rows read by the keys the declaration gives — the value each row holds,
-// what a person reads, and the words it says beside it (`tag`), as a job its state's; or, for a context
-// `within` another, the list the row chosen there holds under `rows`, so its choices follow that
-// choice — the engines that can solve the study chosen. A row whose key the declaration names
-// (`opens`) holds false opens nothing — a demo not placed yet: it is offered by no chooser, and its
-// card offers its row's actions alone.
+// A context's choices: the read-only operation the declaration names, run for the context chosen so
+// far, its rows read by the keys the declaration gives — the value each row holds, what a person
+// reads, and the words it says beside it (`tag`), as a job its state's; or, for a context `within`
+// another, the list the row chosen there holds under `rows`, so its choices follow that choice — the
+// engines that can solve the study chosen. A row whose key the declaration names (`opens`) holds false
+// opens nothing — a demo not placed yet: it is offered by no chooser, and its card offers its row's
+// actions alone.
 //
 // A context whose choices the workspace's own document lists — Runs' job, one of `study flow`'s boxes,
-// chosen by its address (web.md §§ 2.4, 8.1) — is found by the declaration alone (`ownContext`): the
-// workspace draws the box chosen (`chosenOf`) by the graph element's cut (`oneBox`), its next step is
-// that box's own (`nextIn`), and a card of another box pressed chooses that box (`choiceOf`).
+// chosen by its address — is found by the declaration alone (`ownContext`): the workspace draws the
+// box chosen (`chosenOf`) by the graph element's cut (`oneBox`), its next step is that box's own
+// (`nextIn`), and a card of another box pressed chooses that box (`choiceOf`).
 
 import type {
   Box, CardTag, ContextPart, Graph, Next, Workspace,
@@ -30,9 +30,9 @@ export function valueOf(held: unknown, part: ContextPart): string {
   return String(part.value_key ? rowOf(held)[part.value_key] : held);
 }
 
-/** The words ``tag`` says of ``row`` (web.md §§ 8.1, 8.6): its template, `{value}` the word the row
- *  holds under its key, each other placeholder another key of the row; none where the row holds no
- *  word under its key, or under a key its template names. */
+/** The words ``tag`` says of ``row``: its template, `{value}` the word the row holds under its key,
+ *  each other placeholder another key of the row; none where the row holds no word under its key,
+ *  or under a key its template names. */
 export function tagged(tag: CardTag | null | undefined, row: Record<string, unknown>): string | undefined {
   const word = tag ? row[tag.key] : undefined;
   if (!tag || typeof word !== "string") return undefined;
@@ -67,8 +67,8 @@ export function useChoices(part: ContextPart, state: PageState): Choice[] | null
   return choicesOf(chosen?.row[part.rows], part, between);
 }
 
-/** The contexts a workspace shows a chooser for (web.md § 8.1): those it needs, and those its
- *  document's request takes — by each field's `context` annotation — in the declaration's order. */
+/** The contexts a workspace shows a chooser for: those it needs, and those its document's request
+ *  takes — by each field's `context` annotation — in the declaration's order. */
 export function contextsOf(needs: string[], request: { properties?: Record<string, { context?: string }> } | undefined,
                            context: ContextPart[]): ContextPart[] {
   const taken = new Set<string>([...needs, ...Object.values(request?.properties ?? {}).flatMap((p) => (p.context ? [p.context] : []))]);
@@ -76,8 +76,8 @@ export function contextsOf(needs: string[], request: { properties?: Record<strin
 }
 
 /** Of ``parts``, the context whose choices the workspace's own document lists, by the declaration
- *  alone — its `choices` that document, as the declaration is checked at load (web.md § 8.1): Runs'
- *  job, one of `study flow`'s boxes; none for a workspace with no such context. */
+ *  alone — its `choices` that document, as the declaration is checked at load: Runs' job, one of
+ *  `study flow`'s boxes; none for a workspace with no such context. */
 export function ownContext(workspace: Workspace, parts: ContextPart[]): ContextPart | undefined {
   return workspace.document ? parts.find((p) => p.choices === workspace.document) : undefined;
 }
@@ -89,17 +89,17 @@ export function chosenOf<T>(rows: T[], part: ContextPart, state: PageState): T |
 }
 
 /** The choice of ``part`` a card pressed at ``address`` makes, in a drawing of the box ``box`` of
- *  ``graph`` (web.md § 2.4: "Pressing it chooses that job"): the box of ``graph`` that holds it, where
- *  the box drawn does not; none where it lies in the box drawn, in no box, or no box is drawn. */
+ *  ``graph``: the box of ``graph`` that holds it, where the box drawn does not; none where it lies in
+ *  the box drawn, in no box, or no box is drawn. */
 export function choiceOf(graph: Graph, box: Box | undefined, part: ContextPart, address: string): string | undefined {
   if (!box || box.members.includes(address)) return undefined;
   const holder = graph.boxes.find((b) => b.members.includes(address));
   return holder ? valueOf(holder, part) : undefined;
 }
 
-/** The next step of a drawing of one box (web.md §§ 2.2, 7.6): the box's own actions — its job's next
- *  steps, as the server gives them, the line it ends with among them once every stage finished — under
- *  the document's heading; the document's own where no box is drawn, or the box offers none. */
+/** The next step of a drawing of one box: the box's own actions — its job's next steps, as the server
+ *  gives them, the line it ends with among them once every stage finished — under the document's
+ *  heading; the document's own where no box is drawn, or the box offers none. */
 export function nextIn(next: Next | undefined, box: Box | undefined): Next | undefined {
   if (!next || !box || box.actions.length === 0) return next;
   return { ...next, actions: box.actions };

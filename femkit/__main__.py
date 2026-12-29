@@ -1,6 +1,6 @@
 """femkit's entry: `python -m femkit`, or this file run by its path, as the `femkit` command runs
-it, isolated (envs.md § 5.5) — then the checkout that holds it is put on femkit's own import path
-here, and never exported to a process femkit starts."""
+it, isolated — then the checkout that holds it is put on femkit's own import path here, and never
+exported to a process femkit starts."""
 
 import sys
 from pathlib import Path

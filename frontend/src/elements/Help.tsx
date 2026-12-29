@@ -5,8 +5,8 @@ import { ManualPlace } from "./ManualPlace";
 import { Sentence } from "./Sentence";
 import "./Help.css";
 
-// A help (web.md §§ 7.1, 9.2): its sentence on hover and on keyboard focus, and `?` opening the manual's
-// chapter that explains it in the document viewer, at its section where it names one — never a
+// A help: its sentence on hover and on keyboard focus, and `?` opening the manual's chapter
+// that explains it in the document viewer, at its section where it names one — never a
 // contract. The words are the server's.
 
 export function Help({ help }: { help?: schemas.Help | null }) {

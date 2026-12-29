@@ -1,7 +1,7 @@
-// The scheme a person chose (web.md § 10.2): light or dark, one of theme.toml's schemes, or the
-// system's — none chosen — offered by the declaration's switch, the system's first; remembered in this
-// browser alone, never on the server. The choice is one attribute on the document's root, its name
-// generated with the tokens; no element knows a scheme.
+// The scheme a person chose: light or dark, one of theme.toml's schemes, or the system's — none chosen
+// — offered by the declaration's switch, the system's first; remembered in this browser alone, never
+// on the server. The choice is one attribute on the document's root, its name generated with the
+// tokens; no element knows a scheme.
 
 import bundle from "../generated/bundle.json";
 import { store } from "./store";

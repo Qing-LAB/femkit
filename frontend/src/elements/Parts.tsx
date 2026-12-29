@@ -6,12 +6,12 @@ import { Sentence } from "./Sentence";
 import { Count, reading, scene, Swatch, worstOf } from "./Graph";
 import "./Parts.css";
 
-// The master list (web.md § 2.2): the project's parts beside the canvas, read from the canvas's own
-// graph — the node the graph names as its head (`heads`) at its head, then every node the canvas draws
-// as a card, by its section in the layout's order, under Definitions each definition and each material
-// — each in its category's shape and colour with its kind's icon, with its state's word, or its value,
-// and its findings counted: its own and those of the objects its card shows as rows. A press selects
-// the node and brings its card into view; the list changes nothing.
+// The master list: the project's parts beside the canvas, read from the canvas's own graph — the node
+// the graph names as its head (`heads`) at its head, then every node the canvas draws as a card, by
+// its section in the layout's order, under Definitions each definition and each material — each in its
+// category's shape and colour with its kind's icon, with its state's word, or its value, and its
+// findings counted: its own and those of the objects its card shows as rows. A press selects the node
+// and brings its card into view; the list changes nothing.
 
 export function Parts({ graph, selected, find }: {
   graph: Graph; selected?: string; find: (address: string) => void;

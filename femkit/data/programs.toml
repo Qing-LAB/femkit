@@ -1,95 +1,93 @@
-# Every femkit program that runs inside an environment (envs.md § 5), each by the name femkit's
-# code reads it by — none names an environment: an operation's program runs where the run layer's
-# table says, `jobs/tools.toml`'s `[programs]`, or in the one the operation acts on (jobs.md § 1.3) —
-# its entry, femkit's own `module` or a tool's `command`, its time limit in seconds — none for a
-# build, which takes as long as the machine needs — and the variables it is set beyond the clean
-# start every command inside an environment begins from (process.toml, envs.md § 5), `{work}` the
-# folder the operation that runs it works in; a file a set variable names that the program reads is
-# made empty where there is none (`files`). Each starts through the one door into an environment
-# (`femkit/envs/inside.py`), by the manager's own `run`, but the server's child, which enters its
-# environment by the person's activation, then runs its own `python`, since `run` would close the
-# socket it is handed (web.md § 4). One whose command is declared elsewhere, or that starts
-# none, states neither entry, only its time limit: `version` and `fetch`. A check's runs, `ctest`'s
-# and `pytest`'s, state none: each check states its own (envs.md § 6.2).
+# Every femkit program that runs inside an environment, each by the name femkit's code reads it by —
+# none names an environment: an operation's program runs where the run layer's table says,
+# `jobs/tools.toml`'s `[programs]`, or in the one the operation acts on — its entry, femkit's own
+# `module` or a tool's `command`, its time limit in seconds — none for a build, which takes as long
+# as the machine needs — and the variables it is set beyond the clean start every command inside an
+# environment begins from (process.toml), `{work}` the folder the operation that runs it works in; a
+# file a set variable names that the program reads is made empty where there is none (`files`). Each
+# starts through the one door into an environment (`femkit/envs/inside.py`), by the manager's own
+# `run`, but the server's child, which enters its environment by the person's activation, then runs
+# its own `python`, since `run` would close the socket it is handed. One whose command is declared
+# elsewhere, or that starts none, states neither entry, only its time limit: `version` and `fetch`.
+# A check's runs, `ctest`'s and `pytest`'s, state none: each check states its own.
 
 [definitions]
-describe = "computes a project's definitions with the person's definitions.py (models.md § 3)"
+describe = "computes a project's definitions with the person's definitions.py"
 module = "femkit.programs.runners.definitions"
 # A definition is arithmetic on a few numbers, and a run imports numpy, scipy and netCDF4 once —
-# measured on a workstation (2026-11-26, tests/engine/test_definitions.py), a whole `project check`
-# computing four definitions here, the manager's `run` included, took 4.3 s; a minute holds that
-# more than ten times over, and a function past it is a finding at its definition's key.
+# measured on a workstation: a whole `project check` computing four definitions, the manager's
+# `run` included, took 4.3 s; a minute holds that more than ten times over, and a function past it
+# is a finding at its definition's key.
 timeout = 60
 
 [toolchain]
-describe = "proves the toolchain inside the prefix before any source is fetched (envs.md § 3.3)"
+describe = "proves the toolchain inside the prefix before any source is fetched"
 module = "femkit.programs.toolchain"
 # The whole proof, one trivial program compiled, linked and run per language and an MPI one on two
 # ranks: the limit femkit has kept for it, not measured.
 timeout = 1800
 
 [audit]
-describe = "finds each provided module and compiler inside the prefix (envs.md § 4.1)"
+describe = "finds each provided module and compiler inside the prefix"
 module = "femkit.programs.audit"
 # One import per provided module: the limit femkit has kept for it, not measured.
 timeout = 300
 
 [version]
-describe = "states an environment's version: its own `version_command`, declared in its definition, run inside it by the install's `manifest` step and by `web build` (envs.md §§ 3.2, 4.1)"
+describe = "states an environment's version: its own `version_command`, declared in its definition, run inside it by the install's `manifest` step and by `web build`"
 # One command started by the manager: the limit femkit has kept for it, not measured.
 timeout = 120
 
 [fetch]
-describe = "downloads a source's archive into femkit's cache: the install's `fetch` step, femkit's own, in no environment (envs.md § 4.1)"
+describe = "downloads a source's archive into femkit's cache: the install's `fetch` step, femkit's own, in no environment"
 # How long the download waits for the server's next bytes; the download itself has no limit, as a
 # build has none. The limit femkit has kept for it, not measured.
 timeout = 120
 
 [ctest-list]
-describe = "lists one test of a build's CTest tree, to find the folder it runs in: a `ctest` check (envs.md § 6.2)"
+describe = "lists one test of a build's CTest tree, to find the folder it runs in: a `ctest` check"
 command = ["ctest", "--show-only=json-v1"]
 # One listing, nothing run: the limit femkit has kept for it, not measured.
 timeout = 120
 
 [ctest]
-describe = "runs one test of a build's CTest tree: a `ctest` check's run, its time limit the check's own (envs.md § 6.2)"
+describe = "runs one test of a build's CTest tree: a `ctest` check's run, its time limit the check's own"
 # Its failure's output in its log, and no test found a failure, never a pass.
 command = ["ctest", "--output-on-failure", "--no-tests=error"]
 
 [pytest]
-describe = "runs named upstream test nodes, judged from their JUnit report: a `pytest` check's run, its time limit the check's own (envs.md § 6.2)"
+describe = "runs named upstream test nodes, judged from their JUnit report: a `pytest` check's run, its time limit the check's own"
 # The upstream tests alone: no cache written into the source tree, the tests imported as files
 # wherever they lie, no option of the invocation's or a configuration's, and no plugin installed in
-# the prefix loading by itself — those a check names are loaded first, `-p` (envs.md § 6.2).
+# the prefix loading by itself — those a check names are loaded first, `-p`.
 command = ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--import-mode=importlib", "-o", "addopts=", "-o", "junit_family=xunit2"]
 
 [pytest.sets]
 PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
 
 [pip]
-describe = "installs pip packages into an environment by its own pip, inside its prefix: the pip packages the projects list, and its opt-in ones with `env install --with-dev-tools` (envs.md §§ 3.6, 3.7)"
+describe = "installs pip packages into an environment by its own pip, inside its prefix: the pip packages the projects list, and its opt-in ones with `env install --with-dev-tools`"
 # `python -m pip`, the environment's own: never a `pip` found first on PATH. A download, as a build
 # takes as long as the machine needs: no time limit. Your own pip settings are set aside, as your conda
-# ones are (envs.md § 5; the person, 2026-12-01: "Ignore both"): `--isolated` reads no pip
-# configuration file of yours and no `PIP_*` variable — the prefix's cache variable among them, so
-# `--no-cache-dir`: pip keeps no cache, never one in your home (pip 26.2.2's `configuration.py` and
-# `cli/main.py`, read, not run).
+# ones are: `--isolated` reads no pip configuration file of yours and no `PIP_*` variable — the
+# prefix's cache variable among them, so `--no-cache-dir`: pip keeps no cache, never one in your home
+# (pip 26.2.2, not measured).
 command = ["python", "-m", "pip", "install", "--isolated", "--no-cache-dir"]
 
 [enters]
-describe = "says which prefix the manager's `run` enters: the probe's `manager.run_enters` (jobs.md § 9.1)"
+describe = "says which prefix the manager's `run` enters: the probe's `manager.run_enters`"
 command = ["python", "-c", "import sys; print(sys.prefix)"]
 # One interpreter started by the manager: the limit femkit has kept for it, not measured.
 timeout = 120
 
 [npm]
-describe = "installs the page's locked packages and builds its bundle: `web build` (web.md § 3)"
+describe = "installs the page's locked packages and builds its bundle: `web build`"
 command = ["npm"]
 # A proxy the person set reaches npm, as the clean start passes it; npm's cache and configuration are
 # femkit's, in the folder `web build` works in under femkit's cache, so nothing is read from or
 # written to the person's ~/.npm or ~/.npmrc, and no `npm_config_*` of theirs passes a clean start.
 # What it installs is the recipe's — the committed lock file — from npm's own registry, named here,
-# so no setting of the person's sends it to another (envs.md § 5).
+# so no setting of the person's sends it to another.
 files = ["npm_config_userconfig", "npm_config_globalconfig"]
 
 [npm.sets]
@@ -102,7 +100,7 @@ npm_config_fund = "false"
 npm_config_audit = "false"
 
 [testrun]
-describe = "runs the page's tests, the web tier, by femkit's test runner from the checkout: `web test` (testing.md § 4.1)"
+describe = "runs the page's tests, the web tier, by femkit's test runner from the checkout: `web test`"
 # The runner, started in the checkout's root, which it runs from; `web test` gives it its words, `run`
 # and what to run. It never enters an environment itself: this door puts it inside `web`, so the
 # environment's activation and the hook the browser step left apply to the tests. A run takes as long
@@ -110,226 +108,224 @@ describe = "runs the page's tests, the web tier, by femkit's test runner from th
 command = ["python", "tools/testrun.py"]
 
 [server]
-describe = "serves the page: the web server's child, run by its supervisor (web.md § 4)"
+describe = "serves the page: the web server's child, run by its supervisor"
 module = "femkit.web"
 
 # ------------------------------------------------------------------ the programs a stage's job runs
 #
-# Each keyed by its path from femkit/ alone, under femkit/programs/ but the core's modules that travel
-# (jobs.md § 1.1): prep writes it, with every module its chain reaches and those every such
-# program has, into femkit's zip, each at its path under femkit/, and it runs in its stage's
-# environment, started as `{python} {zip} <entry>`, by its full module name (jobs.md § 1.1). Each
-# entry's `modules` names only the modules its own file imports, beyond those every such program has.
+# Each keyed by its path from femkit/ alone, under femkit/programs/ but the core's modules that
+# travel: prep writes it, with every module its chain reaches and those every such program has, into
+# femkit's zip, each at its path under femkit/, and it runs in its stage's environment, started as
+# `{python} {zip} <entry>`, by its full module name. Each entry's `modules` names only the modules its
+# own file imports, beyond those every such program has.
 
 ["programs/documents.py"]
-describe = "the documents every femkit program a stage's job runs reads and writes (framework.md § 1)"
+describe = "the documents every femkit program a stage's job runs reads and writes"
 beside = true
 
 ["core/process.py"]
-describe = "the process runner every femkit program a stage's job runs starts a process through (framework.md § 1)"
+describe = "the process runner every femkit program a stage's job runs starts a process through"
 beside = true
 
 ["core/clock.py"]
-describe = "how femkit writes a moment, which every femkit program a stage's job runs writes its moments by (core.md § 1)"
+describe = "how femkit writes a moment, which every femkit program a stage's job runs writes its moments by"
 beside = true
 
 ["core/sentence.py"]
-describe = "the message renderer every femkit program a stage's job runs forms a value in a sentence by (core.md § 12)"
+describe = "the message renderer every femkit program a stage's job runs forms a value in a sentence by"
 beside = true
 
 # The modules the programs below name, and those a script of the person's may import, by the
-# layout's `[defs.scripts]` (translation.md § 9), each an entry of its own, naming the modules it
-# imports in turn (jobs.md § 1.1).
+# layout's `[defs.scripts]`, each an entry of its own, naming the modules it imports in turn.
 
 ["programs/engines/form.py"]
-describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders (models.md § 9.1)"
+describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders"
 
 ["programs/engines/parsing.py"]
-describe = "the one API every engine's parser implements: what each of its functions takes and gives, how a job runs them, and what every parser shares, what its reading pass gives, the one reading of a folder and the one reading of a folder on from where it stopped, the one ending of a status and the one builder of form/nodes (models.md § 9.1)"
+describe = "the one API every engine's parser implements: what each of its functions takes and gives, how a job runs them, and what every parser shares, what its reading pass gives, the one reading of a folder and the one reading of a folder on from where it stopped, the one ending of a status and the one builder of form/nodes"
 modules = ["programs/store.py", "programs/engines/reporting.py"]
 
 ["programs/store.py"]
-describe = "the one check of a value a function of the person's returned, and the one writer of the one store (models.md § 3)"
+describe = "the one check of a value a function of the person's returned, and the one writer of the one store"
 
 ["programs/compare.py"]
-describe = "two files of the one store compared, which a script of the person's may import (models.md § 11.1; translation.md § 9)"
+describe = "two files of the one store compared, which a script of the person's may import"
 modules = ["programs/store.py"]
 
 ["programs/mesh_report.py"]
-describe = "the report of an engine's mesh, its one writer, and the one rule a region map and a report are held to (mesh.md §§ 2, 3)"
+describe = "the report of an engine's mesh, its one writer, and the one rule a region map and a report are held to"
 
 ["programs/stages/finished.py"]
-describe = "the one reader of \"finished\": whether a run finished, its answer written at the run's end (jobs.md § 5.2)"
+describe = "the one reader of \"finished\": whether a run finished, its answer written at the run's end"
 role = "finished"
 
 ["programs/stages/opener.py"]
-describe = "the opener: copies a run's prepared files in, checked, links what its stage takes from earlier stages, and reads the install of the environment the run entered (jobs.md § 4.1)"
+describe = "the opener: copies a run's prepared files in, checked, links what its stage takes from earlier stages, and reads the install of the environment the run entered"
 modules = ["programs/stages/finished.py"]
 role = "opener"
 
 ["programs/stages/sets.py"]
-describe = "a run of sets: its take-over of the sets done in the newest run, and its own records from its sets (jobs.md § 5.6)"
+describe = "a run of sets: its take-over of the sets done in the newest run, and its own records from its sets"
 role = "sets"
 
 ["programs/stages/monitor.py"]
-describe = "the monitor started beside every run, reading where a solve is through its parser's reading pass, on what the run gained since its record of its reading (jobs.md § 4.3)"
+describe = "the monitor started beside every run, reading where a solve is through its parser's reading pass, on what the run gained since its record of its reading"
 modules = ["programs/stages/sets.py"]
 role = "monitor"
 
 ["programs/stages/check_geometry.py"]
-describe = "the geometry's check: the component's contract held to what its script wrote (geometry.md § 3)"
+describe = "the geometry's check: the component's contract held to what its script wrote"
 modules = ["programs/mesh_report.py"]
 
 ["programs/stages/gmsh_mesh.py"]
-describe = "Gmsh's meshing of the geometry, as the recipe says (mesh.md § 1)"
+describe = "Gmsh's meshing of the geometry, as the recipe says"
 
 ["programs/stages/pass_mesh.py"]
-describe = "the pass-through: the mesh the component's script wrote, passed on unchanged (workflow.md § 2.3)"
+describe = "the pass-through: the mesh the component's script wrote, passed on unchanged"
 
 ["programs/stages/check_mesh.py"]
-describe = "the one check of a mesh, whichever mesher made it (mesh.md § 2)"
+describe = "the one check of a mesh, whichever mesher made it"
 modules = ["programs/mesh_report.py"]
 
 ["programs/stages/check_report.py"]
-describe = "a converter's check: every handed group in its report, and no piece two groups share lost at a level its converter does not keep it at (geometry.md § 5.1; mesh.md § 3)"
+describe = "a converter's check: every handed group in its report, and no piece two groups share lost at a level its converter does not keep it at"
 modules = ["programs/mesh_report.py"]
 
 ["programs/stages/check_groups.py"]
-describe = "the solve's groups check, before its command: no two values on one piece, and every body piece with each property its physics needs (geometry.md § 5.1)"
+describe = "the solve's groups check, before its command: no two values on one piece, and every body piece with each property its physics needs"
 modules = ["programs/mesh_report.py"]
 
 ["programs/stages/check_outputs.py"]
-describe = "the generic check of declared outputs, reading its program's `returned` (workflow.md § 2.1)"
+describe = "the generic check of declared outputs, reading its program's `returned`"
 
 ["programs/engines/elmer/convert.py"]
-describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its report (mesh.md § 3)"
+describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its report"
 modules = ["programs/mesh_report.py"]
 
 ["programs/engines/elmer/parser.py"]
-describe = "Elmer's parser: a solve's log read as far as it goes, from where its last pass stopped, its status from the whole, and the read of its VTU (models.md § 9.1)"
+describe = "Elmer's parser: a solve's log read as far as it goes, from where its last pass stopped, its status from the whole, and the read of its VTU"
 modules = ["programs/engines/form.py", "programs/engines/parsing.py"]
 
 ["programs/runners/project/definitions.py"]
-describe = "project.definitions, the values a script of the person's reads through defs: those its stage was handed, or, run by hand, the values document where it runs (translation.md § 9)"
+describe = "project.definitions, the values a script of the person's reads through defs: those its stage was handed, or, run by hand, the values document where it runs"
 
 ["programs/runners/binding.py"]
-describe = "the one way femkit's runners run the person's Python, each using what it needs: project.definitions bound to the values a script is handed, the project's zip modules on Python's path, the script loaded, the standard forms handed by type, each call within its time limit (framework.md § 6; translation.md § 9; models.md § 2)"
+describe = "the one way femkit's runners run the person's Python, each using what it needs: project.definitions bound to the values a script is handed, the project's zip modules on Python's path, the script loaded, the standard forms handed by type, each call within its time limit"
 modules = ["programs/runners/project/definitions.py"]
 
 ["programs/runners/drawing.py"]
-describe = "runs a component's geometry.py, project.definitions bound to its stage's values document (geometry.md § 2)"
+describe = "runs a component's geometry.py, project.definitions bound to its stage's values document"
 modules = ["programs/runners/binding.py"]
-# No time limit: the job's wall bounds a geometry, as it always has; a large one takes as long as
-# the machine needs (jobs.md § 1.1).
+# No time limit: the job's wall bounds a geometry; a large one takes as long as the machine needs.
 
 ["programs/runners/observing.py"]
-describe = "runs an observables part's observe.py on a case's finished solve (models.md § 10.1)"
+describe = "runs an observables part's observe.py on a case's finished solve"
 modules = ["programs/store.py", "programs/runners/binding.py"]
 # One call of a function of the person's on a small case's files: the limit femkit has kept for it,
 # not measured — a function past it fails its observe stage's run, naming the observable.
 timeout = 600
 
 ["programs/runners/translating.py"]
-describe = "runs an output translator's translate.py on the standard forms it takes, its result held to the form it gives (workflow.md § 2.4)"
+describe = "runs an output translator's translate.py on the standard forms it takes, its result held to the form it gives"
 modules = ["programs/store.py", "programs/runners/binding.py"]
 # One call of a function of the person's, as an observable's is: the same limit, not measured — a
 # function past it fails its translate stage's run, naming the translator.
 timeout = 600
 
 ["programs/stages/carry.py"]
-describe = "the carry of a built geometry's groups onto a mesher's own reading of its shapes, by each piece's centre and measure (mesh.md § 3)"
+describe = "the carry of a built geometry's groups onto a mesher's own reading of its shapes, by each piece's centre and measure"
 
 ["programs/netgen_regions.py"]
-describe = "NGSolve's one count of a group's elements, for Netgen's meshing and for the reading of a component's own mesh (mesh.md § 3)"
+describe = "NGSolve's one count of a group's elements, for Netgen's meshing and for the reading of a component's own mesh"
 
 ["programs/stages/netgen_mesh.py"]
-describe = "Netgen's meshing of the geometry's shapes, each group carried onto them, as the recipe says (mesh.md § 3)"
+describe = "Netgen's meshing of the geometry's shapes, each group carried onto them, as the recipe says"
 modules = ["programs/stages/carry.py", "programs/netgen_regions.py", "programs/mesh_report.py"]
 
-# femkit's one program package (translation.md § 12): the main loop, the tables' layout, and the
-# reading pass, the status and the read every engine whose input is a program names as its own;
-# with the run's messages, the reporting module. Each names in `modules` the modules its own file imports, beyond
-# those beside (jobs.md § 1.1), and none names an engine's.
+# femkit's one program package: the main loop, the tables' layout, and the reading pass, the status
+# and the read every engine whose input is a program names as its own; with the run's messages, the
+# reporting module. Each names in `modules` the modules its own file imports, beyond those beside, and
+# none names an engine's.
 
 ["programs/engines/reporting.py"]
-describe = "writes and reads a run's messages: what femkit's main loop for an engine whose input is a program tells its parser (models.md § 9.1)"
+describe = "writes and reads a run's messages: what femkit's main loop for an engine whose input is a program tells its parser"
 
 ["programs/engines/program/tables.py"]
-describe = "the layout of the case's tables of an engine whose input is a program: their schema, each section with what it is written for, the keys the main loop and the engine's library read, and how the tables spell a value (translation.md § 12.1)"
+describe = "the layout of the case's tables of an engine whose input is a program: their schema, each section with what it is written for, the keys the main loop and the engine's library read, and how the tables spell a value"
 modules = ["programs/engines/form.py"]
 
 ["programs/engines/program/main.py"]
-describe = "femkit's main loop: reads the case's tables, solves its steps in order, each by one call with the parts of the formulations' modules its solve entry hands it, and exports each node's values (translation.md § 12.2)"
+describe = "femkit's main loop: reads the case's tables, solves its steps in order, each by one call with the parts of the formulations' modules its solve entry hands it, and exports each node's values"
 modules = ["programs/engines/program/tables.py", "programs/engines/reporting.py"]
 
 ["programs/engines/program/status.py"]
-describe = "the reading pass and the status of a run of the main loop: its messages read as far as they go, from where its last pass stopped, and into the run-status record, which the parser of an engine whose input is a program names as its own (translation.md § 12.5)"
+describe = "the reading pass and the status of a run of the main loop: its messages read as far as they go, from where its last pass stopped, and into the run-status record, which the parser of an engine whose input is a program names as its own"
 modules = ["programs/engines/parsing.py", "programs/engines/reporting.py"]
 
 ["programs/engines/program/read.py"]
-describe = "the read of a run of the main loop: its export, nodes.npz, given as form/nodes, which the parser of an engine whose input is a program names as its own (translation.md § 12.5)"
+describe = "the read of a run of the main loop: its export, nodes.npz, given as form/nodes, which the parser of an engine whose input is a program names as its own"
 modules = ["programs/engines/parsing.py"]
 
-# NGSolve's part (translation.md §§ 11, 12): its library, its module for each formulation, its solve
-# entry, which hands them to the main loop, and its parser; and its reading of a component's own mesh.
+# NGSolve's part: its library, its module for each formulation, its solve entry, which hands them to
+# the main loop, and its parser; and its reading of a component's own mesh.
 
 ["programs/engines/ngsolve/convert.py"]
-describe = "Netgen's reader of Gmsh's mesh, ReadGmsh, reading a component's own mesh as NGSolve's solve reads it, and its report (mesh.md § 3)"
+describe = "Netgen's reader of Gmsh's mesh, ReadGmsh, reading a component's own mesh as NGSolve's solve reads it, and its report"
 modules = ["programs/netgen_regions.py", "programs/mesh_report.py"]
 
 ["programs/engines/ngsolve/femkit_ngsolve.py"]
-describe = "femkit's library for NGSolve: one API, each function taking the case's tables and building one piece in NGSolve's objects, each value it used reported (models.md § 9.1)"
+describe = "femkit's library for NGSolve: one API, each function taking the case's tables and building one piece in NGSolve's objects, each value it used reported"
 modules = ["programs/engines/program/tables.py", "programs/engines/reporting.py"]
 
 ["programs/engines/ngsolve/formulations/electrostatics.py"]
-describe = "electrostatics' weak form in femkit's convention: the parts of a step, built with femkit's library for NGSolve (translation.md § 12.3)"
+describe = "electrostatics' weak form in femkit's convention: the parts of a step, built with femkit's library for NGSolve"
 modules = ["programs/engines/ngsolve/femkit_ngsolve.py", "programs/engines/program/tables.py"]
 
 ["programs/engines/ngsolve/solve.py"]
-describe = "NGSolve's solve entry: runs femkit's main loop, handing it the engine's name, femkit's library for NGSolve and its module for each formulation (translation.md § 12.2)"
+describe = "NGSolve's solve entry: runs femkit's main loop, handing it the engine's name, femkit's library for NGSolve and its module for each formulation"
 modules = ["programs/engines/program/main.py", "programs/engines/ngsolve/femkit_ngsolve.py", "programs/engines/ngsolve/formulations/electrostatics.py"]
 
 ["programs/engines/ngsolve/parser.py"]
-describe = "NGSolve's parser: the case's tables written, and the reading pass, the status and the read of femkit's program package named as its own (models.md § 9.1)"
+describe = "NGSolve's parser: the case's tables written, and the reading pass, the status and the read of femkit's program package named as its own"
 modules = ["programs/engines/form.py", "programs/engines/parsing.py", "programs/engines/program/status.py", "programs/engines/program/read.py", "programs/engines/program/tables.py"]
 
 # ------------------------------------------------------------------ the programs an environment's check runs
 #
-# Each keyed by its path from femkit/ alone (envs.md §§ 5.2, 6.2): `env validate` starts it
+# Each keyed by its path from femkit/ alone: `env validate` starts it
 # by that path, as the module it is, from femkit's checkout, inside the environment whose check names
 # it; its time limit is that check's. Each entry's `modules` names the modules its own file imports,
 # each an entry in turn: its chain.
 
 ["programs/summary.py"]
-describe = "the common summary a check program writes, and the reader of it (envs.md § 6.4)"
+describe = "the common summary a check program writes, and the reader of it"
 modules = ["core/sentence.py"]
 
 ["programs/stages/environment_check.py"]
-describe = "the `gmsh` environment's check: a square built, grouped and meshed with Gmsh's own Python module (envs.md § 3.6)"
+describe = "the `gmsh` environment's check: a square built, grouped and meshed with Gmsh's own Python module"
 modules = ["programs/summary.py"]
 
 ["programs/engines/ngsolve/checks/common.py"]
-describe = "what every NGSolve check program shares: MPI and thread start-up, the free-equation residual (envs.md § 6.2)"
+describe = "what every NGSolve check program shares: MPI and thread start-up, the free-equation residual"
 
 ["programs/engines/ngsolve/checks/hcurl.py"]
-describe = "NGSolve's check: a small complex H(curl) solve, serial, threaded or over MPI (envs.md § 6.2)"
+describe = "NGSolve's check: a small complex H(curl) solve, serial, threaded or over MPI"
 modules = ["programs/summary.py", "programs/engines/ngsolve/checks/common.py"]
 
 ["programs/engines/ngsolve/checks/linear_backend.py"]
-describe = "NGSolve's check of an MPI linear backend, MUMPS or hypre (envs.md § 6.2)"
+describe = "NGSolve's check of an MPI linear backend, MUMPS or hypre"
 modules = ["programs/summary.py", "programs/engines/ngsolve/checks/common.py"]
 
 ["programs/cuda.py"]
-describe = "the GPU helper NGSolve's GPU check uses: the device used, and data proven in its memory (envs.md § 6.3)"
+describe = "the GPU helper NGSolve's GPU check uses: the device used, and data proven in its memory"
 
 ["programs/engines/ngsolve/checks/cuda_solve.py"]
-describe = "NGSolve's GPU check: a CG solve on the device against the same on the CPU (envs.md §§ 6.2, 6.3)"
+describe = "NGSolve's GPU check: a CG solve on the device against the same on the CPU"
 modules = ["programs/summary.py", "programs/cuda.py", "programs/engines/ngsolve/checks/common.py"]
 
 ["programs/engines/elmer/readers.py"]
-describe = "Elmer's readers: its solver's log, and its version command's version (envs.md §§ 3.2, 6.4)"
+describe = "Elmer's readers: its solver's log, and its version command's version"
 modules = ["core/sentence.py"]
 
 ["programs/engines/elmer/checks/mesh.py"]
-describe = "Elmer's check: Gmsh meshes a unit square and ElmerGrid converts it for Elmer (envs.md § 6.2)"
+describe = "Elmer's check: Gmsh meshes a unit square and ElmerGrid converts it for Elmer"
 modules = ["core/process.py", "programs/summary.py", "programs/engines/elmer/readers.py"]

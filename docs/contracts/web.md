@@ -1246,9 +1246,8 @@ the steps it runs (§ 1).
 
 `Help {sentence, manual}` holds a sentence a person reads, and `manual`, the
 chapter of the user manual that explains it, where it has one. `manual` is
-never a contract or the plan ([`core.md`](core.md) § 2;
-[`../README.md`](../README.md) § 3.1 M5). It is a
-`Chapter {document, title, at, section}`:
+never a contract or the plan ([`../README.md`](../README.md) § 3.1 M5). It
+is a `Chapter {document, title, at, section}`:
 
 - its file in `docs/manual/`;
 - its title, such as `4 · Check it`;
@@ -1258,9 +1257,7 @@ never a contract or the plan ([`core.md`](core.md) § 2;
 `<file>#<anchor>`. The page says the chapter, and the section where there
 is one, in the declaration's sentences (`sentences.manual`, § 8.1). `?`
 opens the chapter in the document viewer, at that section. A schema's
-description is a sentence and nothing else. A field's `doc` annotation
-beside it names a contract's section. It is the developer's, and is never
-shown.
+description is a sentence and nothing else.
 
 The page shows one help at a time, so its link repeats nothing. A help of a
 field or a key links the manual only where its field states its own place

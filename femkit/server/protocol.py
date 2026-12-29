@@ -1,4 +1,4 @@
-"""What the supervisor, its child and the `serve` verbs agree on (web.md § 4).
+"""What the supervisor, its child and the `serve` verbs agree on.
 
 The supervisor imports this module, so it imports only the standard library and
 the core's file and process building blocks: a change that breaks the web
@@ -18,27 +18,27 @@ from femkit.core.persist import move, open_private, read_bytes, remove, write_js
 from femkit.core.process import Identity
 
 SOCKET_NAME = "sock"          # <name> of a server on a Unix socket; a TCP server's is its port
-LOOPBACK = "127.0.0.1"        # printed and bound as this, never `localhost` (web.md § 5)
+LOOPBACK = "127.0.0.1"        # printed and bound as this, never `localhost`
 SOCKET_PATH_MAX = 107         # bytes a Unix socket's path may hold, its terminating NUL aside
 FLAP_WINDOW = 30.0            # two deaths by a signal within this many seconds: the supervisor gives up
 HEALTH_ROUTE = "/api/health"  # what `start` and `status` ask; it needs no token, and an answer is never logged
 TICK = 0.2                    # seconds between two looks at what a process waits on — a signal's ask, a child's
                               # answer, a run's start, a growing event log: a person sees no delay
-TOKEN_BYTES = 32              # random bytes in a token, from the operating system's secure source (web.md § 5)
+TOKEN_BYTES = 32              # random bytes in a token, from the operating system's secure source
 
-# The grammar the page speaks to the server, each part's one home (web.md § 8.1): the bundle carries
-# it to the page, `serve start` and the web adapter write and read it.
-TOKEN = "token"               # the token's key in the address's fragment: `#token=<token>` (web.md § 5)
+# The grammar the page speaks to the server, each part's one home: the bundle carries it to the
+# page, `serve start` and the web adapter write and read it.
+TOKEN = "token"               # the token's key in the address's fragment: `#token=<token>`
 AUTHORIZATION = "Authorization"   # the header every request carries the token in,
 SCHEME = "Bearer"             # as `Authorization: Bearer <token>`
-STREAM = "application/x-ndjson"   # the media type of a streamed answer, one JSON document a line (web.md § 1)
+STREAM = "application/x-ndjson"   # the media type of a streamed answer, one JSON document a line
 TAG = "ETag"                  # the header a read's answer carries its tag in, the tag of what it rested on,
-CHECK = "If-None-Match"       # and the header a read sent to be checked carries it back in (web.md § 1);
+CHECK = "If-None-Match"       # and the header a read sent to be checked carries it back in;
 UNCHANGED = 304               # the status that says all it rested on still stands: the answer held stands, no body
 
 #: What a server's files' names begin with, each `serve-<name>` and its kind's suffix, and its log's
-#: sources, `[serve-<source>]` (web.md § 4): the one pattern of them, which each path below and `serve
-#: status`'s listing of the servers read.
+#: sources, `[serve-<source>]`: the one pattern of them, which each path below and `serve status`'s
+#: listing of the servers read.
 PREFIX = "serve-"
 PIDFILE = ".pid"
 
@@ -49,7 +49,7 @@ def target(name: str) -> dict:
 
 
 def subject(name: str) -> str:
-    """The server's lock subject (core.md § 5): host-keyed, as its runtime folder is."""
+    """The server's lock subject: host-keyed, as its runtime folder is."""
     return f"server-{dirs.host()}-{name}"
 
 
@@ -121,14 +121,14 @@ class Listen:
         return cls(socket=data["socket"]) if data.get("socket") else cls(port=int(data["port"]))
 
 
-#: The pidfile's shape, which it states as `schema`, raised when it changes (core.md § 4).
+#: The pidfile's shape, which it states as `schema`, raised when it changes.
 SHAPE = 1
 
 
 @dataclass(frozen=True)
 class Pidfile:
     """`serve-<name>.pid`: written by the supervisor at its start and at each child it starts,
-    stating its shape — a dataclass, since the supervisor writes it with no model (web.md § 4)."""
+    stating its shape — a dataclass, since the supervisor writes it with no model."""
 
     supervisor: Identity
     child: Identity | None
@@ -148,8 +148,8 @@ class Pidfile:
 @functools.cache
 def _shape() -> type:
     """The pidfile's model, made from `Pidfile`'s own fields and its shape when it is read — in the
-    control process: the supervisor, which writes it, holds no model of it (web.md § 4)."""
-    # here, not at the top: the supervisor imports this module, and holds no model (web.md § 4)
+    control process: the supervisor, which writes it, holds no model of it."""
+    # here, not at the top: the supervisor imports this module, and holds no model
     from pydantic import Field, create_model
     from femkit.core.schema import Model
     hints = typing.get_type_hints(Pidfile)
@@ -158,10 +158,10 @@ def _shape() -> type:
 
 
 def read_pidfile(path: Path) -> Pidfile | None:
-    """The pidfile at ``path``, by the one reader of a file femkit writes (`schema.read_record`,
-    core.md § 4); None when it is absent or does not read as one — one stating another shape, or
-    none, among them."""
-    from femkit.core.schema import read_record  # here, not at the top: the supervisor imports this module (web.md § 4)
+    """The pidfile at ``path``, by the one reader of a file femkit writes
+    (`schema.read_record`); None when it is absent or does not read as one — one stating another
+    shape, or none, among them."""
+    from femkit.core.schema import read_record  # here, not at the top: the supervisor imports this module
     held = read_record(path, _shape()).value
     return None if held is None else Pidfile(**{f.name: getattr(held, f.name) for f in fields(Pidfile)})
 
@@ -192,8 +192,8 @@ def event_line(source: str, message: str) -> str:
 
 def told(source: str, message: str) -> None:
     """``message`` said by the server's child, into the server's log: each of its lines — a
-    traceback's among them — an event line of its own (web.md § 4), on the child's output, which its
-    supervisor writes there. The one way the child writes its log."""
+    traceback's among them — an event line of its own, on the child's output, which its supervisor
+    writes there. The one way the child writes its log."""
     print("".join(event_line(source, line) for line in message.splitlines() or [""]), end="", flush=True)
 
 
@@ -220,8 +220,8 @@ class LogRoll:
     def _rotate(self) -> None:
         """The oldest archive gone, each other renamed one place up — never read and written
         again, so a rotation copies no archive, and one interrupted leaves each whole — the log
-        compressed into the first, and the log begun again; each file through the core
-        (core.md § 4)."""
+        compressed into the first, and the log begun again; each file through
+        the core."""
         self._fh.close()
         if self.keep > 0:
             remove(self._archive(self.keep))

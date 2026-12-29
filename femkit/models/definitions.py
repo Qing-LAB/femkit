@@ -1,7 +1,6 @@
-"""A project's definitions (models.md § 3; ADR 0021, amended by ADR 0022): each shared value of a
-project, by its name in `project.toml`'s `[definitions]` — its address `project:definitions.<name>`
-(projects.md § 5) — a typed number with its unit, written as its value or computed by a function
-of the project's `definitions.py`.
+"""A project's definitions: each shared value of a project, by its name in `project.toml`'s
+`[definitions]` — its address `project:definitions.<name>` — a typed number with its unit,
+written as its value or computed by a function of the project's `definitions.py`.
 
 - **The table** (`Definition`, which the project file's schema holds): a typed value (`Typed`,
   `femkit/models/typed.py`) — its `type` and its `unit`, the one rule of which is `unit_said`'s —
@@ -10,43 +9,39 @@ of the project's `definitions.py`.
 - **`definitions.py`, read without running it** (by the one static reader of a script of the
   person's, `femkit/models/scripts.py`): its top level holds only imports and functions; it imports
   only `project.definitions`, as `defs`, the modules `model_prep` declares it provides, `math` and
-  `cmath`, the project's own zip modules, and the modules of femkit's its row of the layout names
-  (translation.md § 9); each function's line, whether it takes arguments, each
-  `defs.<name>` it reads and each of the file's functions it calls — so each computed definition's
-  reads, through every function it calls, give their order and their circles (`declared`). It reads
-  the person's definitions alone: a name of femkit's tables under `defs`, `read-not-here`.
-- **Resolved** (`declared`, `defined`): every constant in SI, exactly — an angle in degrees
-  (core.md § 11) — and the computed ones in their order; for the check frame, every real value at
-  hand by name, the computed ones computed where the operation computes them (`defined`).
+  `cmath`, the project's own zip modules, and the modules of femkit's its row of the layout names;
+  each function's line, whether it takes arguments, each `defs.<name>` it reads and each of the
+  file's functions it calls — so each computed definition's reads, through every function it calls,
+  give their order and their circles (`declared`). It reads the person's definitions alone: a name
+  of femkit's tables under `defs`, `read-not-here`.
+- **Resolved** (`declared`, `defined`): every constant in SI, exactly — an angle in degrees — and
+  the computed ones in their order; for the check frame, every real value at hand by name, the
+  computed ones computed where the operation computes them (`defined`).
 - **Computed** (`Computing`): femkit's program in `model_prep`,
   `femkit/programs/runners/definitions.py`, as `programs.toml` declares it — its time limit — in the
-  environment the run layer's table runs it in, as the registry hands it (`environment`;
-  framework.md § 7.1) — run through the one door into it (envs.md § 5), where its state allows its
-  use (§ 3.3), handed the document the program defines and its JSON lines read through `persist`,
-  once per distinct request: its values kept in femkit's cache by the SHA-256 of what they rest
-  on — `definitions.py`, the `[definitions]` table and the sets of constants, and the study they
-  are kept for, and each zip module of the project's it imports — so a plan's preview and its apply
-  run it once (api.md § 3). Each result is
-  recorded as returned, by the one check of a typed value; a case reads it exactly. The program
-  writes them through the one store's writer, with their metadata, what they rest on — the study,
-  the SHA-256 of `definitions.py`, of each zip module it imports and of the `[definitions]` table —
-  and their provenance, never
-  compared: the environment that computed them with its install fingerprint, and when (`KeptValues`,
-  read by the one reader, `schema.read_record`, core.md § 4).
+  environment the run layer's table runs it in, as the registry hands it (`environment`) — run
+  through the one door into it, where its state allows its use, handed the document the program
+  defines and its JSON lines read through `persist`, once per distinct request: its values kept in
+  femkit's cache by the SHA-256 of what they rest on — `definitions.py`, the `[definitions]` table
+  and the sets of constants, and the study they are kept for, and each zip module of the project's
+  it imports — so a plan's preview and its apply run it once. Each result is recorded as
+  returned, by the one check of a typed value; a case reads it exactly. The program writes them
+  through the one store's writer, with their metadata, what they rest on — the study, the SHA-256
+  of `definitions.py`, of each zip module it imports and of the `[definitions]` table — and their
+  provenance, never compared: the environment that computed them with its install fingerprint,
+  and when (`KeptValues`, read by the one reader, `schema.read_record`).
 - **Kept** (`Keeping`): a study's values as `study prep` keeps them, `computed/<study>/definitions.nc`,
   read where what they rest on — the study and the SHA-256s, never the install that computed them
   nor when — is that of now, and never otherwise: a computed value not kept in sync at a point is
   not at hand there, and the point's case waits for `study prep`. So a rebuilt `model_prep` leaves
-  them in sync, and only a change to the definitions computes them again (the person, 2026-12-04:
-  "kept values recompute only when definitions change").
+  them in sync, and only a change to the definitions computes them again.
 
-Its findings, each an `Issue` (core.md § 10):
+Its findings, each an `Issue`:
 - at the definition's key, `definitions.<name>`: `bad-name`, a name a function cannot read as
-  `defs.<name>`; `reserved-name`, a name femkit gives a table under `defs` (translation.md § 4);
-  `value-or-function`, both or neither; `definition-circle`, definitions whose
-  functions read each other in a circle; `function-failed`, a function that raised, returned no
-  finite number of its type — an `int` a whole number, however written — or ran past the time
-  limit — its file and line said;
+  `defs.<name>`; `reserved-name`, a name femkit gives a table under `defs`; `value-or-function`,
+  both or neither; `definition-circle`, definitions whose functions read each other in a circle;
+  `function-failed`, a function that raised, returned no finite number of its type — an `int` a
+  whole number, however written — or ran past the time limit — its file and line said;
 - at `definitions.<name>.value`: `wrong-type`, a value not of its type, said in plain words — a
   number of its type, its unit written apart, in `unit`;
 - at `definitions.<name>.unit`: `bad-unit`, a unit femkit does not read as one, or an `int`'s other
@@ -61,8 +56,7 @@ Its findings, each an `Issue` (core.md § 10):
   is imported;
 - the refusal of the one door into `model_prep`, its code and subject (error): a project with a
   computed definition, checked where `model_prep`'s state does not allow its use — `not-allowed`,
-  with that state's own next steps, or the lock's `held` while another command holds it (envs.md
-  § 2.2).
+  with that state's own next steps, or the lock's `held` while another command holds it.
 """
 
 from __future__ import annotations
@@ -98,26 +92,24 @@ from femkit.models import study
 from femkit.models.typed import ONE, StoredFile, Typed, unit_said
 
 #: femkit's program that runs a project's `definitions.py`, by its name in `programs.toml`, which
-#: declares its time limit; the run layer's table runs it in `model_prep` (models.md § 3; envs.md
-#: § 5; jobs.md § 1.3).
+#: declares its time limit; the run layer's table runs it in `model_prep`.
 DEFINITIONS = "definitions"
-#: The file that program writes the values into, a file of the one store (models.md § 3).
+#: The file that program writes the values into, a file of the one store.
 VALUES = f"values{store.SUFFIX}"
 #: The modules the file of the project's computed definitions' functions may import beside
 #: `project.definitions`, its project's own, those `model_prep` declares and the modules of femkit's
-#: its row of the layout names (models.md § 3; translation.md § 9).
+#: its row of the layout names.
 ALWAYS = ("math", "cmath")
 Plain = int | float | complex          # a value as a function reads it, and returns it: in SI
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 CALCULATED_SECTION = "3-write-each-part.md#a-value-you-calculate--definitionspy"
 
 
 class Definition(Typed):
-    """One definition (models.md § 3): a typed value — its number's type and its unit — written as
-    its value or computed by its function; and the person's note on it, where they write one
-    (web.md § 2.2)."""
+    """One definition: a typed value — its number's type and its unit — written as its value or
+    computed by its function; and the person's note on it, where they write one."""
 
     value: Any = Field(default=None, description="its value, in its unit; a `complex` as `[real, imaginary]`; else set "
                                                  "`function`")
@@ -131,10 +123,10 @@ class Definition(Typed):
 
 @dataclass(frozen=True)
 class Declared:
-    """A project's definitions as read and checked before anything runs (models.md § 3): the
-    table; each definition's unit's dimension, where it reads; each real constant in SI exactly,
-    each complex one as its real and imaginary parts, both exact; the computed ones that can be
-    computed, in their order, each with every computed one it reads; `definitions.py` as held and
+    """A project's definitions as read and checked before anything runs: the table; each
+    definition's unit's dimension, where it reads; each real constant in SI exactly, each complex
+    one as its real and imaginary parts, both exact; the computed ones that can be computed, in
+    their order, each with every computed one it reads; `definitions.py` as held and
     as read, and the zip modules of the project's it imports, by their paths; each name with a finding of
     its own, or resting on one; and every finding."""
 
@@ -155,7 +147,7 @@ class Declared:
     @property
     def whole(self) -> frozenset[str]:
         """Each definition declared an `int`: what a script is handed as a whole number, `constants` as
-        a function reads it (translation.md § 9)."""
+        a function reads it."""
         return frozenset(n for n, t in self.table.items() if t.type == "int")
 
     def constants(self, at: Mapping[str, Quantity] | None = None) -> dict[str, Plain]:
@@ -177,14 +169,14 @@ def project_file(opened: door.Opened) -> Any:
 
 def held(opened: door.Opened) -> door.Held | None:
     """`definitions.py` as the project opened holds it — the one file the layout declares the
-    project file may hold at the project's top (projects.md §§ 2, 4); None where it is not there."""
+    project file may hold at the project's top; None where it is not there."""
     return opened.held_by(Address(opened.layout.project_kind, None)).get(opened.layout.script(opened.layout.project_kind))
 
 
 def environment(ctx: Context) -> str:
     """The environment a project's `definitions.py` runs in: where the run layer's table runs prep's
-    definitions program, `model_prep`, as the run layer answers it through the registry (`checking.scripts`;
-    models.md § 3; jobs.md § 1.3; framework.md § 7.1)."""
+    definitions program, `model_prep`, as the run layer answers it through the
+    registry (`checking.scripts`)."""
     return checking.scripts().definitions(ctx)
 
 
@@ -196,8 +188,8 @@ def provided(ctx: Context) -> list[str]:
 
 
 def declared(opened: door.Opened, ctx: Context) -> Declared:
-    """The project's definitions read and checked before anything runs (models.md § 3), once per
-    invocation for ``opened``."""
+    """The project's definitions read and checked before anything runs, once per invocation
+    for ``opened``."""
     return ctx.cached(f"definitions {id(opened)}", lambda: _declared(opened, ctx))
 
 
@@ -317,7 +309,7 @@ def _typed(d: Definition) -> Any:
     return None
 
 
-#: What a value of each type is, as a finding says it (models.md § 3).
+#: What a value of each type is, as a finding says it.
 _TYPES = {"int": "a whole number (`int`)", "float": "a real number (`float`)",
           "complex": "a pair `[real, imaginary]` (`complex`)"}
 
@@ -365,12 +357,11 @@ def _ordered(reads: Mapping[str, list[str]]) -> tuple[list[str], list[list[str]]
 
 
 def defined(opened: door.Opened, ctx: Context, *, compute: bool) -> checking.Defined:
-    """The project's definitions as the check frame holds them (projects.md § 6; models.md § 3):
-    every real constant, and — with ``compute``, as `project check` and `study prep` compute them —
-    every computed one as its function returns it for the constants as written, each failure a
-    finding at its definition's key, its file and line said; `model_prep` not installed, a finding
-    naming its install. Without, a computed one is not at hand: no other reader runs a function
-    (models.md § 3)."""
+    """The project's definitions as the check frame holds them: every real constant, and — with
+    ``compute``, as `project check` and `study prep` compute them — every computed one as its
+    function returns it for the constants as written, each failure a finding at its definition's
+    key, its file and line said; `model_prep` not installed, a finding naming its install. Without,
+    a computed one is not at hand: no other reader runs a function."""
     d = declared(opened, ctx)
     values = dict(d.exact)
     issues = list(d.issues)
@@ -396,9 +387,9 @@ def defined(opened: door.Opened, ctx: Context, *, compute: bool) -> checking.Def
 
 
 def axis_functions(opened: door.Opened, d: Declared) -> list[str]:
-    """Every function of `definitions.py` an axis of a study names that can run (models.md §§ 3,
-    5.1): one the file holds, taking no arguments, in a file with no fault — each once, in the
-    studies' order; what each study's check says of the others."""
+    """Every function of `definitions.py` an axis of a study names that can run: one the file
+    holds, taking no arguments, in a file with no fault — each once, in the studies' order; what
+    each study's check says of the others."""
     if d.written is None or d.written.faults:
         return []
     kind = opened.layout.kind_of(study.KEY)
@@ -411,7 +402,7 @@ def axis_functions(opened: door.Opened, d: Declared) -> list[str]:
 def study_axes(opened: door.Opened, d: Declared, name: str) -> dict[str, str]:
     """Each axis of the study ``name`` whose function computes its values, by its address, with that
     function, where it can run (`axis_functions`): what its kept values rest on beside the
-    definitions (models.md § 3)."""
+    definitions."""
     part = opened.parts.get(str(Address(opened.layout.kind_of(study.KEY), name)))
     can = set(axis_functions(opened, d))
     return {key: axis.function for key, axis in (part.data.axes.items() if part is not None and part.data else ())
@@ -421,16 +412,16 @@ def study_axes(opened: door.Opened, d: Declared, name: str) -> dict[str, str]:
 def quantities(d: Declared, values: Mapping[str, Plain]) -> dict[str, Quantity]:
     """Each computed real definition's value, as its function returned it, in SI, read exactly by the
     one rule of a number the store holds, its shortest decimal — a value computed as `0.1` reads as a
-    written `0.1` does (models.md § 3; core.md § 12, `stored`)."""
+    written `0.1` does (`stored`)."""
     return {n: Quantity(stored(v), d.dimensions[n]) for n, v in values.items()
             if n in d.order and d.table[n].type != "complex" and n in d.dimensions}
 
 
 def shown(units: Units, d: Declared, name: str, value: Plain | Fraction | Complex) -> str:
-    """A definition's value as a person reads it, in the unit it was declared in (models.md § 3,
-    "Shown to a person"): its value in SI — a number as a function reads it, read exactly by the one
-    rule of a stored number, or an exact one — converted, then written by the one writer of a number,
-    `5 nm`, a complex one `1.5 - 0.25i V` (core.md § 12, `number_text`)."""
+    """A definition's value as a person reads it, in the unit it was declared in: its value in SI — a
+    number as a function reads it, read exactly by the one rule of a stored number, or an exact one —
+    converted, then written by the one writer of a number, `5 nm`, a complex one
+    `1.5 - 0.25i V` (`number_text`)."""
     unit = d.table[name].unit
     one = units.unit(unit)
     held = value if isinstance(value, (Fraction, Complex)) else stored(value)
@@ -445,7 +436,7 @@ class Values(Protocol):
     """Where a study's computed values come from, for each point's set of constants: computed
     (`Computing`), or kept (`Keeping`) — each set's values, every constant and computed definition
     by name, or None where they are not at hand; each computed axis's values, by its address, None
-    where they are not at hand (models.md § 3); the project's definitions as declared, ``d``."""
+    where they are not at hand; the project's definitions as declared, ``d``."""
 
     d: Declared
 
@@ -455,24 +446,24 @@ class Values(Protocol):
 
 
 def digest(d: Declared) -> str:
-    """The SHA-256 of the `[definitions]` table, as the project file writes it (models.md § 3) —
-    each definition's note left out, the person's words, which no value rests on (web.md § 2.2)."""
+    """The SHA-256 of the `[definitions]` table, as the project file writes it — each definition's
+    note left out, the person's words, which no value rests on."""
     return persist.canonical_sha256({n: t.model_dump(mode="json", exclude={NOTE}) for n, t in d.table.items()})
 
 
 def fingerprint(ctx: Context) -> str | None:
     """`model_prep`'s install fingerprint, as its manifest records the install — None where it has
-    none (envs.md §§ 6.1, 4.3): never read from its state, so one another command holds — a validate
-    — is the install it is."""
+    none: never read from its state, so one another command holds — a validate — is the install
+    it is."""
     f = facts(ctx, environment(ctx))
     return f.manifest.install_fingerprint if f.manifest is not None else None
 
 
 def attributes(ctx: Context, d: Declared, name: str | None, axes: Mapping[str, str] | None = None) -> RestsOn:
-    """What a study's values rest on now, as their file's attributes say it (models.md § 3): the
-    study they are kept for, ``name`` — none for `project check`'s, which keeps nothing — its axes'
-    functions, each axis by its address, ``axes``; and the SHA-256 of `definitions.py`, the script
-    that computes them, of each zip module of the project's it imports, and of the `[definitions]`
+    """What a study's values rest on now, as their file's attributes say it: the study they are
+    kept for, ``name`` — none for `project check`'s, which keeps nothing — its axes' functions,
+    each axis by its address, ``axes``; and the SHA-256 of `definitions.py`, the script that
+    computes them, of each zip module of the project's it imports, and of the `[definitions]`
     table."""
     return RestsOn(study=name or "", axes=json.dumps(dict(axes or {}), sort_keys=True),
                    script_sha256=d.held.sha256 if d.held is not None else "",
@@ -482,21 +473,21 @@ def attributes(ctx: Context, d: Declared, name: str | None, axes: Mapping[str, s
 
 def provenance(ctx: Context) -> dict[str, str]:
     """Where a run of the program computes values, as their file records it beside what they rest
-    on and never compares (models.md § 3): `model_prep` by its name, with its install fingerprint."""
+    on and never compares: `model_prep` by its name, with its install fingerprint."""
     return {"environment": environment(ctx), "fingerprint": fingerprint(ctx) or ""}
 
 
 def described(opened: door.Opened, name: str) -> str:
-    """What a definition is, as its file says it (models.md § 3): the comment above its table, else
-    its name — the `long_name` its kept values carry."""
+    """What a definition is, as its file says it: the comment above its table, else its name — the
+    `long_name` its kept values carry."""
     part = opened.parts.get(opened.layout.project_kind)
     found = door.comment(opened, part, (*opened.layout.objects[checking.DEFINITION].keys, name)) if part is not None else None
     return found or name
 
 
 class RestsOn(Model):
-    """What a file of kept values rests on (models.md § 3): the values are in sync where all of it
-    is that of now — the definitions alone, never the install that computed them."""
+    """What a file of kept values rests on: the values are in sync where all of it is that of now
+    — the definitions alone, never the install that computed them."""
 
     study: str = Field(description="the study it is kept for; none for a run that keeps nothing")
     axes: str = Field(description="its axes' functions, each axis by its address, as JSON")
@@ -508,25 +499,24 @@ class RestsOn(Model):
 
 
 class KeptAttributes(RestsOn):
-    """What a file of kept values says of itself (models.md § 3): its shape, what it rests on, and
-    its provenance — the environment that computed its values, with its install fingerprint, and
-    when — never compared."""
+    """What a file of kept values says of itself: its shape, what it rests on, and its provenance
+    — the environment that computed its values, with its install fingerprint, and when —
+    never compared."""
 
     environment: str = Field(description="the environment its script ran in: provenance alone, never compared")
     fingerprint: str = Field(description="that environment's install fingerprint: provenance alone, never compared")
 
     schema_: Literal[definitions.SHAPE] = Field(alias=store.SCHEMA,
-                                            description="the shape of the file, raised when it changes",
-                                            json_schema_extra={"doc": "models.md § 2"})
+                                            description="the shape of the file, raised when it changes")
     created: str = Field(alias=definitions.CREATED, description="when its values were computed, UTC: provenance alone, "
                                                             "never compared")
 
 
 class KeptValues(StoredFile):
     """A file of a project's computed definitions' values — `computed/<study>/definitions.nc`, or a
-    run's in femkit's cache — read by the one reader (`schema.read_record`, core.md § 4), on the one
-    typed model of a stored variable (models.md § 3): each definition, constant or computed, along
-    `set`, and each computed axis along a dimension of its own, by its address."""
+    run's in femkit's cache — read by the one reader (`schema.read_record`), on the one typed model
+    of a stored variable: each definition, constant or computed, along `set`, and each computed axis
+    along a dimension of its own, by its address."""
 
     attributes: KeptAttributes = Field(description="its shape and provenance")
 
@@ -542,8 +532,8 @@ class KeptValues(StoredFile):
 
     def rests_on(self) -> RestsOn:
         """What it is kept for and rests on, of its attributes; never when its values were computed,
-        provenance alone (models.md § 3): values computed earlier, kept in femkit's cache, are in
-        sync as new ones are."""
+        provenance alone: values computed earlier, kept in femkit's cache, are in sync as new
+        ones are."""
         return RestsOn.model_validate(self.attributes.model_dump(include=set(RestsOn.model_fields)))
 
     def digest(self) -> str:
@@ -552,9 +542,9 @@ class KeptValues(StoredFile):
 
 
 def kept_digest(values: list[dict[str, Plain]], rests_on: RestsOn, axes: Mapping[str, list] | None = None) -> str:
-    """The one digest of a study's kept values as they are compared (models.md § 3): each set's
-    values, a `complex` as `[real, imaginary]`, each computed axis's values, and what they rest on —
-    never when they were computed, nor their file's bytes."""
+    """The one digest of a study's kept values as they are compared: each set's values, a `complex`
+    as `[real, imaginary]`, each computed axis's values, and what they rest on — never when they
+    were computed, nor their file's bytes."""
     return persist.canonical_sha256({"values": [_plain(s) for s in values], "axes": dict(axes or {}),
                                      "rests_on": rests_on.model_dump()})
 
@@ -571,10 +561,10 @@ class Ran:
     axes: dict[str, list[Plain]] = field(default_factory=dict)      # each computed axis's values, by its key
 
     def findings(self, opened: door.Opened, d: Declared, points: list[Sentence] | None = None) -> list[Issue]:
-        """Each failure as a finding (models.md § 3): at its definition's key, its file and line
-        said, and, given ``points`` — each set as a person names it — the point it failed at; one
-        failing as the file is imported, at the file and its line. Each failure's reason is the
-        sentence the program wrote, its template and its values, read back whole (core.md § 12)."""
+        """Each failure as a finding: at its definition's key, its file and line said, and, given
+        ``points`` — each set as a person names it — the point it failed at; one failing as the
+        file is imported, at the file and its line. Each failure's reason is the sentence the
+        program wrote, its template and its values, read back whole."""
         out = []
         for f in self.failures:
             reason = Sentence.of(f["reason"])
@@ -600,19 +590,19 @@ class Ran:
 
 @dataclass
 class Computing:
-    """A project's computed definitions computed in `model_prep` by femkit's program there
-    (models.md § 3), each distinct request once, kept in femkit's cache."""
+    """A project's computed definitions computed in `model_prep` by femkit's program
+    there, each distinct request once, kept in femkit's cache."""
 
     ctx: Context
     opened: door.Opened
     d: Declared
-    ran: Ran | None = None      # the last run `at` asked for: what a study keeps (models.md § 3)
+    ran: Ran | None = None      # the last run `at` asked for: what a study keeps
     study: str | None = field(default=None, kw_only=True)   # the study its values are kept for, if any
     axes: dict[str, str] = field(default_factory=dict, kw_only=True)   # each axis whose function it runs, by
-    #   its key — its study's, by its address — with that function (models.md § 3)
+    #   its key — its study's, by its address — with that function
     units: dict[str, str] = field(default_factory=dict, kw_only=True)  # each such axis's SI unit, by its key
     known: dict[str, list[Plain]] = field(default_factory=dict, kw_only=True)   # each such axis's values as the
-    #   check ran them, by its key: what its cases' points are formed from before any point is (models.md § 3)
+    #   check ran them, by its key: what its cases' points are formed from before any point is
 
     def document(self, sets: list[dict[str, Plain]]) -> dict:
         """What the program is handed, in the shape it defines (`definitions.document`): each
@@ -644,11 +634,11 @@ class Computing:
                                 axes=axes, written=_plain(self.d.constants()))
 
     def run(self, sets: list[dict[str, Plain]]) -> Ran:
-        """The values at each of ``sets`` (models.md § 3): from femkit's cache where a run of the
-        same request kept them — `model_prep` never asked, as kept values are computed again only when
-        what they rest on changes — else from a run of the program in `model_prep`, through the one
-        door into it, within its declared time limit (envs.md § 5). Refused, to compute them, where
-        `model_prep`'s state does not allow its use, with that state's own next steps (envs.md § 2.2)."""
+        """The values at each of ``sets``: from femkit's cache where a run of the same request kept
+        them — `model_prep` never asked, as kept values are computed again only when what they rest on
+        changes — else from a run of the program in `model_prep`, through the one door into it, within
+        its declared time limit. Refused, to compute them, where `model_prep`'s state does not allow
+        its use, with that state's own next steps."""
         document = self.document(sets)
         key = persist.canonical_sha256(document)
         kept = dirs.folder("definitions") / f"{key}{store.SUFFIX}"
@@ -698,12 +688,12 @@ class Computing:
 
     def at(self, sets: list[dict[str, Plain]]) -> list[dict[str, Plain] | None]:
         """Each set's values, every set computed in one run; refused, `has-findings`, at the first
-        definition that failed, its file and line said (workflow.md § 7). With no computed
-        definition and no axis whose function it runs, each set as it is: nothing runs."""
+        definition that failed, its file and line said. With no computed definition and no
+        axis whose function it runs, each set as it is: nothing runs."""
         if not self.d.order and not self.axes:
             return [dict(s) for s in sets]
         ran = self.ran = self.run(_distinct(sets))
-        if ran.failures:   # every finding it rests on carried, shown before its sentence (core.md § 9)
+        if ran.failures:   # every finding it rests on carried, shown before its sentence
             found = ran.findings(self.opened, self.d, [_point(self.d, s) for s in _distinct(sets)])
             raise Refused(say("{count} failed", count=say(count(len(found), "computed definition"))),
                           tuple(state.checking(self.ctx, self.opened.project.root, self.opened.layout,
@@ -713,7 +703,7 @@ class Computing:
         return [by_set.get(_key(self.d, s)) for s in sets]
 
     def axis(self, key: str) -> list[Plain] | None:
-        """A computed axis's values, as the check ran its function (models.md § 3)."""
+        """A computed axis's values, as the check ran its function."""
         return self.known.get(key)
 
 
@@ -757,9 +747,9 @@ def _point(d: Declared, values: Mapping[str, Plain]) -> Sentence:
 
 @dataclass
 class Keeping:
-    """A study's computed values as `study prep` keeps them (models.md § 3): each set's, where its
-    file's SHA-256s are those of now — whatever install computed them; none otherwise — never a
-    value used silently."""
+    """A study's computed values as `study prep` keeps them: each set's, where its file's SHA-256s
+    are those of now — whatever install computed them; none otherwise — never a value
+    used silently."""
 
     ctx: Context
     opened: door.Opened

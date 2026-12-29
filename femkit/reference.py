@@ -1,12 +1,11 @@
-"""`schema check` and `schema docs` (definitions.md § 2.2–2.3).
+"""`schema check` and `schema docs`.
 
 They read every domain's models, so they live beside the registry, above the
-domains (framework.md § 1). The registry imports this module for its operations,
-and hands it at femkit's start what they read of the registry (`provide`): this
-module imports nothing of the registry. The registry hands `schema docs` in turn,
-by the one slot beside its verb, to the operations that run its plan within their
-own — `env bootstrap` and the page's — which import nothing of this module (api.md
-§§ 2, 6).
+domains. The registry imports this module for its operations, and hands it at
+femkit's start what they read of the registry (`provide`): this module imports
+nothing of the registry. The registry hands `schema docs` in turn, by the one slot
+beside its verb, to the operations that run its plan within their own —
+`env bootstrap` and the page's — which import nothing of this module.
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from typing import Callable, NamedTuple
 
 import enum
 import html
-import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -57,10 +55,9 @@ from femkit.definitions.requests import DOCS_SUBJECT, SCHEMA_CHECK, SCHEMA_DOCS
 
 @dataclass(frozen=True)
 class Registered:
-    """What the registry hands `schema check` and `schema docs` at femkit's start (api.md § 6): every
-    registered operation, by its name, and those the page offers; every part schema the registry's
-    part modules declare, by its key; and the module that binds each state machine, by the
-    machine's name."""
+    """What the registry hands `schema check` and `schema docs` at femkit's start: every registered
+    operation, by its name, and those the page offers; every part schema the registry's part modules
+    declare, by its key; and the module that binds each state machine, by the machine's name."""
 
     operations: dict[str, operations.Operation]
     page: dict[str, operations.Operation]
@@ -73,16 +70,16 @@ _REGISTERED: list[Registered] = []
 
 
 def provide(registered: Registered) -> None:
-    """Hand `schema check` and `schema docs` what they read of the registry (api.md § 6): the
-    registry's binding, made at femkit's start."""
+    """Hand `schema check` and `schema docs` what they read of the registry: the registry's
+    binding, made at femkit's start."""
     _REGISTERED[:] = [registered]
 
 
 def _registered() -> Registered:
     """What the registry handed, at femkit's start; asked before it, a defect."""
     if not _REGISTERED:
-        raise RuntimeError("the registry's answers are asked before femkit's start handed them (registry.operations, "
-                           "api.md § 6)")
+        raise RuntimeError("the registry's answers are asked before femkit's start handed them "
+                           "(registry.operations)")
     return _REGISTERED[0]
 
 
@@ -97,10 +94,10 @@ class FormatPage(NamedTuple):
 
 
 def pages() -> dict[str, FormatPage]:
-    """page name -> its page. A project's parts are the part schemas the registry registers (api.md
-    § 6), a page once there is one. Each declared structure is rendered from its declaration, by
-    this module alone (framework.md § 5): the catalogue's types, the home, the files of a stage's,
-    a job's and a run's folders, the project's layout, and each state table."""
+    """page name -> its page. A project's parts are the part schemas the registry registers, a page
+    once there is one. Each declared structure is rendered from its declaration, by this module
+    alone: the catalogue's types, the home, the files of a stage's, a job's and a run's folders,
+    the project's layout, and each state table."""
     parts = list(_registered().parts.values())
     return {
         "definitions": FormatPage("Shipped definitions", "`femkit/data/`",
@@ -126,7 +123,7 @@ def pages() -> dict[str, FormatPage]:
 
 def formats_dir() -> Path:
     """The format pages' folder, `docs/formats/` in the checkout: the one place it is named, which
-    `schema docs` writes on each machine and git never keeps (definitions.md § 2.3)."""
+    `schema docs` writes on each machine and git never keeps."""
     return paths.checkout() / "docs" / "formats"
 
 
@@ -191,7 +188,7 @@ def schema_check(req: CheckRequest, ctx: operations.Context) -> SchemaCheckResul
 
 def _issues(err: DefinitionError) -> list[Issue]:
     """A file that does not load, as findings: one per problem, its own sentence with its file and key
-    path (core.md § 12)."""
+    path."""
     return [Issue(severity="error", code="definition-invalid", subject=err.file,
                   sentence=say("{file}: {at}: {reason}", file=Path(err.file), at=p.at, reason=p.reason))
             for p in err.problems]
@@ -206,10 +203,10 @@ def _definition_invalid(file: str | Path, said: Sentence) -> Issue:
 
 def _machine_issues(root: Path) -> list[Issue]:
     """Each machine's table bound to what its domain's code gives it — the facts its conditions
-    name, the values its requests take, the states the code reads (core.md § 7) — so a table
-    lacking a state the code reads is refused here, before the code meets it: every binding femkit's
-    start handed down, tables and bindings one to one — a table no binding is of, or a binding whose
-    machine has no table, refused."""
+    name, the values its requests take, the states the code reads — so a table lacking a state the
+    code reads is refused here, before the code meets it: every binding femkit's start handed down,
+    tables and bindings one to one — a table no binding is of, or a binding whose machine has no
+    table, refused."""
     out: list[Issue] = []
     bound = {b.machine: b for b in states.bindings()}
     tables = catalogue.each(root, "states")
@@ -230,8 +227,8 @@ def _machine_issues(root: Path) -> list[Issue]:
 
 def _resource_issues(cat, root: Path) -> list[Issue]:
     """Each stage kind's resource table in the run layer's table, `jobs/tools.toml`, a table of the
-    study's schema that holds a job's resources (definitions.md § 2.3; jobs.md § 1.3). Here, above
-    both layers, as the definitions may not import `models`."""
+    study's schema that holds a job's resources. Here, above both layers, as the definitions may
+    not import `models`."""
     out: list[Issue] = []
     for kind, row in cat.tools.kinds.items():
         held: Any = study.Study
@@ -246,13 +243,12 @@ def _resource_issues(cat, root: Path) -> list[Issue]:
 
 
 def _schema_key_issues(cat, root: Path) -> list[Issue]:
-    """The rows of each key a part's schema declares held to that schema, as `keys.toml` names it
-    (definitions.md § 2.3; translation.md § 8): each engine's map's rows of such a table, the study's
-    numerics, to the keys and choices the schema declares, every key and choice with its row, but an
-    element family that cannot build the space of the map's formulation's unknown, which has none
-    (`engines.building`); a table naming a part's schema the registry holds none of, refused at its
-    key. Here, above both layers, as the definitions may not import the schemas, which the registry
-    hands."""
+    """The rows of each key a part's schema declares held to that schema, as `keys.toml` names it:
+    each engine's map's rows of such a table, the study's numerics, to the keys and choices the
+    schema declares, every key and choice with its row, but an element family that cannot build the
+    space of the map's formulation's unknown, which has none (`engines.building`); a table naming a
+    part's schema the registry holds none of, refused at its key. Here, above both layers, as the
+    definitions may not import the schemas, which the registry hands."""
     parts, out, units = _registered().parts, [], Units(cat.units)
     for table, t in cat.keys.items():
         if t.declared != "schema":
@@ -272,8 +268,8 @@ def _schema_key_issues(cat, root: Path) -> list[Issue]:
 
 def _template_issues(cat) -> list[Issue]:
     """Each template is a project named bare — one step of the name rule — holding its project
-    file (projects.md § 7). Here, above both layers, as the definitions may not import `projects`;
-    each template's own check is `project check`'s."""
+    file. Here, above both layers, as the definitions may not import `projects`; each template's
+    own check is `project check`'s."""
     return [_definition_invalid(folder, say("a template is a project named by one step of the name rule, holding "
                                             "{file}", file=PROJECT_FILE))
             for name, folder in cat.templates.items()
@@ -284,7 +280,7 @@ def _benchmark_issues(cat, ctx: operations.Context) -> list[Issue]:
     """Each benchmark's project template passes `project check` where it can check without
     building its geometry, each of its studies — one per engine — solves the benchmark's
     formulation, and its reference names an observable of an observables part reading them, in that
-    observable's dimension (models.md § 4.3). Here, above both layers, as the definitions may not
+    observable's dimension. Here, above both layers, as the definitions may not
     import `models`."""
     out: list[Issue] = []
     try:
@@ -335,8 +331,8 @@ def _benchmark_issues(cat, ctx: operations.Context) -> list[Issue]:
 # ------------------------------------------------------------------ rendering
 
 def _code(value: Any) -> str:
-    """A value as the format pages write it, as Markdown code — documents, not sentences
-    (core.md § 12): a name or a key as it is; any other value as its file writes it (`toml_line`)."""
+    """A value as the format pages write it, as Markdown code — documents, not sentences: a name or a
+    key as it is; any other value as its file writes it (`toml_line`)."""
     return f"`{value if isinstance(value, str) else toml_line(value)}`"
 
 
@@ -385,28 +381,23 @@ def _cell(value: str) -> str:
     return html.escape(value, quote=False).replace("|", "\\|")
 
 
-#: A citation in a docstring: a parenthesised list of the documents and sections it rests on, the
-#: developer's (core.md § 2: "`doc` is the developer's"; docs/README.md § 3.1, M5).
-CITATION = re.compile(r"\s*\((?:[^()]|\([^()]*\))*?(?:\.md\b|§)(?:[^()]|\([^()]*\))*\)")
-
-
-def uncited(doc: str | None) -> str:
-    """A model's docstring as a person reads it on a format page: its words on one line, without
-    the citations a developer reads it by."""
-    return CITATION.sub("", " ".join((doc or "").split()))
+def _line(text: str | None) -> str:
+    """A text as a format page shows it, its words on one line: a model's docstring, a declared
+    value, a state's meaning."""
+    return " ".join((text or "").split())
 
 
 def render_model(model: type[Model], seen: set) -> list[str]:
     if model in seen:
         return []
     seen.add(model)
-    doc = uncited(model.__doc__)
+    doc = _line(model.__doc__)
     lines = [f"## {model.__name__}", ""] + ([doc, ""] if doc else [])
     lines += ["| key | type | default | meaning |", "|---|---|---|---|"]
     nested: list[type[Model]] = []
     for name, field in model.model_fields.items():
         extra = field_extras(field)
-        meaning = _cell(described(field))   # never its `doc`, the developer's: the person reads these pages
+        meaning = _cell(described(field))
         if "unset" in extra:
             meaning += f". When unset: {_cell(extra['unset'])}"
         if "ref" in extra:
@@ -428,7 +419,7 @@ def render_model(model: type[Model], seen: set) -> list[str]:
     return lines
 
 
-#: A format page's first line, above its title (definitions.md § 2.3).
+#: A format page's first line, above its title.
 NOTICE = "*Generated by `femkit schema docs` from femkit's definitions; never edited by hand.*"
 
 
@@ -463,12 +454,12 @@ def _table(header: list[str], rows: list[list[str]]) -> list[str]:
 
 
 def _shown(value: Any) -> str:
-    """A declared value in a cell: a text as written, without the citations a developer reads it by;
-    a yes or no; a list's items, each so; anything else as its file writes it."""
+    """A declared value in a cell: a text as written, on one line; a yes or no; a list's items, each
+    so; anything else as its file writes it."""
     if value is None:
         return "—"
     if isinstance(value, str):
-        return uncited(value) or "—"
+        return _line(value) or "—"
     if isinstance(value, bool):
         return "yes" if value else "no"
     if isinstance(value, (list, tuple)):
@@ -491,7 +482,7 @@ def _entries(entries: dict[str, Model], key: str) -> list[str]:
 
 def render_types(root: Path) -> list[str]:
     """The catalogue's one list of the types of shipped definition, in the order they load, each
-    with where its files are and its model (definitions.md § 2.1)."""
+    with where its files are and its model."""
     rows = [[_code(kind.name), kind.metadata['files'],
              f"[{model.__name__}](#{model.__name__.lower()})" if (model := kind.metadata["model"]) else
              "a project's parts"] for kind in fields(catalogue.Catalogue)]
@@ -503,8 +494,8 @@ def render_types(root: Path) -> list[str]:
 
 
 def render_home(root: Path) -> list[str]:
-    """femkit's home as `home.toml` declares it (config.md § 2): the variable that names it, its
-    default, each of its folders, and each folder femkit uses inside them, with what each holds."""
+    """femkit's home as `home.toml` declares it: the variable that names it, its default, each of
+    its folders, and each folder femkit uses inside them, with what each holds."""
     rule = homerule.load(root)
     tops = homerule.HomeFolders.model_fields
     inside = homerule.InsideFolders.model_fields
@@ -523,8 +514,8 @@ def render_home(root: Path) -> list[str]:
 
 def render_files(root: Path) -> list[str]:
     """Every file of a stage's folder, a job's folder and a run, as the jobs domain's catalogue,
-    `jobs/files.toml`, declares it (jobs.md § 1.1): where it lies, who writes and reads it, whether
-    a run takes a copy of it; and what the run script says when it stops."""
+    `jobs/files.toml`, declares it: where it lies, who writes and reads it, whether a run takes a
+    copy of it; and what the run script says when it stops."""
     declared = read(root)
     return ["## Every file", "",
             "Each file of a stage folder, a job folder and a run, by its role: its name, where it lies, "
@@ -536,8 +527,8 @@ def render_files(root: Path) -> list[str]:
 
 
 def render_layout(root: Path) -> list[str]:
-    """The project's layout as `project/layout.toml` declares it (projects.md § 4): its sections, each
-    part kind, each folder that holds no part with what is formed in it, and each object type."""
+    """The project's layout as `project/layout.toml` declares it: its sections, each part kind, each
+    folder that holds no part with what is formed in it, and each object type."""
     declared = layout.read(root)
     return ["## The project's layout", "",
             "Where each part of a project lies, as femkit's layout declares it. The sections, in their order: "
@@ -549,10 +540,10 @@ def render_layout(root: Path) -> list[str]:
 
 
 def render_machines(root: Path) -> list[str]:
-    """Each state machine femkit observes from facts, one table of `femkit/data/states/` (core.md
-    § 7): the one list of them, each with the module that gathers its facts; then each machine
-    whole — its states with the rule that gives each, in order, what each allows and does, its
-    tasks, and its refusals."""
+    """Each state machine femkit observes from facts, one table of `femkit/data/states/`: the one
+    list of them, each with the module that gathers its facts; then each machine whole — its
+    states with the rule that gives each, in order, what each allows and does, its tasks, and
+    its refusals."""
     bound = _registered().bound
     tables = catalogue.load_states(root)
     out = ["## Every machine", "",
@@ -569,7 +560,7 @@ def render_machines(root: Path) -> list[str]:
         out += [f"## {name}", "", f"`femkit/data/states/{name}.toml`"
                 + (f"; past its own states, a subject is in `{t.past}`'s" if t.past else "") + ".", ""]
         out += _table(["state", "observed when", "it means", "it allows", "femkit does", "its word"],
-                      [[_code(state), " or ".join(rules.get(state, [])) or "—", uncited(said),
+                      [[_code(state), " or ".join(rules.get(state, [])) or "—", _line(said),
                         ", ".join(_code(a) for a in t.actions.get(state, {})) or "—",
                         ", ".join(_code(d) for d in (t.does or {}).get(state, [])) or "—",
                         (t.shows or {}).get(state) or "—"] for state, said in t.states.items()])
@@ -585,8 +576,7 @@ def render_machines(root: Path) -> list[str]:
 class DocsOutcome(operations.Outcome):
     written: list[str] = Field(default_factory=list, description="files written")
     removed: list[str] = Field(default_factory=list, description="files removed from docs/formats/ and "
-                                                                 "frontend/src/generated/, which it no longer writes",
-                               json_schema_extra={"doc": "definitions.md § 2.3"})
+                                                                 "frontend/src/generated/, which it no longer writes")
 
     @property
     def report(self) -> view.Report:
@@ -601,19 +591,19 @@ class DocsOutcome(operations.Outcome):
 
 
 def generated_dir() -> Path:
-    """The page's generated inputs' folder, `frontend/src/generated/` (web.md § 3): one of the two
-    folders `schema docs` owns whole (`owned`), which git never keeps (definitions.md § 2.3)."""
+    """The page's generated inputs' folder, `frontend/src/generated/`: one of the two folders
+    `schema docs` owns whole (`owned`), which git never keeps."""
     return build.source_dir() / "src" / "generated"
 
 
 def owned() -> tuple[Path, ...]:
     """The two folders `schema docs` owns whole, the format pages' and the page's generated inputs': a
-    file there that it no longer writes is removed, as a step of its plan (definitions.md § 2.3)."""
+    file there that it no longer writes is removed, as a step of its plan."""
     return formats_dir(), generated_dir()
 
 
 def schemas_file() -> Path:
-    """The page's schemas, from which `web build` writes its types (web.md § 8.7)."""
+    """The page's schemas, from which `web build` writes its types."""
     return generated_dir() / "schemas.json"
 
 
@@ -646,7 +636,7 @@ def page_schemas() -> str:
 
 
 def icons_file() -> Path:
-    """The icons the page declaration names, as one module the page imports (web.md § 8.7)."""
+    """The icons the page declaration names, as one module the page imports."""
     return generated_dir() / "icons.ts"
 
 
@@ -662,7 +652,7 @@ def page_icons(root: Path) -> str:
 
 
 def tokens_file() -> Path:
-    """The page's design tokens, as one stylesheet the page imports first (web.md § 10.1)."""
+    """The page's design tokens, as one stylesheet the page imports first."""
     return generated_dir() / "tokens.css"
 
 
@@ -675,7 +665,7 @@ def page_tokens(root: Path) -> str:
 def bundle_file() -> Path:
     """What the bundle carries before any token — the gate, the mark, the addresses, the attribute
     naming the scheme chosen, the digest it is built from and what it says where its server answers
-    another — as one file the page and its build read (web.md §§ 5, 8.1, 9.1)."""
+    another — as one file the page and its build read."""
     return generated_dir() / "bundle.json"
 
 
@@ -687,7 +677,7 @@ def page_bundle(root: Path) -> str:
 
 
 def mark_file() -> Path:
-    """The page's mark, the file the page ships and its icon (web.md § 10.2)."""
+    """The page's mark, the file the page ships and its icon."""
     return build.source_dir() / "public" / "mark.svg"
 
 
@@ -698,9 +688,9 @@ def logo_file() -> Path:
 
 def generated(ctx: operations.Context) -> dict[Path, str]:
     """Every file `schema docs` writes, by its path, with the text the definitions under ``ctx`` give
-    it now (definitions.md § 2.3): each format page; the page's generated inputs — its schemas, its
-    icons, its tokens, its bundle, and its mark, femkit's one logo — from its declaration and theme;
-    and the install script's data (envs.md § 8)."""
+    it now: each format page; the page's generated inputs — its schemas, its icons, its tokens, its
+    bundle, and its mark, femkit's one logo — from its declaration and theme; and the install
+    script's data."""
     root = ctx.definitions
     wanted = {formats_dir() / f"{name}.md": render_page(name, root) for name in pages()}
     wanted[schemas_file()] = page_schemas()
@@ -716,8 +706,8 @@ def _stale(ctx: operations.Context) -> dict[str, str | None]:
     """file, from the checkout -> what `schema docs` makes of it now: its text, for each file it
     writes (`generated`) that differs from what is there, a file not there among them; none, for each
     file of a folder it owns whole that it no longer writes, which it removes (`owned`) — in the
-    order of their paths. Rendered once in an invocation (api.md § 2.4): its plan and the basis it
-    rests on read one answer, and its apply observes again with a fresh context (§ 3)."""
+    order of their paths. Rendered once in an invocation: its plan and the basis it rests on read
+    one answer, and its apply observes again with a fresh context."""
     def stale() -> dict[str, str | None]:
         wanted = generated(ctx)
         out: dict[str, str | None] = {str(path.relative_to(paths.checkout())): body
@@ -747,7 +737,7 @@ class SchemaDocs:
         the folders it owns whole that it no longer writes, by its path from the checkout; and what
         each step leaves there, held — the SHA-256 of what it writes, or none where it removes the
         file — so a plan that runs this one within its own knows what its files will be before they
-        are written (`web build`, web.md § 3)."""
+        are written (`web build`)."""
         stale = _stale(ctx)
         steps = tuple(operations.Step(id=name, describe=f"write {text.path(paths.checkout() / name)}" if body is not None
                            else f"remove {text.path(paths.checkout() / name)}: no longer written")

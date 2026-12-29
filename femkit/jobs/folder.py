@@ -1,6 +1,6 @@
-"""The opened run folder (jobs.md § 1; framework.md § 5): the run door, one object for each study's
-run folder on one machine an invocation reads, held in its context (api.md § 2.4) — the run layer's
-view, as the opened project is the design layer's.
+"""The opened run folder: the run door, one object for each study's run folder on one machine an
+invocation reads, held in its context — the run layer's view, as the opened project is the
+design layer's.
 
 It is opened from the opened project with a study and a machine (`opened`), at the run folder the
 door forms, or from a folder alone (`of`), as the job commands name one and as a run folder copied
@@ -12,10 +12,10 @@ It finds its stage folders and its job folders by the layout's forms (`door.held
 walks the project. It reads each request, each `stage.json`, each `prepared.json`, each copy of the
 machine's record and each run once, when first asked — a run through the reader of one run,
 `jobs/runs.py` — and holds each state once observed, in the one shape every view gives
-(`states.Seen`; core.md § 7). It is the one gatherer of a stage's facts (jobs.md § 5.5): from the run
-folder itself — the machine from its path, the job from the stage's `prepared.json`, the engine from
-its `stage.json`, a stage keyed by none carrying the engine the command was asked, and whether the
-study's held-back record holds it back, read once (workflow.md § 6) — or, for a stage
+(`states.Seen`). It is the one gatherer of a stage's facts: from the run folder itself — the machine
+from its path, the job from the stage's `prepared.json`, the engine from its `stage.json`, a stage
+keyed by none carrying the engine the command was asked, and whether the study's held-back record
+holds it back, read once — or, for a stage
 prep has not written yet, from the stage as the design layer derives it, placed where prep would
 write it (`Placement`). Whether a job still goes is asked once for each job folder (`going`), of the
 one test of a job going, in the reader of a run's and a job's records (`runs.job_going`): its newest
@@ -51,15 +51,15 @@ def _key(folder: Path) -> Path:
     return Path(os.path.normpath(folder))
 
 
-# ------------------------------------------------------------------ a job going (jobs.md §§ 4.2, 5.1)
+# ------------------------------------------------------------------ a job going
 
 def going(ctx: Context, folder: Path) -> runs.Going:
     """Whether the job in ``folder`` still goes, by the one test of a job going in the reader of a
-    run's and a job's records (`runs.job_going`; jobs.md § 5.1): its newest start and that start's end
-    record or cut-off record, and the address the newest launch of it from this home wrote, which it
-    goes by until its start record is written — asked once for each job folder in an invocation,
-    however often it is asked: a stage `in_job`, a job `running`, prep, `job cancel`, and the jobs
-    going under a folder (`under`). The addresses are read once in the invocation."""
+    run's and a job's records (`runs.job_going`): its newest start and that start's end record or
+    cut-off record, and the address the newest launch of it from this home wrote, which it goes by
+    until its start record is written — asked once for each job folder in an invocation, however often
+    it is asked: a stage `in_job`, a job `running`, prep, `job cancel`, and the jobs going under a
+    folder (`under`). The addresses are read once in the invocation."""
     def asked() -> runs.Going:
         launch = addresses.of_folder(folder, ctx.cached("job addresses", addresses.listing))
         return runs.job_going(ctx, folder, launch.job if launch is not None else None)
@@ -74,8 +74,7 @@ def under(ctx: Context, top: Path) -> list[runs.Going]:
     form finds there, in its
     `runs/` and in each old copy under `replaced/` (`copies`), whatever study it names, by the one test
     of a job going (`going`) — one whose newest start has its end record holds nothing, on any host.
-    The one containment test (jobs.md § 5.4): what a project folder's `in_job`, a rename and a save's
-    impact read."""
+    The one containment test: what a project folder's `in_job`, a rename and a save's impact read."""
     found = door.found_by(Path(top), read_once(ctx), "job", copies=True)["job"]
     return [g for g in (going(ctx, folder) for _, folder in sorted(found, key=lambda f: f[1])) if g.holds]
 
@@ -84,13 +83,13 @@ def under(ctx: Context, top: Path) -> list[runs.Going]:
 
 @dataclass(frozen=True)
 class Placement:
-    """A stage as the design layer derives it, placed where prep would write it (framework.md § 7.1):
-    its address, the engine its record names, the job folder prep would put it in, the folder of
-    each stage it takes from in another job, and the environment its job uses of its tool's family
-    (jobs.md § 1.3) — what a stage prep has not written yet is gathered from (jobs.md § 1); the
-    folder of every stage it takes from, in any job; and, at prep alone, what
+    """A stage as the design layer derives it, placed where prep would write it: its address, the
+    engine its record names, the job folder prep would put it in, the folder of each stage it takes
+    from in another job, and the environment its job uses of its tool's family — what a stage prep
+    has not written yet is gathered from; the folder of every stage it takes from, in any job; and,
+    at prep alone, what
     prep's own match holds it back by and the other engines that can solve its case, in place of the
-    held-back record prep writes (workflow.md § 6): none, read from that record."""
+    held-back record prep writes: none, read from that record."""
 
     address: str
     engine: str | None
@@ -106,10 +105,10 @@ class Placement:
 
 @dataclass
 class RunFolder:
-    """One study's run folder on one machine, opened once in an invocation (jobs.md § 1): its folder,
-    its machine, read from its path; its study and its project, where a project holds it; the engine
-    the command was asked, which a stage keyed by none carries in its next steps; and everything it
-    read and saw, each once."""
+    """One study's run folder on one machine, opened once in an invocation: its folder, its machine,
+    read from its path; its study and its project, where a project holds it; the engine the command
+    was asked, which a stage keyed by none carries in its next steps; and everything it read and saw,
+    each once."""
 
     ctx: Context
     folder: Path
@@ -160,17 +159,17 @@ class RunFolder:
             return None
 
     def record(self, folder: Path) -> Read:
-        """A stage's record, `stage.json`, read once (workflow.md § 4)."""
+        """A stage's record, `stage.json`, read once."""
         return self._once("record", folder, lambda: identity.read(self.ctx, folder))
 
     def prepared(self, folder: Path) -> Read:
-        """A folder's `prepared.json`, read once (jobs.md § 3)."""
+        """A folder's `prepared.json`, read once."""
         return self._once("prepared", folder, lambda: folders.prepared(self.ctx, folder))
 
     def copy_of(self, folder: Path) -> record.MachineRecord | DefinitionError | None:
         """A folder's copy of its machine's record, read once: the record, why it does not load, or
-        none where the folder holds none (jobs.md § 1) — looked at for whether it is there, added to what
-        the read rests on (api.md § 2.4)."""
+        none where the folder holds none — looked at for whether it is there, added to what the read
+        rests on."""
         def read() -> record.MachineRecord | DefinitionError | None:
             file = folder / layout.read_once(self.ctx).name("machine")
             reading.looked(file)
@@ -179,8 +178,7 @@ class RunFolder:
 
     def copy(self) -> tuple[Path, record.MachineRecord | DefinitionError] | None:
         """The run folder's copy of its machine's record: its first folder's that holds one — its stage
-        folders, then its job folders — with that folder's copy (jobs.md § 1); none where none holds
-        one."""
+        folders, then its job folders — with that folder's copy; none where none holds one."""
         for folder in [*(f for _, f in sorted(self.stages().items())), *(f for _, f in sorted(self.jobs().items()))]:
             held = self.copy_of(folder)
             if held is not None:
@@ -188,8 +186,8 @@ class RunFolder:
         return None
 
     def held_record(self):
-        """The study's held-back record, read once (workflow.md § 6); none where the run folder is
-        opened with no study."""
+        """The study's held-back record, read once; none where the run folder is opened with
+        no study."""
         file = self.held_file
         return self._once("held back", file, lambda: held_back.read(file)) if file is not None else None
 
@@ -200,7 +198,7 @@ class RunFolder:
         return held_back.stages_of(held) if held is not None else {}
 
     def held_unread(self) -> Issue | None:
-        """The warning of a held-back record that does not read, at its file (workflow.md § 6)."""
+        """The warning of a held-back record that does not read, at its file."""
         held = self.held_record()
         return held_back.unreadable(self.held_file, held) if held is not None else None
 
@@ -211,8 +209,7 @@ class RunFolder:
         return self._once("runs", folder, lambda: runs.runs(self.ctx, folder))
 
     def run(self, run: Path) -> runs.RunSeen:
-        """A run, observed once by the reader of one run, the job's word asked and written once (jobs.md
-        §§ 5.1, 5.2)."""
+        """A run, observed once by the reader of one run, the job's word asked and written once."""
         return self._once("run", run, lambda: runs.observe(self.ctx, run))
 
     def newest(self, folder: Path) -> runs.RunSeen | None:
@@ -221,16 +218,16 @@ class RunFolder:
         return self.run(found[-1]) if found else None
 
     def finished(self, folder: Path) -> runs.RunSeen | None:
-        """A stage folder's newest run where it finished, by the one reader of "finished" (jobs.md
-        § 5.2): what a stage taking from it reads; none where it has none, or it did not finish."""
+        """A stage folder's newest run where it finished, by the one reader of "finished": what a
+        stage taking from it reads; none where it has none, or it did not finish."""
         newest = self.newest(folder)
         return newest if newest is not None and newest.finished else None
 
     def made_with(self, folder: Path) -> folders.Prepared | None:
-        """What a stage folder's outputs were made with, or will be (jobs.md § 3; workflow.md § 7): the
-        copy of `prepared.json` its newest run holds where that run finished — a folder prepared again
-        since changes nothing of what its outputs were made with — its own otherwise, what its next
-        run takes; none where that does not read."""
+        """What a stage folder's outputs were made with, or will be: the copy of `prepared.json` its
+        newest run holds where that run finished — a folder prepared again since changes nothing of
+        what its outputs were made with — its own otherwise, what its next run takes; none where that
+        does not read."""
         done = self.finished(folder)
         held = done.facts.prepared if done is not None else self.prepared(folder)
         return held.value if held.reads else None
@@ -238,9 +235,9 @@ class RunFolder:
     # the one gatherer of a stage's facts
 
     def holder(self, folder: Path, placement: Placement | None = None) -> Path | None:
-        """The job folder that holds the stage in ``folder``: as its `prepared.json` names it (jobs.md
-        § 3, step 7); where that names none, the job prep places it in; else the job of the run folder
-        whose request lists it."""
+        """The job folder that holds the stage in ``folder``: as its `prepared.json` names it; where
+        that names none, the job prep places it in; else the job of the run folder whose request
+        lists it."""
         held = self.prepared(folder)
         if held.reads and held.value.job:
             return folders.at(folder, held.value.job)
@@ -255,21 +252,21 @@ class RunFolder:
         return [_key(folders.at(job, s)) for s in (req.stages or ())] if req is not None else []
 
     def address(self, folder: Path) -> str:
-        """A stage's address, `stage:<study>/<kind>/<id>`, where the study is known (projects.md § 5);
-        else its kind and its ID's first digits, as a folder alone names it (`stages.label`)."""
+        """A stage's address, `stage:<study>/<kind>/<id>`, where the study is known; else its kind and
+        its ID's first digits, as a folder alone names it (`stages.label`)."""
         at = door.stage_at(self.ctx, folder)
         if at is not None and self.study is not None:
             return str(Stage(self.study, at[1], at[2]))
         return stages.label(self.ctx, folder)
 
     def stage(self, folder: Path, placement: Placement | None = None) -> states.Seen:
-        """A stage, seen once (jobs.md § 5.5): its facts gathered from the run folder itself — or, for a
-        stage prep has not written yet, from ``placement``, where the design layer places it — and its
-        state, word and next steps by the stage table. A stage seen as placed is held apart from one
-        seen as it lies, since a placement answers otherwise — at prep, by prep's own match — so one
-        invocation reads both: prep's basis, each stage as it lies, and its plan, each as it places
-        it (workflow.md § 7). Asked with no placement, a stage the invocation placed answers as
-        placed: a stage taking from it reads what prep decided of it."""
+        """A stage, seen once: its facts gathered from the run folder itself — or, for a stage prep has
+        not written yet, from ``placement``, where the design layer places it — and its state, word and
+        next steps by the stage table. A stage seen as placed is held apart from one seen as it lies,
+        since a placement answers otherwise — at prep, by prep's own match — so one invocation reads
+        both: prep's basis, each stage as it lies, and its plan, each as it places it. Asked with no
+        placement, a stage the invocation placed answers as placed: a stage taking from it reads what
+        prep decided of it."""
         if placement is not None:
             return self._once("placed", folder, lambda: self._stage(folder, placement))
         placed = self._held.get(("placed", _key(folder)))
@@ -296,8 +293,8 @@ class RunFolder:
             at = door.stage_at(self.ctx, folder)
             entry = self.held_back().get(at[2]) if at is not None else None
             held, solvers = (tuple(entry.findings), tuple(entry.solvers)) if entry is not None else ((), ())
-        blocked = tuple(s for s in (self.stage(x) for x in takes) if stages.stopped(s))      # § 5.5, row 2
-        waiting = tuple(s for s in (self.stage(x) for x in sources) if stages.is_open(s))     # row 4
+        blocked = tuple(s for s in (self.stage(x) for x in takes) if stages.stopped(s))      # held back or blocked
+        waiting = tuple(s for s in (self.stage(x) for x in sources) if stages.is_open(s))     # in another job, open
         f = stages.StageFacts(project=self.project, study=self.study, machine=self.machine, folder=folder, there=there,
                        stage=placement.address if placement is not None else self.address(folder), job=job,
                        prepared=prepared.reads, newest=newest, blocked_by=blocked, waits_on=waiting,
@@ -309,21 +306,20 @@ class RunFolder:
 
     def _sources(self, folder: Path, job: Path | None) -> tuple[Path, ...]:
         """Each stage the stage in ``folder`` takes from in another job, by its folder: the stage folder
-        that made each file its request shares, but those its own job holds (jobs.md §§ 2, 5.5)."""
+        that made each file its request shares, but those its own job holds."""
         own = set(self.members(job)) if job is not None else set()
         found = dict.fromkeys(_key(folders.at(folder, share.folder)) for share in self.request(folder).shares)
         return tuple(f for f in found if f not in own)
 
     def _takes(self, folder: Path) -> tuple[Path, ...]:
         """Each stage the stage in ``folder`` takes from, in any job, by its folder: the stage folder that
-        made each file its request shares (jobs.md § 2) — what a stage held back or blocked blocks it on
-        (§ 5.5, row 2)."""
+        made each file its request shares — what a stage held back or blocked blocks it on."""
         return tuple(dict.fromkeys(_key(folders.at(folder, share.folder)) for share in self.request(folder).shares))
 
     def _ahead(self, folder: Path, job: Path | None) -> states.Seen | None:
         """Its job's first open stage before the stage in ``folder``, in its order (`stages.is_open`) —
-        whose next steps are the job's, where the stage is prepared and not run (jobs.md § 5.5, row 6);
-        none where it has none before it, or its job's request does not read."""
+        whose next steps are the job's, where the stage is prepared and not run; none where it has none
+        before it, or its job's request does not read."""
         me = _key(folder)
         for other in self.members(job) if job is not None and job.is_dir() else ():
             if other == me:
@@ -334,11 +330,11 @@ class RunFolder:
         return None
 
     def _in_job_of(self, job: Path | None, newest: runs.RunSeen | None) -> bool:
-        """Whether a job going holds the stage and has not started its run (jobs.md § 5.5, row 3): the
-        job goes — or was started on another host and may — its newest run did not finish, or the job
-        was launched `--cold`, which runs it again, and that run, if there is one, started before the
-        job's newest start: it names an earlier start of the job (`job_start`), or, a run that names
-        none, it started before it. A finished stage is kept, never held (§ 4.2)."""
+        """Whether a job going holds the stage and has not started its run: the job goes — or was
+        started on another host and may — its newest run did not finish, or the job was launched
+        `--cold`, which runs it again, and that run, if there is one, started before the job's newest
+        start: it names an earlier start of the job (`job_start`), or, a run that names none, it
+        started before it. A finished stage is kept, never held."""
         if job is None:
             return False
         g = going(self.ctx, job)
@@ -352,9 +348,9 @@ class RunFolder:
         return started.time < g.started.time
 
     def _refreshed(self, prepared: Read, newest: runs.RunSeen | None) -> bool:
-        """Whether prep refreshed the stage's programs since its newest run finished (jobs.md §§ 3, 5.5,
-        row 7): its folder's `prepared.json` records another SHA-256 of femkit's zip, or of the run
-        script that runs it, than that run's copy of it — the two a refresh writes together."""
+        """Whether prep refreshed the stage's programs since its newest run finished: its folder's
+        `prepared.json` records another SHA-256 of femkit's zip, or of the run script that runs it, than
+        that run's copy of it — the two a refresh writes together."""
         if newest is None or not newest.finished:
             return False
         ran = newest.facts.prepared
@@ -367,13 +363,13 @@ class RunFolder:
     # a job
 
     def job(self, folder: Path, placed: Sequence[Path] = (), name: str | None = None) -> states.Seen:
-        """A job, seen once (jobs.md § 5.5): its request, its newest start and that start's end
-        record or cut-off record, asked by the one test of a job going, and each of its stages, seen;
-        for a job prep has not written yet, or whose request does not read, its stages as placed,
-        ``placed``, and its name, ``name`` — no request, and going as the one test answers for its
-        folder, which needs none: a job prep has not written has no start; one going is `running`;
-        any other is in the state of its first open stage, else of its first held-back or blocked
-        stage (`stages.first`), or of its last where each finished."""
+        """A job, seen once: its request, its newest start and that start's end record or cut-off
+        record, asked by the one test of a job going, and each of its stages, seen; for a job prep
+        has not written yet, or whose request does not read, its stages as placed, ``placed``, and
+        its name, ``name`` — no request, and going as the one test answers for its folder, which
+        needs none: a job prep has not written has no start; one going is `running`; any other is in
+        the state of its first open stage, else of its first held-back or blocked stage
+        (`stages.first`), or of its last where each finished."""
         return self._once("job", folder, lambda: self._job(folder, placed, name))
 
     def _job(self, folder: Path, placed: Sequence[Path], name: str | None) -> states.Seen:
@@ -382,7 +378,7 @@ class RunFolder:
             seen = tuple(self.stage(f) for f in self.members(folder))
             f = stages.JobFacts(folder=folder, name=req.name, request=req, going=going(self.ctx, folder), stages=seen,
                          first=stages.first(seen))
-        else:          # not written yet, or its request does not read: it goes by its start records (jobs.md § 5.1)
+        else:          # not written yet, or its request does not read: it goes by its start records
             seen = tuple(self.stage(p) for p in placed)
             first = stages.first(seen)
             first = first if first is not None or not seen else seen[-1]
@@ -406,7 +402,7 @@ def _reading(read: Callable[[], Any]) -> Any:
 def opened(ctx: Context, project: door.Opened, study: str, machine: str, engine: str | None = None) -> RunFolder:
     """The study's run folder for ``machine`` in the opened project, `runs/<study>/<machine>/`, as the
     door forms it (`door.run_folder`), opened once in the invocation; ``engine``, the engine the
-    command was asked (jobs.md § 1)."""
+    command was asked."""
     folder = door.run_folder(project, study, machine)
     held = ctx.cached(f"run folder {folder.resolve()}",
                       lambda: RunFolder(ctx, folder, machine, study, project.project.name,
@@ -418,10 +414,10 @@ def opened(ctx: Context, project: door.Opened, study: str, machine: str, engine:
 
 def of(ctx: Context, folder: Path) -> RunFolder:
     """The run folder a stage's or a job's folder ``folder`` lies in, opened from the folder alone, as
-    the job commands name one and as a run folder copied with no project is read (jobs.md § 1): its
-    machine read from its path, by the layout's forms (`door.run_folder_at`); its study and its
-    project known where a project holds the folder (`door.study_at`). A folder that is no stage's or
-    job's is read as one of a run folder of no machine."""
+    the job commands name one and as a run folder copied with no project is read: its machine read
+    from its path, by the layout's forms (`door.run_folder_at`); its study and its project known
+    where a project holds the folder (`door.study_at`). A folder that is no stage's or job's is read
+    as one of a run folder of no machine."""
     at = door.run_folder_at(ctx, folder)
     run_folder, machine = at if at is not None else (Path(folder).parent, None)
 
@@ -440,7 +436,7 @@ def of(ctx: Context, folder: Path) -> RunFolder:
 
 def of_study(ctx: Context, project: door.Opened, study: str) -> dict[str, RunFolder]:
     """Each run folder of the study the project holds, by its machine's name: each machine whose run
-    folder the layout's forms find a stage or a job folder in (jobs.md § 1)."""
+    folder the layout's forms find a stage or a job folder in."""
     found = door.found_by(project.project.folder, project.layout, "stage", "job", study=study)
     out: dict[str, RunFolder] = {}
     for what, held in found.items():
@@ -452,10 +448,10 @@ def of_study(ctx: Context, project: door.Opened, study: str) -> dict[str, RunFol
 # ------------------------------------------------------------------ what the design layer is handed
 
 def for_projects() -> JobsAnswer:
-    """The run layer's answers the projects domain is handed at femkit's start through the registry
-    (framework.md § 7.1; jobs.md § 5.4): each job going under a folder, the one containment test
-    (`under`), one started on another host with that host; the addresses of the jobs launched from
-    this machine under a folder, by their IDs; and those addresses moved with it."""
+    """The run layer's answers the projects domain is handed at femkit's start through the
+    registry: each job going under a folder, the one containment test (`under`), one started on
+    another host with that host; the addresses of the jobs launched from this machine under a
+    folder, by their IDs; and those addresses moved with it."""
     def going_in(ctx: Context, top: Path) -> list:
         return [JobIn(str(g.folder), None if g.going is not None else g.job.host,
                                     tuple(str(r) for r in runs_going(ctx, g.folder)))

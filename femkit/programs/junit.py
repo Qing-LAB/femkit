@@ -1,7 +1,6 @@
-"""The JUnit report pytest writes for an upstream suite's named tests (envs.md § 6.4), read
-by the check runner as a generic reader, on what the runner read. Standard library only, as
-everything under `programs/`, and the message renderer, by which it says what does not hold (core.md
-§ 12)."""
+"""The JUnit report pytest writes for an upstream suite's named tests, read by the check
+runner as a generic reader, on what the runner read. Standard library only, as everything
+under `programs/`, and the message renderer, by which it says what does not hold."""
 
 from __future__ import annotations
 

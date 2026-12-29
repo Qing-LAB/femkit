@@ -1,7 +1,7 @@
-// Uploads (web.md §§ 1, 5; api.md § 2.3): a file the person picks for a request field the server
-// declares an upload (its schema's `upload` annotation). The plan is made from the file's description
-// alone — its name, size and SHA-256 — so nothing is sent before the plan is shown; the file itself is
-// held here, never in a request, and streamed as the apply's body.
+// Uploads: a file the person picks for a request field the server declares an upload (its schema's
+// `upload` annotation). The plan is made from the file's description alone — its name, size and
+// SHA-256 — so nothing is sent before the plan is shown; the file itself is held here, never in a
+// request, and streamed as the apply's body.
 
 import type { OperationInfo, Upload } from "../generated/schemas";
 import { Num, type Value } from "./toml";

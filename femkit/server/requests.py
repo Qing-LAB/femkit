@@ -1,5 +1,5 @@
 """The server domain's request models: every input its operations take, apart from the code
-that runs them, so a next step can name one without importing that code (web.md § 7.2)."""
+that runs them, so a next step can name one without importing that code."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pydantic import Field
 DEFAULT_PORT = 8000
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 SERVE_SECTION = "1-install.md#the-web-page--serve"
 CHANGING_SECTION = "1-install.md#commands-for-changing-femkit-itself"
 

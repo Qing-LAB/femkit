@@ -1,23 +1,23 @@
-"""A component's contract, `components/<name>/component.toml` (geometry.md § 3), and its check.
+"""A component's contract, `components/<name>/component.toml`, and its check.
 
 The contract wraps the person's geometry script: the frame it draws in, the files it reads, the mesh
 it writes too where it meshes as well, and the named groups it promises — the only groups every other
 part may name. What the script reads of the project's definitions is read from its code, through
-`defs` (translation.md § 9): the check of that, and of what the script imports, is the models
-domain's (`femkit/models/defs.py`), registered for this schema after the assignment's. Its `[assign]`
-table, and that table's check, are the `materials` package's (materials.md § 5;
-`femkit/materials/assign.py`), registered for this schema after this check.
+`defs`: the check of that, and of what the script imports, is the models domain's
+(`femkit/models/defs.py`), registered for this schema after the assignment's. Its `[assign]` table,
+and that table's check, are the `materials` package's (`femkit/materials/assign.py`), registered for
+this schema after this check.
 
-The check of a component alone (models.md § 11.1) finds, each at its key (core.md § 10):
+The check of a component alone finds, each at its key:
 - `not-a-length-unit`: a frame's unit that is no unit of length — the lengths of the unit table
   its choices, smallest first;
-- `symmetry-not-2d`: an axis of revolution in a frame that is not 2-D (geometry.md § 3);
+- `symmetry-not-2d`: an axis of revolution in a frame that is not 2-D;
 - `impossible-dimension`: a group whose dimension is below 0 or above the frame's — 0 to the
-  frame's its choices (geometry.md § 3);
+  frame's its choices;
 - `digest-differs`: an input file whose SHA-256 is not the one declared — the digest it has
   now its right value (a file not there is the door's finding).
 Whether a 2-D frame states the axis an axisymmetric physics revolves it about is the pairing's,
-a study's check (models.md § 5.1).
+a study's check.
 """
 
 from __future__ import annotations
@@ -37,26 +37,26 @@ from femkit.projects.checking import Checking, Registration
 from femkit.projects.door import ProjectPart
 from femkit.projects.schemas import VERSION, PartFile
 
-KEY = COMPONENT   # the key the layout names this schema by (projects.md § 4)
+KEY = COMPONENT   # the key the layout names this schema by
 
 #: The meaning of a 2-D physics that revolves the drawing about an axis: a component a study pairs
-#: with one states that axis, `[frame.symmetry]` (geometry.md § 3; models.md § 3).
+#: with one states that axis, `[frame.symmetry]`.
 AXISYMMETRIC = "axisymmetric"
 
 
-# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+# Where the manual explains this module's fields: a chapter's file and section (`manual`).
 COMPONENT_SECTION = "3-write-each-part.md#a-component--componentsname"
 
 
 class Symmetry(Model):
-    """The axis a 2-D geometry is revolved about, for an axisymmetric physics (geometry.md § 3)."""
+    """The axis a 2-D geometry is revolved about, for an axisymmetric physics."""
 
     axis: Literal["x", "y"] = Field(description="the axis of revolution, in the drawing's plane")
 
 
 class Frame(Model):
-    """The script's space (geometry.md § 3): its dimension and its unit; its origin is where the
-    script's coordinates are zero; for an axisymmetric physics, the axis it is revolved about."""
+    """The script's space: its dimension and its unit; its origin is where the script's
+    coordinates are zero; for an axisymmetric physics, the axis it is revolved about."""
 
     dimension: Literal[FRAMES] = Field(description="the geometry's dimension, drawn in the x-y plane when 2")
     unit: str = as_quantity("the length unit of the script's numbers, and of the lengths it is handed", "unit")
@@ -65,8 +65,8 @@ class Frame(Model):
 
 
 class Inputs(Model):
-    """The files the script reads beside its own numbers (geometry.md §§ 2, 3); what it reads of the
-    project's definitions is read from its code (translation.md § 9)."""
+    """The files the script reads beside its own numbers; what it reads of the project's definitions
+    is read from its code."""
 
     files: dict[str, str] = as_reference("the files the script reads, by path in the component's folder, each with "
                                          "its SHA-256", {"key": "file"}, default_factory=dict,
@@ -74,7 +74,7 @@ class Inputs(Model):
 
 
 class DeclaredMesh(Model):
-    """A mesh the script writes too (geometry.md § 3): its geometry order."""
+    """A mesh the script writes too: its geometry order."""
 
     order: Order = Field(description="its geometry order, as a mesh recipe's — 2 for elements bent to follow a "
                                      "curved surface",
@@ -82,7 +82,7 @@ class DeclaredMesh(Model):
 
 
 class Outputs(Model):
-    """What the script writes beside the geometry (geometry.md § 3)."""
+    """What the script writes beside the geometry."""
 
     mesh: DeclaredMesh | None = Field(default=None, description="a mesh the script writes too, naming every group, "
                                       "for one no recipe can describe; engines use it unchanged",
@@ -91,16 +91,16 @@ class Outputs(Model):
 
 class Component(PartFile):
     """`components/<name>/component.toml`: the contract of the geometry script beside it, and the
-    material of each group it assigns one (geometry.md § 3; materials.md § 5)."""
+    material of each group it assigns one."""
 
-    schema_: Literal[2] = Field(alias="schema", description=VERSION, json_schema_extra={"doc": "models.md § 2"})
+    schema_: Literal[2] = Field(alias="schema", description=VERSION)
     frame: Frame = Field(description="the space the script draws in: its dimension and unit; other files' points "
                                      "are measured from its origin",
-                         json_schema_extra={"doc": "geometry.md § 3", "manual": COMPONENT_SECTION})
+                         json_schema_extra={"manual": COMPONENT_SECTION})
     inputs: Inputs = Field(default_factory=Inputs, description="the files the script reads beside its own numbers")
     outputs: Outputs = Field(default_factory=Outputs, description="what the script writes beside the geometry: a "
                              "mesh, only for a script that meshes too",
-                             json_schema_extra={"doc": "geometry.md § 3", "manual": COMPONENT_SECTION})
+                             json_schema_extra={"manual": COMPONENT_SECTION})
     groups: dict[str, int] = Field(description="the groups the script promises, each with its dimension: the "
                                                "frame's for a body, one less for a face, 0 for a point",
                                    json_schema_extra={"manual": COMPONENT_SECTION})
@@ -108,8 +108,8 @@ class Component(PartFile):
 
 
 def check(checking: Checking, part: ProjectPart) -> Iterator[Issue]:
-    """The findings on a component alone (module docstring), from the check frame (projects.md
-    § 6): the project as opened, the unit table and the project's definitions resolved."""
+    """The findings on a component alone (module docstring), from the check frame: the project
+    as opened, the unit table and the project's definitions resolved."""
     component: Component = part.data
     frame = component.frame
     lengths = checking.units.of(LENGTH)

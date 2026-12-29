@@ -1,7 +1,7 @@
-// What the server declares about the page (web.md § 8.1), and the operations it serves (§ 1): read
-// once by the shell and given to every view and element. The page keeps no list of its own — its
-// workspaces, groups, icons, words and controls, and every operation's group, command and values to
-// fill, are all read from here.
+// What the server declares about the page, and the operations it serves: read once by the shell and
+// given to every view and element. The page keeps no list of its own — its workspaces, groups,
+// icons, words and controls, and every operation's group, command and values to fill, are all read
+// from here.
 
 import { createContext, useContext } from "react";
 import bundle from "../generated/bundle.json";
@@ -25,19 +25,19 @@ export function useDeclared(): Declared {
 export type ControlKey = keyof Page["controls"];
 export type SayingKey = keyof Page["says"];
 
-/** The words of one of the page's own controls (web.md § 11). */
+/** The words of one of the page's own controls. */
 export function useControl(key: ControlKey) {
   return useDeclared().page.controls[key];
 }
 
-/** One of the page's own sentences (web.md § 11). */
+/** One of the page's own sentences. */
 export function useSaying(key: SayingKey): string {
   return useDeclared().page.says[key];
 }
 
 
 /** One of the page's own sentences that is a template, its placeholders — the core's grammar,
- *  `{name}` (core.md § 2.1) — filled with ``values``. */
+ *  `{name}` — filled with ``values``. */
 export function said(template: string, values: Record<string, string | number>): string {
   return template.replace(PLACEHOLDER, (whole, name: string) => (name in values ? String(values[name]) : whole));
 }
@@ -52,11 +52,11 @@ export function sentence(templates: string[],
   return chosen === undefined ? undefined : said(chosen, values as Record<string, string>);
 }
 
-/** What a wire of ``type`` carries, as the declaration colours it (web.md § 8.1): the declared key the
- *  type is — a part kind or an object type (`wires`), or a file type the declaration is served with
- *  (`file_types`) — or a form a translator of the project's gives, whose words the graph carries
- *  (``forms``, `Graph.forms`, web.md § 7.6); never a key it only begins with (`mesher` is no `mesh`);
- *  or none, drawn in the plain wire's. */
+/** What a wire of ``type`` carries, as the declaration colours it: the declared key the type is — a
+ *  part kind or an object type (`wires`), or a file type the declaration is served with (`file_types`)
+ *  — or a form a translator of the project's gives, whose words the graph carries (``forms``,
+ *  `Graph.forms`); never a key it only begins with (`mesher` is no `mesh`); or none, drawn in the
+ *  plain wire's. */
 export function carried(page: Page, type: string, forms: { [type: string]: string } = {}): string | undefined {
   return type in page.wires || type in page.file_types || type in forms ? type : undefined;
 }
@@ -68,13 +68,13 @@ export function carrying(page: Page, key: string, forms: { [type: string]: strin
   return page.wires[key] ?? { colour: page.files[key.split("/")[0]], says: page.file_types[key] ?? forms[key] };
 }
 
-/** A node's icon: its kind's, under its family — the one home of a node's icon (web.md § 8.1). */
+/** A node's icon: its kind's, under its family — the one home of a node's icon. */
 export function iconOf(page: Page, node: GraphNode): string | undefined {
   return page.kinds[node.family]?.[node.kind];
 }
 
-/** How a node's card is told apart (web.md §§ 2.2, 8.1): the section whose colour and shape it wears, as
- *  its node gives it — a part's own, a stage's the one its kind is made from — and its kind's icon. */
+/** How a node's card is told apart: the section whose colour and shape it wears, as its node gives it —
+ *  a part's own, a stage's the one its kind is made from — and its kind's icon. */
 export interface Look { section?: string; shape?: string; icon?: string }
 
 export function lookOf(page: Page, node: GraphNode): Look {
@@ -92,8 +92,8 @@ export function kindOf(page: Page, node: GraphNode): string {
   return [node.kind, node.type].filter(Boolean).join(page.says.between);
 }
 
-/** The family of the node ``address`` names (web.md § 8.1, `families`): the one the declaration is served
- *  with for its form's first word, the address grammar's (`addressed`); none for a form no family draws. */
+/** The family of the node ``address`` names (`families`): the one the declaration is served with for its
+ *  form's first word, the address grammar's (`addressed`); none for a form no family draws. */
 export function familyOf(page: Page, address: string): string | undefined {
   const [word] = address.split(bundle.grammar.form, 1);
   return page.addressed[word];

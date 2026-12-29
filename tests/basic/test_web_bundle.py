@@ -1,4 +1,4 @@
-"""`web build` (web.md § 3): the page built from its sources in the web environment, after
+"""`web build`: the page built from its sources in the web environment, after
 `schema docs` wrote its generated inputs."""
 
 from __future__ import annotations
@@ -17,8 +17,7 @@ WEB = "web"   # the environment the page is built in, as its program's declarati
 def test_a_build_waits_for_neither_the_web_environment_nor_the_generated_files_to_change(manager):
     """Fails if `web build` runs while `schema docs` writes the files it builds from, or while
     the web environment it builds with changes — either holding its lock alone: the bundle would
-    be built from half-written sources, and build.json name others (web.md § 3: "`web build` holds
-    the subject `schema-docs` alone while it runs, as `schema docs` does"; api.md § 3)."""
+    be built from half-written sources, and build.json name others."""
     installed(WEB, outcomes=[])
     for subject in (layout.subject(WEB), DOCS_SUBJECT):
         op, plan, c = planned("web.build")
@@ -33,7 +32,7 @@ def test_a_build_waits_for_neither_the_web_environment_nor_the_generated_files_t
 
 def test_a_build_refuses_its_plan_when_its_environment_changed_since(manager):
     """Fails if `web build` applies a plan made while the web environment was ready after it
-    changed: its npm steps would run in what is no longer that environment (api.md § 3)."""
+    changed: its npm steps would run in what is no longer that environment."""
     f = installed(WEB, outcomes=[])
     op, plan, c = planned("web.build")
     layout.manifest_file(f.prefix).unlink()                       # another shell, meanwhile
@@ -46,11 +45,9 @@ def test_npm_runs_in_the_web_environment_with_the_variables_its_declaration_give
     """Fails if `web build`'s npm is started other than through the one door into the web
     environment — the manager's `run`, the clean start, and those its declaration names: a proxy the
     person set, passed as the start passes it, and npm's cache and configuration in femkit's cache — so
-    that a variable of the person's shell reaches it, or a proxy does not (envs.md § 5.2: "the
-    variables it passes or sets"; web.md § 3: "Nothing is read from or written to the person's `~/.npm`
-    or `~/.npmrc`"); or if a registry of the person's — a mirror their shell or their `~/.npmrc` names —
-    can send it elsewhere than npm's own, which its declaration names (envs.md § 5.3, "Conda manages,
-    the recipe decides")."""
+    that a variable of the person's shell reaches it, or a proxy does not; or if a registry of the
+    person's — a mirror their shell or their `~/.npmrc` names — can send it elsewhere than npm's own,
+    which its declaration names."""
     seen = tmp_path / "npm.env"
     manager_doing(f'  "run --no-capture-output") env > {shlex.quote(str(seen))}; exit 1 ;;')   # npm ci fails
     installed(WEB, outcomes=[])

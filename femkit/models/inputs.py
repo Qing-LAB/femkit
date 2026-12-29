@@ -1,6 +1,6 @@
-"""A solve's input (models.md §§ 6.2, 9.1): the match — the models domain's one applier of an
-engine's map — femkit's one renderer of the form an engine's parser's write returns, and the check
-of the text against femkit's own list of every line it rendered.
+"""A solve's input: the match — the models domain's one applier of an engine's map — femkit's one
+renderer of the form an engine's parser's write returns, and the check of the text against
+femkit's own list of every line it rendered.
 
 **The match** applies the chosen engine's rows to a case, in two steps. First a case's lines, before
 any engine (`stated`): each value of the case the physics, the materials and the numerics name — each
@@ -11,29 +11,27 @@ choice, its step and its physics, its origin — the address of the field that s
 that field names a definition, the definition's — and femkit's convention for it; in a body the
 physics holds (`physics.held`), each property unspecified, none read of its material. The keys of a
 step's kind, a physics' meaning and the study's numerics are read from femkit's keys, `keys.toml`,
-the one way the load check reads them, so a key declared there is a line (translation.md § 4). Then those
-lines against an engine's map (`matched`): for each, its row by its map key, its group's level or its
-choice; a line on a group of a level the case's route keeps no group of `unsupported`, its reason
-naming the stage that drops the level (translation.md § 5); a row whose `when` does not hold no line
-at all; a row the engine lacks `unsupported`, with the row's reason; its value converted into its
-row's unit — each metre in it read as your drawn unit, for an engine that takes lengths `drawn`
-(translation.md § 6.4) — with its row's sign; two lines writing one keyword in one section each
-`unsupported`, the reason naming both. femkit's own values — the mesh's name, the coordinates'
-scaling from the frame's unit, the file each artifact type the solve writes lies in, the mesh's
-report, the geometry order of the case's mesh and the geometry's shapes, each the engine has a row of
-and the case has — are lines too, by the engine's rows of them; and so are its fixed lines and its
-defaults, each where its `when` holds. What it gives
-is each line with its row, and why the engine lacks it where it does, and the writer input
-(`form.WriterInput`): every line, those `unsupported` too — so a held-back solve's record holds them
-(translation.md § 5) — in the one order a section's lines are written in, each
+the one way the load check reads them, so a key declared there is a line. Then those lines against an
+engine's map (`matched`): for each, its row by its map key, its group's level or its choice; a line on a
+group of a level the case's route keeps no group of `unsupported`, its reason naming the stage that drops
+the level; a row whose `when` does not hold no line at all; a row the engine lacks `unsupported`, with
+the row's reason; its value converted into its row's unit — each metre in it read as your drawn unit, for
+an engine that takes lengths `drawn` — with its row's sign; two lines writing one keyword in one section
+each `unsupported`, the reason naming both. femkit's own values — the mesh's name, the coordinates'
+scaling from the frame's unit, the file each artifact type the solve writes lies in, the mesh's report,
+the geometry order of the case's mesh and the geometry's shapes, each the engine has a row of and the
+case has — are lines too, by the engine's rows of them; and so are its fixed lines and its defaults, each
+where its `when` holds. What it gives is each line with its row, and why the engine lacks it where it
+does, and the writer input (`form.WriterInput`): every line, those `unsupported` too — so a held-back
+solve's record holds them — in the one order a section's lines are written in, each
 with its origin and its row's level or choice; the grammar is handed it only where no line is
-`unsupported`, since such a solve is held back (models.md § 7). Whether an engine's map takes every
+`unsupported`, since such a solve is held back. Whether an engine's map takes every
 line of a case is the same match (`takes_every_line`), reading the maps alone. Two lines are refused while the
 stages are derived, `Refused` · `unsupported`: a material's dataset that is no single value, and a
-value whose unit the engine's keyword cannot take (models.md § 7, a row's `forms`, plan § 4, T, slice
-4). For a loop the engine runs, the one writer input its write is handed is the first set's, with each
-set's lines that differ from it, each value's handle the set's own (`engine_loop_input`), and each set's
-parameters rows are read from the one form (`rows_at`).
+value whose unit the engine's keyword cannot take (a row's `forms`). For a loop the engine runs, the one
+writer input its write is handed is the first set's, with each set's lines that differ from it, each
+value's handle the set's own (`engine_loop_input`), and each set's parameters rows are read from the one
+form (`rows_at`).
 
 **The renderer** (`render`) turns a form into text: each file's members in order — a section's
 heading, with the origin of each value it spells above it, each entry's line as the engine spelled
@@ -49,7 +47,7 @@ definition declares a solve of each formulation may write. A failed check is fem
 (`Defect`), exit 1.
 
 A solve is not made from its writer: the parser, the form's schema and this renderer are femkit's
-code (workflow.md § 4; ADR 0036).
+code.
 """
 
 from __future__ import annotations
@@ -75,12 +73,12 @@ from femkit.projects.addresses import Address
 
 class Defect(RuntimeError):
     """femkit's own code failing its check: an input writer, the renderer or an engine's definition
-    (models.md § 13) — never the person's to resolve."""
+    — never the person's to resolve."""
 
 
-#: How a handed value's handle is written (models.md § 9.1): the kind of what it states — `condition`,
-#: `source`, `material`, `constant`, `group` — then each name it is named by, each after `:`. The one
-#: home of that grammar, which forms a handle (`handle`) and reads one (`handled`).
+#: How a handed value's handle is written: the kind of what it states — `condition`, `source`,
+#: `material`, `constant`, `group` — then each name it is named by, each after `:`. The one home of
+#: that grammar, which forms a handle (`handle`) and reads one (`handled`).
 SEPARATOR = ":"
 
 
@@ -95,9 +93,9 @@ def handled(held: str) -> tuple[str, ...]:
 
 
 def valued(dataset: Any) -> Quantity | None:
-    """A property's value at a case, as the match resolves it (materials.md § 6): its dataset's one
-    value, exact; none where the dataset holds a table or a model, which gives no single value there.
-    The one resolution, which the match and what a script is handed under `defs` both read."""
+    """A property's value at a case, as the match resolves it: its dataset's one value, exact; none
+    where the dataset holds a table or a model, which gives no single value there. The one
+    resolution, which the match and what a script is handed under `defs` both read."""
     value = getattr(dataset.data, "value", None)
     return cases.quantity(value) if value is not None else None
 
@@ -127,11 +125,11 @@ class Given:
 
 @dataclass(frozen=True)
 class Stated:
-    """One line of a case, before any engine (models.md § 6.2): its map key; where a message names it,
-    its origin; the values it states; its choice, where its key has choices; the group it stands on and
-    that group's level; its step and its physics; the formulation whose map it is matched against, none
-    for femkit's own values, whose rows lie in `engine.toml`; femkit's convention for it, in words;
-    and, for a property in a body the physics holds, `unspecified`, its material read for nothing."""
+    """One line of a case, before any engine: its map key; where a message names it, its origin; the
+    values it states; its choice, where its key has choices; the group it stands on and that group's
+    level; its step and its physics; the formulation whose map it is matched against, none for femkit's
+    own values, whose rows lie in `engine.toml`; femkit's convention for it, in words; and, for a
+    property in a body the physics holds, `unspecified`, its material read for nothing."""
 
     key: str
     origin: str
@@ -148,10 +146,10 @@ class Stated:
 
 @dataclass(frozen=True)
 class Lines:
-    """A case's lines, before any engine: its steps, each with its physics, a list (models.md § 5.1);
-    the frame's dimension and unit; the component, by its address; each group a line or an engine's
-    own options name, by its name, with its dimension; its lines, in the case's order; and each
-    engine's own options the case holds, as written, with the study's address, which states them."""
+    """A case's lines, before any engine: its steps, each with its physics, a list; the frame's
+    dimension and unit; the component, by its address; each group a line or an engine's own options
+    name, by its name, with its dimension; its lines, in the case's order; and each engine's own
+    options the case holds, as written, with the study's address, which states them."""
 
     steps: tuple[form.Step, ...]
     dimension: int
@@ -176,21 +174,21 @@ def _convention(kind: str, defines: Any) -> str:
 
 
 #: The tables of map keys a step's own lines come from, of the closed list `engines.TABLES`, in the
-#: order those lines are written (translation.md § 7: "each step's kind, each physics' meaning, the
-#: numerics"): each table's keys read from femkit's keys, `keys.toml`, the one way the load check and
-#: `schema check` read them (translation.md § 4).
+#: order those lines are written — each step's kind, each physics' meaning, the numerics: each
+#: table's keys read from femkit's keys, `keys.toml`, the one way the load check and `schema check`
+#: read them.
 STEPS, MEANING, NUMERICS = "steps", "meaning", "numerics"
 
 
 def stated(case: cases.Case, origins: Origins, formulations: Mapping[str, Any], units: Units,
            keys: Mapping[str, KeyTable]) -> Lines:
-    """A case's lines, before any engine (models.md §§ 6.2, 9.1): for each step, its kind; for each of
-    its physics, the dimension's meaning; each key of the study's numerics — the element's family and
-    degree one line, the solver's kind, and its tolerance where it states one — each of these keys as
-    femkit's keys, ``keys``, declare it (translation.md § 4); each constant of each formulation, once;
-    then each assigned group's material properties each physics reads, group by group — each
-    unspecified in a body the physics holds, after them — each condition by its group, and each source
-    by its name. Each value as the case holds it, with its origin."""
+    """A case's lines, before any engine: for each step, its kind; for each of its physics, the
+    dimension's meaning; each key of the study's numerics — the element's family and degree one line,
+    the solver's kind, and its tolerance where it states one — each of these keys as femkit's keys,
+    ``keys``, declare it; each constant of each formulation, once; then each assigned group's material
+    properties each physics reads, group by group — each unspecified in a body the physics holds,
+    after them — each condition by its group, and each source by its name. Each value as the case
+    holds it, with its origin."""
     study_at, component_at = origins.study.address, origins.component.address
     frame = int(Fraction(case.component.frame.dimension))
     groups = {name: int(Fraction(d)) for name, d in case.component.groups.items()}
@@ -288,12 +286,12 @@ def _field(name: str) -> str:
 
 def _numerics(case: cases.Case, t: KeyTable, study: Address, placed: Mapping[str, str]) -> list[Stated]:
     """The study's numerics as a step's lines: each key the table ``t`` declares, read from its part's
-    schema the one way `schema check` reads it (`engines.schema_keys`; translation.md § 4), its value
-    where the case holds it, at its path under the study's field, `t.field` — a key that joins its
-    fields' values one line of the joined choice, each field's value one of its values, an open
-    part's word the whole number it names, a degree; a key of a closed list its word, the choice; any
-    other a plain number — each with its origin, the field's address; none where the case states none,
-    an iterative solver's tolerance under a direct one."""
+    schema the one way `schema check` reads it (`engines.schema_keys`), its value where the case holds
+    it, at its path under the study's field, `t.field` — a key that joins its fields' values one line
+    of the joined choice, each field's value one of its values, an open part's word the whole number
+    it names, a degree; a key of a closed list its word, the choice; any other a plain number — each
+    with its origin, the field's address; none where the case states none, an iterative solver's
+    tolerance under a direct one."""
     held = getattr(case, t.field)                    # the case holds the study's field, resolved, by its name
     out = []
     for name, key in schema_keys(NUMERICS, schemas.registered()[t.part], t.field, t.joined,
@@ -333,10 +331,9 @@ def _whole(text: str) -> int | float:
 
 @dataclass(frozen=True)
 class Matching:
-    """One line as the match found it (models.md § 6.2): the line; its level or its choice, as its row
-    is keyed — none for a key of one row; the row of the engine's map it is written by, none where the
-    case's route keeps no group of its level; and why the engine cannot take it, where it is
-    `unsupported`."""
+    """One line as the match found it: the line; its level or its choice, as its row is keyed — none
+    for a key of one row; the row of the engine's map it is written by, none where the case's route
+    keeps no group of its level; and why the engine cannot take it, where it is `unsupported`."""
 
     line: Stated
     at: str | None
@@ -346,10 +343,9 @@ class Matching:
 
 @dataclass(frozen=True)
 class Matched:
-    """A case matched against an engine's map (models.md § 6.2): each line with its row, and why the
-    engine cannot take it where it is `unsupported` — femkit's own values' among them — and the writer
-    input, every line, those `unsupported` too, which its grammar is handed only where none is
-    (translation.md § 7)."""
+    """A case matched against an engine's map: each line with its row, and why the engine cannot take
+    it where it is `unsupported` — femkit's own values' among them — and the writer input, every line,
+    those `unsupported` too, which its grammar is handed only where none is."""
 
     lines: tuple[Matching, ...]
     writer_input: form.WriterInput
@@ -359,23 +355,22 @@ class Matched:
         return [m for m in self.lines if m.why is not None]
 
 
-#: femkit's own values, each by its key in `keys.toml`'s `[femkit]` (translation.md § 4, `femkit`): the
-#: one place that pairs each with what of a solve gives its value. The report and the shapes are each
-#: also the role of the solve's share its value names.
+#: femkit's own values, each by its key in `keys.toml`'s `[femkit]` (`femkit`): the one place that
+#: pairs each with what of a solve gives its value. The report and the shapes are each also the role of
+#: the solve's share its value names.
 MESH, SCALING, RESULTS, REPORT, ORDER, SHAPES = "mesh", "scaling", "results", "report", "order", "shapes"
 
 
 def matched(lines: Lines, definition: Engine, engine: str, units: Units, artifacts: Any, mesh: tuple[str, str],
             route: list[tuple[str, str, list[str]]], order: tuple[int, Address], report: tuple[str, str] | None = None,
             shapes: tuple[str, str] | None = None) -> Matched:
-    """``lines`` matched against the engine's map (models.md § 6.2; translation.md §§ 2, 4, 5): ``engine``
-    the engine whose ``definition``, as its one loader returns it, holds its map; ``mesh`` the name its
-    run reads its mesh by — its share's placed name — with the role of that share; ``route`` each stage
-    of the route the case's mesh takes, its kind and its tool, with the levels it keeps in the case's
-    frame; ``order`` the geometry order of the case's mesh, with the address of the field that states
-    it; ``report`` and ``shapes``, where the route gives them, the name its run reads its mesh's report
-    and the geometry's shapes by, each with the role of that share (geometry.md § 5.1; mesh.md § 3). femkit hands
-    each of its own values the engine has a row of and the case has."""
+    """``lines`` matched against the engine's map: ``engine`` the engine whose ``definition``, as its one
+    loader returns it, holds its map; ``mesh`` the name its run reads its mesh by — its share's placed name
+    — with the role of that share; ``route`` each stage of the route the case's mesh takes, its kind and
+    its tool, with the levels it keeps in the case's frame; ``order`` the geometry order of the case's
+    mesh, with the address of the field that states it; ``report`` and ``shapes``, where the route gives
+    them, the name its run reads its mesh's report and the geometry's shapes by, each with the role of that
+    share. femkit hands each of its own values the engine has a row of and the case has."""
     formulations = list(dict.fromkeys(p.formulation for s in lines.steps for p in s.physics))
     maps = {f: definition.maps[f] for f in formulations}
     writes = tuple(dict.fromkeys(t for m in maps.values() for t in m.writes))
@@ -411,11 +406,11 @@ OPTION = "option"
 
 
 def _options(lines: Lines, definition: Engine, engine: str) -> tuple[form.Option, ...]:
-    """The engine's own options the case holds under its name (models.md § 5.1), alone, by place, group
-    and name, since a case is read back with its keys in that order: each entry of each of its places,
-    and, in a section written for each group, each entry of each group's table, for that group — each
-    value as written, a list as a tuple, its handle and its origin the study's key that states it. No
-    other engine's: another's table never changes this engine's writer input."""
+    """The engine's own options the case holds under its name, alone, by place, group and name, since a
+    case is read back with its keys in that order: each entry of each of its places, and, in a section
+    written for each group, each entry of each group's table, for that group — each value as written, a
+    list as a tuple, its handle and its origin the study's key that states it. No other engine's:
+    another's table never changes this engine's writer input."""
     out = []
     at = lines.study
     for place, entries in sorted(lines.options.get(engine, {}).items()):
@@ -432,13 +427,12 @@ def _options(lines: Lines, definition: Engine, engine: str) -> tuple[form.Option
 
 def matching(lines: Lines, definition: Engine, engine: str, route: list[tuple[str, str, list[str]]],
              own: tuple[Stated, ...] | list[Stated] = ()) -> list[Matching]:
-    """Each of ``own`` — femkit's own values — and of ``lines`` with its row of the engine's map
-    (models.md § 6.2; translation.md § 5): a line on a group of a level the route keeps no group of
-    `unsupported`, its reason naming the stage that drops it; a row whose `when` does not hold no line
-    at all; a property unspecified where the engine needs no placeholder none; a row the engine lacks
-    `unsupported`, with the row's reason; two lines writing one keyword in one section each
-    `unsupported`, the reason naming both — the maps alone, no value converted and no engine's `write`
-    run."""
+    """Each of ``own`` — femkit's own values — and of ``lines`` with its row of the engine's map: a
+    line on a group of a level the route keeps no group of `unsupported`, its reason naming the stage
+    that drops it; a row whose `when` does not hold no line at all; a property unspecified where the
+    engine needs no placeholder none; a row the engine lacks `unsupported`, with the row's reason; two
+    lines writing one keyword in one section each `unsupported`, the reason naming both — the maps
+    alone, no value converted and no engine's `write` run."""
     formulations = list(dict.fromkeys(p.formulation for s in lines.steps for p in s.physics))
     rows: dict[str | None, dict[tuple[str, ...], Row]] = {f: dict(definition.maps[f].rows()) for f in formulations}
     rows[None] = {(FEMKIT, *at): r for at, r in definition.declared.femkit.flat()}
@@ -453,7 +447,7 @@ def matching(lines: Lines, definition: Engine, engine: str, route: list[tuple[st
         if row is None:
             raise Defect(f"{engine}'s map has no row of {s.key} at {at or 'its one row'} — femkit's defect")
         if not all(choices.get(k) == v for k, v in row.when.items()):
-            continue                     # a row whose `when` does not hold writes nothing (translation.md § 6.2)
+            continue                     # a row whose `when` does not hold writes nothing
         if s.unspecified and (row.unspecified is None or row.unspecified.value is None):
             continue                     # a property unspecified where the engine needs no placeholder
         found.append(Matching(s, at, row, Sentence.plain(row.lacks) if row.lacks is not None else None))
@@ -461,16 +455,16 @@ def matching(lines: Lines, definition: Engine, engine: str, route: list[tuple[st
 
 
 def takes_every_line(lines: Lines, definition: Engine, engine: str, route: list[tuple[str, str, list[str]]]) -> bool:
-    """Whether the engine's map takes every line of ``lines``: their match holds nothing back (jobs.md
-    § 5.5, row 1: an engine that can solve a held-back solve's case)."""
+    """Whether the engine's map takes every line of ``lines``: their match holds nothing back, so the
+    engine can solve a held-back solve's case."""
     return not any(m.why is not None for m in matching(lines, definition, engine, route))
 
 
 def row_at(table: Mapping[tuple[str, ...], Row], key: str, level: str | None,
            choice: str | None = None) -> tuple[str | None, Row | None]:
-    """The row of a line of map key ``key`` (translation.md § 4): by its group's ``level``; or by its
-    ``choice`` — the choice itself, then each with `*` in a part's place, fewest first, then `*`; or its
-    key's one row. The one finder of a row, which the match and the list of the names read."""
+    """The row of a line of map key ``key``: by its group's ``level``; or by its ``choice`` — the choice
+    itself, then each with `*` in a part's place, fewest first, then `*`; or its key's one row. The one
+    finder of a row, which the match and the list of the names read."""
     parts = tuple(key.split("."))
     if level is not None:
         return level, table.get((*parts, level))
@@ -487,19 +481,19 @@ def row_at(table: Mapping[tuple[str, ...], Row], key: str, level: str | None,
 
 def keeps(level: str | None, kept: Collection[str]) -> bool:
     """Whether a line on a group of ``level`` can be written where a case's route keeps ``kept``: a
-    line on no group always (translation.md § 5)."""
+    line on no group always."""
     return level is None or level in kept
 
 
 def drawn(definition: Engine, frame: str) -> str | None:
     """Your drawn unit, ``frame``, for an engine that takes every value in it, `drawn`; none for one
-    told the coordinates' scaling, `scaled` (translation.md § 6.4)."""
+    told the coordinates' scaling, `scaled`."""
     return frame if definition.declared.lengths == DRAWN else None
 
 
 def base(definition: Engine, units: Units, frame: str) -> dict[str, str]:
-    """The base units the engine ``definition``'s input is written in (translation.md § 6.4): its own,
-    its length your drawn unit, ``frame``, where it takes lengths `drawn`."""
+    """The base units the engine ``definition``'s input is written in: its own, its length your drawn
+    unit, ``frame``, where it takes lengths `drawn`."""
     length = drawn(definition, frame)
     return {**definition.units, **({name: length for name, _ in units.unit(length).dimension} if length else {})}
 
@@ -507,7 +501,7 @@ def base(definition: Engine, units: Units, frame: str) -> dict[str, str]:
 def written_in(row: Row | None, si: str | None, units: Units, length: str | None) -> str | None:
     """The unit a row's keyword takes a quantity in: the row's, else femkit's own, ``si``, in the
     engine's base units — each metre in it read as ``length``, your drawn unit, for an engine that
-    takes lengths `drawn` (`drawn`; translation.md § 6.4, the one rule)."""
+    takes lengths `drawn` (`drawn`)."""
     unit = (row.unit if row is not None else None) or si
     return units.with_length(unit, length) if unit is not None and length is not None else unit
 
@@ -515,8 +509,8 @@ def written_in(row: Row | None, si: str | None, units: Units, length: str | None
 def kept_in(definition: Engine, given: bool, frame: int, kinds: Mapping[str, Any],
             tools: Mapping[str, Mapping[str, Any]]) -> list[str]:
     """The levels of group the route a case's mesh takes in the engine ``definition`` keeps, in a frame
-    of dimension ``frame``, to a mesh the component's script writes where ``given`` (`common`;
-    translation.md § 5): each stage's tool found among the declarations of the type its kind names."""
+    of dimension ``frame``, to a mesh the component's script writes where ``given`` (`common`): each
+    stage's tool found among the declarations of the type its kind names."""
     return common(stages_kept(mesh_route(definition.route, given), SimpleNamespace(kinds=kinds),
                               lambda t: tools.get(t, {}) if t is not None else {}, frame))
 
@@ -524,10 +518,10 @@ def kept_in(definition: Engine, given: bool, frame: int, kinds: Mapping[str, Any
 def given_in(definition: Engine, formulation: str, key: str, level: str | None, kept: Collection[str],
              si: str | None, units: Units, frame: str | None) -> str | None:
     """The unit the engine ``definition`` is given femkit's value of map key ``key`` in, at a group's
-    ``level``, for a component drawn in ``frame`` (translation.md §§ 5, 6.4, 9): its row's unit, else
-    femkit's own, ``si`` (`written_in`); none where the match writes no line of it — a level the route
-    keeps no group of, ``kept``; a row the engine lacks; no row. What the list of the names gives
-    `defs.engine`'s values by."""
+    ``level``, for a component drawn in ``frame``: its row's unit, else femkit's own, ``si``
+    (`written_in`); none where the match writes no line of it — a level the route keeps no group of,
+    ``kept``; a row the engine lacks; no row. What the list of the names gives `defs.engine`'s
+    values by."""
     if not keeps(level, kept) or formulation not in definition.maps:
         return None
     _, row = row_at(dict(definition.maps[formulation].rows()), key, level)
@@ -537,7 +531,7 @@ def given_in(definition: Engine, formulation: str, key: str, level: str | None, 
 
 def _dropped(s: Stated, route: list[tuple[str, str, list[str]]], frame: int, engine: str) -> Sentence:
     """Why a line on a group of a level the case's route keeps no group of cannot be written: the first
-    stage of the route that drops the level (translation.md § 5)."""
+    stage of the route that drops the level."""
     kind, tool = next((k, t) for k, t, levels in route if s.level not in levels)
     return say("{tool}, the {kind} stage of {engine}'s route, keeps no group that is {called} in a {frame}-D frame",
                tool=tool, kind=kind, engine=engine, called=Sentence.plain(documents.called(
@@ -546,8 +540,8 @@ def _dropped(s: Stated, route: list[tuple[str, str, list[str]]], frame: int, eng
 
 def _one_keyword(found: list[Matching], definition: Engine, engine: str) -> list[Matching]:
     """Two lines that write one keyword in one section, placed for one step, physics and group, each
-    `unsupported`, the reason naming both: the engine's input holds one value there (translation.md
-    § 5). The grammar never sees them."""
+    `unsupported`, the reason naming both: the engine's input holds one value there. The grammar
+    never sees them."""
     where: dict[tuple, list[int]] = {}
     for i, m in enumerate(found):
         if m.why is None and m.row.section is not None and m.row.keyword is not None:
@@ -567,11 +561,11 @@ def _one_keyword(found: list[Matching], definition: Engine, engine: str) -> list
 
 def _value(g: Given, row: Row, units: Units, eu: Mapping[str, str], length: str | None, s: Stated,
            engine: str) -> tuple[Any, str]:
-    """A value in the unit its row's keyword takes (translation.md § 6.4, the one rule): a quantity in its
-    row's unit — in the engine's base units ``eu`` where its row states none — each metre in it read as
-    ``length``, your drawn unit, for an engine that takes lengths `drawn` (`written_in`); any other
-    value as it is. Refused, `unsupported`: a material's dataset that is no single value, and a value
-    whose unit the keyword cannot take (models.md § 7)."""
+    """A value in the unit its row's keyword takes (the one rule): a quantity in its row's unit — in the
+    engine's base units ``eu`` where its row states none — each metre in it read as ``length``, your drawn
+    unit, for an engine that takes lengths `drawn` (`written_in`); any other value as it is. Refused,
+    `unsupported`: a material's dataset that is no single value, and a value whose unit the keyword
+    cannot take."""
     if g.value is None:
         raise Refused(say("femkit writes a material property for {engine} as a single value alone, and the "
                           "{property} of {group} ({said}) is no single value", engine=engine,
@@ -653,8 +647,8 @@ def _placements(definition: Engine, section: str, lines: Lines, formulation: str
 
 
 def _fixed(definition: Engine, maps: Mapping[str, Any], lines: Lines, choices: Mapping[str, str]) -> list[form.Line]:
-    """Each fixed line of the engine's, then of each formulation's map, where its `when` holds
-    (translation.md § 6.3): it states nothing of the case, so its origin is why it holds."""
+    """Each fixed line of the engine's, then of each formulation's map, where its `when`
+    holds: it states nothing of the case, so its origin is why it holds."""
     out = []
     for formulation, held in [(None, definition.declared.fixed), *((f, m.fixed) for f, m in maps.items())]:
         for f in held:
@@ -672,9 +666,8 @@ def _fixed(definition: Engine, maps: Mapping[str, Any], lines: Lines, choices: M
 
 def _defaults(definition: Engine, maps: Mapping[str, Any], lines: Lines, choices: Mapping[str, str]
               ) -> list[tuple[Default, form.Line]]:
-    """Each default of the engine's, then of each formulation's map, where its `when` holds
-    (translation.md § 6.3; models.md § 9.1): the value the engine reads that no file of yours states,
-    its origin why it holds."""
+    """Each default of the engine's, then of each formulation's map, where its `when` holds: the
+    value the engine reads that no file of yours states, its origin why it holds."""
     out = []
     for formulation, held in [(None, definition.declared.defaults), *((f, m.defaults) for f, m in maps.items())]:
         for name, d in held.items():
@@ -715,16 +708,16 @@ def _ordered(placed: list[form.Line], fixed: list[form.Line], defaults: list[tup
 
 
 #: The kind of a value's handle at a set of a loop the engine runs, before the set's name and the
-#: value's own handle: `set:bias-2V:condition:right:value` (models.md § 9.1, "Where it says `engine`").
+#: value's own handle: `set:bias-2V:condition:right:value`.
 AT_SET = "set"
 
 
 def engine_loop_input(names: list[str], held: list[form.WriterInput]) -> form.WriterInput:
     """The one writer input of a loop the engine runs, its sets ``names``, each set's own writer input
-    in ``held`` (models.md § 9.1, "Where it says `engine`"): the first set's, with each set holding its
-    lines whose values differ from the first set's — each matched by where it is written and what
-    states it — each value's handle the set's own (`AT_SET`), so femkit's check holds the writer to
-    spelling it under the set's name. Its options are the first set's, as every set's are (`form.Set`)."""
+    in ``held``: the first set's, with each set holding its lines whose values differ from the first set's
+    — each matched by where it is written and what states it — each value's handle the set's own
+    (`AT_SET`), so femkit's check holds the writer to spelling it under the set's name. Its options are
+    the first set's, as every set's are (`form.Set`)."""
     first = held[0]
     lines = {_placed(line): _stated(line) for line in first.lines}
     sets = []
@@ -742,7 +735,7 @@ def engine_loop_input(names: list[str], held: list[form.WriterInput]) -> form.Wr
 def _placed(line: form.Line) -> tuple:
     """Where a line is written and what states it: its map key, what makes it, its step, its physics,
     its group, its origin's address, and its row's section, keyword and word — one line in each place,
-    since one keyword is written by one line (translation.md § 5)."""
+    since one keyword is written by one line."""
     return (line.key, line.made, line.step, line.physics, line.group, line.address, line.row.section,
             line.row.keyword, line.row.word)
 
@@ -754,8 +747,8 @@ def _stated(line: form.Line) -> tuple:
 
 def rows_at(f: form.Form, name: str) -> list[dict]:
     """The parameters rows of the form ``f`` of a loop the engine runs at its set ``name``, as the
-    `parameters` document holds them (models.md § 9.1): the first set's, each replaced by the set's
-    own row of its table and keyword, which the set's tables hold in its place."""
+    `parameters` document holds them: the first set's, each replaced by the set's own row of its
+    table and keyword, which the set's tables hold in its place."""
     at = handle(AT_SET, name, "")
     own = {(r.section, r.keyword): r for r in f.parameters if r.handle.startswith(at)}
     first = [r for r in f.parameters if handled(r.handle)[0] != AT_SET]
@@ -788,7 +781,7 @@ def _origins(origins: Mapping[str, str], handles: tuple[str, ...]) -> list[str]:
 
 
 def render(f: form.Form, writer_input: form.WriterInput) -> dict[str, Rendered]:
-    """Each file of the form as text, with femkit's list of what it rendered (models.md § 9.1)."""
+    """Each file of the form as text, with femkit's list of what it rendered."""
     origins = {v.handle: v.origin for v in writer_input.values()}
     out: dict[str, Rendered] = {}
     for name, file in f.files.items():
@@ -827,7 +820,7 @@ def render(f: form.Form, writer_input: form.WriterInput) -> dict[str, Rendered]:
 
 
 def check(writer_input: form.WriterInput, f: form.Form, rendered: dict[str, Rendered], definition: Engine) -> None:
-    """femkit's check of the rendered input (models.md § 9.1): raised, `Defect`, naming each miss."""
+    """femkit's check of the rendered input: raised, `Defect`, naming each miss."""
     problems: list[str] = []
     handles = {v.handle for v in writer_input.values()}
     entries = [e for file in f.files.values() for m in file.members if isinstance(m, form.Section) for e in m.entries]

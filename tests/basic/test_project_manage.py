@@ -1,6 +1,5 @@
 """femkit's demos in the projects root, and managing a project — rename, remove to the trash and
-restore, archive, upload — each allowed by the project folder's table (projects.md §§ 1, 4, 7;
-models.md § 11.1; jobs.md §§ 1.1, 5.4; api.md § 2.3; ADRs 0028, 0031) — on the shipped layout and
+restore, archive, upload — each allowed by the project folder's table — on the shipped layout and
 templates."""
 
 from __future__ import annotations
@@ -49,7 +48,7 @@ def called(actions) -> list[tuple[str, dict, list[str]]]:
 
 
 def job_folder(folder: Path) -> Path:
-    """A job's folder in the project ``folder``: its `job.sh`, as prep writes one (jobs.md § 1.2)."""
+    """A job's folder in the project ``folder``: its `job.sh`, as prep writes one."""
     job = folder / "runs" / "s" / "local" / "jobs" / "x"
     job.mkdir(parents=True, exist_ok=True)
     (job / kit.files().name("job_script")).write_text("#!/bin/bash\n")
@@ -58,8 +57,8 @@ def job_folder(folder: Path) -> Path:
 
 def running_in(folder: Path) -> Path:
     """A job still running in ``folder``, started by hand: no address names it, and its start record
-    names this test's own process (`kit.job_going`; jobs.md §§ 4.4, 5.4) — the containment test sees it
-    all the same. Its job's folder."""
+    names this test's own process (`kit.job_going`) — the containment test sees it all the same. Its
+    job's folder."""
     job = job_folder(folder)
     kit.job_going(job)
     return job
@@ -83,7 +82,7 @@ def test_project_demos_places_each_template_as_project_new_copies_it_with_its_re
     place each template at `demos/<template>` as the very copy `project new --from <template>`
     makes, with femkit's record — the template's digest and each placed file's SHA-256, the one
     record shape — or if `project list` does not list each, a demo not placed yet first as
-    `missing`, then `current` (projects.md §§ 1, 7: "Demos"; "Its record")."""
+    `missing`, then `current`."""
     kit.apply("project.new", name="mine", source="laplace_square")
     assert {n: d for n, (d, _) in states().items()} == {"demos/laplace_square": "missing",
                                                         "demos/layered_capacitor": "missing", "mine": None}
@@ -107,8 +106,7 @@ def test_a_demo_changed_is_replaced_only_when_named_and_what_it_moves_aside_is_k
     file not the shipped example's — the changed file, the added one, its runs and cases, whole —
     as it stood into `replaced/<moment>/`, then placing the example afresh and its record last; or
     if a folder of the person's the move emptied stays behind; or if an ended job's address under
-    its runs is not relocated with them (projects.md § 7: "Replacing moves aside, never deletes";
-    jobs.md § 5.4)."""
+    its runs is not relocated with them."""
     kit.apply("project.demos")
     folder = demo(root)
     shipped = kit.tree(folder)
@@ -145,9 +143,7 @@ def test_a_demo_out_of_date_is_replaced_by_project_demos_and_one_the_person_chan
     and is not replaced by `project demos` with no name; or if one whose files the person changed,
     added or removed too does not read `changed` — whether femkit's template changed or not — its
     row's `project demos <template>` the step `project list` names, which replaces it, while `project
-    demos` with no name leaves it (projects.md § 7: `changed`, a file "is changed, added or gone
-    since the demo was placed … This holds whether femkit's template changed since or not"; "It
-    replaces a demo that is `changed` only when that demo is named")."""
+    demos` with no name leaves it."""
     kit.apply("project.demos")
     kit.rewrite(definitions / "templates" / "laplace_square" / "project.toml", 'description', '# newer\ndescription')
     assert states()["demos/laplace_square"][0] == "out of date"
@@ -173,9 +169,7 @@ def test_a_move_named_by_its_moment_plans_alike_later_and_its_outcome_names_the_
     moment its trash entry or its `replaced/<moment>/` is named by — so the same request planned
     again later, over the same projects, is another plan, and the page, which plans again to apply,
     refuses every one as changed since it was shown — or if the plan holds the moment at all, or its
-    outcome does not name the moment's folder, made when the move ran (api.md § 3: "A plan holds
-    nothing that differs between two plans of an unchanged world"; projects.md § 7: "The plan names
-    what goes aside into `replaced/`, but never the moment, which the outcome names")."""
+    outcome does not name the moment's folder, made when the move ran."""
     kit.apply("project.new", name="first", source="laplace_square")
     kit.apply("project.demos")
     kit.rewrite(demo(root) / "project.toml", 'description', '# mine\ndescription')
@@ -189,9 +183,8 @@ def test_a_move_named_by_its_moment_plans_alike_later_and_its_outcome_names_the_
 
 
 def test_a_demo_changed_after_its_plan_is_refused_and_nothing_moved(root):
-    """Fails if a replacement goes ahead when a file it would move changed after the plan was shown
-    (projects.md § 7: "A demo changed after the plan is refused at apply, `PlanStale`, and nothing of
-    it is moved")."""
+    """Fails if a replacement goes ahead when a file it would move changed after the plan
+    was shown."""
     kit.apply("project.demos")
     kit.rewrite(demo(root) / "project.toml", 'description', '# mine\ndescription')
     op, plan, c = kit.planned("project.demos", names=["laplace_square"])
@@ -205,8 +198,7 @@ def test_what_project_demos_leaves_or_refuses(root):
     """Fails if `project demos` places over or replaces a folder holding no record of femkit's — an
     `info` `not-a-demo`, its next steps its state's, its rename first — or a demo a running job
     holds — a warning `job-running`, its job's `job cancel` among its next steps — or takes a name
-    no template has, or a `demos` that is a file (projects.md § 7: "What it refuses"; "The left
-    demo's state's refusal (below, managing projects) is said in the plan as a finding")."""
+    no template has, or a `demos` that is a file."""
     kit.apply("project.new", name="first", source="laplace_square")
     (root / "demos" / "laplace_square").mkdir(parents=True)
     (root / "demos" / "laplace_square" / "mine.txt").write_text("mine\n")
@@ -240,8 +232,7 @@ def test_each_rows_actions_are_its_folders_state_rows(root):
     """Fails if `project list`'s rows carry other actions than the project folder's table gives its
     state — a free project copy, rename, archive, upload, remove and its check; one a job runs in its
     archive, that job's cancel and its check; a demo copy, archive, upload and its check, never rename
-    or remove (projects.md § 7:
-    "A project folder's state and its actions, in one declared table")."""
+    or remove."""
     kit.apply("project.demos")
     kit.apply("project.new", name="free", source="laplace_square")
     kit.apply("project.new", name="busy", source="laplace_square")
@@ -262,8 +253,7 @@ def test_each_rows_actions_are_its_folders_state_rows(root):
 
 def test_a_rename_moves_the_folder_whole_and_its_ended_jobs_addresses_with_it(root):
     """Fails if `project rename` changes a file inside the project, leaves it at its old name, or
-    leaves an ended job's address naming the old folder (projects.md § 7: "`project rename NEW`";
-    jobs.md § 5.4: `moved`)."""
+    leaves an ended job's address naming the old folder."""
     kit.apply("project.new", name="first", source="layered_capacitor")
     before = kit.tree(root / "first")
     job = ended_in(root / "first")
@@ -278,8 +268,7 @@ def test_a_project_a_job_runs_in_or_a_demo_is_never_moved_or_uploaded_into(root)
     """Fails if rename, remove or upload is planned while a job launched from this machine runs in
     the project — `job-running`, its next steps what `held` allows, its job's `job cancel` among
     them — or rename or remove for a demo — `demo`, its next steps what its state allows, a copy
-    first (projects.md § 7: each state's refusal in its table's words, its next steps the state's;
-    core.md § 7)."""
+    first."""
     kit.apply("project.new", name="busy", source="laplace_square")
     job = running_in(root / "busy")
     for name, more in [("project.rename", {"new": "x"}), ("project.remove", {}),
@@ -300,9 +289,7 @@ def test_a_folder_of_yours_in_a_demos_place_goes_to_the_trash_as_any_project(roo
     """Fails if `project remove` refuses a folder in a demo's place that holds no record of femkit's
     — the person's own — or does not move it whole to the trash; or if its entry is offered back
     under the name it was removed from, which lies in femkit's `demos/`, rather than asking for a
-    name of the person's, `--as` (projects.md § 7: a folder `not_a_demo` "offers … `project
-    remove`, as any project of theirs"; "An entry removed from `demos/` … comes back only under a
-    name of theirs")."""
+    name of the person's, `--as`."""
     kit.apply("project.demos")
     (demo(root) / ".femkit" / "demo.json").unlink()            # no record of femkit's: the person's folder
     row = {p.name: p for p in kit.run("project.list").projects}["demos/laplace_square"]
@@ -323,8 +310,7 @@ def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_
     """Fails if a job launched on another host that shares this home, whose start has no end record —
     which cannot be asked from here whether it still runs, and is never asked here, though the process
     its start names has ended here, so it gets no word — lets the project be renamed, or has its
-    address relocated or forgotten by a move here (jobs.md § 5.1, rules 3–4; § 5.4; projects.md § 7:
-    `held`)."""
+    address relocated or forgotten by a move here."""
     kit.apply("project.new", name="first", source="laplace_square")
     own = process.identify(os.getpid())
     ended = process.Identity(own.pid, own.start + 1, own.boot)          # a process that has ended here
@@ -350,9 +336,7 @@ def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_
 def test_a_project_moved_to_the_trash_forgets_another_hosts_ended_job_and_its_outcome_names_it(root):
     """Fails if `project remove` keeps the address of an ended job launched on another host that shares
     this home — its start record naming that host, its end record written — or its outcome names as
-    forgotten a job whose address it kept (jobs.md § 5.4: "For a folder moved to the trash, it forgets
-    the address instead"; "Once its start has its end record … the job has ended, and reads so here as
-    there"; docs/README.md § 3.2, T7)."""
+    forgotten a job whose address it kept."""
     kit.apply("project.new", name="first", source="laplace_square")
     job = job_folder(root / "first")
     there = runs.RunJob(host="node-a", pid=41822, start=1, boot="node-a-boot")
@@ -369,9 +353,7 @@ def test_a_project_moved_to_the_trash_forgets_another_hosts_ended_job_and_its_ou
 def test_a_job_going_in_a_demos_old_copy_of_its_runs_holds_the_demo(root):
     """Fails if a job still going in an old copy of a demo's run folders — moved aside into
     `replaced/` by the demo's replacement, and started there by hand — leaves the demo's folder
-    free, or its `job cancel` names another folder than the job's there (projects.md § 4: "So a job
-    going in an old copy of a run folder is found as one in `runs/` is, and its project's folder is
-    `in_job`"; jobs.md § 5.4: "in the folder's `runs/` and in each old copy under `replaced/`")."""
+    free, or its `job cancel` names another folder than the job's there."""
     kit.apply("project.demos", names=["laplace_square"])
     job = job_folder(demo(root)).relative_to(demo(root))
     kit.rewrite(demo(root) / "project.toml", 'description', '# mine\ndescription')
@@ -387,7 +369,7 @@ def test_remove_then_restore_round_trips_through_the_trash(root):
     """Fails if `project remove` deletes anything, puts the project anywhere but
     `.trash/<flat name>-<moment>/`, keeps an ended job's address, lists the entry other than under
     `--trash`; or `project restore` does not bring it back whole, under its name or `--as`'s, or
-    takes an entry the trash does not hold (projects.md § 7; jobs.md § 5.4: forgotten for the trash)."""
+    takes an entry the trash does not hold."""
     kit.apply("project.new", name="group/first", source="laplace_square")
     before = kit.tree(root / "group" / "first")
     job = ended_in(root / "group" / "first")
@@ -412,7 +394,7 @@ def test_remove_then_restore_round_trips_through_the_trash(root):
 # ------------------------------------------------------------------ archive
 
 def zipped(op, outcome) -> zipfile.ZipFile:
-    """The zip an archive's outcome is, made as it is read, as a surface takes it (api.md § 2.3)."""
+    """The zip an archive's outcome is, made as it is read, as a surface takes it."""
     data = b"".join(op.stream(outcome))
     assert len(data) == outcome.size
     return zipfile.ZipFile(io.BytesIO(data))
@@ -423,7 +405,7 @@ def test_an_archive_is_stored_its_size_exact_and_it_holds_what_the_person_put_in
     femkit's or a run's folders without `--with-runs` or `.femkit/` with it, compresses a file,
     makes a zip whose length is not its plan's, keeps a link whose target lies outside the project
     unnamed, stores one inside the project other than as a link, or writes the zip into femkit's
-    home (projects.md § 7: "`project archive`"; core.md § 4: `zip_stream`)."""
+    home."""
     kit.apply("project.new", name="first", source="laplace_square")
     folder = root / "first"
     (folder / "notes.txt").write_text("a stray, mine\n")
@@ -453,8 +435,7 @@ def test_an_archive_is_stored_its_size_exact_and_it_holds_what_the_person_put_in
 
 def test_an_archive_leaves_a_running_run_out_whole(root):
     """Fails if `project archive --with-runs` takes a run still going, or does not name it among what
-    it leaves out (projects.md § 7: "A run still going is left out whole, and named in the plan and
-    the outcome")."""
+    it leaves out."""
     kit.apply("project.new", name="busy", source="laplace_square")
     job = running_in(root / "busy")
     run = root / "busy" / "runs" / "s" / "local" / "solve" / "a" / kit.files().run_name(1)
@@ -472,8 +453,7 @@ def test_an_archive_leaves_a_running_run_out_whole(root):
 def test_a_file_grown_since_the_archive_was_planned_goes_in_cut_and_the_log_names_it(root):
     """Fails if a file longer when it is read than when the plan measured it ends the zip, or goes in
     other than cut at its measured size — the zip's length then not its plan's — or if the
-    operation's log does not name it with that size (projects.md § 7: "sent cut at its measured
-    size"; core.md §§ 4, 6: `zip_stream`, the `cut` record; api.md § 2.3)."""
+    operation's log does not name it with that size."""
     kit.apply("project.new", name="first", source="laplace_square")
     notes = root / "first" / "custom" / "notes.txt"
     notes.parent.mkdir()
@@ -492,8 +472,7 @@ def test_the_command_line_streams_the_archive_into_its_own_to_never_over_a_file(
     """Fails if the command line archives without `--to`, writes the zip anywhere but `--to`, over
     a file there or inside the project it archives — refused, `to-inside`, naming a place outside
     it — needs `--to` for `--dry-run`, leaves a part of a zip at `--to` when a file changed since the
-    plan, or if the request itself takes a destination: `to` is the command line's alone (api.md
-    §§ 2.3, 4.2; projects.md § 7)."""
+    plan, or if the request itself takes a destination: `to` is the command line's alone."""
     kit.apply("project.new", name="first", source="laplace_square")
     cli = build(registry.operations())
     missing = CliRunner().invoke(cli, ["project", "archive", "--project", "first", "--yes", "--json"])
@@ -533,8 +512,7 @@ def uploaded(project: str, folder: str, data: bytes, name: str = "notes.txt", se
 def test_an_upload_is_planned_from_its_description_and_written_only_as_described(root):
     """Fails if `project upload` does not plan from the file's description alone, write the body
     streamed at apply into the folder picked, write one whose size or SHA-256 differs from its
-    plan's, or replace a file there without saying so in its plan (projects.md § 7: "`project
-    upload`"; api.md § 2.3: "An upload")."""
+    plan's, or replace a file there without saying so in its plan."""
     kit.apply("config.set", key="web.upload_max_mb", value=["1"])
     kit.apply("project.new", name="first", source="laplace_square")
     plan, outcome = uploaded("first", "custom", b"mine\n")
@@ -546,14 +524,13 @@ def test_an_upload_is_planned_from_its_description_and_written_only_as_described
         uploaded("first", "custom", b"other\n", sent=b"other, but longer\n")
     assert (root / "first" / "custom" / "notes.txt").read_bytes() == b"mine\n"
     assert uploaded("first", "components/square", b"1,2\n", name="table.csv")[1].ok()
-    assert uploaded("first", "custom", b"mine\n", name="_draft.txt")[1].ok()     # the rule of a file's path, § 6
+    assert uploaded("first", "custom", b"mine\n", name="_draft.txt")[1].ok()     # the rule of a file's path
 
 
 def test_an_upload_into_no_folder_of_yours_or_by_a_bad_name_or_too_large_is_refused(root):
     """Fails if `project upload` takes a folder outside the project or not the person's, a name
     breaking a file's name rule, a file over `web.upload_max_mb` — its MB the core's one megabyte, the
-    unit table's MiB — or with that limit unset (projects.md § 7: "What each refuses"; core.md § 11:
-    "A megabyte has one meaning in femkit")."""
+    unit table's MiB — or with that limit unset."""
     kit.apply("project.new", name="first", source="laplace_square")
     with kit.refused(Unstated, "setting-unset", "web.upload_max_mb"):
         kit.planned("project.upload", project="first", folder="custom", file=described(b"x"))
@@ -564,7 +541,7 @@ def test_an_upload_into_no_folder_of_yours_or_by_a_bad_name_or_too_large_is_refu
     for name in (".hidden", "-x", "a/b", "components"):
         with kit.refused(UsageError, "bad-file-name", name):
             kit.planned("project.upload", project="first", folder=".", file=described(b"x", name))
-    megabyte = 1024 * 1024        # the core's one megabyte, the unit table's MiB (core.md § 11)
+    megabyte = 1024 * 1024        # the core's one megabyte, the unit table's MiB
     kit.planned("project.upload", project="first", folder="custom",
                 file={"name": "big", "size": megabyte, "sha256": "0" * 64})
     with kit.refused(Refused, "too-large", "web.upload_max_mb"):
@@ -574,9 +551,7 @@ def test_an_upload_into_no_folder_of_yours_or_by_a_bad_name_or_too_large_is_refu
 
 def test_an_upload_over_a_parts_own_file_goes_through_project_save(root):
     """Fails if `project upload` replaces one of a part's own files itself, rather than refusing with
-    `project save` of it — its impact shown first — as the next step (projects.md § 7: "a file that
-    would replace one of a part's own files", `Refused` · `part-file`, next "`project save` of it,
-    its impact shown first")."""
+    `project save` of it — its impact shown first — as the next step."""
     kit.apply("config.set", key="web.upload_max_mb", value=["1"])
     kit.apply("project.new", name="first", source="laplace_square")
     for folder, name, address in [("studies", "potential_distribution.toml", "study:potential_distribution"),

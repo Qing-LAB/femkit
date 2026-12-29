@@ -1,18 +1,17 @@
-# The web page's own structure (web.md § 8.1): what the page shows and in what order — each
-# workspace's document and the panels beside it — the context it works in, the icon of each kind of
-# node, each block word's color, each severity's look, the schemes, the page's own controls and
-# sentences, the keys it answers. The page draws all of it from here and keeps no list of its own,
-# the groups of operations served beside it from their one table, groups.toml; `schema check` loads
-# it. Each colour it names is a token of the theme, theme.toml.
+# The web page's own structure: what the page shows and in what order — each workspace's document
+# and the panels beside it — the context it works in, the icon of each kind of node, each block
+# word's color, each severity's look, the schemes, the page's own controls and sentences, the keys
+# it answers. The page draws all of it from here and keeps no list of its own, the groups of
+# operations served beside it from their one table, groups.toml; `schema check` loads it. Each
+# colour it names is a token of the theme, theme.toml.
 schema = 10
 # How many notices the stack shows at once: the newest.
 notices = 4
 # The colours a grouping folder's tag takes on the cards it holds, one for each folder in the graph's
-# order, in turn; a job's box is no tag, the job standing in the Runs header alone (web.md §§ 2.2, 7.6).
+# order, in turn; a job's box is no tag, the job standing in the Runs header alone.
 tags = ["tag-1", "tag-2", "tag-3", "tag-4", "tag-5", "tag-6"]
-# What a page newer than its server shows as its next step, a line to copy (web.md § 9.1): the
-# server restarted, on the femkit it now runs from — each server answering it naming its own port or
-# socket.
+# What a page newer than its server shows as its next step, a line to copy: the server restarted, on
+# the femkit it now runs from — each server answering it naming its own port or socket.
 restart = "serve.restart"
 
 [app]
@@ -143,7 +142,7 @@ rows = "rows"
 value_key = "name"
 depends = []
 
-# Runs draws one job at a time (web.md § 2.4): the geometry job or one case's job.
+# Runs draws one job at a time: the geometry job or one case's job.
 [[context]]
 key = "job"
 label = "job"
@@ -159,14 +158,14 @@ first = true
 depends = ["project", "study", "engine", "machine"]
 
 # what each job's choice says beside its name: its state's word alone, its state's name being the
-# inspector's (api.md § 4.4); a job not prepared yet has none, and says its name alone
+# inspector's; a job not prepared yet has none, and says its name alone
 [context.tag]
 key = "shows"
 says = "{value}"
 
-# Each kind's icon, keyed by a node's family and its kind within it (web.md §§ 7.6, 8.1–8.2): each
-# part kind and object type as the project layout names them, each stage kind as `stages.toml`
-# names it — so the mesh recipe and the mesh stage each have their own.
+# Each kind's icon, keyed by a node's family and its kind within it: each part kind and object
+# type as the project layout names them, each stage kind as `stages.toml` names it — so the mesh
+# recipe and the mesh stage each have their own.
 [kinds.part]
 project = "folder"
 material = "layers"
@@ -203,10 +202,10 @@ read = "scan-line"
 translate = "replace"
 observe = "eye"
 
-# How a node of each family is drawn (web.md § 8.1): what the legend groups its cards by — its
-# section's look, or its kind, in its section's look — and where its card's own ports stand: rows,
-# each with its words, or one connector for each side, in and out, where every wire of that side
-# meets (web.md § 2.2). The node a graph names as its head (`heads`) is
+# How a node of each family is drawn: what the legend groups its cards by — its section's look, or
+# its kind, in its section's look — and where its card's own ports stand: rows, each with its
+# words, or one connector for each side, in and out, where every wire of that side meets. The node
+# a graph names as its head (`heads`) is
 # listed beside the canvas and never drawn. A node inside a part is a row of the part's card, or, of a
 # kind `canvas.cards` names, a small card of its own; the page names no family.
 [families.part]
@@ -223,9 +222,9 @@ ports = "rows"
 legend = "kind"
 ports = "sides"
 
-# Each block word of the vocabulary's closed list (web.md § 7.6), with the design token a block
-# showing it is colored by (§ 10.2): a block is colored by its word alone, the same in every
-# diagram; a kind is told by its icon, never a color.
+# Each block word of the vocabulary's closed list, with the design token a block showing it is
+# colored by: a block is colored by its word alone, the same in every diagram; a kind is told
+# by its icon, never a color.
 [shows]
 "up to date" = "block-up-to-date"
 "needs update" = "block-update"
@@ -249,8 +248,8 @@ color = "warning"
 icon = "info"
 color = "info"
 
-# The scheme switch (web.md § 10.2): the system's first, the default, then each scheme of theme.toml
-# by its name there. The choice is remembered in the browser alone.
+# The scheme switch: the system's first, the default, then each scheme of theme.toml by its name
+# there. The choice is remembered in the browser alone.
 [[schemes]]
 title = "System"
 icon = "monitor"
@@ -265,7 +264,7 @@ scheme = "dark"
 title = "Dark"
 icon = "moon"
 
-# The way back to the projects list, at the head of the workspace bar (web.md § 2.2; ADR 0031):
+# The way back to the projects list, at the head of the workspace bar:
 # `Projects > <project> > <workspace>` — the project shown only in a workspace that takes it.
 [breadcrumb]
 first = "Projects"
@@ -279,16 +278,14 @@ context = "project"
 [breadcrumb.titles]
 project = "Parts"
 
-# The person's theme (web.md § 10.3): what the page asks once it holds its token — what the person's
-# theme.toml changes of femkit's, as custom properties it applies after its own; its findings shown as
-# a notice.
+# The person's theme: what the page asks once it holds its token — what the person's theme.toml
+# changes of femkit's, as custom properties it applies after its own; its findings shown as a notice.
 [theme]
 operation = "config.theme"
 sheet = "css"
 
-# A file an outcome names for you to take away — a project's zip (web.md §§ 1, 8.1): the field of the
-# outcome holding the one-time address it is downloaded from, and the one holding the name it is saved
-# under.
+# A file an outcome names for you to take away — a project's zip: the field of the outcome holding the
+# one-time address it is downloaded from, and the one holding the name it is saved under.
 [download]
 address = "address"
 name = "name"
@@ -300,11 +297,11 @@ failed = "error"
 killed = "warning"
 running = "accent"
 
-# The groups a diagram's cards are told apart by at a glance (web.md § 7.6): no card is drawn inside
-# another, and no frame is drawn round any. A card of a part takes its section's colour and shape,
-# each section as the project layout names it; a card of a stage those of the section it is made
-# from, which its kind declares in stages.toml and its node gives; every card its kind's icon
-# (`[kinds]`). A section's own icon stands beside
+# The groups a diagram's cards are told apart by at a glance: no card is drawn inside another, and
+# no frame is drawn round any. A card of a part takes its section's colour and shape, each section
+# as the project layout names it; a card of a stage those of the section it is made from, which its
+# kind declares in stages.toml and its node gives; every card its kind's icon (`[kinds]`). A
+# section's own icon stands beside
 # it in the legend and the banner's counts. The shapes are a closed list: rounded, square, round,
 # double, tab, notch.
 [sections.Definitions]
@@ -337,9 +334,9 @@ colour = "section-results"
 shape = "rounded"
 icon = "gauge"
 
-# What the canvas reads of the project layout (web.md § 2.2): the object types drawn each as a small
-# card of its own in its section's look, placed and copied beside each card that uses it. The part
-# listed and never drawn is the one each graph names as its head (`heads`, web.md § 7.6).
+# What the canvas reads of the project layout: the object types drawn each as a small card of its
+# own in its section's look, placed and copied beside each card that uses it. The part listed and
+# never drawn is the one each graph names as its head (`heads`).
 [canvas]
 cards = ["definition"]
 
@@ -359,11 +356,11 @@ definition = { colour = "wire-definition", says = "a definition" }
 group = { colour = "wire-group", says = "a group" }
 
 # What a wire carrying a file a stage takes or gives is drawn in, by the file's category — the name
-# before its artifact type's `/` (web.md § 8.1): the page's tokens bind each category's colour once,
-# to every type that begins with its name and `/`. Each file type's words are its own, in
-# artifacts.toml, served as the server runs; a form a translator of the project's gives has its
-# words in that translator's file, served with the graph that draws its wire (web.md § 7.6). So a
-# file type an engine adds in a category here changes no page file and needs no rebuild.
+# before its artifact type's `/`: the page's tokens bind each category's colour once, to every type
+# that begins with its name and `/`. Each file type's words are its own, in artifacts.toml, served
+# as the server runs; a form a translator of the project's gives has its words in that translator's
+# file, served with the graph that draws its wire. So a file type an engine adds in a category here
+# changes no page file and needs no rebuild.
 [files]
 geometry = "wire-geometry"
 mesh = "wire-mesh-file"
@@ -371,8 +368,8 @@ solve = "wire-solve"
 form = "wire-form"
 observe = "wire-observables"
 
-# What the page shows before any token (web.md § 5), carried by the bundle itself: no route answers
-# before the token.
+# What the page shows before any token, carried by the bundle itself: no route answers before
+# the token.
 [gate]
 label = "access token"
 icon = "key-round"
@@ -383,9 +380,9 @@ token = "This server needs its access token: open the address `serve start` prin
 unreachable = "The server does not answer. `femkit serve status` says whether it runs."
 unreadable = "The server answered with something the page cannot read."
 
-# Where the server serves the page and its API (web.md §§ 1, 8.1): the bundle's files, the document
-# viewer, and each route of the API under its path — `{name}` a part a request fills, `{name:path}` one
-# that may hold a `/`. The page, the web adapter and its door read these alone.
+# Where the server serves the page and its API: the bundle's files, the document viewer, and each
+# route of the API under its path — `{name}` a part a request fills, `{name:path}` one that may hold a
+# `/`. The page, the web adapter and its door read these alone.
 [addresses]
 bundle = "/static/"
 documents = "/docs"
@@ -403,9 +400,9 @@ docs = "docs"
 doc = "docs/{path:path}"
 download = "download/{token}"
 
-# What the server's door answers a request it refuses (web.md § 5), by what it refuses — who may not
-# ask, a request it cannot take — and what the page's address says while the page is not built.
-# `{name}` is a value the door fills.
+# What the server's door answers a request it refuses, by what it refuses — who may not ask, a
+# request it cannot take — and what the page's address says while the page is not built. `{name}` is
+# a value the door fills.
 [door]
 not-built = "The web page is not built yet: `femkit web build` builds it."
 token = "this server needs its access token: open the address `serve start` printed, or send Authorization: Bearer <token>"
@@ -426,7 +423,7 @@ nonce = "send a nonce of {least} to {most} characters"
 plan-differs = "what this would do changed since you saw its plan: plan it again"
 streams = "at most {count} event streams are open at once"
 
-# What a command's mark says beside it, by what it does (web.md § 7.2, `effect`).
+# What a command's mark says beside it, by what it does (`effect`).
 [effects]
 reads = "only reads"
 changes = "changes something"
@@ -436,9 +433,9 @@ removes = "removes something"
 [documents]
 first = "docs/README.md"
 
-# The text editor (web.md § 9.2): each language it reads a file in, with the names of the files it
-# reads in it. A part's own file is TOML; `definitions.py` and a geometry script are Python. A file
-# named by none is plain text.
+# The text editor: each language it reads a file in, with the names of the files it reads in it. A
+# part's own file is TOML; `definitions.py` and a geometry script are Python. A file named by none
+# is plain text.
 [[editor.languages]]
 language = "toml"
 files = ["*.toml"]
@@ -447,7 +444,7 @@ files = ["*.toml"]
 language = "python"
 files = ["*.py"]
 
-# The page's own controls (web.md § 11): what a person presses that is no operation's action.
+# The page's own controls: what a person presses that is no operation's action.
 [controls.documents]
 label = "Documents"
 icon = "book-open"
@@ -601,13 +598,13 @@ label = "Reload the page"
 icon = "refresh-cw"
 help = "Load the page again from the server; your files do not change."
 
-# at the end of each workspace's header row: its document and its panels read again (web.md § 2.2)
+# at the end of each workspace's header row: its document and its panels read again
 [controls.refresh]
 label = "Refresh"
 icon = "refresh-cw"
 help = "Read this view again from your files."
 
-# The page's own sentences (web.md §§ 9.1, 11): what it says of what is no document's.
+# The page's own sentences: what it says of what is no document's.
 [says]
 loading = "Reading…"
 nothing-to-do = "Nothing to do."
@@ -638,7 +635,7 @@ edited = "edited, not saved"
 cannot-draw = "This view could not be drawn. Reload the page to try again."
 # a document's diagram the drawing library could not draw, its own message after this
 no-drawing = "This diagram could not be drawn."
-# a page newer than the server it talks to: femkit was updated under a server still running (web.md § 9.1)
+# a page newer than the server it talks to: femkit was updated under a server still running
 server-older = "This page is newer than its server: femkit was updated while the server ran. Restart it, then reload this page."
 
 # what each copy of a card says: that it is one of so many on the canvas
@@ -651,26 +648,26 @@ and = ", "
 # a word and what it is of: a control and the card it acts on, a port and the types it takes, a note
 labelled = "{label}: {value}"
 # what the legend calls a wire in the plain wire colour: one carrying more than one type at once, as
-# one between two stages may (web.md § 2.2)
+# one between two stages may
 several = "more than one kind"
 
-# What the page says in a list of sentences (web.md §§ 7.1, 8.1, 9.2): a wire clicked, a help's place
-# in the manual. Each is said by the first template of its list whose every placeholder it holds a
-# value for — a field of the vocabulary's `Wire` or `Chapter`; a wire's ends by what a person calls
-# them, the part that names for `{target}` — so the last of each names only what every one holds. A
-# port's words are its node's, never a sentence of the page's (web.md § 7.6).
+# What the page says in a list of sentences: a wire clicked, a help's place in the manual. Each is
+# said by the first template of its list whose every placeholder it holds a value for — a field of
+# the vocabulary's `Wire` or `Chapter`; a wire's ends by what a person calls them, the part that
+# names for `{target}` — so the last of each names only what every one holds. A port's words are its
+# node's, never a sentence of the page's.
 [sentences]
 wire = [
     "{target} names {source_port} of {source} at {key}",
     "{target} names {type} {source} at {key}",
     "{target} takes {type} from {source}",
 ]
-# a help's place in the manual (web.md § 7.1): each placeholder a field of its chapter (`Chapter`) —
-# `{title}` the chapter's, `{section}` the section's heading where the help names one
+# a help's place in the manual: each placeholder a field of its chapter (`Chapter`) — `{title}` the
+# chapter's, `{section}` the section's heading where the help names one
 manual = ["manual: {title}, {section}", "manual: {title}"]
 
-# The keys the page answers, each bound to the page's command it runs (web.md § 8.1): an element says
-# what it does on a command, never which key it answers.
+# The keys the page answers, each bound to the page's command it runs: an element says what it does
+# on a command, never which key it answers.
 [[shortcuts]]
 key = "Escape"
 command = "cancel"
@@ -697,9 +694,9 @@ key = " "
 command = "select"
 help = "Select the card the keyboard is on."
 
-# The action machine (web.md § 9.1): one closed table every action runs by, in every view — each state
-# with what it shows and the page's controls it offers, and each move: from a state, told an event,
-# to a state. The page runs it as it is written; a move not written does not happen.
+# The action machine: one closed table every action runs by, in every view — each state with what it
+# shows and the page's controls it offers, and each move: from a state, told an event, to a state. The
+# page runs it as it is written; a move not written does not happen.
 [action]
 start = "idle"
 
@@ -815,8 +812,8 @@ from = "running"
 on = "lost"
 to = "lost"
 
-# a plan answered: shown; its questions asked, then planned again (api.md § 3.1); nothing to do,
-# applied at once
+# a plan answered: shown; its questions asked, then planned again; nothing to do, applied
+# at once
 [[action.transitions]]
 from = "planning"
 on = "planned"

@@ -1,9 +1,8 @@
-// The page state (web.md § 9.1): one store — the context, the workspace, the selection, the open
-// drawer — the first three mirrored in the address's fragment both ways. A change of context or
-// workspace is a history entry; a selection replaces the current one. Nothing is applied from an
-// address, and an action is never in one. Which keys are the context, and what depends on what, are
-// the declaration's (§ 8.1): a context changed clears every context that depends on it, and the
-// selection.
+// The page state: one store — the context, the workspace, the selection, the open drawer — the
+// first three mirrored in the address's fragment both ways. A change of context or workspace is a
+// history entry; a selection replaces the current one. Nothing is applied from an address, and an
+// action is never in one. Which keys are the context, and what depends on what, are the
+// declaration's: a context changed clears every context that depends on it, and the selection.
 
 import type { ContextPart } from "../generated/schemas";
 import bundle from "../generated/bundle.json";

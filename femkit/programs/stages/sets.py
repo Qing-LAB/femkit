@@ -1,7 +1,7 @@
-"""A run of sets (jobs.md § 5.6), the earlier tool's run of points: the one rule of a set's word, the
-take-over of the sets done in the newest run, and the run's own records from its sets. A set's
-words, the code of a run short of done and its sentence are `documents`', which the status of a loop
-the engine runs says too.
+"""A run of sets, the points of a case's loop: the one rule of a set's word, the take-over of
+the sets done in the newest run, and the run's own records from its sets. A set's words, the code of
+a run short of done and its sentence are `documents`', which the status of a loop the engine runs
+says too.
 
     python <zip> stages/sets.py take --prefix PREFIX --writes SETS [--cold] RECORDS NAME ...
     python <zip> stages/sets.py close --writes SETS RECORDS NAME ...
@@ -34,9 +34,9 @@ started. A set short of done is failed, not done or not run. It is read here onl
 goes, by its close and its monitor; in a run that is over, a set started and not ended is failed
 (`set.toml`).
 
-A program run in a job (framework.md § 1): the standard library, and `documents` and the message
-renderer with it, only. femkit's control process reads a set's word by `set.toml` itself, through
-the run door (`jobs.runs.set_word`).
+A program run in a job: the standard library, and `documents` and the message renderer with it,
+only. femkit's control process reads a set's word by `set.toml` itself, through the run
+door (`jobs.runs.set_word`).
 """
 
 import argparse
@@ -65,7 +65,7 @@ def word(folder: str, *, started: str, ended: str, checked: str, outputs: str,
          before: str) -> tuple[str, Sentence | None]:
     """A set's word, by the first of its rows that holds, from its records in ``folder``, each by its
     name; and why, for a set short of done or running — for one stopped before its command by what ran
-    before it, that program's own reason, its `before.json` (jobs.md §§ 2, 5.1)."""
+    before it, that program's own reason, its `before.json`."""
     end = record(os.path.join(folder, ended), documents.ENDED)
     if end is None and os.path.exists(os.path.join(folder, ended)):
         return documents.SET_FAILED, say("its {ended} does not read: it stopped before its end", ended=ended)

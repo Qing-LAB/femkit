@@ -2,8 +2,8 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Icon } from "./Icon";
 import "./Button.css";
 
-// A press (web.md § 9.2): primary for what changes things, quiet for what only reads or is the
-// page's own, danger for what removes. Its name is its words; a tooltip is never its name.
+// A press: primary for what changes things, quiet for what only reads or is the page's
+// own, danger for what removes. Its name is its words; a tooltip is never its name.
 
 export type Tone = "primary" | "quiet" | "danger";
 

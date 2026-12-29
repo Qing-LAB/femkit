@@ -1,7 +1,6 @@
-"""The reading of a case's observables, `result show`'s and `result compare`'s one reader (models.md
-§§ 10.1, 11.1), and the pairing of two engines' readings of a study's cases, `result compare`'s: what
-the results' operations stand on, below them, so the operations module serves the surfaces alone
-(framework.md § 5).
+"""The reading of a case's observables, `result show`'s and `result compare`'s one reader, and the
+pairing of two engines' readings of a study's cases, `result compare`'s: what the results' operations
+stand on, below them, so the operations module serves the surfaces alone.
 
 A case's observables are its observe stage's newest finished run's file, `observables.nc`, read by
 the one reader of the one store (`schema.read_record`) on the one typed model of a stored variable
@@ -11,8 +10,8 @@ output it gives read by the one reader, and the solve each reads, the stage it t
 the run-status record `stages.toml` declares — whether it converged, in the run layer's one word
 for it. A stage not
 finished is held with its state alone; a file that does not read, with the finding that says why,
-`unreadable` (models.md § 13). Two engines' readings are paired by the case's ID and the part, in the
-first engine's order: one study, one case, two engines' solves, never two studies.
+`unreadable`. Two engines' readings are paired by the case's ID and the part, in the first engine's
+order: one study, one case, two engines' solves, never two studies.
 """
 
 from __future__ import annotations
@@ -39,11 +38,9 @@ from femkit.workflow.graph import Derived, Made
 
 
 class ObservedAttributes(schema.Model):
-    """What a case's observables' file says of itself (models.md §§ 3, 10.1): its shape and its
-    provenance."""
+    """What a case's observables' file says of itself: its shape and its provenance."""
 
-    schema_: Literal[OBSERVED] = Field(alias="schema", description="the shape of the file",
-                                             json_schema_extra={"doc": "models.md § 2"})
+    schema_: Literal[OBSERVED] = Field(alias="schema", description="the shape of the file")
     study: str = Field(description="the study")
     point: str = Field(description="the case's point: its values of the axes that make cases, never its ID")
     engine: str = Field(description="the engine whose solve it reads")
@@ -53,8 +50,8 @@ class ObservedAttributes(schema.Model):
 
 class Observed(StoredFile):
     """`observables.nc`, a case's observables, read by the one reader on the one typed model of a
-    stored variable (models.md §§ 3, 10.1): each observable, and each coordinate of the dimensions it
-    lies over, by its name — every dimension of an observable with a coordinate along it."""
+    stored variable: each observable, and each coordinate of the dimensions it lies over, by its name
+    — every dimension of an observable with a coordinate along it."""
 
     EVERY_DIMENSION: ClassVar[bool] = True
 
@@ -63,19 +60,17 @@ class Observed(StoredFile):
 
 def unreadable(stage: Made, file: Path, why: Any) -> Issue:
     """The finding that a file a result reads does not read, `unreadable`, at the observe stage that
-    read it (models.md § 13): the file, and why — its reader's reason, ``why``; none where it is not
-    there."""
+    read it: the file, and why — its reader's reason, ``why``; none where it is not there."""
     return Issue(severity="warning", code="unreadable", subject=str(stage.address),
                  sentence=say("{file} does not read: {why}", file=file, why=why or say("it is not there")))
 
 
 @dataclass(frozen=True)
 class Reading:
-    """One observe stage of one case in one engine, as the one reader reads it (models.md § 11.1):
-    what `result show` shows and `result compare` pairs. The case; its stage; how it is seen; for a
-    finished one, its newest run, whether its solve converged, and each output it gives, read by the
-    one reader on its typed model — or, where one does not read, the finding that says why,
-    `unreadable` (models.md § 13)."""
+    """One observe stage of one case in one engine, as the one reader reads it: what `result show`
+    shows and `result compare` pairs. The case; its stage; how it is seen; for a finished one, its
+    newest run, whether its solve converged, and each output it gives, read by the one reader on its
+    typed model — or, where one does not read, the finding that says why, `unreadable`."""
 
     case: cases.MadeCase
     stage: Made
@@ -122,9 +117,9 @@ def _converged(ctx: Context, seen: states.Seen) -> flow.Converged:
 
 @dataclass(frozen=True)
 class Paired:
-    """Two engines' readings of a study's cases, paired (models.md § 11.1): where each stage of
-    either lies in the machine's run folder, by its address; and, for each case by its ID, each of its
-    observe stages read in A, the engine named first, beside the same stage read in B, in A's order."""
+    """Two engines' readings of a study's cases, paired: where each stage of either lies in the
+    machine's run folder, by its address; and, for each case by its ID, each of its observe stages
+    read in A, the engine named first, beside the same stage read in B, in A's order."""
 
     placed: Mapping[str, Placed]
     cases: Mapping[str, list[tuple[Reading, Reading]]]

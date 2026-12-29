@@ -1,5 +1,5 @@
-"""The one store (models.md § 3; framework.md §§ 1.1, 5), whole: its vocabulary, its rule of
-coordinates, the one check of a typed value, its one writer and its one reader.
+"""The one store, whole: its vocabulary, its rule of coordinates, the one check of a typed
+value, its one writer and its one reader.
 
 **The check** (`checked`) holds a returned value to its declaration — a definition's or an
 observable's alike: a plain number of its declared type — an `int` a whole number, however returned
@@ -9,49 +9,48 @@ declared over named dimensions, an xarray DataArray of its type over exactly tho
 coordinate for each and no other — xarray keeps one a selection leaves, `y` after `.sel(y=0.5)` —
 every value finite. Never its physical dimension: that is the person's promise, written as its
 unit. What does not hold is `Failed`, with the line of the person's file and why, a sentence made by
-the message renderer: the value as Python writes it (`returned`), cut at its one length (core.md
-§ 12). Before a part's file is written, `one_set` holds its observables to one set of coordinates
-along each dimension two of them lie over (models.md § 5.2): xarray, left to itself, joins them and
-fills the gaps with NaN.
+the message renderer: the value as Python writes it (`returned`), cut at its one length. Before a
+part's file is written, `one_set` holds its observables to one set of coordinates along each
+dimension two of them lie over: xarray, left to itself, joins them and fills the gaps with NaN.
 
 **The check of a standard form** (`formed`) holds a dataset a parser's read or a translator returns
-to the `form` of its form's row (workflow.md §§ 2.2, 2.4) — in `artifacts.toml`, or under the
-translator's `gives`: its dimension, its coordinates with their units — an optional one where
-present — each variable its `form` states, over the dimension in its unit; where its values lie in
-groups, the coordinate of the groups' names and the membership over the dimension and the groups;
-each other variable over the dimension with its `units`, at least one where its `form` states no
-variable; every value finite.
+to the `form` of its form's row — in `artifacts.toml`, or under the translator's `gives`: its
+dimension, its coordinates with their units — an optional one where present — each variable its
+`form` states, over the dimension in its unit; where its values lie in groups, the coordinate of
+the groups' names and the membership over the dimension and the groups; each other variable over
+the dimension with its `units`, at least one where its `form` states no variable; every
+value finite.
 
-**The vocabulary** (models.md § 3, "One vocabulary"): the names the store writes its attributes
-under — `UNITS`, `DECLARED_UNIT`, `LONG_NAME`, `DECLARED_TYPE`, `COORDINATES`, `SCHEMA` — have their
-one home here; every reader reads by them, and femkit's process builds what the writer is handed by
-them. Beside them, the one rule of which variables are coordinates (`coordinates`) and of the
-coordinates along each dimension of a variable (`along`), by the CF conventions; and the one walk of
-an array as the reader gives it, nested lists, point by point with its coordinates there (`points`).
+**The vocabulary**: the names the store writes its attributes under — `UNITS`, `DECLARED_UNIT`,
+`LONG_NAME`, `DECLARED_TYPE`, `COORDINATES`, `SCHEMA` — have their one home here; every reader reads
+by them, and femkit's process builds what the writer is handed by them. Beside them, the one rule of
+which variables are coordinates (`coordinates`) and of the coordinates along each dimension of a
+variable (`along`), by the CF conventions; and the one walk of an array as the reader gives it,
+nested lists, point by point with its coordinates there (`points`).
 
 **The writer** (`write`, and `write_dataset` for a standard form, under its set's folder by
 `write_form`) keeps every declared output
-femkit keeps as netCDF, through xarray, inside the environment that computed it (models.md § 3,
-"One store"): each variable over its named dimensions with the attributes it is handed, a table by
-the vocabulary's names, and its `declared_type`; each coordinate with its own; each variable's
-`coordinates` written by itself, in the order it is handed them — xarray, left to choose, writes them
-in alphabetical order; the file its `schema` and its provenance as global attributes, as the caller
-hands them. It writes to a name beside the file and renames it in, whole, leaving nothing where it
-cannot write. It runs in a process of its own with one thread, so it holds no lock.
+femkit keeps as netCDF, through xarray, inside the environment that computed it: each variable over
+its named dimensions with the attributes it is handed, a table by the vocabulary's names, and its
+`declared_type`; each coordinate with its own; each variable's `coordinates` written by itself, in
+the order it is handed them — xarray, left to choose, writes them in alphabetical order; the file its
+`schema` and its provenance as global attributes, as the caller hands them. It writes to a name
+beside the file and renames it in, whole, leaving nothing where it cannot write. It runs in a process
+of its own with one thread, so it holds no lock.
 
 **The reader** (`read`) is handed a file's bytes, which `persist` read — only `persist` opens a file
-in the control process (framework.md § 1, rule 1) — and gives its contents as plain data, through
-netCDF4, which needs no xarray: `{"attributes": {...}, "variables": {name: {"dimensions": [...],
-"attributes": {...}, "values": [...]}}}`, each value a plain number of its stored type, a complex one
-by netCDF4's complex convention. It holds the one lock around the netCDF-C library while it reads
-(`LOCK`, core.md § 4), so no two threads of femkit's process, the web server's, are inside the library
-at once. Each file's model names it as its reader (`StoredFile.READER`, models.md § 3), and
-`schema.read_record` hands it the bytes and validates what it gives into that model.
+in the control process — and gives its contents as plain data, through netCDF4, which needs no
+xarray: `{"attributes": {...}, "variables": {name: {"dimensions": [...], "attributes": {...},
+"values": [...]}}}`, each value a plain number of its stored type, a complex one by netCDF4's complex
+convention. It holds the one lock around the netCDF-C library while it reads (`LOCK`), so no two
+threads of femkit's process, the web server's, are inside the library at once. Each file's model
+names it as its reader (`StoredFile.READER`), and `schema.read_record` hands it the bytes and
+validates what it gives into that model.
 
-Standard library only at import, and the message renderer (framework.md §§ 1, 1.1): xarray, which
-only the environments it writes in provide, is imported where it writes or checks an array; netCDF4
-where it reads, and numpy in each function that uses it, for femkit's start-up time. So it travels with every program that writes the store, and femkit's own process imports it
-by the same name.
+Standard library only at import, and the message renderer: xarray, which only the environments it
+writes in provide, is imported where it writes or checks an array; netCDF4 where it reads, and numpy in
+each function that uses it, for femkit's start-up time. So it travels with every program that writes
+the store, and femkit's own process imports it by the same name.
 """
 
 from __future__ import annotations
@@ -68,27 +67,27 @@ from femkit.core.sentence import Sentence, returned, say
 #: How each declared type is held in a file of the store: netCDF's 64-bit integer, its double, and
 #: netCDF4's complex convention.
 DTYPES = {"int": "i8", "float": "f8", "complex": "c16"}
-#: The names the store writes its attributes under, their one home (models.md § 3, "One vocabulary"):
-#: a file's shape, which its reader checks (core.md § 4); a variable's `units`, the unit its values are
-#: in — SI, spelt as `Units.coherent` spells it — and `declared_unit`, the unit it was declared in; a
-#: value's description, `long_name`, and its declared type, `declared_type`; and, by the CF
-#: conventions, the coordinates a variable lies on beside its dimensions' own, `coordinates`.
+#: The names the store writes its attributes under, their one home: a file's shape, which its reader
+#: checks; a variable's `units`, the unit its values are in — SI, spelt as `Units.coherent` spells it
+#: — and `declared_unit`, the unit it was declared in; a value's description, `long_name`, and its
+#: declared type, `declared_type`; and, by the CF conventions, the coordinates a variable lies on
+#: beside its dimensions' own, `coordinates`.
 SCHEMA = "schema"
 UNITS, DECLARED_UNIT = "units", "declared_unit"
 LONG_NAME, DECLARED_TYPE = "long_name", "declared_type"
 COORDINATES = "coordinates"
 #: A file of the one store — a study's kept definitions, a case's observables, what an output
-#: translator gives — is netCDF, and named so (models.md § 3).
+#: translator gives — is netCDF, and named so.
 SUFFIX = ".nc"
 #: Held around every call into the netCDF-C library in a process, so no two threads — the web
-#: server's — are inside it at once (core.md § 4): its reader holds it; its writer runs in a process
-#: of its own with one thread.
+#: server's — are inside it at once: its reader holds it; its writer runs in a process of its own
+#: with one thread.
 LOCK = threading.Lock()
 
 
 class Failed(Exception):
     """A returned value that does not hold to its declaration: the line of the person's file, and
-    why, a sentence (core.md § 12)."""
+    why, a sentence."""
 
     def __init__(self, line: int | None, reason: Sentence):
         super().__init__(reason)
@@ -102,7 +101,7 @@ def checked(kind: str, value: Any, line: int | None, dims: Mapping[str, Any] | N
     `Failed`, saying what it is instead, at ``line``."""
     if dims:
         return _array(kind, value, line, dims)
-    # inside: start-up time, femkit's start importing this module (framework.md § 1.1, rule 1)
+    # inside: start-up time, femkit's start importing this module
     import numpy
     real = (float, numpy.floating, int, numpy.integer)       # a whole number is a float's value too
     if kind in ("int", "float") and isinstance(value, real) and not isinstance(value, (bool, numpy.bool_)):
@@ -160,9 +159,9 @@ def _array(kind: str, value: Any, line: int | None, dims: Mapping[str, Any]) -> 
 def one_set(arrays: Mapping[str, Any]) -> list[tuple[str, Sentence]]:
     """Each observable of ``arrays`` — a part's, by its name, each a number or an xarray DataArray
     over the loop's dimensions and its own — that lies over a dimension an earlier one lies over with
-    other coordinates along it, and why, naming both and the dimension (models.md § 5.2): one file
-    holds one set of coordinates along each dimension, and xarray, left to itself, would join them
-    and fill the gaps with NaN. None where they agree."""
+    other coordinates along it, and why, naming both and the dimension: one file holds one set of
+    coordinates along each dimension, and xarray, left to itself, would join them and fill the
+    gaps with NaN. None where they agree."""
     # inside: xarray only the environment a run enters provides, and femkit's own process imports this
     # module too; numpy for start-up time, femkit's start importing this module
     import numpy
@@ -185,21 +184,19 @@ def one_set(arrays: Mapping[str, Any]) -> list[tuple[str, Sentence]]:
 
 
 def coordinates(dims: Mapping[str, Any], attributes: Mapping[str, Mapping[str, Any]]) -> set[str]:
-    """Each variable of a file that is a coordinate, by the CF conventions (models.md § 3): one a
-    dimension of the file is named as, or one another variable's `coordinates` names — ``dims`` each
-    variable's dimensions, ``attributes`` its attributes, each by its name. The one rule every
-    reader takes."""
+    """Each variable of a file that is a coordinate, by the CF conventions: one a dimension of the
+    file is named as, or one another variable's `coordinates` names — ``dims`` each variable's
+    dimensions, ``attributes`` its attributes, each by its name. The one rule every reader takes."""
     over = {str(d) for held in dims.values() for d in held}
     named = {n for a in attributes.values() for n in str(a.get(COORDINATES, "")).split()}
     return {n for n in dims if n in over or n in named}
 
 
 def along(name: str, dims: Mapping[str, Any], attributes: Mapping[str, Mapping[str, Any]]) -> list[list[str]]:
-    """The coordinates along each dimension of the variable ``name``, in its dimensions' order
-    (models.md § 3): that dimension's own, where the file has one; else each coordinate its
-    `coordinates` names that lies along that dimension alone, in the order it lists them — a group
-    stepping together's axes, in the order `[together]` lists them. An empty list for a dimension
-    with none."""
+    """The coordinates along each dimension of the variable ``name``, in its dimensions' order:
+    that dimension's own, where the file has one; else each coordinate its `coordinates` names
+    that lies along that dimension alone, in the order it lists them — a group stepping together's
+    axes, in the order `[together]` lists them. An empty list for a dimension with none."""
     named = str(attributes.get(name, {}).get(COORDINATES, "")).split()
     return [[str(d)] if d in dims else [n for n in named if [str(x) for x in dims.get(n, ())] == [str(d)]]
             for d in dims[name]]
@@ -231,8 +228,8 @@ def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Map
     name — its `type`, its `values` (a list along its `dims`, or a DataArray), its `attributes`, a
     table by the vocabulary's names, with its `declared_type` beside them; and, for a DataArray,
     `coordinates`, each coordinate by its name with its attributes, put on it, those its dimensions
-    are not named as written as its `coordinates` in the order they are handed (models.md § 3) — and
-    ``attributes``, its `schema` and its provenance, as the file's own."""
+    are not named as written as its `coordinates` in the order they are handed — and ``attributes``,
+    its `schema` and its provenance, as the file's own."""
     # inside: xarray only the environment a run enters provides, and femkit's own process imports this
     # module too; numpy for start-up time, femkit's start importing this module
     import numpy
@@ -261,8 +258,8 @@ def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Map
 
 
 def formed(dataset: Any, form: Mapping[str, Any]) -> Sentence | None:
-    """Why ``dataset`` is not of the standard form ``form`` declares, a sentence, or None
-    (workflow.md § 2.4)."""
+    """Why ``dataset`` is not of the standard form ``form`` declares, a sentence,
+    or None."""
     # inside: xarray only the environment a run enters provides, and femkit's own process imports this
     # module too; numpy for start-up time, femkit's start importing this module
     import numpy
@@ -320,8 +317,8 @@ def write_dataset(path: str, dataset: Any, attributes: Mapping[str, Any]) -> Non
 
 def write_form(set_name: str | None, file: str, dataset: Any, attributes: Mapping[str, Any]) -> str:
     """One set's standard form, ``dataset`` written as ``file`` with ``attributes`` (`write_dataset`),
-    under its set's folder, ``set_name``, where the case has a loop (jobs.md § 5.6): the file written,
-    by its path. What the read and a translate stage write alike (workflow.md § 2.4)."""
+    under its set's folder, ``set_name``, where the case has a loop: the file written, by its path.
+    What the read and a translate stage write alike."""
     written = os.path.join(set_name, file) if set_name else file
     os.makedirs(os.path.dirname(written) or ".", exist_ok=True)
     write_dataset(written, dataset, attributes)
@@ -329,11 +326,11 @@ def write_form(set_name: str | None, file: str, dataset: Any, attributes: Mappin
 
 
 def read(data: bytes, name: str = "") -> dict[str, Any]:
-    """A file of the one store, handed as its bytes, ``name`` the file's own, as plain data
-    (models.md § 3): its global attributes, and each variable's dimensions, attributes and values, each
-    value a plain number of its stored type, an attribute a numpy number gave as its value — read
-    through netCDF4, without xarray, under `LOCK`. An `OSError` where the bytes are no netCDF."""
-    # inside: start-up time, femkit's start importing this module (framework.md § 1.1, rule 1)
+    """A file of the one store, handed as its bytes, ``name`` the file's own, as plain data: its global
+    attributes, and each variable's dimensions, attributes and values, each value a plain number of its
+    stored type, an attribute a numpy number gave as its value — read through netCDF4, without xarray,
+    under `LOCK`. An `OSError` where the bytes are no netCDF."""
+    # inside: start-up time, femkit's start importing this module
     import netCDF4
     import numpy
     with LOCK, netCDF4.Dataset(name or f"store{SUFFIX}", memory=data, auto_complex=True) as ds:

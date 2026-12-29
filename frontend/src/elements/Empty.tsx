@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 import "./Empty.css";
 
-// What to do first, where there is nothing to show yet (web.md § 9.2): its words are the
-// declaration's or the server's.
+// What to do first, where there
+// is nothing to show yet: its
+// words are the declaration's or
+// the server's.
 
 export function Empty({ icon, title, children }: { icon?: string; title: ReactNode; children?: ReactNode }) {
   return (

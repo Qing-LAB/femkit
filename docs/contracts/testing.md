@@ -19,7 +19,7 @@ and the states it reports
 | A basic or web test cannot reach the person's home, a package manager, a scheduler or a solver. Each of these is a **tripwire** that fails the test | 2.1 |
 | **Canaries** measure the outcome. A run fails if its processes wrote into the person's home, or if it changed their link, environments, manager or checkout. A web worker fails if it ends with a server its tests started still running | 2.2 |
 | No test input is **typed-in output** of a solver, manager or scheduler. Output is read where it is printed, in the field and engine tiers | 2.1 |
-| A test exists only by naming the **failure it catches** that nothing else would. Its first lines say so, and say which contract owns the rule | 3 |
+| A test exists only by naming the **failure it catches** that nothing else would. Its first lines say so, and the rule it holds, in plain words | 3 |
 | Tests assert **results through the API**, never text grepped from source or a rendered file | 3 |
 | Scientific validation tests are **protected**: their design may change, their existence may not | 3 |
 | **The discipline** is seven rules: only through the runner; always spread; the run fits the moment; no waiting; results from the log; every log kept; one run per checkout | 4 |
@@ -346,9 +346,9 @@ run, naming what changed:
 - **Admission.** A test names a failure it would catch that no other test,
   type or validator already makes impossible. Unifying an API should remove
   tests, not add them.
-- **First lines.** Its docstring states that failure, and the contract
-  section owning the rule. A rule no contract states is not tested. It is
-  first written into its contract, or dropped.
+- **First lines.** Its docstring states that failure and the rule it holds,
+  in plain words. A rule no contract states is not tested. It is first
+  written into its contract, or dropped.
 - **Tests check the API.** A test asserts on what an operation returns, the
   records and files it writes, and the outcome of running what it
   generated. It does so through the interfaces femkit offers, never by
@@ -506,7 +506,7 @@ by `femkit web test`.
   the suite otherwise runs on, and nothing is activated in the person's
   shell (§ 1; [`envs.md`](envs.md) § 3.7).
 - The runner itself never enters an environment. It runs where it is
-  started, and its docstring names this section for this.
+  started.
 - A pytest plugin, `tools/progress_plugin.py`, writes the log.
 
 What the runner keeps one log and one lock for is a **tier run**. A tier run

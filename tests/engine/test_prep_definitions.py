@@ -1,12 +1,11 @@
-"""`study prep`'s definitions step and its readers, against the person's installed `model_prep`
-(models.md § 3; workflow.md §§ 3, 7, 10; testing.md § 1): the definitions' program writes a
-study's kept values through the one store's writer, by xarray, which only `model_prep` holds — so
-these run in the engine tier, on the person's word, in the person's own named environments. Each
-test keeps its own six directories, and a record of this machine of its own listing the environments
-the study's stages run in — `gmsh`, the engine's, `toolbox` — each with a fingerprint of the
-test's, as a probe writes it; no stage runs. A run of the program is told by femkit's cache, where each run's values
-are kept by the SHA-256 of what they rest on (models.md § 3): a file there not written again is a
-run not made again."""
+"""`study prep`'s definitions step and its readers, against the person's installed `model_prep`: the
+definitions' program writes a study's kept values through the one store's writer, by xarray, which only
+`model_prep` holds — so these run in the engine tier, on the person's word, in the person's own named
+environments. Each test keeps its own six directories, and a record of this machine of its own listing
+the environments the study's stages run in — `gmsh`, the engine's, `toolbox` — each with a fingerprint
+of the test's, as a probe writes it; no stage runs. A run of the program is told by femkit's cache,
+where each run's values are kept by the SHA-256 of what they rest on: a file there not written again is
+a run not made again."""
 
 from __future__ import annotations
 
@@ -25,7 +24,7 @@ from femkit.core.errors import PlanStale
 from femkit.jobs import record
 
 FINGERPRINT = "f" * 64
-#: The engine these tests prepare the study for: prep and `study flow` take one (models.md § 11.1).
+#: The engine these tests prepare the study for: prep and `study flow` take one.
 ENGINE = "elmer"
 #: The environments the study's stages run in for it, as the machine record lists them.
 STAGED = ("gmsh", ENGINE, "toolbox")
@@ -76,14 +75,7 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
     with every value, each read back by the one store's reader, its plan one step, and when they were computed,
     `date_created`, a moment as femkit writes one; if a case does not hold the value it got, its
     script's input among them; or if a second prep writes the values again though nothing they rest
-    on changed — the moment they were computed none of it (models.md § 3: "That step keeps their
-    values for its study"; "Prep computes every point of the study's cases and every set of their
-    loops"; "when they were computed, `date_created` … None of it is ever compared";
-    "A plan runs them once, cached in femkit's cache by what they rest on"; "Each case records the
-    values it got. That record is the one source of a case's values, a geometry script's included";
-    § 5.3: a case holds of its component "the values its script reads, as femkit's static reader finds
-    them";
-    workflow.md § 7)."""
+    on changed — the moment they were computed none of it."""
     from femkit.models import definitions
     with open(laplace / "studies" / "potential_distribution.toml", "a") as f:   # the bias, each case's loop
         f.write('\n[axes."project:definitions.bias"]\nvalues = [1, 2]\nunit = "V"\n')
@@ -110,9 +102,8 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
 def test_a_changed_definitions_py_makes_the_apply_stale_and_the_apply_computes_nothing(laplace):
     """Fails if `definitions.py` changed between `study prep`'s plan and its apply does not refuse the
     apply as stale, `PlanStale`, before anything is written, or the apply runs the definitions again
-    to find out (api.md § 3: "`observe` never runs either of them"; workflow.md § 7). Its basis holds
-    the file by its SHA-256, read without running it; femkit's cache keeps each run of the definitions'
-    program, so a run made again is seen there."""
+    to find out. Its basis holds the file by its SHA-256, read without running it; femkit's cache keeps
+    each run of the definitions' program, so a run made again is seen there."""
     op, plan, c = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
     ran = runs_kept()
     kit.rewrite(laplace / "definitions.py", "return defs.side / 2", "return defs.side / 4")
@@ -126,9 +117,7 @@ def test_kept_values_rest_on_each_zip_module_definitions_py_imports(laplace):
     """Fails if the study's kept values, computed by a function of `definitions.py` that calls a module
     of the project's own zip module, still read as in sync once that module changes — so prep would
     use the old values without saying so — or prep does not compute them again, the new value reaching
-    the cases (models.md § 3: what the kept values rest on, "the SHA-256 of `definitions.py`, the script
-    that computed them, said once, and of each zip module of the project's it imports"; "a stale file
-    is never used silently"; § 2: a zip module of `modules/`)."""
+    the cases."""
     from femkit.models import definitions
     kit.zip_module(laplace, "helpers", {"helpers.py": "def halved(x):\n    return x / 2\n"})
     kit.rewrite(laplace / "definitions.py", "import numpy as np\n", "import numpy as np\nimport helpers\n")
@@ -156,9 +145,7 @@ def test_readers_take_computed_values_kept_in_sync_and_otherwise_the_cases_wait(
     """Fails if `study flow`, `case list` or `study list` runs a function, takes a computed value
     whose kept SHA-256s are not those of now, or makes a case resting on one not kept without a
     finding saying its stages wait for `study prep` — never a value used silently; or if a second
-    `study prep`, the definitions unchanged, computes them again (models.md § 3: "Every other reader
-    takes a computed value from the kept values, where those are in sync"; workflow.md § 3; the
-    person, 2026-12-04: "kept values recompute only when definitions change")."""
+    `study prep`, the definitions unchanged, computes them again."""
     def flow():
         return kit.run("study.flow", project="laplace_square", study="potential_distribution", engine=ENGINE)
 
@@ -183,10 +170,7 @@ def test_readers_take_computed_values_kept_in_sync_and_otherwise_the_cases_wait(
 def test_a_saves_plan_names_the_computed_definitions_the_change_computes_again_and_runs_none(laplace):
     """Fails if a change to what a study's kept computed values rest on — the `[definitions]` table
     — does not name, before it writes, the computed definitions the next `study prep` computes again
-    and the cases that wait for it, or runs a function of `definitions.py` to find out (workflow.md
-    § 10, "Quick": "It runs no tool: no script, no mesher, no solver, and no function of
-    `definitions.py`. It takes the computed values as they are kept, and names those the change will
-    compute again"; models.md § 3)."""
+    and the cases that wait for it, or runs a function of `definitions.py` to find out."""
     kit.apply("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
     ran = runs_kept()
     held = (laplace / "project.toml").read_text()
@@ -201,7 +185,7 @@ def test_a_saves_plan_names_the_computed_definitions_the_change_computes_again_a
     assert runs_kept() == ran
 
 
-#: A mesh size axis whose values a function of `definitions.py` returns, in SI (models.md §§ 3, 5.1).
+#: A mesh size axis whose values a function of `definitions.py` returns, in SI.
 SIZES = ('[axes."mesh:uniform:size"]\nfunction = "sizes"\n',
          "\n\ndef sizes():\n    return [defs.side / 10, defs.side / 20]\n")
 
@@ -211,10 +195,7 @@ def test_an_axis_takes_its_values_from_its_function(laplace):
     or does not make a case at each value the function returns, from the constants as written, each
     in SI as the function returned it — the side's tenth and twentieth, 1/10 m and 1/20 m exactly —
     or if those values are not kept with the computed definitions, the axis by its address along a
-    dimension of its own (models.md § 5.1: "In place of `values`, an axis may state `function`: the
-    name of the function in the project's `definitions.py` that returns them, as a list of plain
-    numbers in SI, computed at prep"; § 3: "An axis's values from its `function` are kept with
-    them, each axis by its address, a variable along a dimension of its own, in SI")."""
+    dimension of its own."""
     from femkit.models import definitions
     study = laplace / "studies" / "potential_distribution.toml"
     text = study.read_text()

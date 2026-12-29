@@ -1,9 +1,8 @@
-# The states of a part of a project (projects.md § 8), observed from the facts
-# femkit/projects/state.py gathers and names: `loads`, its file loads; `errors`, an error on it —
-# a warning or a note changes no state, one predicate with what refuses prep; `uses_errors`, for a
-# study, an error on a part it uses, on an observables part that reads it or on a translator that
-# serves it, or an observables part that does not load — the same predicate, on that part. The first
-# rule that holds gives the state.
+# The states of a part of a project, observed from the facts femkit/projects/state.py gathers and
+# names: `loads`, its file loads; `errors`, an error on it — a warning or a note changes no state,
+# one predicate with what refuses prep; `uses_errors`, for a study, an error on a part it uses, on
+# an observables part that reads it or on a translator that serves it, or an observables part that
+# does not load — the same predicate, on that part. The first rule that holds gives the state.
 
 # The heading the next steps the parts' states allow stand under: each a study's prep.
 heading = "prep a study"
@@ -30,23 +29,22 @@ when = "uses_errors"
 state = "complete"
 when = "otherwise"
 
-# Each state's word, the one a part's block shows (web.md § 7.6): a part to fix needs attention, and
-# so does a study that it stops (`uses_errors`); the error stays on the part that has it.
+# Each state's word, the one a part's block shows: a part to fix needs attention, and so does a
+# study that it stops (`uses_errors`); the error stays on the part that has it.
 [shows]
 unloadable = "needs attention"
 errors = "needs attention"
 uses_errors = "needs attention"
 complete = "up to date"
 
-# What each state allows (projects.md § 8): a study with no error whose cases `study prep` can
-# make, its prep — the part's `{study}`, which only such a study gives; a key the subject leaves
-# unset is left out, and an action whose operation then lacks a value it requires is no step for it
-# (core.md § 7) — asking the engine that solves it, one of those that can solve the study, which
-# prep requires (workflow.md § 7) — worded "Prepare", the one word of `study prep`'s press wherever it
-# is offered (web.md § 2.2). A study that a part with an error stops offers no prep until that
-# part is fixed. A state that stands on findings has no `[refuses]` row: prep is refused
-# `has-findings` by its check, carrying them (core.md § 7). The person changes a part in their own
-# editor (projects.md § 7).
+# What each state allows: a study with no error whose cases `study prep` can make, its prep — the
+# part's `{study}`, which only such a study gives; a key the subject leaves unset is left out, and
+# an action whose operation then lacks a value it requires is no step for it — asking the engine
+# that solves it, one of those that can solve the study, which prep requires — worded "Prepare", the
+# one word of `study prep`'s press wherever it is offered. A study that a part with an error stops
+# offers no prep until that part is fixed. A state that stands on findings has no `[refuses]` row:
+# prep is refused `has-findings` by its check, carrying them. The person changes a part in their
+# own editor.
 [actions]
 unloadable = {}
 errors = {}
